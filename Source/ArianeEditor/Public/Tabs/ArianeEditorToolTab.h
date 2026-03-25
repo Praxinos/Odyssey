@@ -16,7 +16,7 @@ public:
 public:
     // Construction / Destruction
     virtual ~FArianeEditorToolTab();
-    FArianeEditorToolTab(FArianeEditor* iEditor);
+    FArianeEditorToolTab(FArianeEditor* InEditor);
 
 protected:
     // FOdysseyEditorTab interface
@@ -34,5 +34,5 @@ protected:
     UArianeEditorTool* GetCurrentTool() const;
 
 private:
-    FArianeEditor* mEditor;
+    FArianeEditor* Editor;
 };
