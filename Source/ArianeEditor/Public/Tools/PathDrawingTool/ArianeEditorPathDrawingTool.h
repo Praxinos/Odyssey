@@ -8,7 +8,6 @@
 #include "InteractiveToolBuilder.h"
 // Ariane Editor Headers
 #include "ArianeEditorTool.h"
-#include "ArianeEditorPathDrawingToolBuilder.h" // that way only this header needs to be included by files using this tool
 #include "PathDrawingTool/ArianeEditorPathTracer.h"
 // Ariane Headers
 #include "ArianePainting3DComponent.h" // for EArianePainting3DGeometryMode
