@@ -7,8 +7,12 @@
 #include "Components/TextBlock.h"
 #include "Editor.h"
 #include "Engine/Texture2D.h"
+#include "IDetailTreeNode.h"
+#include "IPropertyRowGenerator.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
+#include "Modules/ModuleManager.h"
+#include "PropertyEditorModule.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 #include "WidgetBlueprint.h"
@@ -16,6 +20,7 @@
 #include "Widgets/Layout/SBorder.h"
 
 #include "InteractiveStoryboardScene.h"
+#include "InteractiveStoryboardSceneDetails.h"
 #include "InteractiveStoryboardSceneFactory.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -305,6 +310,71 @@ FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
 
     Scene->RemoveFromParent();
     Scene->MarkAsGarbage();
+    Tests::DestroySceneBlueprint( Blueprint );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardSceneDetailsTest, "Odyssey.InteractiveStoryboard.Scene.DetailsLayout", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardSceneDetailsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+
+    UWidgetBlueprint* Blueprint = Tests::CreateSceneBlueprint();
+    if( !TestNotNull( TEXT( "The factory creates a widget blueprint" ), Blueprint ) )
+        return false;
+
+    FKismetEditorUtilities::CompileBlueprint( Blueprint );
+    UObject* SceneDefaults = Blueprint->GeneratedClass ? Blueprint->GeneratedClass->GetDefaultObject() : nullptr;
+    if( TestNotNull( TEXT( "The scene blueprint has class defaults" ), SceneDefaults ) )
+    {
+        // Same layout as a details panel, with the registered customizations
+        FPropertyEditorModule& PropertyEditorModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>( "PropertyEditor" );
+        TSharedRef<IPropertyRowGenerator> RowGenerator = PropertyEditorModule.CreatePropertyRowGenerator( FPropertyRowGeneratorArgs() );
+        RowGenerator->SetObjects( { SceneDefaults } );
+
+        const TArray<TSharedRef<IDetailTreeNode>>& RootNodes = RowGenerator->GetRootTreeNodes();
+        TSharedPtr<IDetailTreeNode> FirstCategory;
+        for( const TSharedRef<IDetailTreeNode>& RootNode : RootNodes )
+        {
+            if( RootNode->GetNodeType() == EDetailNodeType::Category )
+            {
+                FirstCategory = RootNode;
+                break;
+            }
+        }
+
+        if( TestTrue( TEXT( "The details have categories" ), FirstCategory.IsValid() ) )
+        {
+            TestEqual( TEXT( "The Interactive Storyboard category comes first" ), FirstCategory->GetNodeName(), FInteractiveStoryboardSceneDetails::GetCategoryName() );
+
+            TArray<TSharedRef<IDetailTreeNode>> CategoryChildren;
+            FirstCategory->GetChildren( CategoryChildren );
+            const TSharedRef<IDetailTreeNode>* SceneGroup = CategoryChildren.FindByPredicate( []( const TSharedRef<IDetailTreeNode>& Node ) { return Node->GetNodeName() == FName( TEXT( "Scene" ) ); } );
+            if( TestNotNull( TEXT( "The category contains the Scene group" ), SceneGroup ) )
+            {
+                TArray<TSharedRef<IDetailTreeNode>> GroupChildren;
+                ( *SceneGroup )->GetChildren( GroupChildren );
+
+                TArray<FName> GroupPropertyNames;
+                for( const TSharedRef<IDetailTreeNode>& Node : GroupChildren )
+                {
+                    GroupPropertyNames.Add( Node->GetNodeName() );
+                }
+
+                const FName ExpectedNames[] = { TEXT( "OutputValues" ), TEXT( "BackgroundTexture" ), TEXT( "BackgroundColor" ) };
+                for( const FName& ExpectedName : ExpectedNames )
+                {
+                    TestTrue( FString::Printf( TEXT( "The Scene group contains %s" ), *ExpectedName.ToString() ), GroupPropertyNames.Contains( ExpectedName ) );
+                }
+            }
+        }
+    }
+
     Tests::DestroySceneBlueprint( Blueprint );
 
     return true;
