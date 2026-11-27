@@ -304,6 +304,16 @@
             "Name": "ArianeEditor",
             "Type": "Editor",
             "LoadingPhase": "Default"
+        },
+        {
+            "Name": "InteractiveStoryboard",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        },
+        {
+            "Name": "InteractiveStoryboardEditor",
+            "Type": "Editor",
+            "LoadingPhase": "Default"
         }
     ],
     "PreBuildSteps": {

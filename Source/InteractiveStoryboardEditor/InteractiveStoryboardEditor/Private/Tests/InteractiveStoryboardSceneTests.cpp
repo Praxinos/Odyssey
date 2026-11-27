@@ -1,0 +1,313 @@
+// IDDN.FR.001.060015.015.S.X.2019.000.00000
+// ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
+
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/CanvasPanel.h"
+#include "Components/TextBlock.h"
+#include "Editor.h"
+#include "Engine/Texture2D.h"
+#include "Kismet2/KismetEditorUtilities.h"
+#include "Misc/AutomationTest.h"
+#include "UObject/Package.h"
+#include "UObject/UnrealType.h"
+#include "WidgetBlueprint.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBorder.h"
+
+#include "InteractiveStoryboardScene.h"
+#include "InteractiveStoryboardSceneFactory.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace Odyssey
+{
+namespace InteractiveStoryboard
+{
+namespace Tests
+{
+
+static constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+
+/** Create a scene blueprint through the Content Browser factory, in an empty transient package. */
+static UWidgetBlueprint*
+CreateSceneBlueprint()
+{
+    const FString PackageName = FString::Printf( TEXT( "/Temp/InteractiveStoryboardTests/Scene_%s" ), *FGuid::NewGuid().ToString() );
+    UPackage* Package = CreatePackage( *PackageName );
+    Package->SetFlags( RF_Transient );
+
+    UInteractiveStoryboardSceneFactory* Factory = NewObject<UInteractiveStoryboardSceneFactory>();
+    return Cast<UWidgetBlueprint>( Factory->FactoryCreateNew( UWidgetBlueprint::StaticClass(), Package, TEXT( "WBP_TestScene" ), RF_Public | RF_Standalone | RF_Transient, nullptr, GWarn ) );
+}
+
+/** Destroy a test blueprint and its generated class. */
+static void
+DestroySceneBlueprint( UBlueprint* Blueprint )
+{
+    if( !Blueprint )
+        return;
+
+    if( UClass* GeneratedClass = Blueprint->GeneratedClass )
+    {
+        GeneratedClass->ClassFlags |= CLASS_NewerVersionExists;
+        GeneratedClass->MarkAsGarbage();
+    }
+
+    Blueprint->MarkAsGarbage();
+}
+
+/** Return the only child of a Slate widget, or nullptr if it has not exactly one child. */
+static TSharedPtr<SWidget>
+GetOnlyChild( const TSharedPtr<SWidget>& Widget )
+{
+    if( !Widget )
+        return nullptr;
+
+    FChildren* Children = Widget->GetChildren();
+    if( !Children || Children->Num() != 1 )
+        return nullptr;
+
+    return Children->GetChildAt( 0 );
+}
+
+/** Check if a Slate widget exists and is of a type. */
+static bool
+IsSlateType( const TSharedPtr<SWidget>& Widget, const TCHAR* Type )
+{
+    return Widget && Widget->GetType() == FName( Type );
+}
+
+/** Slate widgets built natively by a scene. */
+struct FSceneSlateHierarchy
+{
+    TSharedPtr<SBorder> Border;
+    TSharedPtr<SWidget> ScaleBox;
+    TSharedPtr<SWidget> Overlay;
+    TSharedPtr<SImage> Image;
+    TSharedPtr<SWidget> Content;
+};
+
+/** Find the Slate widgets built by a scene, under its root Slate widget (the user widget wrapper). */
+static FSceneSlateHierarchy
+FindSceneSlateHierarchy( const TSharedPtr<SWidget>& SceneWidget )
+{
+    FSceneSlateHierarchy Hierarchy;
+
+    TSharedPtr<SWidget> Border = GetOnlyChild( SceneWidget );
+    if( !IsSlateType( Border, TEXT( "SBorder" ) ) )
+        return Hierarchy;
+    Hierarchy.Border = StaticCastSharedPtr<SBorder>( Border );
+
+    Hierarchy.ScaleBox = GetOnlyChild( Border );
+    if( !IsSlateType( Hierarchy.ScaleBox, TEXT( "SScaleBox" ) ) )
+        return Hierarchy;
+
+    Hierarchy.Overlay = GetOnlyChild( Hierarchy.ScaleBox );
+    if( !IsSlateType( Hierarchy.Overlay, TEXT( "SOverlay" ) ) )
+        return Hierarchy;
+
+    FChildren* OverlayChildren = Hierarchy.Overlay->GetChildren();
+    if( !OverlayChildren || OverlayChildren->Num() != 2 )
+        return Hierarchy;
+
+    TSharedPtr<SWidget> Image = OverlayChildren->GetChildAt( 0 );
+    if( IsSlateType( Image, TEXT( "SImage" ) ) )
+    {
+        Hierarchy.Image = StaticCastSharedPtr<SImage>( Image );
+    }
+    Hierarchy.Content = OverlayChildren->GetChildAt( 1 );
+
+    return Hierarchy;
+}
+
+} // namespace Tests
+} // namespace InteractiveStoryboard
+} // namespace Odyssey
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardSceneAssetContentTest, "Odyssey.InteractiveStoryboard.Scene.AssetContent", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardSceneAssetContentTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+
+    UWidgetBlueprint* Blueprint = Tests::CreateSceneBlueprint();
+    if( !TestNotNull( TEXT( "The factory creates a widget blueprint" ), Blueprint ) )
+        return false;
+
+    TestTrue( TEXT( "The blueprint derives from the scene class" ), Blueprint->ParentClass == UInteractiveStoryboardScene::StaticClass() );
+
+    // The asset only holds the content of the user: the scene hierarchy is native
+    TArray<UWidget*> Widgets;
+    Blueprint->WidgetTree->GetAllWidgets( Widgets );
+    TestEqual( TEXT( "The asset holds a single widget" ), Widgets.Num(), 1 );
+    TestTrue( TEXT( "The root of the asset is a canvas panel" ), Blueprint->WidgetTree->RootWidget && Blueprint->WidgetTree->RootWidget->IsA<UCanvasPanel>() );
+
+    FKismetEditorUtilities::CompileBlueprint( Blueprint );
+    TestEqual( TEXT( "The scene blueprint compiles without error" ), static_cast<int32>( Blueprint->Status.GetValue() ), static_cast<int32>( BS_UpToDate ) );
+
+    Tests::DestroySceneBlueprint( Blueprint );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardSceneHierarchyTest, "Odyssey.InteractiveStoryboard.Scene.NativeHierarchy", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardSceneHierarchyTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+
+    UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+    if( !TestNotNull( TEXT( "An editor world exists" ), World ) )
+        return false;
+
+    UWidgetBlueprint* Blueprint = Tests::CreateSceneBlueprint();
+    if( !TestNotNull( TEXT( "The factory creates a widget blueprint" ), Blueprint ) )
+        return false;
+
+    FKismetEditorUtilities::CompileBlueprint( Blueprint );
+    TSubclassOf<UInteractiveStoryboardScene> SceneClass = Blueprint->GeneratedClass.Get();
+    UInteractiveStoryboardScene* Scene = SceneClass ? CreateWidget<UInteractiveStoryboardScene>( World, SceneClass ) : nullptr;
+    if( TestNotNull( TEXT( "A scene widget is created from the blueprint" ), Scene ) )
+    {
+        // A widget of the user, added at runtime in the canvas
+        UCanvasPanel* Canvas = Cast<UCanvasPanel>( Scene->WidgetTree->RootWidget );
+        if( TestNotNull( TEXT( "The scene instance has its canvas" ), Canvas ) )
+        {
+            UTextBlock* Text = Scene->WidgetTree->ConstructWidget<UTextBlock>();
+            Canvas->AddChildToCanvas( Text );
+        }
+
+        // Keep the root Slate widget alive, otherwise the scene releases its Slate resources
+        const TSharedRef<SWidget> SceneWidget = Scene->TakeWidget();
+        const Tests::FSceneSlateHierarchy Hierarchy = Tests::FindSceneSlateHierarchy( SceneWidget );
+        TestTrue( TEXT( "The scene starts with a border" ), Hierarchy.Border.IsValid() );
+        TestTrue( TEXT( "The border contains a scale box" ), Hierarchy.ScaleBox.IsValid() );
+        TestTrue( TEXT( "The scale box contains an overlay" ), Hierarchy.Overlay.IsValid() );
+        TestTrue( TEXT( "The overlay contains the background image first" ), Hierarchy.Image.IsValid() );
+        TestTrue( TEXT( "The overlay contains the canvas of the asset over the image" ), Canvas && Hierarchy.Content.IsValid() && Hierarchy.Content == Canvas->GetCachedWidget() );
+        if( Canvas )
+        {
+            TestEqual( TEXT( "The widget of the user stays in the canvas" ), Canvas->GetChildrenCount(), 1 );
+        }
+
+        Scene->RemoveFromParent();
+        Scene->MarkAsGarbage();
+    }
+
+    Tests::DestroySceneBlueprint( Blueprint );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardSceneRuntimeTest, "Odyssey.InteractiveStoryboard.Scene.BackgroundAndExit", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+
+    UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+    if( !TestNotNull( TEXT( "An editor world exists" ), World ) )
+        return false;
+
+    UWidgetBlueprint* Blueprint = Tests::CreateSceneBlueprint();
+    if( !TestNotNull( TEXT( "The factory creates a widget blueprint" ), Blueprint ) )
+        return false;
+
+    FKismetEditorUtilities::CompileBlueprint( Blueprint );
+    TSubclassOf<UInteractiveStoryboardScene> SceneClass = Blueprint->GeneratedClass.Get();
+    UInteractiveStoryboardScene* Scene = SceneClass ? CreateWidget<UInteractiveStoryboardScene>( World, SceneClass ) : nullptr;
+    if( !TestNotNull( TEXT( "A scene widget is created from the blueprint" ), Scene ) )
+    {
+        Tests::DestroySceneBlueprint( Blueprint );
+        return false;
+    }
+
+    // Keep the root Slate widget alive, otherwise the scene releases its Slate resources
+    const TSharedRef<SWidget> SceneWidget = Scene->TakeWidget();
+    const Tests::FSceneSlateHierarchy Hierarchy = Tests::FindSceneSlateHierarchy( SceneWidget );
+    if( TestTrue( TEXT( "The scene has its border and its image" ), Hierarchy.Border.IsValid() && Hierarchy.Image.IsValid() ) )
+    {
+        const TSharedRef<SImage> Image = Hierarchy.Image.ToSharedRef();
+
+        // Without texture
+        TestEqual( TEXT( "The default background color is black" ), Hierarchy.Border->GetBorderBackgroundColor().GetSpecifiedColor(), FLinearColor::Black );
+        const FSlateBrush* Brush = &Scene->GetBackgroundBrush();
+        TestTrue( TEXT( "The image has no texture by default" ), Brush && !Brush->GetResourceObject() );
+        Image->SlatePrepass( 1.f );
+        TestTrue( TEXT( "Without texture, the scene has the default size" ), Image->GetDesiredSize() == UInteractiveStoryboardScene::GetDefaultSceneSize() );
+
+        // Background texture
+        UTexture2D* Texture = LoadObject<UTexture2D>( nullptr, TEXT( "/Engine/EngineResources/DefaultTexture.DefaultTexture" ) );
+        if( TestNotNull( TEXT( "The engine default texture is loaded" ), Texture ) )
+        {
+            Scene->SetBackgroundTexture( Texture );
+            Brush = &Scene->GetBackgroundBrush();
+            TestTrue( TEXT( "The image displays the background texture" ), Brush && Brush->GetResourceObject() == Texture );
+            Image->SlatePrepass( 1.f );
+            TestTrue( TEXT( "The scene takes the size of the background texture" ), Image->GetDesiredSize() == FVector2D( Texture->GetSizeX(), Texture->GetSizeY() ) );
+            TestTrue( TEXT( "The getter returns the background texture" ), Scene->GetBackgroundTexture() == Texture );
+        }
+
+        Scene->SetBackgroundTexture( nullptr );
+        Brush = &Scene->GetBackgroundBrush();
+        TestTrue( TEXT( "The image displays no texture once it is cleared" ), Brush && !Brush->GetResourceObject() );
+
+        // Background color
+        Scene->SetBackgroundColor( FLinearColor::Red );
+        TestEqual( TEXT( "The border takes the background color" ), Hierarchy.Border->GetBorderBackgroundColor().GetSpecifiedColor(), FLinearColor::Red );
+        TestEqual( TEXT( "The getter returns the background color" ), Scene->GetBackgroundColor(), FLinearColor::Red );
+    }
+
+    // Output values (protected, set through reflection like the Details panel does)
+    const FName LeftValue( TEXT( "Left" ) );
+    const FName RightValue( TEXT( "Right" ) );
+    FArrayProperty* OutputValuesProperty = FindFProperty<FArrayProperty>( UInteractiveStoryboardScene::StaticClass(), TEXT( "OutputValues" ) );
+    if( TestNotNull( TEXT( "The OutputValues property exists" ), OutputValuesProperty ) )
+    {
+        TArray<FName>* OutputValues = OutputValuesProperty->ContainerPtrToValuePtr<TArray<FName>>( Scene );
+        *OutputValues = { LeftValue, RightValue };
+    }
+
+    int32 AnyExitCount = 0;
+    UInteractiveStoryboardScene* ExitedScene = nullptr;
+    FName ExitedValue;
+    FDelegateHandle Handle = UInteractiveStoryboardScene::OnAnySceneExited().AddLambda(
+        [&]( UInteractiveStoryboardScene* InScene, FName InOutputValue )
+        {
+            ++AnyExitCount;
+            ExitedScene = InScene;
+            ExitedValue = InOutputValue;
+        } );
+
+    // Invalid values are refused
+    AddExpectedMessage( TEXT( "is not one of its output values" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 2 );
+    TestFalse( TEXT( "An unknown output value is refused" ), Scene->ExitScene( TEXT( "Up" ) ) );
+    TestFalse( TEXT( "None is refused" ), Scene->ExitScene( NAME_None ) );
+    TestEqual( TEXT( "Nothing is broadcast for refused values" ), AnyExitCount, 0 );
+
+    // Valid value
+    TestTrue( TEXT( "The scene exits with a valid output value" ), Scene->IsOutputValue( RightValue ) && Scene->ExitScene( RightValue ) );
+    TestEqual( TEXT( "The exit is broadcast once" ), AnyExitCount, 1 );
+    TestTrue( TEXT( "The exit is broadcast with the scene" ), ExitedScene == Scene );
+    TestEqual( TEXT( "The exit is broadcast with the output value" ), ExitedValue, RightValue );
+
+    UInteractiveStoryboardScene::OnAnySceneExited().Remove( Handle );
+
+    Scene->RemoveFromParent();
+    Scene->MarkAsGarbage();
+    Tests::DestroySceneBlueprint( Blueprint );
+
+    return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS
