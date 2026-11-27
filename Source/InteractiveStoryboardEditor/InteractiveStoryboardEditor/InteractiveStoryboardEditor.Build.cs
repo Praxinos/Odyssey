@@ -32,8 +32,6 @@ public class InteractiveStoryboardEditor : ModuleRules
             {
                 "Core",
                 "CoreUObject",
-                // [EDITOR]
-                "UMGEditor", // IUMGEditorModule::OnWidgetBlueprintCreated(), FWidgetBlueprintOperationUtils
             }
             );
 
@@ -47,6 +45,7 @@ public class InteractiveStoryboardEditor : ModuleRules
                 "UMG",
                 // [EDITOR]
                 "AssetTools",
+                "UMGEditor", // FWidgetBlueprintOperationUtils
                 "UnrealEd",
                 // [RUNTIME] custom plugin dependencies
                 "InteractiveStoryboard",

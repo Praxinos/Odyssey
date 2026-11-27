@@ -5,7 +5,6 @@
 
 #include "CoreMinimal.h"
 #include "Modules/ModuleManager.h"
-#include "UMGEditorModule.h"
 
 namespace Odyssey
 {
@@ -15,8 +14,8 @@ namespace InteractiveStoryboard
 /**
  * Editor module of the Interactive Storyboard feature.
  *
- * Fill the widget tree of every new Widget Blueprint deriving from
- * UInteractiveStoryboardScene with the default scene hierarchy.
+ * Hold the editor tools of the feature, like the factory creating
+ * scene Widget Blueprints from the Content Browser.
  */
 class FInteractiveStoryboardEditorModule
     : public IModuleInterface
@@ -26,14 +25,6 @@ public:
     virtual void StartupModule() override;
     virtual void ShutdownModule() override;
     //~ End IModuleInterface
-
-private:
-    /** Build the default scene hierarchy when a scene blueprint is created. */
-    void OnWidgetBlueprintCreated( IUMGEditorModule::FWidgetBlueprintCreatedArgs Args );
-
-private:
-    /** Handle of the binding to IUMGEditorModule::OnWidgetBlueprintCreated(). */
-    FDelegateHandle WidgetBlueprintCreatedHandle;
 };
 
 } // namespace InteractiveStoryboard

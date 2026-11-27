@@ -5,15 +5,13 @@
 
 #include "Blueprint/UserWidget.h"
 #include "CoreMinimal.h"
+#include "Styling/SlateBrush.h"
 
 #include "InteractiveStoryboardScene.generated.h"
 
-class UBorder;
-class UCanvasPanel;
-class UImage;
+class SBorder;
+class SImage;
 class UInteractiveStoryboardScene;
-class UOverlay;
-class UScaleBox;
 class UTexture2D;
 
 /**
@@ -37,39 +35,29 @@ namespace InteractiveStoryboard
  */
 DECLARE_MULTICAST_DELEGATE_TwoParams( FOnAnySceneExited, UInteractiveStoryboardScene* /* Scene */, FName /* OutputValue */ );
 
-/**
- * Names of the widgets bound by UInteractiveStoryboardScene.
- *
- * They must match the names of its BindWidget properties.
- */
-namespace SceneWidgetNames
-{
-inline constexpr const TCHAR* Border = TEXT( "SceneBorder" );
-inline constexpr const TCHAR* ScaleBox = TEXT( "SceneScaleBox" );
-inline constexpr const TCHAR* Overlay = TEXT( "SceneOverlay" );
-inline constexpr const TCHAR* Image = TEXT( "BackgroundImage" );
-inline constexpr const TCHAR* Canvas = TEXT( "SceneCanvas" );
-} // namespace SceneWidgetNames
-
 } // namespace InteractiveStoryboard
 } // namespace Odyssey
 
 /**
  * A scene of an interactive storyboard.
  *
- * Base class of the Widget Blueprints used as scenes. The widget tree
- * of such a blueprint is created by the editor module as:
+ * Base class of the Widget Blueprints used as scenes. The scene builds
+ * natively (in Slate) the hierarchy around the content of the
+ * blueprint, so this hierarchy is not part of the asset:
  *
- *   SceneBorder (Border)
- *   - SceneScaleBox (Scale Box)
- *     - SceneOverlay (Overlay)
- *       - BackgroundImage (Image)
- *       - SceneCanvas (Canvas Panel)
+ *   Border (BackgroundColor, padding 0, fill)
+ *   - Scale Box (scale to fit, padding 0, fill)
+ *     - Overlay (padding 0, centered)
+ *       - Image (BackgroundTexture, padding 0, fill)
+ *       - Root widget of the blueprint (padding 0, fill)
+ *
+ * The root widget of the blueprint is a Canvas Panel by default: it
+ * receives the widgets of the scene, at a free position and size.
  *
  * The overlay takes the size of the background texture, and the scale
- * box fits it into the available space. Widgets added in SceneCanvas
- * are thus positioned and sized in background texture pixels,
- * whatever the screen resolution.
+ * box fits it into the available space. The widgets of the scene are
+ * thus positioned and sized in background texture pixels, whatever
+ * the screen resolution.
  *
  * A scene ends by calling ExitScene() with one of its OutputValues.
  *
@@ -92,6 +80,13 @@ public:
      * The event is broadcast after OnSceneExited of the exiting scene.
      */
     static Odyssey::InteractiveStoryboard::FOnAnySceneExited& OnAnySceneExited();
+
+    /**
+     * Return the size of a scene without background texture.
+     *
+     * It gives a reference space to place the widgets of the scene.
+     */
+    static FVector2D GetDefaultSceneSize();
 
 public:
     /**
@@ -128,6 +123,13 @@ public:
     UFUNCTION( BlueprintSetter )
     void SetBackgroundTexture( UTexture2D* Texture );
 
+    /**
+     * Return the brush of the background image.
+     *
+     * It is built from the background texture, and takes its size.
+     */
+    const FSlateBrush& GetBackgroundBrush() const;
+
     /** Return the color around the scene. */
     UFUNCTION( BlueprintGetter )
     FLinearColor GetBackgroundColor() const;
@@ -136,8 +138,13 @@ public:
     UFUNCTION( BlueprintSetter )
     void SetBackgroundColor( FLinearColor Color );
 
+    //~ Begin UVisual
+    virtual void ReleaseSlateResources( bool bReleaseChildren ) override;
+    //~ End UVisual
+
 protected:
     //~ Begin UWidget
+    virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void SynchronizeProperties() override;
     //~ End UWidget
 
@@ -148,10 +155,10 @@ protected:
 #endif
 
 private:
-    /** Apply BackgroundTexture to BackgroundImage. */
+    /** Apply BackgroundTexture to the background image. */
     void UpdateBackgroundTexture();
 
-    /** Apply BackgroundColor to SceneBorder. */
+    /** Apply BackgroundColor to the border. */
     void UpdateBackgroundColor();
 
 public:
@@ -173,30 +180,6 @@ protected:
     UPROPERTY( EditDefaultsOnly, BlueprintReadOnly, Category = "Interactive Storyboard|Scene" )
     TArray<FName> OutputValues;
 
-    /** Border filling the widget, colored with BackgroundColor. */
-    UPROPERTY( BlueprintReadOnly, Category = "Interactive Storyboard|Scene", meta = ( BindWidget ) )
-    TObjectPtr<UBorder> SceneBorder;
-
-    /** Scale box fitting the scene into the available space. */
-    UPROPERTY( BlueprintReadOnly, Category = "Interactive Storyboard|Scene", meta = ( BindWidget ) )
-    TObjectPtr<UScaleBox> SceneScaleBox;
-
-    /** Overlay stacking the background image and the canvas. */
-    UPROPERTY( BlueprintReadOnly, Category = "Interactive Storyboard|Scene", meta = ( BindWidget ) )
-    TObjectPtr<UOverlay> SceneOverlay;
-
-    /** Image displaying BackgroundTexture. */
-    UPROPERTY( BlueprintReadOnly, Category = "Interactive Storyboard|Scene", meta = ( BindWidget ) )
-    TObjectPtr<UImage> BackgroundImage;
-
-    /**
-     * Canvas receiving the widgets of the scene.
-     *
-     * Its coordinates are in background texture pixels.
-     */
-    UPROPERTY( BlueprintReadOnly, Category = "Interactive Storyboard|Scene", meta = ( BindWidget ) )
-    TObjectPtr<UCanvasPanel> SceneCanvas;
-
 private:
     /**
      * Texture displayed in the background of the scene.
@@ -209,4 +192,17 @@ private:
     /** Color around the scene, when its ratio differs from the widget. */
     UPROPERTY( EditAnywhere, BlueprintGetter = GetBackgroundColor, BlueprintSetter = SetBackgroundColor, Category = "Interactive Storyboard|Scene", meta = ( AllowPrivateAccess = "true" ) )
     FLinearColor BackgroundColor { FLinearColor::Black };
+
+    /** Brush of the background image, built from BackgroundTexture. */
+    UPROPERTY( Transient )
+    FSlateBrush BackgroundBrush;
+
+    /** Brush of the border, a white box tinted with BackgroundColor. */
+    FSlateBrush BorderBrush;
+
+    /** Border filling the scene, colored with BackgroundColor. */
+    TSharedPtr<SBorder> SceneBorder;
+
+    /** Image displaying BackgroundBrush. */
+    TSharedPtr<SImage> BackgroundImage;
 };

@@ -13,8 +13,8 @@
  * UInteractiveStoryboardScene.
  *
  * Add an "Interactive Storyboard Scene" entry in the Odyssey category
- * of the Content Browser. The default scene hierarchy is built by
- * FInteractiveStoryboardEditorModule when the blueprint is created.
+ * of the Content Browser. The blueprint is created with a Canvas Panel
+ * as root widget, to receive the widgets of the scene.
  *
  * @note UHT does not support reflected types inside C++ namespaces, so
  *       this class stays in the global namespace.

@@ -3,11 +3,6 @@
 
 #include "InteractiveStoryboardEditorModule.h"
 
-#include "WidgetBlueprint.h"
-
-#include "InteractiveStoryboardScene.h"
-#include "InteractiveStoryboardSceneTreeBuilder.h"
-
 namespace Odyssey
 {
 namespace InteractiveStoryboard
@@ -16,28 +11,11 @@ namespace InteractiveStoryboard
 void
 FInteractiveStoryboardEditorModule::StartupModule()
 {
-    IUMGEditorModule& UMGEditorModule = FModuleManager::LoadModuleChecked<IUMGEditorModule>( "UMGEditor" );
-    WidgetBlueprintCreatedHandle = UMGEditorModule.OnWidgetBlueprintCreated().AddRaw( this, &FInteractiveStoryboardEditorModule::OnWidgetBlueprintCreated );
 }
 
 void
 FInteractiveStoryboardEditorModule::ShutdownModule()
 {
-    if( IUMGEditorModule* UMGEditorModule = FModuleManager::GetModulePtr<IUMGEditorModule>( "UMGEditor" ) )
-    {
-        UMGEditorModule->OnWidgetBlueprintCreated().Remove( WidgetBlueprintCreatedHandle );
-    }
-
-    WidgetBlueprintCreatedHandle.Reset();
-}
-
-void
-FInteractiveStoryboardEditorModule::OnWidgetBlueprintCreated( IUMGEditorModule::FWidgetBlueprintCreatedArgs Args )
-{
-    if( !Args.Blueprint || !Args.ParentClass || !Args.ParentClass->IsChildOf<UInteractiveStoryboardScene>() )
-        return;
-
-    BuildDefaultSceneWidgetTree( *Args.Blueprint );
 }
 
 } // namespace InteractiveStoryboard

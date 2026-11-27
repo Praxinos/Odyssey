@@ -4,6 +4,7 @@
 #include "InteractiveStoryboardSceneFactory.h"
 
 #include "AssetTypeCategories.h"
+#include "Components/CanvasPanel.h"
 #include "IAssetTools.h"
 #include "WidgetBlueprint.h"
 #include "WidgetBlueprintOperationUtils.h"
@@ -23,9 +24,9 @@ UInteractiveStoryboardSceneFactory::UInteractiveStoryboardSceneFactory( const FO
 UObject*
 UInteractiveStoryboardSceneFactory::FactoryCreateNew( UClass* Class, UObject* InParent, FName Name, EObjectFlags Flags, UObject* Context, FFeedbackContext* Warn, FName CallingContext ) //override
 {
-    // The default hierarchy is built by the editor module, on IUMGEditorModule::OnWidgetBlueprintCreated()
+    // The hierarchy around the content is built natively by the scene: the content only needs a canvas root
     // The registration and the compilation are handled by the calling framework, like for UWidgetBlueprintFactory
-    UWidgetBlueprint* Blueprint = FWidgetBlueprintOperationUtils::CreateWidgetBlueprint( InParent, Name, BPTYPE_Normal, UInteractiveStoryboardScene::StaticClass(), nullptr, CallingContext, /* bRegisterAndCompile */ false );
+    UWidgetBlueprint* Blueprint = FWidgetBlueprintOperationUtils::CreateWidgetBlueprint( InParent, Name, BPTYPE_Normal, UInteractiveStoryboardScene::StaticClass(), UCanvasPanel::StaticClass(), CallingContext, /* bRegisterAndCompile */ false );
     if( Blueprint )
     {
         Blueprint->SetFlags( Flags );
