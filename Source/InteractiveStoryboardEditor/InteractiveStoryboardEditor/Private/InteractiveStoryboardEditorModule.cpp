@@ -3,6 +3,11 @@
 
 #include "InteractiveStoryboardEditorModule.h"
 
+#include "PropertyEditorModule.h"
+
+#include "InteractiveStoryboardScene.h"
+#include "InteractiveStoryboardSceneDetails.h"
+
 namespace Odyssey
 {
 namespace InteractiveStoryboard
@@ -11,11 +16,19 @@ namespace InteractiveStoryboard
 void
 FInteractiveStoryboardEditorModule::StartupModule()
 {
+    FPropertyEditorModule& PropertyEditorModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>( "PropertyEditor" );
+    PropertyEditorModule.RegisterCustomClassLayout( UInteractiveStoryboardScene::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic( &FInteractiveStoryboardSceneDetails::MakeInstance ) );
+    PropertyEditorModule.NotifyCustomizationModuleChanged();
 }
 
 void
 FInteractiveStoryboardEditorModule::ShutdownModule()
 {
+    if( FPropertyEditorModule* PropertyEditorModule = FModuleManager::GetModulePtr<FPropertyEditorModule>( "PropertyEditor" ) )
+    {
+        PropertyEditorModule->UnregisterCustomClassLayout( UInteractiveStoryboardScene::StaticClass()->GetFName() );
+        PropertyEditorModule->NotifyCustomizationModuleChanged();
+    }
 }
 
 } // namespace InteractiveStoryboard
