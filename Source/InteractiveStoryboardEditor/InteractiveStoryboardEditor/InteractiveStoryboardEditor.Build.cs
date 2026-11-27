@@ -45,6 +45,7 @@ public class InteractiveStoryboardEditor : ModuleRules
                 "UMG",
                 // [EDITOR]
                 "AssetTools",
+                "PropertyEditor", // FInteractiveStoryboardSceneDetails
                 "UMGEditor", // FWidgetBlueprintOperationUtils
                 "UnrealEd",
                 // [RUNTIME] custom plugin dependencies
