@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 // Ariane Headers
 #include "ArianeLayerVectorEnums.h"
+#include "ArianeDrawingOriginSettings.h"
 // Ariane Editor Headers
 #include "ArianeEditorHUD.h"
 #include "ArianeEditorSubsystem.h"
@@ -274,6 +275,8 @@ protected:
     void ExtendToolbarToolParameters( UToolMenu* iToolMenu );
     void SetDrawingOrigin( EArianeDrawingOrigin InDrawingOrigin);
     void SetDrawingOrientation( EArianeDrawingOrientation InDrawingOrientation);
+    // The settings of the current DrawingOrigin, nullptr for Surface (no plane)
+    FArianeDrawingOriginSettings* GetCurrentDrawingOriginSettings();
     TSharedRef<SWidget> CreateDrawingOrientationSegmentControl( const FText& InLabel );
     TSharedRef<SWidget> CreateDrawingCoordinateSystemComboBox( const FText& InLabel );
     TSharedRef<SWidget> CreateDrawingOriginComboBox( const FText& InLabel );
@@ -306,9 +309,9 @@ protected:
     ::ULIS::FColor PaintColor;
     EOdysseyPainterEditorColorType ColorType;
     FArianeEditorHUD::FDrawingFlags HUDDrawingFlags;
-    float DrawingDistanceToPlane;
     EArianeDrawingOrigin DrawingOrigin;
-    EArianeDrawingOrientation DrawingOrientation;
+    FArianeDrawingOriginSettings LayerSettings;
+    FArianeDrawingOriginSettings ViewSettings;
     EArianeEditorDrawingCoordinateSystem DrawingCoordinateSystem;
     bool bShowGrid;
 };

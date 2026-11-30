@@ -659,7 +659,7 @@ FArianeEditorModule::UnregisterCustomization()
 {
     FPropertyEditorModule& PropertyModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor");
 
-    PropertyModule.UnregisterCustomPropertyTypeLayout( UArianePainting3DComponent::StaticClass()->GetFName() );
+    PropertyModule.UnregisterCustomClassLayout( UArianePainting3DComponent::StaticClass()->GetFName() );
 
     PropertyModule.UnregisterCustomPropertyTypeLayout("EArianeDrawingOrientation");
 

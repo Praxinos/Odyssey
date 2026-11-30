@@ -66,13 +66,13 @@ FArianeEditor::FArianeEditor( FArianeEditorViewportToolkit* iToolkit )
     : Toolkit( iToolkit )
     , Name("ArianeEditor")
     , ColorType ( EOdysseyPainterEditorColorType::Raw )
-    , DrawingDistanceToPlane( 0.0f )
     , DrawingOrigin ( EArianeDrawingOrigin::Layer )
-    , DrawingOrientation ( EArianeDrawingOrientation::View )
     , DrawingCoordinateSystem ( EArianeEditorDrawingCoordinateSystem::Local )
     , bShowGrid(true)
 {
     HUDDrawingFlags.Mode = FArianeEditorHUD::EMode::Object;
+    // Drawing from the view in the view orientation starts away from the camera
+    ViewSettings.DistanceToPlaneView = 250.0f;
     GetToolManager()->ConfigureChangeTrackingMode(EToolChangeTrackingMode::NoChangeTracking);
 }
 
@@ -165,7 +165,12 @@ FArianeEditor::SetDrawingDistanceToPlane( float InDrawingDistanceToPlane )
     }
     else
     {
-        DrawingDistanceToPlane = InDrawingDistanceToPlane;
+        FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+        if( Settings != nullptr )
+        {
+            Settings->GetDistanceToPlane() = InDrawingDistanceToPlane;
+        }
     }
 }
 
@@ -173,11 +178,21 @@ float
 FArianeEditor::GetDrawingDistanceToPlane()
 {
     UArianeLayerVector* VectorLayer = GetCurrentVectorLayer();
-    float CurrentDrawingDistanceToPlane = DrawingDistanceToPlane;
+    // Surface has no plane, hence no distance
+    float CurrentDrawingDistanceToPlane = 0.0f;
 
     if( VectorLayer && VectorLayer->GetOverrideDrawingSettings() )
     {
         CurrentDrawingDistanceToPlane = VectorLayer->GetDrawingDistanceToPlane();
+    }
+    else
+    {
+        FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+        if( Settings != nullptr )
+        {
+            CurrentDrawingDistanceToPlane = Settings->GetDistanceToPlane();
+        }
     }
 
     // should not de reached anyways
@@ -225,7 +240,12 @@ FArianeEditor::SetDrawingOrientation( EArianeDrawingOrientation InDrawingOrienta
     }
     else
     {
-        DrawingOrientation = InDrawingOrientation;
+        FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+        if( Settings != nullptr )
+        {
+            Settings->DrawingOrientation = InDrawingOrientation;
+        }
     }
 }
 
@@ -233,15 +253,47 @@ EArianeDrawingOrientation
 FArianeEditor::GetDrawingOrientation()
 {
     UArianeLayerVector* VectorLayer = GetCurrentVectorLayer();
-    EArianeDrawingOrientation CurrentDrawingOrientation = DrawingOrientation;
+    // Surface has no orientation: same default as the settings
+    EArianeDrawingOrientation CurrentDrawingOrientation = EArianeDrawingOrientation::View;
 
     if( VectorLayer && VectorLayer->GetOverrideDrawingSettings() )
     {
         CurrentDrawingOrientation = VectorLayer->GetDrawingOrientation();
     }
+    else
+    {
+        FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+        if( Settings != nullptr )
+        {
+            CurrentDrawingOrientation = Settings->DrawingOrientation;
+        }
+    }
 
     // should not de reached anyways
     return CurrentDrawingOrientation;
+}
+
+FArianeDrawingOriginSettings*
+FArianeEditor::GetCurrentDrawingOriginSettings()
+{
+    switch( DrawingOrigin )
+    {
+        case EArianeDrawingOrigin::Layer:
+        {
+            return &LayerSettings;
+        }
+        case EArianeDrawingOrigin::View:
+        {
+            return &ViewSettings;
+        }
+        case EArianeDrawingOrigin::Surface:
+        {
+            // Drawing on a surface has no plane
+            return nullptr;
+        }
+    }
+    return nullptr;
 }
 
 const FSlateBrush*

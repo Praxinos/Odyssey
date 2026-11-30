@@ -12,6 +12,7 @@
 #include "ArianeID.h"
 #include "ArianeLayer.h"
 #include "ArianeLayerVectorEnums.h"
+#include "ArianeDrawingOriginSettings.h"
 #include "ArianeCoreEnums.h"
 #include "ArianeGraph.h"
 #include "ArianeMeshRenderItem.h"
@@ -141,6 +142,8 @@ protected:
     void BindDelegates();
     void UnbindDelegates();
     void OnRootObjectInvalidated();
+    // The settings of the current DrawingOrigin, nullptr for Surface (no plane)
+    FArianeDrawingOriginSettings* GetCurrentDrawingOriginSettings();
     virtual void PropertyChanged( const FName& iPropertyName
                                 , const FName& iMemberPropertyName
                                 , const FName& iCategory ) override;
@@ -153,22 +156,23 @@ protected:
     bool bOverrideDrawingSettings;
 
     UPROPERTY( EditAnywhere, Category = VectorLayerOptions
-             , meta = ( ToolTip = "Drawing distance to plane"
-                      , EditCondition = "bOverrideDrawingSettings == true"
-                      , EditConditionHides ) )
-    float DrawingDistanceToPlane;
-
-    UPROPERTY( EditAnywhere, Category = VectorLayerOptions
              , meta = ( ToolTip = "Drawing Origin"
                       , EditCondition = "bOverrideDrawingSettings == true"
                       , EditConditionHides ) )
     EArianeDrawingOrigin DrawingOrigin;
 
+    // Only the settings of the current DrawingOrigin are displayed. Surface has none (no plane)
     UPROPERTY( EditAnywhere, Category = VectorLayerOptions
-             , meta = ( ToolTip = "Drawing Orientation"
-                      , EditCondition = "bOverrideDrawingSettings == true"
+             , meta = ( DisplayName = "Drawing Settings"
+                      , EditCondition = "( bOverrideDrawingSettings == true ) && ( DrawingOrigin == EArianeDrawingOrigin::Layer )"
                       , EditConditionHides ) )
-    EArianeDrawingOrientation DrawingOrientation;
+    FArianeDrawingOriginSettings LayerSettings;
+
+    UPROPERTY( EditAnywhere, Category = VectorLayerOptions
+             , meta = ( DisplayName = "Drawing Settings"
+                      , EditCondition = "( bOverrideDrawingSettings == true ) && ( DrawingOrigin == EArianeDrawingOrigin::View )"
+                      , EditConditionHides ) )
+    FArianeDrawingOriginSettings ViewSettings;
 
 protected:
     FOnDrawingChanged OnPreDrawingChanged;
