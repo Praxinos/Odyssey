@@ -422,11 +422,11 @@ UArianeLayerVector::~UArianeLayerVector()
 UArianeLayerVector::UArianeLayerVector()
     : Drawing( nullptr )
     , bOverrideDrawingSettings( false )
-    , DrawingDistanceToPlane ( 0.0f )
     , DrawingOrigin ( EArianeDrawingOrigin::Layer )
-    , DrawingOrientation ( EArianeDrawingOrientation::View )
 {
     bWantsOnUpdateTransform = true;
+    // Drawing from the view in the view orientation starts away from the camera
+    ViewSettings.DistanceToPlaneView = 250.0f;
 
     //Drawing = CreateDefaultSubobject<UArianeDrawing>("Subobject Drawing");
 
@@ -618,17 +618,48 @@ void UArianeLayerVector::SetOverrideDrawingSettings(bool bInOverrideDrawingSetti
     bOverrideDrawingSettings = bInOverrideDrawingSettings;
 }
 
+FArianeDrawingOriginSettings*
+UArianeLayerVector::GetCurrentDrawingOriginSettings()
+{
+    switch( DrawingOrigin )
+    {
+        case EArianeDrawingOrigin::Layer:
+        {
+            return &LayerSettings;
+        }
+        case EArianeDrawingOrigin::View:
+        {
+            return &ViewSettings;
+        }
+        case EArianeDrawingOrigin::Surface:
+        {
+            // Drawing on a surface has no plane
+            return nullptr;
+        }
+    }
+    return nullptr;
+}
+
 void
 UArianeLayerVector::SetDrawingDistanceToPlane( float InDrawingDistanceToPlane )
 {
-    DrawingDistanceToPlane = InDrawingDistanceToPlane;
+    FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+    if( Settings == nullptr )
+    {
+        return;
+    }
+    Settings->GetDistanceToPlane() = InDrawingDistanceToPlane;
 }
 
 float
 UArianeLayerVector::GetDrawingDistanceToPlane()
 {
-    // should not de reached anyways
-    return DrawingDistanceToPlane;
+    FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+    if( Settings == nullptr )
+    {
+        return 0.0f;
+    }
+    return Settings->GetDistanceToPlane();
 }
 
 EArianeDrawingOrigin
@@ -646,13 +677,24 @@ UArianeLayerVector::SetDrawingOrigin( EArianeDrawingOrigin InDrawingOrigin )
 EArianeDrawingOrientation
 UArianeLayerVector::GetDrawingOrientation()
 {
-    return DrawingOrientation;
+    FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+    if( Settings == nullptr )
+    {
+        // Surface has no orientation: same default as the settings
+        return EArianeDrawingOrientation::View;
+    }
+    return Settings->DrawingOrientation;
 }
 
 void
 UArianeLayerVector::SetDrawingOrientation( EArianeDrawingOrientation InDrawingOrientation )
 {
-    DrawingOrientation = InDrawingOrientation;
+    FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+    if( Settings == nullptr )
+    {
+        return;
+    }
+    Settings->DrawingOrientation = InDrawingOrientation;
 }
 
 UArianeDrawing*

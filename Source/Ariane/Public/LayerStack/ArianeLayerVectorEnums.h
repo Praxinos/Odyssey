@@ -24,4 +24,6 @@ enum class EArianeDrawingOrientation : uint8
     YZ,
     ZX,
     View,
+
+    Count UMETA(Hidden), // Array size
 };
