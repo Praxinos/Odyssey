@@ -492,23 +492,33 @@ FOdysseyTelemetry::RegisterOnAssetCreation()
 {
     FAssetRegistryModule& AssetRegistryModule = FModuleManager::LoadModuleChecked<FAssetRegistryModule>( AssetRegistryConstants::ModuleName );
 
-    AssetRegistryModule.Get().OnAssetAdded().AddLambda( [this]( const FAssetData& iAssetData )
-                                                        {
-                                                            FAssetRegistryModule& AssetRegistryModule = FModuleManager::LoadModuleChecked<FAssetRegistryModule>( AssetRegistryConstants::ModuleName );
-                                                            // To ignore all assets loading at startup and just care when new assets are created
-                                                            if( AssetRegistryModule.Get().IsLoadingAssets() )
-                                                                return;
+    // OnInMemoryAssetCreated() is broadcast by FAssetRegistryModule::AssetCreated(), which the editor calls when an asset is created in memory:
+    // - IAssetTools::CreateAsset() (factories, Content Browser "Add" menu, our own tools)
+    // - imports (IAssetTools::ImportAssets(), auto-reimport of a new source file)
+    // - duplications (IAssetTools::DuplicateAsset(), ObjectTools::DuplicateSingleObject())
+    // - blueprint creation (FKismetEditorUtilities::CreateBlueprint())
+    //
+    // Unlike OnAssetAdded(), it is NOT broadcast for assets discovered on disk:
+    // startup scan, plugin content, late mounted content, source control sync, files copied outside of the editor, ...
+    // Rename/move broadcasts OnAssetRenamed() instead, so a renamed asset is not counted as a new one.
+    //
+    // The AssetRegistry is a runtime module, so no WITH_EDITOR is needed: in a game, nothing calls AssetCreated() and the delegate never fires.
+    AssetRegistryModule.Get().OnInMemoryAssetCreated().AddLambda( [this]( UObject* iAsset )
+                                                                  {
+                                                                      if( !iAsset )
+                                                                          return;
 
-                                                            using FAssetAddedFields = FAssetAdded_TelemetryFields;
+                                                                      UClass* AssetClass = iAsset->GetClass();
+                                                                      if( !FOdysseyTelemetryModule::Get().IsAssetClassToTrackForCreation( AssetClass ) )
+                                                                          return;
 
-                                                            if( FOdysseyTelemetryModule::Get().IsAssetClassToTrackForCreation( iAssetData.GetClass() )
-                                                                && FPackageName::DoesPackageExist( iAssetData.PackageName.ToString() ) )
-                                                            {
-                                                                TArray<FAnalyticsEventAttribute> Attributes;
-                                                                Attributes.Emplace( FAssetAddedFields::AssetClassPath_KeyName_AsString, iAssetData.AssetClassPath.ToString() );
-                                                                //Attributes.Emplace( FAssetAddedFields::AssetFullName_KeyName_AsString, iAssetData.GetFullName() ); // Sensitive
+                                                                      using FAssetAddedFields = FAssetAdded_TelemetryFields;
 
-                                                                OdysseyAnalyticsProvider->RecordEvent( FAssetAddedFields::KeyName, Attributes );
-                                                            }
-                                                        } );
+                                                                      TArray<FAnalyticsEventAttribute> Attributes;
+                                                                      Attributes.Emplace( FAssetAddedFields::AssetClassPath_KeyName_AsString, AssetClass->GetClassPathName().ToString() );
+                                                                      //Attributes.Emplace( FAssetAddedFields::AssetFullName_KeyName_AsString, iAsset->GetFullName() ); // Sensitive
+
+                                                                      // RecordEvent() checks the provider, which is reset by EndSession()
+                                                                      RecordEvent( FAssetAddedFields::KeyName, Attributes );
+                                                                  } );
 }

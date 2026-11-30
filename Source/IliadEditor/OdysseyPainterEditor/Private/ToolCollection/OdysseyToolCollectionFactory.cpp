@@ -3,7 +3,6 @@
 
 #include "OdysseyToolCollectionFactory.h"
 
-#include "AssetRegistry/AssetRegistryModule.h"
 #include "Editor.h"
 #include "EditorStyleSet.h"
 #include "OdysseyToolCollection.h"
@@ -36,8 +35,6 @@ UOdysseyToolCollectionFactory::FactoryCreateNew(UClass* iClass, UObject* iParent
 
     toolCollection->PostEditChange();
     toolCollection->MarkPackageDirty();
-
-    FAssetRegistryModule::AssetCreated(toolCollection);
 
     return toolCollection;
 }
