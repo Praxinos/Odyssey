@@ -291,9 +291,6 @@ protected:
      */
     void SetSelectionDisplayVisible( bool bVisible );
 
-    // The selection display gets in the way of drawing: hidden while a tool is active, unless the tool sets this to false
-    bool bHideSelectionOutline = true;
-
     /**
      * @brief Draw the drawing grid
      * @param RenderAPI
@@ -318,6 +315,17 @@ protected:
     static FVector2D ScreenToHUD( FEditorViewportClient* ViewportClient, const FVector2D& ScreenPosition );
 
     static bool WorldToPixel( FSceneView* View, const FVector& WorldPosition, FVector2D& OutHUDPosition );
+    /**
+     * @brief same as FSceneView::DeprojectFVector2D but keeps the sub-pixel part of the position
+     * @param View
+     * @param ViewportPosition in pixels, same space as FSceneView::WorldToPixel
+     * @param OutRayOrigin
+     * @param OutRayDirection normalized
+     */
+    static void DeprojectViewportPosition( const FSceneView* View
+                                         , const FVector2D& ViewportPosition
+                                         , FVector& OutRayOrigin
+                                         , FVector& OutRayDirection );
     static bool WorldToScreen( FSceneView* View, const FVector& WorldPosition, FVector2D& OutHUDPosition );
     static bool WorldToHUD( FEditorViewportClient* ViewportClient
                           , FSceneView* View
@@ -504,6 +512,8 @@ protected:
     // Temp
     FPointQuadTree* PointQuadTree;
     FSegmentQuadTree* SegmentQuadTree;
+    // The selection display gets in the way of drawing: hidden while a tool is active, unless the tool sets this to false
+    bool bHideSelectionOutline;
 
 // HUD Tiles
 protected:

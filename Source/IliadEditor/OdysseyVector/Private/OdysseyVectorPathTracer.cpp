@@ -176,7 +176,8 @@ FOdysseyVectorPathTracer::GetSamplePointAtParameter( double iEdgeChainLength, do
 
         if( ( iAt >= ti ) && ( iAt <= tf ) )
         {
-            double t = iAt - ti;
+            // iAt is relative to the whole chain, t must be relative to this edge
+            double t = ( tf > ti ) ? ( iAt - ti ) / ( tf - ti ) : 0.0;
 
             samplePoint = mEdgeBuffer[i].p0 + ( mEdgeBuffer[i].p1 - mEdgeBuffer[i].p0 ) * t;
 
