@@ -143,6 +143,9 @@ FArianeEditorViewportToolkit::Init( const TSharedPtr<IToolkitHost>& iInitToolkit
     Editor->RegisterTabSpawners();
     Editor->RegisterTools();
 
+    // Processed from the viewport by FEditorModeTools::InputKey, and from the tabs by SLevelEditor::OnKeyDown
+    Editor->MapShortcuts( GetToolkitCommands() );
+
     // We create the Widgets now that we can can register to some delegates that they need to refresh themselves
     // just before Editor->Init() is called and will broadcast the delegates.
 

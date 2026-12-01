@@ -76,6 +76,7 @@ UArianeEditorPathPushTool::~UArianeEditorPathPushTool()
 
 UArianeEditorPathPushTool::UArianeEditorPathPushTool()
     : PickingRadius( 25.0f )
+    , bRestrictToSelectedTrees( false )
     , bMouseButtonDown ( false )
 {
     Icon = FArianeEditorStyle::Get().GetBrush( "ArianeEditor.ToolsTab.PathPush64");
@@ -84,7 +85,7 @@ UArianeEditorPathPushTool::UArianeEditorPathPushTool()
 }
 
 void
-UArianeEditorPathPushTool::OnPostUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent )
+UArianeEditorPathPushTool::OnPostPainting3DComponentUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent )
 {
     if( bInteractive == false )
     {
@@ -119,10 +120,11 @@ UArianeEditorPathPushTool::Reset()
 
     if( VectorLayer )
     {
-        VectorLayer->GetDrawing()->GetSelectedTrees( SelectedTrees );
-
-        // if nothing is selected, select the whole root group
-        if( SelectedTrees.IsEmpty() )
+        if( bRestrictToSelectedTrees )
+        {
+            VectorLayer->GetDrawing()->GetSelectedTrees( SelectedTrees );
+        }
+        else
         {
             SelectedTrees.Add( VectorLayer->GetDrawing()->GetRootGroup() );
         }
@@ -238,7 +240,9 @@ UArianeEditorPathPushTool::UnbindLayerStackDelegates( UArianeLayerStack* LayerSt
 void
 UArianeEditorPathPushTool::BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
 {
-    Painting3DComponent->OnPostUpdateDelegate().AddUObject( this, &UArianeEditorPathPushTool::OnPostUpdate, Painting3DComponent );
+    Painting3DComponent->OnPostUpdateDelegate().AddUObject( this
+                                                          , &UArianeEditorPathPushTool::OnPostPainting3DComponentUpdate
+                                                          , Painting3DComponent );
 
     BindLayerStackDelegates ( Painting3DComponent->GetLayerStack() );
 }
@@ -651,6 +655,28 @@ UArianeEditorPathPushTool::ExtendToolbar( UToolMenu* iToolMenu )
             FText()
         )
     );
+}
+
+void
+UArianeEditorPathPushTool::PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent)
+{
+    Super::PostEditChangeProperty(PropertyChangedEvent);
+
+    FName PropertyName = PropertyChangedEvent.GetPropertyName();
+    FName MemberPropertyName = PropertyChangedEvent.GetMemberPropertyName();
+
+    if( PropertyName == GET_MEMBER_NAME_CHECKED( UArianeEditorPathPushTool, bRestrictToSelectedTrees ) )
+    {
+        Reset();
+    }
+/*
+    PropertyChanged( PropertyChangedEvent.GetPropertyName()
+                   , PropertyChangedEvent.GetMemberPropertyName()
+                   , PropertyChangedEvent.ChangeType & EPropertyChangeType::Interactive );
+
+    PostPropertyChanged( PropertyChangedEvent.GetMemberPropertyName()
+                       , PropertyChangedEvent.ChangeType & EPropertyChangeType::Interactive );
+*/
 }
 
 void

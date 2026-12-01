@@ -113,6 +113,7 @@ public:
 
     virtual void ExtendToolbar( UToolMenu* iToolMenu ) override;
     bool IsMouseButtonDown();
+    virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
 
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;
@@ -142,7 +143,7 @@ protected:
     TSharedRef<SWidget> CreateModifierSegmentControl();
     void RebuildQuadTree( FEditorViewportClient* ViewportClient
                         , FSceneView* View );
-    void OnPostUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent );
+    void OnPostPainting3DComponentUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent );
     void Reset();
     void ResetQuadTree();
     void BindEditorDelegates();
@@ -161,13 +162,18 @@ protected:
 
 public:
     UPROPERTY( EditAnywhere
-             , Category=PathPushTool
+             , Category = PathPushTool
              , meta = ( ToolTip  = "Picking Radius"
                       , ClampMin = "0"
                       , UIMin    = "0"
                       , LinearDeltaSensitivity = "15"
                       , Delta = "1" ) )
     uint32 PickingRadius;
+
+    UPROPERTY( EditAnywhere
+             , Category = PathPushTool
+             , meta = ( ToolTip = "Restrict to selected trees if any" ) )
+    bool bRestrictToSelectedTrees;
 
 protected:
     bool bMouseButtonDown;

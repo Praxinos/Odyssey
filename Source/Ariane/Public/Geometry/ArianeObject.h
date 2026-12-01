@@ -195,7 +195,13 @@ public:
         * @brief Run a function to each object of the object tree
         * @param Callback the function to run
         */
-    static void Traverse( FArianeObject* Object, ETraversalPolicy TraversalPolicy, TFunctionRef<ETraversalReturnValue(FArianeObject*)> Callback );
+    static void Traverse( FArianeObject* Object
+                        , ETraversalPolicy TraversalPolicy
+                        , TFunctionRef<ETraversalReturnValue(FArianeObject*)> Callback );
+
+    static void Traverse( TArray<FArianeObject*>& Objects
+                       , ETraversalPolicy TraversalPolicy
+                       , TFunctionRef<ETraversalReturnValue(FArianeObject*)> Callback );
 
     /** Get object's parent object */
     FArianeObject* GetParent();

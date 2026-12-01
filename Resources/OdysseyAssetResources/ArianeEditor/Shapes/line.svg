@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Calque_1" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:svg="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Generator: Adobe Illustrator 29.3.1, SVG Export Plug-In . SVG Version: 2.1.0 Build 151)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #d0d0d0;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 60px;
+      }
+
+      .st1 {
+        fill: #00ad96;
+      }
+    </style>
+  </defs>
+  <line id="svg_6" class="st0" x1="76.1" y1="439.8" x2="440.6" y2="73.6"/>
+  <circle id="svg_7" class="st1" cx="76.1" cy="435.8" r="64"/>
+  <circle id="svg_8" class="st1" cx="440.6" cy="73.6" r="64"/>
+</svg>

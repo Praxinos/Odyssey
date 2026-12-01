@@ -276,6 +276,11 @@ public:
     bool bSplit;
 
     UPROPERTY( EditAnywhere
+             , Category = EraserTool
+             , meta = ( ToolTip = "Restrict to selected trees if any" ) )
+    bool bRestrictToSelectedTrees;
+
+    UPROPERTY( EditAnywhere
              , Category = EraserTool )
     EArianeEditorEraserToolPrimitiveBehaviour PrimitiveBehaviour;
 

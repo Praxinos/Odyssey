@@ -15,4 +15,10 @@ public:
     TSharedPtr<FUICommandList> Commands;
 
     TSharedPtr<FUICommandInfo> LaunchAriane;
+
+    // Tools
+    TSharedPtr<FUICommandInfo> ActivatePathDrawingTool;
+    TSharedPtr<FUICommandInfo> ActivatePathEditTool;
+    TSharedPtr<FUICommandInfo> ActivateEraserTool;
+    TSharedPtr<FUICommandInfo> ActivatePaintBucketTool;
 };
