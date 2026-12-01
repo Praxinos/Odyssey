@@ -301,6 +301,11 @@
             "LoadingPhase": "Default"
         },
         {
+            "Name": "InteractiveStoryboardBlueprintNodes",
+            "Type": "UncookedOnly",
+            "LoadingPhase": "Default"
+        },
+        {
             "Name": "InteractiveStoryboardEditor",
             "Type": "Editor",
             "LoadingPhase": "Default"

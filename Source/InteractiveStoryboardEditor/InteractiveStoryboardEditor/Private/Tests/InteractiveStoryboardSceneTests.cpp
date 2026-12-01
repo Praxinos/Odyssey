@@ -22,6 +22,7 @@
 #include "InteractiveStoryboardScene.h"
 #include "InteractiveStoryboardSceneDetails.h"
 #include "InteractiveStoryboardSceneFactory.h"
+#include "InteractiveStoryboardTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,36 +32,6 @@ namespace InteractiveStoryboard
 {
 namespace Tests
 {
-
-static constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-
-/** Create a scene blueprint through the Content Browser factory, in an empty transient package. */
-static UWidgetBlueprint*
-CreateSceneBlueprint()
-{
-    const FString PackageName = FString::Printf( TEXT( "/Temp/InteractiveStoryboardTests/Scene_%s" ), *FGuid::NewGuid().ToString() );
-    UPackage* Package = CreatePackage( *PackageName );
-    Package->SetFlags( RF_Transient );
-
-    UInteractiveStoryboardSceneFactory* Factory = NewObject<UInteractiveStoryboardSceneFactory>();
-    return Cast<UWidgetBlueprint>( Factory->FactoryCreateNew( UWidgetBlueprint::StaticClass(), Package, TEXT( "WBP_TestScene" ), RF_Public | RF_Standalone | RF_Transient, nullptr, GWarn ) );
-}
-
-/** Destroy a test blueprint and its generated class. */
-static void
-DestroySceneBlueprint( UBlueprint* Blueprint )
-{
-    if( !Blueprint )
-        return;
-
-    if( UClass* GeneratedClass = Blueprint->GeneratedClass )
-    {
-        GeneratedClass->ClassFlags |= CLASS_NewerVersionExists;
-        GeneratedClass->MarkAsGarbage();
-    }
-
-    Blueprint->MarkAsGarbage();
-}
 
 /** Return the only child of a Slate widget, or nullptr if it has not exactly one child. */
 static TSharedPtr<SWidget>
@@ -154,7 +125,7 @@ FInteractiveStoryboardSceneAssetContentTest::RunTest( const FString& Parameters 
     FKismetEditorUtilities::CompileBlueprint( Blueprint );
     TestEqual( TEXT( "The scene blueprint compiles without error" ), static_cast<int32>( Blueprint->Status.GetValue() ), static_cast<int32>( BS_UpToDate ) );
 
-    Tests::DestroySceneBlueprint( Blueprint );
+    Tests::DestroyTestBlueprint( Blueprint );
 
     return true;
 }
@@ -206,7 +177,7 @@ FInteractiveStoryboardSceneHierarchyTest::RunTest( const FString& Parameters )
         Scene->MarkAsGarbage();
     }
 
-    Tests::DestroySceneBlueprint( Blueprint );
+    Tests::DestroyTestBlueprint( Blueprint );
 
     return true;
 }
@@ -233,7 +204,7 @@ FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
     UInteractiveStoryboardScene* Scene = SceneClass ? CreateWidget<UInteractiveStoryboardScene>( World, SceneClass ) : nullptr;
     if( !TestNotNull( TEXT( "A scene widget is created from the blueprint" ), Scene ) )
     {
-        Tests::DestroySceneBlueprint( Blueprint );
+        Tests::DestroyTestBlueprint( Blueprint );
         return false;
     }
 
@@ -276,12 +247,7 @@ FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
     // Output values (protected, set through reflection like the Details panel does)
     const FName LeftValue( TEXT( "Left" ) );
     const FName RightValue( TEXT( "Right" ) );
-    FArrayProperty* OutputValuesProperty = FindFProperty<FArrayProperty>( UInteractiveStoryboardScene::StaticClass(), TEXT( "OutputValues" ) );
-    if( TestNotNull( TEXT( "The OutputValues property exists" ), OutputValuesProperty ) )
-    {
-        TArray<FName>* OutputValues = OutputValuesProperty->ContainerPtrToValuePtr<TArray<FName>>( Scene );
-        *OutputValues = { LeftValue, RightValue };
-    }
+    TestTrue( TEXT( "The output values are set" ), Tests::SetSceneOutputValues( *Scene, { LeftValue, RightValue } ) );
 
     int32 AnyExitCount = 0;
     UInteractiveStoryboardScene* ExitedScene = nullptr;
@@ -310,7 +276,7 @@ FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
 
     Scene->RemoveFromParent();
     Scene->MarkAsGarbage();
-    Tests::DestroySceneBlueprint( Blueprint );
+    Tests::DestroyTestBlueprint( Blueprint );
 
     return true;
 }
@@ -375,7 +341,7 @@ FInteractiveStoryboardSceneDetailsTest::RunTest( const FString& Parameters )
         }
     }
 
-    Tests::DestroySceneBlueprint( Blueprint );
+    Tests::DestroyTestBlueprint( Blueprint );
 
     return true;
 }
