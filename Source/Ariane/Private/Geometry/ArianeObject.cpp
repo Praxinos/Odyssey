@@ -442,6 +442,17 @@ FArianeObject::Traverse_Private( FArianeObject* Object
 }
 
 void
+FArianeObject::Traverse( TArray<FArianeObject*>& Objects
+                       , ETraversalPolicy TraversalPolicy
+                       , TFunctionRef<ETraversalReturnValue(FArianeObject*)> Callback )
+{
+    for( FArianeObject* Object : Objects )
+    {
+        Traverse_Private( Object, TraversalPolicy, Callback );
+    }
+}
+
+void
 FArianeObject::Traverse( FArianeObject* Object, ETraversalPolicy TraversalPolicy, TFunctionRef<ETraversalReturnValue(FArianeObject*)> Callback )
 {
     Traverse_Private( Object, TraversalPolicy, Callback );

@@ -32,7 +32,7 @@ UArianeEditorPathDrawingTool::~UArianeEditorPathDrawingTool()
 }
 
 UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
-    : Size( 25.0f )
+    : Size( 10.0 )
     , bPressureSensitivity( true )
     , LineType ( EArianePathLineType::Flat )
     , SegmentType ( EArianeEditorPathDrawingToolSegmentType::CubicBezier )
@@ -277,6 +277,20 @@ EditedPath->AddSegment( EditedPath->AllocCubicSegment( TestVertex1
                         Vertex0->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::None );
 
                         EditedPath->AddVertex( Vertex0 );
+
+                        // the mouse down point is the first point of the stroke, or else the tracer
+                        // starts on the first drag point, which can be several pixels away with a mouse
+                        if( SegmentType == EArianeEditorPathDrawingToolSegmentType::CubicBezier )
+                        {
+                            CurrentSegment = PathTracer.Trace( View
+                                                             , nullptr
+                                                             , Vertex0
+                                                             , nullptr
+                                                             , ViewportPosition
+                                                             , localCoords
+                                                             , localNormal
+                                                             , Radius );
+                        }
                     }
                     else
                     {

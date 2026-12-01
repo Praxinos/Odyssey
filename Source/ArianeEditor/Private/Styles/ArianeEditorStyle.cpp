@@ -166,6 +166,12 @@ FArianeEditorStyle::Init()
     Set( "ArianeEditor.DrawingOrientation.LayerZX20", new IMAGE_BRUSH_SVG( "ArianeEditor/drawing_orientation_zx", Icon20x20 ) );
     Set( "ArianeEditor.DrawingOrientation.LayerDefined20", new IMAGE_BRUSH_SVG( "ArianeEditor/drawing_orientation_layer_defined", Icon20x20 ) );
 
+    // Ariane Editor Primitive Drawing Tool shapes (same icons and size as Odyssey's shape selector)
+    Set( "ArianeEditor.Shapes.Ellipse16"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Shapes/ellipse_filled"  , Icon16x16 ) );
+    Set( "ArianeEditor.Shapes.Rectangle16", new IMAGE_BRUSH_SVG( "ArianeEditor/Shapes/rectangle_filled", Icon16x16 ) );
+    Set( "ArianeEditor.Shapes.Line16"     , new IMAGE_BRUSH_SVG( "ArianeEditor/Shapes/line"            , Icon16x16 ) );
+    Set( "ArianeEditor.Shapes.Polygon16"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Shapes/polygon_filled"  , Icon16x16 ) );
+
     // Ariane Editor Scene Tree View
     Set( "ArianeEditor.SceneTreeView.Path", new IMAGE_BRUSH_SVG( "ArianeEditor/SceneTreeView/Path", Icon16x16 ) );
     Set( "ArianeEditor.SceneTreeView.Ellipse", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/Primitive_ellipse", Icon16x16));

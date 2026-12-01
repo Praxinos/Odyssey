@@ -4,6 +4,7 @@
 // ArianeEditor headers
 #include "ArianeEditor.h"
 #include "ArianeEditorModule.h"
+#include "ArianeEditorCommands.h"
 #include "ArianeEditorStyle.h"
 #include "ArianeEditorTool.h"
 #include "ArianeEditorSettings.h"
@@ -67,7 +68,7 @@ FArianeEditor::FArianeEditor( FArianeEditorViewportToolkit* iToolkit )
     , Name("ArianeEditor")
     , ColorType ( EOdysseyPainterEditorColorType::Raw )
     , DrawingOrigin ( EArianeDrawingOrigin::Layer )
-    , DrawingCoordinateSystem ( EArianeEditorDrawingCoordinateSystem::Local )
+    , DrawingCoordinateSystem ( EArianeEditorDrawingCoordinateSystem::Layer )
     , bShowGrid(true)
 {
     HUDDrawingFlags.Mode = FArianeEditorHUD::EMode::Object;
@@ -729,6 +730,48 @@ FArianeEditor::SetCurrentTool( UArianeEditorTool* Tool
         OnPostCurrentToolChanged.Broadcast();
 
     UToolMenus::Get()->RefreshMenuWidget(ToolbarMenuName);
+}
+
+void
+FArianeEditor::MapShortcuts( const TSharedRef<FUICommandList>& CommandList )
+{
+    const FArianeEditorCommands& Commands = FArianeEditorCommands::Get();
+
+    CommandList->MapAction( Commands.ActivatePathDrawingTool
+                          , FExecuteAction::CreateRaw( this, &FArianeEditor::ActivateToolFromShortcut, UArianeEditorPathDrawingTool::GetStaticType() )
+                          , FCanExecuteAction::CreateRaw( this, &FArianeEditor::CanActivateToolFromShortcut, UArianeEditorPathDrawingTool::GetStaticType() ) );
+
+    CommandList->MapAction( Commands.ActivatePathEditTool
+                          , FExecuteAction::CreateRaw( this, &FArianeEditor::ActivateToolFromShortcut, UArianeEditorPathEditTool::GetStaticType() )
+                          , FCanExecuteAction::CreateRaw( this, &FArianeEditor::CanActivateToolFromShortcut, UArianeEditorPathEditTool::GetStaticType() ) );
+
+    CommandList->MapAction( Commands.ActivateEraserTool
+                          , FExecuteAction::CreateRaw( this, &FArianeEditor::ActivateToolFromShortcut, UArianeEditorEraserTool::GetStaticType() )
+                          , FCanExecuteAction::CreateRaw( this, &FArianeEditor::CanActivateToolFromShortcut, UArianeEditorEraserTool::GetStaticType() ) );
+
+    CommandList->MapAction( Commands.ActivatePaintBucketTool
+                          , FExecuteAction::CreateRaw( this, &FArianeEditor::ActivateToolFromShortcut, UArianeEditorPaintBucketTool::GetStaticType() )
+                          , FCanExecuteAction::CreateRaw( this, &FArianeEditor::CanActivateToolFromShortcut, UArianeEditorPaintBucketTool::GetStaticType() ) );
+}
+
+void
+FArianeEditor::ActivateToolFromShortcut( FString ToolType )
+{
+    // Re-activating the current tool would restart it
+    if( IsCurrentTool( ToolType ) )
+    {
+        return;
+    }
+
+    // Same call as the tool selector
+    SetCurrentTool( ToolType, EToolShutdownType::Accept, true );
+}
+
+bool
+FArianeEditor::CanActivateToolFromShortcut( FString ToolType )
+{
+    // Same condition as the tool selector's visibility
+    return GetTool( ToolType )->IsActivable();
 }
 
 UInteractiveToolManager*

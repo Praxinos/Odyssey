@@ -36,6 +36,7 @@ UArianeEditorEraserTool::~UArianeEditorEraserTool()
 UArianeEditorEraserTool::UArianeEditorEraserTool()
     : Size( 20.0f )
     , bSplit ( true )
+    , bRestrictToSelectedTrees ( false )
     , PrimitiveBehaviour ( EArianeEditorEraserToolPrimitiveBehaviour::ConvertToPath )
     , CanvasRenderTarget ( nullptr )
     , Brush( nullptr )
@@ -455,10 +456,20 @@ UArianeEditorEraserTool::ErasePaths( FEditorViewportClient* ViewportClient
             TArray<FArianePath*> AddedPaths;
             TArray<FArianePath*> RemovedPaths;
             FArianeGroup* RootGroup = VectorLayer->GetDrawing()->GetRootGroup();
+            TArray<FArianeObject*> SelectedTrees;
+
+            if( bRestrictToSelectedTrees )
+            {
+                VectorLayer->GetDrawing()->GetSelectedTrees( SelectedTrees );
+            }
+            else
+            {
+                SelectedTrees.Add( RootGroup );
+            }
 
             VectorLayer->GetDrawing()->Modify();
 
-            FArianeObject::Traverse( RootGroup
+            FArianeObject::Traverse( SelectedTrees
                                    , FArianeObject::ETraversalPolicy::AllChildren
                                    , [ this
                                      , ViewportClient

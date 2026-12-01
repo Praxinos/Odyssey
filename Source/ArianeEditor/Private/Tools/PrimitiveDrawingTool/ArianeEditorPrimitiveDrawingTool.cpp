@@ -39,9 +39,9 @@ UArianeEditorPrimitiveDrawingTool::~UArianeEditorPrimitiveDrawingTool()
 }
 
 UArianeEditorPrimitiveDrawingTool::UArianeEditorPrimitiveDrawingTool()
-    : PrimitiveShapeType ( EArianePrimitiveToolShapeType::Polygon )
+    : PrimitiveShapeType ( EArianePrimitiveToolShapeType::Rectangle )
     , DivisionCount( 3 )
-    , StrokeWidth( 30.0f )
+    , StrokeWidth( 10.0 )
     , Uniform( false )
     , LineType ( EArianePathLineType::Flat )
     , MaterialInterface ( nullptr )

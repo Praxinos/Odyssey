@@ -35,6 +35,7 @@ class UArianeLayer;
 class UArianeLayerFolder;
 class UArianeLayerStack;
 struct FArianePrimitive;
+class FUICommandList;
 struct FArianeObject;
 
 UENUM()
@@ -190,6 +191,12 @@ public:
                        , bool TriggerEvent  );
 
     /**
+     * @brief Map the EdMode-wide shortcuts (tool activation, ...) to the given command list
+     * @param CommandList the toolkit command list
+     */
+    void MapShortcuts( const TSharedRef<FUICommandList>& CommandList );
+
+    /**
      * @brief Set the current paint color
      * @param InPaintcolor the paint color to use as the current
      */
@@ -286,6 +293,8 @@ protected:
     void ClearPainting3DComponents();
     void OnEditorSelectionChanged( UObject* NewSelection );
     void AddToolBuilder( UArianeEditorToolBuilder* ToolBuilder );
+    void ActivateToolFromShortcut( FString ToolType );
+    bool CanActivateToolFromShortcut( FString ToolType );
     void OnDrawingCoordinateSystemChanged( int32, ESelectInfo::Type );
     static void ConvertPrimitives( UArianePainting3DComponent* Painting3DComponent
                                  , TArray<FArianePrimitive*>& PrimitivesToConvert );

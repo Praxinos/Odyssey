@@ -549,9 +549,15 @@ FArianeEditorPathTracer::Flush( FSceneView* View
                 FVector LocalPoint = PointBuffer.Last().LocalPosition;
 
                 CurrentCubicSegment->GetVertex(1)->SetPosition( LocalPoint.X, LocalPoint.Y, LocalPoint.Z );
-                // last pressure read
-                CurrentCubicSegment->GetVertex(1)->SetRadius( PointBuffer.Last().Radius );
+                // keep the radius of the last record: the points read after it, less than SampleDistance
+                // away, are the pen being lifted on the spot and their pressure falls to zero
             }
+        }
+        else
+        {
+            // a click without drag: remove the zero length segment created at mouse down,
+            // the tool then removes the empty path
+            CubicPath->RemoveSegment( CurrentCubicSegment, true );
         }
 
         Reset();

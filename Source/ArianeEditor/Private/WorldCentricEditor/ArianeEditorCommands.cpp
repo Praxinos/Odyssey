@@ -12,6 +12,7 @@
 namespace
 {
     const FName ToolbarShortcuts = "Toolbar Shortcuts";
+    const FName ToolsShortcuts = "Tools Shortcuts";
 /*
     const FName BrushAlphaModeShortcuts = "Brush Alpha Mode Shortcuts";
     const FName ViewportShortcuts = "Viewport Shortcuts";
@@ -32,6 +33,7 @@ FArianeEditorCommands::FArianeEditorCommands()
                                       , FArianeEditorStyle::Get().GetStyleSetName() )
 {
     AddBundle(ToolbarShortcuts, LOCTEXT("editor-commands.category.toolbar-shortcuts", "Toolbar Shortcuts"));
+    AddBundle(ToolsShortcuts, LOCTEXT("editor-commands.category.tools-shortcuts", "Tools Shortcuts"));
 /*
     AddBundle(BrushAlphaModeShortcuts, LOCTEXT("editor-commands.category.brush-alpha-mode-shortcuts", "Brush Alpha Mode Shortcuts"));
     AddBundle(ViewportShortcuts, LOCTEXT("editor-commands.category.viewport-shortcuts", "Viewport Shortcuts"));
@@ -53,6 +55,34 @@ FArianeEditorCommands::RegisterCommands()
                      , "Ariane"
                      , EUserInterfaceActionType::Button
                      , FInputChord() );
+
+    UI_BUNDLE_COMMAND( ActivatePathDrawingTool
+                     , ToolsShortcuts
+                     , "Path Drawing Tool"
+                     , "Activate the Path Drawing tool"
+                     , EUserInterfaceActionType::Button
+                     , FInputChord( EKeys::B ) );
+
+    UI_BUNDLE_COMMAND( ActivatePathEditTool
+                     , ToolsShortcuts
+                     , "Path Edit Tool"
+                     , "Activate the Path Edit tool"
+                     , EUserInterfaceActionType::Button
+                     , FInputChord( EModifierKey::Shift, EKeys::D ) );
+
+    UI_BUNDLE_COMMAND( ActivateEraserTool
+                     , ToolsShortcuts
+                     , "Eraser Tool"
+                     , "Activate the Eraser tool"
+                     , EUserInterfaceActionType::Button
+                     , FInputChord( EKeys::E ) );
+
+    UI_BUNDLE_COMMAND( ActivatePaintBucketTool
+                     , ToolsShortcuts
+                     , "Paint Bucket Tool"
+                     , "Activate the Paint Bucket tool"
+                     , EUserInterfaceActionType::Button
+                     , FInputChord( EKeys::G ) );
 }
 
 #undef LOCTEXT_NAMESPACE

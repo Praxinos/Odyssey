@@ -12,6 +12,7 @@
 #include "ArianeEditorSceneTreeViewTab.h"
 #include "ArianeDrawingOrientationCustomization.h"
 #include "ArianePainting3DComponentCustomization.h"
+#include "ArianePrimitiveToolShapeTypeCustomization.h"
 #include "ArianeEditorDrawingMovieSceneTrack.h"
 #include "ArianeEditorStyle.h"
 #include "ArianeEditorViewportEdMode.h"
@@ -105,6 +106,8 @@ void
 FArianeEditorModule::StartupModule()
 {
     FArianeEditorStyle::Register(); // Must be done before Commands(), as it uses style
+
+    RegisterCommands();
 
     RegisterEditorMode();
 
@@ -215,6 +218,8 @@ FArianeEditorModule::ShutdownModule()
     UnregisterCustomization();
     UnregisterEditorMode();
     UnregisterSettings();
+
+    UnregisterCommands();
 
     FArianeEditorStyle::Unregister();
 
@@ -596,6 +601,7 @@ FArianeEditorModule::RegisterCommands()
 void
 FArianeEditorModule::UnregisterCommands()
 {
+    FArianeEditorCommands::Unregister();
 /* Gary
     FOdysseyPainterEditorCommands::Unregister();
     FOdysseyPainterEditorAnimationCommands::Unregister();
@@ -651,6 +657,11 @@ FArianeEditorModule::RegisterCustomizations()
         FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FArianeDrawingOrientationCustomization::MakeInstance)
     );
 
+    PropertyModule.RegisterCustomPropertyTypeLayout(
+        "EArianePrimitiveToolShapeType",
+        FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FArianePrimitiveToolShapeTypeCustomization::MakeInstance)
+    );
+
     PropertyModule.NotifyCustomizationModuleChanged();
 }
 
@@ -662,6 +673,7 @@ FArianeEditorModule::UnregisterCustomization()
     PropertyModule.UnregisterCustomClassLayout( UArianePainting3DComponent::StaticClass()->GetFName() );
 
     PropertyModule.UnregisterCustomPropertyTypeLayout("EArianeDrawingOrientation");
+    PropertyModule.UnregisterCustomPropertyTypeLayout("EArianePrimitiveToolShapeType");
 
     PropertyModule.NotifyCustomizationModuleChanged();
 }

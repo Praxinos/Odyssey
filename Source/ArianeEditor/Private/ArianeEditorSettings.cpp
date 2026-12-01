@@ -11,7 +11,7 @@
 
 UArianeEditorSettings::UArianeEditorSettings( const FObjectInitializer& iObjectInitializer )
     : Super( iObjectInitializer )
-    , DistanceToNewActor( 5000 )
+    , DistanceToNewActor( 200 )
     , DefaultPathDrawingMaterial( Cast<UMaterial>( StaticLoadObject( UMaterial::StaticClass()
                                                                    , nullptr
                                                                    , TEXT("/Odyssey/Materials/ArianeDefaultMaterial.ArianeDefaultMaterial") ) ) )
