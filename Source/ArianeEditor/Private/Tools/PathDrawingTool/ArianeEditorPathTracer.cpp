@@ -301,6 +301,9 @@ FArianeEditorPathTracer::CommitBestBezier( FArianeSegmentCubic* CubicSegment )
 {
     ExportBestBezier( CubicSegment );
 
+    // the ending vertex was created at the start of the segment, its radius must match where it ends
+    CubicSegment->GetVertex( 1 )->SetRadius( BestBezier.LastRecord.Radius );
+
     // very important. there is no best bezier anymore.
     BestBezier.bInited = false;
 
@@ -383,9 +386,12 @@ FArianeEditorPathTracer::Trace( FSceneView *View
                                              , PreviousEdge
                                              , CandidateBezier );
                 FVector2D NewEdgeViewportVector = ( ViewportPosition - PreviousEdge->P1.ViewportPosition ).GetSafeNormal();
+                // detect if smooth or not
+                bool PreviousRecordSmooth = PreviousEdge->ViewportVector.Dot( NewEdgeViewportVector ) > DotLimit;
 
-                // the first Bezier fits no matter what
-                if( BestBezier.bInited == false )
+                // the first Bezier fits no matter what,
+                // and a corner must end the Bezier, fitting or not
+                if( ( BestBezier.bInited == false ) || ( PreviousRecordSmooth == false ) )
                 {
                     bBezierFits = true;
                 }
@@ -406,8 +412,7 @@ FArianeEditorPathTracer::Trace( FSceneView *View
                     memcpy( BestBezier.Points, CandidateBezier, sizeof( CandidateBezier ) );
                 }
 
-                // detect if smooth or not
-                if( ( PreviousEdge->ViewportVector.Dot( NewEdgeViewportVector ) > DotLimit ) )
+                if( PreviousRecordSmooth )
                 {
                     EndingVertex->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::None );
                 }
@@ -416,11 +421,11 @@ FArianeEditorPathTracer::Trace( FSceneView *View
                     EndingVertex->DisableHandleAlignment();
                 }
 
-                bool PreviousRecordSmooth = EndingVertex->IsHandleAligned();
                 FTracerRecord PreviousRecordCopy = *PreviousRecord;
                 // the Emplace() funcs must be put after we are done with all the pointers form EdgeBuffer and RecordBuffer.
                 FTracerRecord* NewRecord = &RecordBuffer.Emplace_GetRef( ViewportPosition, LocalPosition, LocalNormal, Radius );
-                FTracerEdge* NewEdge = &EdgeBuffer.Emplace_GetRef( *PreviousRecord, *NewRecord );
+                // PreviousRecord may have been reallocated by the Emplace above
+                FTracerEdge* NewEdge = &EdgeBuffer.Emplace_GetRef( PreviousRecordCopy, *NewRecord );
 
                 // if the angle between the last 2 edges has passed a certain limit, commit the segment no matter what
                 if( ( PreviousRecordSmooth == false )
@@ -429,15 +434,9 @@ FArianeEditorPathTracer::Trace( FSceneView *View
                 {
                     FTracerRecord NewRecordCopy = *NewRecord;
                     FTracerEdge NewEdgeCopy = *NewEdge;
-                    //FArianeVertex* NewVertex = CommitVertex( BestBezier.LastRecord );
-                    // CommitSegment uses the Best Bezier found my MakeBezier
+                    FTracerRecord BestBezierLastRecord = BestBezier.LastRecord;
 
                     CommitBestBezier( CurrentCubicSegment );
-
-                    // Send it back to the last record we keep or else the handle commited vertex will be before
-                    // the ending vertex at first and that will put a mess on the next update of the
-                    // segment.
-                    EndingVertex->SetPosition( PreviousRecordCopy.LocalPosition );
 
                     // start a new bezier
                     CurrentCubicSegment = CreateCubicSegment ( EndingVertex
@@ -447,7 +446,17 @@ FArianeEditorPathTracer::Trace( FSceneView *View
                     RecordBuffer.Empty();
                     EdgeBuffer.Empty();
 
-                    // repopulate buffers
+                    // repopulate buffers from the end of the committed bezier, so that the shared vertex
+                    // stays where the bezier was fitted and the next bezier starts on it.
+                    // When it did not fit, the best bezier ends one record before PreviousRecord.
+                    if( bBezierFits == false )
+                    {
+                        PointBuffer.Add( BestBezierLastRecord );
+                        RecordBuffer.Add( BestBezierLastRecord );
+
+                        EdgeBuffer.Emplace( BestBezierLastRecord, PreviousRecordCopy );
+                    }
+
                     PointBuffer.Add( PreviousRecordCopy );
                     RecordBuffer.Add( PreviousRecordCopy );
 
@@ -459,9 +468,11 @@ FArianeEditorPathTracer::Trace( FSceneView *View
             }
             else
             {
+                // PreviousRecord may be reallocated by the Emplace below
+                FTracerRecord PreviousRecordCopy = *PreviousRecord;
                 FTracerRecord* NewRecord = &RecordBuffer.Emplace_GetRef( ViewportPosition, LocalPosition, LocalNormal, Radius );
 
-                EdgeBuffer.Emplace( *PreviousRecord, *NewRecord );
+                EdgeBuffer.Emplace( PreviousRecordCopy, *NewRecord );
             }
         }
     }
@@ -512,6 +523,23 @@ FArianeEditorPathTracer::Flush( FSceneView* View
 
         if( EdgeBuffer.Num() )
         {
+            FArianeVertex* FirstVertex = CurrentCubicSegment->GetVertex( 0 );
+            FVector CandidateBezier[4];
+
+            // like Odyssey, the last bezier is fitted on all the remaining edges, fitting or not:
+            // BestBezier may be stale (not computed since the last commit) or one record behind
+            TestBezier( View
+                      , FirstVertex->GetOtherSegment( CurrentCubicSegment )
+                      , FirstVertex
+                      , &EdgeBuffer[0]
+                      , &EdgeBuffer.Last()
+                      , CandidateBezier );
+
+            memcpy( BestBezier.Points, CandidateBezier, sizeof( CandidateBezier ) );
+            // CandidateBezier only holds positions: the record it ends on, whose radius
+            // CommitBestBezier applies to the ending vertex, must be updated as well
+            BestBezier.LastRecord = RecordBuffer.Last();
+
             CommitBestBezier( CurrentCubicSegment );
 
             // relocate the last vertex at the last entry
@@ -521,6 +549,8 @@ FArianeEditorPathTracer::Flush( FSceneView* View
                 FVector LocalPoint = PointBuffer.Last().LocalPosition;
 
                 CurrentCubicSegment->GetVertex(1)->SetPosition( LocalPoint.X, LocalPoint.Y, LocalPoint.Z );
+                // last pressure read
+                CurrentCubicSegment->GetVertex(1)->SetRadius( PointBuffer.Last().Radius );
             }
         }
 
