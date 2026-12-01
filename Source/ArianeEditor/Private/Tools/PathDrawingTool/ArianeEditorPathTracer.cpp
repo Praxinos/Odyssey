@@ -87,7 +87,7 @@ FArianeEditorPathTracer::GetEdgeChainLength( FTracerEdge* FirstEdge, FTracerEdge
         FTracerEdge* CurrentEdge = &EdgeBuffer[i];
 
         // Pointer arithmetic
-        if( ( CurrentEdge >= FirstEdge ) || ( CurrentEdge <= LastEdge ) )
+        if( ( CurrentEdge >= FirstEdge ) && ( CurrentEdge <= LastEdge ) )
         {
             Length += EdgeBuffer[i].LocalLength;
         }
@@ -98,37 +98,21 @@ FArianeEditorPathTracer::GetEdgeChainLength( FTracerEdge* FirstEdge, FTracerEdge
 
 /* AdjustBezier()
  *
- * The idea here is to adjust the cubic curve if it drifts away too much from the sample points
- * How do we do that ? We have the samples points :
+ * The candidate cubic is built from the entry and exit vectors, with handles at 0.33 the edge chain length.
+ * If it bulges more than the traced edges, we shorten both handles by the same ratio.
  *
- *      o o o o o o o
- *   A                 B
+ *                 M        M = middle of the candidate cubic, B(0.5)
+ *                 |
+ *        S .      | E      S = point at half the edge chain length
+ *           \     |        E = M - C
+ *   A ------------C------------ B     C = middle of the chord [A,B]
  *
- * and we have computed the cubic curve from entry vector and exit vector (first and last sample points).
- * The length of the handles by default is 0.35 the length of the distance between A and B.
- *      _____________
- *     /             \
- *    /               \
- *   A                 B
+ * Scaling both handles by Ratio moves M along E : M becomes C + E * Ratio.
+ * Ratio is the projection of S - C on E, divided by the length of E : ( S - C ).E / |E|^2
+ * (1 when S = M, 0 when S = C). The projection keeps only the part of S - C that runs along E.
+ * Ratio is clamped to [0,1] : handles are only shortened, never lengthened.
  *
- * We then pick a point P1 at position 0.33f and P2 at 0.66f on this cubic curve :
- *      _____________
- *     P1           P2
- *    /               \
- *   A                 B
- *
- * we compare this position with an interpolated sample point "s" located at 0.33f and 0.66f as well.
- *      _____________
- *     P1           P2
- *    /   s1     s2   \
- *   A                 B
- *
- * from the angles between vectors [A-B,A-P1] and [A-B,A-s1], we get a ratio that we use to decrease the length of the handles.
- * same goes for A-P2 and A-s2. Not perfect but not bad. Works only when decreasing the handles' length though, not increasing.
- *      _____________
- *    /               \
- *   A                 B
- *
+ * Projection-based adjustment suggested by Claude Opus 5.5 (Anthropic).
  */
 
 FVector
@@ -147,7 +131,8 @@ FArianeEditorPathTracer::GetSamplePointAtParameter( double iEdgeChainLength, dou
 
         if( ( iAt >= ti ) && ( iAt <= tf ) )
         {
-            double t = iAt - ti;
+            // iAt is relative to the whole chain, t must be relative to this edge
+            double t = ( tf > ti ) ? ( iAt - ti ) / ( tf - ti ) : 0.0;
 
             samplePoint = EdgeBuffer[i].P0.LocalPosition + ( EdgeBuffer[i].P1.LocalPosition - EdgeBuffer[i].P0.LocalPosition ) * t;
 
@@ -167,46 +152,19 @@ FArianeEditorPathTracer::AdjustBezier( FVector Bezier[4], double EdgeChainLength
                                                                , Bezier[3]
                                                                , 0.5f );
     FVector SampledPoint = GetSamplePointAtParameter( EdgeChainLength, 0.5f );
+    FVector ChordMiddle = ( Bezier[0] + Bezier[3] ) * 0.5;
+    FVector ExpectedOffset = ExpectedPoint - ChordMiddle;
+    double ExpectedOffsetSquaredLength = ExpectedOffset.SquaredLength();
 
-    AdjustBezierHandle( Bezier, ExpectedPoint, SampledPoint, 0 );
-    AdjustBezierHandle( Bezier, ExpectedPoint, SampledPoint, 3 );
-}
-
-void
-FArianeEditorPathTracer::AdjustBezierHandle( FVector Bezier[4]
-                                           , FVector& ExpectedPoint
-                                           , FVector& SampledPoint
-                                           , uint32 AtIndex )
-{
-    uint32 HandleID = ( AtIndex == 0 ) ? 1 : 2;
-    FVector& EndPoint = Bezier[AtIndex];
-    FVector& HandlePoint = Bezier[HandleID];
-    FVector EndPointToExpectedPoint = ExpectedPoint - EndPoint;
-    FVector EndPointToSampledPoint = SampledPoint - EndPoint;
-    FVector EndPointToHandlePoint = HandlePoint - EndPoint;
-
-    if ( EndPointToExpectedPoint.SquaredLength()
-      && EndPointToSampledPoint.SquaredLength()
-      && EndPointToHandlePoint.SquaredLength() )
+    // a straight candidate has no offset to scale
+    if( ExpectedOffsetSquaredLength > 0.0 )
     {
-        FVector direction = EndPointToHandlePoint;
-        EndPointToExpectedPoint.Normalize();
-        EndPointToSampledPoint.Normalize();
-        EndPointToHandlePoint.Normalize();
+        double Ratio = ( SampledPoint - ChordMiddle ).Dot( ExpectedOffset ) / ExpectedOffsetSquaredLength;
 
-        double dot0 = EndPointToHandlePoint.Dot( EndPointToExpectedPoint );
-        double angle0 = acos( ULIS::FMath::Clamp<double>( dot0, -1.0f, 1.0f ) );
-        double dot1 = EndPointToHandlePoint.Dot( EndPointToSampledPoint );
-        double angle1 = acos( ULIS::FMath::Clamp<double>( dot1, -1.0f, 1.0f ) );
+        Ratio = FMath::Clamp( Ratio, 0.0, 1.0 );
 
-        if ( angle1 > 0.1f )
-        {
-            double ratio = angle0 / angle1;
-
-            HandlePoint.X = EndPoint.X + ( direction.X * ratio );
-            HandlePoint.Y = EndPoint.Y + ( direction.Y * ratio );
-            HandlePoint.Z = EndPoint.Z + ( direction.Z * ratio );
-        }
+        Bezier[1] = Bezier[0] + ( Bezier[1] - Bezier[0] ) * Ratio;
+        Bezier[2] = Bezier[3] + ( Bezier[2] - Bezier[3] ) * Ratio;
     }
 }
 

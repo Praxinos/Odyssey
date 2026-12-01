@@ -50,6 +50,7 @@ UArianeEditorTool::UArianeEditorTool()
     , bInited ( false )
     , PointQuadTree ( nullptr )
     , SegmentQuadTree ( nullptr )
+    , bHideSelectionOutline ( true )
     , VertexTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Vertex_Full") ) )
     , VertexContourTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Vertex_Contour") ) )
     , HandleTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Handle_Full") ) )
@@ -1245,6 +1246,29 @@ bool
 UArianeEditorTool::WorldToPixel( FSceneView* View, const FVector& WorldPosition, FVector2D& OutScreenPosition )
 {
     return View->WorldToPixel( WorldPosition, OutScreenPosition );
+}
+
+// FSceneView::DeprojectFVector2D truncates the screen position to whole pixels,
+// which loses the sub-pixel precision of DPI-scaled and stylus input.
+// static
+void
+UArianeEditorTool::DeprojectViewportPosition( const FSceneView* View
+                                            , const FVector2D& ViewportPosition
+                                            , FVector& OutRayOrigin
+                                            , FVector& OutRayDirection )
+{
+    const FIntRect& ViewRect = View->UnscaledViewRect;
+    const double NormalizedX = ( ViewportPosition.X - ViewRect.Min.X ) / ViewRect.Width();
+    const double NormalizedY = ( ViewportPosition.Y - ViewRect.Min.Y ) / ViewRect.Height();
+    const double ScreenSpaceX = ( NormalizedX - 0.5 ) * 2.0;
+    const double ScreenSpaceY = ( ( 1.0 - NormalizedY ) - 0.5 ) * 2.0;
+    const FMatrix& ClipToWorld = View->ViewMatrices.GetInvViewProjectionMatrix();
+    // same near (z=1) and direction (z=0.01) points as the engine
+    const FVector4 RayStart = ClipToWorld.TransformFVector4( FVector4( ScreenSpaceX, ScreenSpaceY, 1.0, 1.0 ) );
+    const FVector4 RayEnd = ClipToWorld.TransformFVector4( FVector4( ScreenSpaceX, ScreenSpaceY, 0.01, 1.0 ) );
+
+    OutRayOrigin = FVector( RayStart ) / RayStart.W;
+    OutRayDirection = ( FVector( RayEnd ) / RayEnd.W - OutRayOrigin ).GetSafeNormal();
 }
 
 // static

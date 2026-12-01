@@ -116,11 +116,16 @@ public:
     EArianeEditorPathDrawingToolSegmentType SegmentType;
 
     UPROPERTY( EditAnywhere
-             , Category = PathDrawingTool
-             , meta = ( ToolTip = "Tracing Fidelity"
-                      , EditCondition = "SegmentType == EArianeEditorPathDrawingToolSegmentType::CubicBezier"
-                      , EditConditionHides ) )
-    EArianeEditorPathDrawingToolTracingFidelity TracingFidelity;
+                , Category = PathDrawingTool
+                , meta=( DisplayName = "Tracing Fidelity"
+                       , ToolTip = "Tracing Fidelity"
+                       , UIMin = "0"
+                       , ClampMin = "0"
+                       , UIMax = "100"
+                       , ClampMax = "100"
+                       , Units = Percent ) )
+    float TracingFidelityPercent;
+
 
     UPROPERTY( EditAnywhere
              , Category = PathDrawingTool )

@@ -120,10 +120,6 @@ public:
     FArianeVertex* CommitVertex( const FTracerRecord& CommitRecord );
     void Reset();
     void AdjustBezier( FVector Bezier[4], double EdgeChainLength );
-    void AdjustBezierHandle( FVector Bezier[4]
-                           , FVector& ExpectedPoint
-                           , FVector& SampledPoint
-                           , uint32 At );
     FVector GetSamplePointAtParameter( double EdgeChainLength, double At );
     double GetEdgeChainLength( FTracerEdge* FirstEdge, FTracerEdge* LastEdge );
     void SetDotLimit( double DotLimit );

@@ -36,14 +36,14 @@ UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
     , bPressureSensitivity( true )
     , LineType ( EArianePathLineType::Flat )
     , SegmentType ( EArianeEditorPathDrawingToolSegmentType::CubicBezier )
-    , TracingFidelity( EArianeEditorPathDrawingToolTracingFidelity::Higher )
+    , TracingFidelityPercent( 90.0f )
     , MaterialInterface ( nullptr )
     , EditedPath(nullptr)
     , Cursor( EMouseCursor::Type::Crosshairs )
 {
     Icon = FArianeEditorStyle::Get().GetBrush( "ArianeEditor.ToolsTab.PathDrawing64");
 
-    PathTracer.SetTracingWidth( (double) TracingFidelity );
+    PathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
 
     bHasContextMenu = true;
 }
@@ -157,11 +157,12 @@ UArianeEditorPathDrawingTool::OnMouseHover( FEditorViewportClient* ViewportClien
             FVector2D ViewportPosition = FVector2D( ViewportClient->Viewport->GetMouseX()
                                                   , ViewportClient->Viewport->GetMouseY() );
 
-            View->DeprojectFVector2D( ViewportPosition
-                                    , RayOrigin
-                                    , RayDirection );
+            DeprojectViewportPosition( View
+                                     , ViewportPosition
+                                     , RayOrigin
+                                     , RayDirection );
 
-            Cursor = ( FArianeCore::IntersectPlane( DrawingPlane
+            Cursor =( FArianeCore::IntersectPlane( DrawingPlane
                                                   , RayOrigin
                                                   , RayDirection
                                                   , IntersectAt ) ) ? EMouseCursor::Type::Crosshairs
@@ -220,9 +221,10 @@ UArianeEditorPathDrawingTool::PlotVertex( FEditorViewportClient* ViewportClient
             FVector2D ViewportPosition = FVector2D( PointerState.ViewportX
                                                   , PointerState.ViewportY );
 
-            View->DeprojectFVector2D( ViewportPosition
-                                    , RayOrigin
-                                    , RayDirection );
+            DeprojectViewportPosition( View
+                                     , ViewportPosition
+                                     , RayOrigin
+                                     , RayDirection );
 
             if( FArianeCore::IntersectPlane( DrawingPlane, RayOrigin, RayDirection, IntersectAt ) )
             {
@@ -452,9 +454,9 @@ UArianeEditorPathDrawingTool::PostEditChangeProperty( FPropertyChangedEvent& Pro
     FName PropertyName = PropertyChangedEvent.GetPropertyName();
     FName MemberPropertyName = PropertyChangedEvent.GetMemberPropertyName();
 
-    if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, TracingFidelity) )
+    if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, TracingFidelityPercent) )
     {
-        PathTracer.SetTracingWidth( (double) TracingFidelity );
+        PathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
     }
 
     if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, MaterialInterface) )

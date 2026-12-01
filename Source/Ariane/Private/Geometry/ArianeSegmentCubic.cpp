@@ -151,7 +151,7 @@ FArianeSegmentCubic::BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
                                                                    , 0.5f );
     FVector MidVectors[2] = { MidPoint - Bezier[0], MidPoint - Bezier[3] };
     FVector StraightVectors[2] = { Bezier[1] - Bezier[0], Bezier[2] - Bezier[3] };
-    double DotLimit = 0.9994f; // cos 2 deg
+    double DotLimit = 0.99985; // ~cos 1 deg
     double SegmentLength = 0.0;
 
     //if( ( StraightVectors[0].IsNearlyZero() == false ) && ( StraightVectors[1].IsNearlyZero() == false ) )
