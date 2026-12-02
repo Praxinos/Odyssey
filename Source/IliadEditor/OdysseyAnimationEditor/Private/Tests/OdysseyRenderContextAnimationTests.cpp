@@ -3,14 +3,16 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
 #include "Misc/AutomationTest.h"
-#include "Misc/FileHelper.h"
+#include "Misc/NotNull.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
-#include "UObject/SoftObjectPath.h"
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAnimation.h"
@@ -26,159 +28,486 @@
 #include "OdysseyLighttable.h"
 #include "OdysseyRenderContext.h"
 
-namespace Odyssey::AnimationTiledTests
+#include "OdysseyAnimationEditorTestUtils.h"
+
+namespace Odyssey::RenderContextAnimationTests
 {
-UOdysseyAnimation* MakeAnimation(UObject* Outer, EOdysseyAnimationFormat Format);
-UOdysseyAnimationCellImageRaster* Cell(UOdysseyAnimation* Animation, int32 Index);
+using namespace Odyssey::AnimationEditorTests;
+
+/** The tolerance of a render of the cells of MakeAnimation() in an 8-bit animation, whose tiles hold half floats. */
+constexpr float FillTolerance = 0.002f;
+
+/** The tolerance of a render of cells replaced by a uniform color. */
+constexpr float ReplacementTolerance = 0.001f;
+
+/** Replaces the render of a node with a uniform color, in a render context. */
+void ReplaceWithColor(FOdysseyRenderContext& Context, FGuid RenderingId, FLinearColor Color)
+{
+    Context.Overrides.FindOrAdd(RenderingId).RenderReplacement = [Color](FRDGBuilder& Graph, ERHIFeatureLevel::Type, FRDGTextureRef Destination,
+        const FIntRect&, const FIntRect& Rect, const FMatrix&) -> void
+    {
+        AddClearRenderTargetPass(Graph, Destination, Color, Rect);
+    };
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextAnimationTest, "Odyssey.Rendering.Context.AnimationIntegration",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FOdysseyRenderContextAnimationTest::RunTest(const FString& Parameters)
+/** Returns a render context of a frame, replacing the first cell of MakeAnimation() with red and the second with green. */
+FOdysseyRenderContext MakeRedGreenContext(TNotNull<UOdysseyAnimation*> Animation, int32 Frame)
 {
-    using namespace Odyssey::AnimationTiledTests;
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), EOdysseyAnimationFormat::BGRA8));
+    FOdysseyRenderContext Context = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(Frame));
+    UOdysseyAnimationCellImageRaster* First = Cell(Animation, 0);
+    const FGuid FirstId = First->GetRenderingId();
+    ReplaceWithColor(Context, FirstId, FLinearColor::Red);
+    UOdysseyAnimationCellImageRaster* Second = Cell(Animation, 1);
+    const FGuid SecondId = Second->GetRenderingId();
+    ReplaceWithColor(Context, SecondId, FLinearColor::Green);
+    return Context;
+}
+
+/** Sets the frame of the animation extension of a render context. */
+void SetFrame(FOdysseyRenderContext& Context, int32 Frame)
+{
+    Context.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(Frame);
+}
+
+/** Returns the layer of the cells of MakeAnimation(). */
+UOdysseyAnimationLayer* FirstLayer(TNotNull<UOdysseyAnimation*> Animation)
+{
+    UOdysseyAnimationCellImageRaster* First = Cell(Animation, 0);
+    UOdysseyAnimationLayer* const Layer = First->GetLayer();
+    return CastChecked<UOdysseyAnimationLayer>(Layer);
+}
+
+/**
+ * Adds a stagger cell of four frames after the cells of MakeAnimation(), on frames 5 to 8. It loops on every previous frame:
+ * it shows the first cell on its frames 5 and 6, and the second cell on its frames 7 and 8.
+ */
+UOdysseyAnimationCellImageStagger* AddStagger(TNotNull<UOdysseyAnimation*> Animation)
+{
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation);
+    UClass* const StaggerClass = UOdysseyAnimationCellImageStagger::StaticClass();
+    UOdysseyAnimationCell* const AddedCell = Layer->AddCell(StaggerClass);
+    UOdysseyAnimationCellImageStagger* Stagger = CastChecked<UOdysseyAnimationCellImageStagger>(AddedCell);
+    Stagger->SetExposure(4);
+    return Stagger;
+}
+
+/** Checks that an exported 8-bit image holds the pattern Fill() writes with a seed, within one 8-bit step. */
+bool CheckExportedFill(FAutomationTestBase& Test, FStringView What, const FString& Path, uint8 Seed)
+{
+    const FString Label(What);
+    FImage Image;
+    const bool bLoaded = FImageUtils::LoadImage(*Path, Image);
+    if (!Test.TestTrue(Label + TEXT(": decode the exported image"), bLoaded))
+    {
+        return false;
+    }
+
+    const bool bWidth = Test.TestEqual(Label + TEXT(": exported width"), static_cast<int32>(Image.SizeX), Width);
+    const bool bHeight = Test.TestEqual(Label + TEXT(": exported height"), static_cast<int32>(Image.SizeY), Height);
+    if (!bWidth || !bHeight)
+    {
+        return false;
+    }
+
+    // Read the decoded bytes directly: the exported pixel converters of ImageCore are not linked by this module.
+    const bool bFormat = Test.TestTrue(Label + TEXT(": exported images decode to 8-bit BGRA"), Image.Format == ERawImageFormat::BGRA8);
+    const bool bGamma = Test.TestTrue(Label + TEXT(": exported images decode as sRGB"), Image.GammaSpace == EGammaSpace::sRGB);
+    if (!bFormat || !bGamma)
+    {
+        return false;
+    }
+
+    const TArrayView64<FColor> Pixels = Image.AsBGRA8();
+
+    for (int32 PixelY = 0; PixelY < Height; ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < Width; ++PixelX)
+        {
+            const FColor Expected = FillColor(Seed, PixelX, PixelY);
+            const FColor Actual = Pixels[int64(PixelY) * Image.SizeX + PixelX];
+            const bool bRedMatches = FMath::Abs(int32(Actual.R) - int32(Expected.R)) <= 1;
+            const bool bGreenMatches = FMath::Abs(int32(Actual.G) - int32(Expected.G)) <= 1;
+            const bool bBlueMatches = FMath::Abs(int32(Actual.B) - int32(Expected.B)) <= 1;
+            const bool bAlphaMatches = FMath::Abs(int32(Actual.A) - int32(Expected.A)) <= 1;
+            const bool bMatches = bRedMatches && bGreenMatches && bBlueMatches && bAlphaMatches;
+            if (!bMatches)
+            {
+                Test.AddError(FString::Printf(TEXT("%s: pixel (%d, %d) expected %s, got %s"), *Label, PixelX, PixelY, *Expected.ToString(), *Actual.ToString()));
+                return false;
+            }
+        }
+    }
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextLighttablePreviewTest, "Odyssey.Animation.RenderContext.LighttablePreviewOptIn",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** The decorator of a cell, e.g. its edit preview, applies to the lighttable keys showing the cell only when its override opts in. */
+bool FOdysseyRenderContextLighttablePreviewTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     UOdysseyAnimationCellImageRaster* First = Cell(Animation.Get(), 0);
     UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
+
+    // On frame 2, the second cell is shown, and the first one only through the previous key of the lighttable.
     FOdysseyRenderContext Context;
     Context.Type = EOdysseyRenderingType::Editor;
-    Context.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(2);
+    SetFrame(Context, 2);
     int32 DecoratorCalls = 0;
-    Context.Overrides.FindOrAdd(First->GetRenderingId()).RenderDecorator = [&DecoratorCalls](IOdysseyTextureRenderingAbility::FRenderFunction Original)
+    const FGuid FirstId = First->GetRenderingId();
+    Context.Overrides.FindOrAdd(FirstId).RenderDecorator = [&DecoratorCalls](IOdysseyTextureRenderingAbility::FRenderFunction Original)
+        -> IOdysseyTextureRenderingAbility::FRenderFunction
     {
         ++DecoratorCalls;
         return Original;
-    };
-    FOdysseyRenderOverride& SecondOverride = Context.Overrides.FindOrAdd(Second->GetRenderingId());
-    SecondOverride.RenderReplacement = [](FRDGBuilder& Graph, ERHIFeatureLevel::Type, FRDGTextureRef Target,
-        const FIntRect&, const FIntRect& Rect, const FMatrix&)
-    {
-        AddClearRenderTargetPass(Graph, Target, FLinearColor::Green, Rect);
     };
     TSharedPtr<FOdysseyLighttable> Lighttable = MakeShared<FOdysseyLighttable>();
     Lighttable->bIsActivated = true;
     Lighttable->PreviousKeys[0].bIsActivated = true;
     Lighttable->PreviousKeys[0].Opacity = 100.f;
-    Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>().Overrides.FindOrAdd(Second->GetLayer()->GetRenderingId()).Lighttable = Lighttable;
+    FOdysseyLayerStackRenderContext& LayerStackContext = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
+    UOdysseyAnimationLayer* SecondLayer = Second->GetLayer();
+    const FGuid SecondLayerId = SecondLayer->GetRenderingId();
+    LayerStackContext.Overrides.FindOrAdd(SecondLayerId).Lighttable = Lighttable;
+
     IOdysseyTextureRenderingAbility::FRenderFunction Draw;
-    TestTrue(TEXT("Build lighttable with overrides"), Animation->BuildRenderPipeline(Draw, {}, &Context));
-    TestEqual(TEXT("Preview excluded from lighttable by default"), DecoratorCalls, 0);
-    Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>().Overrides.FindOrAdd(First->GetRenderingId()).bApplyToLighttable = true;
-    FOdysseyAnimationRenderContext& AnimationContext = Context.FindOrAddExtension<FOdysseyAnimationRenderContext>();
-    AnimationContext.Frame = FFrameNumber(2);
-    TestTrue(TEXT("Build lighttable relative to context frame"), Animation->BuildRenderPipeline(Draw, {}, &Context));
-    TestEqual(TEXT("Lighttable decorator resolved exactly once"), DecoratorCalls, 1);
-    TestFalse(TEXT("Asset lighttable remains disabled"), Second->GetLayer()->GetLighttable().bIsActivated);
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(73, 67, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    Animation->Render_GameThread(Target.Get(), EOdysseyRenderingType::Render, &Context);
-    FOdysseyRenderContext SavedContext = Context;
-    Context.Overrides.Empty(); // Submitted commands must own the resolved preview.
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags Flags(RCM_MinMax);
-    Flags.SetLinearToGamma(false);
-    TestTrue(TEXT("Read preview"), Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags));
-    TestTrue(TEXT("Cell replacement survives context destruction"), Pixels.Num() > 0 && Pixels[0].Equals(FLinearColor::Green, 0.001f));
-    Animation->Render_GameThread(Target.Get(), EOdysseyRenderingType::Render);
-    FlushRenderingCommands();
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags);
-    TestTrue(TEXT("Cell data was never modified"), Pixels.Num() > 0 && !Pixels[0].Equals(FLinearColor::Green, 0.001f));
-    SavedContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(2);
-    Animation->Render_GameThread(Target.Get(), EOdysseyRenderingType::Render, &SavedContext);
-    FlushRenderingCommands();
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags);
-    TestTrue(TEXT("Animation extension selects the nonzero frame"), Pixels.Num() > 0 && Pixels[0].Equals(FLinearColor::Green, 0.001f));
-    SavedContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame.Reset();
-    Animation->RenderAndResize_GameThread(Target.Get(), EOdysseyRenderingType::Render, &SavedContext);
-    FlushRenderingCommands();
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags);
-    TestTrue(TEXT("Resize render uses frame zero after a nonzero request"), Pixels.Num() > 0 && !Pixels[0].Equals(FLinearColor::Green, 0.001f));
-    TestEqual(TEXT("Copied frame settings remain independent"), Context.GetExtension<FOdysseyAnimationRenderContext>()->Frame.GetValue().Value, 2);
+    const bool bBuilt = Animation->BuildRenderPipeline(Draw, {}, &Context);
+    if (!TestTrue(TEXT("Build the render with the lighttable override"), bBuilt))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("The preview is excluded from the lighttable by default"), DecoratorCalls, 0);
+
+    FOdysseyLayerStackRenderContext& PreviewLayerStackContext = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
+    PreviewLayerStackContext.Overrides.FindOrAdd(FirstId).bApplyToLighttable = true;
+    const bool bRebuilt = Animation->BuildRenderPipeline(Draw, {}, &Context);
+    if (!TestTrue(TEXT("Build the render with the preview applied to the lighttable"), bRebuilt))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("The preview applies to the lighttable key showing its cell"), DecoratorCalls, 1);
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLayerRenderContextTest, "Odyssey.Rendering.Context.AnimationLayerIntegration",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextLighttableAssetTest, "Odyssey.Animation.RenderContext.LighttableOverrideLeavesAsset",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FOdysseyAnimationLayerRenderContextTest::RunTest(const FString& Parameters)
+/** A lighttable override of a render context does not change the lighttable of the layer. */
+bool FOdysseyRenderContextLighttableAssetTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationTiledTests;
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), EOdysseyAnimationFormat::BGRA8));
-    UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(Cell(Animation.Get(), 0)->GetLayer());
-    FOdysseyRenderContext Context = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(-1));
-    const FLinearColor Colors[] = { FLinearColor::Red, FLinearColor::Green };
-    for (int32 Index = 0; Index < 2; ++Index)
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
+    FOdysseyRenderContext Context;
+    Context.Type = EOdysseyRenderingType::Editor;
+    SetFrame(Context, 2);
+    TSharedPtr<FOdysseyLighttable> Lighttable = MakeShared<FOdysseyLighttable>();
+    Lighttable->bIsActivated = true;
+    Lighttable->PreviousKeys[0].bIsActivated = true;
+    Lighttable->PreviousKeys[0].Opacity = 100.f;
+    FOdysseyLayerStackRenderContext& LayerStackContext = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
+    const FGuid LayerId = Layer->GetRenderingId();
+    LayerStackContext.Overrides.FindOrAdd(LayerId).Lighttable = Lighttable;
+
+    IOdysseyTextureRenderingAbility::FRenderFunction Draw;
+    const bool bBuilt = Animation->BuildRenderPipeline(Draw, {}, &Context);
+    if (!TestTrue(TEXT("Build the render with the lighttable override"), bBuilt))
     {
-        const FLinearColor Color = Colors[Index];
-        Context.Overrides.FindOrAdd(Cell(Animation.Get(), Index)->GetRenderingId()).RenderReplacement =
-            [Color](FRDGBuilder& Graph, ERHIFeatureLevel::Type, FRDGTextureRef Destination,
-                const FIntRect&, const FIntRect& Rect, const FMatrix&)
-            {
-                AddClearRenderTargetPass(Graph, Destination, Color, Rect);
-            };
+        return false;
     }
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(73, 67, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    const TFunction<FLinearColor()> ReadPreview = [&]()
+
+    TestFalse(TEXT("The lighttable of the layer remains disabled"), Layer->GetLighttable().bIsActivated);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextOverrideLifetimeTest, "Odyssey.Animation.RenderContext.OverrideOutlivesContext",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A render submitted with a cell replacement shows it once executed, even when its render context changed or died in between. */
+bool FOdysseyRenderContextOverrideLifetimeTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeRenderTarget();
     {
+        FOdysseyRenderContext Context = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(2));
+        UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
+        const FGuid SecondId = Second->GetRenderingId();
+        ReplaceWithColor(Context, SecondId, FLinearColor::Green);
         Animation->Render_GameThread(Target.Get(), EOdysseyRenderingType::Render, &Context);
-        FlushRenderingCommands();
-        TArray<FLinearColor> Pixels;
-        FReadSurfaceDataFlags Flags(RCM_MinMax);
-        Flags.SetLinearToGamma(false);
-        if (!Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags) || Pixels.IsEmpty())
+        // Submitted commands must own the resolved replacement.
+        Context.Overrides.Empty();
+    }
+
+    // The context is destroyed before the rendering commands execute.
+    const TArray<FLinearColor> Pixels = ReadPixels(Target.Get());
+    CheckUniform(*this, TEXT("The replacement survives its context"), Pixels, FLinearColor::Green, ReplacementTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextOverrideDataTest, "Odyssey.Animation.RenderContext.OverrideLeavesCellData",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Rendering a cell replaced by a render context does not change the pixels of the cell. */
+bool FOdysseyRenderContextOverrideDataTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    FOdysseyRenderContext Context = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(2));
+    UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
+    const FGuid SecondId = Second->GetRenderingId();
+    ReplaceWithColor(Context, SecondId, FLinearColor::Green);
+    const TArray<FLinearColor> Replaced = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("The replaced cell is rendered as the replacement"), Replaced, FLinearColor::Green, ReplacementTolerance);
+    const TArray<FLinearColor> Expected = ExpectedFillPixels(SecondSeed);
+    const TArray<FLinearColor> Rendered = Render(Animation.Get(), 2, EOdysseyRenderingType::Render);
+    ComparePixels(*this, TEXT("Without the replacement, the cell renders its own pixels"), Expected, Rendered, FillTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextFrameTest, "Odyssey.Animation.RenderContext.FrameSelection",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** The frame of the animation extension of a render context selects the frame an animation renders. */
+bool FOdysseyRenderContextFrameTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    FOdysseyRenderContext Context;
+    SetFrame(Context, 2);
+    const TArray<FLinearColor> Expected = ExpectedFillPixels(SecondSeed);
+    const TArray<FLinearColor> Rendered = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    ComparePixels(*this, TEXT("Frame 2 shows the second cell"), Expected, Rendered, FillTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationStaggerColorsTest, "Odyssey.Animation.Stagger.RendersReferencedCellColors",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/**
+ * A stagger cell renders the pixels of the cell it references, whether the animation blends linear or encoded colors:
+ * the colors of the referenced cell are converted once, not again by the stagger cell.
+ */
+bool FOdysseyAnimationStaggerColorsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const bool bLinearCompositing : { false, true })
+    {
+        FString Mode = TEXT("encoded compositing");
+        if (bLinearCompositing)
         {
-            AddError(TEXT("Unable to read animation layer output"));
-            return FLinearColor::Transparent;
+            Mode = TEXT("linear compositing");
         }
-        return Pixels[0];
-    };
-    TestTrue(TEXT("Before the animation range, None clears the output"), ReadPreview().Equals(FLinearColor::Transparent));
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+        Animation->SetLinearCompositing(bLinearCompositing);
+        AddStagger(Animation.Get());
+        FOdysseyRenderContext Context;
+        SetFrame(Context, 5);
+        const TArray<FLinearColor> Rendered = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+        const TArray<FLinearColor> Expected = ExpectedFillPixels(FirstSeed);
+        ComparePixels(*this, Mode + TEXT(": frame 5 shows the pixels of the first cell"), Expected, Rendered, FillTolerance);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextResizeFrameTest, "Odyssey.Animation.RenderContext.ResizeDefaultsToFrameZero",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A resized render whose render context has no frame anymore renders frame 0. */
+bool FOdysseyRenderContextResizeFrameTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    FOdysseyRenderContext Context = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(2));
+    FOdysseyAnimationRenderContext& AnimationContext = Context.FindOrAddExtension<FOdysseyAnimationRenderContext>();
+    AnimationContext.Frame.Reset();
+    TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeRenderTarget();
+    Animation->RenderAndResize_GameThread(Target.Get(), EOdysseyRenderingType::Render, &Context);
+
+    const TArray<FLinearColor> Expected = ExpectedFillPixels(FirstSeed);
+    const TArray<FLinearColor> Rendered = ReadPixels(Target.Get());
+    ComparePixels(*this, TEXT("The resized render shows frame 0"), Expected, Rendered, FillTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextCopyTest, "Odyssey.Rendering.Context.Copy",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A copy of a render context clones its extensions: it starts with their values, and changing them leaves the original unchanged. */
+// To move to OdysseyRendering: it tests FOdysseyRenderContext, with the animation extension as the only extension at hand here.
+bool FOdysseyRenderContextCopyTest::RunTest(const FString& Parameters)
+{
+    FOdysseyRenderContext Original = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(2));
+    Original.Type = EOdysseyRenderingType::Editor;
+    const FGuid OverriddenId = FGuid::NewGuid();
+    Original.Overrides.FindOrAdd(OverriddenId);
+    FOdysseyRenderContext Copy = Original;
+    TestTrue(TEXT("The copy has the rendering type of the original"), Copy.Type == Original.Type);
+    TestTrue(TEXT("The copy has the overrides of the original"), Copy.Overrides.Contains(OverriddenId));
+    const FOdysseyAnimationRenderContext* CopiedExtension = Copy.GetExtension<FOdysseyAnimationRenderContext>();
+    if (!TestNotNull(TEXT("The copy has the extension"), CopiedExtension))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The copied extension has a frame"), CopiedExtension->Frame.IsSet()))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("The copied extension has the frame of the original"), CopiedExtension->Frame.GetValue().Value, 2);
+
+    FOdysseyAnimationRenderContext& CopyExtension = Copy.FindOrAddExtension<FOdysseyAnimationRenderContext>();
+    CopyExtension.Frame.Reset();
+    const FOdysseyAnimationRenderContext* OriginalExtension = Original.GetExtension<FOdysseyAnimationRenderContext>();
+    if (!TestNotNull(TEXT("The original keeps its extension"), OriginalExtension))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The original keeps its frame"), OriginalExtension->Frame.IsSet()))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("Changing the copy leaves the frame of the original"), OriginalExtension->Frame.GetValue().Value, 2);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLayerPreBehaviourTest, "Odyssey.Animation.Layer.PreBehaviour",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Before the range of its cells, a layer renders nothing, or its first cell (Hold), its last (Loop) or its first reflected (PingPong). */
+bool FOdysseyAnimationLayerPreBehaviourTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
+    const FOdysseyRenderContext Context = MakeRedGreenContext(Animation.Get(), -1);
+    const TArray<FLinearColor> NonePixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Before the animation range, None clears the output"), NonePixels, FLinearColor::Transparent, ReplacementTolerance);
     Layer->SetPreBehaviour(EOdysseyLayerImagePostBehaviour::Hold);
-    TestTrue(TEXT("Pre Hold renders the first cell"), ReadPreview().Equals(FLinearColor::Red));
+    const TArray<FLinearColor> HoldPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Pre Hold renders the first cell"), HoldPixels, FLinearColor::Red, ReplacementTolerance);
     Layer->SetPreBehaviour(EOdysseyLayerImagePostBehaviour::Loop);
-    TestTrue(TEXT("Pre Loop renders the last cell"), ReadPreview().Equals(FLinearColor::Green));
+    const TArray<FLinearColor> LoopPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Pre Loop renders the last cell"), LoopPixels, FLinearColor::Green, ReplacementTolerance);
     Layer->SetPreBehaviour(EOdysseyLayerImagePostBehaviour::PingPong);
-    TestTrue(TEXT("Pre PingPong reflects into the first cell"), ReadPreview().Equals(FLinearColor::Red));
-    Context.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(5);
-    TestTrue(TEXT("After the animation range, None clears the output"), ReadPreview().Equals(FLinearColor::Transparent));
+    const TArray<FLinearColor> PingPongPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Pre PingPong reflects into the first cell"), PingPongPixels, FLinearColor::Red, ReplacementTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLayerPostBehaviourTest, "Odyssey.Animation.Layer.PostBehaviour",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** After the range of its cells, a layer renders nothing, or its last cell (Hold), its first (Loop) or its cells reflected (PingPong). */
+bool FOdysseyAnimationLayerPostBehaviourTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
+    FOdysseyRenderContext Context = MakeRedGreenContext(Animation.Get(), 5);
+    const TArray<FLinearColor> NonePixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("After the animation range, None clears the output"), NonePixels, FLinearColor::Transparent, ReplacementTolerance);
     Layer->SetPostBehaviour(EOdysseyLayerImagePostBehaviour::Hold);
-    TestTrue(TEXT("Post Hold renders the last cell"), ReadPreview().Equals(FLinearColor::Green));
+    const TArray<FLinearColor> HoldPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Post Hold renders the last cell"), HoldPixels, FLinearColor::Green, ReplacementTolerance);
     Layer->SetPostBehaviour(EOdysseyLayerImagePostBehaviour::Loop);
-    TestTrue(TEXT("Post Loop renders the first cell"), ReadPreview().Equals(FLinearColor::Red));
+    const TArray<FLinearColor> LoopPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Post Loop renders the first cell"), LoopPixels, FLinearColor::Red, ReplacementTolerance);
     Layer->SetPostBehaviour(EOdysseyLayerImagePostBehaviour::PingPong);
-    Context.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(7);
-    TestTrue(TEXT("Post PingPong reflects into the first cell"), ReadPreview().Equals(FLinearColor::Red));
+    SetFrame(Context, 7);
+    const TArray<FLinearColor> PingPongPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Post PingPong reflects into the first cell"), PingPongPixels, FLinearColor::Red, ReplacementTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLayerPostBehaviourCompositionTest, "Odyssey.Animation.Layer.CompositionFollowsPostBehaviour",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** After the range of its cells, the rendering composition of a layer holds the cell its post behaviour resolves, and only it. */
+bool FOdysseyAnimationLayerPostBehaviourCompositionTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
+    Layer->SetPostBehaviour(EOdysseyLayerImagePostBehaviour::PingPong);
     const TArray<FGuid> Composition = Layer->GetRenderingComposition(EOdysseyRenderingType::Render, 7);
-    TestTrue(TEXT("Rendering composition follows the resolved animation cell"), Composition.Contains(Cell(Animation.Get(), 0)->GetRenderingId()));
-    TestFalse(TEXT("Rendering composition excludes the other animation cell"), Composition.Contains(Cell(Animation.Get(), 1)->GetRenderingId()));
-    UOdysseyAnimationCellImageStagger* Stagger = CastChecked<UOdysseyAnimationCellImageStagger>(Layer->AddCell(UOdysseyAnimationCellImageStagger::StaticClass()));
-    Stagger->SetExposure(4);
-    Context.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(5);
-    TestTrue(TEXT("Stagger renders the first referenced cell"), ReadPreview().Equals(FLinearColor::Red));
-    Context.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(7);
-    TestTrue(TEXT("Stagger renders the later referenced cell"), ReadPreview().Equals(FLinearColor::Green));
-    FSoftClassPath LegacyStaggerPath(TEXT("/Script/OdysseyLayerStack.OdysseyLayerCellImageStagger"));
-    LegacyStaggerPath.FixupCoreRedirects();
-    TestTrue(TEXT("Serialized Stagger class path loads the moved class"),
-        LegacyStaggerPath.TryLoadClass<UOdysseyAnimationCell>() == UOdysseyAnimationCellImageStagger::StaticClass());
-    const FString ExportDirectory = FPaths::Combine(FPaths::ProjectIntermediateDir(), TEXT("OdysseyAnimationExportTests"));
+    UOdysseyAnimationCellImageRaster* First = Cell(Animation.Get(), 0);
+    const FGuid FirstId = First->GetRenderingId();
+    TestTrue(TEXT("Rendering composition follows the resolved animation cell"), Composition.Contains(FirstId));
+    UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
+    const FGuid SecondId = Second->GetRenderingId();
+    TestFalse(TEXT("Rendering composition excludes the other animation cell"), Composition.Contains(SecondId));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellStaggerTest, "Odyssey.Animation.Cell.Stagger",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A stagger cell renders the cells of the earlier frames of its layer it replicates. */
+bool FOdysseyAnimationCellStaggerTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    AddStagger(Animation.Get());
+    FOdysseyRenderContext Context = MakeRedGreenContext(Animation.Get(), 5);
+    const TArray<FLinearColor> FirstPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Stagger renders the first referenced cell"), FirstPixels, FLinearColor::Red, ReplacementTolerance);
+    SetFrame(Context, 7);
+    const TArray<FLinearColor> LaterPixels = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Render, &Context);
+    CheckUniform(*this, TEXT("Stagger renders the later referenced cell"), LaterPixels, FLinearColor::Green, ReplacementTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationExportImageSequenceTest, "Odyssey.Animation.Export.ImageSequence",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** An image sequence export writes one image per distinct frame, holding the pixels of the cells the frame resolves, stagger cells included. */
+bool FOdysseyAnimationExportImageSequenceTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    AddStagger(Animation.Get());
+    const FString IntermediateDirectory = FPaths::ProjectIntermediateDir();
+    const FString ExportDirectory = FPaths::Combine(IntermediateDirectory, TEXT("OdysseyAnimationExportTests"));
+    const FGuid ExportGuid = FGuid::NewGuid();
+    const FString ExportName = ExportGuid.ToString(EGuidFormats::Digits);
+    // Frames 5 and 6 show the first cell, frame 7 the second: only frames 5 and 7 are written.
     const TArray<FString> ExportedPaths = Odyssey::ExportAsImageSequence(Animation.Get(), FInt32Range(5, 7),
-        FGuid::NewGuid().ToString(EGuidFormats::Digits), ExportDirectory, EOdysseyExportImageFormat::PNG);
-    if (TestEqual(TEXT("Sequence export resolves both referenced animation cells"), ExportedPaths.Num(), 2))
+        ExportName, ExportDirectory, EOdysseyExportImageFormat::PNG);
+    IFileManager& FileManager = IFileManager::Get();
+    ON_SCOPE_EXIT
     {
-        TArray<uint8> FirstImage;
-        TArray<uint8> SecondImage;
-        TestTrue(TEXT("Read first exported image"), FFileHelper::LoadFileToArray(FirstImage, *ExportedPaths[0]));
-        TestTrue(TEXT("Read second exported image"), FFileHelper::LoadFileToArray(SecondImage, *ExportedPaths[1]));
-        TestTrue(TEXT("Exported animation frames have different pixels"), FirstImage != SecondImage);
-    }
-    for (const FString& ExportedPath : ExportedPaths)
+        for (const FString& ExportedPath : ExportedPaths)
+        {
+            FileManager.Delete(*ExportedPath);
+        }
+    };
+    if (!TestEqual(TEXT("Sequence export writes one image per distinct frame"), ExportedPaths.Num(), 2))
     {
-        IFileManager::Get().Delete(*ExportedPath);
+        return false;
     }
+
+    CheckExportedFill(*this, TEXT("Frame 5 shows the first cell"), ExportedPaths[0], FirstSeed);
+    CheckExportedFill(*this, TEXT("Frame 7 shows the second cell"), ExportedPaths[1], SecondSeed);
     return true;
 }
 #endif

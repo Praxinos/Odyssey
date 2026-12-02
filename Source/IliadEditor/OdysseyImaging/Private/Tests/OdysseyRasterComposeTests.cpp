@@ -21,6 +21,7 @@
 #include "OdysseyBlockTileUpload.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
+#include "Tests/OdysseyImagingTestUtils.h"
 #include "ULISLoaderModule.h"
 #include "ULISUtils.h"
 
@@ -82,15 +83,8 @@ enum class EStepSpace : uint8
     SRGBEncoded,
 };
 
-/** A deterministic byte of a pattern. */
-uint8 PatternByte(int32 PixelX, int32 PixelY, int32 Channel, int32 Seed)
-{
-    uint32 Hash = uint32(PixelX) * 73856093u ^ uint32(PixelY) * 19349663u ^ uint32(Channel + 1) * 83492791u ^ uint32(Seed) * 2654435761u;
-    Hash ^= Hash >> 13;
-    Hash *= 0x5bd1e995u;
-    Hash ^= Hash >> 15;
-    return static_cast<uint8>(Hash & 0xFF);
-}
+using Odyssey::ImagingTests::CreateFloatTarget;
+using Odyssey::ImagingTests::PatternByte;
 
 /** Converts a block to another format, at the origin, and waits for completion. */
 TSharedRef<::ULIS::FBlock> ConvertBlock(const ::ULIS::FBlock& Source, ::ULIS::eFormat Format)
@@ -157,35 +151,11 @@ TStrongObjectPtr<UOdysseyTiledImage> CreateImage(const ::ULIS::FBlock& Block, FF
     return Image;
 }
 
-/** Reads a render target as linear colors; empty when it cannot be read. */
-TArray<FLinearColor> ReadTarget(UTextureRenderTarget2D& Target)
-{
-    TArray<FLinearColor> Pixels;
-    FTextureRenderTargetResource* const Resource = Target.GameThread_GetRenderTargetResource();
-    if (!Resource || !Resource->ReadLinearColorPixels(Pixels))
-    {
-        Pixels.Reset();
-    }
-    return Pixels;
-}
-
-/** Creates a linear RGBA32F render target. */
-TStrongObjectPtr<UTextureRenderTarget2D> CreateFloatTarget(FIntPoint Size)
-{
-    UPackage* const TransientPackage = GetTransientPackage();
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>(TransientPackage));
-    Target->InitCustomFormat(Size.X, Size.Y, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    return Target;
-}
-
 /** Reads the canvas of an image as linear colors; empty when it cannot be read. */
 TArray<FLinearColor> ReadImage(const UOdysseyTiledImage& Image)
 {
-    TStrongObjectPtr<UTextureRenderTarget2D> Target = CreateFloatTarget(FIntPoint(Width, Height));
-    Image.Render(Target.Get(), FIntRect(0, 0, Width, Height), FIntPoint::ZeroValue);
-    FlushRenderingCommands();
-    return ReadTarget(*Target);
+    const FIntPoint Size(Width, Height);
+    return Odyssey::ImagingTests::RenderLinearPixels(&Image, Size);
 }
 
 /** Composes a stroke over the base the way the CPU paint engine does, and returns what the tiles then hold; empty on failure. */
@@ -357,7 +327,7 @@ TArray<FLinearColor> ComposeOnGPU(const UOdysseyTiledImage& Base, const ::ULIS::
             GraphBuilder.Execute();
         });
     FlushRenderingCommands();
-    const TArray<FLinearColor> AtlasPixels = ReadTarget(*Readback);
+    const TArray<FLinearColor> AtlasPixels = Odyssey::ImagingTests::ReadLinearPixels(Readback.Get());
     if (AtlasPixels.Num() != Extent.X * Extent.Y)
     {
         return {};
@@ -646,7 +616,10 @@ void TestCase(FAutomationTestBase& Test, const UOdysseyTiledImage& Base, const :
 }
 }
 
+// Transitional: ULIS is the oracle while CPU block edits (the paint engine legacy path, FOdysseyRasterBlockEdit) still draw.
+// Remove with the last CPU block edit, after turning the cases it checks into golden values as BlendFormulas does.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterComposeParityTest, "Odyssey.Imaging.RasterCompose.Parity", Odyssey::RasterComposeTests::TestFlags)
+/** The GPU compose gives the pixels of the ULIS CPU blend, within a step or two, for every mode both compute the same way. */
 bool FOdysseyRasterComposeParityTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::RasterComposeTests;

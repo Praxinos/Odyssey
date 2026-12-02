@@ -7,8 +7,6 @@
 
 #include "Engine/Texture2D.h"
 #include "Misc/AutomationTest.h"
-#include "TextureCompiler.h"
-#include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyColorConversionPass.h"
@@ -16,6 +14,7 @@
 #include "OdysseyTextureLayerImageRaster.h"
 #include "OdysseyTextureLayerStack.h"
 #include "OdysseyTextureLayerStackUserData.h"
+#include "Tests/OdysseyPainterEditorTestUtils.h"
 
 namespace Odyssey::PaintBucketDisplayedColorsTests
 {
@@ -41,24 +40,23 @@ UOdysseyTextureLayerStackUserData* MakeTexture(TStrongObjectPtr<UTexture2D>& Out
             Pixels.Add(PatternColor(X, Y));
         }
     }
-    OutTexture.Reset(NewObject<UTexture2D>(GetTransientPackage(), NAME_None, RF_Public | RF_Transactional));
-    OutTexture->Source.Init(Width, Height, 1, 1, TSF_BGRA8, reinterpret_cast<const uint8*>(Pixels.GetData()));
-    OutTexture->SRGB = true;
-    OutTexture->MipGenSettings = TMGS_NoMipmaps;
-    OutTexture->UpdateResource();
-    FTextureCompilingManager::Get().FinishCompilation({ OutTexture.Get() });
-
-    UOdysseyTextureLayerStackUserData* UserData = NewObject<UOdysseyTextureLayerStackUserData>(OutTexture.Get());
-    OutTexture->AddAssetUserData(UserData);
-    UserData->InitWithDefaultLayerStack();
-    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Manually);
-    return UserData;
+    using namespace Odyssey::PainterEditorTests;
+    // The default compression of the texture.
+    FTestTexture Test = MakeTestTexture(FIntPoint(Width, Height), Pixels, EEncoding::SRGB, NullOpt);
+    OutTexture = MoveTemp(Test.Texture);
+    return Test.UserData;
 }
 
 /** Checks that a block holds the bytes of the texture, as floats. */
 void CheckDisplayedColors(FAutomationTestBase& Test, const FString& What, const TSharedPtr<::ULIS::FBlock>& Block)
 {
-    if (!Test.TestTrue(FString::Printf(TEXT("%s: render read back"), *What), Block.IsValid() && Block->Width() == Width && Block->Height() == Height))
+    if (!Test.TestTrue(FString::Printf(TEXT("%s: render read back"), *What), Block.IsValid()))
+    {
+        return;
+    }
+    const bool bWidth = Test.TestEqual(FString::Printf(TEXT("%s: render width"), *What), int32(Block->Width()), Width);
+    const bool bHeight = Test.TestEqual(FString::Printf(TEXT("%s: render height"), *What), int32(Block->Height()), Height);
+    if (!bWidth || !bHeight)
     {
         return;
     }
@@ -91,6 +89,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPaintBucketDisplayedColorsTest, "Odysse
 bool FOdysseyPaintBucketDisplayedColorsTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::PaintBucketDisplayedColorsTests;
+    // The editor ships OpenColorIO: its absence fails the test rather than skipping it.
     if (!TestTrue(TEXT("OpenColorIO converts between linear and sRGB encoded colors"), FOdysseyColorConversions::IsAvailable()))
     {
         return false;

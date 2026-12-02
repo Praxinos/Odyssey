@@ -8,6 +8,7 @@
 #include "Editor.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Logging/StructuredLog.h"
 #include "Math/TranslationMatrix.h"
 #include "Misc/AutomationTest.h"
 #include "RenderGraphBuilder.h"
@@ -22,6 +23,7 @@
 #include "OdysseyRenderContext.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
+#include "Tests/OdysseyImagingTestUtils.h"
 
 namespace Odyssey::RasterEditSessionTests
 {
@@ -49,14 +51,15 @@ TStrongObjectPtr<UOdysseyTiledImage> MakeImage()
     return Image;
 }
 
+/** Reads a render target as linear colors; empty, with the reason logged, when it cannot be read. */
 TArray<FLinearColor> ReadTarget(UTextureRenderTarget2D* Target)
 {
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags Flags(RCM_MinMax);
-    Flags.SetLinearToGamma(false);
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags);
-    return Pixels;
+    if (!Target)
+    {
+        UE_LOGFMT(LogTemp, Error, "Cannot read a null render target.");
+        return {};
+    }
+    return Odyssey::ImagingTests::ReadLinearPixels(Target);
 }
 
 TArray<FLinearColor> ReadImage(const UOdysseyTiledImage& Image)
@@ -70,9 +73,7 @@ TArray<FLinearColor> ReadImage(const UOdysseyTiledImage& Image)
 TArray<FLinearColor> ReadReplacement(const IOdysseyTextureRenderingAbility::FRenderFunction& Draw, const FIntRect& SourceRect,
     const FIntRect& DestinationRect, const FMatrix& Transform)
 {
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(DestinationRect.Max.X, DestinationRect.Max.Y, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
+    const TStrongObjectPtr<UTextureRenderTarget2D> Target = Odyssey::ImagingTests::CreateFloatTarget(DestinationRect.Max);
     ENQUEUE_RENDER_COMMAND(OdysseyRasterEditSessionTestRenderArea)(
         [Target = Target.Get(), Draw, SourceRect, DestinationRect, Transform](FRHICommandListImmediate& RHICmdList)
         {
@@ -87,9 +88,7 @@ TArray<FLinearColor> ReadReplacement(const IOdysseyTextureRenderingAbility::FRen
 /** Renders a content replacement into a new float target. */
 TArray<FLinearColor> ReadReplacement(const IOdysseyTextureRenderingAbility::FRenderFunction& Draw)
 {
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(TestSize, TestSize, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
+    const TStrongObjectPtr<UTextureRenderTarget2D> Target = Odyssey::ImagingTests::CreateFloatTarget(FIntPoint(TestSize, TestSize));
     ENQUEUE_RENDER_COMMAND(OdysseyRasterEditSessionTestRender)(
         [Target = Target.Get(), Draw](FRHICommandListImmediate& RHICmdList)
         {
@@ -119,9 +118,16 @@ bool ComparePixels(FAutomationTestBase& Test, const TCHAR* What, const TArray<FL
     return true;
 }
 
+/** Returns the tile ids of an image, read from its private Tiles property; empty, with the reason logged, without the property. */
 TMap<FIntPoint, FOdysseyTileId> ReadTileIds(const UOdysseyTiledImage& Image)
 {
-    const FMapProperty* Property = FindFProperty<FMapProperty>(Image.GetClass(), TEXT("Tiles"));
+    const UClass* const ImageClass = Image.GetClass();
+    const FMapProperty* Property = FindFProperty<FMapProperty>(ImageClass, TEXT("Tiles"));
+    if (!Property)
+    {
+        UE_LOGF(LogTemp, Error, "%ls has no Tiles property to read the tile ids from.", *ImageClass->GetName());
+        return {};
+    }
     return *Property->ContainerPtrToValuePtr<TMap<FIntPoint, FOdysseyTileId>>(&Image);
 }
 
@@ -152,13 +158,23 @@ bool FOdysseyRasterEditSessionPreviewTest::RunTest(const FString& Parameters)
 
     TestFalse(TEXT("No session without size"), FOdysseyRasterEditSession::Begin(Id, *Image, FIntPoint::ZeroValue).IsValid());
     TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(Id, *Image, FIntPoint(TestSize, TestSize));
-    if (!TestTrue(TEXT("Begin a session"), Session.IsValid() && Session->IsActive()))
+    if (!TestTrue(TEXT("Begin a session"), Session.IsValid()))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("A new session is active"), Session->IsActive()))
     {
         return false;
     }
     ComparePixels(*this, TEXT("The target starts with the tiles"), Original, ReadTarget(Session->GetTarget()));
     const FOdysseyRenderOverride* Override = RenderPreview->GetContext().Overrides.Find(Id);
-    if (!TestTrue(TEXT("The preview replaces the edited content"), Override && Override->ContentReplacement))
+    if (!TestNotNull(TEXT("The preview overrides the edited content"), Override))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The preview replaces the edited content"), bool(Override->ContentReplacement)))
     {
         return false;
     }
@@ -168,7 +184,11 @@ bool FOdysseyRasterEditSessionPreviewTest::RunTest(const FString& Parameters)
     ClearTarget(*Session, Erased);
     TestTrue(TEXT("Edits invalidate the view"), PreviewInvalidations.Contains(Erased));
     const TArray<FLinearColor> Edited = ReadReplacement(RenderPreview->GetContext().Overrides.FindChecked(Id).ContentReplacement);
-    TestTrue(TEXT("The replacement shows the edit"), Edited.IsValidIndex(15 * TestSize + 15) && Edited[15 * TestSize + 15].Equals(FLinearColor::Transparent));
+    const int32 EditedIndex = 15 * TestSize + 15;
+    if (TestTrue(TEXT("The replacement is read"), Edited.IsValidIndex(EditedIndex)))
+    {
+        TestTrue(TEXT("The replacement shows the edit"), Edited[EditedIndex].Equals(FLinearColor::Transparent));
+    }
     ComparePixels(*this, TEXT("The tiles are not edited"), Original, ReadImage(*Image));
 
     // Beginning another session of the same content ends the first one.
@@ -214,7 +234,8 @@ bool FOdysseyRasterEditSessionCommitTest::RunTest(const FString& Parameters)
     int32 Changed = 0;
     for (const TPair<FIntPoint, FOdysseyTileId>& Pair : Before)
     {
-        Changed += !(After.FindChecked(Pair.Key) == Pair.Value);
+        const FOdysseyTileId* AfterId = After.Find(Pair.Key);
+        Changed += !AfterId || !(*AfterId == Pair.Value);
     }
     TestEqual(TEXT("The commit replaces the touched tile only"), Changed, 1);
 
@@ -247,8 +268,9 @@ bool FOdysseyRasterEditSessionEditedTilesTest::RunTest(const FString& Parameters
     const int32 TileSize = static_cast<int32>(Image->GetTileSize());
     const TArray<FIntRect> Expected = { FIntRect(0, 0, TileSize, TileSize), FIntRect(TileSize, TileSize, TestSize, TestSize) };
     const TArray<FIntRect> EditedRects = Session->GetEditedRects();
-    const bool bEditedWholeTiles = EditedRects.Num() == Expected.Num() && EditedRects.Contains(Expected[0]) && EditedRects.Contains(Expected[1]);
-    TestTrue(TEXT("The session remembers the whole tiles of its edits, clipped to the target"), bEditedWholeTiles);
+    TestEqual(TEXT("The session remembers one rect per edited tile"), EditedRects.Num(), Expected.Num());
+    TestTrue(TEXT("The session remembers the whole first tile"), EditedRects.Contains(Expected[0]));
+    TestTrue(TEXT("The session remembers the last tile, clipped to the target"), EditedRects.Contains(Expected[1]));
 
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyRasterEditSessionTests", "CommitEditedTiles", "Commit edited tiles"));
@@ -268,19 +290,25 @@ bool FOdysseyRasterEditSessionEditedTilesTest::RunTest(const FString& Parameters
             Changed.Add(Pair.Key);
         }
     }
-    const bool bOnlyEditedTiles = Changed.Num() == 2 && Changed.Contains(FIntPoint(0, 0)) && Changed.Contains(FIntPoint(1, 1));
-    TestTrue(TEXT("The commit replaces the edited tiles only"), bOnlyEditedTiles);
+    TestEqual(TEXT("The commit replaces the edited tiles only"), Changed.Num(), 2);
+    TestTrue(TEXT("The commit replaces the first edited tile"), Changed.Contains(FIntPoint(0, 0)));
+    TestTrue(TEXT("The commit replaces the last edited tile"), Changed.Contains(FIntPoint(1, 1)));
     const bool bUndone = GEditor->UndoTransaction();
     TestTrue(TEXT("Undo the commit"), bUndone);
 
     TSharedPtr<FOdysseyRasterEditSession> Empty = FOdysseyRasterEditSession::Begin(FGuid::NewGuid(), *Image, FIntPoint(TestSize, TestSize));
-    const bool bEmptyCommitted = Empty.IsValid() && Empty->Commit();
+    if (!TestTrue(TEXT("Begin a session without edit"), Empty.IsValid()))
+    {
+        return false;
+    }
+    const bool bEmptyCommitted = Empty->Commit();
     TestFalse(TEXT("A session without edit commits nothing"), bEmptyCommitted);
-    const bool bEmptyStillActive = Empty.IsValid() && Empty->IsActive();
+    const bool bEmptyStillActive = Empty->IsActive();
     TestFalse(TEXT("A session without edit ends at its commit"), bEmptyStillActive);
     return true;
 }
 
+// Remove with EOdysseyEditSessionAlpha::RestoredFromOriginal and the Original target of the session (TODO(GPU-tools)).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterEditSessionPreserveAlphaTest, "Odyssey.Imaging.RasterEditSession.PreserveAlpha", Odyssey::RasterEditSessionTests::TestFlags)
 /** A session preserving alpha shows and commits the edited colors with the alpha the tiles had at its beginning. */
 bool FOdysseyRasterEditSessionPreserveAlphaTest::RunTest(const FString& Parameters)
@@ -320,7 +348,12 @@ bool FOdysseyRasterEditSessionPreserveAlphaTest::RunTest(const FString& Paramete
     FOdysseyRenderContext Context;
     FOdysseyRasterEditSession::AddOverrides(Context);
     const FOdysseyRenderOverride* Override = Context.Overrides.Find(Id);
-    if (!TestTrue(TEXT("The session replaces the content"), Override && Override->ContentReplacement))
+    if (!TestNotNull(TEXT("The session overrides the content"), Override))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The session replaces the content"), bool(Override->ContentReplacement)))
     {
         return false;
     }
@@ -358,6 +391,7 @@ bool FOdysseyRasterEditSessionPreserveAlphaTest::RunTest(const FString& Paramete
     return true;
 }
 
+// Remove with EOdysseyEditSessionAlpha::RestoredFromOriginal and the Original target of the session (TODO(GPU-tools)).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterEditSessionPreserveAlphaAreaTest, "Odyssey.Imaging.RasterEditSession.PreserveAlphaPartialRender", Odyssey::RasterEditSessionTests::TestFlags)
 /**
  * A session preserving alpha composes the colors of its target with the original alpha over the area a render samples only.
@@ -370,7 +404,12 @@ bool FOdysseyRasterEditSessionPreserveAlphaAreaTest::RunTest(const FString& Para
     const TArray<FLinearColor> Original = ReadImage(*Image);
     const FGuid Id = FGuid::NewGuid();
     TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(Id, *Image, FIntPoint(TestSize, TestSize), EOdysseyEditSessionAlpha::RestoredFromOriginal);
-    if (!TestTrue(TEXT("Begin a session preserving alpha"), Session.IsValid() && Session->PreservesAlpha()))
+    if (!TestTrue(TEXT("Begin a session"), Session.IsValid()))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The session preserves alpha"), Session->PreservesAlpha()))
     {
         return false;
     }
@@ -380,7 +419,12 @@ bool FOdysseyRasterEditSessionPreserveAlphaAreaTest::RunTest(const FString& Para
     FOdysseyRenderContext Context;
     FOdysseyRasterEditSession::AddOverrides(Context);
     const FOdysseyRenderOverride* Override = Context.Overrides.Find(Id);
-    if (!TestTrue(TEXT("The session replaces the content"), Override && Override->ContentReplacement))
+    if (!TestNotNull(TEXT("The session overrides the content"), Override))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The session replaces the content"), bool(Override->ContentReplacement)))
     {
         return false;
     }

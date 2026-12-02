@@ -158,7 +158,7 @@ FOdysseyTelemetryAssetCreationInMemoryTest::RunTest( const FString& Parameters )
     FScopedTelemetryEventCapture Capture;
     if( !Capture.IsCapturing() )
     {
-        AddWarning( TEXT( "The telemetry provider is not available or acts as a null provider: events cannot be observed" ) );
+        AddWarning( TEXT( "SKIPPED: the telemetry provider is not available or acts as a null provider (telemetry disabled, or not an editor run): events cannot be observed" ) );
         return true;
     }
 
@@ -183,7 +183,7 @@ FOdysseyTelemetryAssetCreationDiskDiscoveryTest::RunTest( const FString& Paramet
     FScopedTelemetryEventCapture Capture;
     if( !Capture.IsCapturing() )
     {
-        AddWarning( TEXT( "The telemetry provider is not available or acts as a null provider: events cannot be observed" ) );
+        AddWarning( TEXT( "SKIPPED: the telemetry provider is not available or acts as a null provider (telemetry disabled, or not an editor run): events cannot be observed" ) );
         return true;
     }
 
@@ -206,14 +206,14 @@ FOdysseyTelemetryAssetCreationUntrackedClassTest::RunTest( const FString& Parame
 {
     if( FOdysseyTelemetryModule::Get().IsAssetClassToTrackForCreation( UCurveVector::StaticClass() ) )
     {
-        AddWarning( TEXT( "UCurveVector is tracked by another module: the untracked case cannot be tested with it" ) );
+        AddWarning( TEXT( "SKIPPED: UCurveVector is tracked by another module: the untracked case cannot be tested with it" ) );
         return true;
     }
 
     FScopedTelemetryEventCapture Capture;
     if( !Capture.IsCapturing() )
     {
-        AddWarning( TEXT( "The telemetry provider is not available or acts as a null provider: events cannot be observed" ) );
+        AddWarning( TEXT( "SKIPPED: the telemetry provider is not available or acts as a null provider (telemetry disabled, or not an editor run): events cannot be observed" ) );
         return true;
     }
 

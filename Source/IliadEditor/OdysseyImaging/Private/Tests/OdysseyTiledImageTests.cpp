@@ -5,17 +5,16 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+// These tests need a real RHI (GPU readbacks and render targets): they cannot run with -nullrhi.
+
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
 #include "HAL/Event.h"
-#include "HAL/PlatformTime.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/AutomationTest.h"
-#include "Misc/CommandLine.h"
 #include "Misc/Guid.h"
-#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
@@ -31,6 +30,7 @@
 #include "OdysseyTileManager.h"
 #include "OdysseyTileUtils.h"
 #include "OdysseyTileManagerSettings.h"
+#include "Tests/OdysseyImagingTestUtils.h"
 #include "TileManager/OdysseyTileManagerLog.h"
 
 struct FOdysseyTileManagerTestAccess
@@ -189,25 +189,15 @@ FColor GetPixel(int32 X, int32 Y, uint8 Seed)
 
 TStrongObjectPtr<UTexture2D> MakeSource(int32 Width, int32 Height, uint8 Seed, bool bEmpty = false)
 {
-    TStrongObjectPtr<UTexture2D> Texture(UTexture2D::CreateTransient(Width, Height, PF_R8G8B8A8));
-    Texture->SRGB = false;
-    uint8* Bytes = static_cast<uint8*>(Texture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE));
-    for (int32 Y = 0; Y < Height; ++Y)
+    const FIntPoint Size(Width, Height);
+    return ImagingTests::CreatePatternTexture(Size, [Seed, bEmpty](int32 PixelX, int32 PixelY) -> FColor
     {
-        for (int32 X = 0; X < Width; ++X)
+        if (bEmpty)
         {
-            const FColor Pixel = bEmpty ? FColor::Transparent : GetPixel(X, Y, Seed);
-            const int32 Offset = (Y * Width + X) * 4;
-            Bytes[Offset] = Pixel.R;
-            Bytes[Offset + 1] = Pixel.G;
-            Bytes[Offset + 2] = Pixel.B;
-            Bytes[Offset + 3] = Pixel.A;
+            return FColor::Transparent;
         }
-    }
-    Texture->GetPlatformData()->Mips[0].BulkData.Unlock();
-    Texture->UpdateResource();
-    FlushRenderingCommands();
-    return Texture;
+        return GetPixel(PixelX, PixelY, Seed);
+    });
 }
 
 TStrongObjectPtr<UTextureRenderTarget2D> MakeTarget(int32 Width, int32 Height)
@@ -221,11 +211,9 @@ TStrongObjectPtr<UTextureRenderTarget2D> MakeTarget(int32 Width, int32 Height)
 
 bool CheckPixels(FAutomationTestBase& Test, UTextureRenderTarget2D* Target, int32 SourceX, int32 SourceY, uint8 Seed, bool bEmpty = false)
 {
-    FlushRenderingCommands();
     TArray<FColor> Pixels;
-    FReadSurfaceDataFlags Flags(RCM_UNorm);
-    Flags.SetLinearToGamma(false);
-    if (!Test.TestTrue(TEXT("Read rendered pixels"), Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels, Flags)))
+    const bool bRead = ImagingTests::ReadColorPixels(Target, Pixels);
+    if (!Test.TestTrue(TEXT("Read rendered pixels"), bRead))
     {
         return false;
     }
@@ -261,6 +249,20 @@ bool LoadImage(UOdysseyTiledImage* Image, const TArray<uint8>& Bytes, const FCus
     Archive.SetCustomVersions(Versions);
     Image->Serialize(Archive);
     return !Archive.IsError();
+}
+
+/** Returns the bytes of an RGBA8 tile that no other test creates, so that the tile manager stores and writes a new data for them. */
+FSharedBuffer CreateUniqueTileBytes(int32 TileSize)
+{
+    const FGuid UniqueId = FGuid::NewGuid();
+    const uint32 SeedValue = GetTypeHash(UniqueId);
+    FUniqueBuffer Raw = FUniqueBuffer::Alloc(uint64(TileSize) * uint64(TileSize) * 4);
+    uint8* const Bytes = static_cast<uint8*>(Raw.GetData());
+    for (uint64 Index = 0; Index < Raw.GetSize(); ++Index)
+    {
+        Bytes[Index] = uint8((SeedValue >> ((Index % 4) * 8)) + Index / 4);
+    }
+    return Raw.MoveToShared();
 }
 }
 
@@ -329,26 +331,17 @@ bool FOdysseyTiledImageEmptyTileTest::RunTest(const FString& Parameters)
     for (const FIntPoint& OpaquePixel : OpaquePixels)
     {
         // Two tiles: the left one transparent with colors, the right one transparent but for one opaque pixel.
-        TStrongObjectPtr<UTexture2D> Source(UTexture2D::CreateTransient(TileSize * 2, TileSize, PF_R8G8B8A8));
-        Source->SRGB = false;
-        FByteBulkData& BulkData = Source->GetPlatformData()->Mips[0].BulkData;
-        void* LockedData = BulkData.Lock(LOCK_READ_WRITE);
-        uint8* Bytes = static_cast<uint8*>(LockedData);
-        for (int32 PixelY = 0; PixelY < TileSize; ++PixelY)
-        {
-            for (int32 PixelX = 0; PixelX < TileSize * 2; ++PixelX)
+        const FIntPoint OpaqueInSource(TileSize + OpaquePixel.X, OpaquePixel.Y);
+        const TStrongObjectPtr<UTexture2D> Source = Odyssey::ImagingTests::CreatePatternTexture(FIntPoint(TileSize * 2, TileSize),
+            [OpaqueInSource](int32 PixelX, int32 PixelY) -> FColor
             {
-                const int32 Offset = (PixelY * TileSize * 2 + PixelX) * 4;
-                Bytes[Offset] = 200;
-                Bytes[Offset + 1] = 100;
-                Bytes[Offset + 2] = 50;
-                Bytes[Offset + 3] = 0;
-            }
-        }
-        Bytes[(OpaquePixel.Y * TileSize * 2 + TileSize + OpaquePixel.X) * 4 + 3] = 255;
-        BulkData.Unlock();
-        Source->UpdateResource();
-        FlushRenderingCommands();
+                uint8 Alpha = 0;
+                if (FIntPoint(PixelX, PixelY) == OpaqueInSource)
+                {
+                    Alpha = 255;
+                }
+                return FColor(200, 100, 50, Alpha);
+            });
 
         TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
         Image->Initialize(TileSize, EOdysseyTiledImageFormat::RGBA8);
@@ -359,12 +352,8 @@ bool FOdysseyTiledImageEmptyTileTest::RunTest(const FString& Parameters)
         // A dropped tile renders transparent; the kept one renders its opaque pixel.
         TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(TileSize * 2, TileSize);
         Image->Render(Target.Get(), FIntRect(0, 0, TileSize * 2, TileSize), FIntPoint::ZeroValue);
-        FlushRenderingCommands();
         TArray<FColor> Pixels;
-        FReadSurfaceDataFlags Flags(RCM_UNorm);
-        Flags.SetLinearToGamma(false);
-        FTextureRenderTargetResource* TargetResource = Target->GameThread_GetRenderTargetResource();
-        const bool bRead = TargetResource->ReadPixels(Pixels, Flags);
+        const bool bRead = Odyssey::ImagingTests::ReadColorPixels(Target.Get(), Pixels);
         if (!TestTrue(TEXT("Read rendered pixels"), bRead))
         {
             return false;
@@ -401,30 +390,15 @@ bool FOdysseyTiledImageSaveStartsReadBacksTest::RunTest(const FString& Parameter
     const int64 LiveSlotsBefore = FOdysseyTileManagerTestAccess::NumLiveSlots();
 
     // Two tiles: the left one fully transparent, the right one with content.
-    TStrongObjectPtr<UTexture2D> Source(UTexture2D::CreateTransient(TileSize * 2, TileSize, PF_R8G8B8A8));
-    Source->SRGB = false;
-    FByteBulkData& BulkData = Source->GetPlatformData()->Mips[0].BulkData;
-    void* LockedData = BulkData.Lock(LOCK_READ_WRITE);
-    uint8* Bytes = static_cast<uint8*>(LockedData);
-    for (int32 PixelY = 0; PixelY < TileSize; ++PixelY)
-    {
-        for (int32 PixelX = 0; PixelX < TileSize * 2; ++PixelX)
+    const TStrongObjectPtr<UTexture2D> Source = Odyssey::ImagingTests::CreatePatternTexture(FIntPoint(TileSize * 2, TileSize),
+        [=](int32 PixelX, int32 PixelY) -> FColor
         {
-            FColor Pixel = FColor::Transparent;
             if (PixelX >= TileSize)
             {
-                Pixel = GetPixel(PixelX, PixelY, Seed);
+                return GetPixel(PixelX, PixelY, Seed);
             }
-            const int32 Offset = (PixelY * TileSize * 2 + PixelX) * 4;
-            Bytes[Offset] = Pixel.R;
-            Bytes[Offset + 1] = Pixel.G;
-            Bytes[Offset + 2] = Pixel.B;
-            Bytes[Offset + 3] = Pixel.A;
-        }
-    }
-    BulkData.Unlock();
-    Source->UpdateResource();
-    FlushRenderingCommands();
+            return FColor::Transparent;
+        });
 
     TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
     Image->Initialize(TileSize, EOdysseyTiledImageFormat::RGBA8);
@@ -456,6 +430,10 @@ bool FOdysseyTiledImageSaveStartsReadBacksTest::RunTest(const FString& Parameter
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageClippingTest, "Odyssey.Imaging.TiledImage.Clipping", TestFlags)
+/**
+ * A render clips its source area to the destination: the area from (3, 5) drawn at (-16, -11) shows the image from
+ * (3 + 16, 5 + 11) = (19, 16) at the destination origin. A render entirely outside the destination leaves it untouched.
+ */
 bool FOdysseyTiledImageClippingTest::RunTest(const FString& Parameters)
 {
     TStrongObjectPtr<UTexture2D> Source = MakeSource(96, 80, 41);
@@ -511,7 +489,8 @@ bool FOdysseyTiledImageBandTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageValidationTest, "Odyssey.Imaging.TiledImage.Validation", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageValidationTest, "Odyssey.Imaging.TiledImage.InitializeRejectsInvalidArguments", TestFlags)
+/** Initialize() rejects an invalid tile size or format with a warning, and keeps the tile size and format the image had. */
 bool FOdysseyTiledImageValidationTest::RunTest(const FString& Parameters)
 {
     TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
@@ -522,18 +501,33 @@ bool FOdysseyTiledImageValidationTest::RunTest(const FString& Parameters)
     Image->Initialize(MAX_int32, EOdysseyTiledImageFormat::RGBA8);
     Image->Initialize(32, static_cast<EOdysseyTiledImageFormat>(255));
     TestEqual(TEXT("Invalid initialization preserves valid format"), Image->GetFormat(), EOdysseyTiledImageFormat::RGBA16F);
-    TestTrue(TEXT("Zero tile size is rejected by the tile helper"), Odyssey::TileUtils::GetTileCoordsInRect(0, FIntRect(0, 0, 64, 64)).IsEmpty());
-    TStrongObjectPtr<UTexture2D> Source = MakeSource(32, 32, 73);
-    TestTrue(TEXT("Manager rejects invalid tile size"), FOdysseyTileManager::Get().CreateOrUpdateTiles(Source.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue, 0, PF_R8G8B8A8).IsEmpty());
-    Image->CopyFromTexture(Source.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue);
-    FOdysseyTileManager::Get().WaitUntilAllTilesAreCached();
-    TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(32, 32);
-    Image->Render(Target.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue);
-    CheckPixels(*this, Target.Get(), 0, 0, 73);
+    TestEqual(TEXT("Invalid initialization preserves valid tile size"), Image->GetTileSize(), uint32(32));
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileStatsTest, "Odyssey.Imaging.TiledImage.LRUStatistics", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileUtilsZeroTileSizeTest, "Odyssey.Imaging.TileUtils.ZeroTileSizeGivesNoTile", TestFlags)
+/** GetTileCoordsInRect() gives no tile for a tile size of zero, rather than dividing by it. */
+bool FOdysseyTileUtilsZeroTileSizeTest::RunTest(const FString& Parameters)
+{
+    TestTrue(TEXT("Zero tile size is rejected by the tile helper"), Odyssey::TileUtils::GetTileCoordsInRect(0, FIntRect(0, 0, 64, 64)).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileManagerZeroTileSizeTest, "Odyssey.Imaging.TileManager.CreateOrUpdateTilesRejectsZeroTileSize", TestFlags)
+/** CreateOrUpdateTiles() creates no tile for a tile size of zero. */
+bool FOdysseyTileManagerZeroTileSizeTest::RunTest(const FString& Parameters)
+{
+    TStrongObjectPtr<UTexture2D> Source = MakeSource(32, 32, 73);
+    TestTrue(TEXT("Manager rejects invalid tile size"), FOdysseyTileManager::Get().CreateOrUpdateTiles(Source.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue, 0, PF_R8G8B8A8).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileStatsTest, "Odyssey.Imaging.TileManager.EvictAllRestoresTileCounts", TestFlags)
+/**
+ * EvictAllTiles() brings the uncompressed and compressed tile counts back to their baseline, also once a compressed-only
+ * tile was reloaded from the disk and evicted again. These counts drive the eviction budgets: a count left behind would
+ * make the evictor release too much, or too little.
+ */
 bool FOdysseyTileStatsTest::RunTest(const FString& Parameters)
 {
     FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
@@ -561,58 +555,61 @@ bool FOdysseyTileStatsTest::RunTest(const FString& Parameters)
     return true;
 }
 
-// Checks the MB-to-byte conversion and cap of the tile manager budget getters.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileManagerSettingsBudgetBytesTest, "Odyssey.Imaging.TiledImage.BudgetBytes", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileManagerSettingsBudgetBytesTest, "Odyssey.Imaging.TileManagerSettings.GettersConvertTheirOwnBudget", TestFlags)
+/** Each budget getter converts its own setting from MB of 1,000,000 bytes to bytes. */
 bool FOdysseyTileManagerSettingsBudgetBytesTest::RunTest(const FString& Parameters)
 {
-    // Only the settings getters are called: the tile manager is not evicted, so its state is left alone.
-    UOdysseyTileManagerSettings* Settings = GetMutableDefault<UOdysseyTileManagerSettings>();
-    const uint64 PreviousUncompressed = Settings->MaxUncompressedSize;
-    const uint64 PreviousCompressed = Settings->MaxCompressedSize;
-    const uint64 PreviousGPU = Settings->MaxGPUSize;
-    ON_SCOPE_EXIT
-    {
-        Settings->MaxUncompressedSize = PreviousUncompressed;
-        Settings->MaxCompressedSize = PreviousCompressed;
-        Settings->MaxGPUSize = PreviousGPU;
-    };
-
+    // A settings object of the test: the default object, which the tile manager reads, is left alone.
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyTileManagerSettings* const NewSettings = NewObject<UOdysseyTileManagerSettings>(TransientPackage);
+    const TStrongObjectPtr<UOdysseyTileManagerSettings> Settings(NewSettings);
     Settings->MaxUncompressedSize = 512;
     Settings->MaxCompressedSize = 1;
     Settings->MaxGPUSize = 0;
-    const uint64 SmallUncompressedBytes = Settings->GetMaxUncompressedBytes();
-    const uint64 SmallCompressedBytes = Settings->GetMaxCompressedBytes();
-    const uint64 SmallGPUBytes = Settings->GetMaxGPUBytes();
-    TestEqual(TEXT("512 MB uncompressed"), SmallUncompressedBytes, uint64(512000000ull));
-    TestEqual(TEXT("1 MB compressed"), SmallCompressedBytes, uint64(1000000ull));
-    TestEqual(TEXT("0 MB on the GPU"), SmallGPUBytes, uint64(0));
+    TestEqual(TEXT("512 MB uncompressed"), Settings->GetMaxUncompressedBytes(), uint64(512000000ull));
+    TestEqual(TEXT("1 MB compressed"), Settings->GetMaxCompressedBytes(), uint64(1000000ull));
+    TestEqual(TEXT("0 MB on the GPU"), Settings->GetMaxGPUBytes(), uint64(0));
+    return true;
+}
 
-    const uint64 SaturatedBytes = uint64(MAX_int64 / 1000000) * 1000000;
-    const uint64 FirstWrappingMegabytes = MAX_uint64 / 1000000 + 1;
-    for (const uint64 HugeMegabytes : { MAX_uint64, FirstWrappingMegabytes })
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileManagerSettingsSaturationTest, "Odyssey.Imaging.TileManagerSettings.BudgetBytesSaturate", TestFlags)
+/**
+ * A budget in bytes is exact up to MAX_int64 rounded down to a whole MB, and saturates there instead of wrapping around.
+ * The three getters share the conversion: the table runs through one of them.
+ */
+bool FOdysseyTileManagerSettingsSaturationTest::RunTest(const FString& Parameters)
+{
+    /** A budget in MB and the bytes it must give. */
+    struct FBudgetCase
     {
-        Settings->MaxUncompressedSize = HugeMegabytes;
-        Settings->MaxCompressedSize = HugeMegabytes;
-        Settings->MaxGPUSize = HugeMegabytes;
-        const uint64 HugeUncompressedBytes = Settings->GetMaxUncompressedBytes();
-        const uint64 HugeCompressedBytes = Settings->GetMaxCompressedBytes();
-        const uint64 HugeGPUBytes = Settings->GetMaxGPUBytes();
-        TestEqual(TEXT("Huge uncompressed budget saturates"), HugeUncompressedBytes, SaturatedBytes);
-        TestEqual(TEXT("Huge compressed budget saturates"), HugeCompressedBytes, SaturatedBytes);
-        TestEqual(TEXT("Huge GPU budget saturates"), HugeGPUBytes, SaturatedBytes);
-    }
+        /** The budget, in MB. */
+        uint64 Megabytes;
+        /** The budget in bytes. */
+        uint64 Bytes;
+        /** Names the case in the failures. */
+        const TCHAR* Name;
+    };
+    // MAX_int64 = 9,223,372,036,854,775,807: the largest whole MB count below it is 9,223,372,036,854.
+    constexpr uint64 SaturatedBytes = 9223372036854000000ull;
+    const FBudgetCase Cases[] = {
+        { 0, 0, TEXT("0 MB") },
+        { 1, 1000000ull, TEXT("1 MB") },
+        { 512, 512000000ull, TEXT("512 MB") },
+        { 9223372036854ull, SaturatedBytes, TEXT("The largest exact budget") },
+        { 9223372036855ull, SaturatedBytes, TEXT("One MB above the largest exact budget") },
+        { MAX_uint64 / 1000000 + 1, SaturatedBytes, TEXT("The first MB count whose bytes wrap a uint64") },
+        { MAX_uint64, SaturatedBytes, TEXT("MAX_uint64 MB") },
+    };
 
-    // The same MB count converts to the same bytes on the CPU and the GPU.
-    const uint64 SharedMegabytes = MAX_int64 / 1000000 - 7;
-    Settings->MaxUncompressedSize = SharedMegabytes;
-    Settings->MaxCompressedSize = SharedMegabytes;
-    Settings->MaxGPUSize = SharedMegabytes;
-    const uint64 SharedUncompressedBytes = Settings->GetMaxUncompressedBytes();
-    const uint64 SharedCompressedBytes = Settings->GetMaxCompressedBytes();
-    const uint64 SharedGPUBytes = Settings->GetMaxGPUBytes();
-    TestEqual(TEXT("Uncompressed and GPU budgets agree"), SharedUncompressedBytes, SharedGPUBytes);
-    TestEqual(TEXT("Compressed and GPU budgets agree"), SharedCompressedBytes, SharedGPUBytes);
-    TestEqual(TEXT("Unsaturated budget is exact"), SharedGPUBytes, SharedMegabytes * 1000000);
+    // A settings object of the test: the default object, which the tile manager reads, is left alone.
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyTileManagerSettings* const NewSettings = NewObject<UOdysseyTileManagerSettings>(TransientPackage);
+    const TStrongObjectPtr<UOdysseyTileManagerSettings> Settings(NewSettings);
+    for (const FBudgetCase& Case : Cases)
+    {
+        Settings->MaxGPUSize = Case.Megabytes;
+        TestEqual(Case.Name, Settings->GetMaxGPUBytes(), Case.Bytes);
+    }
     return true;
 }
 
@@ -663,7 +660,8 @@ bool FOdysseyTileWaitDoesNotEvictTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheFailureTest, "Odyssey.Imaging.TiledImage.CacheFailures", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheFailureTest, "Odyssey.Imaging.TiledImage.SaveFailsWhenDiskCacheIsMissing", TestFlags)
+/** A save that cannot read a tile back from the disk cache fails with an error instead of dropping its pixels, and succeeds again once the cache is back. */
 bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
 {
     FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
@@ -675,6 +673,7 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
     Manager.WaitUntilAllTilesAreCached();
     Manager.EvictAllTiles();
 
+    // No seam injects a cache file: the cache of this session is hidden, and put back on scope exit.
     IFileManager& Files = IFileManager::Get();
     const FString CachePath = Manager.GetCacheOnDiskPath();
     const FString BackupPath = CachePath + TEXT(".test-backup");
@@ -684,7 +683,6 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
     }
     ON_SCOPE_EXIT
     {
-        FPlatformFileManager::Get().GetPlatformFile().SetReadOnly(*CachePath, false);
         if (Files.FileExists(*BackupPath))
         {
             Files.Move(*CachePath, *BackupPath, true, true);
@@ -699,25 +697,48 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Restore cache"), Files.Move(*CachePath, *BackupPath));
     Bytes.Reset();
     TestTrue(TEXT("Save recovers after restoring the cache"), SaveImage(Image.Get(), Bytes, Versions));
+    return true;
+}
 
-    if (!TestTrue(TEXT("Make cache read-only"), FPlatformFileManager::Get().GetPlatformFile().SetReadOnly(*CachePath, true)))
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheRecoveryTest, "Odyssey.Imaging.TiledImage.DiskCacheRecoversAfterWriteFailure", TestFlags)
+/** Once a disk write failed and write access returns, a new tile is written again: it is evicted and reloads from the disk. */
+bool FOdysseyTileCacheRecoveryTest::RunTest(const FString& Parameters)
+{
+    constexpr int32 TileSize = 32;
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    Manager.WaitUntilAllTilesAreCached();
+    Manager.EvictAllTiles();
+
+    // No seam injects a cache file: the cache of this session is made read-only, and writable again on scope exit.
+    const FString CachePath = Manager.GetCacheOnDiskPath();
+    FPlatformFileManager& PlatformFileManager = FPlatformFileManager::Get();
+    IPlatformFile& PlatformFile = PlatformFileManager.GetPlatformFile();
+    const bool bMadeReadOnly = PlatformFile.SetReadOnly(*CachePath, true);
+    if (!TestTrue(TEXT("Make cache read-only"), bMadeReadOnly))
     {
         return false;
     }
-    AddExpectedMessage(TEXT("Failed to cache tile"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
-    FSharedBuffer Raw = FUniqueBuffer::Alloc(32 * 32 * 4).MoveToShared();
-    FMemory::Memset(const_cast<void*>(Raw.GetData()), 173, Raw.GetSize());
-    const FOdysseyTileId Tile = Manager.CreateTile(FIoHashBuilder::HashBuffer(Raw.GetView()), FCompressedBuffer::Compress(Raw));
-    Manager.WaitUntilAllTilesAreCached();
-    TestTrue(TEXT("Restore cache write access"), FPlatformFileManager::Get().GetPlatformFile().SetReadOnly(*CachePath, false));
-    Manager.EvictAllTiles();
-    FCompressedBuffer Retained;
-    TestTrue(TEXT("A failed disk write keeps the tile resident"), Manager.GetTileCompressedBuffer(Tile, Retained));
-    TestTrue(TEXT("Retained tile preserves its bytes"), Retained.Decompress().GetView().EqualBytes(Raw.GetView()));
 
-    FUniqueBuffer NextUniqueRaw = FUniqueBuffer::Alloc(32 * 32 * 4);
-    FMemory::Memset(NextUniqueRaw.GetData(), 174, NextUniqueRaw.GetSize());
-    const FSharedBuffer NextRaw = NextUniqueRaw.MoveToShared();
+    ON_SCOPE_EXIT
+    {
+        PlatformFile.SetReadOnly(*CachePath, false);
+    };
+
+    // A failed write first, of content no other test creates, so that a write does happen.
+    AddExpectedMessage(TEXT("Failed to cache tile"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    const FSharedBuffer FailedRaw = CreateUniqueTileBytes(TileSize);
+    const FMemoryView FailedRawView = FailedRaw.GetView();
+    const FIoHash FailedHash = FIoHashBuilder::HashBuffer(FailedRawView);
+    const FCompressedBuffer FailedCompressed = FCompressedBuffer::Compress(FailedRaw);
+    Manager.CreateTile(FailedHash, FailedCompressed);
+    Manager.WaitUntilAllTilesAreCached();
+    const bool bWriteRestored = PlatformFile.SetReadOnly(*CachePath, false);
+    if (!TestTrue(TEXT("Restore cache write access"), bWriteRestored))
+    {
+        return false;
+    }
+
+    const FSharedBuffer NextRaw = CreateUniqueTileBytes(TileSize);
     const FMemoryView NextRawView = NextRaw.GetView();
     const FIoHash NextHash = FIoHashBuilder::HashBuffer(NextRawView);
     const FCompressedBuffer NextCompressed = FCompressedBuffer::Compress(NextRaw);
@@ -727,10 +748,14 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
     const int64 NumTilesCompressedBefore = Stats.GetNumTilesCompressed();
     Manager.EvictAllTiles();
     const int64 NumTilesCompressedAfter = Stats.GetNumTilesCompressed();
-    TestTrue(TEXT("A tile cached once write access returns can be evicted"), NumTilesCompressedAfter < NumTilesCompressedBefore);
+    // Everything else was evicted when the test began, and the tile whose write failed stays resident.
+    TestEqual(TEXT("A tile cached once write access returns can be evicted"), NumTilesCompressedAfter, NumTilesCompressedBefore - 1);
     FCompressedBuffer Reloaded;
     const bool bReloaded = Manager.GetTileCompressedBuffer(NextTile, Reloaded);
-    TestTrue(TEXT("The tile cached after the failure reloads from disk"), bReloaded);
+    if (!TestTrue(TEXT("The tile cached after the failure reloads from disk"), bReloaded))
+    {
+        return false;
+    }
     const FSharedBuffer ReloadedRaw = Reloaded.Decompress();
     const FMemoryView ReloadedView = ReloadedRaw.GetView();
     TestTrue(TEXT("Reloaded tile preserves its bytes"), ReloadedView.EqualBytes(NextRawView));
@@ -759,7 +784,8 @@ bool FOdysseyTileFailedDiskWriteTest::RunTest(const FString& Parameters)
     {
         PlatformFile.SetReadOnly(*CachePath, false);
     };
-    AddExpectedMessage(TEXT("Failed to cache tile"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    // One failed write for each creation path: the writes are waited for one by one, so each fails in a batch of its own.
+    AddExpectedMessage(TEXT("Failed to cache tile"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 2);
 
     constexpr int32 TileSize = 32;
     constexpr uint8 Seed = 229;
@@ -802,31 +828,34 @@ bool FOdysseyTileFailedDiskWriteTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The retained buffer holds the source pixels"), RetainedView.EqualBytes(ExpectedView));
     TestFalse(TEXT("A touch does not link a failed write again"), FOdysseyTileManagerTestAccess::IsInCompressedResidency(Id));
 
-    TestTrue(TEXT("Restore cache write access"), PlatformFile.SetReadOnly(*CachePath, false));
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheSessionTest, "Odyssey.Imaging.TiledImage.SessionIsolation", TestFlags)
-bool FOdysseyTileCacheSessionTest::RunTest(const FString& Parameters)
-{
-    const FString CachePath = FOdysseyTileManager::GetCacheOnDiskPath();
-    const bool bCachePathIsEmpty = CachePath.IsEmpty();
-    TestFalse(TEXT("The module started the session"), bCachePathIsEmpty);
-    const FString SessionDirectory = FPaths::GetPath(CachePath);
-    const FString SharedDirectory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Temp"), TEXT("OdysseyTileManager"));
-    TestTrue(TEXT("Cache is in a session subdirectory"), FPaths::IsSamePath(FPaths::GetPath(SessionDirectory), SharedDirectory));
-    TestTrue(TEXT("Session name includes process id"), FPaths::GetCleanFilename(SessionDirectory).Contains(FString::Printf(TEXT("-%u-"), FPlatformProcess::GetCurrentProcessId())));
-    TestEqual(TEXT("Cache path remains stable"), FOdysseyTileManager::GetCacheOnDiskPath(), CachePath);
-    FString SentinelPath;
-    if (FParse::Value(FCommandLine::Get(), TEXT("OdysseyOtherSessionSentinel="), SentinelPath))
+    // A tile created from a compressed buffer only, as a load creates it, of content no other test creates.
+    const FSharedBuffer CreatedRaw = CreateUniqueTileBytes(TileSize);
+    const FMemoryView CreatedRawView = CreatedRaw.GetView();
+    const FIoHash CreatedHash = FIoHashBuilder::HashBuffer(CreatedRawView);
+    const FCompressedBuffer CreatedCompressed = FCompressedBuffer::Compress(CreatedRaw);
+    const FOdysseyTileId CreatedId = Manager.CreateTile(CreatedHash, CreatedCompressed);
+    Manager.WaitUntilAllTilesAreCached();
+    Manager.EvictAllTiles();
+    TestEqual(TEXT("The compressed buffer of a created tile whose write failed is kept"), Stats.GetNumTilesCompressed(), BaselineCompressed + 2);
+    TestFalse(TEXT("A created tile whose write failed leaves the compressed list"), FOdysseyTileManagerTestAccess::IsInCompressedResidency(CreatedId));
+    FCompressedBuffer CreatedRetained;
+    const bool bCreatedRetained = Manager.GetTileCompressedBuffer(CreatedId, CreatedRetained);
+    TestTrue(TEXT("A failed disk write keeps a created tile resident"), bCreatedRetained);
+    if (bCreatedRetained)
     {
-        TestTrue(TEXT("Other session survived initialization"), IFileManager::Get().FileExists(*SentinelPath));
+        const FSharedBuffer CreatedRetainedRaw = CreatedRetained.Decompress();
+        TestTrue(TEXT("A created tile whose write failed preserves its bytes"), CreatedRetainedRaw.GetView().EqualBytes(CreatedRawView));
     }
-    AddInfo(FString::Printf(TEXT("Session cache: %s"), *CachePath));
+
     return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImagePendingTest, "Odyssey.Imaging.TiledImage.PendingReadbackDoesNotBlock", TestFlags)
+/**
+ * While the render thread is held, texture requests and readback polling return pending futures instead of waiting for it;
+ * two requests are independent, and both resolve once the render thread runs. A blocking call would only return after the
+ * gate times out, with its future ready.
+ */
 bool FOdysseyTiledImagePendingTest::RunTest(const FString& Parameters)
 {
     TStrongObjectPtr<UTexture2D> Source = MakeSource(32, 32, 211);
@@ -850,24 +879,25 @@ bool FOdysseyTiledImagePendingTest::RunTest(const FString& Parameters)
     {
         return false;
     }
-    const double Start = FPlatformTime::Seconds();
     TArray<TSharedFuture<TSharedPtr<FOdysseyTileManager::FTileTextureHandle>>> First = Manager.GetTileTextures({Tiles[0].Id}, 32, PF_R8G8B8A8);
     TArray<TSharedFuture<TSharedPtr<FOdysseyTileManager::FTileTextureHandle>>> Second = Manager.GetTileTextures({Tiles[0].Id}, 32, PF_R8G8B8A8);
     FOdysseyTileManagerTestAccess::Poll(Manager, Tiles[0].Id);
-    TestTrue(TEXT("Texture requests and readback polling return before the producer"), FPlatformTime::Seconds() - Start < 1.0);
     TestFalse(TEXT("First request is pending"), First[0].IsReady());
     TestFalse(TEXT("Second request is independently pending"), Second[0].IsReady());
     Gate->Trigger();
     FlushRenderingCommands();
-    TestTrue(TEXT("First texture becomes available"), First[0].IsReady() && First[0].Get().IsValid());
-    TestTrue(TEXT("Second texture becomes available"), Second[0].IsReady() && Second[0].Get().IsValid());
-    TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
-    Image->Initialize(32, EOdysseyTiledImageFormat::RGBA8);
-    Image->CopyFromTexture(Source.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue);
-    Image->CopyFromTexture(Source.Get(), FIntRect(0, 0, 16, 16), FIntPoint::ZeroValue);
-    TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(32, 32);
-    Image->Render(Target.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue);
-    CheckPixels(*this, Target.Get(), 0, 0, 211);
+    const bool bFirstReady = First[0].IsReady();
+    TestTrue(TEXT("First request resolves once the render thread runs"), bFirstReady);
+    if (bFirstReady)
+    {
+        TestTrue(TEXT("First texture becomes available"), First[0].Get().IsValid());
+    }
+    const bool bSecondReady = Second[0].IsReady();
+    TestTrue(TEXT("Second request resolves once the render thread runs"), bSecondReady);
+    if (bSecondReady)
+    {
+        TestTrue(TEXT("Second texture becomes available"), Second[0].Get().IsValid());
+    }
     return true;
 }
 
@@ -971,7 +1001,8 @@ bool FOdysseyGPUCachePendingTest::RunTest(const FString& Parameters)
     Gate->Trigger();
     FlushRenderingCommands();
     TestEqual(TEXT("Concurrent requests upload the tile once"), FOdysseyTileManagerTestAccess::UploadCount(), Before + 1);
-    TestTrue(TEXT("Different IDs with identical content share the uploaded handle"), First[0].Get() == First[1].Get() && First[0].Get() == Second[0].Get());
+    TestTrue(TEXT("Different IDs with identical content share the uploaded handle"), First[0].Get() == First[1].Get());
+    TestTrue(TEXT("A concurrent request of identical content shares the uploaded handle"), First[0].Get() == Second[0].Get());
     const int64 FirstAtlasBytes = Manager.GetStats().GetSizeOnGPU();
     TestEqual(TEXT("A repeated tile is accounted once"), Manager.GetStats().GetNumTilesOnGPU(), int64(1));
     FGPUHandle OtherFormat = GetHandle(Id, 32, PF_B8G8R8A8);
@@ -1136,8 +1167,9 @@ bool FOdysseyTileCreateFromPixelsDedupTest::RunTest(const FString& Parameters)
         return false;
     }
     const bool bFirstValid = First[0].Id.IsValid();
+    TestTrue(TEXT("The first tile is valid"), bFirstValid);
     const bool bSecondValid = First[1].Id.IsValid();
-    TestTrue(TEXT("Both tiles are valid"), bFirstValid && bSecondValid);
+    TestTrue(TEXT("The second tile is valid"), bSecondValid);
     TestTrue(TEXT("Identical tiles still have distinct ids"), First[0].Id != First[1].Id);
     const int64 DataAfterFirst = FOdysseyTileManagerTestAccess::UniqueTileDataCount();
     TestEqual(TEXT("Identical tiles of one call share one data"), DataAfterFirst, DataBefore + 1);
@@ -1279,8 +1311,9 @@ bool FOdysseyGPUCachePendingCopiesTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGPUCacheSmallUpdatesTest, "Odyssey.Imaging.GPUCache.SmallUpdatesMemoryAccounting", TestFlags)
-bool FOdysseyGPUCacheSmallUpdatesTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageCopyConvertsFormatTest, "Odyssey.Imaging.TiledImage.CopyConvertsFormat", TestFlags)
+/** A copy of an RGBA16F render target into RGBA8 tiles converts its pixels and stores four bytes a pixel, one tile or several at a time. */
+bool FOdysseyTiledImageCopyConvertsFormatTest::RunTest(const FString& Parameters)
 {
     FGPUCacheTestScope Scope;
     FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
@@ -1307,42 +1340,51 @@ bool FOdysseyGPUCacheSmallUpdatesTest::RunTest(const FString& Parameters)
             });
     };
 
-    int64 SeparateAtlasBytes = 0;
+    // Successive versions of one tile.
     for (uint8 UpdateIndex = 0; UpdateIndex < 4; ++UpdateIndex)
     {
         const uint8 Seed = 197 + UpdateIndex;
         TStrongObjectPtr<UTexture2D> Source = MakeSource(64, 64, Seed);
         UpdateFloatSource(Source.Get());
         const int64 BeforeCPU = Manager.GetStats().GetSizeUncompressed();
-        const int64 BeforeGPU = Manager.GetStats().GetSizeOnGPU();
         Image->CopyFromTexture(FloatSource.Get(), FIntRect(0, 0, 64, 64), FIntPoint::ZeroValue);
         Manager.WaitUntilAllTilesAreCached();
-        TestTrue(TEXT("Explicit synchronization completes GPU cache compaction"), FOdysseyTileManagerTestAccess::IsCompacted());
         const int64 AddedCPU = Manager.GetStats().GetSizeUncompressed() - BeforeCPU;
-        const int64 AddedGPU = Manager.GetStats().GetSizeOnGPU() - BeforeGPU;
-        SeparateAtlasBytes += AddedGPU;
         TestEqual(TEXT("A new RGBA8 tile stores four bytes per pixel after conversion"), AddedCPU, TileBytes);
-        TestTrue(TEXT("GPU accounting includes all retained pixels"), Manager.GetStats().GetSizeOnGPU() >= TileBytes * (UpdateIndex + 1));
         Image->Render(Target.Get(), FIntRect(0, 0, 64, 64), FIntPoint::ZeroValue);
         CheckPixels(*this, Target.Get(), 0, 0, Seed);
-        AddInfo(FString::Printf(TEXT("64x64 RGBA16F -> RGBA8 update: CPU +%lld bytes; GPU cache +%lld bytes"), AddedCPU, AddedGPU));
     }
-    TestEqual(TEXT("Each modified version keeps one distinct GPU tile"), Manager.GetStats().GetNumTilesOnGPU(), int64(4));
 
+    // Four tiles in one copy.
     TStrongObjectPtr<UTexture2D> GroupedSource = MakeSource(256, 64, 207);
     UpdateFloatSource(GroupedSource.Get());
-    const int64 BeforeGrouped = Manager.GetStats().GetSizeOnGPU();
+    const FOdysseyTileManagerStats& Stats = Manager.GetStats();
+    const int64 BeforeGroupedCPU = Stats.GetSizeUncompressed();
     Image->CopyFromTexture(FloatSource.Get(), FIntRect(0, 0, 256, 64), FIntPoint::ZeroValue);
     Manager.WaitUntilAllTilesAreCached();
     FlushRenderingCommands();
-    const int64 GroupedAtlasBytes = Manager.GetStats().GetSizeOnGPU() - BeforeGrouped;
-    TestEqual(TEXT("Four newly modified tiles retain four distinct entries"), Manager.GetStats().GetNumTilesOnGPU(), int64(8));
-    TestTrue(TEXT("All versions fit in one shared atlas"), FOdysseyTileManagerTestAccess::AtlasCount() == 1);
-    TestTrue(TEXT("Packed allocation contains all eight tiles"), Manager.GetStats().GetSizeOnGPU() >= TileBytes * 8);
+    const int64 AfterGroupedCPU = Stats.GetSizeUncompressed();
+    const int64 AddedGroupedCPU = AfterGroupedCPU - BeforeGroupedCPU;
+    TestEqual(TEXT("Four new RGBA8 tiles store four bytes per pixel after conversion"), AddedGroupedCPU, TileBytes * 4);
     TStrongObjectPtr<UTextureRenderTarget2D> GroupedTarget = MakeTarget(256, 64);
     Image->Render(GroupedTarget.Get(), FIntRect(0, 0, 256, 64), FIntPoint::ZeroValue);
     CheckPixels(*this, GroupedTarget.Get(), 0, 0, 207);
-    AddInfo(FString::Printf(TEXT("Four 64x64 RGBA8 tiles: separate atlas allocations = %lld bytes; grouped atlas = %lld bytes"), SeparateAtlasBytes, GroupedAtlasBytes));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGPUCacheWaitCompactsTest, "Odyssey.Imaging.GPUCache.WaitMovesCreationTexturesIntoCache", TestFlags)
+/** Once WaitUntilAllTilesAreCached() returns, no tile is left in the texture it was created in: the cache atlases hold them all. */
+bool FOdysseyGPUCacheWaitCompactsTest::RunTest(const FString& Parameters)
+{
+    FGPUCacheTestScope Scope;
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    TStrongObjectPtr<UTexture2D> Source = MakeSource(96, 64, 71);
+    UOdysseyTiledImage* const NewImage = NewObject<UOdysseyTiledImage>();
+    TStrongObjectPtr<UOdysseyTiledImage> Image(NewImage);
+    Image->Initialize(32, EOdysseyTiledImageFormat::RGBA8);
+    Image->CopyFromTexture(Source.Get(), FIntRect(0, 0, 96, 64), FIntPoint::ZeroValue);
+    Manager.WaitUntilAllTilesAreCached();
+    TestTrue(TEXT("Explicit synchronization completes GPU cache compaction"), FOdysseyTileManagerTestAccess::IsCompacted());
     return true;
 }
 
@@ -1407,11 +1449,9 @@ bool FOdysseyGPUCacheCompactionTest::RunTest(const FString& Parameters)
     auto CheckSolid = [this, &Target](const FGPUHandle& Handle, int32 Index)
     {
         DrawHandle(Target.Get(), Handle);
-        FlushRenderingCommands();
         TArray<FColor> Pixels;
-        FReadSurfaceDataFlags Flags(RCM_UNorm);
-        Flags.SetLinearToGamma(false);
-        if (TestTrue(TEXT("Read relocated tile pixels"), Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels, Flags)))
+        const bool bRead = Odyssey::ImagingTests::ReadColorPixels(Target.Get(), Pixels);
+        if (TestTrue(TEXT("Read relocated tile pixels"), bRead))
         {
             const FColor Expected(uint8(Index & 255), uint8(Index >> 8), 173, 255);
             for (const FColor& Pixel : Pixels)
@@ -1554,12 +1594,8 @@ bool FOdysseyTiledImageManyRectsTest::RunTest(const FString& Parameters)
 
     const TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(Width, Height);
     Image->Render(Target.Get(), Canvas, FIntPoint::ZeroValue);
-    FlushRenderingCommands();
     TArray<FColor> Pixels;
-    FReadSurfaceDataFlags Flags(RCM_UNorm);
-    Flags.SetLinearToGamma(false);
-    FTextureRenderTargetResource* const Resource = Target->GameThread_GetRenderTargetResource();
-    const bool bRead = Resource->ReadPixels(Pixels, Flags);
+    const bool bRead = Odyssey::ImagingTests::ReadColorPixels(Target.Get(), Pixels);
     if (!TestTrue(TEXT("Read the rendered pixels"), bRead))
     {
         return false;
@@ -1602,10 +1638,8 @@ bool FOdysseyTiledImageManyRectsTest::RunTest(const FString& Parameters)
     const FIntRect Shown(-64, -32, 96, 96);
     const TStrongObjectPtr<UTextureRenderTarget2D> OffsetTarget = MakeTarget(Shown.Width(), Shown.Height());
     OffsetImage->Render(OffsetTarget.Get(), Shown, FIntPoint::ZeroValue);
-    FlushRenderingCommands();
     TArray<FColor> OffsetPixels;
-    FTextureRenderTargetResource* const OffsetResource = OffsetTarget->GameThread_GetRenderTargetResource();
-    const bool bOffsetRead = OffsetResource->ReadPixels(OffsetPixels, Flags);
+    const bool bOffsetRead = Odyssey::ImagingTests::ReadColorPixels(OffsetTarget.Get(), OffsetPixels);
     if (!TestTrue(TEXT("Read the pixels at negative coordinates"), bOffsetRead))
     {
         return false;

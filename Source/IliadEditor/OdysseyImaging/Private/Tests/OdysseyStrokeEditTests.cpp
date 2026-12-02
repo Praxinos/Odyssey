@@ -9,14 +9,11 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/NotNull.h"
-#include "RenderingThread.h"
-#include "TextureResource.h"
-#include "UObject/Package.h"
-#include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyRasterEditSession.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
+#include "Tests/OdysseyImagingTestUtils.h"
 
 namespace Odyssey::StrokeEditTests
 {
@@ -34,28 +31,8 @@ enum class EPattern : uint8
     Stroke,
 };
 
-/** An 8-bit sRGB content of a given size, owned by the transient package, and the image holding it. */
-struct FTestContent
-{
-    /** The image property of the content, which the content creates. */
-    TObjectPtr<UOdysseyTiledImage> Image;
-    /** Keeps the image from the garbage collection, as no UObject references it. */
-    TStrongObjectPtr<UOdysseyTiledImage> RootedImage;
-    /** The content under test. */
-    TSharedPtr<FOdysseyRasterContent> Content;
-    /** What the content answers when asked whether its alpha is locked. */
-    bool bAlphaLocked = false;
-};
-
-/** Returns a deterministic byte of a pattern. */
-uint8 PatternByte(int32 PixelX, int32 PixelY, int32 Channel, int32 Seed)
-{
-    uint32 Hash = uint32(PixelX) * 73856093u ^ uint32(PixelY) * 19349663u ^ uint32(Channel + 1) * 83492791u ^ uint32(Seed) * 2654435761u;
-    Hash ^= Hash >> 13;
-    Hash *= 0x5bd1e995u;
-    Hash ^= Hash >> 15;
-    return static_cast<uint8>(Hash & 0xFF);
-}
+using Odyssey::ImagingTests::FTestRasterContent;
+using Odyssey::ImagingTests::PatternByte;
 
 /** Returns true where the stroke pattern of a seed paints; the painted stripes move with the seed. */
 bool IsPainted(int32 PixelX, int32 PixelY, int32 Seed)
@@ -90,73 +67,28 @@ TSharedRef<::ULIS::FBlock> CreateBlock(FIntPoint Size, EPattern Pattern, int32 S
     return Block;
 }
 
-/** Creates a content whose committed pixels are the base pattern. */
-TSharedPtr<FTestContent> CreateContent(FIntPoint Size)
+/** Creates an 8-bit sRGB content whose committed pixels are the base pattern; null, with the reason logged, when it cannot be created. */
+TSharedPtr<FTestRasterContent> CreateContent(FIntPoint Size)
 {
-    TSharedPtr<FTestContent> Test = MakeShared<FTestContent>();
-    TWeakPtr<FTestContent> WeakTest = Test;
-    UPackage* const TransientPackage = GetTransientPackage();
-    const FGuid RenderingId = FGuid::NewGuid();
-    Test->Content = MakeShared<FOdysseyRasterContent>(*TransientPackage, RenderingId, Test->Image,
-        [Size]() -> FOdysseyRasterContent::FDescription
-        {
-            FOdysseyRasterContent::FDescription Description;
-            Description.Size = Size;
-            Description.Format = ::ULIS::Format_BGRA8;
-            Description.bSRGB = true;
-            return Description;
-        },
-        [](const TArray<FIntRect>&) -> void
-        {
-        },
-        [WeakTest]() -> bool
-        {
-            const TSharedPtr<FTestContent> PinnedTest = WeakTest.Pin();
-            return PinnedTest && PinnedTest->bAlphaLocked;
-        });
-    if (!Test->Content->EnsureImage())
+    TSharedPtr<FTestRasterContent> Test = Odyssey::ImagingTests::CreateRasterContent(Size, EOdysseyBlockEncoding::SRGB);
+    if (!Test)
     {
         return nullptr;
     }
 
-    Test->RootedImage.Reset(Test->Image);
     const TSharedRef<::ULIS::FBlock> Base = CreateBlock(Size, EPattern::Base, 1);
     if (!Odyssey::TiledImage::SetFromBlock(*Test->Image, *Base, EOdysseyBlockEncoding::SRGB))
     {
+        UE_LOGF(LogTemp, Error, "Cannot fill the image of a %dx%d test stroke content with the base pattern.", Size.X, Size.Y);
         return nullptr;
     }
     return Test;
 }
 
-/** Reads a render target as linear colors; empty, with the reason logged, when it cannot be read. */
-TArray<FLinearColor> ReadTarget(TNotNull<UTextureRenderTarget2D*> Target)
-{
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FTextureRenderTargetResource* const Resource = Target->GameThread_GetRenderTargetResource();
-    if (!Resource)
-    {
-        UE_LOGF(LogTemp, Error, "Cannot read %ls: it has no resource.", *Target->GetName());
-        return {};
-    }
-
-    if (!Resource->ReadLinearColorPixels(Pixels))
-    {
-        UE_LOGF(LogTemp, Error, "Cannot read the pixels of %ls.", *Target->GetName());
-        return {};
-    }
-    return Pixels;
-}
-
 /** Reads the committed pixels of an image over a canvas. */
 TArray<FLinearColor> ReadImage(TNotNull<const UOdysseyTiledImage*> Image, FIntPoint Size)
 {
-    UPackage* const TransientPackage = GetTransientPackage();
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>(TransientPackage));
-    Target->InitCustomFormat(Size.X, Size.Y, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    Image->Render(Target.Get(), FIntRect(FIntPoint::ZeroValue, Size), FIntPoint::ZeroValue);
-    return ReadTarget(Target.Get());
+    return Odyssey::ImagingTests::RenderLinearPixels(Image, Size);
 }
 
 /** Returns the largest difference between the sRGB encoded bytes of two colors, alpha in linear steps. */
@@ -248,7 +180,7 @@ bool FOdysseyStrokeEditComposeTest::RunTest(const FString& Parameters)
     // Not a multiple of the tile size: the tiles of the right and bottom edges are partial.
     const FIntPoint Size(100, 70);
     const FIntRect Canvas(FIntPoint::ZeroValue, Size);
-    const TSharedPtr<FTestContent> Test = CreateContent(Size);
+    const TSharedPtr<FTestRasterContent> Test = CreateContent(Size);
     if (!TestTrue(TEXT("Create a content"), Test.IsValid()))
     {
         return false;
@@ -264,12 +196,18 @@ bool FOdysseyStrokeEditComposeTest::RunTest(const FString& Parameters)
 
     // Unlocked alpha.
     const TSharedPtr<FOdysseyStrokeEdit> Edit = FOdysseyStrokeEdit::Begin(*Test->Content);
-    const bool bBegun = Edit.IsValid() && Edit->IsActive();
-    if (!TestTrue(TEXT("Begin a stroke edit"), bBegun))
+    if (!TestTrue(TEXT("Begin a stroke edit"), Edit.IsValid()))
     {
         return false;
     }
 
+    const bool bActive = Edit->IsActive();
+    if (!TestTrue(TEXT("A new stroke edit is active"), bActive))
+    {
+        return false;
+    }
+
+    // Remove with EOdysseyEditSessionAlpha::RestoredFromOriginal (TODO(GPU-tools)); the pixel checks below prove the behavior.
     const bool bKeepsOriginal = Edit->GetSession().PreservesAlpha();
     TestFalse(TEXT("The session keeps no original pixels"), bKeepsOriginal);
     Edit->Invalidate({ Canvas });
@@ -278,7 +216,12 @@ bool FOdysseyStrokeEditComposeTest::RunTest(const FString& Parameters)
     const bool bPendingAfterCompose = Edit->HasPendingTiles();
     TestFalse(TEXT("Every marked tile of a small canvas is composed at once"), bPendingAfterCompose);
     UTextureRenderTarget2D* const Target = Edit->GetSession().GetTarget();
-    const TArray<FLinearColor> Composed = ReadTarget(Target);
+    if (!TestNotNull(TEXT("The session has a target"), Target))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> Composed = Odyssey::ImagingTests::ReadLinearPixels(Target);
     const int32 NumWrongComposed = CountWrongPixels(Composed, Base, *Stroke, 2, Everywhere, EOdysseyRasterComposeAlpha::Blend);
     TestEqual(TEXT("The target holds the stroke over the base"), NumWrongComposed, 0);
     Edit->InvalidateEdited();
@@ -293,7 +236,7 @@ bool FOdysseyStrokeEditComposeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The tiles hold the composed pixels"), NumWrongCommitted, 0);
 
     // Locked alpha and a selection, over a new content whose alpha is partial: a blend of the opaque stroke would make it opaque.
-    const TSharedPtr<FTestContent> LockedTest = CreateContent(Size);
+    const TSharedPtr<FTestRasterContent> LockedTest = CreateContent(Size);
     if (!TestTrue(TEXT("Create a content to lock"), LockedTest.IsValid()))
     {
         return false;
@@ -322,27 +265,33 @@ bool FOdysseyStrokeEditComposeTest::RunTest(const FString& Parameters)
         return false;
     }
 
+    // Remove with EOdysseyEditSessionAlpha::RestoredFromOriginal (TODO(GPU-tools)); the pixel check below proves the behavior.
     const bool bLockedKeepsOriginal = Locked->GetSession().PreservesAlpha();
     TestFalse(TEXT("A locked alpha is kept by the compose, not by the session"), bLockedKeepsOriginal);
     Locked->Invalidate({ Canvas });
     Locked->Compose(*SecondStroke, &Mask.Get(), Normal);
     UTextureRenderTarget2D* const LockedTarget = Locked->GetSession().GetTarget();
-    const TArray<FLinearColor> LockedComposed = ReadTarget(LockedTarget);
+    if (!TestNotNull(TEXT("The locked session has a target"), LockedTarget))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> LockedComposed = Odyssey::ImagingTests::ReadLinearPixels(LockedTarget);
     const int32 NumWrongLocked = CountWrongPixels(LockedComposed, LockedBase, *SecondStroke, 3, IsSelected, EOdysseyRasterComposeAlpha::KeepBase);
     TestEqual(TEXT("The compose keeps the locked alpha and the unselected pixels"), NumWrongLocked, 0);
     Locked->End();
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyStrokeEditBatchesTest, "Odyssey.Imaging.StrokeEdit.Batches", Odyssey::StrokeEditTests::TestFlags)
-/** A change of many tiles spreads over several composes, a commit composes what is left, and an ended edit composes nothing. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyStrokeEditBatchesTest, "Odyssey.Imaging.StrokeEdit.LargeChangeSpreadsOverComposes", Odyssey::StrokeEditTests::TestFlags)
+/** A change of many tiles spreads over several composes, which together compose every pixel, and a commit writes them all. */
 bool FOdysseyStrokeEditBatchesTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::StrokeEditTests;
     // 33 by 32 tiles: more than one compose takes.
     const FIntPoint Size(33 * 64, 32 * 64);
     const FIntRect Canvas(FIntPoint::ZeroValue, Size);
-    const TSharedPtr<FTestContent> Test = CreateContent(Size);
+    const TSharedPtr<FTestRasterContent> Test = CreateContent(Size);
     if (!TestTrue(TEXT("Create a content"), Test.IsValid()))
     {
         return false;
@@ -361,15 +310,31 @@ bool FOdysseyStrokeEditBatchesTest::RunTest(const FString& Parameters)
         return false;
     }
 
+    // How many tiles one compose takes is a tuning of the stroke edit: compose until no tile is left, each call composing
+    // at least one tile, so that the loop is bounded by the number of tiles.
+    const int32 TileSize = static_cast<int32>(Test->Image->GetTileSize());
+    const int32 TilesX = FMath::DivideAndRoundUp(Size.X, TileSize);
+    const int32 TilesY = FMath::DivideAndRoundUp(Size.Y, TileSize);
+    const int32 NumTiles = TilesX * TilesY;
     Edit->Invalidate({ Canvas });
-    Edit->Compose(*Stroke, nullptr, Normal);
-    const bool bPendingAfterFirst = Edit->HasPendingTiles();
-    TestTrue(TEXT("A compose leaves tiles of a large change for the next one"), bPendingAfterFirst);
-    Edit->Compose(*Stroke, nullptr, Normal);
-    const bool bPendingAfterSecond = Edit->HasPendingTiles();
-    TestFalse(TEXT("The next compose composes the rest"), bPendingAfterSecond);
+    int32 NumComposes = 0;
+    bool bAllComposed = true;
+    while (bAllComposed && Edit->HasPendingTiles() && NumComposes < NumTiles)
+    {
+        bAllComposed = Edit->Compose(*Stroke, nullptr, Normal);
+        ++NumComposes;
+    }
+    TestTrue(TEXT("Every compose succeeds"), bAllComposed);
+    const bool bPendingAfterComposes = Edit->HasPendingTiles();
+    TestFalse(TEXT("The composes compose every marked tile"), bPendingAfterComposes);
+    TestTrue(TEXT("A compose leaves tiles of a large change for the next one"), NumComposes > 1);
     UTextureRenderTarget2D* const Target = Edit->GetSession().GetTarget();
-    const TArray<FLinearColor> Composed = ReadTarget(Target);
+    if (!TestNotNull(TEXT("The session has a target"), Target))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> Composed = Odyssey::ImagingTests::ReadLinearPixels(Target);
     const int32 NumWrongComposed = CountWrongPixels(Composed, Base, *Stroke, 2, Everywhere, EOdysseyRasterComposeAlpha::Blend);
     TestEqual(TEXT("Every batch lands on its tiles"), NumWrongComposed, 0);
 
@@ -382,10 +347,31 @@ bool FOdysseyStrokeEditBatchesTest::RunTest(const FString& Parameters)
     const TArray<FLinearColor> Committed = ReadImage(Test->Image.Get(), Size);
     const int32 NumWrongCommitted = CountWrongPixels(Committed, Base, *Stroke, 2, Everywhere, EOdysseyRasterComposeAlpha::Blend);
     TestEqual(TEXT("The commit writes every tile of the canvas"), NumWrongCommitted, 0);
+    return true;
+}
 
-    // Another edit of the content ends this one.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyStrokeEditEndedTest, "Odyssey.Imaging.StrokeEdit.EndedEditComposesNothing", Odyssey::StrokeEditTests::TestFlags)
+/** Another edit of the content ends a stroke edit, which then neither composes nor commits. */
+bool FOdysseyStrokeEditEndedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::StrokeEditTests;
+    const FIntPoint Size(100, 70);
+    const FIntRect Canvas(FIntPoint::ZeroValue, Size);
+    const TSharedPtr<FTestRasterContent> Test = CreateContent(Size);
+    if (!TestTrue(TEXT("Create a content"), Test.IsValid()))
+    {
+        return false;
+    }
+
+    const TSharedRef<::ULIS::FBlock> Stroke = CreateBlock(Size, EPattern::Stroke, 2);
+    const FOdysseyBlendSettings Normal;
     const TSharedPtr<FOdysseyStrokeEdit> Ended = FOdysseyStrokeEdit::Begin(*Test->Content);
-    if (!TestTrue(TEXT("Begin another stroke edit"), Ended.IsValid()))
+    if (!TestTrue(TEXT("Begin a stroke edit"), Ended.IsValid()))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("A new stroke edit is active"), Ended->IsActive()))
     {
         return false;
     }
@@ -413,7 +399,7 @@ bool FOdysseyStrokeEditFloatingBaseTest::RunTest(const FString& Parameters)
     using namespace Odyssey::StrokeEditTests;
     const FIntPoint Size(100, 70);
     const FIntRect Canvas(FIntPoint::ZeroValue, Size);
-    const TSharedPtr<FTestContent> Test = CreateContent(Size);
+    const TSharedPtr<FTestRasterContent> Test = CreateContent(Size);
     if (!TestTrue(TEXT("Create a content"), Test.IsValid()))
     {
         return false;
@@ -447,7 +433,7 @@ bool FOdysseyStrokeEditFloatingBaseTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    const TArray<FLinearColor> Composed = ReadTarget(Target);
+    const TArray<FLinearColor> Composed = Odyssey::ImagingTests::ReadLinearPixels(Target);
     if (!TestEqual(TEXT("Read the target"), Composed.Num(), Base.Num()))
     {
         return false;

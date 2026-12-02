@@ -10,6 +10,7 @@
 #include "HAL/FileManager.h"
 #include "ImageCore.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
@@ -34,6 +35,7 @@
 #include "OdysseyTextureLayerImageVector.h"
 #include "OdysseyTextureLayerStack.h"
 #include "OdysseyTextureLayerStackUserData.h"
+#include "OdysseyTextureTestUtils.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyVectorCell.h"
 #include "OdysseyVectorContent.h"
@@ -43,6 +45,11 @@
 
 namespace Odyssey::TextureLayerVectorTests
 {
+namespace TextureTests = Odyssey::TextureTests;
+using TextureTests::CheckUniform;
+using TextureTests::GetLayerStack;
+using TextureTests::ReadTileIds;
+using TextureTests::ReadTiledImage;
 constexpr int32 Width = 73;
 constexpr int32 Height = 67;
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -66,16 +73,8 @@ UTexture2D* MakeTexture(UObject* Outer, bool bSRGB)
     Texture->MipGenSettings = TMGS_NoMipmaps;
     Texture->UpdateResource();
     FTextureCompilingManager::Get().FinishCompilation({ Texture });
-    UOdysseyTextureLayerStackUserData* UserData = NewObject<UOdysseyTextureLayerStackUserData>(Texture);
-    Texture->AddAssetUserData(UserData);
-    UserData->InitWithDefaultLayerStack();
-    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Manually);
+    TextureTests::AddLayerStack(Texture);
     return Texture;
-}
-
-UOdysseyTextureLayerStack* GetStack(UTexture2D* Texture)
-{
-    return CastChecked<UOdysseyTextureLayerStackUserData>(Texture->GetAssetUserDataOfClass(UOdysseyTextureLayerStackUserData::StaticClass()))->LayerStack;
 }
 
 UOdysseyTextureLayerImageVector* FindVectorLayer(UOdysseyTextureLayerStack* Stack)
@@ -146,74 +145,12 @@ float StackTolerance(bool bSRGB)
 
 /**
  * Renders the pipeline of a node into a new float render target and reads it back.
- * @param bShowSessions True to render as a view does, showing the active edit sessions.
+ * @param SessionDisplay Shown to render as a view does, showing the active edit sessions.
  */
-TArray<FLinearColor> ReadNode(const IOdysseyTextureRenderingAbility* Node, FIntPoint Size = FIntPoint(Width, Height), bool bShowSessions = true)
+TArray<FLinearColor> ReadNode(const IOdysseyTextureRenderingAbility* Node, FIntPoint Size = FIntPoint(Width, Height),
+    TextureTests::EEditSessionDisplay SessionDisplay = TextureTests::EEditSessionDisplay::Shown)
 {
-    FOdysseyRenderContext Context;
-    if (bShowSessions)
-    {
-        FOdysseyRasterEditSession::AddOverrides(Context);
-    }
-    IOdysseyTextureRenderingAbility::FRenderFunction Draw;
-    if (!Node->BuildRenderPipeline(Draw, {}, &Context))
-    {
-        return {};
-    }
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(Size.X, Size.Y, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    const FIntRect Rect(FIntPoint::ZeroValue, Size);
-    ENQUEUE_RENDER_COMMAND(OdysseyTextureVectorTestRender)(
-        [Target, Draw = MoveTemp(Draw), Rect](FRHICommandListImmediate& RHICmdList)
-        {
-            FRDGBuilder Graph(RHICmdList);
-            FRDGTextureRef Destination = Target->GetRenderTargetResource()->GetRenderTargetTexture(Graph);
-            AddClearRenderTargetPass(Graph, Destination, FLinearColor::Transparent);
-            Draw(Graph, GMaxRHIFeatureLevel, Destination, Rect, Rect, FMatrix::Identity);
-            Graph.Execute();
-        });
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags ReadFlags(RCM_MinMax);
-    ReadFlags.SetLinearToGamma(false);
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, ReadFlags);
-    return Pixels;
-}
-
-/** Reads the tiles of an image directly, without the render path of the layer. */
-TArray<FLinearColor> ReadImage(const UOdysseyTiledImage* Image)
-{
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(Width, Height, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    Image->Render(Target.Get(), FIntRect(0, 0, Width, Height), FIntPoint::ZeroValue);
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags ReadFlags(RCM_MinMax);
-    ReadFlags.SetLinearToGamma(false);
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, ReadFlags);
-    return Pixels;
-}
-
-/** Checks that every pixel of a render has the given color. */
-bool CheckUniform(FAutomationTestBase& Test, const FString& What, const TArray<FLinearColor>& Pixels, const FLinearColor& Expected, float InTolerance,
-    FIntPoint Size = FIntPoint(Width, Height))
-{
-    if (!Test.TestEqual(What + TEXT(": pixel count"), Pixels.Num(), Size.X * Size.Y))
-    {
-        return false;
-    }
-    for (int32 Index = 0; Index < Pixels.Num(); ++Index)
-    {
-        if (!Pixels[Index].Equals(Expected, InTolerance))
-        {
-            Test.AddError(FString::Printf(TEXT("%s: pixel (%d, %d) expected %s, got %s"), *What, Index % Size.X, Index / Size.X,
-                *Expected.ToString(), *Pixels[Index].ToString()));
-            return false;
-        }
-    }
-    return true;
+    return TextureTests::ReadRenderPipeline(Node, Size, SessionDisplay);
 }
 
 /** Checks the color of a pixel of a render of the default size. */
@@ -231,10 +168,8 @@ void CheckPixel(FAutomationTestBase& Test, const FString& What, const TArray<FLi
 /** Renders the layer stack into the texture source and returns its bytes. */
 TArray<FColor> ReadTextureBytes(UTexture2D* Texture)
 {
-    GetStack(Texture)->UpdateTexture(true);
-    FImage Image;
-    Texture->Source.GetMipImage(Image, 0);
-    return TArray<FColor>(Image.AsBGRA8().GetData(), Image.AsBGRA8().Num());
+    UOdysseyTextureLayerStack* const Stack = GetLayerStack(Texture);
+    return TextureTests::ReadTextureBytes(Texture, Stack);
 }
 
 bool CheckUniformBytes(FAutomationTestBase& Test, const FString& What, const TArray<FColor>& Bytes, const FColor& Expected)
@@ -267,12 +202,6 @@ void SetSRGB(UTexture2D* Texture, bool bSRGB)
     FPropertyChangedEvent Event(Property);
     Texture->PostEditChangeProperty(Event);
     FTextureCompilingManager::Get().FinishCompilation({ Texture });
-}
-
-TMap<FIntPoint, FOdysseyTileId> ReadTileIds(const UOdysseyTiledImage* Image)
-{
-    const FMapProperty* Property = FindFProperty<FMapProperty>(Image->GetClass(), TEXT("Tiles"));
-    return *Property->ContainerPtrToValuePtr<TMap<FIntPoint, FOdysseyTileId>>(Image);
 }
 
 int32 CountRenderTargets()
@@ -369,7 +298,7 @@ bool FOdysseyTextureVectorStackRenderTest::RunTest(const FString& Parameters)
     {
         const FString Encoding = bSRGB ? TEXT("sRGB texture") : TEXT("linear texture");
         TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), bSRGB));
-        UOdysseyTextureLayerStack* Stack = GetStack(Texture.Get());
+        UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
         UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
         SetSceneColor(Layer, Fill);
         TestNull(Encoding + TEXT(": the scene is not rendered before it is displayed"), Layer->GetVectorContent().GetTiledImage());
@@ -380,14 +309,17 @@ bool FOdysseyTextureVectorStackRenderTest::RunTest(const FString& Parameters)
         {
             return false;
         }
-        CheckUniform(*this, Encoding + TEXT(": the tiles hold the linear colors of the scene"), ReadImage(Image), Linear(Fill, bSRGB), Tolerance(bSRGB));
+        const TArray<FLinearColor> ImagePixels = ReadTiledImage(Image);
+        const FLinearColor Expected = Linear(Fill, bSRGB);
+        const float Precision = Tolerance(bSRGB);
+        CheckUniform(*this, Encoding + TEXT(": the tiles hold the linear colors of the scene"), ImagePixels, Expected, Precision);
         TestEqual(Encoding + TEXT(": the image is not a subobject of the layer"), Image->GetOuter(), static_cast<UObject*>(GetTransientPackage()));
         TestTrue(Encoding + TEXT(": the image is never saved"), Image->HasAnyFlags(RF_Transient));
         TestFalse(Encoding + TEXT(": the tiles are not undoable, an undo redraws the scene"), Image->HasAnyFlags(RF_Transactional));
         TestEqual(Encoding + TEXT(": the tiles hold linear colors"), Image->GetFormat(), bSRGB ? EOdysseyTiledImageFormat::RGBA16F : EOdysseyTiledImageFormat::RGBA8);
 
         TStrongObjectPtr<UTexture2D> Duplicate(DuplicateObject<UTexture2D>(Texture.Get(), GetTransientPackage()));
-        UOdysseyTextureLayerStack* DuplicateStack = GetStack(Duplicate.Get());
+        UOdysseyTextureLayerStack* DuplicateStack = GetLayerStack(Duplicate.Get());
         UOdysseyTextureLayerImageVector* DuplicateLayer = FindVectorLayer(DuplicateStack);
         if (!TestNotNull(Encoding + TEXT(": the duplicate has a vector layer"), DuplicateLayer))
         {
@@ -396,7 +328,12 @@ bool FOdysseyTextureVectorStackRenderTest::RunTest(const FString& Parameters)
         TestNull(Encoding + TEXT(": the render is not duplicated"), DuplicateLayer->GetVectorContent().GetTiledImage());
         TestTrue(Encoding + TEXT(": the duplicate has its own scene"), DuplicateLayer->GetVectorCell() != Layer->GetVectorCell());
         CheckUniform(*this, Encoding + TEXT(": the duplicate shows the duplicated scene"), ReadNode(DuplicateStack->GetLayerRoot()), Stacked(Fill), StackTolerance(bSRGB));
-        TestTrue(Encoding + TEXT(": the duplicate renders into its own image"), DuplicateLayer->GetVectorContent().GetTiledImage() && DuplicateLayer->GetVectorContent().GetTiledImage() != Image);
+        const FOdysseyVectorContent& DuplicateContent = DuplicateLayer->GetVectorContent();
+        const UOdysseyTiledImage* DuplicateImage = DuplicateContent.GetTiledImage();
+        if (TestNotNull(Encoding + TEXT(": the duplicate renders into a tiled image"), DuplicateImage))
+        {
+            TestTrue(Encoding + TEXT(": the duplicate renders into its own image"), DuplicateImage != Image);
+        }
 
         // The content of the duplicate follows the scene of the duplicate.
         SetSceneColor(DuplicateLayer, OtherFill);
@@ -417,7 +354,8 @@ bool FOdysseyTextureVectorDrawingFlagsTest::RunTest(const FString& Parameters)
     using namespace Odyssey::TextureLayerVectorTests;
     const float Precision = Tolerance(false);
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), false));
-    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(GetStack(Texture.Get()));
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
     SetSceneColor(Layer, Fill);
     CheckUniform(*this, TEXT("The colored scene is rendered"), ReadNode(Layer), Linear(Fill, false), Precision);
     const UOdysseyTiledImage* Image = Layer->GetVectorContent().GetTiledImage();
@@ -467,7 +405,8 @@ bool FOdysseyTextureVectorCanvasResizeTest::RunTest(const FString& Parameters)
     using namespace Odyssey::TextureLayerVectorTests;
     const float Precision = Tolerance(false);
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), false));
-    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(GetStack(Texture.Get()));
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
     SetSceneColor(Layer, Fill);
     CheckUniform(*this, TEXT("The scene is rendered on the canvas"), ReadNode(Layer), Linear(Fill, false), Precision);
     const UOdysseyTiledImage* Image = Layer->GetVectorContent().GetTiledImage();
@@ -493,7 +432,8 @@ bool FOdysseyTextureVectorSRGBChangeTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerVectorTests;
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), true));
-    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(GetStack(Texture.Get()));
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
     SetSceneColor(Layer, Fill);
     CheckUniformBytes(*this, TEXT("An sRGB texture gets the bytes of the render"), ReadTextureBytes(Texture.Get()), Fill);
     if (!TestNotNull(TEXT("The render is held by a tiled image"), Layer->GetVectorContent().GetTiledImage()))
@@ -523,7 +463,8 @@ bool FOdysseyTextureVectorInteractiveTest::RunTest(const FString& Parameters)
     using namespace Odyssey::TextureLayerVectorTests;
     const float Precision = Tolerance(false);
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), false));
-    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(GetStack(Texture.Get()));
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
     SetSceneColor(Layer, Fill);
     CheckUniform(*this, TEXT("The scene is rendered"), ReadNode(Layer), Linear(Fill, false), Precision);
     const UOdysseyTiledImage* Image = Layer->GetVectorContent().GetTiledImage();
@@ -532,7 +473,7 @@ bool FOdysseyTextureVectorInteractiveTest::RunTest(const FString& Parameters)
         return false;
     }
     const FGuid Id = Layer->GetRenderingId();
-    const TMap<FIntPoint, FOdysseyTileId> TilesBefore = ReadTileIds(Image);
+    const TMap<FIntPoint, FOdysseyTileId> TilesBefore = ReadTileIds(*this, Image);
     FModifyCounter Writes(const_cast<UOdysseyTiledImage*>(Image));
     FRenderingChangedCounter Changes(Id);
 
@@ -546,7 +487,12 @@ bool FOdysseyTextureVectorInteractiveTest::RunTest(const FString& Parameters)
         Cell->InvalidateRect(::ULIS::FRectD(10 + 2 * Step, 12, 8, 8));
         Cell->GetLayer()->RequestRedraw(Cell, FOdysseyVectorCell::REDRAW_INTERACTIVE);
         TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Find(Id);
-        if (!TestTrue(FString::Printf(TEXT("Step %d: an edit session shows the interactive redraws"), Step), Session.IsValid() && Session->IsActive()))
+        if (!TestTrue(FString::Printf(TEXT("Step %d: an edit session shows the interactive redraws"), Step), Session.IsValid()))
+        {
+            return false;
+        }
+
+        if (!TestTrue(FString::Printf(TEXT("Step %d: the edit session is active"), Step), Session->IsActive()))
         {
             return false;
         }
@@ -562,13 +508,15 @@ bool FOdysseyTextureVectorInteractiveTest::RunTest(const FString& Parameters)
         }
     }
     TestEqual(TEXT("No tile is written during the interaction"), Writes.Count, 0);
-    TestTrue(TEXT("The tiles are unchanged during the interaction"), ReadTileIds(Image).OrderIndependentCompareEqual(TilesBefore));
+    TestTrue(TEXT("The tiles are unchanged during the interaction"), ReadTileIds(*this, Image).OrderIndependentCompareEqual(TilesBefore));
     TestEqual(TEXT("The owner is not told of a committed change during the interaction"), Changes.NonInteractive, 0);
 
     const TArray<FLinearColor> Preview = ReadNode(Layer);
     CheckPixel(*this, TEXT("The views show the interactive redraws"), Preview, FIntPoint(14, 15), Linear(OtherFill, false), Precision);
     CheckPixel(*this, TEXT("The views show the tiles outside the redrawn areas"), Preview, FIntPoint(60, 50), Linear(Fill, false), Precision);
-    CheckPixel(*this, TEXT("Renders other than the views show the tiles"), ReadNode(Layer, FIntPoint(Width, Height), false), FIntPoint(14, 15), Linear(Fill, false), Precision);
+    const TArray<FLinearColor> HiddenPixels = ReadNode(Layer, FIntPoint(Width, Height), TextureTests::EEditSessionDisplay::Hidden);
+    const FLinearColor Expected = Linear(Fill, false);
+    CheckPixel(*this, TEXT("Renders other than the views show the tiles"), HiddenPixels, FIntPoint(14, 15), Expected, Precision);
     TWeakObjectPtr<UTextureRenderTarget2D> WeakTarget(SessionTarget);
     SessionTarget = nullptr;
 
@@ -579,7 +527,7 @@ bool FOdysseyTextureVectorInteractiveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The owner is told of the change once"), Changes.NonInteractive, 1);
     TestEqual(TEXT("The tiles are rendered when displayed"), Writes.Count, 0);
 
-    const TArray<FLinearColor> Committed = ReadNode(Layer, FIntPoint(Width, Height), false);
+    const TArray<FLinearColor> Committed = ReadNode(Layer, FIntPoint(Width, Height), TextureTests::EEditSessionDisplay::Hidden);
     TestEqual(TEXT("The tiles are written once"), Writes.Count, 1);
     CheckPixel(*this, TEXT("The tiles hold the areas shown by the session"), Committed, FIntPoint(14, 15), Linear(OtherFill, false), Precision);
     CheckPixel(*this, TEXT("The tiles hold the area of the final redraw"), Committed, FIntPoint(52, 42), Linear(OtherFill, false), Precision);
@@ -603,7 +551,8 @@ bool FOdysseyTextureVectorUndoTest::RunTest(const FString& Parameters)
     using namespace Odyssey::TextureLayerVectorTests;
     const float Precision = Tolerance(false);
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), false));
-    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(GetStack(Texture.Get()));
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
     SetSceneColor(Layer, Fill);
     CheckUniform(*this, TEXT("The scene is rendered"), ReadNode(Layer), Linear(Fill, false), Precision);
 
@@ -625,7 +574,10 @@ bool FOdysseyTextureVectorUndoTest::RunTest(const FString& Parameters)
         CheckUniform(*this, TEXT("The clear displayed within its transaction renders nothing"), ReadNode(Layer), FLinearColor::Transparent, Precision);
     }
     const FTransaction* Displayed = GEditor->Trans->GetTransaction(GEditor->Trans->GetQueueLength() - 1);
-    TestFalse(TEXT("The transaction does not record the tiles"), Displayed && Displayed->ContainsObject(Layer->GetVectorContent().GetTiledImage()));
+    if (TestNotNull(TEXT("The displayed clear is in the undo history"), Displayed))
+    {
+        TestFalse(TEXT("The transaction does not record the tiles"), Displayed->ContainsObject(Layer->GetVectorContent().GetTiledImage()));
+    }
     TestTrue(TEXT("Undo the displayed clear"), GEditor->UndoTransaction());
     CheckUniform(*this, TEXT("The undone displayed clear shows the previous render"), ReadNode(Layer), Linear(Fill, false), Precision);
     return true;
@@ -641,7 +593,8 @@ bool FOdysseyTextureVectorGarbageCollectionTest::RunTest(const FString& Paramete
     using namespace Odyssey::TextureLayerVectorTests;
     const float Precision = Tolerance(false);
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), false));
-    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(GetStack(Texture.Get()));
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
     SetSceneColor(Layer, Fill);
     CheckUniform(*this, TEXT("The scene is rendered"), ReadNode(Layer), Linear(Fill, false), Precision);
     TWeakObjectPtr<const UOdysseyTiledImage> Image(Layer->GetVectorContent().GetTiledImage());
@@ -649,7 +602,10 @@ bool FOdysseyTextureVectorGarbageCollectionTest::RunTest(const FString& Paramete
     TestTrue(TEXT("The render is held by a tiled image"), Image.IsValid());
 
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-    TestTrue(TEXT("The image survives a collection while the layer lives"), Image.IsValid() && Image.Get() == Layer->GetVectorContent().GetTiledImage());
+    if (TestTrue(TEXT("The image survives a collection while the layer lives"), Image.IsValid()))
+    {
+        TestTrue(TEXT("The layer still renders into the same image"), Image.Get() == Layer->GetVectorContent().GetTiledImage());
+    }
     CheckUniform(*this, TEXT("The collected scene still shows its render"), ReadNode(Layer), Linear(Fill, false), Precision);
 
     Texture.Reset();
@@ -673,43 +629,32 @@ bool FOdysseyTextureVectorPersistenceTest::RunTest(const FString& Parameters)
     // This temporary fixture tests persistence, not project asset validation.
     FScopedDisableValidateOnSave DisableValidation;
     const float Precision = StackTolerance(true);
-    const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    const FString MountPoint = TEXT("/OdysseyTextureVectorTests/");
-    const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectPluginsDir() / TEXT("Odyssey-Plugin/Intermediate/OdysseyTextureTests")) + TEXT("/");
-    FPackageName::RegisterMountPoint(MountPoint, Directory);
-    ON_SCOPE_EXIT { FPackageName::UnRegisterMountPoint(MountPoint, Directory); };
-    const FString PackageName = MountPoint + Id;
-    const FString Filename = Directory / (Id + TEXT(".uasset"));
-    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Filename), true);
-    ON_SCOPE_EXIT { IFileManager::Get().Delete(*Filename); };
-    FSavePackageArgs Args;
-    Args.TopLevelFlags = RF_Public;
-    Args.SaveFlags = SAVE_NoError;
+    TextureTests::FTemporaryPackageFile File(TEXT("/OdysseyTextureVectorTests/"));
 
-    UPackage* Package = CreatePackage(*PackageName);
+    UPackage* Package = File.CreatePackage();
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(Package, true));
-    UOdysseyTextureLayerStack* Stack = GetStack(Texture.Get());
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
     UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
     SetSceneColor(Layer, Fill);
     const TArray<FLinearColor> Reference = ReadNode(Stack->GetLayerRoot());
     CheckUniform(*this, TEXT("The scene is rendered before saving"), Reference, Stacked(Fill), Precision);
     // Public, so that the save writes it as the former render texture was: referenced by a property that no longer exists.
+    // Remove the former render texture part when no shipped content holds legacy vector render textures any more.
     MakeLegacyRenderTexture(Layer, RF_Public);
     const FString AssetName = Texture->GetName();
-    if (!TestTrue(TEXT("Save the texture"), UPackage::SavePackage(Package, Texture.Get(), *Filename, Args)))
+    const bool bSaved = File.Save(Package, Texture.Get());
+    if (!TestTrue(TEXT("Save the texture"), bSaved))
     {
         return false;
     }
     // Keep the original alive under another name to force a real disk load.
-    Package->Rename(*(PackageName + TEXT("_Original")), nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
-
-    UPackage* LoadedPackage = LoadPackage(nullptr, *PackageName, LOAD_None);
+    UPackage* LoadedPackage = File.LoadFromDisk(Package, TEXT("_Original"));
     UTexture2D* LoadedTexture = LoadedPackage ? FindObject<UTexture2D>(LoadedPackage, *AssetName) : nullptr;
     if (!TestNotNull(TEXT("Load the texture"), LoadedTexture))
     {
         return false;
     }
-    UOdysseyTextureLayerStack* LoadedStack = GetStack(LoadedTexture);
+    UOdysseyTextureLayerStack* LoadedStack = GetLayerStack(LoadedTexture);
     UOdysseyTextureLayerImageVector* LoadedLayer = FindVectorLayer(LoadedStack);
     if (!TestNotNull(TEXT("Load the vector layer"), LoadedLayer))
     {
@@ -733,20 +678,19 @@ bool FOdysseyTextureVectorPersistenceTest::RunTest(const FString& Parameters)
     {
         LoadedLegacyTexture->ClearFlags(RF_Public);
     }
-    if (!TestTrue(TEXT("Save the loaded texture"), UPackage::SavePackage(LoadedPackage, LoadedTexture, *Filename, Args)))
+
+    const bool bResaved = File.Save(LoadedPackage, LoadedTexture);
+    if (!TestTrue(TEXT("Save the loaded texture"), bResaved))
     {
         return false;
     }
-    LoadedPackage->Rename(*(PackageName + TEXT("_Loaded")), nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
-    UPackage* ReloadedPackage = LoadPackage(nullptr, *PackageName, LOAD_None);
-    // Release the file before it is deleted.
-    ON_SCOPE_EXIT { if (ReloadedPackage) { ResetLoaders(ReloadedPackage); } };
+    UPackage* ReloadedPackage = File.LoadFromDisk(LoadedPackage, TEXT("_Loaded"));
     UTexture2D* ReloadedTexture = ReloadedPackage ? FindObject<UTexture2D>(ReloadedPackage, *AssetName) : nullptr;
     if (!TestNotNull(TEXT("Reload the texture"), ReloadedTexture))
     {
         return false;
     }
-    UOdysseyTextureLayerStack* ReloadedStack = GetStack(ReloadedTexture);
+    UOdysseyTextureLayerStack* ReloadedStack = GetLayerStack(ReloadedTexture);
     UOdysseyTextureLayerImageVector* ReloadedLayer = FindVectorLayer(ReloadedStack);
     if (!TestNotNull(TEXT("Reload the vector layer"), ReloadedLayer))
     {
@@ -757,33 +701,153 @@ bool FOdysseyTextureVectorPersistenceTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureVectorReloadBytesTest, "Odyssey.Texture.Vector.ReloadWritesRenderBytes", Odyssey::TextureLayerVectorTests::Flags)
+
+/**
+ * A vector layer loaded from disk writes the bytes of its render into the texture, as a new one does, whether the texture
+ * is sRGB or linear: a reloaded vector layer is not shown brighter nor darker.
+ */
+bool FOdysseyTextureVectorReloadBytesTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TextureLayerVectorTests;
+    // This temporary fixture tests persistence, not project asset validation.
+    FScopedDisableValidateOnSave DisableValidation;
+    for (const bool bSRGB : { true, false })
+    {
+        FString Encoding;
+        if (bSRGB)
+        {
+            Encoding = TEXT("sRGB texture");
+        }
+        else
+        {
+            Encoding = TEXT("linear texture");
+        }
+
+        TextureTests::FTemporaryPackageFile File(TEXT("/OdysseyTextureVectorTests/"));
+        UPackage* Package = File.CreatePackage();
+        UTexture2D* const NewTexture = MakeTexture(Package, bSRGB);
+        TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+        UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+        UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
+        // Without colors, the scene is drawn as an opaque fill of its monochrome color.
+        Layer->SetIsColored(false);
+        const FString AssetName = Texture->GetName();
+        const bool bSaved = File.Save(Package, Texture.Get());
+        if (!TestTrue(Encoding + TEXT(": save the texture"), bSaved))
+        {
+            return false;
+        }
+        // Keep the original alive under another name to force a real disk load.
+        UPackage* LoadedPackage = File.LoadFromDisk(Package, TEXT("_Original"));
+        UTexture2D* LoadedTexture = nullptr;
+        if (LoadedPackage)
+        {
+            LoadedTexture = FindObject<UTexture2D>(LoadedPackage, *AssetName);
+        }
+
+        if (!TestNotNull(Encoding + TEXT(": load the texture"), LoadedTexture))
+        {
+            return false;
+        }
+
+        UOdysseyTextureLayerStack* LoadedStack = GetLayerStack(LoadedTexture);
+        UOdysseyTextureLayerImageVector* LoadedLayer = FindVectorLayer(LoadedStack);
+        if (!TestNotNull(Encoding + TEXT(": load the vector layer"), LoadedLayer))
+        {
+            return false;
+        }
+
+        const TArray<FColor> LoadedBytes = ReadTextureBytes(LoadedTexture);
+        CheckUniformBytes(*this, Encoding + TEXT(": a reloaded vector layer writes the bytes of its render"), LoadedBytes, Monochrome);
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureVectorLegacyAssetTest, "Odyssey.Texture.Vector.LegacyAsset", Odyssey::TextureLayerVectorTests::Flags)
 
-/** A texture saved with a vector layer by a former version, with its former properties, loads and renders its vector layer without dirtying its package. */
+/**
+ * A texture saved with a vector layer by a former version, with its former properties, loads and renders its scene, without
+ * dirtying its package.
+ */
 bool FOdysseyTextureVectorLegacyAssetTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerVectorTests;
-    UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Odyssey/Brushes/Vector_Tools/V_Pencil_0.V_Pencil_0"));
+    // TODO: load a dedicated read-only copy of the fixture under a test content folder: the shipped brush stops being legacy once resaved.
+    const FString PackageName = TEXT("/Odyssey/Brushes/Vector_Tools/V_Pencil_0");
+
+    // The fixture must still be in the former format: its vector layer holds the former property mVectorBlockId, which no class
+    // declares any more and which the next save drops. Fail loudly rather than test an asset that is no longer legacy.
+    FString Filename;
+    const FString& AssetExtension = FPackageName::GetAssetPackageExtension();
+    const bool bFound = FPackageName::TryConvertLongPackageNameToFilename(PackageName, Filename, AssetExtension);
+    if (!TestTrue(TEXT("Find the file of the legacy fixture"), bFound))
+    {
+        return false;
+    }
+    TArray<uint8> FileBytes;
+    const bool bRead = FFileHelper::LoadFileToArray(FileBytes, *Filename);
+    if (!TestTrue(TEXT("Read the file of the legacy fixture"), bRead))
+    {
+        return false;
+    }
+    const FAnsiStringView FormerProperty("mVectorBlockId");
+    bool bHoldsFormerProperty = false;
+    for (int32 Index = 0; Index + FormerProperty.Len() <= FileBytes.Num() && !bHoldsFormerProperty; ++Index)
+    {
+        bHoldsFormerProperty = FMemory::Memcmp(FileBytes.GetData() + Index, FormerProperty.GetData(), FormerProperty.Len()) == 0;
+    }
+
+    if (!TestTrue(TEXT("The fixture is still saved by a former version, with the former property mVectorBlockId: restore a legacy copy if it was resaved"), bHoldsFormerProperty))
+    {
+        return false;
+    }
+
+    // Only a fresh load runs the migration of the former properties: record whether the editor already loaded the fixture.
+    const bool bAlreadyLoaded = FindPackage(nullptr, *PackageName) != nullptr;
+    const FString ObjectPath = PackageName + TEXT(".V_Pencil_0");
+    UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *ObjectPath);
     if (!TestNotNull(TEXT("Load the texture saved by a former version"), Texture))
     {
         return false;
     }
-    UOdysseyTextureLayerStack* Stack = GetStack(Texture);
+
+    if (bAlreadyLoaded)
+    {
+        AddWarning(TEXT("SKIPPED: the load-dirty check, the legacy fixture was already loaded"));
+    }
+    else
+    {
+        TestFalse(TEXT("Loading the legacy asset does not dirty its package"), Texture->GetPackage()->IsDirty());
+    }
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture);
     UOdysseyTextureLayerImageVector* Layer = FindVectorLayer(Stack);
     if (!TestNotNull(TEXT("The texture has a vector layer"), Layer))
     {
         return false;
     }
+
+    // Display from a clean package, whatever the editor did with it before, then give the package its state back.
     UPackage* Package = Texture->GetPackage();
     const bool bWasDirty = Package->IsDirty();
-    AddInfo(FString::Printf(TEXT("The package was %s before the display"), bWasDirty ? TEXT("dirty") : TEXT("clean")));
+    Package->SetDirtyFlag(false);
+    ON_SCOPE_EXIT
+    {
+        Package->SetDirtyFlag(bWasDirty);
+    };
+
     const FIntPoint Size(Texture->Source.GetSizeX(), Texture->Source.GetSizeY());
-    const TArray<FLinearColor> Pixels = ReadNode(Layer, Size, false);
-    if (!TestEqual(TEXT("The vector layer renders the canvas"), Pixels.Num(), Size.X * Size.Y))
+    UOdysseyLayer* const LayerRoot = Stack->GetLayerRoot();
+    const TArray<FLinearColor> Pixels = ReadNode(LayerRoot, Size, TextureTests::EEditSessionDisplay::Hidden);
+    TestNotNull(TEXT("The vector layer renders into a tiled image"), Layer->GetVectorContent().GetTiledImage());
+    TestFalse(TEXT("Displaying the vector layer does not dirty its package"), Package->IsDirty());
+    if (!TestEqual(TEXT("The layer stack renders the canvas"), Pixels.Num(), Size.X * Size.Y))
     {
         return false;
     }
-    TestNotNull(TEXT("The vector layer renders into a tiled image"), Layer->GetVectorContent().GetTiledImage());
+
+    // TODO: compare with an expected image of a dedicated legacy fixture. The source of the shipped brush is not one: it does not
+    // hold the render of its vector layer. Until then, the migrated layer is only checked to render its scene.
     int32 Drawn = 0;
     for (const FLinearColor& Pixel : Pixels)
     {
@@ -792,12 +856,7 @@ bool FOdysseyTextureVectorLegacyAssetTest::RunTest(const FString& Parameters)
             ++Drawn;
         }
     }
-    AddInfo(FString::Printf(TEXT("%d of %d pixels drawn by the vector layer"), Drawn, Pixels.Num()));
-    TestTrue(TEXT("The vector layer renders its scene"), Drawn > 0);
-    if (!bWasDirty)
-    {
-        TestFalse(TEXT("Displaying the vector layer does not dirty its package"), Package->IsDirty());
-    }
+    TestTrue(TEXT("The migrated vector layer renders its scene"), Drawn > 0);
     return true;
 }
 

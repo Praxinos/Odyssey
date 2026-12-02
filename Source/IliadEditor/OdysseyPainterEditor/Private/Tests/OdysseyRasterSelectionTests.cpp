@@ -62,7 +62,10 @@ bool FOdysseyRasterSelectionTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A pixel inside is selected"), MaskAt(*Selection, 30, 25), 1.0f);
     TestEqual(TEXT("A pixel outside is not selected"), MaskAt(*Selection, 120, 100), 0.0f);
     TestTrue(TEXT("Changes are notified"), Notifications > 0);
-    TestTrue(TEXT("Unselected areas hold no tile"), Image->GetTileBounds().Max.X <= 64 && Image->GetTileBounds().Max.Y <= 64);
+    // The polygon lies in the first tile.
+    const FIntRect TileBounds = Image->GetTileBounds();
+    TestTrue(TEXT("Unselected areas hold no tile along X"), TileBounds.Max.X <= UOdysseyTiledImage::DefaultTileSize);
+    TestTrue(TEXT("Unselected areas hold no tile along Y"), TileBounds.Max.Y <= UOdysseyTiledImage::DefaultTileSize);
 
     TestTrue(TEXT("Undo the selection"), GEditor->UndoTransaction());
     TestTrue(TEXT("Undo empties the selection"), Selection->IsEmpty());

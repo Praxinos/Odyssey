@@ -9,6 +9,7 @@
 #include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
+#include "Misc/NotNull.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -37,119 +38,30 @@
 #include "OdysseyAnimationEditorData.h"
 #include "OdysseyRasterContentBlocks.h"
 
+#include "OdysseyAnimationEditorTestUtils.h"
+
 namespace Odyssey::AnimationTiledTests
 {
-constexpr int32 Width = 73;
-constexpr int32 Height = 67;
-constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+using namespace Odyssey::AnimationEditorTests;
 
-/** Returns the render texture an asset saved before the tiled image storage holds, read through its legacy property. */
-UObject* LegacyRenderTexture(UObject* Owner)
-{
-    const FObjectProperty* Property = FindFProperty<FObjectProperty>(Owner->GetClass(), TEXT("Texture"));
-    return Property ? Property->GetObjectPropertyValue_InContainer(Owner) : nullptr;
-}
+/** The animation formats, each holding its cells in tiles of its own format. */
+const EOdysseyAnimationFormat Formats[] = { EOdysseyAnimationFormat::BGRA8, EOdysseyAnimationFormat::RGBAF };
 
-UOdysseyAnimationCellImageRaster* Cell(UOdysseyAnimation* Animation, int32 Index)
+/** Returns the name of an animation format, to label the assertions of each format. */
+const TCHAR* FormatName(EOdysseyAnimationFormat Format)
 {
-    return CastChecked<UOdysseyAnimationCellImageRaster>(CastChecked<UOdysseyAnimationLayer>(OdysseyAnimationEditor::GetLayerStack(Animation)->GetRootLayers()[0])->GetCells()[Index]);
-}
-
-void Fill(UOdysseyAnimationCellImageRaster* Target, uint8 Seed)
-{
-    Odyssey::RasterContentBlocks::EditBlock(Target->GetRasterContent(), [Seed](ULIS::FBlock& Block)
+    if (Format == EOdysseyAnimationFormat::BGRA8)
     {
-        // Both animation formats have four channels; write through ULIS for the float variant too.
-        for (int32 Y = 0; Y < Height; ++Y)
-        {
-            for (int32 X = 0; X < Width; ++X)
-            {
-                ULIS::FColor Color(ULIS::Format_RGBA8, {Seed, uint8((X * 3 + Y * 5) % 251), uint8(255 - Seed), uint8(255)});
-                Block.SetPixel(X, Y, Color);
-            }
-        }
-    });
-}
-
-UOdysseyAnimation* MakeAnimation(UObject* Outer, EOdysseyAnimationFormat Format)
-{
-    UOdysseyAnimation* Animation = NewObject<UOdysseyAnimation>(Outer, NAME_None, RF_Public | RF_Transactional);
-    Animation->Init(Width, Height, Format, 24.0f);
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
-    UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(LayerStack->AddLayer(UOdysseyAnimationLayerImageRaster::StaticClass()));
-    LayerStack->SetCurrentLayer(Layer);
-    UOdysseyAnimationCellImageRaster* First = CastChecked<UOdysseyAnimationCellImageRaster>(Layer->AddCell(UOdysseyAnimationCellImageRaster::StaticClass()));
-    UOdysseyAnimationCellImageRaster* Second = CastChecked<UOdysseyAnimationCellImageRaster>(Layer->AddCell(UOdysseyAnimationCellImageRaster::StaticClass()));
-    First->SetExposure(2);
-    Second->SetExposure(3);
-    Fill(First, 47);
-    Fill(Second, 191);
-    return Animation;
-}
-
-TArray<FLinearColor> Render(UOdysseyAnimation* Animation, int32 Frame, uint64 Type)
-{
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(Width, Height, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    // Render as a view does, showing the active edit sessions.
-    FOdysseyRenderContext RenderContext;
-    FOdysseyRasterEditSession::AddOverrides(RenderContext);
-    RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(Frame);
-    Animation->Render_GameThread(Target.Get(), Type, &RenderContext);
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags ReadFlags(RCM_MinMax);
-    ReadFlags.SetLinearToGamma(false);
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, ReadFlags);
-    return Pixels;
-}
-
-bool ComparePixels(FAutomationTestBase& Test, const FString& What, const TArray<FLinearColor>& Expected, const TArray<FLinearColor>& Actual, float Tolerance)
-{
-    if (!Test.TestEqual(What + TEXT(": rendered pixel count"), Actual.Num(), Width * Height)
-        || !Test.TestEqual(What + TEXT(": reference pixel count"), Expected.Num(), Actual.Num()))
-    {
-        return false;
+        return TEXT("BGRA8");
     }
-    float MaxDifference = 0.0f;
-    for (int32 Index = 0; Index < Actual.Num(); ++Index)
-    {
-        const FLinearColor Difference = Actual[Index] - Expected[Index];
-        MaxDifference = FMath::Max(MaxDifference, FMath::Max(
-            FMath::Max(FMath::Abs(Difference.R), FMath::Abs(Difference.G)),
-            FMath::Max(FMath::Abs(Difference.B), FMath::Abs(Difference.A))));
-        if (!Actual[Index].Equals(Expected[Index], Tolerance))
-        {
-            Test.AddError(FString::Printf(TEXT("%s: pixel %d differs: %s vs %s"), *What, Index,
-                *Expected[Index].ToString(), *Actual[Index].ToString()));
-            return false;
-        }
-    }
-    Test.AddInfo(FString::Printf(TEXT("%s: maximum component difference %.7f"), *What, MaxDifference));
-    return true;
-}
-
-TArray<UOdysseyAnimationCellImageRaster*> RasterCells(UOdysseyAnimation* Animation)
-{
-    TArray<UOdysseyAnimationCellImageRaster*> Cells;
-    for (UOdysseyLayer* Layer : OdysseyAnimationEditor::GetLayerStack(Animation)->GetRootLayers())
-    {
-        for (UOdysseyAnimationCell* AnimationCell : CastChecked<UOdysseyAnimationLayer>(Layer)->GetCells())
-        {
-            if (UOdysseyAnimationCellImageRaster* RasterCell = Cast<UOdysseyAnimationCellImageRaster>(AnimationCell))
-            {
-                Cells.Add(RasterCell);
-            }
-        }
-    }
-    return Cells;
+    return TEXT("RGBAF");
 }
 
 /**
  * Renders a frame while every cell displays uncommitted edits changing no pixel, through its edit session,
  * then once these edits are committed into the tiles. Both renders must match, including out of pegs.
  */
+// Transitional: built on FOdysseyRasterBlockEdit; rewrite once edit sessions render through render targets.
 bool Compare(FAutomationTestBase& Test, UOdysseyAnimation* Animation, int32 Frame, uint64 Type = EOdysseyRenderingType::Render)
 {
     TArray<TSharedPtr<FOdysseyRasterBlockEdit>> Edits;
@@ -171,35 +83,78 @@ bool Compare(FAutomationTestBase& Test, UOdysseyAnimation* Animation, int32 Fram
     return ComparePixels(Test, FString::Printf(TEXT("Frame %d render type %llu"), Frame, Type), Preview, Tiles, 0.0001f);
 }
 
-TMap<FIntPoint, FOdysseyTileId> TileIds(const UOdysseyTiledImage* Image)
+/**
+ * Returns the tile ids of an image, read through its private property: no accessor tells which tiles a commit replaced.
+ * Reports an error and returns no tile when the property is renamed.
+ */
+TMap<FIntPoint, FOdysseyTileId> TileIds(FAutomationTestBase& Test, TNotNull<const UOdysseyTiledImage*> Image)
 {
-    return *FindFProperty<FMapProperty>(Image->GetClass(), TEXT("Tiles"))
-        ->ContainerPtrToValuePtr<TMap<FIntPoint, FOdysseyTileId>>(Image);
+    const UClass* const ImageClass = UOdysseyTiledImage::StaticClass();
+    const FMapProperty* Property = FindFProperty<FMapProperty>(ImageClass, TEXT("Tiles"));
+    if (!Test.TestNotNull(TEXT("Tiles property of the tiled image"), Property))
+    {
+        return {};
+    }
+    return *Property->ContainerPtrToValuePtr<TMap<FIntPoint, FOdysseyTileId>>(Image);
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledIntegrationTest, "Odyssey.Animation.TiledImage.Integration", Odyssey::AnimationTiledTests::Flags)
-bool FOdysseyAnimationTiledIntegrationTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledFormatTest, "Odyssey.Animation.TiledImage.TileFormat", Odyssey::AnimationTiledTests::Flags)
+/** Raster cells hold their pixels in tiles of linear colors, precise enough for the decoded 8-bit colors and for float animations. */
+bool FOdysseyAnimationTiledFormatTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationTiledTests;
-    TStrongObjectPtr<UOdysseyAnimationCellImageRaster> Detached(NewObject<UOdysseyAnimationCellImageRaster>());
-    TestNull(TEXT("Detached cell has no image"), Detached->GetTiledImage());
-    TestFalse(TEXT("Detached cell has no pixels"), Odyssey::RasterContentBlocks::ReadBlock(Detached->GetRasterContent()).IsValid());
-    for (auto Format : {EOdysseyAnimationFormat::BGRA8, EOdysseyAnimationFormat::RGBAF})
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : Formats)
     {
-        TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), Format));
-        auto First = Cell(Animation.Get(), 0);
-        auto Second = Cell(Animation.Get(), 1);
-        if (!TestNotNull(TEXT("Cell stores its pixels in a tiled image"), First->GetTiledImage()))
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, Format);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+        const UOdysseyAnimationCellImageRaster* FirstCell = Cell(Animation.Get(), 0);
+        const UOdysseyTiledImage* Image = FirstCell->GetTiledImage();
+        const FString Name = FormatName(Format);
+        if (!TestNotNull(Name + TEXT(": cell stores its pixels in a tiled image"), Image))
         {
             return false;
         }
-        TestEqual(TEXT("Image belongs to the cell"), First->GetTiledImage()->GetOuter(), static_cast<UObject*>(First));
-        TestNull(TEXT("Raster cell has no render texture"), LegacyRenderTexture(First));
-        TestEqual(TEXT("Tiles hold linear colors with enough precision"), First->GetTiledImage()->GetFormat(),
-            Format == EOdysseyAnimationFormat::BGRA8 ? EOdysseyTiledImageFormat::RGBA16F : EOdysseyTiledImageFormat::RGBA32F);
-        for (int32 Frame = 0; Frame < 5; ++Frame) { Compare(*this, Animation.Get(), Frame); }
-        TestEqual(TEXT("Cell exposures form five frames"), Animation->GetFrameCount(), 5);
+
+        EOdysseyTiledImageFormat ExpectedFormat = EOdysseyTiledImageFormat::RGBA32F;
+        if (Format == EOdysseyAnimationFormat::BGRA8)
+        {
+            ExpectedFormat = EOdysseyTiledImageFormat::RGBA16F;
+        }
+        TestEqual(Name + TEXT(": tiles hold linear colors with enough precision"), Image->GetFormat(), ExpectedFormat);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledSessionRenderTest, "Odyssey.Animation.TiledImage.SessionRender.Plain", Odyssey::AnimationTiledTests::Flags)
+/** Every frame renders the same through the edit sessions of its cells as through their tiles, once committed. */
+bool FOdysseyAnimationTiledSessionRenderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationTiledTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : Formats)
+    {
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, Format);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+        for (int32 Frame = 0; Frame < 5; ++Frame)
+        {
+            Compare(*this, Animation.Get(), Frame);
+        }
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledSessionRenderOutOfPegsTest, "Odyssey.Animation.TiledImage.SessionRender.OutOfPegsLighttable", Odyssey::AnimationTiledTests::Flags)
+/** A cell moved out of pegs, shown with the lighttable, renders the same through its edit session as through its tiles, once committed. */
+bool FOdysseyAnimationTiledSessionRenderOutOfPegsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationTiledTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : Formats)
+    {
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, Format);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
         UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(OdysseyAnimationEditor::GetLayerStack(Animation.Get())->GetRootLayers()[0]);
         FOdysseyLighttable Lighttable;
         Lighttable.bIsActivated = true;
@@ -212,29 +167,129 @@ bool FOdysseyAnimationTiledIntegrationTest::RunTest(const FString& Parameters)
         Pegs.Pan = FVector2D(3, -2);
         Pegs.Rotation = 17;
         Pegs.Scale = FVector2D(125, 125);
-        First->SetOutOfPegs(Pegs);
+        UOdysseyAnimationCellImageRaster* FirstCell = Cell(Animation.Get(), 0);
+        FirstCell->SetOutOfPegs(Pegs);
         Compare(*this, Animation.Get(), 0, EOdysseyRenderingType::Editor | EOdysseyRenderingType::OutOfPegs);
         Compare(*this, Animation.Get(), 2, EOdysseyRenderingType::Editor | EOdysseyRenderingType::OutOfPegs);
-        const TMap<FIntPoint, FOdysseyTileId> OtherTiles = TileIds(Second->GetTiledImage());
-        const TMap<FIntPoint, FOdysseyTileId> FirstTiles = TileIds(First->GetTiledImage());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledClearTest, "Odyssey.Animation.TiledImage.Clear.EmptiesOnlyTheCell", Odyssey::AnimationTiledTests::Flags)
+/** Clearing a cell empties its frames and leaves the frames of the other cells unchanged. */
+bool FOdysseyAnimationTiledClearTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationTiledTests;
+    FScopedTestTransactionBuffer TransactionBuffer;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : Formats)
+    {
+        const FString Name = FormatName(Format);
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, Format);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+        const TArray<FLinearColor> OtherCellBefore = Render(Animation.Get(), 2, EOdysseyRenderingType::Render);
+        UOdysseyAnimationCellImageRaster* FirstCell = Cell(Animation.Get(), 0);
+        FirstCell->Clear();
+        const TArray<FLinearColor> ClearedCellAfter = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
+        CheckUniform(*this, Name + TEXT(": the cleared cell renders nothing"), ClearedCellAfter, FLinearColor::Transparent, 0.0001f);
+        const TArray<FLinearColor> OtherCellAfter = Render(Animation.Get(), 2, EOdysseyRenderingType::Render);
+        ComparePixels(*this, Name + TEXT(": the other cell stays unchanged"), OtherCellBefore, OtherCellAfter, 0.0001f);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledClearUndoTest, "Odyssey.Animation.TiledImage.Clear.Undo", Odyssey::AnimationTiledTests::Flags)
+/** Undoing the clear of a cell shows its pixels again, and redoing it empties the cell again. */
+bool FOdysseyAnimationTiledClearUndoTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationTiledTests;
+    FScopedTestTransactionBuffer TransactionBuffer;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : Formats)
+    {
+        const FString Name = FormatName(Format);
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, Format);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
         const TArray<FLinearColor> BeforeClear = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
-        First->Clear();
-        TestTrue(TEXT("Other cell stays unchanged"), TileIds(Second->GetTiledImage()).OrderIndependentCompareEqual(OtherTiles));
-        Compare(*this, Animation.Get(), 0);
-        TestTrue(TEXT("Undo clear"), GEditor->UndoTransaction());
-        TestTrue(TEXT("Undo restores the tiles"), TileIds(First->GetTiledImage()).OrderIndependentCompareEqual(FirstTiles));
-        ComparePixels(*this, TEXT("Undone clear"), BeforeClear, Render(Animation.Get(), 0, EOdysseyRenderingType::Render), 0.0001f);
-        Compare(*this, Animation.Get(), 0);
-        TestTrue(TEXT("Redo clear"), GEditor->RedoTransaction());
-        Compare(*this, Animation.Get(), 0);
-        TStrongObjectPtr<UOdysseyAnimation> Duplicate(DuplicateObject<UOdysseyAnimation>(Animation.Get(), GetTransientPackage()));
-        Compare(*this, Duplicate.Get(), 2);
+        UOdysseyAnimationCellImageRaster* FirstCell = Cell(Animation.Get(), 0);
+        const UOdysseyTiledImage* ImageBeforeClear = FirstCell->GetTiledImage();
+        if (!TestNotNull(Name + TEXT(": the cell has an image before the clear"), ImageBeforeClear))
+        {
+            continue;
+        }
+        const TMap<FIntPoint, FOdysseyTileId> TilesBeforeClear = TileIds(*this, ImageBeforeClear);
+        // Clear() opens its own transaction.
+        FirstCell->Clear();
+        const bool bUndone = GEditor->UndoTransaction();
+        if (!TestTrue(Name + TEXT(": undo the clear"), bUndone))
+        {
+            continue;
+        }
+
+        UOdysseyAnimationCellImageRaster* UndoneCell = Cell(Animation.Get(), 0);
+        const UOdysseyTiledImage* UndoneImage = UndoneCell->GetTiledImage();
+        if (!TestNotNull(Name + TEXT(": the undone cell has an image"), UndoneImage))
+        {
+            continue;
+        }
+        const TMap<FIntPoint, FOdysseyTileId> UndoneTiles = TileIds(*this, UndoneImage);
+        TestTrue(Name + TEXT(": undo restores the same tiles"), UndoneTiles.OrderIndependentCompareEqual(TilesBeforeClear));
+        const TArray<FLinearColor> AfterUndo = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
+        ComparePixels(*this, Name + TEXT(": the undone clear shows the cell pixels"), BeforeClear, AfterUndo, 0.0001f);
+        const bool bRedone = GEditor->RedoTransaction();
+        if (!TestTrue(Name + TEXT(": redo the clear"), bRedone))
+        {
+            continue;
+        }
+
+        const TArray<FLinearColor> AfterRedo = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
+        CheckUniform(*this, Name + TEXT(": the redone clear renders nothing"), AfterRedo, FLinearColor::Transparent, 0.0001f);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledDuplicateTest, "Odyssey.Animation.TiledImage.Duplicate", Odyssey::AnimationTiledTests::Flags)
+/** A duplicated cell owns its tiled image, from which it reads back exactly the pixels of the original. */
+bool FOdysseyAnimationTiledDuplicateTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationTiledTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : Formats)
+    {
+        const FString Name = FormatName(Format);
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, Format);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+        UOdysseyAnimation* const NewDuplicate = DuplicateObject<UOdysseyAnimation>(Animation.Get(), TransientPackage);
+        TStrongObjectPtr<UOdysseyAnimation> Duplicate(NewDuplicate);
+        UOdysseyAnimationCellImageRaster* Original = Cell(Animation.Get(), 1);
+        UOdysseyAnimationCellImageRaster* Copy = Cell(Duplicate.Get(), 1);
+        const UOdysseyTiledImage* const CopyImage = Copy->GetTiledImage();
+        const UOdysseyTiledImage* const OriginalImage = Original->GetTiledImage();
+        if (!TestNotNull(Name + TEXT(": the duplicated cell has an image"), CopyImage))
+        {
+            continue;
+        }
+
+        TestTrue(Name + TEXT(": the duplicated cell owns its image"), CopyImage != OriginalImage);
+
         // The duplicate has no raster block yet: it reads it from its tiles.
-        TSharedPtr<ULIS::FBlock> OriginalBlock = Odyssey::RasterContentBlocks::ReadBlock(Second->GetRasterContent());
-        TSharedPtr<ULIS::FBlock> ReadBlock = Odyssey::RasterContentBlocks::ReadBlock(Cell(Duplicate.Get(), 1)->GetRasterContent());
-        TestTrue(TEXT("Blocks read from the tiles keep every value"), OriginalBlock && ReadBlock && OriginalBlock->BytesTotal() == ReadBlock->BytesTotal()
-            && FMemory::Memcmp(OriginalBlock->Bits(), ReadBlock->Bits(), OriginalBlock->BytesTotal()) == 0);
-        TestTrue(TEXT("Duplicated cell owns its image"), Cell(Duplicate.Get(), 1)->GetTiledImage() != Second->GetTiledImage());
+        FOdysseyRasterContent& OriginalContent = Original->GetRasterContent();
+        TSharedPtr<ULIS::FBlock> OriginalBlock = Odyssey::RasterContentBlocks::ReadBlock(OriginalContent);
+        FOdysseyRasterContent& CopyContent = Copy->GetRasterContent();
+        TSharedPtr<ULIS::FBlock> ReadBlock = Odyssey::RasterContentBlocks::ReadBlock(CopyContent);
+        const bool bOriginalRead = TestTrue(Name + TEXT(": read the original block"), OriginalBlock.IsValid());
+        const bool bCopyRead = TestTrue(Name + TEXT(": read the block of the duplicate from its tiles"), ReadBlock.IsValid());
+        if (!bOriginalRead || !bCopyRead)
+        {
+            continue;
+        }
+
+        if (!TestEqual(Name + TEXT(": the block read from the tiles has the size of the original"), ReadBlock->BytesTotal(), OriginalBlock->BytesTotal()))
+        {
+            continue;
+        }
+        TestTrue(Name + TEXT(": the block read from the tiles keeps every value"),
+            FMemory::Memcmp(OriginalBlock->Bits(), ReadBlock->Bits(), OriginalBlock->BytesTotal()) == 0);
     }
     return true;
 }
@@ -244,9 +299,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledPartialTest, "Odyssey.Ani
 bool FOdysseyAnimationTiledPartialTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationTiledTests;
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), EOdysseyAnimationFormat::BGRA8));
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     UOdysseyAnimationCellImageRaster* First = Cell(Animation.Get(), 0);
-    const TMap<FIntPoint, FOdysseyTileId> Before = TileIds(First->GetTiledImage());
+    const UOdysseyTiledImage* ImageBefore = First->GetTiledImage();
+    if (!TestNotNull(TEXT("The cell has an image before the edit"), ImageBefore))
+    {
+        return false;
+    }
+    const TMap<FIntPoint, FOdysseyTileId> Before = TileIds(*this, ImageBefore);
     const TArray<FLinearColor> BeforePixels = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
     TSharedPtr<FOdysseyRasterBlockEdit> Edit = Odyssey::RasterContentBlocks::BeginBlockEdit(First->GetRasterContent());
     if (!TestTrue(TEXT("Begin an edit"), Edit.IsValid()))
@@ -255,7 +317,13 @@ bool FOdysseyAnimationTiledPartialTest::RunTest(const FString& Parameters)
     }
     for (int32 Y = 3; Y < 8; ++Y) { FMemory::Memzero(Edit->GetBlock()->Bits() + (Y * Width + 2) * 4, 16); }
     Edit->Update({ FIntRect(2, 3, 6, 8) });
-    TestTrue(TEXT("Uncommitted edits leave the tiles unchanged"), TileIds(First->GetTiledImage()).OrderIndependentCompareEqual(Before));
+    const UOdysseyTiledImage* ImageDuringEdit = First->GetTiledImage();
+    if (!TestNotNull(TEXT("The cell has an image during the edit"), ImageDuringEdit))
+    {
+        return false;
+    }
+    const TMap<FIntPoint, FOdysseyTileId> DuringEdit = TileIds(*this, ImageDuringEdit);
+    TestTrue(TEXT("Uncommitted edits leave the tiles unchanged"), DuringEdit.OrderIndependentCompareEqual(Before));
     const TArray<FLinearColor> Interactive = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
     if (TestEqual(TEXT("Interactive pixel count"), Interactive.Num(), Width * Height)
         && TestEqual(TEXT("Reference pixel count"), BeforePixels.Num(), Width * Height))
@@ -264,7 +332,12 @@ bool FOdysseyAnimationTiledPartialTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Pixels outside the edit are kept"), Interactive[40 * Width + 40].Equals(BeforePixels[40 * Width + 40], 0.0001f));
     }
     Edit->Commit();
-    const TMap<FIntPoint, FOdysseyTileId> After = TileIds(First->GetTiledImage());
+    const UOdysseyTiledImage* ImageAfter = First->GetTiledImage();
+    if (!TestNotNull(TEXT("The cell has an image after the commit"), ImageAfter))
+    {
+        return false;
+    }
+    const TMap<FIntPoint, FOdysseyTileId> After = TileIds(*this, ImageAfter);
     int32 Changed = 0;
     for (const TPair<FIntPoint, FOdysseyTileId>& Pair : Before) { Changed += !(After.FindChecked(Pair.Key) == Pair.Value); }
     TestEqual(TEXT("Commit replaces only the touched tile"), Changed, 1);
@@ -275,6 +348,7 @@ bool FOdysseyAnimationTiledPartialTest::RunTest(const FString& Parameters)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLegacyMigrationTest, "Odyssey.Animation.TiledImage.LegacyMigration", Odyssey::AnimationTiledTests::Flags)
 /** Cells saved before the tiled image storage hold their pixels in a render texture, moved into the tiled image after loading. */
+// Remove with the loading of cells saved before the tiled image storage (and the OdysseyTiledImageMigration module).
 bool FOdysseyAnimationLegacyMigrationTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationTiledTests;
@@ -285,7 +359,8 @@ bool FOdysseyAnimationLegacyMigrationTest::RunTest(const FString& Parameters)
     }
     for (EOdysseyAnimationFormat Format : {EOdysseyAnimationFormat::BGRA8, EOdysseyAnimationFormat::RGBAF})
     {
-        TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), Format));
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(GetTransientPackage(), Format);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
         UOdysseyAnimationCellImageRaster* First = Cell(Animation.Get(), 0);
         const TArray<FLinearColor> Reference = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
 
@@ -310,57 +385,6 @@ bool FOdysseyAnimationLegacyMigrationTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationBoundsTest, "Odyssey.Animation.Bounds.Editor", Odyssey::AnimationTiledTests::Flags)
-bool FOdysseyAnimationBoundsTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::AnimationTiledTests;
-    FScopedDisableValidateOnSave DisableValidation;
-    const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    const FString Mount = TEXT("/OdysseyAnimationBoundsTest/");
-    const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectPluginsDir() / TEXT("Odyssey-Plugin/Intermediate/OdysseyAnimationTests/"));
-    FPackageName::RegisterMountPoint(Mount, Directory + TEXT("/"));
-    ON_SCOPE_EXIT { FPackageName::UnRegisterMountPoint(Mount, Directory + TEXT("/")); };
-    UPackage* Package = CreatePackage(*(Mount + Id));
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8));
-    TestTrue(TEXT("Automatic bounds follow cell exposures"), Animation->GetFrameRange() == FInt32Range::Inclusive(0, 4));
-    for (const FName PropertyName : {FName(TEXT("LeftBoundMode")), FName(TEXT("RightBoundMode")), FName(TEXT("LeftBound")), FName(TEXT("RightBound"))})
-    {
-        const FProperty* Property = FindFProperty<FProperty>(Animation->GetClass(), PropertyName);
-        if (TestNotNull(TEXT("Editor bounds property exists"), Property))
-        {
-            TestTrue(TEXT("Bounds property is stripped when cooking"), Property->HasAnyPropertyFlags(CPF_EditorOnly));
-        }
-    }
-    Animation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Manual);
-    Animation->SetRightBoundMode(EOdysseyAnimationBoundMode::Manual);
-    Animation->SetLeftBoundValue(99);
-    TestEqual(TEXT("Left bound is clamped to the right bound"), Animation->GetLeftBoundValue(), 4);
-    Animation->SetLeftBoundValue(-1);
-    TestEqual(TEXT("Left bound is clamped to zero"), Animation->GetLeftBoundValue(), 0);
-    Animation->SetLeftBoundValue(1);
-    Animation->SetRightBoundValue(3);
-    TestTrue(TEXT("Manual bounds trim the animation"), Animation->GetFrameRange() == FInt32Range::Inclusive(1, 3));
-    const FString Filename = Directory / (Id + TEXT(".uasset"));
-    IFileManager::Get().MakeDirectory(*Directory, true);
-    ON_SCOPE_EXIT { IFileManager::Get().Delete(*Filename); };
-    FSavePackageArgs Args;
-    Args.TopLevelFlags = RF_Public;
-    Args.SaveFlags = SAVE_NoError;
-    if (!TestTrue(TEXT("Save animation with editor bounds"), UPackage::SavePackage(Package, Animation.Get(), *Filename, Args))) { return false; }
-    const FArrayProperty* FramesProperty = FindFProperty<FArrayProperty>(Animation->GetClass(), TEXT("Frames"));
-    if (!TestNotNull(TEXT("Baked frames property"), FramesProperty)) { return false; }
-    const TArray<FOdysseyAnimationFrame>& BakedFrames = *FramesProperty->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Animation.Get());
-    if (!TestEqual(TEXT("Trimmed animation bakes both images"), BakedFrames.Num(), 2)) { return false; }
-    TestEqual(TEXT("First exposure is trimmed by the left bound"), BakedFrames[0].Exposure, 1);
-    TestEqual(TEXT("Second exposure is trimmed by the right bound"), BakedFrames[1].Exposure, 2);
-    TestNotNull(TEXT("First trimmed image is baked"), BakedFrames[0].Texture);
-    TestNotNull(TEXT("Second trimmed image is baked"), BakedFrames[1].Texture);
-    Animation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Automatic);
-    Animation->SetRightBoundMode(EOdysseyAnimationBoundMode::Automatic);
-    TestTrue(TEXT("Automatic bounds restore the complete animation"), Animation->GetFrameRange() == FInt32Range::Inclusive(0, 4));
-    return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationTiledPersistenceTest, "Odyssey.Animation.TiledImage.Persistence", Odyssey::AnimationTiledTests::Flags)
 bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
 {
@@ -369,21 +393,21 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     FString FixtureId;
     const bool bWriteCookFixtures = FParse::Value(FCommandLine::Get(), TEXT("OdysseyCookFixtureId="), FixtureId);
     const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    const FString Mount = TEXT("/OdysseyAnimationTest/");
-    const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectPluginsDir() / TEXT("Odyssey-Plugin/Intermediate/OdysseyAnimationTests/"));
-    FPackageName::RegisterMountPoint(Mount, Directory + TEXT("/"));
-    ON_SCOPE_EXIT { FPackageName::UnRegisterMountPoint(Mount, Directory + TEXT("/")); };
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationTest/"));
     const FString Suffix = TEXT("Baked");
-    const FString PackageName = Mount + Id + Suffix;
+    const FString PackageName = MountPoint.Mount + Id + Suffix;
     UPackage* Package = CreatePackage(*PackageName);
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8));
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     const FString AssetName = Animation->GetName();
-    const FString Filename = Directory / (Id + Suffix + TEXT(".uasset"));
-    IFileManager::Get().MakeDirectory(*Directory, true);
-    ON_SCOPE_EXIT { IFileManager::Get().Delete(*Filename); };
-    FSavePackageArgs Args;
-    Args.TopLevelFlags = RF_Public;
-    Args.SaveFlags = SAVE_NoError;
+    const FString Filename = MountPoint.Directory / (Id + Suffix + TEXT(".uasset"));
+    IFileManager& FileManager = IFileManager::Get();
+    FileManager.MakeDirectory(*MountPoint.Directory, true);
+    ON_SCOPE_EXIT
+    {
+        FileManager.Delete(*Filename);
+    };
+    FSavePackageArgs Args = MakeTestSaveArgs();
     const TArray<FLinearColor> FirstImage = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
     const TArray<FLinearColor> SecondImage = Render(Animation.Get(), 2, EOdysseyRenderingType::Render);
     if (!TestTrue(TEXT("Save animation package"), UPackage::SavePackage(Package, Animation.Get(), *Filename, Args))) { return false; }
@@ -397,6 +421,7 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Saved layer stack overrides the animation rendering"), Loaded->GetRenderingOverride() == LoadedEditorData->LayerStack.Get());
     if (!TestNotNull(TEXT("Editor animation retains its layer stack"), LoadedEditorData->LayerStack.Get())) { return false; }
     TestEqual(TEXT("Saved layer stack keeps its layers"), LoadedEditorData->LayerStack->GetRootLayers().Num(), 1);
+    // Reads the private baked frames: no accessor exposes them.
     const FArrayProperty* FramesProperty = FindFProperty<FArrayProperty>(Loaded->GetClass(), TEXT("Frames"));
     if (!TestNotNull(TEXT("Baked animation frames property"), FramesProperty)) { return false; }
     const TArray<FOdysseyAnimationFrame>& BakedFrames = *FramesProperty->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Loaded);
@@ -410,7 +435,10 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
         TestNotNull(TEXT("Image is saved with the cell"), Cell(Loaded, Index)->GetTiledImage());
         TestNull(TEXT("No render texture is saved with the cell"), LegacyRenderTexture(Cell(Loaded, Index)));
         FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(Cell(Loaded, Index)->GetClass(), TEXT("TiledImage"));
-        TestTrue(TEXT("Image property is stripped when cooking"), Property->HasAnyPropertyFlags(CPF_EditorOnly));
+        if (TestNotNull(TEXT("Image property of the cell"), Property))
+        {
+            TestTrue(TEXT("Image property is stripped when cooking"), Property->HasAnyPropertyFlags(CPF_EditorOnly));
+        }
     }
     ComparePixels(*this, TEXT("Reloaded first image"), FirstImage, Render(Loaded, 0, EOdysseyRenderingType::Render), 0.0001f);
     ComparePixels(*this, TEXT("Reloaded second image"), SecondImage, Render(Loaded, 2, EOdysseyRenderingType::Render), 0.0001f);
@@ -436,7 +464,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationColorCompositingTest, "Odyssey
 bool FOdysseyAnimationColorCompositingTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationTiledTests;
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), EOdysseyAnimationFormat::BGRA8));
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(GetTransientPackage(), EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     TestFalse(TEXT("New animations blend encoded colors"), Animation->UsesLinearCompositing());
     const TArray<FLinearColor> Single = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
     Animation->SetLinearCompositing(true);

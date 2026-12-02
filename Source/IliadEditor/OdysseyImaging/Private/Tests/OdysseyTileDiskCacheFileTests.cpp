@@ -83,6 +83,7 @@ bool FOdysseyTileDiskCacheFileAppendTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileDiskCacheFileCloseTest, "Odyssey.Imaging.TileDiskCacheFile.Close", Odyssey::TileDiskCacheFileTests::TestFlags)
+/** Close() writes every buffer queued before it, and an append after Close() is answered at once with an invalid location. */
 bool FOdysseyTileDiskCacheFileCloseTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TileDiskCacheFileTests;
@@ -107,23 +108,52 @@ bool FOdysseyTileDiskCacheFileCloseTest::RunTest(const FString& Parameters)
         LateLocation = File.Append(LateBuffer);
     }
 
-    {
-        FOdysseyTileDiskCacheFile EmptyFile(FilePath + TEXT(".empty"));
-        // Closing a file to which nothing was appended returns at once.
-        EmptyFile.Close();
-        AddExpectedMessage(TEXT("its buffer is null"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
-        const TFuture<FOdysseyTileDiskCacheLocation> NullLocation = EmptyFile.Append(FCompressedBuffer());
-        TestFalse(TEXT("A null buffer is refused"), NullLocation.IsReady() && NullLocation.Get().IsValid());
-    }
-
-    bool bAllWritten = true;
+    int32 NumNotReady = 0;
+    int32 NumInvalid = 0;
     for (const TFuture<FOdysseyTileDiskCacheLocation>& Location : Locations)
     {
-        bAllWritten &= Location.IsReady() && Location.Get().IsValid();
+        if (!Location.IsReady())
+        {
+            ++NumNotReady;
+            continue;
+        }
+        const FOdysseyTileDiskCacheLocation Answer = Location.Get();
+        NumInvalid += !Answer.IsValid();
     }
-    TestTrue(TEXT("Close writes every buffer queued before it"), bAllWritten);
-    TestTrue(TEXT("An append after Close is answered at once"), LateLocation.IsReady());
-    TestFalse(TEXT("An append after Close fails"), LateLocation.IsReady() && LateLocation.Get().IsValid());
+    TestEqual(TEXT("Close answers every buffer queued before it"), NumNotReady, 0);
+    TestEqual(TEXT("Close writes every buffer queued before it"), NumInvalid, 0);
+    const bool bLateReady = LateLocation.IsReady();
+    TestTrue(TEXT("An append after Close is answered at once"), bLateReady);
+    if (bLateReady)
+    {
+        TestFalse(TEXT("An append after Close fails"), LateLocation.Get().IsValid());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileDiskCacheFileNullBufferTest, "Odyssey.Imaging.TileDiskCacheFile.AppendRefusesNullBuffer", Odyssey::TileDiskCacheFileTests::TestFlags)
+/** Append() answers a null buffer at once with an invalid location, and writes nothing. */
+bool FOdysseyTileDiskCacheFileNullBufferTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TileDiskCacheFileTests;
+
+    const FString FilePath = CreateTestFilePath();
+    ON_SCOPE_EXIT
+    {
+        IFileManager& FileManager = IFileManager::Get();
+        FileManager.Delete(*FilePath, false, false, true);
+    };
+
+    FOdysseyTileDiskCacheFile File(FilePath);
+    AddExpectedMessage(TEXT("its buffer is null"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    const FCompressedBuffer NullBuffer;
+    const TFuture<FOdysseyTileDiskCacheLocation> NullLocation = File.Append(NullBuffer);
+    const bool bReady = NullLocation.IsReady();
+    TestTrue(TEXT("A null buffer is answered at once"), bReady);
+    if (bReady)
+    {
+        TestFalse(TEXT("A null buffer is refused"), NullLocation.Get().IsValid());
+    }
     return true;
 }
 
@@ -149,12 +179,20 @@ bool FOdysseyTileDiskCacheFileFailureTest::RunTest(const FString& Parameters)
     }
     File.Close();
 
-    bool bAllFailed = true;
+    int32 NumNotReady = 0;
+    int32 NumValid = 0;
     for (const TFuture<FOdysseyTileDiskCacheLocation>& Location : Locations)
     {
-        bAllFailed &= Location.IsReady() && !Location.Get().IsValid();
+        if (!Location.IsReady())
+        {
+            ++NumNotReady;
+            continue;
+        }
+        const FOdysseyTileDiskCacheLocation Answer = Location.Get();
+        NumValid += Answer.IsValid();
     }
-    TestTrue(TEXT("A failed write answers every queued buffer with an invalid location"), bAllFailed);
+    TestEqual(TEXT("A failed write answers every queued buffer"), NumNotReady, 0);
+    TestEqual(TEXT("A failed write answers every queued buffer with an invalid location"), NumValid, 0);
     const FCompressedBuffer InvalidRead = File.Read(FOdysseyTileDiskCacheLocation());
     TestTrue(TEXT("Reading an invalid location returns a null buffer"), InvalidRead.IsNull());
     return true;

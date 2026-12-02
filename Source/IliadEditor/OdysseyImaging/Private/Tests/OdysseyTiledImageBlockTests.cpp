@@ -14,8 +14,11 @@
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 
+#include "Tests/OdysseyImagingTestUtils.h"
 #include "ULISLoaderModule.h"
 
+// Transitional with the FBlock adapters, which stay while CPU tools use blocks: when the adapters go, port FormatRoundTrip,
+// PartialCopyKeepsSurroundingPixels and SetFromBlockMatchesCopyFromBlock to the render-target API rather than deleting them.
 namespace Odyssey::TiledImageBlockTests
 {
 constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -291,16 +294,14 @@ bool FOdysseyTiledImageBlockSRGBTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(Size, Size, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    Image->Render(Target.Get(), FIntRect(0, 0, Size, Size), FIntPoint::ZeroValue);
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags Flags(RCM_MinMax);
-    Flags.SetLinearToGamma(false);
-    if (!TestTrue(TEXT("Read image"), Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags))
-        || !TestEqual(TEXT("Image pixel count"), Pixels.Num(), Size * Size))
+    const FIntPoint CanvasSize(Size, Size);
+    const TArray<FLinearColor> Pixels = Odyssey::ImagingTests::RenderLinearPixels(Image.Get(), CanvasSize);
+    if (!TestFalse(TEXT("Read image"), Pixels.IsEmpty()))
+    {
+        return false;
+    }
+
+    if (!TestEqual(TEXT("Image pixel count"), Pixels.Num(), Size * Size))
     {
         return false;
     }

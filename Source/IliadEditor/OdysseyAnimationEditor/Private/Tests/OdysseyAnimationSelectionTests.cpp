@@ -21,6 +21,8 @@
 #include "OdysseyLayerStackSelection.h"
 #include "OdysseyAnimationEditorData.h"
 
+#include "OdysseyAnimationEditorTestUtils.h"
+
 namespace
 {
 /** Preserves the caller's selection and cursor while tests exercise the shared selection object. */
@@ -88,10 +90,7 @@ bool FOdysseyAnimationSelectionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Cell selection contains no selected layers"), OdysseyLayerStackSelection::GetSelectedLayers(nullptr, false).IsEmpty());
 
     /** Keep the user's transaction history intact by exercising a separate transaction buffer. */
-    TStrongObjectPtr<UTransBuffer> TestBuffer(NewObject<UTransBuffer>(GetTransientPackage()));
-    TestBuffer->Initialize(1024 * 1024);
-    TStrongObjectPtr<UTransactor> OriginalBuffer(GEditor->Trans.Get());
-    TGuardValue<TObjectPtr<UTransactor>> TransactionBufferGuard(GEditor->Trans, TestBuffer.Get());
+    Odyssey::AnimationEditorTests::FScopedTestTransactionBuffer TransactionBuffer;
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyAnimationSelectionTests", "Selection", "Change cell selection"));
         FScopedAnimationSelection::Select({Second});
@@ -157,16 +156,19 @@ bool FOdysseyAnimationLayerShortcutsTest::RunTest(const FString& Parameters)
     Shortcuts.MapActionsToCommandList(Commands);
     const FOdysseyAnimationLayerStackEditorCommands& AnimationCommands = FOdysseyAnimationLayerStackEditorCommands::Get();
     TestTrue(TEXT("Execute mapped lighttable activation"), Commands->ExecuteAction(AnimationCommands.ActivateLayerLighttable.ToSharedRef()));
-    TestTrue(TEXT("Activation affects selected layers"), First->GetLighttable().bIsActivated && Second->GetLighttable().bIsActivated);
+    TestTrue(TEXT("Activation affects the first selected layer"), First->GetLighttable().bIsActivated);
+    TestTrue(TEXT("Activation affects the second selected layer"), Second->GetLighttable().bIsActivated);
     TestFalse(TEXT("Unselected layer stays unchanged"), Focused->GetLighttable().bIsActivated);
     TestTrue(TEXT("Execute mapped lighttable toggle"), Commands->ExecuteAction(AnimationCommands.ToggleLayerLighttable.ToSharedRef()));
-    TestFalse(TEXT("Toggle follows the current layer"), First->GetLighttable().bIsActivated || Second->GetLighttable().bIsActivated);
+    TestFalse(TEXT("Toggle follows the current layer: the first selected layer is deactivated"), First->GetLighttable().bIsActivated);
+    TestFalse(TEXT("Toggle follows the current layer: the second selected layer is deactivated"), Second->GetLighttable().bIsActivated);
 
     TAttribute<UOdysseyLayer*> FocusedAttribute = TAttribute<UOdysseyLayer*>::CreateLambda([Focused]() -> UOdysseyLayer* { return Focused; });
     FOdysseyAnimationLayerStackGlobalShortcuts FocusedShortcuts(TAttribute<UOdysseyLayerStack*>(Stack), FocusedAttribute);
     FocusedShortcuts.Action_ActivateLayerLighttable();
     TestTrue(TEXT("Focused layer outside selection is activated"), Focused->GetLighttable().bIsActivated);
-    TestFalse(TEXT("Focus preserves other layers"), First->GetLighttable().bIsActivated || Second->GetLighttable().bIsActivated);
+    TestFalse(TEXT("Focus preserves the first selected layer"), First->GetLighttable().bIsActivated);
+    TestFalse(TEXT("Focus preserves the second selected layer"), Second->GetLighttable().bIsActivated);
     FocusedShortcuts.Action_InactivateLayerLighttable();
     TestFalse(TEXT("Focused layer is deactivated"), Focused->GetLighttable().bIsActivated);
     FOdysseyAnimationLayerStackGlobalShortcuts EmptyShortcuts{TAttribute<UOdysseyLayerStack*>(nullptr)};
