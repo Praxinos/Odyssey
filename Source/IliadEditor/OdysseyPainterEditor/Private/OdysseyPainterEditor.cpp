@@ -1528,6 +1528,16 @@ FOdysseyPainterEditor::GetCurrentFrame() const
     return INDEX_NONE;
 }
 
+int
+FOdysseyPainterEditor::GetDisplayedFrame() const
+{
+    UOdysseyAnimationPlayer* player = GetAnimationPlayer();
+    if (!player)
+        return GetCurrentFrame();
+
+    return player->GetDisplayedFrame().FrameNumber.Value;
+}
+
 //--------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------ Setters
 

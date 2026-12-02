@@ -258,6 +258,8 @@ public:
     virtual UOdysseyLayerStack*                              LayerStack() const;
     virtual TObjectPtr<UOdysseyPainterEditorRasterSelection> RasterSelection();
     int GetCurrentFrame() const;
+    /** Frame shown in the viewport. Unlike GetCurrentFrame, it follows playback and scrubbing. Equals GetCurrentFrame without an animation player. */
+    int GetDisplayedFrame() const;
 
     const TArray<UOdysseyPaletteSet*> GetPaletteSets() const;
     //const FOdysseyPainterEditorPaletteEntryColor& GetPaletteCurrentColorEntry() const;

@@ -3,8 +3,9 @@
 
 #include "OdysseyPainterEditorGuideEditHUD.h"
 
-#include "OdysseyPainterEditorGuideVisualizer.h"
+#include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorGuideEditTool.h"
+#include "OdysseyPainterEditorGuideVisualizer.h"
 
 FOdysseyPainterEditorGuideEditHUD::FOdysseyPainterEditorGuideEditHUD(UOdysseyPainterEditorGuideEditTool* InTool)
     : Tool(InTool)
@@ -58,14 +59,14 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
 {
     UOdysseyPainterEditorGuideEditTool* ToolObject = Tool.Get();
     UOdysseyPainterEditorGuide* Guide = ToolObject ? ToolObject->GetGuide() : nullptr;
-    const bool bCanDrawHandles = Guide && Guide->bVisible && Params.mCanvas && Params.mTextureWidth > 0 && Params.mTextureHeight > 0;
+    const bool bCanDrawHandles = Guide && Guide->bVisible && ToolObject->GetEditor() && Params.mCanvas && Params.mTextureWidth > 0 && Params.mTextureHeight > 0;
 
     // Handle positions in texture pixels; only the first HandleCount handles are used by the current guide.
     TArray<FVector2D> HandlePositions;
     if (bCanDrawHandles)
     {
         if (const FOdysseyPainterEditorGuideVisualizer* Visualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType()))
-            Visualizer->GetHandlePositions(*Guide, FVector2D(Params.mTextureWidth, Params.mTextureHeight), HandlePositions);
+            Visualizer->GetHandlePositions(*Guide, ToolObject->GetEditor()->GetDisplayedFrame(), FVector2D(Params.mTextureWidth, Params.mTextureHeight), HandlePositions);
     }
     const int32 HandleCount = FMath::Min(HandlePositions.Num(), Handles.Num());
 

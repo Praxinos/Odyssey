@@ -5,6 +5,14 @@
 
 #define LOCTEXT_NAMESPACE "OdysseyGuides"
 
+FOdysseyPainterEditorLineGuideState FOdysseyPainterEditorLineGuideState::Interpolate(const FOdysseyPainterEditorLineGuideState& InA, const FOdysseyPainterEditorLineGuideState& InB, double InAlpha)
+{
+    FOdysseyPainterEditorLineGuideState Result;
+    Result.Start = FMath::Lerp(InA.Start, InB.Start, InAlpha);
+    Result.End = FMath::Lerp(InA.End, InB.End, InAlpha);
+    return Result;
+}
+
 UOdysseyPainterEditorLineGuide::UOdysseyPainterEditorLineGuide()
 {
     Name = LOCTEXT("line-guide-name", "Line");
@@ -13,6 +21,41 @@ UOdysseyPainterEditorLineGuide::UOdysseyPainterEditorLineGuide()
 EOdysseyPainterEditorGuideType UOdysseyPainterEditorLineGuide::GetGuideType() const
 {
     return EOdysseyPainterEditorGuideType::Line;
+}
+
+FOdysseyPainterEditorLineGuideState UOdysseyPainterEditorLineGuide::Evaluate(int32 InFrame) const
+{
+    return EvaluateKeys(Keys, State, InFrame);
+}
+
+FOdysseyPainterEditorLineGuideState& UOdysseyPainterEditorLineGuide::FindOrAddStateAt(int32 InFrame)
+{
+    return FindOrAddKeyState(Keys, State, InFrame);
+}
+
+void UOdysseyPainterEditorLineGuide::GetKeyTimes(TArray<FOdysseyPainterEditorGuideKeyTime>& OutKeyTimes) const
+{
+    CollectKeyTimes(Keys, OutKeyTimes);
+}
+
+void UOdysseyPainterEditorLineGuide::AddKey(int32 InFrame)
+{
+    InsertKey(Keys, State, InFrame);
+}
+
+void UOdysseyPainterEditorLineGuide::RemoveKey(int32 InFrame)
+{
+    EraseKey(Keys, State, InFrame);
+}
+
+bool UOdysseyPainterEditorLineGuide::MoveKey(int32 InFromFrame, int32 InToFrame)
+{
+    return MoveKeyFrame(Keys, InFromFrame, InToFrame);
+}
+
+void UOdysseyPainterEditorLineGuide::SetKeyInterpolation(int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation)
+{
+    SetKeyInterpolationAt(Keys, InFrame, InInterpolation);
 }
 
 #undef LOCTEXT_NAMESPACE
