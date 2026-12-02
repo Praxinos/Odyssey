@@ -72,16 +72,11 @@ public:
 
     EPixelFormat GetPixelFormat() const;
 
-    /**
-     * Copies an area of a texture into the image, replacing the touched tiles. Calls Modify(), so the copy is undoable within a transaction.
-     * @param Texture The source texture.
-     * @param Rect The area of the texture to copy.
-     * @param Position The position, in image pixels, of the top-left corner of Rect.
-     */
+    /** Single-area form of CopyFromTexture(UTexture*, TConstArrayView<FIntRect>, FIntPoint): Rect lands at Position, in image pixels. */
     void CopyFromTexture(UTexture* Texture, FIntRect Rect, FIntPoint Position);
 
     /**
-     * Copies areas of a texture into the image at once, replacing each touched tile once whatever the number of areas.
+     * Copies areas of a texture into the image, replacing the touched tiles; prefer it to one call per area.
      * Calls Modify(), so the copy is undoable within a transaction.
      * @param Texture The source texture.
      * @param Rects The areas of the texture to copy.

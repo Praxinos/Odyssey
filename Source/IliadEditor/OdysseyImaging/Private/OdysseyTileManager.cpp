@@ -567,7 +567,8 @@ FOdysseyTileManager::CreateOrUpdateTiles(
 )
 {
     const FIntPoint Offset = InPosition - InRect.Min;
-    return CreateOrUpdateTiles(InTexture, MakeConstArrayView(&InRect, 1), Offset, InTileSize, InTileFormat, InGetExistingTileId);
+    const TConstArrayView<FIntRect> Rects = MakeConstArrayView(&InRect, 1);
+    return CreateOrUpdateTiles(InTexture, Rects, Offset, InTileSize, InTileFormat, InGetExistingTileId);
 }
 
 TArray<FOdysseyTileManager::FCreatedTile>
@@ -610,8 +611,10 @@ FOdysseyTileManager::CreateOrUpdateTiles(
         TSharedFuture<TSharedPtr<FTileTextureHandle>> OldTextureHandle;
     };
 
-    // Split the rects into tile draws, on the game thread, so that each tile is created once.
-    const FIntRect TextureRect(0, 0, InTexture->GetSurfaceWidth(), InTexture->GetSurfaceHeight());
+    // Split the rects into tile draws, on the game thread, so that each tile is created once, in one render graph for every rect.
+    const int32 TextureWidth = static_cast<int32>(InTexture->GetSurfaceWidth());
+    const int32 TextureHeight = static_cast<int32>(InTexture->GetSurfaceHeight());
+    const FIntRect TextureRect(0, 0, TextureWidth, TextureHeight);
     const int32 TileSizeInPixels = static_cast<int32>(InTileSize);
     const FIntPoint TileExtent(TileSizeInPixels, TileSizeInPixels);
     TArray<FTileToCreate> TilesToCreate;
@@ -778,18 +781,13 @@ FOdysseyTileManager::CreateOrUpdateTiles(
                     }
 
                     //The rects are exactly the areas of the tile, to prevent bleeding on the neighbour tiles in the atlas
+                    const FIntPoint TilePositionInAtlas = TileToCreate.TextureHandle->GetPositionInTexture();
                     for (const FTileDraw& Draw : TileToCreate.Draws)
                     {
-                        AddDrawTexturePass(
-                            GraphBuilder,
-                            FScreenPassViewInfo(),
-                            SourceTexture,
-                            AtlasTexture,
-                            Draw.SourceRect.Min,
-                            Draw.SourceRect.Size(),
-                            Draw.PositionInTile + TileToCreate.TextureHandle->GetPositionInTexture(),
-                            Draw.SourceRect.Size()
-                        );
+                        const FIntPoint DrawSize = Draw.SourceRect.Size();
+                        const FIntPoint DrawPosition = Draw.PositionInTile + TilePositionInAtlas;
+                        AddDrawTexturePass(GraphBuilder, FScreenPassViewInfo(), SourceTexture, AtlasTexture, Draw.SourceRect.Min, DrawSize,
+                            DrawPosition, DrawSize);
                     }
                 }
 

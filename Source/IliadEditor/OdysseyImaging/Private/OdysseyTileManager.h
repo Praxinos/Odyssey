@@ -319,17 +319,7 @@ public:
 
     DECLARE_DELEGATE_RetVal_OneParam(FOdysseyTileId, FGetExistingTileId, const FIntPoint&)
 
-    /**
-     * Creates tiles from the given rect in the given texture
-     * @param InTexture Texture to copy from
-     * @param InRect The Texture rect to copy from
-     * @param InPosition Position where to copy the texture in the tile space in pixels
-     * @param InTileSize Width and height of the tile to create in pixels, tiles are always squares
-     * @param InTileFormat The tile pixel format
-     * @param InGetExistingTileId Returns the id of the tile already at a tile coordinate, if any: the pixels of a tile that
-     *                            the rect covers partially are kept outside the rect.
-     * @return The new tile of each tile coordinate the rect touches. Game thread.
-     */
+    /** Single-rect form of CreateOrUpdateTiles(UTexture*, TConstArrayView<FIntRect>, ...): InRect lands at InPosition in the tile space. */
     TArray<FCreatedTile> CreateOrUpdateTiles(
         UTexture* InTexture,
         FIntRect InRect,
@@ -340,7 +330,7 @@ public:
     );
 
     /**
-     * Creates tiles from areas of a texture, in one pass over the GPU whatever their number.
+     * Creates tiles from areas of a texture; prefer it to one call per rect.
      * @param InTexture Texture to copy from
      * @param InRects The texture rects to copy from; areas that touch the same tile are all written into its new tile
      * @param InOffset Offset from a texture pixel to its position in the tile space, in pixels

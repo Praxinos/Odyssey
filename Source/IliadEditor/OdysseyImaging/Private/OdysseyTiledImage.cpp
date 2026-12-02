@@ -80,14 +80,15 @@ void
 UOdysseyTiledImage::CopyFromTexture(UTexture* InTexture, FIntRect InRect, FIntPoint InPosition)
 {
     const FIntPoint Offset = InPosition - InRect.Min;
-    CopyFromTexture(InTexture, MakeConstArrayView(&InRect, 1), Offset);
+    const TConstArrayView<FIntRect> Rects = MakeConstArrayView(&InRect, 1);
+    CopyFromTexture(InTexture, Rects, Offset);
 }
 
 void
 UOdysseyTiledImage::CopyFromTexture(UTexture* InTexture, TConstArrayView<FIntRect> InRects, FIntPoint InOffset)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyTiledImage::CopyFromTexture);
-    if (!InTexture || !Odyssey::TileUtils::IsValidTileSize(TileSize))
+    if (!InTexture || InRects.IsEmpty() || !Odyssey::TileUtils::IsValidTileSize(TileSize))
     {
         return;
     }

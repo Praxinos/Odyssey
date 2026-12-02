@@ -993,9 +993,9 @@ bool FOdysseyTiledImageManyRectsTest::RunTest(const FString& Parameters)
     constexpr uint8 NewSeed = 77;
     FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
     const FIntRect Canvas(0, 0, Width, Height);
-    TStrongObjectPtr<UTexture2D> OldSource = MakeSource(Width, Height, OldSeed);
-    TStrongObjectPtr<UTexture2D> NewSource = MakeSource(Width, Height, NewSeed);
-    TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
+    const TStrongObjectPtr<UTexture2D> OldSource = MakeSource(Width, Height, OldSeed);
+    const TStrongObjectPtr<UTexture2D> NewSource = MakeSource(Width, Height, NewSeed);
+    const TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
     Image->Initialize(TileSize, EOdysseyTiledImageFormat::RGBA8);
     Image->CopyFromTexture(OldSource.Get(), Canvas, FIntPoint::ZeroValue);
     Manager.WaitUntilAllTilesAreCached(false);
@@ -1021,7 +1021,7 @@ bool FOdysseyTiledImageManyRectsTest::RunTest(const FString& Parameters)
     Manager.WaitUntilAllTilesAreCached(false);
     FlushRenderingCommands();
 
-    TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(Width, Height);
+    const TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(Width, Height);
     Image->Render(Target.Get(), Canvas, FIntPoint::ZeroValue);
     FlushRenderingCommands();
     TArray<FColor> Pixels;
@@ -1029,7 +1029,12 @@ bool FOdysseyTiledImageManyRectsTest::RunTest(const FString& Parameters)
     Flags.SetLinearToGamma(false);
     FTextureRenderTargetResource* const Resource = Target->GameThread_GetRenderTargetResource();
     const bool bRead = Resource->ReadPixels(Pixels, Flags);
-    if (!TestTrue(TEXT("Read the rendered pixels"), bRead && Pixels.Num() == Width * Height))
+    if (!TestTrue(TEXT("Read the rendered pixels"), bRead))
+    {
+        return false;
+    }
+
+    if (!TestEqual(TEXT("Rendered pixel count"), Pixels.Num(), Width * Height))
     {
         return false;
     }
@@ -1054,6 +1059,49 @@ bool FOdysseyTiledImageManyRectsTest::RunTest(const FString& Parameters)
         }
     }
     TestEqual(TEXT("The copied areas hold the new pixels and the others the old ones"), NumWrong, 0);
+
+    // Into an empty image, at negative tile coordinates, with an area clipped by the texture.
+    const FIntPoint Offset(-50, -20);
+    const FIntRect OffsetRects[] = { FIntRect(0, 0, 40, 30), FIntRect(120, 90, 200, 200) };
+    const TStrongObjectPtr<UOdysseyTiledImage> OffsetImage(NewObject<UOdysseyTiledImage>());
+    OffsetImage->Initialize(TileSize, EOdysseyTiledImageFormat::RGBA8);
+    OffsetImage->CopyFromTexture(NewSource.Get(), OffsetRects, Offset);
+    Manager.WaitUntilAllTilesAreCached(false);
+    FlushRenderingCommands();
+    const FIntRect Shown(-64, -32, 96, 96);
+    const TStrongObjectPtr<UTextureRenderTarget2D> OffsetTarget = MakeTarget(Shown.Width(), Shown.Height());
+    OffsetImage->Render(OffsetTarget.Get(), Shown, FIntPoint::ZeroValue);
+    FlushRenderingCommands();
+    TArray<FColor> OffsetPixels;
+    FTextureRenderTargetResource* const OffsetResource = OffsetTarget->GameThread_GetRenderTargetResource();
+    const bool bOffsetRead = OffsetResource->ReadPixels(OffsetPixels, Flags);
+    if (!TestTrue(TEXT("Read the pixels at negative coordinates"), bOffsetRead))
+    {
+        return false;
+    }
+
+    if (!TestEqual(TEXT("Rendered pixel count at negative coordinates"), OffsetPixels.Num(), Shown.Area()))
+    {
+        return false;
+    }
+
+    const FIntRect SourceBounds(0, 0, Width, Height);
+    int32 NumWrongOffset = 0;
+    for (int32 PixelY = 0; PixelY < Shown.Height(); ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < Shown.Width(); ++PixelX)
+        {
+            const FIntPoint SourcePixel = FIntPoint(PixelX, PixelY) + Shown.Min - Offset;
+            const bool bCopied = SourceBounds.Contains(SourcePixel) && (OffsetRects[0].Contains(SourcePixel) || OffsetRects[1].Contains(SourcePixel));
+            FColor Expected = FColor::Transparent;
+            if (bCopied)
+            {
+                Expected = GetPixel(SourcePixel.X, SourcePixel.Y, NewSeed);
+            }
+            NumWrongOffset += OffsetPixels[PixelY * Shown.Width() + PixelX] != Expected;
+        }
+    }
+    TestEqual(TEXT("An offset copy lands at its position, clipped by the texture, and leaves the rest empty"), NumWrongOffset, 0);
     return true;
 }
 
