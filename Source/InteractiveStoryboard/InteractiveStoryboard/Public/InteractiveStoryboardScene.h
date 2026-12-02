@@ -10,6 +10,7 @@
 #include "InteractiveStoryboardScene.generated.h"
 
 class SBorder;
+class SBox;
 class SImage;
 class UInteractiveStoryboardScene;
 class UTexture2D;
@@ -47,17 +48,19 @@ DECLARE_MULTICAST_DELEGATE_TwoParams( FOnAnySceneExited, UInteractiveStoryboardS
  *
  *   Border (BackgroundColor, padding 0, fill)
  *   - Scale Box (scale to fit, padding 0, fill)
- *     - Overlay (padding 0, centered)
- *       - Image (BackgroundTexture, padding 0, fill)
- *       - Root widget of the blueprint (padding 0, fill)
+ *     - Size Box (size of the background, centered)
+ *       - Overlay (padding 0, fill)
+ *         - Image (BackgroundTexture, padding 0, fill)
+ *         - Root widget of the blueprint (padding 0, fill)
  *
  * The root widget of the blueprint is a Canvas Panel by default: it
  * receives the widgets of the scene, at a free position and size.
  *
- * The overlay takes the size of the background texture, and the scale
+ * The size box has the size of the background texture, and the scale
  * box fits it into the available space. The widgets of the scene are
  * thus positioned and sized in background texture pixels, whatever
- * the screen resolution.
+ * the screen resolution. A widget moved out of the background does not
+ * change this size, so the scale of the scene stays the same.
  *
  * A scene ends by calling ExitScene() with one of its OutputValues.
  *
@@ -202,6 +205,14 @@ private:
 
     /** Border filling the scene, colored with BackgroundColor. */
     TSharedPtr<SBorder> SceneBorder;
+
+    /**
+     * Box fixing the size of the scene to the size of the background.
+     *
+     * So the widgets of the user moved out of the scene never change its
+     * size, which would change its scale.
+     */
+    TSharedPtr<SBox> SceneBox;
 
     /** Image displaying BackgroundBrush. */
     TSharedPtr<SImage> BackgroundImage;
