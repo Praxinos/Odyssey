@@ -188,7 +188,7 @@ FOdysseyPainterEditorAnimationCellImport::ImportTextureSequence( UOdysseyAnimati
 
     result.mImportedCells.Add(cell);
 
-    cell->GetRasterContent().WriteBlock(*block, { FIntRect(0, 0, animation->GetWidth(), animation->GetHeight()) });
+    Odyssey::RasterContentBlocks::WriteBlock(cell->GetRasterContent(), *block, { FIntRect(0, 0, animation->GetWidth(), animation->GetHeight()) });
 
     return result;
 }

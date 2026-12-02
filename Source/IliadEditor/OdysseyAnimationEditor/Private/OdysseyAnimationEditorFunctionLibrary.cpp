@@ -11,6 +11,7 @@
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationCell.h"
 #include "OdysseyRasterContent.h"
+#include "OdysseyRasterContentBlocks.h"
 #include "ULISLoaderModule.h"
 
 #define LOCTEXT_NAMESPACE "UOdysseyAnimationEditorFunctionLibrary"
@@ -87,7 +88,7 @@ UOdysseyAnimationEditorFunctionLibrary::Fill( UOdysseyAnimationCellImageRaster* 
 {
     //FScopedTransaction ScopedTransaction( LOCTEXT( "animation-cell-raster.fill", "Fill" ) );
 
-    iCell->GetRasterContent().EditBlock(
+    Odyssey::RasterContentBlocks::EditBlock( iCell->GetRasterContent(),
         [&iColor]( ::ULIS::FBlock& ioBlock )
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext( ioBlock.Format() );
