@@ -72,16 +72,22 @@ enum class EBackend : uint8
 /** A raster layer of a new BGRA8 texture filled with the background color, and its texture. */
 struct FTestLayer
 {
+    /** Keeps the texture alive for the test. */
     TStrongObjectPtr<UTexture2D> Texture;
+    /** The current layer of the layer stack of the texture, painted into. */
     UOdysseyTextureLayerImageRaster* Layer = nullptr;
+    /** The size of the canvas, in pixels. */
     FIntPoint Size;
 };
 
+/** Creates a raster layer of a new BGRA8 texture of a size and an encoding, filled with the background color. */
 FTestLayer MakeLayer(FIntPoint Size, EEncoding Encoding)
 {
     FTestLayer Test;
     Test.Size = Size;
-    Test.Texture.Reset(NewObject<UTexture2D>(GetTransientPackage(), NAME_None, RF_Public | RF_Transactional));
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const Texture = NewObject<UTexture2D>(TransientPackage, NAME_None, RF_Public | RF_Transactional);
+    Test.Texture.Reset(Texture);
     TArray<FColor> Pixels;
     const FColor BackgroundBytes = Background.QuantizeRound();
     Pixels.Init(BackgroundBytes, Size.X * Size.Y);
@@ -90,7 +96,8 @@ FTestLayer MakeLayer(FIntPoint Size, EEncoding Encoding)
     Test.Texture->MipGenSettings = TMGS_NoMipmaps;
     Test.Texture->CompressionSettings = TC_VectorDisplacementmap;
     Test.Texture->UpdateResource();
-    FTextureCompilingManager::Get().FinishCompilation({ Test.Texture.Get() });
+    FTextureCompilingManager& TextureCompiler = FTextureCompilingManager::Get();
+    TextureCompiler.FinishCompilation({ Test.Texture.Get() });
 
     UOdysseyTextureLayerStackUserData* UserData = NewObject<UOdysseyTextureLayerStackUserData>(Test.Texture.Get());
     Test.Texture->AddAssetUserData(UserData);
@@ -151,10 +158,16 @@ TFunction<void()> BeginOtherEdit(FOdysseyRasterContent& Content, EBackend Backen
     };
 }
 
-/** Draws an opaque color into a rect of the BGRA8 paint block, as a brush does. */
+/** Draws an opaque color into a rect of the BGRA8 paint block, as a brush does; nothing without paint block. */
 void PaintRect(FOdysseyPaintEngine& Engine, FIntRect Rect, FColor Color)
 {
     const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.PaintBlock();
+    if (!PaintBlock)
+    {
+        UE_LOGF(LogTemp, Error, "Cannot paint: the paint engine has no paint block.");
+        return;
+    }
+
     for (int32 PixelY = Rect.Min.Y; PixelY < Rect.Max.Y; ++PixelY)
     {
         for (int32 PixelX = Rect.Min.X; PixelX < Rect.Max.X; ++PixelX)
@@ -188,7 +201,7 @@ TArray<FLinearColor> ReadTarget(UTextureRenderTarget2D* Target)
 }
 
 /** Creates a float render target of a size. */
-TStrongObjectPtr<UTextureRenderTarget2D> CreateTarget(FIntPoint Size)
+[[nodiscard]] TStrongObjectPtr<UTextureRenderTarget2D> CreateTarget(FIntPoint Size)
 {
     TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
     Target->InitCustomFormat(Size.X, Size.Y, PF_A32B32G32R32F, true);
@@ -215,6 +228,7 @@ TArray<FLinearColor> RenderShown(const FTestLayer& Test)
     IOdysseyTextureRenderingAbility::FRenderFunction Draw;
     if (!Test.Layer->BuildRenderPipeline(Draw, {}, &Context))
     {
+        UE_LOGF(LogTemp, Error, "Cannot build the render pipeline of %ls.", *GetNameSafe(Test.Layer));
         return {};
     }
 
@@ -263,7 +277,8 @@ int32 ByteDifference(FLinearColor Actual, FColor Expected)
     const int32 RedSteps = FMath::Abs(int32(ActualBytes.R) - int32(Expected.R));
     const int32 GreenSteps = FMath::Abs(int32(ActualBytes.G) - int32(Expected.G));
     const int32 BlueSteps = FMath::Abs(int32(ActualBytes.B) - int32(Expected.B));
-    const int32 AlphaSteps = FMath::RoundToInt32(FMath::Abs(Actual.A * 255.f - float(Expected.A)));
+    const float AlphaDifference = FMath::Abs(Actual.A * 255.f - float(Expected.A));
+    const int32 AlphaSteps = FMath::RoundToInt32(AlphaDifference);
     const int32 ColorSteps = FMath::Max3(RedSteps, GreenSteps, BlueSteps);
     return FMath::Max(ColorSteps, AlphaSteps);
 }
@@ -368,7 +383,8 @@ UOdysseyAnimation* MakeAnimation(UObject* Outer)
     UOdysseyAnimationCell* const AddedCell = Layer->AddCell(UOdysseyAnimationCellImageRaster::StaticClass());
     UOdysseyAnimationCellImageRaster* Cell = CastChecked<UOdysseyAnimationCellImageRaster>(AddedCell);
     Cell->SetExposure(2);
-    Odyssey::RasterContentBlocks::EditBlock(Cell->GetRasterContent(), [](::ULIS::FBlock& Block) -> void
+    FOdysseyRasterContent& Content = Cell->GetRasterContent();
+    Odyssey::RasterContentBlocks::EditBlock(Content, [](::ULIS::FBlock& Block) -> void
     {
         for (int32 PixelY = 0; PixelY < AnimationHeight; ++PixelY)
         {
@@ -393,7 +409,7 @@ TArray<FLinearColor> RenderAnimation(UOdysseyAnimation* Animation, uint64 Type)
     return ReadTarget(Target.Get());
 }
 
-/** Returns the largest component difference between two images; infinite when their sizes differ. */
+/** Returns the largest component difference between two images; the largest float when their sizes differ or they are empty. */
 float MaxDifference(TConstArrayView<FLinearColor> Expected, TConstArrayView<FLinearColor> Actual)
 {
     if (Expected.Num() != Actual.Num() || Expected.IsEmpty())
@@ -405,7 +421,10 @@ float MaxDifference(TConstArrayView<FLinearColor> Expected, TConstArrayView<FLin
     for (int32 Index = 0; Index < Actual.Num(); ++Index)
     {
         const FLinearColor Difference = Actual[Index] - Expected[Index];
-        const float ColorDifference = FMath::Max3(FMath::Abs(Difference.R), FMath::Abs(Difference.G), FMath::Abs(Difference.B));
+        const float RedDifference = FMath::Abs(Difference.R);
+        const float GreenDifference = FMath::Abs(Difference.G);
+        const float BlueDifference = FMath::Abs(Difference.B);
+        const float ColorDifference = FMath::Max3(RedDifference, GreenDifference, BlueDifference);
         const float AlphaDifference = FMath::Abs(Difference.A);
         Max = FMath::Max3(Max, ColorDifference, AlphaDifference);
     }
@@ -444,7 +463,8 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     // Abort: the views show the layer again, the tiles are unchanged.
     FOdysseyPaintEngine Engine;
     const bool bBegun = BeginEdit(Engine, Content, Backend);
-    const bool bPaintBlock = Engine.PaintBlock().IsValid();
+    const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.PaintBlock();
+    const bool bPaintBlock = PaintBlock.IsValid();
     if (!TestTrue(TEXT("Paint into an edit of the layer"), bBegun && bPaintBlock))
     {
         return false;
@@ -467,7 +487,8 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     Engine.EndEdit();
     const bool bEditAfterEnd = Engine.HasEdit() || IsShown(Layer);
     TestFalse(TEXT("Ending the edit ends it"), bEditAfterEnd);
-    const bool bPaintBlockAfterEnd = Engine.PaintBlock().IsValid();
+    const TSharedPtr<::ULIS::FBlock> PaintBlockAfterEnd = Engine.PaintBlock();
+    const bool bPaintBlockAfterEnd = PaintBlockAfterEnd.IsValid();
     TestFalse(TEXT("Ending the edit frees the paint block"), bPaintBlockAfterEnd);
     const FLinearColor CommittedAfterEnd = ReadCommitted(Test, Inside);
     TestTrue(TEXT("An ended edit leaves the tiles"), CommittedAfterEnd.Equals(Background, Tolerance));
@@ -477,7 +498,11 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The views of a layer without edit load its tiles"), RequestsAfterLayer > RequestsBeforeLayer);
 
     // Reset: the edit goes on from the original pixels.
-    BeginEdit(Engine, Content, Backend);
+    if (!TestTrue(TEXT("Paint into a new edit of the layer"), BeginEdit(Engine, Content, Backend)))
+    {
+        return false;
+    }
+
     PaintStroke(Engine);
     Engine.Update(Blend);
     Engine.DiscardStroke();
@@ -502,7 +527,8 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Only the tile the stroke touches is committed"), bOnlyOriginTileChanged);
     const bool bEditAfterCommit = Engine.HasEdit() || IsShown(Layer);
     TestFalse(TEXT("A commit ends the edit"), bEditAfterCommit);
-    const bool bPaintBlockAfterCommit = Engine.PaintBlock().IsValid();
+    const TSharedPtr<::ULIS::FBlock> PaintBlockAfterCommit = Engine.PaintBlock();
+    const bool bPaintBlockAfterCommit = PaintBlockAfterCommit.IsValid();
     TestTrue(TEXT("A commit keeps the paint block for the next stroke"), bPaintBlockAfterCommit);
     const FLinearColor CommittedStroke = ReadCommitted(Test, Inside);
     TestTrue(TEXT("The tiles hold the stroke"), CommittedStroke.Equals(Red, Tolerance));
@@ -516,7 +542,12 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Undo restores the tiles"), CommittedUndone.Equals(Background, Tolerance));
 
     // An edit ended by another edit of the layer discards the stroke.
-    BeginEdit(Engine, Content, Backend);
+    const bool bBegunBeforeOther = BeginEdit(Engine, Content, Backend);
+    if (!TestTrue(TEXT("Paint into an edit to end elsewhere"), bBegunBeforeOther))
+    {
+        return false;
+    }
+
     PaintStroke(Engine);
     const TFunction<void()> EndOther = BeginOtherEdit(Content, Backend);
     const bool bEditingAfterOther = Engine.IsEditing(LayerId);
@@ -533,16 +564,23 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The tiles are unchanged"), CommittedAfterOther.Equals(Background, Tolerance));
 
     // Painting into the edit of another layer, e.g. after the current layer changed mid-shape, discards the pending stroke.
-    UOdysseyLayer* const AddedLayer = Layer->GetLayerStack()->AddLayer(UOdysseyTextureLayerImageRaster::StaticClass());
+    UOdysseyLayerStack* const LayerStack = Layer->GetLayerStack();
+    UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(UOdysseyTextureLayerImageRaster::StaticClass());
     UOdysseyTextureLayerImageRaster* OtherLayer = CastChecked<UOdysseyTextureLayerImageRaster>(AddedLayer);
     const FGuid OtherLayerId = OtherLayer->GetRenderingId();
-    BeginEdit(Engine, Content, Backend);
+    FOdysseyRasterContent& OtherContent = OtherLayer->GetRasterContent();
+    const bool bBegunBeforeSwitch = BeginEdit(Engine, Content, Backend);
+    if (!TestTrue(TEXT("Paint into an edit before switching layers"), bBegunBeforeSwitch))
+    {
+        return false;
+    }
+
     PaintStroke(Engine);
     Engine.Update(Blend);
     {
         // A commit would be recorded by this transaction.
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyPaintEngineTests", "SwitchLayer", "Switch layer"));
-        BeginEdit(Engine, OtherLayer->GetRasterContent(), Backend);
+        BeginEdit(Engine, OtherContent, Backend);
     }
     const bool bEditingOther = Engine.IsEditing(OtherLayerId) && !Engine.IsEditing(LayerId);
     TestTrue(TEXT("The paint engine paints into the edit of the other layer only"), bEditingOther);
@@ -569,7 +607,9 @@ bool FOdysseyPaintEngineSRGBTest::RunTest(const FString& Parameters)
     const FTestLayer Test = MakeLayer(DefaultSize, EEncoding::SRGB);
     const FLinearColor ShownBefore = ReadShown(Test, Outside);
     FOdysseyPaintEngine Engine;
-    if (!TestTrue(TEXT("Paint into an edit of the layer"), BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke)))
+    FOdysseyRasterContent& Content = Test.Layer->GetRasterContent();
+    const bool bBegun = BeginEdit(Engine, Content, EBackend::Stroke);
+    if (!TestTrue(TEXT("Paint into an edit of the layer"), bBegun))
     {
         return false;
     }
@@ -619,7 +659,9 @@ bool FOdysseyPaintEngineMaskTest::RunTest(const FString& Parameters)
     // The tools set the mask when they load, before any edit.
     FOdysseyPaintEngine Engine;
     Engine.SetMaskBlock(Mask);
-    if (!TestTrue(TEXT("Paint into an edit of the layer"), BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke)))
+    FOdysseyRasterContent& Content = Test.Layer->GetRasterContent();
+    const bool bBegun = BeginEdit(Engine, Content, EBackend::Stroke);
+    if (!TestTrue(TEXT("Paint into an edit of the layer"), bBegun))
     {
         return false;
     }
@@ -679,7 +721,9 @@ bool FOdysseyPaintEngineOpacityTest::RunTest(const FString& Parameters)
     using namespace Odyssey::PaintEngineTests;
     const FTestLayer Test = MakeLayer(DefaultSize, EEncoding::Linear);
     FOdysseyPaintEngine Engine;
-    if (!TestTrue(TEXT("Paint into an edit of the layer"), BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke)))
+    FOdysseyRasterContent& Content = Test.Layer->GetRasterContent();
+    const bool bBegun = BeginEdit(Engine, Content, EBackend::Stroke);
+    if (!TestTrue(TEXT("Paint into an edit of the layer"), bBegun))
     {
         return false;
     }
@@ -709,14 +753,23 @@ bool FOdysseyPaintEngineUndoTest::RunTest(const FString& Parameters)
 
     // An undo of another texture, before the stroke shows anything.
     FOdysseyPaintEngine UnrelatedEngine;
-    BeginEdit(UnrelatedEngine, Unrelated.Layer->GetRasterContent(), EBackend::Stroke);
+    FOdysseyRasterContent& UnrelatedContent = Unrelated.Layer->GetRasterContent();
+    const bool bBegunUnrelated = BeginEdit(UnrelatedEngine, UnrelatedContent, EBackend::Stroke);
+    if (!TestTrue(TEXT("Paint into an edit of another texture"), bBegunUnrelated))
+    {
+        return false;
+    }
+
     PaintStroke(UnrelatedEngine);
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyPaintEngineTests", "Unrelated", "Paint another texture"));
-        UnrelatedEngine.Commit(Blend);
+        const bool bCommittedUnrelated = UnrelatedEngine.Commit(Blend);
+        TestTrue(TEXT("Commit the stroke of the other texture"), bCommittedUnrelated);
     }
     FOdysseyPaintEngine Engine;
-    if (!TestTrue(TEXT("Paint into an edit of the layer"), BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke)))
+    FOdysseyRasterContent& Content = Test.Layer->GetRasterContent();
+    const bool bBegun = BeginEdit(Engine, Content, EBackend::Stroke);
+    if (!TestTrue(TEXT("Paint into an edit of the layer"), bBegun))
     {
         return false;
     }
@@ -730,13 +783,16 @@ bool FOdysseyPaintEngineUndoTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The released stroke is not committed"), CommittedAfterUnrelated.Equals(Background, Tolerance));
 
     // An undo of a stroke of the layer, while the next stroke shows.
-    BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke);
+    BeginEdit(Engine, Content, EBackend::Stroke);
     PaintStroke(Engine);
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyPaintEngineTests", "First", "Paint stroke"));
-        Engine.Commit(Blend);
+        const bool bCommittedFirst = Engine.Commit(Blend);
+        TestTrue(TEXT("Commit the first stroke"), bCommittedFirst);
     }
-    BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke);
+    const FLinearColor CommittedFirst = ReadCommitted(Test, Inside);
+    TestTrue(TEXT("The tiles hold the first stroke"), CommittedFirst.Equals(Red, Tolerance));
+    BeginEdit(Engine, Content, EBackend::Stroke);
     PaintRect(Engine, FIntRect(40, 40, 50, 50), FColor::Green);
     Engine.Update(Blend);
     const bool bUndone = GEditor->UndoTransaction();
@@ -763,7 +819,9 @@ bool FOdysseyPaintEngineLargeStrokeTest::RunTest(const FString& Parameters)
     const FTestLayer Test = MakeLayer(Size, EEncoding::Linear);
     const FOdysseyBlendParameters Blend(EOdysseyBlendMode::Normal, 100.f);
     FOdysseyPaintEngine Engine;
-    if (!TestTrue(TEXT("Paint into an edit of the layer"), BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke)))
+    FOdysseyRasterContent& Content = Test.Layer->GetRasterContent();
+    const bool bBegun = BeginEdit(Engine, Content, EBackend::Stroke);
+    if (!TestTrue(TEXT("Paint into an edit of the layer"), bBegun))
     {
         return false;
     }
@@ -780,7 +838,7 @@ bool FOdysseyPaintEngineLargeStrokeTest::RunTest(const FString& Parameters)
     Engine.EndEdit();
 
     // A commit right after an update that left tiles.
-    BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke);
+    BeginEdit(Engine, Content, EBackend::Stroke);
     PaintRect(Engine, Canvas, FColor::Blue);
     Engine.Update(Blend);
     {
@@ -804,7 +862,9 @@ bool FOdysseyPaintEngineEraseTest::RunTest(const FString& Parameters)
     const FTestLayer Test = MakeLayer(DefaultSize, EEncoding::Linear);
     const FOdysseyBlendParameters Erase(EOdysseyBlendMode::Erase, 100.f);
     FOdysseyPaintEngine Engine;
-    if (!TestTrue(TEXT("Erase in an edit of the layer"), BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke)))
+    FOdysseyRasterContent& Content = Test.Layer->GetRasterContent();
+    const bool bBegun = BeginEdit(Engine, Content, EBackend::Stroke);
+    if (!TestTrue(TEXT("Erase in an edit of the layer"), bBegun))
     {
         return false;
     }
@@ -818,14 +878,15 @@ bool FOdysseyPaintEngineEraseTest::RunTest(const FString& Parameters)
     Engine.EndEdit();
 
     Test.Layer->SetIsAlphaLocked(true);
-    BeginEdit(Engine, Test.Layer->GetRasterContent(), EBackend::Stroke);
+    BeginEdit(Engine, Content, EBackend::Stroke);
     PaintStroke(Engine);
     Engine.Update(Erase);
     const FLinearColor ShownLocked = ReadShown(Test, Inside);
     TestTrue(TEXT("The eraser keeps a locked alpha"), ShownLocked.Equals(Background, Tolerance));
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyPaintEngineTests", "EraseLocked", "Erase a locked layer"));
-        Engine.Commit(Erase);
+        const bool bCommittedLocked = Engine.Commit(Erase);
+        TestTrue(TEXT("Commit the erased stroke of the locked layer"), bCommittedLocked);
     }
     const FLinearColor CommittedLocked = ReadCommitted(Test, Inside);
     TestTrue(TEXT("The tiles keep a locked alpha"), CommittedLocked.Equals(Background, Tolerance));
@@ -842,10 +903,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPaintEngineOutOfPegsTest, "Odyssey.Pain
 bool FOdysseyPaintEngineOutOfPegsTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::PaintEngineTests;
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage()));
+    UPackage* const TransientPackage = GetTransientPackage();
+    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(TransientPackage));
     UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation.Get());
-    UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(LayerStack->GetRootLayers()[0]);
-    UOdysseyAnimationCellImageRaster* Cell = CastChecked<UOdysseyAnimationCellImageRaster>(Layer->GetCells()[0]);
+    const TArray<UOdysseyLayer*>& RootLayers = LayerStack->GetRootLayers();
+    UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(RootLayers[0]);
+    const TArray<UOdysseyAnimationCell*>& Cells = Layer->GetCells();
+    UOdysseyAnimationCellImageRaster* Cell = CastChecked<UOdysseyAnimationCellImageRaster>(Cells[0]);
     FOdysseyAnimationCellOutOfPegs Pegs;
     Pegs.Pan = FVector2D(3, -2);
     Pegs.Rotation = 17;
@@ -855,7 +919,9 @@ bool FOdysseyPaintEngineOutOfPegsTest::RunTest(const FString& Parameters)
     const TArray<FLinearColor> Before = RenderAnimation(Animation.Get(), OutOfPegs);
 
     FOdysseyPaintEngine Engine;
-    if (!TestTrue(TEXT("Paint into an edit of the cell"), BeginEdit(Engine, Cell->GetRasterContent(), EBackend::Stroke)))
+    FOdysseyRasterContent& Content = Cell->GetRasterContent();
+    const bool bBegun = BeginEdit(Engine, Content, EBackend::Stroke);
+    if (!TestTrue(TEXT("Paint into an edit of the cell"), bBegun))
     {
         return false;
     }

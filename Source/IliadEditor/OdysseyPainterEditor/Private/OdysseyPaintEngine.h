@@ -19,8 +19,7 @@ class FOdysseyStrokeEdit;
  * Paints strokes into an edit of a raster content.
  *
  * Tools draw into the paint block, which holds the stroke only, in the format of the owner: 8-bit values are sRGB encoded
- * for sRGB textures and 8-bit animations, floats are linear. Update() shows the areas the stroke changed through the edit
- * session; Commit() writes the stroke into the content.
+ * for sRGB textures and 8-bit animations, floats are linear.
  *
  * Lifecycle:
  * - BeginEdit(): starts painting into an edit of a content.
@@ -28,11 +27,11 @@ class FOdysseyStrokeEdit;
  * - Commit(): writes the stroke into the content (undoable) and ends the edit; the paint block is kept for the next stroke.
  * - EndEdit(): stops editing completely: cancels the uncommitted changes, ends the edit and frees the paint block.
  *   Tools call it when they are unloaded.
- * An edit that ends by itself (another edit of the content began, undo or redo) is discarded at the next Update().
- * Undo and redo end the edit before they apply. Commit() is undoable within the transaction of the caller. Game thread only.
+ * An edit that ends by itself (another edit of the content began) is discarded at the next Update(); undo and redo end the
+ * edit before they apply. Game thread only.
  *
- * Transitional: the edit is a stroke edit, composed on the GPU (Drawing, Eraser, Primitive), or a block edit, composed on
- * the CPU (Transform, Bucket). TODO(GPU-tools): the block edit goes with G5 and G7.
+ * Transitional: the edit is a stroke edit, composed on the GPU, or a block edit, composed on the CPU.
+ * TODO(GPU-tools): remove the block edit.
  */
 class ODYSSEYPAINTEREDITOR_API FOdysseyPaintEngine
 {
@@ -44,14 +43,13 @@ public:
 
 public:
     /**
-     * Starts painting into a block edit, composed on the CPU. A previous edit, if any, ends without writing anything: tools
+     * Starts painting into a block edit. A previous edit, if any, ends without writing anything: tools
      * commit their edits explicitly. The paint block is cleared, and sized and formatted as the edited block.
      */
     void BeginEdit(TSharedRef<FOdysseyRasterBlockEdit> iEdit);
 
     /**
-     * Starts painting into a stroke edit, composed on the GPU over the committed tiles. A previous edit, if any, ends without
-     * writing anything. The paint block is cleared, and sized and formatted as the content the edit describes; nothing is read.
+     * Starts painting into a stroke edit. A previous edit, if any, ends without writing anything. The paint block is cleared, and sized and formatted as the content the edit describes; nothing is read.
      */
     void BeginEdit(TSharedRef<FOdysseyStrokeEdit> InEdit);
 
@@ -66,7 +64,7 @@ public:
     /** Returns the block tools draw the stroke into; null before the first edit and after EndEdit(). */
     TSharedPtr<::ULIS::FBlock> PaintBlock();
 
-    /** Returns true from BeginEdit() until the edit is committed or released, including an edit that ended by itself. */
+    /** Returns true from BeginEdit() until Commit(), EndEdit() or the Update() that discards an edit that ended by itself. */
     bool HasEdit() const;
 
     /** Returns true when the edit is active and edits the content of a given rendering id. */
@@ -75,8 +73,8 @@ public:
     /**
      * Shows the stroke through the edit session, for the areas it changed since the previous update; when the blend parameters
      * changed, for every edited area.
-     * A stroke edit composes a bounded number of tiles per call, so that a large change spreads over a few ticks; it is released
-     * when a compose fails. A block edit composes every changed area.
+     * A stroke edit composes a bounded number of tiles per call; when a compose fails, the edit ends without writing.
+     * A block edit composes every changed area.
      * When the edit ended by itself, e.g. another edit of the content began, the stroke is discarded.
      */
     void Update(const FOdysseyBlendParameters& iBlendParameters);
@@ -122,7 +120,7 @@ private:
 
     /**
      * Marks the tiles of a stroke edit to compose: the areas of the paint block changed since the previous update, and every
-     * edited tile when the blend parameters changed. Finishes the pending ULIS operations on the stroke and the mask first.
+     * edited tile when the blend parameters changed.
      */
     void MarkStrokeChanges(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
 

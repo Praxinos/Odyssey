@@ -71,14 +71,21 @@ UOdysseyPainterEditorRasterBaseTool::BeginOrKeepEdit(FOdysseyPaintEngine& ioPain
         return true;
     }
 
-    TSharedPtr<FOdysseyRasterContent> content = iMediaRaster ? iMediaRaster->GetContent() : nullptr;
-    TSharedPtr<FOdysseyStrokeEdit> edit = content ? FOdysseyStrokeEdit::Begin(*content) : nullptr;
-    if (!edit)
+    const TSharedPtr<FOdysseyRasterContent> Content = iMediaRaster ? iMediaRaster->GetContent() : nullptr;
+    if (!Content)
+    {
+        UE_LOGF(LogTemp, Warning, "Cannot begin a stroke edit: the media has no raster content.");
+        return false;
+    }
+
+    //FOdysseyStrokeEdit::Begin() logs why it fails
+    const TSharedPtr<FOdysseyStrokeEdit> StrokeEdit = FOdysseyStrokeEdit::Begin(*Content);
+    if (!StrokeEdit)
     {
         return false;
     }
 
-    ioPaintEngine.BeginEdit(edit.ToSharedRef());
+    ioPaintEngine.BeginEdit(StrokeEdit.ToSharedRef());
     return true;
 }
 

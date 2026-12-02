@@ -17,7 +17,7 @@
 #include "ULISLoaderModule.h"
 #include "ULISUtils.h"
 
-namespace
+namespace UE::Odyssey::PaintEngine::Private
 {
 /** Returns how the compose blends the stroke for the blend parameters of a tool, whose opacity is a percentage. */
 FOdysseyBlendSettings MakeBlendSettings(const FOdysseyBlendParameters& BlendParameters)
@@ -47,10 +47,11 @@ FOdysseyPaintEngine::BeginEdit(TSharedRef<FOdysseyRasterBlockEdit> iEdit)
     //Tools commit their edits explicitly: a previous edit still running, e.g. on another layer, is discarded
     ReleaseEdit();
 
-    const ::ULIS::FBlock& editedBlock = iEdit->GetBlock().Get();
-    const FIntPoint size(editedBlock.Width(), editedBlock.Height());
+    const ::ULIS::FBlock& EditedBlock = iEdit->GetBlock().Get();
+    const FIntPoint Size(EditedBlock.Width(), EditedBlock.Height());
+    const ::ULIS::eFormat Format = EditedBlock.Format();
     CurrentEdit.Emplace<TSharedRef<FOdysseyRasterBlockEdit>>(MoveTemp(iEdit));
-    EnsurePaintBlock(size, editedBlock.Format());
+    EnsurePaintBlock(Size, Format);
     BindBeforeRedoUndo();
 }
 
@@ -72,7 +73,7 @@ void
 FOdysseyPaintEngine::SetMaskBlock(TSharedPtr<::ULIS::FBlock> iMaskBlock)
 {
     mMaskBlock = iMaskBlock;
-    //The selection may have changed in place: the whole uncommitted stroke is masked again
+    //The selection may change the mask in place
     if (const TSharedRef<FOdysseyStrokeEdit>* StrokeEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyStrokeEdit>>())
     {
         (*StrokeEdit)->InvalidateEdited();
@@ -159,7 +160,8 @@ FOdysseyPaintEngine::DiscardStroke()
     if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
     {
         const TArray<FIntRect> EditedRects = (*BlockEdit)->GetEditedRects();
-        mInvalidRects.Append(::ULISUtils::ToULISRectIs(EditedRects));
+        const TArray<::ULIS::FRectI> EditedULISRects = ::ULISUtils::ToULISRectIs(EditedRects);
+        mInvalidRects.Append(EditedULISRects);
     }
     else if (const TSharedRef<FOdysseyStrokeEdit>* StrokeEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyStrokeEdit>>())
     {
@@ -289,7 +291,9 @@ FOdysseyPaintEngine::UpdateLegacy(FOdysseyRasterBlockEdit& BlockEdit, const FOdy
     //Force refreshing all edited tiles, instead of just newly edited tiles
     if ( BlendParameters != mPreviousBlendParameters )
     {
-        mInvalidRects.Append(::ULISUtils::ToULISRectIs(BlockEdit.GetEditedRects()));
+        const TArray<FIntRect> EditedRects = BlockEdit.GetEditedRects();
+        const TArray<::ULIS::FRectI> EditedULISRects = ::ULISUtils::ToULISRectIs(EditedRects);
+        mInvalidRects.Append(EditedULISRects);
     }
 
     UpdateEditedBlock(BlockEdit, BlendParameters);
@@ -375,15 +379,14 @@ FOdysseyPaintEngine::UpdateStroke(FOdysseyStrokeEdit& StrokeEdit, const FOdyssey
         return;
     }
 
-    const FOdysseyBlendSettings Blend = MakeBlendSettings(BlendParameters);
+    const FOdysseyBlendSettings Blend = UE::Odyssey::PaintEngine::Private::MakeBlendSettings(BlendParameters);
     if (StrokeEdit.Compose(*mPaintBlock, mMaskBlock.Get(), Blend))
     {
         return;
     }
 
     //Composing again would fail the same way at every tick and never show the stroke
-    const FString RenderingId = StrokeEdit.GetSession().GetRenderingId().ToString();
-    UE_LOGF(LogTemp, Error, "Cannot compose the stroke into the edit of %ls: the edit is released.", *RenderingId);
+    UE_LOGF(LogTemp, Error, "Cannot compose the stroke into the edit of %ls: the edit is released.", *StrokeEdit.GetSession().GetRenderingId().ToString());
     ReleaseEdit();
 }
 
@@ -391,11 +394,13 @@ void
 FOdysseyPaintEngine::MarkStrokeChanges(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters)
 {
     //The compose reads the stroke and the mask: their pending operations must be finished, and the changed areas known
-    ::ULIS::FContext& StrokeContext = IULISLoaderModule::StaticFindOrAddContext(mPaintBlock->Format());
+    const ::ULIS::eFormat StrokeFormat = mPaintBlock->Format();
+    ::ULIS::FContext& StrokeContext = IULISLoaderModule::StaticFindOrAddContext(StrokeFormat);
     StrokeContext.Finish();
     if (mMaskBlock)
     {
-        ::ULIS::FContext& MaskContext = IULISLoaderModule::StaticFindOrAddContext(mMaskBlock->Format());
+        const ::ULIS::eFormat MaskFormat = mMaskBlock->Format();
+        ::ULIS::FContext& MaskContext = IULISLoaderModule::StaticFindOrAddContext(MaskFormat);
         MaskContext.Finish();
     }
 
@@ -432,10 +437,10 @@ FOdysseyPaintEngine::CommitStroke(const TSharedRef<FOdysseyStrokeEdit>& StrokeEd
     mPreviousBlendParameters = BlendParameters;
 
     UnbindBeforeRedoUndo();
-    //Out of the engine before the call: the commit notifies the owner
+    //As in CommitLegacy()
     CurrentEdit.Emplace<FEmptyVariantState>();
-    const FOdysseyBlendSettings Blend = MakeBlendSettings(BlendParameters);
-    //The commit composes from the paint block before it is cleared; the compose copies what it uploads, so clearing after is safe
+    const FOdysseyBlendSettings Blend = UE::Odyssey::PaintEngine::Private::MakeBlendSettings(BlendParameters);
+    //The compose copies what it uploads: the paint block can be cleared after
     const bool bCommitted = StrokeEdit->Commit(*mPaintBlock, mMaskBlock.Get(), Blend);
     ClearPaintBlock();
     return bCommitted;

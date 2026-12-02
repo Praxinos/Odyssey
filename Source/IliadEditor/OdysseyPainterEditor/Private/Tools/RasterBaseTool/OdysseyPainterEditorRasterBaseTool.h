@@ -56,7 +56,7 @@ protected:
 
     /**
      * Keeps the edit of the paint engine when it edits the content of the media, e.g. for a shape drawn with several clicks;
-     * otherwise begins a stroke edit of that content, composed on the GPU, and paints into it.
+     * otherwise begins a stroke edit of that content and paints into it.
      * @return False when no edit could begin, e.g. the content is unavailable.
      */
     static bool BeginOrKeepEdit(FOdysseyPaintEngine& ioPaintEngine, const TSharedPtr<FOdysseyMediaRaster>& iMediaRaster);

@@ -196,7 +196,8 @@ UOdysseyPainterEditorRasterEraserTool::OnMouseUp(const FOdysseyPoint& iPointInTe
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    if (!IsEditing(mPaintEngine, GetMediaRasterFromEditor(false)))
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return false;
@@ -232,7 +233,8 @@ void
 UOdysseyPainterEditorRasterEraserTool::OnMouseDrag(const FOdysseyPoint& iPointInTexture)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::OnMouseDrag);
-    if (!IsEditing(mPaintEngine, GetMediaRasterFromEditor(false)))
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return;
