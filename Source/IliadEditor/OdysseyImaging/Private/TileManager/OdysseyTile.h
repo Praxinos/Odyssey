@@ -14,8 +14,8 @@ class FRHIGPUBufferReadback;
 class FRHIGPUTextureReadback;
 
 /**
- * Records a version of a tile, from its creation to the publication of its data. The tile manager writes it and reads it;
- * several versions may end up sharing one tile data, and a version found empty publishes none.
+ * Records a version of a tile, from its creation to the publication of its data. Its owner reads and writes its fields
+ * directly; several versions may end up sharing one tile data.
  */
 class FOdysseyTile
 {
@@ -30,16 +30,22 @@ public:
     /** Prepares a version whose data is known: the data is published at once, without readback. */
     void Initialize(TSharedPtr<FOdysseyTileData> InTileData);
 
-    /** Publishes the data the readback found, null for an empty tile, and releases the creation texture and the readbacks. */
+    /**
+     * Publishes the data the readback found, null for an empty tile, and releases the creation texture and the readbacks.
+     * Call once, after Initialize(), holding Mutex.
+     */
     void CompleteReadBack(const TSharedPtr<FOdysseyTileData>& InTileData);
 
 public:
-    /** How far the readback of the version went. */
+    /** The stages of the readback of a version. */
     enum class EGPUReadBackState
     {
-        Idle, //GPU Readback has not started yet
-        InProgress, //GPU Readback is in progress
-        Done //GPU Readback is finished
+        /** The readback has not started. */
+        Idle,
+        /** The readback runs on the render thread. */
+        InProgress,
+        /** The data is published, or was known without readback. */
+        Done
     };
 
     /** Where the empty test of the version lies in a readback shared by an atlas. */
@@ -66,7 +72,7 @@ public:
         uint32 TileSize;
     };
 
-    //When reading a Tile, its data must stay consistent
+    /** Guards the futures, the promises and the readback state of the version; held while reading or writing them. */
     FCriticalSection Mutex;
 
     /** The id of the version; a reused slot gets a new record. */
@@ -88,7 +94,7 @@ public:
     TUniquePtr<TPromise<FPartialTextureReadBack>> GPUReadBackPromise;
     /** Where the pixels of the version lie. */
     TFuture<FPartialTextureReadBack> GPUReadBack;
-    /** Fulfilled with the data of the version, null for an empty tile. */
+    /** Fulfills TileData. */
     TPromise<TSharedPtr<FOdysseyTileData>> TileDataPromise;
     /** The data of the version, null for an empty tile. */
     TFuture<TSharedPtr<FOdysseyTileData>> TileData;

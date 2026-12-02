@@ -214,14 +214,6 @@ private:
     /** Returns true when the tile is empty, as CreateTilesFromPixels() defines it. */
     static bool IsTileEmpty(FMemoryView InTile, EPixelFormat InTileFormat);
 
-    /**
-     * Ends the readback of a tile: releases its creation texture and readbacks and gives its data, null for an empty tile.
-     * The caller holds the mutex of the tile.
-     */
-
-    void CompressTile(TSharedPtr<FTileData> InTileData);
-    void CacheTileOnDisk(TSharedPtr<FTileData> InTileData);
-
     static void AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint TilePositionInAtlas, uint32 InTileSize, FSharedBuffer InBuffer);
 
     struct FGPUCacheKey
