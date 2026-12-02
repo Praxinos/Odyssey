@@ -4,6 +4,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
 #include "UObject/Package.h"
@@ -12,6 +16,8 @@
 
 #include "InteractiveStoryboardScene.h"
 #include "InteractiveStoryboardSceneFactory.h"
+#include "InteractiveStoryboardSubsystem.h"
+#include "InteractiveStoryboardTestViewportClient.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -94,6 +100,80 @@ DestroyTestBlueprint( UBlueprint* Blueprint )
 
     Blueprint->MarkAsGarbage();
 }
+
+/**
+ * Standalone game instance, with a game world and a game viewport.
+ *
+ * The viewport has no window: it records the widgets added to the
+ * viewport, so the test can count them.
+ */
+struct FTestGame
+{
+    /** Create the game instance, its world and its viewport. Return false on failure. */
+    bool Create()
+    {
+        GameInstance = NewObject<UGameInstance>( GEngine );
+        GameInstance->InitializeStandalone();
+
+        FWorldContext* WorldContext = GameInstance->GetWorldContext();
+        if( !WorldContext || !GameInstance->GetWorld() )
+            return false;
+
+        ViewportClient = NewObject<UInteractiveStoryboardTestViewportClient>( GEngine );
+        WorldContext->GameViewport = ViewportClient;
+
+        Subsystem = GameInstance->GetSubsystem<UInteractiveStoryboardSubsystem>();
+        return Subsystem != nullptr;
+    }
+
+    /** Destroy the world, like a level change does. */
+    void DestroyWorld()
+    {
+        if( DestroyedWorld )
+            return;
+
+        if( UWorld* World = GameInstance ? GameInstance->GetWorld() : nullptr )
+        {
+            World->DestroyWorld( /* bInformEngineOfWorld */ false );
+            DestroyedWorld = World;
+        }
+    }
+
+    /** Destroy the world, the viewport and the game instance. */
+    void Destroy()
+    {
+        if( !GameInstance )
+            return;
+
+        DestroyWorld();
+
+        if( FWorldContext* WorldContext = GameInstance->GetWorldContext() )
+        {
+            WorldContext->GameViewport = nullptr;
+        }
+        GameInstance->Shutdown();
+        if( DestroyedWorld )
+        {
+            GEngine->DestroyWorldContext( DestroyedWorld );
+        }
+
+        ViewportClient->MarkAsGarbage();
+        GameInstance->MarkAsGarbage();
+        GameInstance = nullptr;
+        Subsystem = nullptr;
+    }
+
+    /** Return the number of widgets added to the viewport. */
+    int32 GetViewportWidgetCount() const
+    {
+        return ViewportClient ? ViewportClient->GetViewportWidgetCount() : 0;
+    }
+
+    UGameInstance* GameInstance = nullptr;
+    UInteractiveStoryboardTestViewportClient* ViewportClient = nullptr;
+    UInteractiveStoryboardSubsystem* Subsystem = nullptr;
+    UWorld* DestroyedWorld = nullptr;
+};
 
 } // namespace Tests
 } // namespace InteractiveStoryboard
