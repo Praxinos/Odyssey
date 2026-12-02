@@ -130,25 +130,6 @@ CreateListenerBlueprint( UClass* ScenePinClass, bool bConnectScene = true )
     return Listener;
 }
 
-/** Create a compiled scene blueprint with output values. */
-static UWidgetBlueprint*
-CreateSceneBlueprintWithOutputs( const TArray<FName>& OutputValues )
-{
-    UWidgetBlueprint* SceneBlueprint = CreateSceneBlueprint();
-    if( !SceneBlueprint )
-        return nullptr;
-
-    FKismetEditorUtilities::CompileBlueprint( SceneBlueprint );
-    UInteractiveStoryboardScene* SceneDefaults = SceneBlueprint->GeneratedClass ? SceneBlueprint->GeneratedClass->GetDefaultObject<UInteractiveStoryboardScene>() : nullptr;
-    if( !SceneDefaults || !SetSceneOutputValues( *SceneDefaults, OutputValues ) )
-        return nullptr;
-
-    // Compile again, so the instances get the new defaults (only the properties differing at compilation are copied)
-    FKismetEditorUtilities::CompileBlueprint( SceneBlueprint );
-
-    return SceneBlueprint;
-}
-
 /** Set the output values of a scene blueprint, then compile it like the editor does. */
 static void
 ChangeSceneOutputValues( UWidgetBlueprint& SceneBlueprint, const TArray<FName>& OutputValues )
