@@ -5,7 +5,6 @@
 
 #include "CoreMinimal.h"
 
-#include "OdysseyInvalidTileMap.h"
 #include "OdysseyTiledImage.h"
 
 #include <ULIS>
@@ -62,7 +61,7 @@ public:
     /** Returns false once committed or ended. */
     bool IsActive() const;
 
-    /** Returns the areas updated since the beginning of the edit, as whole tiles clipped to the content bounds. */
+    /** Returns the areas updated since the beginning of the edit; see FOdysseyRasterEditSession::GetEditedRects(). */
     TArray<FIntRect> GetEditedRects() const;
 
     /**
@@ -81,7 +80,7 @@ public:
     void End();
 
 public:
-    /** The size of the tiles an edit tracks and commits, in pixels: the tiles of the content image. Editors compose whole tiles. */
+    /** The size of the tiles of the content image, in pixels, whose whole tiles editors compose. */
     static constexpr int32 TileSize = UOdysseyTiledImage::DefaultTileSize;
 
 private:
@@ -90,5 +89,4 @@ private:
     TSharedRef<::ULIS::FBlock> Block;
     EOdysseyTiledImageFormat TileFormat;
     bool bSRGB;
-    FOdysseyInvalidTileMap EditedTiles;
 };

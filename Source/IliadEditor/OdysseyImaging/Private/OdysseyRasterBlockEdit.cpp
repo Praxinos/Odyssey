@@ -32,7 +32,6 @@ FOdysseyRasterBlockEdit::FOdysseyRasterBlockEdit(TSharedRef<FOdysseyRasterEditSe
     , Block(CopyBlock(*InOriginal))
     , TileFormat(InTileFormat)
     , bSRGB(bInSRGB)
-    , EditedTiles(TileSize, InOriginal->Width(), InOriginal->Height())
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyRasterBlockEdit::FOdysseyRasterBlockEdit);
 }
@@ -64,7 +63,7 @@ FOdysseyRasterBlockEdit::IsActive() const
 TArray<FIntRect>
 FOdysseyRasterBlockEdit::GetEditedRects() const
 {
-    return EditedTiles.InvalidRects();
+    return Session->GetEditedRects();
 }
 
 void
@@ -84,7 +83,6 @@ FOdysseyRasterBlockEdit::Update(const TArray<FIntRect>& Rects)
     }
 
     Odyssey::TiledImage::CopyBlockToRenderTarget(*Session->GetTarget(), TileFormat, *Block, Clipped, bSRGB);
-    EditedTiles.Invalidate(Clipped);
     Session->Invalidate(Clipped);
 }
 
@@ -92,15 +90,8 @@ bool
 FOdysseyRasterBlockEdit::Commit()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyRasterBlockEdit::Commit);
-    const TArray<FIntRect> Rects = GetEditedRects();
-    if (!IsActive() || Rects.IsEmpty())
-    {
-        End();
-        return false;
-    }
-
-    // The session target already holds every updated area: the tiles are written from it.
-    return Session->Commit(Rects);
+    // The session target already holds every updated area.
+    return Session->Commit();
 }
 
 void

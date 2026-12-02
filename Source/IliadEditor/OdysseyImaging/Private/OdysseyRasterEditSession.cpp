@@ -37,6 +37,7 @@ FOdysseyRasterEditSession::FOdysseyRasterEditSession(const FGuid& InRenderingId,
     , Image(&InImage)
     , Target(&InTarget)
     , Original(InOriginal)
+    , EditedTiles(static_cast<int>(InImage.GetTileSize()), InTarget.SizeX, InTarget.SizeY)
 {
 }
 
@@ -145,13 +146,15 @@ FOdysseyRasterEditSession::Invalidate(const TArray<FIntRect>& Rects)
     {
         return;
     }
-    // Tools invalidate on every tick: keep the bounds only, so that this does not grow with the edit duration.
+    // Tools invalidate on every tick: keep the bounds and the tiles only, so that this does not grow with the edit duration.
     for (const FIntRect& Rect : Rects)
     {
         if (Rect.Width() <= 0 || Rect.Height() <= 0)
         {
             continue;
         }
+
+        EditedTiles.Invalidate(Rect);
         if (InvalidBounds.IsSet())
         {
             InvalidBounds->Union(Rect);
@@ -162,6 +165,24 @@ FOdysseyRasterEditSession::Invalidate(const TArray<FIntRect>& Rects)
         }
     }
     OnInvalidated().Broadcast(RenderingId, Rects);
+}
+
+TArray<FIntRect>
+FOdysseyRasterEditSession::GetEditedRects() const
+{
+    return EditedTiles.InvalidRects();
+}
+
+bool
+FOdysseyRasterEditSession::Commit()
+{
+    const TArray<FIntRect> Rects = GetEditedRects();
+    if (Rects.IsEmpty())
+    {
+        End();
+        return false;
+    }
+    return Commit(Rects);
 }
 
 bool

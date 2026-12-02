@@ -224,6 +224,63 @@ bool FOdysseyRasterEditSessionCommitTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterEditSessionEditedTilesTest, "Odyssey.Imaging.RasterEditSession.EditedTiles", Odyssey::RasterEditSessionTests::TestFlags)
+/** A session remembers the tiles its edits invalidate, clipped to the target, and Commit() writes those tiles only. */
+bool FOdysseyRasterEditSessionEditedTilesTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterEditSessionTests;
+    TStrongObjectPtr<UOdysseyTiledImage> Image = MakeImage();
+    const TMap<FIntPoint, FOdysseyTileId> Before = ReadTileIds(*Image);
+    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(FGuid::NewGuid(), *Image, FIntPoint(TestSize, TestSize));
+    if (!TestTrue(TEXT("Begin a session"), Session.IsValid()))
+    {
+        return false;
+    }
+
+    const TArray<FIntRect> InitialRects = Session->GetEditedRects();
+    TestTrue(TEXT("A new session has no edited tile"), InitialRects.IsEmpty());
+    // The first tile, and the last tile, which the edge of the target clips.
+    const FIntRect FirstErased(10, 10, 20, 20);
+    const FIntRect LastErased(70, 70, 75, 75);
+    ClearTarget(*Session, FirstErased);
+    ClearTarget(*Session, LastErased);
+    const int32 TileSize = static_cast<int32>(Image->GetTileSize());
+    const TArray<FIntRect> Expected = { FIntRect(0, 0, TileSize, TileSize), FIntRect(TileSize, TileSize, TestSize, TestSize) };
+    const TArray<FIntRect> EditedRects = Session->GetEditedRects();
+    const bool bEditedWholeTiles = EditedRects.Num() == Expected.Num() && EditedRects.Contains(Expected[0]) && EditedRects.Contains(Expected[1]);
+    TestTrue(TEXT("The session remembers the whole tiles of its edits, clipped to the target"), bEditedWholeTiles);
+
+    {
+        FScopedTransaction Transaction(NSLOCTEXT("OdysseyRasterEditSessionTests", "CommitEditedTiles", "Commit edited tiles"));
+        const bool bCommitted = Session->Commit();
+        TestTrue(TEXT("Commit the edited tiles"), bCommitted);
+    }
+    const bool bStillActive = Session->IsActive();
+    TestFalse(TEXT("A commit ends the session"), bStillActive);
+    const TMap<FIntPoint, FOdysseyTileId> After = ReadTileIds(*Image);
+    TArray<FIntPoint> Changed;
+    Changed.Reserve(Before.Num());
+    for (const TPair<FIntPoint, FOdysseyTileId>& Pair : Before)
+    {
+        const FOdysseyTileId* AfterId = After.Find(Pair.Key);
+        if (!AfterId || !(*AfterId == Pair.Value))
+        {
+            Changed.Add(Pair.Key);
+        }
+    }
+    const bool bOnlyEditedTiles = Changed.Num() == 2 && Changed.Contains(FIntPoint(0, 0)) && Changed.Contains(FIntPoint(1, 1));
+    TestTrue(TEXT("The commit replaces the edited tiles only"), bOnlyEditedTiles);
+    const bool bUndone = GEditor->UndoTransaction();
+    TestTrue(TEXT("Undo the commit"), bUndone);
+
+    TSharedPtr<FOdysseyRasterEditSession> Empty = FOdysseyRasterEditSession::Begin(FGuid::NewGuid(), *Image, FIntPoint(TestSize, TestSize));
+    const bool bEmptyCommitted = Empty.IsValid() && Empty->Commit();
+    TestFalse(TEXT("A session without edit commits nothing"), bEmptyCommitted);
+    const bool bEmptyStillActive = Empty.IsValid() && Empty->IsActive();
+    TestFalse(TEXT("A session without edit ends at its commit"), bEmptyStillActive);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterEditSessionPreserveAlphaTest, "Odyssey.Imaging.RasterEditSession.PreserveAlpha", Odyssey::RasterEditSessionTests::TestFlags)
 /** A session preserving alpha shows and commits the edited colors with the alpha the tiles had at its beginning. */
 bool FOdysseyRasterEditSessionPreserveAlphaTest::RunTest(const FString& Parameters)

@@ -10,6 +10,7 @@
 #include "UObject/WeakObjectPtrTemplates.h"
 
 #include "OdysseyEditSessionAlpha.h"
+#include "OdysseyInvalidTileMap.h"
 #include "OdysseyTextureRenderingAbility.h"
 
 class FOdysseyRenderPreview;
@@ -21,7 +22,7 @@ struct FOdysseyRenderContext;
  * raster layer or cell, or the interactive render of a vector one (never committed).
  *
  * The session holds a render target in the tile format, initialized from the tiles. Editors write into it and
- * invalidate the changed areas, then commit them into the tiles or end the session to discard them.
+ * invalidate the changed areas, then commit them into the tiles (Commit()) or end the session to discard them.
  * While a session is active, renders whose context is filled by AddOverrides() show its target in place of the content,
  * in content space: the content transform of the node, e.g. the out of pegs transform of a cell, still applies.
  * Other renders, e.g. thumbnails or exports, show the tiles.
@@ -87,8 +88,17 @@ public:
 
     bool IsActive() const;
 
-    /** Tells the views that areas of the target changed. */
+    /** Tells the views that areas of the target changed, and remembers their tiles for Commit(). */
     void Invalidate(const TArray<FIntRect>& Rects);
+
+    /** Returns the areas invalidated since the beginning, as whole tiles of the image clipped to the target. */
+    TArray<FIntRect> GetEditedRects() const;
+
+    /**
+     * Writes the areas returned by GetEditedRects() into the tiled image, as Commit(Rects) does.
+     * @return False, the session being ended, when nothing was invalidated, the session already ended or its image was destroyed.
+     */
+    bool Commit();
 
     /**
      * Writes areas of the target into the tiled image, undoable within a transaction, then ends the session.
@@ -120,6 +130,8 @@ private:
     TStrongObjectPtr<UTextureRenderTarget2D> Original;
     /** The bounds of the areas invalidated since the beginning, rendered again when the session ends; unset when none. */
     TOptional<FIntRect> InvalidBounds;
+    /** The tiles of the image invalidated since the beginning, which Commit() writes. */
+    FOdysseyInvalidTileMap EditedTiles;
     FOnCommitted OnCommitted;
 };
 
