@@ -32,64 +32,40 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
     const int32 NumRequestedTiles = InTileIds.Num();
     Stats.AddTileTextureRequests(NumRequestedTiles);
     TArray<FOdysseyTileGPUCache::FUpload> Uploads;
-    Uploads.Reserve(InTileIds.Num());
+    Uploads.Reserve(NumRequestedTiles);
 
     TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>> Futures;
-    Futures.Reserve(InTileIds.Num());
+    Futures.Reserve(NumRequestedTiles);
 
-    for (int i = 0; i < InTileIds.Num(); i++)
+    for (const FOdysseyTileId& TileId : InTileIds)
     {
-        const FOdysseyTileId& TileId = InTileIds[i];
-
         TPromise<TSharedPtr<FOdysseyTileTextureHandle>> Promise;
         TFuture<TSharedPtr<FOdysseyTileTextureHandle>> UniqueFuture = Promise.GetFuture();
         TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>> Future = UniqueFuture.Share();
         Futures.Add(MoveTemp(Future));
+        TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>& RequestFuture = Futures.Last();
 
         TSharedPtr<FOdysseyTile> Tile;
-        if (Table.FindTile(TileId, Tile) != EOdysseyTileLookup::Found)
+        const EOdysseyTileLookup Lookup = Table.FindTile(TileId, Tile);
+        if (Lookup != EOdysseyTileLookup::Found)
         {
             Promise.SetValue(TSharedPtr<FOdysseyTileTextureHandle>());
             continue;
         }
 
-        //We read the tile here
-        //We lock its mutex to ensure it is not modified by another thread
+        // Tile->Mutex keeps the tile from being modified by another thread while it is read.
         FScopeLock TileLock(&Tile->Mutex);
 
-        //Check if the Tile has a CreationTexture
-        //Indicating the Tile's ReadBack has not yet finished
-        //Rely on CreationTexture if it exists
-        if (Tile->CreationTexture.IsValid())
+        const ETextureRequest CreationTextureRequest = ResolveFromCreationTexture(*Tile, TileLock, Promise);
+        if (CreationTextureRequest == ETextureRequest::Resolved)
         {
-            if (!Tile->CreationTexture.IsReady())
-            {
-                // The producer is already queued. Keep its shared state alive independently of FOdysseyTile,
-                // and resolve this request on the render thread without blocking or holding Tile->Mutex.
-                TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>> PendingTexture = Tile->CreationTexture;
-                TileLock.Unlock();
-                ENQUEUE_RENDER_COMMAND(FOdysseyTileReader_ResolvePendingTexture)(
-                    [PendingTexture, Promise = MoveTemp(Promise)](FRHICommandListImmediate&) mutable
-                    {
-                        Promise.SetValue(PendingTexture.Get());
-                    });
-                continue;
-            }
-            TSharedPtr<FOdysseyTileTextureHandle> TileTextureHandle = Tile->CreationTexture.Get();
-            if (TileTextureHandle.IsValid())
-            {
-                Promise.SetValue(TileTextureHandle);
-                continue;
-            }
+            continue;
         }
 
         // The readback has finished, so only TileData is read from here on and Tile->Mutex can be released.
         TSharedPtr<FOdysseyTileData> TileData = Tile->TileData.Get();
         TileLock.Unlock();
 
-        //CreationTexture is Null indicating ReadBack has finished
-        //The Tile's Buffer should be available
-        //Rely on the Tile's Buffer to create a TextureRHIRef
         if (!TileData)
         {
             Promise.SetValue(TSharedPtr<FOdysseyTileTextureHandle>());
@@ -97,32 +73,21 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
         }
 
         const FOdysseyTileGPUCache::FKey Key{TileData.Get(), InTileSize, InTileFormat};
-        if (TSharedPtr<FOdysseyTileTextureHandle> Cached = GPUCache.Find(Key))
+        const ETextureRequest GPUCacheRequest = ResolveFromGPUCache(Key, Promise, RequestFuture);
+        if (GPUCacheRequest == ETextureRequest::Resolved)
         {
-            Promise.SetValue(MoveTemp(Cached));
-            continue;
-        }
-
-        TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>> Pending = GPUCache.FindPending(Key);
-        if (Pending.IsValid())
-        {
-            Futures.Last() = MoveTemp(Pending);
-            Promise.SetValue(nullptr);
             continue;
         }
 
         FSharedBuffer Buffer;
         if (!TileData->GetUncompressedBuffer(Buffer))
         {
-            //Tile's Buffer could not be retrieved
-            //indicating an empty Tile
+            // No uncompressed buffer means an empty tile.
             Promise.SetValue(TSharedPtr<FOdysseyTileTextureHandle>());
             continue;
         }
 
-        Uploads.Add({Key, Buffer, MoveTemp(Promise)});
-        const TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>& RequestFuture = Futures.Last();
-        GPUCache.AddPending(Key, RequestFuture);
+        QueueUpload(Key, Buffer, MoveTemp(Promise), RequestFuture, Uploads);
     }
 
     if (!Uploads.IsEmpty())
@@ -131,4 +96,66 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
     }
 
     return Futures;
+}
+
+// A pending creation texture belongs to a producer already queued on the render thread: a render command queued after it
+// fulfils the promise without blocking, and a copy of the future keeps its shared state alive independently of InTile.
+FOdysseyTileReader::ETextureRequest
+FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise)
+{
+    if (!InTile.CreationTexture.IsValid())
+    {
+        return ETextureRequest::Unresolved;
+    }
+
+    if (!InTile.CreationTexture.IsReady())
+    {
+        const TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>> PendingTexture = InTile.CreationTexture;
+        InOutTileLock.Unlock();
+        ENQUEUE_RENDER_COMMAND(FOdysseyTileReader_ResolvePendingTexture)(
+            [PendingTexture, Promise = MoveTemp(InOutPromise)](FRHICommandListImmediate&) mutable -> void
+            {
+                Promise.SetValue(PendingTexture.Get());
+            });
+        return ETextureRequest::Resolved;
+    }
+
+    const TSharedPtr<FOdysseyTileTextureHandle> TileTextureHandle = InTile.CreationTexture.Get();
+    if (TileTextureHandle.IsValid())
+    {
+        InOutPromise.SetValue(TileTextureHandle);
+        return ETextureRequest::Resolved;
+    }
+
+    return ETextureRequest::Unresolved;
+}
+
+// A pending upload already owns the promise that will fulfil its future, so the request takes that future and its own
+// promise is fulfilled with a null handle nobody reads.
+FOdysseyTileReader::ETextureRequest
+FOdysseyTileReader::ResolveFromGPUCache(const FOdysseyTileGPUCache::FKey& InKey, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise, TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>& OutRequestFuture) const
+{
+    if (TSharedPtr<FOdysseyTileTextureHandle> Cached = GPUCache.Find(InKey))
+    {
+        InOutPromise.SetValue(MoveTemp(Cached));
+        return ETextureRequest::Resolved;
+    }
+
+    TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>> Pending = GPUCache.FindPending(InKey);
+    if (Pending.IsValid())
+    {
+        OutRequestFuture = MoveTemp(Pending);
+        InOutPromise.SetValue(nullptr);
+        return ETextureRequest::Resolved;
+    }
+
+    return ETextureRequest::Unresolved;
+}
+
+// Registered before UploadBatch() runs, so that it covers the later ids of the same GetTileTextures() call.
+void
+FOdysseyTileReader::QueueUpload(const FOdysseyTileGPUCache::FKey& InKey, const FSharedBuffer& InBuffer, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>&& InPromise, const TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>& InRequestFuture, TArray<FOdysseyTileGPUCache::FUpload>& OutUploads) const
+{
+    OutUploads.Add({InKey, InBuffer, MoveTemp(InPromise)});
+    GPUCache.AddPending(InKey, InRequestFuture);
 }

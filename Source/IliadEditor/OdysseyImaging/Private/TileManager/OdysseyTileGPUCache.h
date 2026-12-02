@@ -119,9 +119,110 @@ private:
         uint64 LastUsed = 0;
     };
 
+    /** One entry of Textures copied out by a maintenance. */
+    struct FItem
+    {
+        /** The key of the entry in Textures, which it keeps through packing. */
+        FKey Key;
+        /** The entry, as it was when copied. */
+        FCachedTile Tile;
+    };
+
+    /** The kept items of one tile size and format, packed into cache pages of MaxTiles tiles. */
+    struct FGroup
+    {
+        /** The width and height of the tiles, in pixels. */
+        uint32 TileSize;
+        /** The pixel format of the tiles. */
+        EPixelFormat Format;
+        /** The number of tiles of a full cache page. */
+        uint32 MaxTiles;
+        /** The results of PageBytes() for this group, by number of tiles. */
+        TMap<uint32, uint64> PageSizes;
+        /** The kept items of the group, from the most to the least recently used. */
+        TArray<FItem> Items;
+    };
+
+    /** What a maintenance copies out of the cache under Mutex. */
+    struct FSnapshot
+    {
+        /** The value of BudgetBytes. */
+        uint64 Budget = 0;
+        /** The value of Revision, to detect a clear or budget change made while packing. */
+        uint64 StartRevision = 0;
+        /** The entries of Textures. */
+        TArray<FItem> Items;
+    };
+
+    /** Which items a maintenance keeps, and in which group it packs them. */
+    struct FPlan
+    {
+        /** The groups, keyed by GroupId(), each holding its kept items. */
+        TMap<uint64, FGroup> Groups;
+        /** The number of kept items, the most recently used ones. */
+        int32 NumKept = 0;
+    };
+
 private:
     /** Recomputes Atlases and AtlasBytes from Textures and publishes them to the stats. Mutex must be held. */
     void UpdateStats();
+
+    /**
+     * Returns false when the cache did not change since the last maintenance; otherwise clears bDirty, sets the budget and
+     * revision of OutSnapshot, and appends the entries of Textures to OutSnapshot.Items. Takes Mutex.
+     */
+    bool TryTakeSnapshot(FSnapshot& OutSnapshot);
+
+    /**
+     * Sorts InOutItems from the most to the least recently used and keeps the longest prefix whose packed cache pages fit in
+     * InBudget, as the RHI allocates them. Render thread.
+     */
+    static FPlan PlanPacking(TArray<FItem>& InOutItems, uint64 InBudget);
+
+    /** Returns the id of the group of the textures of InKey: one per tile size and format. */
+    static uint64 GroupId(const FKey& InKey);
+
+    /** Returns one empty group per tile size and format of InItems, in the order they first appear. */
+    static TMap<uint64, FGroup> BuildGroups(TConstArrayView<FItem> InItems);
+
+    /** Returns the bytes the RHI allocates for a cache page of InCount tiles of InOutGroup, which caches it. */
+    static uint64 PageBytes(FGroup& InOutGroup, uint32 InCount);
+
+    /** Returns the bytes of the cache pages packing the first InCount items of InItems, whose groups are InOutGroups. */
+    static uint64 PackedBytes(TConstArrayView<FItem> InItems, TMap<uint64, FGroup>& InOutGroups, int32 InCount);
+
+    /** Returns the length of the longest prefix of InItems whose packed cache pages fit in InBudget. */
+    static int32 FindNumKept(TConstArrayView<FItem> InItems, TMap<uint64, FGroup>& InOutGroups, uint64 InBudget);
+
+    /** Adds the first InNumKept items of InItems to their group of InOutGroups, in order. */
+    static void AssignKeptItems(TConstArrayView<FItem> InItems, int32 InNumKept, TMap<uint64, FGroup>& InOutGroups);
+
+    /**
+     * Packs the kept items of InPlan into cache pages: full cache pages and already packed pages stay untouched, the other
+     * items are copied into new cache atlases. Returns the entries of the packed cache. Render thread.
+     */
+    static TMap<FKey, FCachedTile> CopyIntoPages(FRHICommandListImmediate& RHICmdList, const FPlan& InPlan);
+
+    /** Adds to OutPacked the items of InGroup, copying into new cache atlases through GraphBuilder those not already packed. */
+    static void CopyGroupIntoPages(FRHICommandListImmediate& RHICmdList, FRDGBuilder& GraphBuilder, const FGroup& InGroup, TMap<FKey, FCachedTile>& OutPacked);
+
+    /** Adds to OutPacked, unchanged, the items of InGroup that fill a full cache page, and returns the others. */
+    static TArray<FItem> KeepFullPages(const FGroup& InGroup, TMap<FKey, FCachedTile>& OutPacked);
+
+    /** Returns true when the InCount items of InToPack from InStart already fill one cache atlas of InGroup sized to them. */
+    static bool IsPageAlreadyPacked(const FGroup& InGroup, TConstArrayView<FItem> InToPack, int32 InStart, uint32 InCount);
+
+    /** Adds to OutPacked, unchanged, the InCount items of InToPack from InStart. */
+    static void KeepPage(TConstArrayView<FItem> InToPack, int32 InStart, uint32 InCount, TMap<FKey, FCachedTile>& OutPacked);
+
+    /** Copies through GraphBuilder the InCount items of InToPack from InStart into a new cache atlas of InGroup, and adds them to OutPacked. */
+    static void CopyPage(FRHICommandListImmediate& RHICmdList, FRDGBuilder& GraphBuilder, const FGroup& InGroup, TConstArrayView<FItem> InToPack, int32 InStart, uint32 InCount, TMap<FKey, FCachedTile>& OutPacked);
+
+    /**
+     * Replaces Textures with InOutPacked, keeping the current LastUsed of each entry, and returns true. Returns false, and
+     * marks the cache dirty, when a clear or budget change happened since InStartRevision. Takes Mutex.
+     */
+    bool TryPublish(uint64 InStartRevision, TMap<FKey, FCachedTile>& InOutPacked);
 
     /** Adds to GraphBuilder a pass writing the InTileSize x InTileSize pixels of InBuffer into OutAtlasTexture at InTilePositionInAtlas. */
     static void AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint InTilePositionInAtlas, uint32 InTileSize, FSharedBuffer InBuffer);

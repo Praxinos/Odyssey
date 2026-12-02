@@ -7,9 +7,10 @@
 #include "Async/Future.h"
 #include "PixelFormat.h"
 
+#include "OdysseyTileGPUCache.h"
 #include "OdysseyTileId.h"
 
-class FOdysseyTileGPUCache;
+class FOdysseyTile;
 class FOdysseyTileManagerStats;
 class FOdysseyTileTable;
 class FOdysseyTileTextureHandle;
@@ -30,6 +31,35 @@ public:
     TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>> GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const;
 
 private:
+    /** Whether a step of GetTileTextures settled the promise or future of a request. */
+    enum class ETextureRequest : uint8
+    {
+        /** The request is settled: its future gets its value without a further step. */
+        Resolved,
+        /** The request still needs the next step. */
+        Unresolved,
+    };
+
+    /**
+     * Resolves the request of InTile from its creation texture, if any. InOutTileLock must hold InTile's mutex; it is
+     * released when the request is resolved on the render thread, and held otherwise.
+     * Returns Resolved when the creation texture is still pending or holds a texture, Unresolved when InTile has no
+     * creation texture or it holds a null handle.
+     */
+    static ETextureRequest ResolveFromCreationTexture(const FOdysseyTile& InTile, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise);
+
+    /**
+     * Resolves the request of InKey from GPUCache: fulfils InOutPromise with a cached texture, or replaces
+     * OutRequestFuture by the future of an upload already pending for InKey. Returns Unresolved when neither exists.
+     */
+    ETextureRequest ResolveFromGPUCache(const FOdysseyTileGPUCache::FKey& InKey, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise, TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>& OutRequestFuture) const;
+
+    /**
+     * Adds the upload of InBuffer for InKey to OutUploads with InPromise, and registers InRequestFuture in GPUCache as
+     * pending for InKey, so later requests of InKey share it.
+     */
+    void QueueUpload(const FOdysseyTileGPUCache::FKey& InKey, const FSharedBuffer& InBuffer, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>&& InPromise, const TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>& InRequestFuture, TArray<FOdysseyTileGPUCache::FUpload>& OutUploads) const;
+
     /** The tiles to read. */
     const FOdysseyTileTable& Table;
     /** Caches the textures and uploads the missing ones. */

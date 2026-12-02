@@ -207,98 +207,141 @@ FOdysseyTileGPUCache::Maintain(FRHICommandListImmediate& RHICmdList)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::Maintain);
     check(IsInRenderingThread());
-    struct FItem
+    FSnapshot CacheSnapshot;
+    if (!TryTakeSnapshot(CacheSnapshot))
     {
-        FKey Key;
-        FCachedTile Tile;
-    };
-    struct FGroup
-    {
-        uint32 TileSize;
-        EPixelFormat Format;
-        uint32 MaxTiles;
-        TMap<uint32, uint64> PageSizes;
-        TArray<FItem> Items;
-    };
-    TArray<FItem> Items;
-    uint64 Budget;
-    uint64 StartRevision;
-    {
-        FScopeLock Lock(&Mutex);
-        if (!bDirty)
-        {
-            return;
-        }
-        bDirty = false;
-        Budget = BudgetBytes;
-        StartRevision = Revision;
-        Items.Reserve(Textures.Num());
-        for (const TPair<FKey, FCachedTile>& Pair : Textures)
-        {
-            Items.Add({Pair.Key, Pair.Value});
-        }
+        return;
     }
-    // All relocation and RHI work is outside Mutex. Game-thread cache hits stay short.
-    Items.Sort([](const FItem& A, const FItem& B) { return A.Tile.LastUsed > B.Tile.LastUsed; });
-    auto GroupId = [](const FKey& Key) -> uint64
+    // All relocation and RHI work is outside Mutex, so that game-thread cache hits stay short.
+    const FPlan Plan = PlanPacking(CacheSnapshot.Items, CacheSnapshot.Budget);
+    TMap<FKey, FCachedTile> Packed = CopyIntoPages(RHICmdList, Plan);
+    const bool bPublished = TryPublish(CacheSnapshot.StartRevision, Packed);
+    if (!bPublished)
     {
-        return (uint64(Key.TileSize) << 32) | uint32(Key.Format);
-    };
+        RequestMaintenance();
+    }
+}
+
+bool
+FOdysseyTileGPUCache::TryTakeSnapshot(FSnapshot& OutSnapshot)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::Snapshot);
+    FScopeLock Lock(&Mutex);
+    if (!bDirty)
+    {
+        return false;
+    }
+    bDirty = false;
+    OutSnapshot.Budget = BudgetBytes;
+    OutSnapshot.StartRevision = Revision;
+    OutSnapshot.Items.Reserve(Textures.Num());
+    for (const TPair<FKey, FCachedTile>& Pair : Textures)
+    {
+        OutSnapshot.Items.Add({Pair.Key, Pair.Value});
+    }
+    return true;
+}
+
+//static
+FOdysseyTileGPUCache::FPlan
+FOdysseyTileGPUCache::PlanPacking(TArray<FItem>& InOutItems, uint64 InBudget)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::PlanPacking);
+    InOutItems.Sort([](const FItem& InA, const FItem& InB) -> bool
+    {
+        return InA.Tile.LastUsed > InB.Tile.LastUsed;
+    });
+    FPlan Plan;
+    Plan.Groups = BuildGroups(InOutItems);
+    Plan.NumKept = FindNumKept(InOutItems, Plan.Groups, InBudget);
+    AssignKeptItems(InOutItems, Plan.NumKept, Plan.Groups);
+    return Plan;
+}
+
+//static
+uint64
+FOdysseyTileGPUCache::GroupId(const FKey& InKey)
+{
+    return (uint64(InKey.TileSize) << 32) | uint32(InKey.Format);
+}
+
+//static
+TMap<uint64, FOdysseyTileGPUCache::FGroup>
+FOdysseyTileGPUCache::BuildGroups(TConstArrayView<FItem> InItems)
+{
     TMap<uint64, FGroup> Groups;
-    for (const FItem& Item : Items)
+    for (const FItem& Item : InItems)
     {
         const uint64 Id = GroupId(Item.Key);
         if (!Groups.Contains(Id))
         {
             const uint64 TileBytes = uint64(Item.Key.TileSize) * Item.Key.TileSize * GPixelFormats[Item.Key.Format].BlockBytes;
-            const uint32 MaxTiles = uint32(FMath::RoundDownToPowerOfTwo64(
-                FMath::Clamp<uint64>(Odyssey::TileUtils::GPUCachePageBytes / TileBytes, 1, Odyssey::TileUtils::MaxAtlasTiles)));
+            const uint64 TilesPerPage = FMath::Clamp<uint64>(Odyssey::TileUtils::GPUCachePageBytes / TileBytes, 1, Odyssey::TileUtils::MaxAtlasTiles);
+            const uint32 MaxTiles = uint32(FMath::RoundDownToPowerOfTwo64(TilesPerPage));
             Groups.Add(Id, {Item.Key.TileSize, Item.Key.Format, MaxTiles, {}, {}});
         }
     }
-    auto PageBytes = [](FGroup& Group, uint32 Count)
+    return Groups;
+}
+
+//static
+uint64
+FOdysseyTileGPUCache::PageBytes(FGroup& InOutGroup, uint32 InCount)
+{
+    // The RHI may allocate more than the texels for alignment; the largest of both counts.
+    if (const uint64* Found = InOutGroup.PageSizes.Find(InCount))
     {
-        if (const uint64* Found = Group.PageSizes.Find(Count))
-        {
-            return *Found;
-        }
-        const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
-        const uint64 TexelBytes = uint64(Desc.Extent.X) * Desc.Extent.Y * GPixelFormats[Group.Format].BlockBytes;
-        const uint64 Bytes = FMath::Max<uint64>(TexelBytes, RHICalcTexturePlatformSize(Desc).Size);
-        Group.PageSizes.Add(Count, Bytes);
-        return Bytes;
-    };
-    auto PackedBytes = [&](int32 Count)
+        return *Found;
+    }
+    const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(InOutGroup.TileSize, InOutGroup.Format, InCount, EOdysseyTileAtlasUsage::Cache);
+    const uint64 TexelBytes = uint64(Desc.Extent.X) * Desc.Extent.Y * GPixelFormats[InOutGroup.Format].BlockBytes;
+    const uint64 PlatformBytes = RHICalcTexturePlatformSize(Desc).Size;
+    const uint64 Bytes = FMath::Max<uint64>(TexelBytes, PlatformBytes);
+    InOutGroup.PageSizes.Add(InCount, Bytes);
+    return Bytes;
+}
+
+//static
+uint64
+FOdysseyTileGPUCache::PackedBytes(TConstArrayView<FItem> InItems, TMap<uint64, FGroup>& InOutGroups, int32 InCount)
+{
+    // Each group fills full pages of MaxTiles tiles, then one tail page sized to the remaining tiles.
+    TMap<uint64, uint32> Counts;
+    for (int32 Index = 0; Index < InCount; ++Index)
     {
-        TMap<uint64, uint32> Counts;
-        for (int32 Index = 0; Index < Count; ++Index)
+        const uint64 Id = GroupId(InItems[Index].Key);
+        ++Counts.FindOrAdd(Id);
+    }
+    uint64 Bytes = 0;
+    for (const TPair<uint64, uint32>& Pair : Counts)
+    {
+        FGroup& Group = InOutGroups.FindChecked(Pair.Key);
+        const uint32 FullPages = Pair.Value / Group.MaxTiles;
+        const uint32 Tail = Pair.Value % Group.MaxTiles;
+        if (FullPages != 0)
         {
-            ++Counts.FindOrAdd(GroupId(Items[Index].Key));
+            Bytes += uint64(FullPages) * PageBytes(Group, Group.MaxTiles);
         }
-        uint64 Bytes = 0;
-        for (const auto& Pair : Counts)
+
+        if (Tail != 0)
         {
-            FGroup& Group = Groups.FindChecked(Pair.Key);
-            const uint32 FullPages = Pair.Value / Group.MaxTiles;
-            const uint32 Tail = Pair.Value % Group.MaxTiles;
-            if (FullPages)
-            {
-                Bytes += uint64(FullPages) * PageBytes(Group, Group.MaxTiles);
-            }
-            if (Tail)
-            {
-                Bytes += PageBytes(Group, Tail);
-            }
+            Bytes += PageBytes(Group, Tail);
         }
-        return Bytes;
-    };
-    // Keep the most recently used prefix that fits, including the RHI's actual allocation alignment.
+    }
+    return Bytes;
+}
+
+//static
+int32
+FOdysseyTileGPUCache::FindNumKept(TConstArrayView<FItem> InItems, TMap<uint64, FGroup>& InOutGroups, uint64 InBudget)
+{
+    // Binary search on the prefix length: the packed bytes grow with it.
     int32 Low = 0;
-    int32 High = Items.Num();
+    int32 High = InItems.Num();
     while (Low < High)
     {
         const int32 Mid = Low + (High - Low + 1) / 2;
-        if (PackedBytes(Mid) <= Budget)
+        if (PackedBytes(InItems, InOutGroups, Mid) <= InBudget)
         {
             Low = Mid;
         }
@@ -307,100 +350,169 @@ FOdysseyTileGPUCache::Maintain(FRHICommandListImmediate& RHICmdList)
             High = Mid - 1;
         }
     }
-    for (int32 Index = 0; Index < Low; ++Index)
-    {
-        Groups.FindChecked(GroupId(Items[Index].Key)).Items.Add(Items[Index]);
-    }
+    return Low;
+}
 
-    TMap<FKey, FCachedTile> Packed;
-    Packed.Reserve(Low);
-    FRDGBuilder GraphBuilder(RHICmdList);
-    for (auto& Pair : Groups)
+//static
+void
+FOdysseyTileGPUCache::AssignKeptItems(TConstArrayView<FItem> InItems, int32 InNumKept, TMap<uint64, FGroup>& InOutGroups)
+{
+    for (int32 Index = 0; Index < InNumKept; ++Index)
     {
-        FGroup& Group = Pair.Value;
-        TMap<FOdysseyTileAtlasTexture*, uint32> Counts;
-        for (const FItem& Item : Group.Items)
-        {
-            const TSharedPtr<FOdysseyTileAtlasTexture>& ItemAtlas = Item.Tile.Handle->GetAtlas();
-            ++Counts.FindOrAdd(ItemAtlas.Get());
-        }
-        TArray<FItem> ToPack;
-        for (const FItem& Item : Group.Items)
-        {
-            const TSharedPtr<FOdysseyTileAtlasTexture>& Atlas = Item.Tile.Handle->GetAtlas();
-            if (Atlas->GetUsage() == EOdysseyTileAtlasUsage::Cache && Atlas->GetCapacity() == Group.MaxTiles
-                && Counts.FindChecked(Atlas.Get()) == Group.MaxTiles)
-            {
-                // A full page already has no holes. Leave its handles and texture untouched.
-                Packed.Add(Item.Key, Item.Tile);
-            }
-            else
-            {
-                ToPack.Add(Item);
-            }
-        }
-        for (int32 Start = 0; Start < ToPack.Num(); Start += Group.MaxTiles)
-        {
-            const uint32 Count = FMath::Min<uint32>(Group.MaxTiles, ToPack.Num() - Start);
-            const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
-            const TSharedPtr<FOdysseyTileAtlasTexture>& SourceAtlas = ToPack[Start].Tile.Handle->GetAtlas();
-            bool bAlreadyPacked = SourceAtlas->GetUsage() == EOdysseyTileAtlasUsage::Cache
-                && SourceAtlas->GetTexture()->GetDesc().Extent == Desc.Extent;
-            for (uint32 Index = 0; Index < Count && bAlreadyPacked; ++Index)
-            {
-                bAlreadyPacked = ToPack[Start + Index].Tile.Handle->GetAtlas() == SourceAtlas;
-            }
-            if (bAlreadyPacked)
-            {
-                for (uint32 Index = 0; Index < Count; ++Index)
-                {
-                    const FItem& Item = ToPack[Start + Index];
-                    Packed.Add(Item.Key, Item.Tile);
-                }
-                continue;
-            }
-            // The last page is sized to its remaining contents, never to a large fixed capacity.
-            const TSharedPtr<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
-            FRDGTextureRef Destination = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("OdysseyPackedTileCache")));
-            for (uint32 Index = 0; Index < Count; ++Index)
-            {
-                const FItem& Item = ToPack[Start + Index];
-                const TSharedPtr<FOdysseyTileTextureHandle>& OldHandle = Item.Tile.Handle;
-                TSharedPtr<FOdysseyTileTextureHandle> NewHandle = MakeShared<FOdysseyTileTextureHandle>(Atlas, Index);
-                FRDGTextureRef Source = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(OldHandle->GetTextureRHI(), TEXT("OdysseyTileCacheCopySource")));
-                AddCopyTexturePass(GraphBuilder, Source, Destination, OldHandle->GetPositionInTexture(),
-                    NewHandle->GetPositionInTexture(), FIntPoint(Group.TileSize, Group.TileSize));
-                Packed.Add(Item.Key, {MoveTemp(NewHandle), Item.Tile.LastUsed});
-            }
-        }
+        const uint64 Id = GroupId(InItems[Index].Key);
+        FGroup& Group = InOutGroups.FindChecked(Id);
+        Group.Items.Add(InItems[Index]);
+    }
+}
+
+//static
+TMap<FOdysseyTileGPUCache::FKey, FOdysseyTileGPUCache::FCachedTile>
+FOdysseyTileGPUCache::CopyIntoPages(FRHICommandListImmediate& RHICmdList, const FPlan& InPlan)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::CopyIntoPages);
+    TMap<FKey, FCachedTile> Packed;
+    Packed.Reserve(InPlan.NumKept);
+    FRDGBuilder GraphBuilder(RHICmdList);
+    for (const TPair<uint64, FGroup>& Pair : InPlan.Groups)
+    {
+        CopyGroupIntoPages(RHICmdList, GraphBuilder, Pair.Value, Packed);
     }
     GraphBuilder.Execute();
-    bool bRetry = false;
+    return Packed;
+}
+
+//static
+void
+FOdysseyTileGPUCache::CopyGroupIntoPages(FRHICommandListImmediate& RHICmdList, FRDGBuilder& GraphBuilder, const FGroup& InGroup, TMap<FKey, FCachedTile>& OutPacked)
+{
+    const TArray<FItem> ToPack = KeepFullPages(InGroup, OutPacked);
+    const int32 NumToPack = ToPack.Num();
+    for (int32 Start = 0; Start < NumToPack; Start += InGroup.MaxTiles)
     {
-        FScopeLock Lock(&Mutex);
-        if (StartRevision != Revision)
+        const uint32 Count = FMath::Min<uint32>(InGroup.MaxTiles, NumToPack - Start);
+        if (IsPageAlreadyPacked(InGroup, ToPack, Start, Count))
         {
-            // A clear or budget change made while copying must never resurrect old cache entries.
-            bDirty = true;
-            bRetry = true;
+            KeepPage(ToPack, Start, Count, OutPacked);
         }
         else
         {
-            for (auto& Pair : Packed)
-            {
-                if (const FCachedTile* Current = Textures.Find(Pair.Key))
-                {
-                    Pair.Value.LastUsed = Current->LastUsed;
-                }
-            }
-            Textures = MoveTemp(Packed);
-            UpdateStats();
+            CopyPage(RHICmdList, GraphBuilder, InGroup, ToPack, Start, Count, OutPacked);
         }
     }
-    if (bRetry)
+}
+
+//static
+TArray<FOdysseyTileGPUCache::FItem>
+FOdysseyTileGPUCache::KeepFullPages(const FGroup& InGroup, TMap<FKey, FCachedTile>& OutPacked)
+{
+    // A full cache page has no holes, so its handles and texture stay untouched.
+    TMap<FOdysseyTileAtlasTexture*, uint32> Counts;
+    for (const FItem& Item : InGroup.Items)
     {
-        RequestMaintenance();
+        const TSharedPtr<FOdysseyTileAtlasTexture>& ItemAtlas = Item.Tile.Handle->GetAtlas();
+        ++Counts.FindOrAdd(ItemAtlas.Get());
     }
+    TArray<FItem> ToPack;
+    for (const FItem& Item : InGroup.Items)
+    {
+        const TSharedPtr<FOdysseyTileAtlasTexture>& Atlas = Item.Tile.Handle->GetAtlas();
+        bool bInFullPage = Atlas->GetUsage() == EOdysseyTileAtlasUsage::Cache && Atlas->GetCapacity() == InGroup.MaxTiles;
+        if (bInFullPage)
+        {
+            FOdysseyTileAtlasTexture* AtlasKey = Atlas.Get();
+            const uint32 NumInAtlas = Counts.FindChecked(AtlasKey);
+            bInFullPage = NumInAtlas == InGroup.MaxTiles;
+        }
+
+        if (bInFullPage)
+        {
+            OutPacked.Add(Item.Key, Item.Tile);
+        }
+        else
+        {
+            ToPack.Add(Item);
+        }
+    }
+    return ToPack;
+}
+
+//static
+bool
+FOdysseyTileGPUCache::IsPageAlreadyPacked(const FGroup& InGroup, TConstArrayView<FItem> InToPack, int32 InStart, uint32 InCount)
+{
+    const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(InGroup.TileSize, InGroup.Format, InCount, EOdysseyTileAtlasUsage::Cache);
+    const TSharedPtr<FOdysseyTileAtlasTexture>& SourceAtlas = InToPack[InStart].Tile.Handle->GetAtlas();
+    bool bAlreadyPacked = SourceAtlas->GetUsage() == EOdysseyTileAtlasUsage::Cache;
+    if (bAlreadyPacked)
+    {
+        const FTextureRHIRef SourceTextureRHI = SourceAtlas->GetTexture();
+        const FRHITextureDesc& SourceDesc = SourceTextureRHI->GetDesc();
+        bAlreadyPacked = SourceDesc.Extent == Desc.Extent;
+    }
+    for (uint32 Index = 0; Index < InCount && bAlreadyPacked; ++Index)
+    {
+        bAlreadyPacked = InToPack[InStart + Index].Tile.Handle->GetAtlas() == SourceAtlas;
+    }
+    return bAlreadyPacked;
+}
+
+//static
+void
+FOdysseyTileGPUCache::KeepPage(TConstArrayView<FItem> InToPack, int32 InStart, uint32 InCount, TMap<FKey, FCachedTile>& OutPacked)
+{
+    for (uint32 Index = 0; Index < InCount; ++Index)
+    {
+        const FItem& Item = InToPack[InStart + Index];
+        OutPacked.Add(Item.Key, Item.Tile);
+    }
+}
+
+//static
+void
+FOdysseyTileGPUCache::CopyPage(FRHICommandListImmediate& RHICmdList, FRDGBuilder& GraphBuilder, const FGroup& InGroup, TConstArrayView<FItem> InToPack, int32 InStart, uint32 InCount, TMap<FKey, FCachedTile>& OutPacked)
+{
+    // The atlas is sized to the tiles of the page, so that the last page never takes a large fixed capacity.
+    const TSharedPtr<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, InGroup.TileSize, InGroup.Format, InCount, EOdysseyTileAtlasUsage::Cache);
+    const FTextureRHIRef AtlasTextureRHI = Atlas->GetTexture();
+    const TRefCountPtr<IPooledRenderTarget> DestinationTarget = CreateRenderTarget(AtlasTextureRHI, TEXT("OdysseyPackedTileCache"));
+    FRDGTextureRef Destination = GraphBuilder.RegisterExternalTexture(DestinationTarget);
+    for (uint32 Index = 0; Index < InCount; ++Index)
+    {
+        const FItem& Item = InToPack[InStart + Index];
+        const TSharedPtr<FOdysseyTileTextureHandle>& OldHandle = Item.Tile.Handle;
+        TSharedPtr<FOdysseyTileTextureHandle> NewHandle = MakeShared<FOdysseyTileTextureHandle>(Atlas, Index);
+        const FTextureRHIRef OldTextureRHI = OldHandle->GetTextureRHI();
+        const TRefCountPtr<IPooledRenderTarget> SourceTarget = CreateRenderTarget(OldTextureRHI, TEXT("OdysseyTileCacheCopySource"));
+        FRDGTextureRef Source = GraphBuilder.RegisterExternalTexture(SourceTarget);
+        const FIntPoint SourcePosition = OldHandle->GetPositionInTexture();
+        const FIntPoint DestinationPosition = NewHandle->GetPositionInTexture();
+        AddCopyTexturePass(GraphBuilder, Source, Destination, SourcePosition, DestinationPosition, FIntPoint(InGroup.TileSize, InGroup.TileSize));
+        OutPacked.Add(Item.Key, {MoveTemp(NewHandle), Item.Tile.LastUsed});
+    }
+}
+
+bool
+FOdysseyTileGPUCache::TryPublish(uint64 InStartRevision, TMap<FKey, FCachedTile>& InOutPacked)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::Publish);
+    FScopeLock Lock(&Mutex);
+    if (InStartRevision != Revision)
+    {
+        // A clear or budget change made while copying must never resurrect old cache entries.
+        bDirty = true;
+        return false;
+    }
+
+    for (TPair<FKey, FCachedTile>& Pair : InOutPacked)
+    {
+        if (const FCachedTile* Current = Textures.Find(Pair.Key))
+        {
+            Pair.Value.LastUsed = Current->LastUsed;
+        }
+    }
+    Textures = MoveTemp(InOutPacked);
+    UpdateStats();
+    return true;
 }
 
 uint32
