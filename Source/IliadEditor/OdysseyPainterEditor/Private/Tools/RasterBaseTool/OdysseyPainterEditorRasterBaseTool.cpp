@@ -20,6 +20,7 @@
 #include "OdysseyRasterBlockEdit.h"
 #include "OdysseyRasterContentBlocks.h"
 #include "OdysseyRasterEditSession.h"
+#include "OdysseyStrokeEdit.h"
 #include "ScopedTransaction.h"
 #include "Shortcuts/Global/OdysseyPainterEditorGlobalShortcuts.h"
 #include "PropertyHandle.h"
@@ -49,17 +50,33 @@ UOdysseyPainterEditorRasterBaseTool::IsEditing(const TSharedPtr<FOdysseyRasterBl
 
 //static
 bool
+UOdysseyPainterEditorRasterBaseTool::IsEditing(const FOdysseyPaintEngine& PaintEngine, const TSharedPtr<FOdysseyMediaRaster>& MediaRaster)
+{
+    if (!MediaRaster)
+    {
+        return false;
+    }
+
+    const FGuid ContentId = MediaRaster->GetContentId();
+    return PaintEngine.IsEditing(ContentId);
+}
+
+//static
+bool
 UOdysseyPainterEditorRasterBaseTool::BeginOrKeepEdit(FOdysseyPaintEngine& ioPaintEngine, const TSharedPtr<FOdysseyMediaRaster>& iMediaRaster)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterBaseTool::BeginOrKeepEdit);
-    if (IsEditing(ioPaintEngine.GetEdit(), iMediaRaster))
+    if (IsEditing(ioPaintEngine, iMediaRaster))
+    {
         return true;
+    }
 
-    // TODO(GPU-tools): CPU block edit, replace with an edit of the session render target (FOdysseyRasterContent::BeginEditSession).
     TSharedPtr<FOdysseyRasterContent> content = iMediaRaster ? iMediaRaster->GetContent() : nullptr;
-    TSharedPtr<FOdysseyRasterBlockEdit> edit = content ? Odyssey::RasterContentBlocks::BeginBlockEdit(*content) : nullptr;
+    TSharedPtr<FOdysseyStrokeEdit> edit = content ? FOdysseyStrokeEdit::Begin(*content) : nullptr;
     if (!edit)
+    {
         return false;
+    }
 
     ioPaintEngine.BeginEdit(edit.ToSharedRef());
     return true;

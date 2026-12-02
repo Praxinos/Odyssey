@@ -122,7 +122,7 @@ void UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseHover(const FOdysse
 
 void UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseDrag(const FOdysseyPoint& iPointInTexture)
 {
-    if (!IsEditing(mPaintEngine.GetEdit(), GetMediaRasterFromEditor(false)))
+    if (!IsEditing(mPaintEngine, GetMediaRasterFromEditor(false)))
     {
         Shapes.GetActiveShape()->Abort();
         return;
@@ -148,7 +148,7 @@ bool UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseUp(const FOdysseyPo
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    if (!IsEditing(mPaintEngine.GetEdit(), GetMediaRasterFromEditor(false)))
+    if (!IsEditing(mPaintEngine, GetMediaRasterFromEditor(false)))
     {
         Shapes.GetActiveShape()->Abort();
         return false;
@@ -245,7 +245,7 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
     mPath = iPoints;
 
     //The edit begins on mouse down, it may have failed or ended since; a path of fewer than 2 points draws nothing
-    if (!mPaintEngine.GetEdit() || mPath.Num() < 2)
+    if (!IsEditing(mPaintEngine, GetMediaRasterFromEditor(false)) || mPath.Num() < 2)
     {
         OnShapeAbort();
         return;

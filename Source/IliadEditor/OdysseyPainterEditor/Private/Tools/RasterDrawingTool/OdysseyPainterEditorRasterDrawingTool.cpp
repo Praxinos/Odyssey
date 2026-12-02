@@ -235,7 +235,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnMouseUp(const FOdysseyPoint& iPointInT
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    if (!IsEditing(mPaintEngine.GetEdit(), GetMediaRasterFromEditor(false)))
+    if (!IsEditing(mPaintEngine, GetMediaRasterFromEditor(false)))
     {
         Shapes.GetActiveShape()->Abort();
         return false;
@@ -274,7 +274,7 @@ void
 UOdysseyPainterEditorRasterDrawingTool::OnMouseDrag(const FOdysseyPoint& iPointInTexture)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::OnMouseDrag);
-    if (!IsEditing(mPaintEngine.GetEdit(), GetMediaRasterFromEditor(false)))
+    if (!IsEditing(mPaintEngine, GetMediaRasterFromEditor(false)))
     {
         Shapes.GetActiveShape()->Abort();
         return;

@@ -51,9 +51,12 @@ protected:
      */
     static bool IsEditing(const TSharedPtr<FOdysseyRasterBlockEdit>& iEdit, const TSharedPtr<FOdysseyMediaRaster>& iMediaRaster);
 
+    /** Returns true when the paint engine has an active edit of the content of the media. */
+    static bool IsEditing(const FOdysseyPaintEngine& PaintEngine, const TSharedPtr<FOdysseyMediaRaster>& MediaRaster);
+
     /**
      * Keeps the edit of the paint engine when it edits the content of the media, e.g. for a shape drawn with several clicks;
-     * otherwise begins an edit of that content and paints into it.
+     * otherwise begins a stroke edit of that content, composed on the GPU, and paints into it.
      * @return False when no edit could begin, e.g. the content is unavailable.
      */
     static bool BeginOrKeepEdit(FOdysseyPaintEngine& ioPaintEngine, const TSharedPtr<FOdysseyMediaRaster>& iMediaRaster);

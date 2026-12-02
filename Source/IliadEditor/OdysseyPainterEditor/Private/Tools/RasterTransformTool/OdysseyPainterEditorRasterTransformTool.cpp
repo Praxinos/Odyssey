@@ -731,7 +731,7 @@ void UOdysseyPainterEditorRasterTransformTool::CommitTransform()
         return;
     }
 
-    if( mPaintEngine.GetEdit() )
+    if( mPaintEngine.HasEdit() )
     {
         TGuardValue<bool> committingGuard(mIsCommittingTransform, true);
         FScopedTransaction scopedTransaction(LOCTEXT("actions.raster.transform.apply", "Apply transform"));
