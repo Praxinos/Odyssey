@@ -469,7 +469,8 @@ TArray<FLinearColor> ComposeUniformOnGPU(FComposeCase Compose, FLinearColor Back
     FOdysseyBlendSettings Blend;
     Blend.Color = Compose.Color;
     Blend.Alpha = Compose.Alpha;
-    TArray<FLinearColor> Pixels = ComposeOnGPU(*Base, *Stroke, nullptr, FloatFormat, Blend, FindComposeAlpha(Compose));
+    const EOdysseyRasterComposeAlpha Alpha = FindComposeAlpha(Compose);
+    TArray<FLinearColor> Pixels = ComposeOnGPU(*Base, *Stroke, nullptr, FloatFormat, Blend, Alpha);
     if (Pixels.Num() != Width * Height)
     {
         Pixels.Reset();
@@ -610,7 +611,8 @@ void TestCase(FAutomationTestBase& Test, const UOdysseyTiledImage& Base, const :
     const double Tolerance = FindTolerance(Case.Color, Encoding);
     const TArray<FLinearColor> Expected = ComposeOnCPU(Base, Stroke, Mask, Format, Case, Opacity);
     const FOdysseyBlendSettings Blend = MakeULISCompatibleBlendSettings(Case.Color, Case.Alpha, Opacity);
-    const TArray<FLinearColor> Actual = ComposeOnGPU(Base, Stroke, Mask, Format, Blend, FindComposeAlpha(Case));
+    const EOdysseyRasterComposeAlpha Alpha = FindComposeAlpha(Case);
+    const TArray<FLinearColor> Actual = ComposeOnGPU(Base, Stroke, Mask, Format, Blend, Alpha);
     const FString Name = FindCaseName(Format, Case, BaseName);
     if (Expected.Num() != Width * Height || Actual.Num() != Width * Height)
     {
