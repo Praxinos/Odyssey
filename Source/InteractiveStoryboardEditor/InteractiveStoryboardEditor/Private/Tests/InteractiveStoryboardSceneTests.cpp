@@ -2,6 +2,7 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetBlueprintGeneratedClass.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -14,9 +15,11 @@
 #include "Misc/AutomationTest.h"
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
+#include "Subsystems/AssetEditorSubsystem.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 #include "WidgetBlueprint.h"
+#include "WidgetBlueprintEditor.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 
@@ -101,6 +104,36 @@ FindSceneSlateHierarchy( const TSharedPtr<SWidget>& SceneWidget )
     Hierarchy.Content = OverlayChildren->GetChildAt( 1 );
 
     return Hierarchy;
+}
+
+/**
+ * Open a widget blueprint in its editor, like a double click in the
+ * Content Browser.
+ *
+ * Return the Widget Blueprint editor, or nullptr if it is not opened.
+ */
+static FWidgetBlueprintEditor*
+OpenWidgetBlueprintEditor( UWidgetBlueprint& Blueprint )
+{
+    UAssetEditorSubsystem* AssetEditorSubsystem = GEditor ? GEditor->GetEditorSubsystem<UAssetEditorSubsystem>() : nullptr;
+    if( !AssetEditorSubsystem || !AssetEditorSubsystem->OpenEditorForAsset( &Blueprint ) )
+        return nullptr;
+
+    IAssetEditorInstance* AssetEditor = AssetEditorSubsystem->FindEditorForAsset( &Blueprint, /* bFocusIfOpen */ false );
+    if( !AssetEditor || AssetEditor->GetEditorName() != FName( TEXT( "WidgetBlueprintEditor" ) ) )
+        return nullptr;
+
+    return static_cast<FWidgetBlueprintEditor*>( AssetEditor );
+}
+
+/** Close the editors of a blueprint. */
+static void
+CloseBlueprintEditors( UBlueprint& Blueprint )
+{
+    if( UAssetEditorSubsystem* AssetEditorSubsystem = GEditor ? GEditor->GetEditorSubsystem<UAssetEditorSubsystem>() : nullptr )
+    {
+        AssetEditorSubsystem->CloseAllEditorsForAsset( &Blueprint );
+    }
 }
 
 } // namespace Tests
@@ -372,6 +405,60 @@ FInteractiveStoryboardSceneDetailsTest::RunTest( const FString& Parameters )
     }
 
     Tests::DestroyTestBlueprint( Blueprint );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardSceneEditorSelectionTest, "Odyssey.InteractiveStoryboard.Scene.EditorSelection", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardSceneEditorSelectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+
+    // A scene opens with its root selected, so the Details panel displays the scene settings
+    UWidgetBlueprint* SceneBlueprint = Tests::CreateSceneBlueprint();
+    if( !TestNotNull( TEXT( "The factory creates a widget blueprint" ), SceneBlueprint ) )
+        return false;
+
+    FKismetEditorUtilities::CompileBlueprint( SceneBlueprint );
+    if( FWidgetBlueprintEditor* Editor = Tests::OpenWidgetBlueprintEditor( *SceneBlueprint ) )
+    {
+        UUserWidget* Preview = Editor->GetPreview();
+        if( TestNotNull( TEXT( "The editor of the scene has a preview" ), Preview ) )
+        {
+            TestTrue( TEXT( "The preview of the scene is a scene" ), Preview->IsA<UInteractiveStoryboardScene>() );
+            TestEqual( TEXT( "Only the root of the scene is selected" ), Editor->GetSelectedObjects().Num(), 1 );
+            TestTrue( TEXT( "The root of the scene is selected" ), Editor->GetSelectedObjects().Contains( Preview ) );
+            TestEqual( TEXT( "No widget of the scene is selected" ), Editor->GetSelectedWidgets().Num(), 0 );
+        }
+    }
+    else
+    {
+        AddError( TEXT( "The scene opens in the Widget Blueprint editor" ) );
+    }
+
+    Tests::CloseBlueprintEditors( *SceneBlueprint );
+    Tests::DestroyTestBlueprint( SceneBlueprint );
+
+    // Another widget blueprint keeps the default selection of the editor
+    UWidgetBlueprint* WidgetBlueprint = Cast<UWidgetBlueprint>( FKismetEditorUtilities::CreateBlueprint( UUserWidget::StaticClass(), Tests::CreateTestPackage( TEXT( "Widget" ) ), TEXT( "WBP_TestWidget" ), BPTYPE_Normal, UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass() ) );
+    if( !TestNotNull( TEXT( "A widget blueprint is created" ), WidgetBlueprint ) )
+        return false;
+
+    if( FWidgetBlueprintEditor* Editor = Tests::OpenWidgetBlueprintEditor( *WidgetBlueprint ) )
+    {
+        TestEqual( TEXT( "Nothing is selected in another widget blueprint" ), Editor->GetSelectedObjects().Num(), 0 );
+    }
+    else
+    {
+        AddError( TEXT( "The widget blueprint opens in the Widget Blueprint editor" ) );
+    }
+
+    Tests::CloseBlueprintEditors( *WidgetBlueprint );
+    Tests::DestroyTestBlueprint( WidgetBlueprint );
 
     return true;
 }
