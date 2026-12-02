@@ -17,6 +17,7 @@
 
 class UTexture;
 
+/** Counts the tiles and bytes of each cache of the tile manager, and its activity. Safe to call from any thread. */
 class FOdysseyTileManagerStats
 {
 public:
@@ -40,6 +41,15 @@ public:
     int64 GetSizeOnGPU() const { return SizeOnGPU; }
     void SetGPUCacheStats(int64 NumTiles, int64 Size) { NumTilesOnGPU = NumTiles; SizeOnGPU = Size; }
 
+    /** Adds InNumTiles to GetGPUUploadCount(). */
+    void AddGPUUploads(uint64 InNumTiles);
+    /** Adds InNumTiles to GetTileTextureRequestCount(). */
+    void AddTileTextureRequests(uint64 InNumTiles);
+    /** Returns the number of tiles uploaded from RAM to the GPU since the session began; a fast growth means the GPU budget is too small. */
+    uint64 GetGPUUploadCount() const;
+    /** Returns the number of tile textures requested to render tiled images since the session began, missing tiles included. */
+    uint64 GetTileTextureRequestCount() const;
+
 private:
     //Stats
     TAtomic<int64> NumTilesUncompressed;
@@ -50,6 +60,10 @@ private:
     TAtomic<int64> SizeOnDisk;
     TAtomic<int64> NumTilesOnGPU{0};
     TAtomic<int64> SizeOnGPU{0};
+    /** Tiles uploaded to the GPU cache; AddGPUUploads() adds to it, GetGPUUploadCount() reads it. */
+    TAtomic<uint64> GPUUploadCount{0};
+    /** Tile textures requested; AddTileTextureRequests() adds to it, GetTileTextureRequestCount() reads it. */
+    TAtomic<uint64> TileTextureRequestCount{0};
 };
 
 /**
@@ -354,8 +368,6 @@ public:
      * loaded synchronously from the disk/compression cache.
      */
     TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const;
-    /** Returns the number of tile textures requested by GetTileTextures() since the session began, missing tiles included. */
-    uint64 GetTileTextureRequestCount() const;
 
     /** Blocking game-thread access for serialization; may wait for GPU readback, compression and disk I/O.
      * Returns true with a null buffer for an empty tile, and false on a data retrieval error. */
@@ -366,6 +378,8 @@ public:
     bool GetTileHash(FOdysseyTileId InTileId, FIoHash& OutHash);
 
     FOdysseyTileManagerStats& GetStats();
+    /** Returns the counters of the caches and of the activity of the tile manager, to read them. */
+    const FOdysseyTileManagerStats& GetStats() const;
 
     /**
      * Waits until all tiles are cached on disk and GPU cache compaction is published, then evicted if needed.
@@ -478,10 +492,6 @@ private:
     uint64 GPUCacheRevision = 0;
     bool bGPUCacheDirty = false;
     TAtomic<bool> bGPUCacheMaintenanceQueued{false};
-    /** Number of tiles uploaded from RAM to the GPU since the session began; a fast growth means the GPU budget is too small. */
-    TAtomic<uint64> GPUUploadCount{0};
-    /** Counter returned by GetTileTextureRequestCount(); GetTileTextures() adds the number of ids it is given. */
-    TAtomic<uint64> TileTextureRequestCount{0};
 
     TArray64<TSharedPtr<FTile>> Tiles;
     TArray64<FOdysseyTileId> FreeTiles;

@@ -137,6 +137,30 @@ FOdysseyTileManagerStats::GetSizeOnDisk() const
     return SizeOnDisk;
 }
 
+void
+FOdysseyTileManagerStats::AddGPUUploads(uint64 InNumTiles)
+{
+    GPUUploadCount += InNumTiles;
+}
+
+void
+FOdysseyTileManagerStats::AddTileTextureRequests(uint64 InNumTiles)
+{
+    TileTextureRequestCount += InNumTiles;
+}
+
+uint64
+FOdysseyTileManagerStats::GetGPUUploadCount() const
+{
+    return GPUUploadCount.Load();
+}
+
+uint64
+FOdysseyTileManagerStats::GetTileTextureRequestCount() const
+{
+    return TileTextureRequestCount.Load();
+}
+
 //static
 FOdysseyTileManager&
 FOdysseyTileManager::Get()
@@ -1166,7 +1190,8 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
 
     check(IsInGameThread());
     FOdysseyTileManager* Self = const_cast<FOdysseyTileManager*>(this);
-    Self->TileTextureRequestCount += InTileIds.Num();
+    const int32 NumRequestedTiles = InTileIds.Num();
+    Self->Stats.AddTileTextureRequests(NumRequestedTiles);
     TArray<TPromise<TSharedPtr<FTileTextureHandle>>> RenderThreadPromises;
     RenderThreadPromises.Reserve(InTileIds.Num());
 
@@ -1317,7 +1342,7 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
 
                         TSharedPtr<FTileTextureHandle> TileTextureHandle = MakeShared<FTileTextureHandle>(Atlas, TileIndex);
                         Handles.Add(TileTextureHandle);
-                        ++self->GPUUploadCount;
+                        self->Stats.AddGPUUploads(1);
 
                         AddWriteTilePass(
                             GraphBuilder,
@@ -1438,6 +1463,12 @@ FOdysseyTileManager::GetStats()
     return Stats;
 }
 
+const FOdysseyTileManagerStats&
+FOdysseyTileManager::GetStats() const
+{
+    return Stats;
+}
+
 void
 FOdysseyTileManager::WaitUntilAllTilesAreCached(bool InEvictTiles)
 {
@@ -1530,8 +1561,8 @@ FOdysseyTileManager::TraceStats()
     TRACE_COUNTER_SET(OdysseyTileManager_LiveSlots, Counts.NumLiveSlots);
     TRACE_COUNTER_SET(OdysseyTileManager_UniqueTileData, Counts.NumUniqueTileData);
     TRACE_COUNTER_SET(OdysseyTileManager_PendingReadBacks, Counts.NumPendingReadBacks);
-    TRACE_COUNTER_SET(OdysseyTileManager_GPUUploads, int64(GPUUploadCount.Load()));
-    TRACE_COUNTER_SET(OdysseyTileManager_TileTextureRequests, int64(TileTextureRequestCount.Load()));
+    TRACE_COUNTER_SET(OdysseyTileManager_GPUUploads, int64(Stats.GetGPUUploadCount()));
+    TRACE_COUNTER_SET(OdysseyTileManager_TileTextureRequests, int64(Stats.GetTileTextureRequestCount()));
 #endif
 }
 
@@ -1554,14 +1585,8 @@ FOdysseyTileManager::LogStats()
     UE_LOGF(LogOdysseyTileManager, Display, "  Disk: %lld tiles, %.1f MB",
         Stats.GetNumTilesOnDisk(), Stats.GetSizeOnDisk() / BytesPerMB);
     UE_LOGF(LogOdysseyTileManager, Display, "  Tile slots: %lld live of %lld; unique tile data: %lld; pending readbacks: %lld; GPU uploads: %llu",
-        Counts.NumLiveSlots, Counts.NumSlots, Counts.NumUniqueTileData, Counts.NumPendingReadBacks, GPUUploadCount.Load());
-    UE_LOGF(LogOdysseyTileManager, Display, "  Tile texture requests: %llu", TileTextureRequestCount.Load());
-}
-
-uint64
-FOdysseyTileManager::GetTileTextureRequestCount() const
-{
-    return TileTextureRequestCount.Load();
+        Counts.NumLiveSlots, Counts.NumSlots, Counts.NumUniqueTileData, Counts.NumPendingReadBacks, Stats.GetGPUUploadCount());
+    UE_LOGF(LogOdysseyTileManager, Display, "  Tile texture requests: %llu", Stats.GetTileTextureRequestCount());
 }
 
 void

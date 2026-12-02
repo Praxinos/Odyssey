@@ -12,6 +12,7 @@ uint64 GetTileTextureRequestCount()
     // Rendering an image requests every tile of the rendered area: a growth on every frame of an edit means that a view
     // renders content it does not show.
     const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
-    return Manager.GetTileTextureRequestCount();
+    const FOdysseyTileManagerStats& Stats = Manager.GetStats();
+    return Stats.GetTileTextureRequestCount();
 }
 }

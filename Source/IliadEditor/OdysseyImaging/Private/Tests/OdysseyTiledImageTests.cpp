@@ -33,7 +33,12 @@
 
 struct FOdysseyTileManagerTestAccess
 {
-    static uint64 UploadCount() { return FOdysseyTileManager::Get().GPUUploadCount; }
+    static uint64 UploadCount()
+    {
+        const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        const FOdysseyTileManagerStats& Stats = Manager.GetStats();
+        return Stats.GetGPUUploadCount();
+    }
     static void Budget(uint64 Bytes)
     {
         FOdysseyTileManager::Get().SetGPUCacheBudget(Bytes);
