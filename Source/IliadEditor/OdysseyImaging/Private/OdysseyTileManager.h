@@ -158,7 +158,8 @@ public:
 
     /**
      * Returns a future of the texture of each id of InTileIds at InTileSize and InTileFormat, in order. A future holds a
-     * null handle for an empty tile or an id that designates none. Game thread only.
+     * null handle for an empty tile or an id that designates none. A future also holds a null handle, and an error is
+     * logged, for a tile whose pixels are not InTileSize x InTileSize pixels of InTileFormat in bytes. Game thread only.
      * Does not wait for queued render commands: consume the futures in a render command queued after this call, or once
      * IsReady(). The pixels of an evicted tile may be decompressed or read from the disk cache synchronously.
      */

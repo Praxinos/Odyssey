@@ -3,6 +3,7 @@
 
 #include "TileManager/OdysseyTileReader.h"
 
+#include "Logging/StructuredLog.h"
 #include "Misc/ScopeLock.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "RenderingThread.h"
@@ -10,6 +11,7 @@
 #include "TileManager/OdysseyTile.h"
 #include "TileManager/OdysseyTileData.h"
 #include "TileManager/OdysseyTileGPUCache.h"
+#include "TileManager/OdysseyTileManagerLog.h"
 #include "TileManager/OdysseyTileManagerStats.h"
 #include "TileManager/OdysseyTileTable.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
@@ -22,7 +24,8 @@ FOdysseyTileReader::FOdysseyTileReader(const FOdysseyTileTable& InTable, FOdysse
 }
 
 // Resolves each tile from its pending creation texture, then from GPUCache, else adds it to one upload batch; data already
-// pending upload shares its future.
+// pending upload shares its future. A buffer whose size differs from the requested geometry is never uploaded, as
+// FOdysseyTileGPUCache::UploadBatch() requires; the mismatches are logged once per call.
 TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>>
 FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const
 {
@@ -36,6 +39,9 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
 
     TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>> Futures;
     Futures.Reserve(NumRequestedTiles);
+
+    const uint64 ExpectedTileBytes = uint64(InTileSize) * InTileSize * GPixelFormats[InTileFormat].BlockBytes;
+    int32 NumMismatchedTiles = 0;
 
     for (const FOdysseyTileId& TileId : InTileIds)
     {
@@ -87,7 +93,20 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
             continue;
         }
 
+        // Not registered as pending, so no other request shares the refused upload.
+        if (Buffer.GetSize() != ExpectedTileBytes)
+        {
+            ++NumMismatchedTiles;
+            Promise.SetValue(TSharedPtr<FOdysseyTileTextureHandle>());
+            continue;
+        }
+
         QueueUpload(Key, Buffer, MoveTemp(Promise), RequestFuture, Uploads);
+    }
+
+    if (NumMismatchedTiles > 0)
+    {
+        UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: %d tiles do not hold the %llu bytes of %ux%u pixels of %ls.", NumMismatchedTiles, ExpectedTileBytes, InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
     }
 
     if (!Uploads.IsEmpty())

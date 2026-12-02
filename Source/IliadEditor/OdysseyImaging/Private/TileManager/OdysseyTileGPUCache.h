@@ -76,7 +76,8 @@ public:
 
     /**
      * Uploads InUploads on the render thread and caches them; fulfills each promise with the cached texture, or the uploaded
-     * one when the budget left no room. Every upload has InTileSize and InFormat. Game thread.
+     * one when the budget left no room. Every upload has InTileSize and InFormat, and its buffer holds exactly
+     * InTileSize x InTileSize pixels of InFormat in bytes. Game thread.
      */
     void UploadBatch(uint32 InTileSize, EPixelFormat InFormat, TArray<FUpload> InUploads);
 

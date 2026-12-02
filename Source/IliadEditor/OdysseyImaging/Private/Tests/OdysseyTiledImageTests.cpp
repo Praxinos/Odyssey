@@ -738,6 +738,38 @@ bool FOdysseyGPUCachePendingTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGPUCacheMismatchedTileBytesTest, "Odyssey.Imaging.GPUCache.MismatchedTileBytes", TestFlags)
+bool FOdysseyGPUCacheMismatchedTileBytesTest::RunTest(const FString& Parameters)
+{
+    FGPUCacheTestScope Scope;
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    FUniqueBuffer UniqueRaw = FUniqueBuffer::Alloc(32 * 32 * 4);
+    FMemory::Memset(UniqueRaw.GetData(), 63, UniqueRaw.GetSize());
+    const FSharedBuffer Raw = UniqueRaw.MoveToShared();
+    const FMemoryView RawView = Raw.GetView();
+    const FIoHash RawHash = FIoHashBuilder::HashBuffer(RawView);
+    const FCompressedBuffer Compressed = FCompressedBuffer::Compress(Raw);
+    const FOdysseyTileId Id = Manager.CreateTile(RawHash, Compressed);
+    Manager.WaitUntilAllTilesAreCached(false);
+    AddExpectedError(TEXT("do not hold the"), EAutomationExpectedErrorFlags::Contains, 2);
+    const uint64 Before = FOdysseyTileManagerTestAccess::UploadCount();
+    const FGPUHandle TooShort = GetHandle(Id, 64, PF_R8G8B8A8);
+    const FGPUHandle TooLong = GetHandle(Id, 16, PF_R8G8B8A8);
+    TestFalse(TEXT("A buffer shorter than the requested tile is not uploaded"), TooShort.IsValid());
+    TestFalse(TEXT("A buffer longer than the requested tile is not uploaded"), TooLong.IsValid());
+    TestEqual(TEXT("Mismatched requests upload nothing"), FOdysseyTileManagerTestAccess::UploadCount(), Before);
+    TestFalse(TEXT("A too large geometry is not cached"), FOdysseyTileManagerTestAccess::IsCached(Id, 64, PF_R8G8B8A8));
+    TestFalse(TEXT("A too small geometry is not cached"), FOdysseyTileManagerTestAccess::IsCached(Id, 16, PF_R8G8B8A8));
+    const FGPUHandle Matching = GetHandle(Id, 32, PF_R8G8B8A8);
+    TestTrue(TEXT("A matching geometry is uploaded"), Matching.IsValid());
+    TestEqual(TEXT("A matching geometry uploads once"), FOdysseyTileManagerTestAccess::UploadCount(), Before + 1);
+    if (Matching.IsValid())
+    {
+        TestEqual(TEXT("A matching geometry keeps its tile size"), Matching->GetRectInTexture().Size(), FIntPoint(32, 32));
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGPUCacheIdenticalCopiesTest, "Odyssey.Imaging.GPUCache.IdenticalCopies", TestFlags)
 bool FOdysseyGPUCacheIdenticalCopiesTest::RunTest(const FString& Parameters)
 {
