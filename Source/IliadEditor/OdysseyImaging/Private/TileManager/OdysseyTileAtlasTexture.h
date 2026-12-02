@@ -18,15 +18,15 @@ enum class EOdysseyTileAtlasUsage : uint8
     Cache,
 };
 
-/** Allocates a GPU texture divided into tile slots; immutable once created. */
+/** Allocates a GPU texture divided into tile slots; the texture and its slots never change after construction. */
 class FOdysseyTileAtlasTexture
 {
 public:
-    /** Creates the texture of an atlas of InNumTiles slots, on the render thread. */
+    /** Creates the texture of an atlas of at least InNumTiles slots, on the render thread; InNumTiles is 1 or more. */
     FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList, uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles,
         EOdysseyTileAtlasUsage InUsage = EOdysseyTileAtlasUsage::Creation);
 
-    /** Returns the description of the texture of an atlas of InNumTiles slots, e.g. to size it before creating it. */
+    /** Returns the description of the texture the constructor creates for the same arguments, e.g. to size it first; InNumTiles is 1 or more. */
     static FRHITextureCreateDesc GetTextureDesc(uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, EOdysseyTileAtlasUsage InUsage);
 
 public:
@@ -59,6 +59,6 @@ private:
     uint32 TileSize;
     /** The GPU memory the texture takes. */
     uint64 SizeInBytes = 0;
-    /** How the texture is used. */
+    /** What the atlas was created for; selects the flags of the texture. */
     EOdysseyTileAtlasUsage Usage;
 };

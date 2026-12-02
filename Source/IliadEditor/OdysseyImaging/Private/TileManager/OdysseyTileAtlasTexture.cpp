@@ -19,11 +19,12 @@ FOdysseyTileAtlasTexture::GetTextureDesc(uint32 InTileSize, EPixelFormat InTileF
         UsageFlags = ETextureCreateFlags::None;
     }
 
-    return FRHITextureCreateDesc::Create2D(TEXT("FOdysseyTileAtlasTexture"))
-        .SetExtent(Width * InTileSize, Height * InTileSize)
-        .SetFormat(InTileFormat)
-        .SetClearValue(FClearValueBinding::Transparent)
-        .SetFlags(ETextureCreateFlags::ShaderResource | UsageFlags);
+    FRHITextureCreateDesc Desc = FRHITextureCreateDesc::Create2D(TEXT("FOdysseyTileAtlasTexture"));
+    Desc.SetExtent(Width * InTileSize, Height * InTileSize);
+    Desc.SetFormat(InTileFormat);
+    Desc.SetClearValue(FClearValueBinding::Transparent);
+    Desc.SetFlags(ETextureCreateFlags::ShaderResource | UsageFlags);
+    return Desc;
 }
 
 FOdysseyTileAtlasTexture::FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList, uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles,
@@ -33,13 +34,14 @@ FOdysseyTileAtlasTexture::FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList
 {
     HeightInTiles = FMath::RoundUpToPowerOfTwo((InNumTiles - 1) / Odyssey::TileUtils::MaxAtlasDimensionInTiles + 1);
     WidthInTiles = (InNumTiles - 1) / HeightInTiles + 1;
-    FIntPoint AtlasSize(WidthInTiles * InTileSize, HeightInTiles * InTileSize);
+    const FIntPoint AtlasSize(WidthInTiles * InTileSize, HeightInTiles * InTileSize);
 
     const FRHITextureCreateDesc CreateDesc = GetTextureDesc(InTileSize, InTileFormat, InNumTiles, InUsage);
 
     Texture = InRHICmdList.CreateTexture(CreateDesc);
-    SizeInBytes = FMath::Max<uint64>(uint64(AtlasSize.X) * AtlasSize.Y * GPixelFormats[InTileFormat].BlockBytes,
-        RHICalcTexturePlatformSize(CreateDesc).Size);
+    const uint64 TexelBytes = uint64(AtlasSize.X) * AtlasSize.Y * GPixelFormats[InTileFormat].BlockBytes;
+    const uint64 PlatformBytes = RHICalcTexturePlatformSize(CreateDesc).Size;
+    SizeInBytes = FMath::Max(TexelBytes, PlatformBytes);
 #if RHI_ENABLE_RESOURCE_INFO
     FRHIResourceInfo Info;
     if (Texture->GetResourceInfo(Info))
@@ -58,7 +60,7 @@ FOdysseyTileAtlasTexture::GetTexture() const
 FIntRect
 FOdysseyTileAtlasTexture::GetTileRect(uint32 InTileIndexInAtlas) const
 {
-    FIntPoint Position = GetTilePosition(InTileIndexInAtlas);
+    const FIntPoint Position = GetTilePosition(InTileIndexInAtlas);
     return FIntRect(
         Position,
         Position + FIntPoint(TileSize, TileSize)

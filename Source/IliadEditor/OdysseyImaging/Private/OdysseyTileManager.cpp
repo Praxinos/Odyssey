@@ -330,7 +330,8 @@ void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
         TMap<FOdysseyTileAtlasTexture*, uint32> Counts;
         for (const FItem& Item : Group.Items)
         {
-            ++Counts.FindOrAdd(Item.Tile.Handle->GetAtlas().Get());
+            const TSharedPtr<FOdysseyTileAtlasTexture>& ItemAtlas = Item.Tile.Handle->GetAtlas();
+            ++Counts.FindOrAdd(ItemAtlas.Get());
         }
         TArray<FItem> ToPack;
         for (const FItem& Item : Group.Items)
@@ -351,7 +352,7 @@ void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
         {
             const uint32 Count = FMath::Min<uint32>(Group.MaxTiles, ToPack.Num() - Start);
             const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
-            TSharedPtr<FOdysseyTileAtlasTexture> SourceAtlas = ToPack[Start].Tile.Handle->GetAtlas();
+            const TSharedPtr<FOdysseyTileAtlasTexture>& SourceAtlas = ToPack[Start].Tile.Handle->GetAtlas();
             bool bAlreadyPacked = SourceAtlas->GetUsage() == EOdysseyTileAtlasUsage::Cache
                 && SourceAtlas->GetTexture()->GetDesc().Extent == Desc.Extent;
             for (uint32 Index = 0; Index < Count && bAlreadyPacked; ++Index)
@@ -368,7 +369,7 @@ void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
                 continue;
             }
             // The last page is sized to its remaining contents, never to a large fixed capacity.
-            TSharedPtr<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
+            const TSharedPtr<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
             FRDGTextureRef Destination = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("OdysseyPackedTileCache")));
             for (uint32 Index = 0; Index < Count; ++Index)
             {
@@ -628,7 +629,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
             {
                 //Create an Atlas Texture containing the new tiles
                 uint32 NumTilesInAtlas = FMath::Min(MaxTilesPerAtlas, TilesToCreate.Num() - AtlasIndex * MaxTilesPerAtlas);
-                TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
+                const TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
                 FRDGTextureRef AtlasTexture = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("FOdysseyTileManager::TileAtlasTexture")));
 
                 TArray<FIntPoint> TilePositionsInAtlas;
@@ -1286,7 +1287,7 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
                 {
                     //Create an Atlas Texture containing the new tiles
                     uint32 NumTilesInAtlas = FMath::Min(MaxTilesPerAtlas, Buffers.Num() - AtlasIndex * MaxTilesPerAtlas);
-                    TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
+                    const TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
                     FRDGTextureRef AtlasTexture = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("FOdysseyTileManager::TileAtlasTexture")));
 
                     for (uint32 TileIndex = 0; TileIndex < NumTilesInAtlas; TileIndex++)

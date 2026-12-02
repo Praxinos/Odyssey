@@ -396,6 +396,7 @@ private:
     FCriticalSection GPUCacheMutex;
     TMap<FGPUCacheKey, FGPUCachedTile> GPUTextures;
     TMap<FGPUCacheKey, TSharedFuture<TSharedPtr<FTileTextureHandle>>> PendingGPUTextures;
+    /** Each atlas the handles of GPUTextures use, once, keyed by address, so that its memory counts once in GPUCacheBytes. */
     TMap<FOdysseyTileAtlasTexture*, TSharedPtr<FOdysseyTileAtlasTexture>> GPUAtlases;
     uint64 GPUCacheBytes = 0;
     uint64 GPUCacheBudget = 0;

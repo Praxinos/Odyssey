@@ -9,22 +9,23 @@
 class FOdysseyTileAtlasTexture;
 
 /**
- * Designates a slot of an atlas texture. Immutable: it keeps its atlas alive, so that renders already submitted stay valid
- * while the GPU cache repacks its atlases.
+ * Designates one slot of an atlas texture and keeps that atlas alive, so that renders already submitted through the handle
+ * stay valid when the atlas is replaced. Its atlas and slot never change after construction.
  */
 class FOdysseyTileTextureHandle
 {
 public:
+    /** Designates slot InTileIndexInAtlas of InAtlas; InTileIndexInAtlas is below InAtlas->GetCapacity(). */
     FOdysseyTileTextureHandle(TSharedPtr<FOdysseyTileAtlasTexture> InAtlas, uint32 InTileIndexInAtlas);
 
 public:
     /** Returns the texture of the atlas; null without atlas. */
     FTextureRHIRef GetTextureRHI() const;
 
-    /** Returns the pixels of the slot in the texture. */
+    /** Returns the pixels of the slot in the texture; an empty rectangle without atlas. */
     FIntRect GetRectInTexture() const;
 
-    /** Returns the top-left pixel of the slot in the texture. */
+    /** Returns the top-left pixel of the slot in the texture; (0, 0) without atlas. */
     FIntPoint GetPositionInTexture() const;
 
     /** Returns the atlas holding the slot. */
@@ -33,6 +34,6 @@ public:
 private:
     /** The atlas holding the slot. */
     TSharedPtr<FOdysseyTileAtlasTexture> Atlas;
-    /** The index of the slot in the atlas. */
+    /** The slot of Atlas the handle designates; below Atlas->GetCapacity(). */
     uint32 TileIndexInAtlas;
 };
