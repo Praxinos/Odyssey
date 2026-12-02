@@ -8,7 +8,7 @@
 class UOdysseyAnimationLayerStack;
 class FOdysseyAnimationTimelineShortcuts;
 class FOdysseyPainterEditorAnimationTimelinePosition;
-class UOdysseyLayerCell;
+class UOdysseyAnimationCell;
 class ITableRow;
 class FOdysseyPainterEditor;
 
@@ -16,8 +16,8 @@ class ODYSSEYPAINTEREDITOR_API SOdysseyAnimationTimelineTreeView
     : public SOdysseyLayerStackTreeView
 {
 public:
-    DECLARE_DELEGATE_OneParam(FOnActivateOutOfPegs, UOdysseyLayerCell*)
-    DECLARE_DELEGATE_RetVal_OneParam(ECheckBoxState, FOnIsOutOfPegsChecked, UOdysseyLayerCell*)
+    DECLARE_DELEGATE_OneParam(FOnActivateOutOfPegs, UOdysseyAnimationCell*)
+    DECLARE_DELEGATE_RetVal_OneParam(ECheckBoxState, FOnIsOutOfPegsChecked, UOdysseyAnimationCell*)
     DECLARE_DELEGATE_OneParam(FOnCurrentFrameChanged, int /*iFrame*/)
 
 public:
@@ -41,6 +41,9 @@ public:
 
 public:
     void Construct(const FArguments& InArgs);
+
+    /** Paints the timeline rows. */
+    virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
 private:
     virtual FReply OnKeyDown( const FGeometry& iGeometry, const FKeyEvent& iKeyEvent ) override;

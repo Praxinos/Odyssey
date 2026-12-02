@@ -76,6 +76,9 @@ public:
      */
     FIntRect GetTileRect(const FIntPoint& iTileIndex) const;
 
+    /** Returns the indexes of the tiles iRect touches; Max is exclusive, an empty rect touches no tile. */
+    TArray<FIntPoint> GetTileIndexesForRect(const FIntRect& iRect) const;
+
     /** Wether the given tile index is valid
      *
      * @param iTileIndex the index of the tile

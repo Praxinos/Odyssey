@@ -20,6 +20,7 @@
 #include "OdysseyPainterEditorAnimationUserSettings.h"
 #include "OdysseyStyle.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
+#include "OdysseyAnimationEditorData.h"
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
 
@@ -609,7 +610,7 @@ FOdysseyPainterEditorAnimationFlipSystem::GetKeyFrame(int iDelta, int& oFrame)
 
         case EOdysseyAnimationFlipKeys::Cells:
         {
-            UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+            UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(mAnimation);
             UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>(layerStack->GetCurrentLayer());
             bool useLayerLeftLimit = layer->GetCells().Num() < 2;
             bool useLayerRightLimit = useLayerLeftLimit;
@@ -723,9 +724,9 @@ FOdysseyPainterEditorAnimationFlipSystem::GetKeyFrame(int iDelta, int& oFrame)
 
         case EOdysseyAnimationFlipKeys::CellMarks:
         {
-            UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+            UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(mAnimation);
             UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>(layerStack->GetCurrentLayer());
-            const TArray<UOdysseyLayerCell*>& cells = layer->GetCells();
+            const TArray<UOdysseyAnimationCell*>& cells = layer->GetCells();
             FInt32Range frameRange = layer->GetFrameRange();
 
             int layerLeftLimit;
@@ -740,7 +741,7 @@ FOdysseyPainterEditorAnimationFlipSystem::GetKeyFrame(int iDelta, int& oFrame)
                 return;
 
             int startCellIndex = INDEX_NONE;
-            UOdysseyLayerCell* cell = layer->GetCellAtFrame(mStartFrame);
+            UOdysseyAnimationCell* cell = layer->GetCellAtFrame(mStartFrame);
             if (cell)
                 startCellIndex = cell->GetIndexInLayer();
 
@@ -871,7 +872,7 @@ FOdysseyPainterEditorAnimationFlipSystem::GetLimits(EOdysseyAnimationFlipLimits 
 
         case EOdysseyAnimationFlipLimits::Layer:
         {
-            UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+            UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(mAnimation);
             UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>(layerStack->GetCurrentLayer());
             FInt32Range frameRange = layer->GetFrameRange();
             oLeftLimit = frameRange.GetLowerBoundValue();
@@ -881,12 +882,12 @@ FOdysseyPainterEditorAnimationFlipSystem::GetLimits(EOdysseyAnimationFlipLimits 
 
         case EOdysseyAnimationFlipLimits::CellMarks:
         {
-            UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+            UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(mAnimation);
             UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>(layerStack->GetCurrentLayer());
 
             // Get all marks of the desired type
             TArray<int> frames;
-            for( const UOdysseyLayerCell* cell : layer->GetCells() )
+            for( const UOdysseyAnimationCell* cell : layer->GetCells() )
             {
                 for( TPair<int, FCellMark> pair : cell->GetMarks() )
                 {

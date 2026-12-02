@@ -5,29 +5,52 @@
 
 #include "Editor.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "ImageCore.h"
+#include "Misc/ScopeExit.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "ImageUtils.h"
 #include "PropertyHandle.h"
 #include "ToolMenu.h"
 #include "Widgets/Layout/SBox.h"
 
-#include "OdysseyRasterBlock.h"
-#include "OdysseyMediaRaster.h"
-#include "OdysseyPainterEditor.h"
-#include "Palette/OdysseyPaletteEntryColor.h"
 #include "OdysseyAnimationPlayer.h"
-#include "OdysseyPainterEditorSource.h"
-#include "OdysseyPainterEditorViewportTab.h"
-#include "UObject/OdysseyObjectEditorUtils.h"
+#include "OdysseyAnimationRenderContext.h"
+#include "OdysseyColorConversion.h"
 #include "OdysseyHUDElement.h"
-#include "OdysseyPainterEditorRasterSelection.h"
-#include "SOdysseySinglePropertyView.h"
 #include "OdysseyLayer.h"
 #include "OdysseyLayerStack.h"
+#include "OdysseyMediaRaster.h"
+#include "OdysseyRasterContent.h"
+#include "OdysseyRasterBlockEdit.h"
+#include "OdysseyPainterEditor.h"
+#include "OdysseyPainterEditorRasterSelection.h"
+#include "OdysseyPainterEditorSource.h"
+#include "OdysseyPainterEditorViewportTab.h"
 #include "OdysseyPixelFormat.h"
+#include "OdysseyRenderContext.h"
 #include "OdysseySurfaceTexture2DEditable.h"
+#include "OdysseyRasterContentBlocks.h"
+#include "Palette/OdysseyPaletteEntryColor.h"
+#include "SOdysseySinglePropertyView.h"
+#include "UObject/OdysseyObjectEditorUtils.h"
+
 #include "ULISLoaderModule.h"
 #include "ULISUtils.h"
+
+namespace
+{
+/** Returns a render context for a frame of the animation, without the excluded layers. */
+FOdysseyRenderContext MakeRenderContext(FFrameNumber iFrame, const TArray<IOdysseyRenderingAbility*>& iExcludedLayers)
+{
+    FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(iFrame);
+    renderContext.Filter = [iExcludedLayers](const IOdysseyTextureRenderingAbility& Ability,
+        const TArray<const IOdysseyTextureRenderingAbility*>& Parents)
+    {
+        return !iExcludedLayers.Contains(&Ability);
+    };
+    return renderContext;
+}
+}
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
 
@@ -67,7 +90,7 @@ UOdysseyPainterEditorRasterPaintBucketTool::Load()
 void
 UOdysseyPainterEditorRasterPaintBucketTool::Unload()
 {
-    mPaintEngine.RasterBlock(nullptr);
+    mPaintEngine.EndEdit();
     mPaintEngine.SetMaskBlock(nullptr);
 
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
@@ -107,37 +130,43 @@ UOdysseyPainterEditorRasterPaintBucketTool::OnMouseUp( const FOdysseyPoint& iPoi
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    FOdysseyMediaProvider mediaProvider = GetEditor()->GetCurrentMediaProvider();
-    if (mediaProvider.IsLocked())
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(true);
+    if (!mediaRaster)
         return false;
 
-    bool hasRaster = mediaProvider.HasMedia<FOdysseyMediaRaster>();
-    if( !hasRaster )
+    TSharedPtr<FOdysseyRasterContent> content = mediaRaster->GetContent();
+    if (!content)
         return false;
 
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
-    if( mediaRasters.IsEmpty() )
+    //Check the click before reading the content: a click outside it changes nothing
+    const FIntPoint contentSize = content->Describe().Size;
+    if (iPointInTexture.x < 0 || iPointInTexture.y < 0 || iPointInTexture.x >= contentSize.X || iPointInTexture.y >= contentSize.Y)
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-    mPaintEngine.RasterBlock(rasterBlock);
+    // TODO(GPU-tools): CPU block edit and CPU fill, replace with a GPU fill into the session render target.
+    TSharedPtr<FOdysseyRasterBlockEdit> edit = Odyssey::RasterContentBlocks::BeginBlockEdit(*content);
+    if (!edit)
+        return false;
+
+    //The fill is committed at once: Commit() ends the edit and keeps the paint block for the next fill;
+    //on any other return, the edit ends and the paint block is freed
+    mPaintEngine.BeginEdit(edit.ToSharedRef());
+    bool bCommitted = false;
+    ON_SCOPE_EXIT
+    {
+        if (!bCommitted)
+            mPaintEngine.EndEdit();
+    };
 
     TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.PaintBlock();
-    ::ULIS::eFormat format = paintBlock->Format();
     if (!paintBlock)
-        return false;
-
-    if (iPointInTexture.x < 0 || iPointInTexture.y < 0)
-        return false;
-
-    if (iPointInTexture.x >= paintBlock->Width() || iPointInTexture.y >= paintBlock->Height())
         return false;
 
     TSharedPtr<::ULIS::FBlock> sourceBlock = GetSourceBlock();
     if (!sourceBlock)
         return false;
 
-    TSharedPtr<::ULIS::FBlock> block = rasterBlock->GetBlock();
+    const TSharedRef<::ULIS::FBlock>& block = edit->GetBlock();
     ::ULIS::FPixel sourceColor = sourceBlock->Pixel(iPointInTexture.x, iPointInTexture.y);
     ::ULIS::FColor dstColor = GetEditor()->PaintColor().GetValue();
     dstColor.SetAlphaF(BlendParameters.GetOpacity() / 100.f);
@@ -215,6 +244,7 @@ UOdysseyPainterEditorRasterPaintBucketTool::OnMouseUp( const FOdysseyPoint& iPoi
 
     paintBlock->Dirty();
     Commit();
+    bCommitted = true;
 
     FOdysseyPainterEditor* editor = GetEditor();
     TSharedPtr<FOdysseyPainterEditorSource> source = editor->GetSource();
@@ -241,8 +271,12 @@ void UOdysseyPainterEditorRasterPaintBucketTool::ExtendContextMenu(FMenuBuilder&
     if( mediaRasters.IsEmpty() )
         return;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-    ::ULIS::FColor color = rasterBlock->GetBlock()->Color(iPointInTexture.x, iPointInTexture.y);
+    // The color is read in the source the tool compares, as the views display it.
+    TSharedPtr<::ULIS::FBlock> block = GetSourceBlock();
+    if( !block || iPointInTexture.x < 0 || iPointInTexture.y < 0 || iPointInTexture.x >= block->Width() || iPointInTexture.y >= block->Height() )
+        return;
+
+    ::ULIS::FColor color = block->Color(iPointInTexture.x, iPointInTexture.y);
 
     iBuilder.BeginSection("PaintBucket", LOCTEXT("raster-paint-bucket-tool.context-menu.paint-bucket-section.name", "Paint Bucket"));
 
@@ -620,6 +654,39 @@ UOdysseyPainterEditorRasterPaintBucketTool::OnRasterSelectionChanged()
 }
 
 TSharedPtr<::ULIS::FBlock>
+UOdysseyPainterEditorRasterPaintBucketTool::RenderDisplayedColors(const UOdysseyLayerStack& LayerStack, const UOdysseyLayer* RenderedLayer, const FOdysseyRenderContext& RenderContext)
+{
+    const FIntRect rect = RenderedLayer ? RenderedLayer->GetDefaultRenderRect() : LayerStack.GetDefaultRenderRect();
+    TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
+    renderTarget->InitAutoFormat(rect.Width(), rect.Height());
+    if (RenderedLayer)
+        RenderedLayer->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
+    else
+        LayerStack.Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
+
+    FImage renderedImage;
+    if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), renderedImage))
+        return nullptr;
+
+    FImage image;
+    renderedImage.CopyTo(image, ERawImageFormat::RGBA32F, EGammaSpace::Linear);
+    const EOdysseyColorConversion conversion = LayerStack.GetDisplayColorConversion(RenderedLayer);
+    if (conversion != EOdysseyColorConversion::None)
+    {
+        for (FLinearColor& pixel : image.AsRGBA32F())
+        {
+            pixel.R = ApplyColorConversion(pixel.R, conversion);
+            pixel.G = ApplyColorConversion(pixel.G, conversion);
+            pixel.B = ApplyColorConversion(pixel.B, conversion);
+        }
+    }
+
+    TSharedPtr<::ULIS::FBlock> block = MakeShareable(new ::ULIS::FBlock(image.SizeX, image.SizeY, ULISFormatForRawImageFormat(image.Format)));
+    CopyImageToBlock(image, block.Get());
+    return block;
+}
+
+TSharedPtr<::ULIS::FBlock>
 UOdysseyPainterEditorRasterPaintBucketTool::GetCurrentLayerBlock() const
 {
     UOdysseyLayerStack* layerStack = GetEditor()->LayerStack();
@@ -635,21 +702,8 @@ UOdysseyPainterEditorRasterPaintBucketTool::GetCurrentLayerBlock() const
     if (player)
         currentFrame = player->GetCurrentFrame().FrameNumber;
 
-    TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
-    FIntRect rect = layer->GetDefaultRenderRect();
-    renderTarget->InitAutoFormat(rect.Width(), rect.Height());
-    layer->Render_GameThread(renderTarget.Get(), currentFrame, EOdysseyRenderingType::Render);
-
-    FImage OutImage;
-    if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
-        return nullptr;
-
-    ::ULIS::eFormat format = ULISFormatForRawImageFormat(OutImage.Format);
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-    TSharedPtr<::ULIS::FBlock> block = MakeShareable(new ::ULIS::FBlock( rect.Width(), rect.Height(), format ));
-    CopyImageToBlock(OutImage, block.Get());
-
-    return block;
+    FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
+    return RenderDisplayedColors(*layerStack, layer, RenderContext);
 }
 
 TSharedPtr<::ULIS::FBlock>
@@ -670,32 +724,8 @@ UOdysseyPainterEditorRasterPaintBucketTool::GetForegroundLayersBlock() const
 
     TArray<IOdysseyRenderingAbility*> layersToExclude = GetForegroundLayersToExclude(layer);
 
-    TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
-    FIntRect rect = layerStack->GetDefaultRenderRect();
-    renderTarget->InitAutoFormat(rect.Width(), rect.Height());
-
-    layerStack->Render_GameThread(
-        renderTarget.Get(),
-        currentFrame,
-        EOdysseyRenderingType::Render,
-        IOdysseyTextureRenderingAbility::FCanRenderFunction::CreateLambda(
-            [layersToExclude](const IOdysseyTextureRenderingAbility* iAbility, TArray<const IOdysseyTextureRenderingAbility*> iParents)
-            {
-                return !layersToExclude.Contains(iAbility);
-            }
-        )
-    );
-
-    FImage OutImage;
-    if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
-        return nullptr;
-
-    ::ULIS::eFormat format = ULISFormatForRawImageFormat(OutImage.Format);
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-    TSharedPtr<::ULIS::FBlock> block = MakeShareable(new ::ULIS::FBlock( rect.Width(), rect.Height(), format ));
-    CopyImageToBlock(OutImage, block.Get());
-
-    return block;
+    FOdysseyRenderContext RenderContext = MakeRenderContext(currentFrame, layersToExclude);
+    return RenderDisplayedColors(*layerStack, nullptr, RenderContext);
 }
 
 TSharedPtr<::ULIS::FBlock>
@@ -716,32 +746,8 @@ UOdysseyPainterEditorRasterPaintBucketTool::GetBackgroundLayersBlock() const
 
     TArray<IOdysseyRenderingAbility*> layersToExclude = GetBackgroundLayersToExclude(layer);
 
-    TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
-    FIntRect rect = layerStack->GetDefaultRenderRect();
-    renderTarget->InitAutoFormat(rect.Width(), rect.Height());
-
-    layerStack->Render_GameThread(
-        renderTarget.Get(),
-        currentFrame,
-        EOdysseyRenderingType::Render,
-        IOdysseyTextureRenderingAbility::FCanRenderFunction::CreateLambda(
-            [layersToExclude](const IOdysseyTextureRenderingAbility* iAbility, TArray<const IOdysseyTextureRenderingAbility*> iParents)
-            {
-                return !layersToExclude.Contains(iAbility);
-            }
-        )
-    );
-
-    FImage OutImage;
-    if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
-        return nullptr;
-
-    ::ULIS::eFormat format = ULISFormatForRawImageFormat(OutImage.Format);
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-    TSharedPtr<::ULIS::FBlock> block = MakeShareable(new ::ULIS::FBlock( rect.Width(), rect.Height(), format ));
-    CopyImageToBlock(OutImage, block.Get());
-
-    return block;
+    FOdysseyRenderContext RenderContext = MakeRenderContext(currentFrame, layersToExclude);
+    return RenderDisplayedColors(*layerStack, nullptr, RenderContext);
 }
 
 TSharedPtr<::ULIS::FBlock>
@@ -756,21 +762,8 @@ UOdysseyPainterEditorRasterPaintBucketTool::GetAllLayersBlock() const
     if (player)
         currentFrame = player->GetCurrentFrame().FrameNumber;
 
-    TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
-    FIntRect rect = layerStack->GetDefaultRenderRect();
-    renderTarget->InitAutoFormat(rect.Width(), rect.Height());
-    layerStack->Render_GameThread(renderTarget.Get(), currentFrame, EOdysseyRenderingType::Render);
-
-    FImage OutImage;
-    if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
-        return nullptr;
-
-    ::ULIS::eFormat format = ULISFormatForRawImageFormat(OutImage.Format);
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-    TSharedPtr<::ULIS::FBlock> block = MakeShareable(new ::ULIS::FBlock( rect.Width(), rect.Height(), format ));
-    CopyImageToBlock(OutImage, block.Get());
-
-    return block;
+    FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
+    return RenderDisplayedColors(*layerStack, nullptr, RenderContext);
 }
 
 TArray<IOdysseyRenderingAbility*>

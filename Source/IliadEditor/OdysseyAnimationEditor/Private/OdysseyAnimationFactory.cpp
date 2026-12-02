@@ -9,12 +9,12 @@
 #include "OdysseyAnimationCellImageVector.h"
 #include "OdysseyAnimationCellImageRaster.h"
 #include "Widgets/SOdysseyAnimationConfigureWindow.h"
-#include "OdysseyRasterBlock.h"
-#include "OdysseyRasterBlockMutator.h"
 #include "ULISLoaderModule.h"
 
 #include "Editor.h"
 #include "EditorStyleSet.h"
+#include "OdysseyAnimationEditorData.h"
+#include "OdysseyRasterContentBlocks.h"
 
 #define LOCTEXT_NAMESPACE "Animation"
 
@@ -72,7 +72,7 @@ UOdysseyAnimationFactory::FactoryCreateNew( UClass* iClass, UObject* iParent, FN
     UOdysseyAnimation* animation = NewObject<UOdysseyAnimation>( iParent, iName, iFlags | RF_Transactional );
 
     animation->Init( Width, Height, Format, FrameRate.AsDecimal() );
-    UOdysseyLayerStack* layerStack = animation->GetLayerStack();
+    UOdysseyLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
 
     UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>( layerStack->AddLayer( *DefaultLayerClass ) );
     layerStack->SetCurrentLayer( layer );
@@ -86,20 +86,16 @@ UOdysseyAnimationFactory::FactoryCreateNew( UClass* iClass, UObject* iParent, FN
         backgroundLayer->SetLayerName(LOCTEXT("animation.default-background-layer.name", "Background"));
 
         UOdysseyAnimationCellImageRaster* backgroundCell = Cast<UOdysseyAnimationCellImageRaster>(backgroundLayer->AddCell(UOdysseyAnimationCellImageRaster::StaticClass()));
-        TSharedPtr<FOdysseyRasterBlock> backgroundRasterBlock = backgroundCell->GetRasterBlock();
+        FLinearColor backgroundColor = *LayerBackgroundColor;
 
-        FLinearColor backgorundColor = *LayerBackgroundColor;
-
-        FOdysseyRasterBlockMutator rasterBlockMutator(backgroundRasterBlock);
-        rasterBlockMutator.EditTilesFromRects(
-            { backgroundRasterBlock->GetRect() },
-            [backgorundColor](TSharedPtr<::ULIS::FBlock> ioBlock, const FOdysseyInvalidTileMap& iInvalidTileMap) -> TArray<::ULIS::FEvent>
+        // TODO(GPU-tools): CPU fill of the background cell, replace with a GPU clear of a render target written with Write().
+        Odyssey::RasterContentBlocks::EditBlock(backgroundCell->GetRasterContent(),
+            [backgroundColor](::ULIS::FBlock& ioBlock)
             {
-                ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(ioBlock->Format());
-                ::ULIS::FColor color( ::ULIS::FColor::FromRGBAF( backgorundColor.R, backgorundColor.G, backgorundColor.B, backgorundColor.A ) );
-                ctx.Fill(*ioBlock, color);
+                ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(ioBlock.Format());
+                ::ULIS::FColor color( ::ULIS::FColor::FromRGBAF( backgroundColor.R, backgroundColor.G, backgroundColor.B, backgroundColor.A ) );
+                ctx.Fill(ioBlock, color);
                 ctx.Finish();
-                return {};
             }
         );
 

@@ -6,13 +6,15 @@
 #include "CoreMinimal.h"
 #include "UObject/AssetRegistryTagsContext.h"
 #include "BaseMediaSource.h"
-#include "OdysseyTextureRenderingAbility.h"
+#include "Interfaces/Interface_AssetUserData.h"
 #include "UObject/SoftObjectPath.h"
+
 #include "OdysseyPaletteReferencer.h"
+#include "OdysseyTextureRenderingAbility.h"
 
 #include "OdysseyAnimation.generated.h"
 
-class UOdysseyLayerStack;
+class UAssetUserData;
 class UTexture2D;
 class UOdysseyPaletteSet;
 
@@ -23,12 +25,14 @@ enum class EOdysseyAnimationFormat : uint8
     RGBAF UMETA(DisplayName = "RGBA F")
 };
 
+#if WITH_EDITORONLY_DATA
 UENUM()
 enum class EOdysseyAnimationBoundMode : uint8
 {
     Automatic,
     Manual
 };
+#endif
 
 USTRUCT()
 struct FOdysseyAnimationFrame
@@ -50,17 +54,94 @@ class ODYSSEYANIMATION_API UOdysseyAnimation
     : public UBaseMediaSource
     , public IOdysseyTextureRenderingAbility
     , public IOdysseyPaletteReferencer
+    , public IInterface_AssetUserData
 {
     GENERATED_BODY()
 
 public:
 #if WITH_EDITOR
+    /** Broadcast when an animation saved before the editor content moved to an asset user data is loaded */
+    DECLARE_MULTICAST_DELEGATE_OneParam(FOnLegacyEditorDataLoaded, UOdysseyAnimation*);
+
+    /**
+     * @brief Delegate used by the editor module to migrate the legacy editor content of a loaded animation
+     *
+     * @return The delegate broadcast from PostLoad when HasLegacyEditorData() is true
+     */
+    static FOnLegacyEditorDataLoaded& OnLegacyEditorDataLoaded();
+#endif
+
+public:
+    //~ Begin IInterface_AssetUserData Interface
+    virtual void AddAssetUserData(UAssetUserData* InUserData) override;
+    virtual void RemoveUserDataOfClass(TSubclassOf<UAssetUserData> InUserDataClass) override;
+    virtual UAssetUserData* GetAssetUserDataOfClass(TSubclassOf<UAssetUserData> InUserDataClass) override;
+    virtual const TArray<UAssetUserData*>* GetAssetUserDataArray() const override;
+    //~ End IInterface_AssetUserData Interface
+
+#if WITH_EDITOR
+    /**
+     * @brief Returns the rendering ability overriding the rendering of this animation in editor
+     *
+     * @return The override of the first asset user data implementing IOdysseyAnimationRenderingOverride that provides one, or nullptr
+     */
+    const IOdysseyTextureRenderingAbility* GetRenderingOverride() const;
+#endif
+
+#if WITH_EDITORONLY_DATA
+    /** Tells if this animation still holds editor content saved before it moved to asset user data */
+    bool HasLegacyEditorData() const;
+
+    /** Tells if this animation still holds a legacy layer stack */
+    bool HasLegacyLayerStack() const;
+
+    /** Tells if this animation still holds legacy palette sets */
+    bool HasLegacyPalettes() const;
+
+    /** Tells if this animation still holds legacy tool collection paths */
+    bool HasLegacyToolCollections() const;
+
+    /**
+     * @brief Moves the legacy layer stack out of this animation
+     *
+     * @return The legacy layer stack, or nullptr if there is none
+     */
+    UObject* TakeLegacyLayerStack();
+
+    /**
+     * @brief Moves the legacy palette sets out of this animation
+     *
+     * @return The legacy palette sets
+     */
+    TArray<UOdysseyPaletteSet*> TakeLegacyPalettes();
+
+    /**
+     * @brief Moves the legacy tool collection paths out of this animation
+     *
+     * @return The legacy tool collection paths
+     */
+    TArray<FSoftObjectPath> TakeLegacyToolCollections();
+#endif
+
+public:
+    virtual void PostLoad() override;
+    virtual void Serialize(FArchive& Ar) override;
+
+#if WITH_EDITOR
     //Property changed methods
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
     virtual void PostTransacted(const FTransactionObjectEvent& iTransactionEvent) override;
     virtual void PropertyChanged(const FName& iPropertyName);
+
+#if WITH_EDITOR
+    /** Returns true when the layers are blended with linear colors, false when with sRGB encoded colors. */
+    bool UsesLinearCompositing() const;
+
+    /** Sets whether the layers are blended with linear colors, and renders the animation again. */
+    void SetLinearCompositing(bool bValue);
+#endif
     virtual void PreSave(FObjectPreSaveContext SaveContext) override;
-    virtual void CollectSaveOverrides(FObjectCollectSaveOverridesContext SaveContext) override;
+    virtual void PostSaveRoot(FObjectPostSaveRootContext SaveContext) override;
     virtual void GetAssetRegistryTagMetadata( TMap<FName, FAssetRegistryTagMetadata>& OutMetadata ) const override;
     virtual void GetAssetRegistryTags( FAssetRegistryTagsContext ioContext ) const override;
 #endif
@@ -105,6 +186,7 @@ public:
     //Time range of the frame at iFrameIndex
     TRange<FTimespan> GetFrameTimeRange(int iFrameIndex) const; //TODO: find a better way to have this function, only used by Media and ViewportDrawingEditor
 
+#if WITH_EDITOR
     /** Return how the left bound (first frame) of the animation is defined. */
     UFUNCTION(BlueprintPure, Category = "Odyssey|Animation")
     EOdysseyAnimationBoundMode GetLeftBoundMode() const;
@@ -147,7 +229,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Odyssey|Animation")
     void SetRightBoundValue(int iValue);
 
-#if WITH_EDITOR
 public:
     void OnLeftBoundModeChanged();
     void OnRightBoundModeChanged();
@@ -155,21 +236,19 @@ public:
     void OnRightBoundChanged();
 
 public:
+    /**
+     * @brief Sets the size, format and frame rate of a new animation
+     *
+     * The editable content is created separately, as an asset user data, by the editor module.
+     */
     void Init(int iWidth, int iHeight, EOdysseyAnimationFormat iFormat, float iFramesPerSecond);
-
-    //Getters
-    void SetLayerStack(UOdysseyLayerStack* iLayerStack);
 #endif
-    UOdysseyLayerStack* GetLayerStack() const;
 
 public:
     virtual TArray<FGuid> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override;
     virtual bool BuildRenderPipelineInternal(
-        FFrameNumber iFrame,
-        uint64 iType,
         IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-        const IOdysseyTextureRenderingAbility::FCanRenderFunction& iCanRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& iParents
+        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
     ) const override;
     virtual FIntRect GetDefaultRenderRect() const override;
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;
@@ -205,17 +284,24 @@ protected:
     TArray<FOdysseyAnimationFrame> Frames;
 
     /**
-     * Keep the layer stack in cooked builds.
-     *
-     * If enabled, the layers and cells are packaged and rendered at runtime.
-     * Otherwise, only the pre-rendered frames of the animation are packaged.
+     * Asset user data attached to this animation, among which its editor-only editable content.
+     * Not editable from the details panel: removing the editor content there would silently lose the drawing.
      */
-    UPROPERTY(EditAnywhere, Category = "Odyssey|Animation", NonTransactional)
-    bool PreserveLayerStackAtRuntime = false;
+    UPROPERTY(Instanced)
+    TArray<TObjectPtr<UAssetUserData>> AssetUserData;
 
-    /** The layer stack holding the layers and cells of the animation. */
-    UPROPERTY(BlueprintReadOnly, Category = "Odyssey|Animation", meta = (DisplayName = "Layer Stack", LoadBehavior = "LazyOnDemand"))
-    TObjectPtr<UOdysseyLayerStack> mLayerStack;
+#if WITH_EDITORONLY_DATA
+    /** Legacy layer stack, moved to the layer stack user data on load */
+    UPROPERTY()
+    TObjectPtr<UObject> mLayerStack_DEPRECATED;
+
+    /** Legacy palette sets, moved to the palettes user data on load */
+    UPROPERTY()
+    TArray<UOdysseyPaletteSet*> Palettes_DEPRECATED;
+
+    /** Legacy tool collection paths, moved to the tool collections user data on load */
+    UPROPERTY()
+    TArray<FSoftObjectPath> ToolCollections_DEPRECATED;
 
     /**
      * How the first frame of the animation is defined.
@@ -243,12 +329,12 @@ protected:
     UPROPERTY(EditAnywhere, Category="Odyssey|Animation", meta=(EditCondition="RightBoundMode != EOdysseyAnimationBoundMode::Automatic", EditConditionHides))
     int RightBound = 0;
 
-public:
-    UPROPERTY()
-    TArray<UOdysseyPaletteSet*> Palettes;
-
-    // We store the path to the Tool Collections Assets, so that we don't have to include the painterEditorModule (where the tools and tool collections are) in the build.cs
-    UPROPERTY()
-    TArray<FSoftObjectPath> ToolCollections;
-
+    /**
+     * Blends the layers with linear colors, as 3D and compositing applications do.
+     * Otherwise they are blended with sRGB encoded colors, as painting applications such as Photoshop do.
+     * Animations created before this option blend linear colors.
+     */
+    UPROPERTY(EditAnywhere, Category="Odyssey|Animation")
+    bool bLinearCompositing = false;
+#endif
 };

@@ -2,10 +2,12 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "Tools/RasterLiquifyTool/OdysseyPainterEditorRasterLiquifyTool.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Tools/RasterLiquifyTool/OdysseyPainterEditorRasterLiquifyToolCustomization.h"
 #include "Tools/RasterLiquifyTool/OdysseyPainterEditorRasterLiquifyToolHUD.h"
-#include "Tools/RasterLiquifyTool/OdysseyPainterEditorRasterLiquifyToolUndo.h"
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterContent.h"
+#include "OdysseyTiledImage.h"
 #include "Toolkits/BaseToolkit.h"
 #include "Async/ParallelFor.h"
 #include "Editor.h"
@@ -17,7 +19,7 @@
 #include "OdysseyPainterEditorSettings.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyMediaProvider.h"
-#include "OdysseyRasterBlock.h"
+#include "OdysseyRasterBlockEdit.h"
 #include "OdysseyPainterEditorCommands.h"
 #include "ScopedTransaction.h"
 #include "OdysseyPainterEditorRasterSelection.h"
@@ -30,6 +32,7 @@
 #include <chrono>
 
 #include "OdysseyHUDElement.h"
+#include "OdysseyRasterContentBlocks.h"
 #include "SOdysseySinglePropertyView.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
@@ -45,28 +48,27 @@
 
 UOdysseyPainterEditorRasterLiquifyTool::FAlteredImage::~FAlteredImage()
 {
+    // An uncommitted stroke is discarded
+    if( edit )
+        edit->End();
 }
 
-UOdysseyPainterEditorRasterLiquifyTool::FAlteredImage::FAlteredImage( TSharedPtr<FOdysseyRasterBlock> iSourceRasterBlock
+UOdysseyPainterEditorRasterLiquifyTool::FAlteredImage::FAlteredImage( TSharedPtr<FOdysseyMediaRaster> iMediaRaster
+                                                                    , TSharedPtr<::ULIS::FBlock> iSourceBlock
                                                                     , TSharedPtr<::ULIS::FBlock> iMaskBlock )
-    : sourceRasterBlock ( iSourceRasterBlock )
-    , sourceBlock ( iSourceRasterBlock->GetBlock() )
+    : mediaRaster ( iMediaRaster )
     , maskBlock( iMaskBlock )
-    , mutator( iSourceRasterBlock, true )
     , context( IULISLoaderModule::StaticFindOrAddContext( ::ULIS::eFormat::Format_RGBA8 ) )
 {
-    //sourceRasterBlock = iSourceRasterBlock;
-    //maskBlock = iMaskBlock;
-
-    uint32 blockWidth = sourceRasterBlock->GetWidth();
-    uint32 blockHeight = sourceRasterBlock->GetHeight();
+    uint32 blockWidth = iSourceBlock->Width();
+    uint32 blockHeight = iSourceBlock->Height();
 
     // we convert to RGBA8 and will convert back before rendering
     sourceBlockCopy =  MakeShared<::ULIS::FBlock>( blockWidth
                                                  , blockHeight
                                                  , ::ULIS::eFormat::Format_RGBA8 );
 
-    context.ConvertFormat( *sourceRasterBlock->GetBlock(), *sourceBlockCopy.Get() );
+    context.ConvertFormat( *iSourceBlock, *sourceBlockCopy.Get() );
     context.Finish();
 
     destinationBlock =  MakeShared<::ULIS::FBlock>( blockWidth
@@ -119,6 +121,11 @@ UOdysseyPainterEditorRasterLiquifyTool::Load()
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
 
     rasterSelection->OnChanged().AddUObject(this, &UOdysseyPainterEditorRasterLiquifyTool::OnRasterSelectionChanged);
+    if (UTransBuffer* Transactor = Cast<UTransBuffer>(GEditor->Trans))
+    {
+        Transactor->OnUndo().AddUObject(this, &UOdysseyPainterEditorRasterLiquifyTool::OnUndoRedo);
+        Transactor->OnRedo().AddUObject(this, &UOdysseyPainterEditorRasterLiquifyTool::OnUndoRedo);
+    }
 
     Init();
 }
@@ -128,9 +135,33 @@ UOdysseyPainterEditorRasterLiquifyTool::Unload()
 {
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
 
-     // TODO: what to do when the tool is unloaded ? commit changes or not ?
+    // A stroke still in progress is committed, as on mouse up
+    if( bIsMouseLeftButtonDown )
+    {
+        FScopedTransaction transaction( LOCTEXT("raster-liquify-tool.transaction.liquify","Raster Liquify Tool") );
+        for( FAlteredImage& alteredImage : mAlteredImageBuffer )
+        {
+            if( alteredImage.edit )
+                alteredImage.edit->Commit();
+
+            alteredImage.edit = nullptr;
+        }
+
+        TSharedPtr<FOdysseyPainterEditorSource> source = GetEditor()->GetSource();
+        if ( source )
+            source->RecordCurrentFrameUndo();
+
+        bIsMouseLeftButtonDown = false;
+    }
 
     mAlteredImageBuffer.Empty();
+    WatchSourceImage(nullptr);
+    bSourceImageRestored = false;
+    if (UTransBuffer* Transactor = Cast<UTransBuffer>(GEditor->Trans))
+    {
+        Transactor->OnUndo().RemoveAll(this);
+        Transactor->OnRedo().RemoveAll(this);
+    }
 
     rasterSelection->OnChanged().RemoveAll(this);
 
@@ -143,45 +174,26 @@ UOdysseyPainterEditorRasterLiquifyTool::IsActivable() const
     return GetEditor()->GetCurrentMediaProvider().HasMedia<FOdysseyMediaRaster>();
 }
 
-TSharedPtr<FOdysseyRasterBlock>
-UOdysseyPainterEditorRasterLiquifyTool::GetRasterBlockFromEditor(bool iCreate) const
+FIntPoint
+UOdysseyPainterEditorRasterLiquifyTool::GetContentSizeFromEditor() const
 {
-    FOdysseyMediaProvider mediaProvider = GetEditor()->GetCurrentMediaProvider();
-    if (mediaProvider.IsLocked())
-        return nullptr;
-
-    bool hasRaster = mediaProvider.HasMedia<FOdysseyMediaRaster>();
-    if (!hasRaster)
-        return nullptr;
-
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters;
-    if (iCreate)
-        mediaRasters = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
-    else
-        mediaRasters = mediaProvider.GetMedias<FOdysseyMediaRaster>();
-
-    if( mediaRasters.Num() <= 0 )
-        return nullptr;
-
-    return mediaRasters[0]->GetRasterBlock();
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(false);
+    TSharedPtr<FOdysseyRasterContent> content = mediaRaster ? mediaRaster->GetContent() : nullptr;
+    return content ? content->Describe().Size : FIntPoint::ZeroValue;
 }
 
 void
 UOdysseyPainterEditorRasterLiquifyTool::OnMouseHover(const FOdysseyPoint& iPointInTexture)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-
     mMousePosition = FVector2D( iPointInTexture.x, iPointInTexture.y );
 
     mLiquifyHUD->SetCursorPositionInTexture( mMousePosition );
-
-    if (!rasterBlock)
-        return;
 }
 
 bool
 UOdysseyPainterEditorRasterLiquifyTool::OnMouseDown(const FOdysseyPoint& iPointInTexture, const FKey& iKey)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::OnMouseDown);
     UOdysseyPainterEditorTool::OnMouseDown(iPointInTexture, iKey);
 
     float radius = GetRadius();
@@ -242,41 +254,81 @@ UOdysseyPainterEditorRasterLiquifyTool::GetFlowMap()
 void
 UOdysseyPainterEditorRasterLiquifyTool::FetchSourceImages()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::FetchSourceImages);
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
-    TSharedPtr<FOdysseyRasterBlock> srcRasterBlock = GetRasterBlockFromEditor(false);
-    if (!srcRasterBlock)
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(false);
+    TSharedPtr<FOdysseyRasterContent> content = mediaRaster ? mediaRaster->GetContent() : nullptr;
+    TSharedPtr<::ULIS::FBlock> srcBlock = content ? Odyssey::RasterContentBlocks::ReadBlock(*content) : nullptr;
+    if (!srcBlock)
         return;
 
     TSharedPtr<::ULIS::FBlock> maskBlock = ( rasterSelection->IsEmpty() == false ) ? rasterSelection->GetBlock() : nullptr;
 
     mAlteredImageBuffer.Empty();
-    mAlteredImageBuffer.Emplace( srcRasterBlock, maskBlock );
+    mAlteredImageBuffer.Emplace( mediaRaster, srcBlock, maskBlock );
+    UOdysseyTiledImage* SourceImage = content->GetTiledImage();
+    WatchSourceImage(SourceImage);
+}
+
+void
+UOdysseyPainterEditorRasterLiquifyTool::WatchSourceImage(UOdysseyTiledImage* Image)
+{
+    if (WatchedImage.Get() == Image)
+    {
+        return;
+    }
+
+    if (UOdysseyTiledImage* Previous = WatchedImage.Get())
+    {
+        Previous->OnTilesRestored().RemoveAll(this);
+    }
+
+    WatchedImage = Image;
+    if (Image)
+    {
+        Image->OnTilesRestored().AddUObject(this, &UOdysseyPainterEditorRasterLiquifyTool::OnSourceImageRestored);
+    }
+}
+
+void
+UOdysseyPainterEditorRasterLiquifyTool::OnSourceImageRestored()
+{
+    // The tiles are restored while the undo or redo is applied: they are re-read once it is complete, in OnUndoRedo()
+    bSourceImageRestored = true;
+}
+
+void
+UOdysseyPainterEditorRasterLiquifyTool::OnUndoRedo(const FTransactionContext& TransactionContext, bool bSucceeded)
+{
+    if (!bSourceImageRestored)
+    {
+        return;
+    }
+
+    bSourceImageRestored = false;
+    Init();
 }
 
 void
 UOdysseyPainterEditorRasterLiquifyTool::MakeFlowMap()
 {
-    TSharedPtr<FOdysseyRasterBlock> srcRasterBlock = GetRasterBlockFromEditor(false);
-    if (!srcRasterBlock)
+    const FIntPoint size = GetContentSizeFromEditor();
+    if (size.X <= 0 || size.Y <= 0)
         return;
 
-    TSharedPtr<::ULIS::FBlock> srcBlock = srcRasterBlock->GetBlock();
-
     mFlowMap.Empty();
-    mFlowMap.SetSize( srcBlock->Width(), srcBlock->Height() );
+    mFlowMap.SetSize( size.X, size.Y );
 }
 
 void
 UOdysseyPainterEditorRasterLiquifyTool::MakeDistortionMap()
 {
-    TSharedPtr<FOdysseyRasterBlock> srcRasterBlock = GetRasterBlockFromEditor(false);
-    if (!srcRasterBlock)
+    const FIntPoint size = GetContentSizeFromEditor();
+    if (size.X <= 0 || size.Y <= 0)
         return;
 
-    TSharedPtr<::ULIS::FBlock> srcBlock = srcRasterBlock->GetBlock();
-
     mDistortionMap.Empty();
-    mDistortionMap.SetSize( srcBlock->Width(), srcBlock->Height() );
+    mDistortionMap.SetSize( size.X, size.Y );
 }
 
 void
@@ -285,6 +337,7 @@ UOdysseyPainterEditorRasterLiquifyTool::Flow( const FVector2D& iPrevCenter
                                             , double iStrength
                                             , double iHardness )
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::Flow);
     if (mAlteredImageBuffer.IsEmpty())
         return;
 
@@ -543,6 +596,7 @@ UOdysseyPainterEditorRasterLiquifyTool::GetEditingArea()
 
 void UOdysseyPainterEditorRasterLiquifyTool::Tick(float iDeltaTime)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::Tick);
     if (mAlteredImageBuffer.IsEmpty())
         return;
 
@@ -602,6 +656,7 @@ UOdysseyPainterEditorRasterLiquifyTool::ApplyFlow( FAlteredImage& iAlteredImage
                                                  , const ::ULIS::FRectI& iSanitizedRegionOfInterest
                                                  , bool iBilinearFiltered )
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::ApplyFlow);
     if (mAlteredImageBuffer.IsEmpty())
         return;
 
@@ -746,6 +801,7 @@ UOdysseyPainterEditorRasterLiquifyTool::ApplyAdjustment()
 void
 UOdysseyPainterEditorRasterLiquifyTool::Init()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::Init);
     FetchSourceImages();
     MakeDistortionMap();
     MakeFlowMap();
@@ -760,25 +816,21 @@ UOdysseyPainterEditorRasterLiquifyTool::Init()
 void
 UOdysseyPainterEditorRasterLiquifyTool::Reset()
 {
-    // needed by the FOdysseyRasterBlockMutator for recording an undo
+    // needed for recording an undo
     GEditor->BeginTransaction( LOCTEXT("raster-liquify-tool.transaction.reset","Reset Liquify"));
 
     // restore source images as it was
     for( FAlteredImage& alteredImage : mAlteredImageBuffer )
     {
-        alteredImage.mutator.Copy( alteredImage.sourceBlockCopy, { alteredImage.sourceBlockCopy->Rect() } );
-        alteredImage.mutator.Commit();
+        alteredImage.context.Copy( *alteredImage.sourceBlockCopy, *alteredImage.destinationBlock );
+        alteredImage.context.Finish();
+        UpdateAlteredImage( alteredImage, alteredImage.sourceBlockCopy->Rect(), true );
     }
 
     Init();
 
-    // the tool's reference images must be reset after a call to undo or redo
     if( GUndo )
     {
-        FCommandChange* undo = new FOdysseyPainterEditorRasterLiquifyToolUndo( this );
-
-        GUndo->StoreUndo( this, TUniquePtr<FCommandChange>(undo) );
-
         TSharedPtr<FOdysseyPainterEditorSource> source = GetEditor()->GetSource();
         if ( source )
             source->RecordCurrentFrameUndo();
@@ -790,6 +842,7 @@ UOdysseyPainterEditorRasterLiquifyTool::Reset()
 void
 UOdysseyPainterEditorRasterLiquifyTool::OnMouseDrag(const FOdysseyPoint& iPointInTexture)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::OnMouseDrag);
     FVector2D deltaPoint = FVector2D( iPointInTexture.x - mPreviousPointInTexture.X
                                     , iPointInTexture.y - mPreviousPointInTexture.Y );
     double deltaPointDistance = deltaPoint.Length();
@@ -878,6 +931,7 @@ UOdysseyPainterEditorRasterLiquifyTool::OnMouseDrag(const FOdysseyPoint& iPointI
 bool
 UOdysseyPainterEditorRasterLiquifyTool::OnMouseUp(const FOdysseyPoint& iPointInTexture, const FKey& iKey)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::OnMouseUp);
     if ( iKey == EKeys::LeftMouseButton )
     {
         if (mAlteredImageBuffer.IsEmpty())
@@ -903,10 +957,6 @@ UOdysseyPainterEditorRasterLiquifyTool::OnMouseUp(const FOdysseyPoint& iPointInT
 
         if( GUndo )
         {
-            FCommandChange* undo = new FOdysseyPainterEditorRasterLiquifyToolUndo( this );
-
-            GUndo->StoreUndo( this, TUniquePtr<FCommandChange>(undo) );
-
             TSharedPtr<FOdysseyPainterEditorSource> source = GetEditor()->GetSource();
             if ( source )
                 source->RecordCurrentFrameUndo();
@@ -924,8 +974,7 @@ UOdysseyPainterEditorRasterLiquifyTool::OnMouseUp(const FOdysseyPoint& iPointInT
 bool
 UOdysseyPainterEditorRasterLiquifyTool::OnKeyDown(const FKey& iKey)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return false;
 
     return Super::OnKeyDown( iKey );
@@ -934,8 +983,7 @@ UOdysseyPainterEditorRasterLiquifyTool::OnKeyDown(const FKey& iKey)
 bool
 UOdysseyPainterEditorRasterLiquifyTool::OnKeyUp(const FKey& iKey)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return false;
 
     return Super::OnKeyUp( iKey );
@@ -949,15 +997,8 @@ UOdysseyPainterEditorRasterLiquifyTool::Flush()
 void
 UOdysseyPainterEditorRasterLiquifyTool::Commit()
 {
-/*
-    FScopedTransaction transaction(LOCTEXT("raster-liquify-tool.transaction.liquify-area", "Liquify Area"));
-    mPaintEngine.Commit(BlendParameters);
-
-    FOdysseyPainterEditor* editor = GetEditor();
-    TSharedPtr<FOdysseyPainterEditorSource> source = editor->GetSource();
-    if (source)
-        source->RecordCurrentFrameUndo();
-*/
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::Commit);
+    // Each stroke is committed on mouse up.
 }
 
 void UOdysseyPainterEditorRasterLiquifyTool::BindShortcuts(TSharedPtr<FUICommandList> iCommandList)
@@ -1000,11 +1041,36 @@ UOdysseyPainterEditorRasterLiquifyTool::UpdateAlteredImage( FAlteredImage& iAlte
                                                           , const ::ULIS::FRectI& iSanitizedRegionOfInterest
                                                           , bool iCommit )
 {
-    iAlteredImage.mutator.Copy( iAlteredImage.destinationBlock, { iSanitizedRegionOfInterest } );
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterLiquifyTool::UpdateAlteredImage);
+    // Each stroke edits the content from its first update to its commit
+    if( !IsEditing( iAlteredImage.edit, iAlteredImage.mediaRaster ) )
+    {
+        TSharedPtr<FOdysseyRasterContent> content = iAlteredImage.mediaRaster->GetContent();
+        // TODO(GPU-tools): CPU block edit, replace with an edit of the session render target.
+        iAlteredImage.edit = content ? Odyssey::RasterContentBlocks::BeginBlockEdit(*content) : nullptr;
+        if( !iAlteredImage.edit )
+            return;
+    }
+
+    ::ULIS::FRectI regionOfInterest = iSanitizedRegionOfInterest & iAlteredImage.destinationBlock->Rect();
+    if( regionOfInterest.Area() > 0 )
+    {
+        const TSharedRef<::ULIS::FBlock>& editedBlock = iAlteredImage.edit->GetBlock();
+        ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext( editedBlock->Format() );
+        ctx.ConvertFormat( *iAlteredImage.destinationBlock
+                         , *editedBlock
+                         , regionOfInterest
+                         , regionOfInterest.Position()
+                         , ::ULIS::FSchedulePolicy::AsyncCacheEfficient );
+        ctx.Finish();
+
+        iAlteredImage.edit->Update( { ::ULISUtils::ToIntRect( regionOfInterest ) } );
+    }
 
     if( iCommit )
     {
-        iAlteredImage.mutator.Commit();
+        iAlteredImage.edit->Commit();
+        iAlteredImage.edit = nullptr;
     }
 }
 
@@ -1029,13 +1095,8 @@ UOdysseyPainterEditorRasterLiquifyTool::PropertyChanged( const FName& iPropertyN
                               , true );
         }
 
-        // store an undo to reinit the tool on undo / redo
         if( GUndo )
         {
-            FCommandChange* undo = new FOdysseyPainterEditorRasterLiquifyToolUndo( this );
-
-            GUndo->StoreUndo( this, TUniquePtr<FCommandChange>(undo) );
-
             TSharedPtr<FOdysseyPainterEditorSource> source = GetEditor()->GetSource();
             if ( source )
                 source->RecordCurrentFrameUndo();
@@ -1104,21 +1165,5 @@ UOdysseyPainterEditorRasterLiquifyTool::GetTooltip() const
 {
     return LOCTEXT("raster-liquify-tool.tooltip", "Liquify Tool");
 }
-
-/*
-void
-UOdysseyPainterEditorRasterLiquifyTool::OnRasterSelectionChanged()
-{
-    TSharedPtr<FOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
-    if (rasterSelection->IsEmpty())
-    {
-        mPaintEngine.SetMaskBlock(nullptr);
-    }
-    else
-    {
-        mPaintEngine.SetMaskBlock(rasterSelection->GetBlock());
-    }
-}
-*/
 
 #undef LOCTEXT_NAMESPACE

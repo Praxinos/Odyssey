@@ -21,6 +21,7 @@
 #include "SOdysseyAnimationExportTextureSequenceDialog.h"
 #include "SOdysseyImportTexturesDialog.h"
 #include "Misc/ScopeExit.h"
+#include "OdysseyAnimationEditorData.h"
 
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
@@ -163,7 +164,7 @@ FOdysseyPainterEditorAnimationExportShortcuts::Action_ImportImageSequence()
 
     if (!importResult.mImportedLayers.IsEmpty())
     {
-        UOdysseyLayerStack* layerStack = animation->GetLayerStack();
+        UOdysseyLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
         if (layerStack)
             layerStack->SetCurrentLayer(importResult.mImportedLayers[0]);
     }

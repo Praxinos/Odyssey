@@ -4,78 +4,147 @@
 #pragma once
 
 #include "CoreMinimal.h"
-
-#include "OdysseyInvalidTileMap.h"
-#include "OdysseyBlendParameters.h"
-#include "OdysseyRasterBlockMutator.h"
 #include "Misc/ITransaction.h"
+#include "Misc/TVariant.h"
+
+#include "OdysseyBlendParameters.h"
 
 #include <ULIS>
 
-class FOdysseyRasterBlock;
+class FOdysseyRasterBlockEdit;
+class FOdysseyRasterEditSession;
+class FOdysseyStrokeEdit;
 
+/**
+ * Paints strokes into an edit of a raster content.
+ *
+ * Tools draw into the paint block, which holds the stroke only, in the format of the owner: 8-bit values are sRGB encoded
+ * for sRGB textures and 8-bit animations, floats are linear.
+ *
+ * Lifecycle:
+ * - BeginEdit(): starts painting into an edit of a content.
+ * - DiscardStroke(): cancels the uncommitted changes; the edit stays active.
+ * - Commit(): writes the stroke into the content (undoable) and ends the edit; the paint block is kept for the next stroke.
+ * - EndEdit(): stops editing completely: cancels the uncommitted changes, ends the edit and frees the paint block.
+ *   Tools call it when they are unloaded.
+ * An edit that ends by itself (another edit of the content began) is discarded at the next Update(); undo and redo end the
+ * edit before they apply. Game thread only.
+ *
+ * Transitional: the edit is a stroke edit, composed on the GPU, or a block edit, composed on the CPU.
+ * TODO(GPU-tools): remove the block edit.
+ */
 class ODYSSEYPAINTEREDITOR_API FOdysseyPaintEngine
 {
-
 public:
-    // Destructor
+    /** Ends the edit, if any. */
     virtual ~FOdysseyPaintEngine();
 
-    //Constructor
     FOdysseyPaintEngine();
 
 public:
-    // Setters
-    void RasterBlock(TSharedPtr<FOdysseyRasterBlock> iRasterBlock);
+    /**
+     * Starts painting into a block edit. A previous edit, if any, ends without writing anything: tools
+     * commit their edits explicitly. The paint block is cleared, and sized and formatted as the edited block.
+     */
+    void BeginEdit(TSharedRef<FOdysseyRasterBlockEdit> iEdit);
+
+    /**
+     * Starts painting into a stroke edit. A previous edit, if any, ends without writing anything. The paint block is cleared, and sized and formatted as the content the edit describes; nothing is read.
+     */
+    void BeginEdit(TSharedRef<FOdysseyStrokeEdit> InEdit);
+
+    /**
+     * Sets the selection mask: only its selected pixels are painted. Null paints everywhere.
+     * The mask is a canvas-sized grey float block, 1 for selected pixels, which the selection may change in place before calling
+     * this again. A stroke edit masks the whole uncommitted stroke again at the next Update() and leaves the paint block
+     * unmasked; a block edit masks the paint block in place, so only the following updates use the new mask.
+     */
     void SetMaskBlock(TSharedPtr<::ULIS::FBlock> iMaskBlock);
 
-public:
-    // Getters
+    /** Returns the block tools draw the stroke into; null before the first edit and after EndEdit(). */
     TSharedPtr<::ULIS::FBlock> PaintBlock();
-    TSharedPtr<FOdysseyRasterBlock> GetRasterBlock() const;
 
-public:
-    // Update Edited block according to PaintBlock content without commiting
+    /** Returns true from BeginEdit() until Commit(), EndEdit() or the Update() that discards an edit that ended by itself. */
+    bool HasEdit() const;
+
+    /** Returns true when the edit is active and edits the content of a given rendering id. */
+    bool IsEditing(FGuid ContentId) const;
+
+    /**
+     * Shows the stroke through the edit session, for the areas it changed since the previous update; when the blend parameters
+     * changed, for every edited area.
+     * A stroke edit composes a bounded number of tiles per call; when a compose fails, the edit ends without writing.
+     * A block edit composes every changed area.
+     * When the edit ended by itself, e.g. another edit of the content began, the stroke is discarded.
+     */
     void Update(const FOdysseyBlendParameters& iBlendParameters);
 
-    // Commit the changes by blending the paintblock over the original editedblock
-    // And resets the PaintBlock
-    void Commit(const FOdysseyBlendParameters& iBlendParameters);
+    /**
+     * Shows every change of the stroke, then writes the edit into the content, undoable within a transaction, and stops painting
+     * into it.
+     * @return False when nothing was committed.
+     */
+    bool Commit(const FOdysseyBlendParameters& iBlendParameters);
 
-    // Resets the PaintBlock
-    void Abort();
+    /** Cancels the uncommitted changes and keeps the edit: the next update shows the original pixels again, e.g. to draw the stroke again. */
+    void DiscardStroke();
+
+    /** Stops editing completely: cancels the uncommitted changes, ends the edit (the views show the content again) and frees the paint block. */
+    void EndEdit();
 
 private:
-    // Internal Blocks Management
     static void PaintBlockChanged( const ::ULIS::FBlock* iBlock, const ::ULIS::FRectI* iRects, const uint32 iNumRects, void* iInfo );
 
-    void OnRasterBlockChanged(const TArray<::ULIS::FRectI>& iRects);
+    /** Creates the paint block when missing or of another size or format, and clears it. */
+    void EnsurePaintBlock(FIntPoint Size, ::ULIS::eFormat Format);
 
-    // Internal Methods
     void ClearPaintBlock();
 
-    // Blends PaintBlock on OriginalBlock and stores the result in EditedBlock
-    bool UpdateEditedBlock(const FOdysseyBlendParameters& iBlendParameters);
+    /** Returns the session of the edit; null without edit. */
+    const FOdysseyRasterEditSession* FindSession() const;
 
-    void OnEditedBlockChanged(const TArray<::ULIS::FRectI>& iRects);
+    /** Returns true when the edit is active. */
+    bool IsEditActive() const;
 
-    void OnBlockPtrChanged();
+    /** Ends the edit without writing it and keeps the paint block, which tools may still hold during a stroke. */
+    void ReleaseEdit();
 
+    /** Composes the original pixels of a block edit with the stroke, for the invalid areas and, when the blend changed, every edited area. */
+    void UpdateLegacy(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
+
+    /** Composes the original pixels with the stroke into the working block, for the invalid areas. */
+    bool UpdateEditedBlock(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& iBlendParameters);
+
+    /** Marks the changes of the stroke, then composes the marked tiles of a stroke edit; releases the edit when the compose fails. */
+    void UpdateStroke(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
+
+    /**
+     * Marks the tiles of a stroke edit to compose: the areas of the paint block changed since the previous update, and every
+     * edited tile when the blend parameters changed.
+     */
+    void MarkStrokeChanges(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
+
+    /** Updates a block edit, then writes it into the content. */
+    bool CommitLegacy(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
+
+    /** Composes every change of the stroke into a stroke edit, then writes it into the content; the paint block is cleared after. */
+    bool CommitStroke(const TSharedRef<FOdysseyStrokeEdit>& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
+
+    void BindBeforeRedoUndo();
+    void UnbindBeforeRedoUndo();
     void OnBeforeRedoUndo( const FTransactionContext& TransactionContext );
 
 private:
-    //Blocks
-    TSharedPtr<FOdysseyRasterBlock> mRasterBlock;
-    FOdysseyRasterBlockMutator mRasterBlockMutator;
+    /** The edit painted into, of either backend; empty before BeginEdit() and once committed or released. */
+    TVariant<FEmptyVariantState, TSharedRef<FOdysseyRasterBlockEdit>, TSharedRef<FOdysseyStrokeEdit>> CurrentEdit;
 
-    TSharedPtr<::ULIS::FBlock> mPaintBlock; // The Block containing only the modified tiles
+    /** The stroke only, as large as the edited content. */
+    TSharedPtr<::ULIS::FBlock> mPaintBlock;
     TSharedPtr<::ULIS::FBlock> mMaskBlock;
 
-    //Options
-    FOdysseyBlendParameters             mPreviousBlendParameters;
+    FOdysseyBlendParameters mPreviousBlendParameters;
 
-    //Internal
-    TArray<::ULIS::FRectI>              mInvalidRects;
+    /** The areas of the paint block changed since the previous update. */
+    TArray<::ULIS::FRectI> mInvalidRects;
     bool mIsBeforeUndoBound;
-    bool mIsChangingBlock = false;
 };

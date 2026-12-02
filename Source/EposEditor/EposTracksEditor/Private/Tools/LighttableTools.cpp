@@ -21,10 +21,12 @@
 #include "EposSequenceHelpers.h"
 #include "NamingConvention.h"
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationLayer.h"
 #include "OdysseyAnimationTimelineSection.h"
 #include "OdysseyLayer.h"
 #include "OdysseyLayerStack.h"
 #include "Tools/ResourceAssetTools.h"
+#include "OdysseyAnimationEditorData.h"
 
 #define LOCTEXT_NAMESPACE "LighttableTools"
 
@@ -140,13 +142,16 @@ LighttableTools::Activate( ISequencer& iSequencer, UMovieSceneSequence* iSequenc
         if( !animation )
             continue;
 
-        UOdysseyLayerStack* layer_stack = animation->GetLayerStack();
+        UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {
-            FOdysseyLighttable lighttable = layer->GetLighttable();
+            UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+            if (!AnimationLayer)
+                continue;
+            FOdysseyLighttable lighttable = AnimationLayer->GetLighttable();
             lighttable.bIsActivated = true;
-            layer->SetLighttable( lighttable );
+            AnimationLayer->SetLighttable( lighttable );
         }
     }
 }
@@ -170,13 +175,16 @@ LighttableTools::Deactivate( ISequencer& iSequencer, UMovieSceneSequence* iSeque
         if( !animation )
             continue;
 
-        UOdysseyLayerStack* layer_stack = animation->GetLayerStack();
+        UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {
-            FOdysseyLighttable lighttable = layer->GetLighttable();
+            UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+            if (!AnimationLayer)
+                continue;
+            FOdysseyLighttable lighttable = AnimationLayer->GetLighttable();
             lighttable.bIsActivated = false;
-            layer->SetLighttable( lighttable );
+            AnimationLayer->SetLighttable( lighttable );
         }
     }
 }
@@ -199,11 +207,14 @@ LighttableTools::GetState( ISequencer& iSequencer, UMovieSceneSequence* iSequenc
         if( !animation )
             return false;
 
-        UOdysseyLayerStack* layer_stack = animation->GetLayerStack();
+        UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {
-            FOdysseyLighttable lighttable = layer->GetLighttable();
+            UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+            if (!AnimationLayer)
+                continue;
+            FOdysseyLighttable lighttable = AnimationLayer->GetLighttable();
 
             total_drawing++;
 
@@ -239,11 +250,14 @@ LighttableTools::IsOn( ISequencer& iSequencer, UMovieSceneSequence* iSequence, F
         if( !animation )
             return false;
 
-        UOdysseyLayerStack* layer_stack = animation->GetLayerStack();
+        UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {
-            FOdysseyLighttable lighttable = layer->GetLighttable();
+            UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+            if (!AnimationLayer)
+                continue;
+            FOdysseyLighttable lighttable = AnimationLayer->GetLighttable();
 
             if( lighttable.bIsActivated )
                 return true;

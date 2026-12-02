@@ -79,6 +79,8 @@ float ensureNonZero( float iValue )
 
 #define ODYSSEY_ALPHABLENDMODE_Dissolve 9
 #define ODYSSEY_ALPHABLENDMODE_BayerDither8x8 10
+#define ODYSSEY_ALPHABLENDMODE_DissolveOpaque 11
+#define ODYSSEY_ALPHABLENDMODE_BayerDither8x8Opaque 12
 
 float GetBayerDither8x8(uint2 iDstPos)
 {
@@ -96,6 +98,18 @@ float GetBayerDither8x8(uint2 iDstPos)
     uint bayerX = iDstPos.x % 8;
     uint bayerY = iDstPos.y % 8;
     return gBayer8x8Matrix[bayerY * 8 + bayerX];
+}
+
+// Whether Dissolve draws the pixel at iDstPos for a source alpha; its color and alpha modes draw the same pixels.
+bool IsDrawnByDissolve(float iCsA, uint2 iDstPos)
+{
+    return RandFast(iDstPos) < iCsA;
+}
+
+// Whether BayerDither8x8 draws the pixel at iDstPos for a source alpha; its color and alpha modes draw the same pixels.
+bool IsDrawnByBayerDither8x8(float iCsA, uint2 iDstPos)
+{
+    return iCsA >= GetBayerDither8x8(iDstPos);
 }
 
 bool IsBlendSeparable(uint iBlendMode)
@@ -274,9 +288,16 @@ float BlendMultiply(float iCb, float iCs)
     return iCb * iCs;
 }
 
-float BlendColorBurn(float iCb, float iCs)
+// Color Burn without the white backdrop case: Vivid Light burns with it, as Photoshop does.
+float BlendColorBurnOfSource(float iCb, float iCs)
 {
     return iCs > 0.f ? (1.f - min(1.f, (1.f - iCb) / ensureNonZero(iCs))) : 0.f;
+}
+
+// W3C Compositing and Blending Level 1: a white backdrop stays white, even under a black source.
+float BlendColorBurn(float iCb, float iCs)
+{
+    return iCb >= 1.f ? 1.f : BlendColorBurnOfSource(iCb, iCs);
 }
 
 float BlendLighten(float iCb, float iCs)
@@ -299,9 +320,16 @@ float BlendScreen(float iCb, float iCs)
     return iCb + iCs - (iCb * iCs);
 }
 
+// Color Dodge without the black backdrop case: Vivid Light dodges with it, as Photoshop does.
+float BlendColorDodgeOfSource(float iCb, float iCs)
+{
+    return iCs >= 1.f ? 1.f : min(1.f, iCb / (1.f - iCs));
+}
+
+// W3C Compositing and Blending Level 1: a black backdrop stays black, even under a white source.
 float BlendColorDodge(float iCb, float iCs)
 {
-    return iCs == 1.0f ? 1.f : min(1.f, iCb / ensureNonZero(1.f - iCs));
+    return iCb <= 0.f ? 0.f : BlendColorDodgeOfSource(iCb, iCs);
 }
 
 float BlendAdd(float iCb, float iCs)
@@ -322,7 +350,7 @@ float BlendSoftLight(float iCb, float iCs)
     }
 
     float d = iCb <= 0.25f ? ((16.f * iCb - 12.f) * iCb + 4) * iCb : sqrt(iCb);
-    return iCb + (2.f * iCs - 1.f) * (d * iCb);
+    return iCb + (2.f * iCs - 1.f) * (d - iCb);
 }
 
 float BlendLinearBurn(float iCb, float iCs)
@@ -342,7 +370,7 @@ float BlendOverlay(float iCb, float iCs)
 
 float BlendVividLight(float iCb, float iCs)
 {
-    return iCs <= 0.5f ? BlendColorBurn(iCb, 2 * iCs) : BlendColorDodge(iCb, 2 * (iCs - 0.5f));
+    return iCs <= 0.5f ? BlendColorBurnOfSource(iCb, 2 * iCs) : BlendColorDodgeOfSource(iCb, 2 * (iCs - 0.5f));
 }
 
 float BlendLinearLight(float iCb, float iCs)
@@ -385,26 +413,28 @@ float BlendPhoenix(float iCb, float iCs)
     return 1.f - max(iCs, iCb) + min(iCs, iCb);
 }
 
-float BlendReflect(float iCb, float iCs)
+// As Krita's cfGlow: Cs^2 / (1 - Cb), white where the backdrop is white.
+float BlendGlow(float iCb, float iCs)
 {
     return iCb == 1.f ? 1.f : min(1.f, iCs * iCs / ensureNonZero(1.f - iCb));
 }
 
-float BlendGlow(float iCb, float iCs)
+// As Krita's cfReflect, Glow with the roles swapped: Cb^2 / (1 - Cs), white where the source is white.
+float BlendReflect(float iCb, float iCs)
 {
-    return BlendReflect(iCs, iCb);
+    return BlendGlow(iCs, iCb);
 }
 
-float BlendDissolve(float iCb, float iCs, float iCsA, uint2 iDstPos)
+// The source color where Dissolve draws the pixel, else the backdrop color; the alpha mode sets the alpha.
+float3 BlendDissolve(float3 iCb, float3 iCs, float iCsA, uint2 iDstPos)
 {
-    float randomAlpha = RandFast(iDstPos);
-    return randomAlpha < iCsA ? iCs : iCb;
+    return IsDrawnByDissolve(iCsA, iDstPos) ? iCs : iCb;
 }
 
-float BlendBayerDither8x8(float iCb, float iCs, float iCsA, uint2 iDstPos)
+// The source color where BayerDither8x8 draws the pixel, else the backdrop color; the alpha mode sets the alpha.
+float3 BlendBayerDither8x8(float3 iCb, float3 iCs, float iCsA, uint2 iDstPos)
 {
-    float bayerEl = GetBayerDither8x8(iDstPos);
-    return (iCsA >= bayerEl) ? iCs : iCb;
+    return IsDrawnByBayerDither8x8(iCsA, iDstPos) ? iCs : iCb;
 }
 
 //--------------------------------------------------------------------------------------
@@ -477,10 +507,12 @@ float3 BlendWhiteOut(float3 iCs, float3 iCb) {
 }
 //--------------------------------------------------------------------------------------
 //----------------------------------------------------------------------- AngleCorrected
-float3 BlendAngleCorrected(float3 iCs, float3 iCb) {
-    float3 cs = iCs * 2.f - 1.f;
-    float3 cb = iCb * 2.f - 1.f;
-    float3 res = float3(cs.x + cb.x, cs.y + cb.y, cs.z);
+// Reoriented Normal Mapping (Barre-Brisebois and Hill 2012, "Blending in Detail"): the source normal is rotated by the
+// rotation that takes (0, 0, 1) to the backdrop normal.
+float3 BlendAngleCorrected(float3 iCb, float3 iCs) {
+    float3 t = iCb * 2.f - 1.f + float3(0.f, 0.f, 1.f);
+    float3 u = (iCs * 2.f - 1.f) * float3(-1.f, -1.f, 1.f);
+    float3 res = t * dot(t, u) / ensureNonZero(t.z) - u;
     res = Normalize(res) * 0.5f + 0.5f;
     return res;
 }
@@ -651,17 +683,6 @@ float BlendComponent(float iCb, float iCs, float iCbA, float iCsA, uint iBlendMo
         }
         break;
 
-        case ODYSSEY_COLORBLENDMODE_Dissolve:
-        {
-            return BlendDissolve(iCb, iCs, iCsA, iDstPos);
-        }
-        break;
-
-        case ODYSSEY_COLORBLENDMODE_BayerDither8x8:
-        {
-            return BlendBayerDither8x8(iCb, iCs, iCsA, iDstPos);
-        }
-        break;
     }
 
     return 0.f;
@@ -705,13 +726,21 @@ float AlphaMax(float iCb, float iCs) {
 }
 
 float AlphaDissolve(float iCb, float iCs, uint2 iDstPos) {
-    float randomAlpha = RandFast(iDstPos);
-    return (randomAlpha < iCs) ? iCs : iCb;
+    return IsDrawnByDissolve(iCs, iDstPos) ? iCs : iCb;
 }
 
 float AlphaBayerDither8x8(float iCb, float iCs, uint2 iDstPos) {
-    float bayerEl = GetBayerDither8x8(iDstPos);
-    return (iCs >= bayerEl) ? iCs : iCb;
+    return IsDrawnByBayerDither8x8(iCs, iDstPos) ? iCs : iCb;
+}
+
+// Opaque where Dissolve draws the pixel, as Photoshop dissolves.
+float AlphaDissolveOpaque(float iCb, float iCs, uint2 iDstPos) {
+    return IsDrawnByDissolve(iCs, iDstPos) ? 1.f : iCb;
+}
+
+// Opaque where BayerDither8x8 draws the pixel.
+float AlphaBayerDither8x8Opaque(float iCb, float iCs, uint2 iDstPos) {
+    return IsDrawnByBayerDither8x8(iCs, iDstPos) ? 1.f : iCb;
 }
 
 float AlphaBlend(float iCb, float iCs, uint iAlphaBlend, uint2 iDstPos)
@@ -783,9 +812,37 @@ float AlphaBlend(float iCb, float iCs, uint iAlphaBlend, uint2 iDstPos)
             return AlphaBayerDither8x8(iCb, iCs, iDstPos);
         }
         break;
+
+        case ODYSSEY_ALPHABLENDMODE_DissolveOpaque:
+        {
+            return AlphaDissolveOpaque(iCb, iCs, iDstPos);
+        }
+        break;
+
+        case ODYSSEY_ALPHABLENDMODE_BayerDither8x8Opaque:
+        {
+            return AlphaBayerDither8x8Opaque(iCb, iCs, iDstPos);
+        }
+        break;
     }
 
     return 0.f;
+}
+
+// Composes the blended color iB of a source over a backdrop, in straight alpha.
+// With a locked alpha (Back), the color is source-atop, Co = as * B + (1 - as) * Cb, as Krita locks the alpha: the source
+// cannot show through where the backdrop is transparent. Otherwise it is the W3C general formula with source-over:
+// Co = (1 - as / ao) * Cb + as / ao * ((1 - ab) * Cs + ab * B).
+float3 ComposeBlended(float3 iCb, float3 iCs, float3 iB, float iCbA, float iCsA, uint iAlphaMode)
+{
+    if (iAlphaMode == ODYSSEY_ALPHABLENDMODE_Back)
+    {
+        return lerp(iCb, iB, iCsA);
+    }
+
+    float comp = AlphaNormal(iCbA, iCsA);
+    comp = comp == 0.f ? 0.f : iCsA / comp;
+    return (1.0f - comp) * iCb + comp * ((1.0f - iCbA) * iCs + iCbA * iB);
 }
 
 float4 BlendSeparable(float4 iCb, float4 iCs, float iOpacity, uint iBlendMode, uint iAlphaMode, uint2 iDstPos)
@@ -801,12 +858,11 @@ float4 BlendSeparable(float4 iCb, float4 iCs, float iOpacity, uint iBlendMode, u
     float csA = iCs.w * iOpacity;
     float cbA = iCb.w;
 
-    float comp = AlphaNormal(cbA, csA);
-    comp = comp == 0.f ? 0.f : csA / comp;
-
-    outColor.x = (1.0f - comp ) * cbR + comp  * ((1.0f - cbA) * csR + cbA * BlendComponent(cbR, csR, cbA, csA, iBlendMode, iDstPos));
-    outColor.y = (1.0f - comp ) * cbG + comp  * ((1.0f - cbA) * csG + cbA * BlendComponent(cbG, csG, cbA, csA, iBlendMode, iDstPos));
-    outColor.z = (1.0f - comp ) * cbB + comp  * ((1.0f - cbA) * csB + cbA * BlendComponent(cbB, csB, cbA, csA, iBlendMode, iDstPos));
+    float3 blended;
+    blended.x = BlendComponent(cbR, csR, cbA, csA, iBlendMode, iDstPos);
+    blended.y = BlendComponent(cbG, csG, cbA, csA, iBlendMode, iDstPos);
+    blended.z = BlendComponent(cbB, csB, cbA, csA, iBlendMode, iDstPos);
+    outColor.xyz = ComposeBlended(iCb.xyz, iCs.xyz, blended, cbA, csA, iAlphaMode);
 
     outColor.w = AlphaBlend(cbA, csA, iAlphaMode, iDstPos);
 
@@ -878,25 +934,14 @@ float4 BlendNonSeparable(float4 iCb, float4 iCs, float iOpacity, uint iBlendMode
 {
     float4 outColor = float4(0.f, 0.f, 0.f, 0.f);
 
-    float csR = iCs.x;
-    float cbR = iCb.x;
-    float csG = iCs.y;
-    float cbG = iCb.y;
-    float csB = iCs.z;
-    float cbB = iCb.z;
     float csA = iCs.w * iOpacity;
     float cbA = iCb.w;
-
-    float comp = AlphaNormal(cbA, csA);
-    comp = comp == 0.f ? 0.f : csA / comp;
 
     float3 cb3 = float3(iCb.x, iCb.y, iCb.z);
     float3 cs3 = float3(iCs.x, iCs.y, iCs.z);
     float3 components = BlendNonSeparableComponents(cb3, cs3, iBlendMode);
 
-    outColor.x = (1.0f - comp) * cbR + comp * ((1.0f - cbA) * csR + cbA * components.x);
-    outColor.y = (1.0f - comp) * cbG + comp * ((1.0f - cbA) * csG + cbA * components.y);
-    outColor.z = (1.0f - comp) * cbB + comp * ((1.0f - cbA) * csB + cbA * components.z);
+    outColor.xyz = ComposeBlended(cb3, cs3, components, cbA, csA, iAlphaMode);
     outColor.w = AlphaBlend(cbA, csA, iAlphaMode, iDstPos);
 
     return outColor;
@@ -921,6 +966,29 @@ float4 Blend(float4 iCb, float4 iCs, float iOpacity, uint iBlendMode, uint iAlph
             float4 outColor = iCb;
             float csA = iCs.w * iOpacity;
             float cbA = iCb.w;
+            outColor.w = AlphaBlend(cbA, csA, iAlphaMode, iDstPos);
+            return outColor;
+        }
+        break;
+
+        // The dithered modes pick a color without composing it: the alpha mode alone sets the coverage.
+        case ODYSSEY_COLORBLENDMODE_Dissolve:
+        {
+            float csA = iCs.w * iOpacity;
+            float cbA = iCb.w;
+            float4 outColor;
+            outColor.xyz = BlendDissolve(iCb.xyz, iCs.xyz, csA, iDstPos);
+            outColor.w = AlphaBlend(cbA, csA, iAlphaMode, iDstPos);
+            return outColor;
+        }
+        break;
+
+        case ODYSSEY_COLORBLENDMODE_BayerDither8x8:
+        {
+            float csA = iCs.w * iOpacity;
+            float cbA = iCb.w;
+            float4 outColor;
+            outColor.xyz = BlendBayerDither8x8(iCb.xyz, iCs.xyz, csA, iDstPos);
             outColor.w = AlphaBlend(cbA, csA, iAlphaMode, iDstPos);
             return outColor;
         }

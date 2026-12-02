@@ -10,8 +10,10 @@
 #include "OdysseyAnimationLayer.h"
 #include "OdysseyAnimationCell.h"
 #include "OdysseyLayerStackSelection.h"
+#include "OdysseyAnimationCellsSelection.h"
 #include "OdysseyStyle.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
+#include "OdysseyAnimationEditorData.h"
 
 void
 SOdysseyAnimationPlaybackControls::Construct(const FArguments& InArgs)
@@ -180,7 +182,7 @@ SOdysseyAnimationPlaybackControls::GetNotLoopingButtonVisibility() const
 FReply
 SOdysseyAnimationPlaybackControls::OnPlayClicked()
 {
-    UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+    UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(mAnimation);
     if (!layerStack)
         return FReply::Unhandled();
 
@@ -188,7 +190,7 @@ SOdysseyAnimationPlaybackControls::OnPlayClicked()
     if (!CurrentLayer)
         return FReply::Unhandled();
 
-    TArray<UOdysseyLayerCell*> SelectedCells = OdysseyLayerStackSelection::GetSelectedCells(CurrentLayer);
+    TArray<UOdysseyAnimationCell*> SelectedCells = OdysseyAnimationCellsSelection::GetSelectedCells(CurrentLayer);
     if (SelectedCells.IsEmpty())
     {
         mPlayer->SetPlayRange(EOdysseyAnimationPlayerPlayRange::AnimationBounds);
@@ -196,7 +198,7 @@ SOdysseyAnimationPlaybackControls::OnPlayClicked()
     else
     {
         TArray<TRange<FFrameNumber>> ranges;
-        for (UOdysseyLayerCell* cell : SelectedCells)
+        for (UOdysseyAnimationCell* cell : SelectedCells)
         {
             FInt32Range frameRange = cell->GetFrameRange();
             TRange<FFrameNumber> frameNumberRange(frameRange.GetLowerBoundValue(), frameRange.GetUpperBoundValue() + 1 );
@@ -216,7 +218,7 @@ SOdysseyAnimationPlaybackControls::OnPlayClicked()
 FReply
 SOdysseyAnimationPlaybackControls::OnPlayBackwardClicked()
 {
-    UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+    UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(mAnimation);
     if (!layerStack)
         return FReply::Unhandled();
 
@@ -224,7 +226,7 @@ SOdysseyAnimationPlaybackControls::OnPlayBackwardClicked()
     if (!CurrentLayer)
         return FReply::Unhandled();
 
-    TArray<UOdysseyLayerCell*> SelectedCells = OdysseyLayerStackSelection::GetSelectedCells(CurrentLayer);
+    TArray<UOdysseyAnimationCell*> SelectedCells = OdysseyAnimationCellsSelection::GetSelectedCells(CurrentLayer);
     if (SelectedCells.IsEmpty())
     {
         mPlayer->SetPlayRange(EOdysseyAnimationPlayerPlayRange::AnimationBounds);
@@ -232,7 +234,7 @@ SOdysseyAnimationPlaybackControls::OnPlayBackwardClicked()
     else
     {
         TArray<TRange<FFrameNumber>> ranges;
-        for (UOdysseyLayerCell* cell : SelectedCells)
+        for (UOdysseyAnimationCell* cell : SelectedCells)
         {
             FInt32Range frameRange = cell->GetFrameRange();
             TRange<FFrameNumber> frameNumberRange(frameRange.GetLowerBoundValue(), frameRange.GetLowerBoundValue() + 1);
@@ -289,7 +291,7 @@ SOdysseyAnimationPlaybackControls::OnPreviousKeyClicked()
     if (!animation)
         return FReply::Handled();
 
-    UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(animation->GetLayerStack());
+    UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
     UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>(layerStack->GetCurrentLayer());
 
     if (layer->GetCells().IsEmpty())
@@ -307,7 +309,7 @@ SOdysseyAnimationPlaybackControls::OnPreviousKeyClicked()
     }
     else
     {
-        UOdysseyLayerCell* cell = layer->GetCellAtFrame(mPlayer->GetCurrentFrame().FrameNumber.Value);
+        UOdysseyAnimationCell* cell = layer->GetCellAtFrame(mPlayer->GetCurrentFrame().FrameNumber.Value);
         if (!cell)
             return FReply::Handled();
 
@@ -316,7 +318,7 @@ SOdysseyAnimationPlaybackControls::OnPreviousKeyClicked()
             return FReply::Handled();
     }
 
-    UOdysseyLayerCell* cell = layer->GetCells()[index];
+    UOdysseyAnimationCell* cell = layer->GetCells()[index];
     if (!cell)
         return FReply::Handled();
 
@@ -332,7 +334,7 @@ SOdysseyAnimationPlaybackControls::OnNextKeyClicked()
     if (!animation)
         return FReply::Handled();
 
-    UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(animation->GetLayerStack());
+    UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
     UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>(layerStack->GetCurrentLayer());
 
     if (layer->GetCells().IsEmpty())
@@ -350,7 +352,7 @@ SOdysseyAnimationPlaybackControls::OnNextKeyClicked()
     }
     else
     {
-        UOdysseyLayerCell* cell = layer->GetCellAtFrame(mPlayer->GetCurrentFrame().FrameNumber.Value);
+        UOdysseyAnimationCell* cell = layer->GetCellAtFrame(mPlayer->GetCurrentFrame().FrameNumber.Value);
         if (!cell)
             return FReply::Handled();
 
@@ -359,7 +361,7 @@ SOdysseyAnimationPlaybackControls::OnNextKeyClicked()
             return FReply::Handled();
     }
 
-    UOdysseyLayerCell* cell = layer->GetCells()[index];
+    UOdysseyAnimationCell* cell = layer->GetCells()[index];
     if (!cell)
         return FReply::Handled();
 

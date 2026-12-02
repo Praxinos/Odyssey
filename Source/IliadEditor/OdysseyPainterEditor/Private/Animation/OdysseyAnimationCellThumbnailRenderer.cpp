@@ -16,7 +16,7 @@
 #include "ThumbnailRendering/ThumbnailManager.h"
 #include "ULISLoaderModule.h"
 #include "ULISUtils.h"
-#include "OdysseyRasterBlockMutator.h"
+#include "OdysseyTextureRenderingAbility.h"
 #include "RenderGraphBuilder.h"
 #include "OdysseyBlendShader.h"
 #include "ScreenPass.h"
@@ -54,8 +54,12 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     const ERHIFeatureLevel::Type featureLevel = Canvas->GetFeatureLevel();
 
     IOdysseyTextureRenderingAbility::FRenderFunction childRenderFunction;
-    if (!cell->BuildRenderPipeline(FFrameNumber(0), EOdysseyRenderingType::Render, childRenderFunction))
+    if (!cell->BuildRenderPipeline(childRenderFunction))
         return;
+
+    // Thumbnails show encoded colors, as the cells blended with encoded colors render them.
+    if (cell->GetContentColorConversion(nullptr) == EOdysseyColorConversion::None)
+        childRenderFunction = IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), EOdysseyColorConversion::Encode);
 
     FIntRect srcRect = cell->GetDefaultRenderRect();
     ENQUEUE_RENDER_COMMAND(UOdysseyAnimationCellThumbnailRenderer_Draw)(

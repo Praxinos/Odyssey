@@ -3,6 +3,8 @@
 
 #include "Tools/EposSequenceTools.h"
 
+#include "EposTracksEditorHelpers.h"
+
 #include "Channels/MovieSceneChannelProxy.h"
 #include "Channels/MovieSceneFloatChannel.h"
 #include "Channels/MovieSceneObjectPathChannel.h"
@@ -22,10 +24,11 @@
 #include "Board/BoardSequence.h"
 #include "EposSequenceHelpers.h"
 #include "OdysseyAnimationTimelineSection.h"
-#include "OdysseyLayerCell.h"
+#include "OdysseyAnimationCell.h"
 #include "ScalingComponent.h"
 #include "Settings/EposTracksEditorSettings.h"
 #include "Tools/ResourceAssetTools.h"
+#include "OdysseyAnimationEditorData.h"
 
 #define LOCTEXT_NAMESPACE "EposSequenceTools_AnimationCut"
 
@@ -170,7 +173,7 @@ ShotSequenceTools::CreateAnimationCut( ISequencer& iSequencer, UMovieSceneSequen
 
             FFrameNumber frame_in_timeline = section->ConvertFrameFromSequenceToTimeline( iFrameNumber );
 
-            TArray<UOdysseyLayer*> layers = animation->GetLayerStack()->GetLayers();
+            TArray<UOdysseyLayer*> layers = OdysseyAnimationEditor::GetLayerStack(animation)->GetLayers();
             TArray<UOdysseyAnimationLayer*> animation_layers;
             for( UOdysseyLayer* layer : layers )
             {
@@ -181,7 +184,7 @@ ShotSequenceTools::CreateAnimationCut( ISequencer& iSequencer, UMovieSceneSequen
 
             for( UOdysseyAnimationLayer* animation_layer : animation_layers )
             {
-                UOdysseyLayerCell* cell = animation_layer->GetCellAtFrame( frame_in_timeline.Value );
+                UOdysseyAnimationCell* cell = animation_layer->GetCellAtFrame( frame_in_timeline.Value );
                 if( cell )
                 {
                     int32 frame_in_cell = frame_in_timeline.Value - cell->GetFrameRange().GetLowerBoundValue();
@@ -192,19 +195,19 @@ ShotSequenceTools::CreateAnimationCut( ISequencer& iSequencer, UMovieSceneSequen
                     // Create a cell before all other cells
                     if( frame_in_timeline < animation_layer->GetFrameRange().GetLowerBoundValue() )
                     {
-                        UOdysseyLayerCell* previous_first_cell = animation_layer->GetCells()[0];
+                        UOdysseyAnimationCell* previous_first_cell = animation_layer->GetCells()[0];
                         int32 new_offset = previous_first_cell->GetFrameRange().GetLowerBoundValue() - frame_in_timeline.Value;
                         animation_layer->SetCellsOffset( animation_layer->GetCellsOffset() - new_offset );
-                        UOdysseyLayerCell* new_cell = animation_layer->AddCell( animation_layer->GetDefaultCellClass(), 0 );
+                        UOdysseyAnimationCell* new_cell = animation_layer->AddCell( animation_layer->GetDefaultCellClass(), 0 );
                         new_cell->SetExposure( new_offset );
                     }
                     // Create a cell after all other cells
                     else
                     {
-                        UOdysseyLayerCell* previous_last_cell = animation_layer->GetCells().Last();
+                        UOdysseyAnimationCell* previous_last_cell = animation_layer->GetCells().Last();
                         int32 new_offset = frame_in_timeline.Value - previous_last_cell->GetFrameRange().GetUpperBoundValue();
                         previous_last_cell->SetExposure( previous_last_cell->GetExposure() + new_offset - 1 ); // The last exposure will be the new cell (that's why -1)
-                        UOdysseyLayerCell* new_cell = animation_layer->AddCell( animation_layer->GetDefaultCellClass() );
+                        UOdysseyAnimationCell* new_cell = animation_layer->AddCell( animation_layer->GetDefaultCellClass() );
                     }
                 }
             }
@@ -321,8 +324,8 @@ BoardSequenceTools::HasPreviousAnimationCut( ISequencer* iSequencer, FFrameNumbe
 
     // Check on all animations
     // As the changement of auto-selection animation will always select one of them each time the current frame change
-    //TArray<FFrameNumber> times = ShotSequenceHelpers::GetAllAnimationCutTimes( *iSequencer, result.mInnerSequence, result.mInnerSequenceId, EGetAnimation::kSelectedOrAll );
-    TArray<FFrameNumber> times = ShotSequenceHelpers::GetAllAnimationCutTimes( *iSequencer, result.mInnerSequence, result.mInnerSequenceId );
+    //TArray<FFrameNumber> times = FEposTracksEditorHelpers::GetAllAnimationCutTimes( *iSequencer, result.mInnerSequence, result.mInnerSequenceId, EGetAnimation::kSelectedOrAll );
+    TArray<FFrameNumber> times = FEposTracksEditorHelpers::GetAllAnimationCutTimes( *iSequencer, result.mInnerSequence, result.mInnerSequenceId );
     int32 index = times.FindLastByPredicate( [result]( FFrameNumber iCurrentFrame ) { return iCurrentFrame < result.mInnerTime.GetFrame(); } );
 
     return index != INDEX_NONE;
@@ -339,7 +342,7 @@ ShotSequenceTools::GotoPreviousAnimationCut( ISequencer* iSequencer, FFrameNumbe
 bool
 ShotSequenceTools::HasPreviousAnimationCut( ISequencer* iSequencer, FFrameNumber iFrameNumber )
 {
-    TArray<FFrameNumber> times = ShotSequenceHelpers::GetAllAnimationCutTimes( *iSequencer, iSequencer->GetFocusedMovieSceneSequence(), iSequencer->GetFocusedTemplateID() ); // See comment above #315
+    TArray<FFrameNumber> times = FEposTracksEditorHelpers::GetAllAnimationCutTimes( *iSequencer, iSequencer->GetFocusedMovieSceneSequence(), iSequencer->GetFocusedTemplateID() ); // See comment above #315
     int32 index = times.FindLastByPredicate( [iFrameNumber]( FFrameNumber iCurrentFrame ) { return iCurrentFrame < iFrameNumber; } );
 
     return index != INDEX_NONE;
@@ -349,7 +352,7 @@ ShotSequenceTools::HasPreviousAnimationCut( ISequencer* iSequencer, FFrameNumber
 void
 ShotSequenceTools::GotoPreviousAnimationCut( ISequencer& iSequencer, UMovieSceneSequence* iSequence, FMovieSceneSequenceIDRef iSequenceID, FFrameNumber iFrameNumber )
 {
-    TArray<FFrameNumber> times = ShotSequenceHelpers::GetAllAnimationCutTimes( iSequencer, iSequence, iSequenceID ); // See comment above #315
+    TArray<FFrameNumber> times = FEposTracksEditorHelpers::GetAllAnimationCutTimes( iSequencer, iSequence, iSequenceID ); // See comment above #315
 
     int32 index = times.FindLastByPredicate( [iFrameNumber]( FFrameNumber iCurrentFrame ) { return iCurrentFrame < iFrameNumber; } );
     if( index == INDEX_NONE )
@@ -393,7 +396,7 @@ BoardSequenceTools::HasNextAnimationCut( ISequencer* iSequencer, FFrameNumber iF
     if( result.mInnerSequence->IsA<UBoardSequence>() )
         return false;
 
-    TArray<FFrameNumber> times = ShotSequenceHelpers::GetAllAnimationCutTimes( *iSequencer, result.mInnerSequence, result.mInnerSequenceId ); // See comment above #315
+    TArray<FFrameNumber> times = FEposTracksEditorHelpers::GetAllAnimationCutTimes( *iSequencer, result.mInnerSequence, result.mInnerSequenceId ); // See comment above #315
     FFrameNumber* next_time = times.FindByPredicate( [result]( FFrameNumber iCurrentFrame ) { return iCurrentFrame > result.mInnerTime.GetFrame(); } );
 
     return !!next_time;
@@ -410,7 +413,7 @@ ShotSequenceTools::GotoNextAnimationCut( ISequencer* iSequencer, FFrameNumber iF
 bool
 ShotSequenceTools::HasNextAnimationCut( ISequencer* iSequencer, FFrameNumber iFrameNumber )
 {
-    TArray<FFrameNumber> times = ShotSequenceHelpers::GetAllAnimationCutTimes( *iSequencer, iSequencer->GetFocusedMovieSceneSequence(), iSequencer->GetFocusedTemplateID() ); // See comment above #315
+    TArray<FFrameNumber> times = FEposTracksEditorHelpers::GetAllAnimationCutTimes( *iSequencer, iSequencer->GetFocusedMovieSceneSequence(), iSequencer->GetFocusedTemplateID() ); // See comment above #315
     FFrameNumber* next_time = times.FindByPredicate( [iFrameNumber]( FFrameNumber iCurrentFrame ) { return iCurrentFrame > iFrameNumber; } );
 
     return !!next_time;
@@ -420,7 +423,7 @@ ShotSequenceTools::HasNextAnimationCut( ISequencer* iSequencer, FFrameNumber iFr
 void
 ShotSequenceTools::GotoNextAnimationCut( ISequencer& iSequencer, UMovieSceneSequence* iSequence, FMovieSceneSequenceIDRef iSequenceID, FFrameNumber iFrameNumber )
 {
-    TArray<FFrameNumber> times = ShotSequenceHelpers::GetAllAnimationCutTimes( iSequencer, iSequence, iSequenceID ); // See comment above #315
+    TArray<FFrameNumber> times = FEposTracksEditorHelpers::GetAllAnimationCutTimes( iSequencer, iSequence, iSequenceID ); // See comment above #315
 
     FFrameNumber* next_time = times.FindByPredicate( [iFrameNumber]( FFrameNumber iCurrentFrame ) { return iCurrentFrame > iFrameNumber; } );
     if( !next_time )

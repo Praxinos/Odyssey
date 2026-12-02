@@ -4,16 +4,18 @@
 #pragma once
 
 #include "OdysseyTextureLayer.h"
-#include "OdysseyBlendingMode.h"
-#include "Misc/TransactionObjectEvent.h"
-#include "Misc/ITransaction.h"
-#include "Misc/ITransactionObjectAnnotation.h"
-#include "OdysseyRasterBlock.h"
+#include "OdysseyRasterContent.h"
 
 #include <ULIS>
 
 #include "OdysseyTextureLayerImageRaster.generated.h"
 
+class UOdysseyTiledImage;
+
+/**
+ * A raster layer of a texture: its pixels are held by a UOdysseyTiledImage, reached through GetRasterContent().
+ * The tiled image is converted when the sRGB setting of the texture changes, following its SRGBChangePolicy.
+ */
 UCLASS(BlueprintType)
 class ODYSSEYTEXTURE_API UOdysseyTextureLayerImageRaster
     : public UOdysseyTextureLayer
@@ -30,7 +32,16 @@ public:
 
 public:
     // Public API
-    TSharedPtr<FOdysseyRasterBlock> GetRasterBlock() const;
+
+    /**
+     * Returns the pixels of the layer, to read or write them; see FOdysseyRasterContent.
+     * Its functions fail while the layer is not in a layer stack.
+     */
+    FOdysseyRasterContent& GetRasterContent() const;
+
+
+    /** Returns the tiled image holding the pixels, without creating it. */
+    const UOdysseyTiledImage* GetTiledImage() const;
 
 public:
     /**
@@ -56,14 +67,14 @@ public:
      */
     virtual void Merge(const TArray<UOdysseyLayer*>& Layers) override;
 
-protected:
-    void OnBlockChanged(const TArray<::ULIS::FRectI>& iRects);
-    void OnBlockCommited(const TArray<::ULIS::FRectI>& iRects);
-    void OnBlockPtrChanged();
-
 public:
     // UObject overrides
+    /** Moves the pixels of a legacy asset into the tiled image, and converts it to the format of the texture. */
     virtual void PostLoad() override;
+    /** Converts the tiled image to the format of the texture, which may differ from the one of the original layer. */
+    virtual void PostDuplicate(EDuplicateMode::Type DuplicateMode) override;
+    virtual void PreSave(FObjectPreSaveContext SaveContext) override;
+    virtual void BeginDestroy() override;
 
 public:
     //UObject overrides
@@ -76,26 +87,34 @@ public:
     virtual void Serialize(FArchive& Ar) override;
 
 public:
-    //IOdysseyRenderingAbility overrides
-    virtual TArray<FGuid> GetRenderingComposition(uint64 iRenderType, int iFrame = 0) const override;
+    /** Converts the tiled image when the sRGB setting of the texture changed. */
+    virtual void ColorSettingsChanged() override;
+    virtual bool BuildRenderPipelineInternal(FRenderFunction& OutRenderFunction,
+        const TArray<const IOdysseyTextureRenderingAbility*>& Parents, const FOdysseyRenderContext* RenderContext) const override;
 
 private:
-    void InitTexture();
-    void InitRasterBlock();
-    void ConvertRasterBlock();
-    void BindRasterBlockDelegates();
-    void UnbindRasterBlockDelegates();
-    void SanitizeRasterBlock(const TArray<::ULIS::FRectI>& iRects);
-
-    TArray<::ULIS::FEvent> RasterBlockPostProcess(const TMap<FIntPoint, TSharedPtr<::ULIS::FBlock>>& iOriginalBlocks, const FOdysseyInvalidTileMap& iInvalidMap, const TArray<::ULIS::FEvent>& iWaitList);
+    ::ULIS::eFormat GetRasterFormat() const;
 
 private:
-    //Import/Export
-    friend class FOdysseyTextureLayerImageRasterExport;
+    //Import
     friend class FOdysseyTextureLayerImageRasterImport;
 
 private:
-    mutable TSharedPtr<FOdysseyRasterBlock> RasterBlock;
+    /** Pixels read from assets saved before the tiled image storage. Moved into the tiled image after loading. */
+    TSharedPtr<::ULIS::FBlock> LegacyPixels;
+
+    /**
+     * The render texture of assets saved before the tiled image storage, which held the pixels of the layer.
+     * Only loaded: moved into the tiled image after loading, then dropped. Named as the former property to load it.
+     */
+    UPROPERTY(NonTransactional)
+    TObjectPtr<UTexture2D> Texture;
+
+    /** The pixels of the layer. Its identity never changes; its tiles are transactional. */
+    UPROPERTY(Instanced, NonTransactional)
+    TObjectPtr<UOdysseyTiledImage> TiledImage;
+
+    mutable TSharedPtr<FOdysseyRasterContent> RasterContent;
 
 private:
     UPROPERTY(NonTransactional)

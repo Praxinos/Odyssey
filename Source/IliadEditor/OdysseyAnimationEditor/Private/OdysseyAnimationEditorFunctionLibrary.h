@@ -10,6 +10,11 @@
 #include "OdysseyAnimationLayer.h"
 #include "OdysseyAnimationEditorFunctionLibrary.generated.h"
 
+class UOdysseyLayerStack;
+class UOdysseyLayer;
+class UOdysseyAnimationCell;
+class UOdysseyAnimationCellImageRaster;
+
 UCLASS()
 class UOdysseyAnimationEditorFunctionLibrary : public UBlueprintFunctionLibrary
 {
@@ -25,4 +30,23 @@ public:
      */
     UFUNCTION(BlueprintCallable, Category="Odyssey|Animation")
     static UOdysseyAnimation* CreateAnimationAsset(FString AssetName="Animation", FString PackagePath="/Game/", int Width=1920, int Height=1080, EOdysseyAnimationFormat Format=EOdysseyAnimationFormat::BGRA8, float FramesPerSecond=24.f, TSubclassOf<UOdysseyAnimationLayer> DefaultLayerClass=nullptr);
+
+    /** Return the Animation 2D that owns the given layer stack. */
+    UFUNCTION(BlueprintPure, Category = "Odyssey|LayerStack", meta=(DisplayName="Get Animation", HidePin="Layerstack", DefaultToSelf="Layerstack"))
+    static UOdysseyAnimation* GetLayerStackAnimation(UOdysseyLayerStack* Layerstack);
+
+    /** Return the Animation 2D that owns the given layer. */
+    UFUNCTION(BlueprintPure, Category = "Odyssey|Layer", meta=(DisplayName="Get Animation", HidePin="Layer", DefaultToSelf="Layer"))
+    static UOdysseyAnimation* GetLayerAnimation(UOdysseyLayer* Layer);
+
+    /** Return the Animation 2D that owns the given cell. */
+    UFUNCTION(BlueprintPure, Category = "Odyssey|Cell", meta=(DisplayName="Get Animation", HidePin="Cell", DefaultToSelf="Cell"))
+    static UOdysseyAnimation* GetCellAnimation(UOdysseyAnimationCell* Cell);
+
+    /** Fill the cell content by a single color
+      *
+      * Warning: This function is temporary until a better way will be in place
+      */
+    UFUNCTION(BlueprintCallable, Category = "Odyssey|Cell")
+    static void Fill( UOdysseyAnimationCellImageRaster* Cell, const FLinearColor& Color);
 };

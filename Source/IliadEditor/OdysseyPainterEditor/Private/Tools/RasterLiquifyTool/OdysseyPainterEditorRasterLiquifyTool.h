@@ -8,16 +8,17 @@
 #include "UObject/UObjectGlobals.h"
 
 #include "Tools/RasterBaseTool/OdysseyPainterEditorRasterBaseTool.h"
-#include "OdysseyRasterBlockMutator.h"
 #include <ULIS>
 
 #include "OdysseyPainterEditorRasterLiquifyTool.generated.h"
 
 class FOdysseyPainterEditorRasterLiquifyToolHUD;
-class FOdysseyRasterBlock;
+class FOdysseyMediaRaster;
+class FOdysseyRasterBlockEdit;
 class FTransaction;
+struct FTransactionContext;
+class UOdysseyTiledImage;
 class UTransBuffer;
-class FOdysseyRasterBlockMutator;
 
 UENUM()
 enum class EOdysseyLiquifyTwirlDirection : uint8
@@ -99,15 +100,15 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorRasterLiquifyTool : public U
         struct FAlteredImage
         {
             ~FAlteredImage();
-            FAlteredImage( TSharedPtr<FOdysseyRasterBlock> iSourceRasterBlock
+            FAlteredImage( TSharedPtr<FOdysseyMediaRaster> iMediaRaster
+                         , TSharedPtr<::ULIS::FBlock> iSourceBlock
                          , TSharedPtr<::ULIS::FBlock> iMaskBlock );
 
-            TSharedPtr<FOdysseyRasterBlock> sourceRasterBlock;
-            TSharedPtr<::ULIS::FBlock> sourceBlock; // to prevent garbagde collection of FOdysseyRasterBlock::GetBlock()
+            TSharedPtr<FOdysseyMediaRaster> mediaRaster; // The liquified content
+            TSharedPtr<FOdysseyRasterBlockEdit> edit; // The edit of the current stroke, begun by its first update, ended by its commit
             TSharedPtr<::ULIS::FBlock> sourceBlockCopy;
             TSharedPtr<::ULIS::FBlock> destinationBlock;
             TSharedPtr<::ULIS::FBlock> maskBlock;
-            FOdysseyRasterBlockMutator mutator;
             ::ULIS::FContext& context;
         };
 
@@ -250,10 +251,23 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorRasterLiquifyTool : public U
         void Reset();
 
     private:
-        TSharedPtr<FOdysseyRasterBlock> GetRasterBlockFromEditor(bool iCreate) const;
+        /** Returns the size of the raster content of the current layer or cell, without reading it; zero when there is none. */
+        FIntPoint GetContentSizeFromEditor() const;
 
         void OnRasterSelectionChanged();
         uint32 GetThreadCount();
+
+        /** Watches Image for an undo or redo restoring its tiles, in place of the previously watched image; nullptr stops watching. */
+        void WatchSourceImage(UOdysseyTiledImage* Image);
+        /** Records that the undo or redo being applied restored the watched image. */
+        void OnSourceImageRestored();
+        /** Re-initializes the tool when the completed undo or redo restored the watched image: its copies of the pixels are stale. */
+        void OnUndoRedo(const FTransactionContext& TransactionContext, bool bSucceeded);
+
+        /** The source image whose restoration by an undo or redo the tool watches, see WatchSourceImage(). */
+        TWeakObjectPtr<UOdysseyTiledImage> WatchedImage;
+        /** True when the undo or redo being applied restored the watched image. */
+        bool bSourceImageRestored = false;
 
     protected:
         TSharedPtr<FOdysseyPainterEditorRasterLiquifyToolHUD> mLiquifyHUD;

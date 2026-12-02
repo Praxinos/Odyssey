@@ -297,11 +297,14 @@ GetULISBlendingModeFromBlendMode(EOdysseyColorBlendMode InColorBlendMode, EOdyss
             OutAlphaMode = ::ULIS::Alpha_Max;
         break;
 
+        // ULIS dissolves through its blend mode only, opaque or not.
         case EOdysseyAlphaBlendMode::Dissolve:
+        case EOdysseyAlphaBlendMode::DissolveOpaque:
             OutBlendMode = ::ULIS::Blend_Dissolve;
         break;
 
         case EOdysseyAlphaBlendMode::BayerDither8x8:
+        case EOdysseyAlphaBlendMode::BayerDither8x8Opaque:
             OutBlendMode = ::ULIS::Blend_BayerDither8x8;
         break;
     }

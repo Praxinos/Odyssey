@@ -4,7 +4,6 @@
 #include "SOdysseyTextureLayerImageVectorRow.h"
 
 #include "Math/UnitConversion.h"
-#include "ScopedTransaction.h"
 #include "SEnumCombo.h"
 #include "Widgets/Input/NumericTypeInterface.h"
 #include "Widgets/Input/NumericUnitTypeInterface.inl"
@@ -13,8 +12,6 @@
 #include "UObject/OdysseyObjectEditorUtils.h"
 #include "OdysseyStyle.h"
 #include "OdysseyTextureLayerImageVector.h"
-
-#define LOCTEXT_NAMESPACE "TextureEditor"
 
 //CONSTRUCTION/DESTRUCTION----------------------------------------------- SMultiColumnTableRow
 
@@ -69,14 +66,12 @@ SOdysseyTextureLayerImageVectorRow::GenerateMainRowHeaderOptionWidgets()
 void
 SOdysseyTextureLayerImageVectorRow::OnIsWireframeCheckStateChanged( ECheckBoxState iState )
 {
-    FScopedTransaction ScopedTransaction(LOCTEXT("layer-image-vector.transaction.set-wireframe", "Change Layer Wireframe status"));
     mTextureLayerImageVector->SetIsWireframe(iState == ECheckBoxState::Checked);
 }
 
 void
 SOdysseyTextureLayerImageVectorRow::OnIsColoredCheckStateChanged( ECheckBoxState iState )
 {
-    FScopedTransaction ScopedTransaction(LOCTEXT("layer-image-vector.transaction.set-coloring", "Change Layer Coloring"));
     mTextureLayerImageVector->SetIsColored(iState == ECheckBoxState::Checked);
 }
 
@@ -91,5 +86,3 @@ SOdysseyTextureLayerImageVectorRow::GetIsColoredIsChecked() const
 {
     return mTextureLayerImageVector->IsColored() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
 }
-
-#undef LOCTEXT_NAMESPACE

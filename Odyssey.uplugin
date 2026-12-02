@@ -26,6 +26,14 @@
     "Plugins": [
         {
             "Enabled": true,
+            "Name": "DataValidation"
+        },
+        {
+            "Enabled": true,
+            "Name": "OpenColorIO"
+        },
+        {
+            "Enabled": true,
             "Name": "StylusInput"
         },
         {
@@ -170,11 +178,6 @@
             "Type": "Runtime",
             "LoadingPhase": "Default"
         },
-        {
-            "Name": "OdysseyLayerStack",
-            "Type": "Runtime",
-            "LoadingPhase": "Default"
-        },
 
         {
             "Name": "OdysseyMedia",
@@ -212,7 +215,7 @@
             "LoadingPhase": "Default"
         },
         {
-            "Name": "OdysseyLayerStackEditor",
+            "Name": "OdysseyLayerStack",
             "Type": "Editor",
             "LoadingPhase": "Default"
         },
@@ -292,6 +295,11 @@
         },
         {
             "Name": "OdysseyFlipbookEditor",
+            "Type": "Editor",
+            "LoadingPhase": "Default"
+        },
+        {
+            "Name": "OdysseyTiledImageMigration",
             "Type": "Editor",
             "LoadingPhase": "Default"
         }

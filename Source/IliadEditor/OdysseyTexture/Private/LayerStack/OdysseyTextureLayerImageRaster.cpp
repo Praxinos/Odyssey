@@ -5,26 +5,23 @@
 
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
+#include "RenderGraphUtils.h"
 #include "ScreenPass.h"
-#include "TextureCompiler.h"
 #include "TextureResource.h"
 #include "UObject/ObjectSaveContext.h"
 
 #include "OdysseyBlendShader.h"
-#include "OdysseyPixelFormat.h"
-#include "OdysseyStyle.h"
 #include "OdysseyMediaRaster.h"
-#include "OdysseyRasterBlock.h"
-#include "OdysseyRasterBlockMutator.h"
-#include "OdysseyRasterBlockUndo.h"
-#include "OdysseyTextureLayerImageRaster.h"
-#include "OdysseySurfaceTexture2DEditable.h"
+#include "OdysseyPixelFormat.h"
+#include "OdysseyLegacyMigrationNotifier.h"
+#include "OdysseyLegacyRasterBlock.h"
+#include "OdysseyRenderContext.h"
+#include "OdysseyStyle.h"
 #include "OdysseyTextureLayerImageRasterImport.h"
-#include "OdysseyTextureLayerImageRasterExport.h"
 #include "OdysseyTextureLayerStack.h"
+#include "OdysseyTiledImage.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
 
-#include "ULISEventBuilder.h"
 #include "ULISLoaderModule.h"
 #include "ULISUtils.h"
 
@@ -44,158 +41,102 @@ void
 UOdysseyTextureLayerImageRaster::PostLoad()
 {
     Super::PostLoad();
-
-    if (RasterBlock)
+    FOdysseyRasterContent& Content = GetRasterContent();
+    const bool bMigrated = Content.MigrateLegacy(Texture, LegacyPixels);
+    Content.EnsureImage();
+    if (bMigrated)
     {
-        ConvertRasterBlock();
-        SanitizeRasterBlock({RasterBlock->GetRect()}); //ensure the RasterBlock contains the right data
-        UnbindRasterBlockDelegates();
-        BindRasterBlockDelegates();
-
-        //Copy the rasterblock data into the texture
-        UTexture2D* renderTexture = GetRenderTexture();
-        InitTextureWithBlockData(RasterBlock->GetBlock().Get(), renderTexture, renderTexture->Source.GetFormat());
-        renderTexture->UpdateResource();
-        FTextureCompilingManager::Get().FinishCompilation({ renderTexture });
+        UPackage* Package = GetPackage();
+        FOdysseyLegacyMigrationNotifier::Add(Package);
     }
 }
 
 void
-UOdysseyTextureLayerImageRaster::ConvertRasterBlock()
+UOdysseyTextureLayerImageRaster::PostDuplicate(EDuplicateMode::Type DuplicateMode)
 {
-    UTexture2D* renderTexture = GetRenderTexture();
-    ::ULIS::eFormat format = ULISFormatForTextureSourceFormat(renderTexture->Source.GetFormat());
-    RasterBlock->ConvertTo(RasterBlock->GetWidth(), RasterBlock->GetHeight(), format);
+    Super::PostDuplicate(DuplicateMode);
+    GetRasterContent().EnsureImage();
 }
 
 void
-UOdysseyTextureLayerImageRaster::InitRasterBlock()
+UOdysseyTextureLayerImageRaster::PreSave(FObjectPreSaveContext SaveContext)
 {
-    UTexture2D* texture = GetTexture();
-    if (!texture)
-        return;
+    Super::PreSave(SaveContext);
+    // Content still held by a legacy render texture must reach the tiled image before saving.
+    GetRasterContent().MigrateLegacy(Texture, LegacyPixels);
+}
 
-    UnbindRasterBlockDelegates();
+void
+UOdysseyTextureLayerImageRaster::BeginDestroy()
+{
+    RasterContent.Reset();
+    Super::BeginDestroy();
+}
 
-    int width = texture->Source.GetSizeX();
-    int height = texture->Source.GetSizeY();
-
-    UTexture2D* renderTexture = GetRenderTexture();
-    if ( renderTexture && renderTexture->Source.GetFormat() != TSF_Invalid )
+FOdysseyRasterContent&
+UOdysseyTextureLayerImageRaster::GetRasterContent() const
+{
+    if (!RasterContent)
     {
-        ::ULIS::eFormat format = ULISFormatForTextureSourceFormat(renderTexture->Source.GetFormat());
-        RasterBlock = MakeShared<FOdysseyRasterBlock>(const_cast<UOdysseyTextureLayerImageRaster*>(this), width, height, format);
-
-        TSharedPtr<::ULIS::FBlock> textureBlock = MakeShareable(NewBlockFromUTextureData(renderTexture, format));
-        FOdysseyRasterBlockMutator rasterBlockMutator(RasterBlock, false);
-        rasterBlockMutator.Copy(textureBlock, { textureBlock->Rect() });
-        rasterBlockMutator.Commit();
+        UOdysseyTextureLayerImageRaster* MutableThis = const_cast<UOdysseyTextureLayerImageRaster*>(this);
+        RasterContent = MakeShared<FOdysseyRasterContent>(*MutableThis, MutableThis->GetRenderingId(), MutableThis->TiledImage,
+            [MutableThis]()
+            {
+                FOdysseyRasterContent::FDescription Description;
+                UOdysseyTextureLayerStack* LayerStack = Cast<UOdysseyTextureLayerStack>(MutableThis->GetLayerStack());
+                if (MutableThis->GetTexture() && LayerStack)
+                {
+                    Description.Size = MutableThis->GetDefaultRenderRect().Size();
+                    Description.Format = MutableThis->GetRasterFormat();
+                    Description.bSRGB = LayerStack->IsSRGB();
+                    Description.bKeepBytesOnSRGBChange = LayerStack->KeepsBytesOnSRGBChange();
+                }
+                return Description;
+            },
+            [MutableThis](const TArray<FIntRect>& Rects)
+            {
+                MutableThis->RenderingChanged(Rects, false);
+            },
+            [MutableThis]()
+            {
+                return MutableThis->IsAlphaLocked();
+            });
     }
-    else
+    return *RasterContent;
+}
+
+::ULIS::eFormat
+UOdysseyTextureLayerImageRaster::GetRasterFormat() const
+{
+    UTexture2D* OwnerTexture = GetTexture();
+    if (!OwnerTexture)
     {
-        //The layer a different texture with different parameters
-        //Ensure the block uses those parameters
-        ::ULIS::eFormat format = ULISFormatForTextureSourceFormat(texture->Source.GetFormat());
-        //let's ensure the format has alpha, so add alpha channel of needed
-        format = static_cast< ::ULIS::eFormat >(format | ULIS_W_ALPHA( 1 ) );
-
-        RasterBlock = MakeShared<FOdysseyRasterBlock>(const_cast<UOdysseyTextureLayerImageRaster*>(this), width, height, format);
+        return ::ULIS::Format_BGRA8;
     }
+    ::ULIS::eFormat Format = ULISFormatForTextureSourceFormat(GetLayerTextureFormat(OwnerTexture->Source.GetFormat()));
+    // Raster layers always hold an alpha channel.
+    return static_cast<::ULIS::eFormat>(Format | ULIS_W_ALPHA(1));
+}
 
-    BindRasterBlockDelegates();
+const UOdysseyTiledImage*
+UOdysseyTextureLayerImageRaster::GetTiledImage() const
+{
+    return TiledImage;
 }
 
 void
-UOdysseyTextureLayerImageRaster::BindRasterBlockDelegates()
+UOdysseyTextureLayerImageRaster::ColorSettingsChanged()
 {
-    RasterBlock->OnBlockChanged().AddUObject(const_cast<UOdysseyTextureLayerImageRaster*>(this), &UOdysseyTextureLayerImageRaster::OnBlockChanged);
-    RasterBlock->OnBlockCommited().AddUObject(const_cast<UOdysseyTextureLayerImageRaster*>(this), &UOdysseyTextureLayerImageRaster::OnBlockCommited);
-    RasterBlock->PostProcess().BindUObject(const_cast<UOdysseyTextureLayerImageRaster*>(this), &UOdysseyTextureLayerImageRaster::RasterBlockPostProcess);
+    // Converts the tiles to the interpretation of the texture bytes.
+    GetRasterContent().EnsureImage();
+    RenderingChanged();
 }
 
-void
-UOdysseyTextureLayerImageRaster::UnbindRasterBlockDelegates()
+bool
+UOdysseyTextureLayerImageRaster::BuildRenderPipelineInternal(FRenderFunction& OutRenderFunction,
+    const TArray<const IOdysseyTextureRenderingAbility*>& Parents, const FOdysseyRenderContext* RenderContext) const
 {
-    if (!RasterBlock)
-        return;
-
-    RasterBlock->OnBlockChanged().RemoveAll(this);
-    RasterBlock->OnBlockCommited().RemoveAll(this);
-}
-
-void
-UOdysseyTextureLayerImageRaster::InitTexture()
-{
-    Super::InitTexture();
-}
-
-TSharedPtr<FOdysseyRasterBlock>
-UOdysseyTextureLayerImageRaster::GetRasterBlock() const
-{
-    if (!RasterBlock)
-        const_cast<UOdysseyTextureLayerImageRaster*>(this)->InitRasterBlock();
-
-    return RasterBlock;
-}
-
-void
-UOdysseyTextureLayerImageRaster::SanitizeRasterBlock(const TArray<::ULIS::FRectI>& iRects)
-{
-    UTexture2D* texture = GetTexture();
-    if (!texture)
-        return;
-    ::ULIS::eFormat format = ULISFormatForTextureSourceFormat(texture->Source.GetFormat());
-    //let's ensure the format has alpha, so add alpha channel of needed
-    format = static_cast< ::ULIS::eFormat >(format | ULIS_W_ALPHA( 1 ) );
-
-    TSharedPtr<::ULIS::FBlock> block = GetRasterBlock()->GetBlock();
-    if (block->Format() != format)
-    {
-        for (const ::ULIS::FRectI& rect : iRects)
-        {
-            TSharedPtr<::ULIS::FBlock> convBlock = MakeShared<::ULIS::FBlock>(rect.w, rect.h, format);
-
-            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-            ctx.ConvertFormat(
-                *block.Get(),
-                *convBlock.Get(),
-                rect,
-                ::ULIS::FVec2I(0),
-                ::ULIS::FSchedulePolicy::AsyncCacheEfficient
-            );
-            ctx.Finish();
-
-            ctx.ConvertFormat(
-                *convBlock.Get(),
-                *block.Get(),
-                ::ULIS::FRectI::Auto,
-                rect.Position(),
-                ::ULIS::FSchedulePolicy::AsyncCacheEfficient
-            );
-            ctx.Finish();
-        }
-    }
-}
-
-void
-UOdysseyTextureLayerImageRaster::OnBlockChanged(const TArray<::ULIS::FRectI>& iRects)
-{
-    SanitizeRasterBlock(iRects);
-    FOdysseySurfaceTexture2DEditable surface(GetRenderTexture(), GetRasterBlock()->GetBlock());
-    surface.Invalidate(iRects);
-    RenderingChanged(::ULISUtils::ToIntRects(iRects), true);
-}
-
-void
-UOdysseyTextureLayerImageRaster::OnBlockCommited(const TArray<::ULIS::FRectI>& iRects)
-{
-    TSharedPtr<::ULIS::FBlock> block =  GetRasterBlock()->GetBlock();
-    FOdysseySurfaceTexture2DEditable surface(GetRenderTexture(), block);
-    surface.Invalidate(iRects);
-
-    TArray<FIntRect> intRects = ::ULISUtils::ToIntRects(iRects);
-    CopyBlockDataToTextureSource(block.Get(), GetRenderTexture(), intRects);
-    RenderingChanged(::ULISUtils::ToIntRects(iRects), false);
+    return GetRasterContent().BuildRenderFunction(OutRenderFunction, FMatrix::Identity);
 }
 
 void
@@ -223,11 +164,7 @@ UOdysseyTextureLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
 
     for ( UOdysseyLayer* layer : iLayers )
     {
-        layer->Render_GameThread(
-            layerRenderTarget.Get(),
-            FFrameNumber(0),
-            EOdysseyRenderingType::Render
-        );
+        layer->Render_GameThread(layerRenderTarget.Get(), EOdysseyRenderingType::Render);
 
         const ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel;
 
@@ -262,19 +199,8 @@ UOdysseyTextureLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
         );
     }
 
-    FImage OutImage;
-    if (!FImageUtils::GetRenderTargetImage(destinationRenderTarget.Get(), OutImage))
-        return;
-
-    ::ULIS::eFormat format = ULISFormatForRawImageFormat(OutImage.Format);
-
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-    TSharedPtr<::ULIS::FBlock> block = MakeShareable(new ::ULIS::FBlock( rect.Width(), rect.Height(), format ));
-    CopyImageToBlock(OutImage, block.Get());
-
-    FOdysseyRasterBlockMutator mutator( GetRasterBlock() );
-    mutator.Copy(block, {::ULISUtils::ToULISRectI(rect)});
-    mutator.Commit();
+    // The layers were blended in compositing space: their colors are converted back into the linear colors the layer holds.
+    GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(GetContentColorConversion(nullptr)));
 }
 
 FOdysseyMediaProvider
@@ -286,35 +212,10 @@ UOdysseyTextureLayerImageRaster::GetMediaProvider(uint32 iFrameIndex) const
     FOdysseyMediaProvider mediaProvider;
     mediaProvider.IsLocked(!isActive || isLocked);
 
-    TSharedPtr<FOdysseyMediaRaster> mediaRaster = MakeShared<FOdysseyMediaRaster>(GetRasterBlock());
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = MakeShared<FOdysseyMediaRaster>(GetRenderingId(), GetRasterContent().AsWeak());
     mediaProvider.Add(mediaRaster);
     return mediaProvider;
 }
-
-/* struct FOdysseyTextureLayerImageRasterObjectVersion
-{
-    enum Type
-    {
-        // Before any version changes were made
-        BeforeCustomVersionWasAdded,
-
-        // Stopped relying on Raster Block and use UTexture2D instead
-        NoRasterBlockSaving,
-
-        // -----<new versions can be added above this line>-------------------------------------------------
-        VersionPlusOne,
-        LatestVersion = VersionPlusOne - 1
-    };
-
-    // The GUID for this custom version number
-    const static FGuid GUID;
-
-private:
-    FOdysseyTextureLayerImageRasterObjectVersion() {}
-};
-
-const FGuid FOdysseyTextureLayerImageRasterObjectVersion::GUID(0xD5CF1CCA, 0xEAC04893, 0x9F032A90, 0x2D3E968F);
-FDevVersionRegistration GRegisterOdysseyTextureLayerImageRasterObjectVersion(FOdysseyTextureLayerImageRasterObjectVersion::GUID, FOdysseyTextureLayerImageRasterObjectVersion::LatestVersion, TEXT("OdysseyTextureLayerImageRaster")); */
 
 void
 UOdysseyTextureLayerImageRaster::Serialize(FArchive& Ar)
@@ -323,11 +224,6 @@ UOdysseyTextureLayerImageRaster::Serialize(FArchive& Ar)
 
     if (GetFlags() & RF_ClassDefaultObject)
         return;
-
-    if( Ar.IsSaving() )
-    {
-        //FOdysseyTextureLayerImageRasterExport::Write( this, Ar );
-    }
 
     if( Ar.IsLoading() )
     {
@@ -358,55 +254,11 @@ UOdysseyTextureLayerImageRaster::Serialize(FArchive& Ar)
                 bool canRead = id.IsValid() && width > 0 && width <= 8192 && height > 0 && height <= 8192;
                 if (canRead)
                 {
-                    RasterBlock = MakeShared<FOdysseyRasterBlock>(this);
-                    Ar << *RasterBlock;
+                    LegacyPixels = Odyssey::ReadLegacyRasterBlock(Ar, *this);
                 }
             }
         }
     }
-}
-
-TArray<::ULIS::FEvent>
-UOdysseyTextureLayerImageRaster::RasterBlockPostProcess(const TMap<FIntPoint, TSharedPtr<::ULIS::FBlock>>& iOriginalBlocks, const FOdysseyInvalidTileMap& iInvalidMap, const TArray<::ULIS::FEvent>& iWaitList)
-{
-    if (!IsAlphaLocked())
-        return iWaitList;
-
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlock();
-
-    //Apply AlphaLock
-    TArray<::ULIS::FEvent> events;
-    TSharedPtr<::ULIS::FBlock> block = rasterBlock->GetBlock();
-    TArray<FIntPoint> invalidTiles = iInvalidMap.InvalidTiles();
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(rasterBlock->GetFormat());
-    for (const FIntPoint& invalidTile : invalidTiles)
-    {
-        TSharedPtr<::ULIS::FBlock> originalBlock = iOriginalBlocks[invalidTile];
-        ::ULIS::FRectI rect = ::ULISUtils::ToULISRectI(iInvalidMap.GetTileRect(invalidTile));
-        ::ULIS::FEvent eventBlend;
-        ctx.Blend(
-            *originalBlock
-            , *block
-            , ::ULIS::FRectI::Auto
-            , rect.Position()
-            , ::ULIS::Blend_Back
-            , ::ULIS::Alpha_Top
-            , 1.f
-            , ::ULIS::FSchedulePolicy::AsyncCacheEfficient
-            , iWaitList.Num()
-            , iWaitList.GetData()
-            , &eventBlend
-        );
-        events.Add(eventBlend);
-    }
-
-    return events;
-}
-
-TArray<FGuid>
-UOdysseyTextureLayerImageRaster::GetRenderingComposition(uint64 iRenderType, int iFrame) const
-{
-    return { GetRenderingId() };
 }
 
 void
@@ -425,90 +277,5 @@ UOdysseyTextureLayerImageRaster::IsAlphaLocked() const
 {
     return bIsAlphaLocked;
 }
-
-/* #if WITH_EDITOR
-
-void
-UOdysseyTextureLayerImageRaster::ImportTexture(UTexture2D* InTexture)
-{
-    UTexture2D* renderTexture = GetRenderTexture();
-    if ( !renderTexture )
-        return;
-
-    UTexture2D* texture = GetTexture();
-    if ( !texture )
-        return;
-
-    bool expectSRGB = (texture->Source.GetFormat() == TSF_BGRA8 || texture->Source.GetFormat() == TSF_G8) && texture->SRGB;
-
-    FImage srcImage;
-    InTexture->Source.GetMipImage(srcImage, 0);
-
-    if (expectSRGB && srcImage.GetGammaSpace() == EGammaSpace::sRGB)
-    {
-        //We don't need a conversion here
-        //so just set srcImage.GammaSpace to Linear to avoid gamma conversion
-        srcImage.GammaSpace = EGammaSpace::Linear;
-    }
-
-    FTextureSource::FMipLock dstLock(FTextureSource::ELockState::ReadWrite, &renderTexture->Source, 0);
-
-    if (srcImage.SizeX == dstLock.Image.SizeX && srcImage.SizeY == dstLock.Image.SizeY)
-    {
-        FImageCore::CopyImage(srcImage, dstLock.Image);
-    }
-    else
-    {
-        //Copy no crop
-        int64 srcBpp = ERawImageFormat::GetBytesPerPixel(srcImage.Format);
-        int64 dstBpp = ERawImageFormat::GetBytesPerPixel(dstLock.Image.Format);
-
-        int32 sizeX = FMath::Min(dstLock.Image.SizeX, srcImage.SizeX);
-        int32 sizeY = FMath::Min(dstLock.Image.SizeY, srcImage.SizeY);
-
-        FImage srcFullImage(sizeX, sizeY, srcImage.Format, srcImage.GetGammaSpace());
-        int64 srcNumBytes = srcFullImage.GetImageSizeBytes();
-        srcFullImage.RawData.Empty(srcNumBytes);
-        srcFullImage.RawData.AddZeroed(srcNumBytes);
-
-        FImage dstFullImage(sizeX, sizeY, dstLock.Image.Format, dstLock.Image.GetGammaSpace());
-        int64 dstNumBytes = dstFullImage.GetImageSizeBytes();
-        dstFullImage.RawData.Empty(dstNumBytes);
-        dstFullImage.RawData.AddZeroed(dstNumBytes);
-
-        for (int y = 0; y < sizeY; y++)
-        {
-            uint8* srcLine = (uint8*)srcImage.GetPixelPointer(0, y);
-            uint8* dstLine = (uint8*)srcFullImage.GetPixelPointer(0, y);
-            FMemory::Memcpy(dstLine, srcLine, sizeX * srcBpp);
-        }
-
-        for (int y = 0; y < sizeY; y++)
-        {
-            uint8* srcLine = (uint8*)dstLock.Image.GetPixelPointer(0, y);
-            uint8* dstLine = (uint8*)dstFullImage.GetPixelPointer(0, y);
-            FMemory::Memcpy(dstLine, srcLine, sizeX * dstBpp);
-        }
-
-        //CopyImage makes the conversion between formats and Gammaspace
-        FImageCore::CopyImage(srcFullImage, dstFullImage);
-
-        for (int y = 0; y < sizeY; y++)
-        {
-            uint8* srcLine = (uint8*)dstFullImage.GetPixelPointer(0, y);
-            uint8* dstLine = (uint8*)dstLock.Image.GetPixelPointer(0, y);
-            FMemory::Memcpy(dstLine, srcLine, sizeX * dstBpp);
-        }
-    }
-
-    ::ULIS::eFormat format = ULISFormatForTextureSourceFormat(renderTexture->Source.GetFormat());
-    TSharedPtr<::ULIS::FBlock> textureBlock = MakeShareable(NewBlockFromUTextureData(renderTexture, format));
-
-    FOdysseyRasterBlockMutator rasterBlockMutator(GetRasterBlock());
-    rasterBlockMutator.Copy(textureBlock, { textureBlock->Rect() });
-    rasterBlockMutator.Commit();
-}
-
-#endif */
 
 #undef LOCTEXT_NAMESPACE

@@ -2,6 +2,7 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "Tools/RasterBaseTool/OdysseyPainterEditorRasterBaseTool.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Widgets/Layout/SWrapBox.h"
@@ -13,8 +14,13 @@
 #include "OdysseyPainterEditorViewportTab.h"
 #include "ISinglePropertyView.h"
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterContent.h"
 #include "OdysseyPainterEditorRasterSelection.h"
-#include "OdysseyRasterBlock.h"
+#include "OdysseyPaintEngine.h"
+#include "OdysseyRasterBlockEdit.h"
+#include "OdysseyRasterContentBlocks.h"
+#include "OdysseyRasterEditSession.h"
+#include "OdysseyStrokeEdit.h"
 #include "ScopedTransaction.h"
 #include "Shortcuts/Global/OdysseyPainterEditorGlobalShortcuts.h"
 #include "PropertyHandle.h"
@@ -34,6 +40,69 @@ UOdysseyPainterEditorRasterBaseTool::~UOdysseyPainterEditorRasterBaseTool()
 UOdysseyPainterEditorRasterBaseTool::UOdysseyPainterEditorRasterBaseTool()
     : mHasContextMenu( true )
 {
+}
+
+bool
+UOdysseyPainterEditorRasterBaseTool::IsEditing(const TSharedPtr<FOdysseyRasterBlockEdit>& iEdit, const TSharedPtr<FOdysseyMediaRaster>& iMediaRaster)
+{
+    return iEdit && iEdit->IsActive() && iMediaRaster && iEdit->GetSession().GetRenderingId() == iMediaRaster->GetContentId();
+}
+
+//static
+bool
+UOdysseyPainterEditorRasterBaseTool::IsEditing(const FOdysseyPaintEngine& PaintEngine, const TSharedPtr<FOdysseyMediaRaster>& MediaRaster)
+{
+    if (!MediaRaster)
+    {
+        return false;
+    }
+
+    const FGuid ContentId = MediaRaster->GetContentId();
+    return PaintEngine.IsEditing(ContentId);
+}
+
+//static
+bool
+UOdysseyPainterEditorRasterBaseTool::BeginOrKeepEdit(FOdysseyPaintEngine& ioPaintEngine, const TSharedPtr<FOdysseyMediaRaster>& iMediaRaster)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterBaseTool::BeginOrKeepEdit);
+    if (IsEditing(ioPaintEngine, iMediaRaster))
+    {
+        return true;
+    }
+
+    const TSharedPtr<FOdysseyRasterContent> Content = iMediaRaster ? iMediaRaster->GetContent() : nullptr;
+    if (!Content)
+    {
+        UE_LOGF(LogTemp, Warning, "Cannot begin a stroke edit: the media has no raster content.");
+        return false;
+    }
+
+    //FOdysseyStrokeEdit::Begin() logs why it fails
+    const TSharedPtr<FOdysseyStrokeEdit> StrokeEdit = FOdysseyStrokeEdit::Begin(*Content);
+    if (!StrokeEdit)
+    {
+        return false;
+    }
+
+    ioPaintEngine.BeginEdit(StrokeEdit.ToSharedRef());
+    return true;
+}
+
+TSharedPtr<FOdysseyMediaRaster>
+UOdysseyPainterEditorRasterBaseTool::GetMediaRasterFromEditor(bool iCreate) const
+{
+    FOdysseyMediaProvider mediaProvider = GetEditor()->GetCurrentMediaProvider();
+    if (mediaProvider.IsLocked() || !mediaProvider.HasMedia<FOdysseyMediaRaster>())
+        return nullptr;
+
+    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters = iCreate
+        ? mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>()
+        : mediaProvider.GetMedias<FOdysseyMediaRaster>();
+    if (mediaRasters.Num() <= 0)
+        return nullptr;
+
+    return mediaRasters[0];
 }
 
 void
@@ -350,6 +419,7 @@ void UOdysseyPainterEditorRasterBaseTool::SelectAll()
         polyPoints.Add(FVector2D(mEditor->RasterSelection()->GetBlock()->Width(), mEditor->RasterSelection()->GetBlock()->Height()));
         polyPoints.Add(FVector2D(0, mEditor->RasterSelection()->GetBlock()->Height()));
 
+        FScopedTransaction scopedTransaction(LOCTEXT("actions.raster.selection.all", "Select All Raster"));
         mEditor->RasterSelection()->Add(polyPoints);
     }
 }
@@ -434,59 +504,17 @@ void UOdysseyPainterEditorRasterBaseTool::CopyCurrentSelection()
     if (!mEditor)
         return;
 
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters = mEditor->GetCurrentMediaProvider().GetMedias<FOdysseyMediaRaster>();
-    if (mediaRasters.Num() <= 0)
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(false);
+    if (!mediaRaster)
         return;
 
     FOdysseyCoreEditorModule& odysseyCoreEditorModule = FModuleManager::Get().LoadModuleChecked<FOdysseyCoreEditorModule>(TEXT("OdysseyCoreEditor"));
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> block = rasterBlock->GetBlock();
-
-    ::ULIS::FRectI boundingBox = rasterBlock->GetRect();
-
-    TSharedPtr<::ULIS::FBlock> copyBlock = MakeShared<::ULIS::FBlock>(boundingBox.w, boundingBox.h, rasterBlock->GetFormat());
-
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(rasterBlock->GetFormat());
-    ::ULIS::FEvent clearEvent, copyEvent;
-    ctx.Clear(*copyBlock);
-    ctx.Finish();
-
-    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> maskBlock = mEditor->RasterSelection()->GetFeatheredBlock();
-
-    if (maskBlock)
-    {
-        ctx.Copy(
-            *block,
-            *copyBlock,
-            boundingBox,
-            ::ULIS::FVec2I(0, 0),
-            ::ULIS::FSchedulePolicy::AsyncCacheEfficient,
-            0,
-            nullptr,
-            &copyEvent
-        );
-
-        ctx.FilterInto(
-            [](const ::ULIS::FPixel& iSrcPixel, ::ULIS::FPixel& iDstPixel, uint64 iNumPixels)
-            {
-                for (int i = 0; i < iNumPixels; i++, iSrcPixel.Next(), iDstPixel.Next())
-                {
-                    iDstPixel.SetAlphaF(iDstPixel.AlphaF() * iSrcPixel.GreyF());
-                }
-            }
-            , *maskBlock
-            , *copyBlock
-            , boundingBox
-            , ::ULIS::FVec2I(0, 0)
-            , ::ULIS::FSchedulePolicy::MultiScanlines
-            , 1
-            , &copyEvent
-            , nullptr
-        );
-
-        ctx.Finish();
-    }
+    TSharedPtr<FOdysseyRasterContent> content = mediaRaster->GetContent();
+    // Only the area of the selection is read.
+    TSharedPtr<::ULIS::FBlock> copyBlock = content ? mEditor->RasterSelection()->CopySelectedPixels(*content) : nullptr;
+    if (!copyBlock)
+        return;
 
     TSharedPtr<FOdysseyBlockClipboardData> clipboardData = MakeShared<FOdysseyBlockClipboardData>(copyBlock);
     odysseyCoreEditorModule.GetClipboard()->SetData(clipboardData);
@@ -498,59 +526,17 @@ void UOdysseyPainterEditorRasterBaseTool::CutCurrentSelection()
     if (!mEditor)
         return;
 
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters = mEditor->GetCurrentMediaProvider().GetOrCreateMedias<FOdysseyMediaRaster>();
-    if (mediaRasters.Num() <= 0)
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(false);
+    if (!mediaRaster)
         return;
 
     FOdysseyCoreEditorModule& odysseyCoreEditorModule = FModuleManager::Get().LoadModuleChecked<FOdysseyCoreEditorModule>(TEXT("OdysseyCoreEditor"));
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> block = rasterBlock->GetBlock();
-
-    ::ULIS::FRectI boundingBox = rasterBlock->GetRect();
-
-    TSharedPtr<::ULIS::FBlock> copyBlock = MakeShared<::ULIS::FBlock>(boundingBox.w, boundingBox.h, rasterBlock->GetFormat());
-
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(rasterBlock->GetFormat());
-    ::ULIS::FEvent clearEvent, copyEvent;
-    ctx.Clear(*copyBlock);
-    ctx.Finish();
-
-    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> maskBlock = mEditor->RasterSelection()->GetFeatheredBlock();
-
-    if (maskBlock)
-    {
-        ctx.Copy(
-            *block,
-            *copyBlock,
-            boundingBox,
-            ::ULIS::FVec2I(0, 0),
-            ::ULIS::FSchedulePolicy::AsyncCacheEfficient,
-            0,
-            nullptr,
-            &copyEvent
-        );
-
-        ctx.FilterInto(
-            [](const ::ULIS::FPixel& iSrcPixel, ::ULIS::FPixel& iDstPixel, uint64 iNumPixels)
-            {
-                for (int i = 0; i < iNumPixels; i++, iSrcPixel.Next(), iDstPixel.Next())
-                {
-                    iDstPixel.SetAlphaF(iDstPixel.AlphaF() * iSrcPixel.GreyF());
-                }
-            }
-            , *maskBlock
-            , *copyBlock
-            , boundingBox
-            , ::ULIS::FVec2I(0, 0)
-            , ::ULIS::FSchedulePolicy::MultiScanlines
-            , 1
-            , &copyEvent
-            , nullptr
-        );
-
-        ctx.Finish();
-    }
+    TSharedPtr<FOdysseyRasterContent> content = mediaRaster->GetContent();
+    // Only the area of the selection is read.
+    TSharedPtr<::ULIS::FBlock> copyBlock = content ? mEditor->RasterSelection()->CopySelectedPixels(*content) : nullptr;
+    if (!copyBlock)
+        return;
 
     mEditor->GetSource()->ClearFromCopyBlock(copyBlock);
 

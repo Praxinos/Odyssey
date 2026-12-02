@@ -2,21 +2,25 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "OdysseyTextureLayerStack.h"
-#include "OdysseyTextureLayerFolder.h"
-#include "OdysseyRasterBlock.h"
-#include "TextureCompiler.h"
-#include "UObject/ObjectSaveContext.h"
-#include "OdysseyTextureLayerImageRaster.h"
-#include "OdysseyRasterBlockMutator.h"
-#include "OdysseyTextureLayer.h"
-#include "OdysseyTextureLayerImageVector.h"
-#include "ULISLoaderModule.h"
-#include "OdysseyPixelFormat.h"
-#include "UObject/Package.h"
+
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
-#include "ULISUtils.h"
+#include "TextureCompiler.h"
+#include "UObject/ObjectSaveContext.h"
+#include "UObject/Package.h"
+
+#include "OdysseyPixelFormat.h"
+#include "OdysseyRenderContext.h"
 #include "OdysseyTextureLayerStackUserData.h"
+#include "OdysseyTextureLayer.h"
+#include "OdysseyTextureLayerFolder.h"
+#include "OdysseyTextureLayerImageRaster.h"
+#include "OdysseyTextureLayerImageVector.h"
+#include "OdysseyTextureLayerStackUserData.h"
+#include "OdysseyRasterContentBlocks.h"
+
+#include "ULISLoaderModule.h"
+#include "ULISUtils.h"
 
 UOdysseyTextureLayerStack*
 UOdysseyTextureLayerStack::CreateEmptyFromTexture(UTexture2D* iTexture, UObject* iOuter)
@@ -40,17 +44,12 @@ UOdysseyTextureLayerStack::CreateFromTexture(UTexture2D* iTexture, UObject* iOut
     layerStack->SetCurrentLayer(layer);
 
     //Fill LayerImage with content of Texture
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = layer->GetRasterBlock();
-    FOdysseyRasterBlockMutator rasterBlockMutator(rasterBlock, false);
-    rasterBlockMutator.EditTilesFromRects(
-        { ::ULIS::FRectI::FromXYWH(0, 0, rasterBlock->GetWidth(), rasterBlock->GetHeight()) },
-        [&](TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap) -> TArray<ULIS::FEvent>
+    Odyssey::RasterContentBlocks::EditBlock(layer->GetRasterContent(),
+        [&](::ULIS::FBlock& iBlock)
         {
-            FillOdysseyBlockFromUTextureData(iBlock.Get(), iTexture, iBlock->Format());
-            return {};
+            FillOdysseyBlockFromUTextureData(&iBlock, iTexture, iBlock.Format());
         }
     );
-    rasterBlockMutator.Commit();
 
     return layerStack;
 }
@@ -87,9 +86,43 @@ UOdysseyTextureLayerStack::CreateWithEmptyVectorLayer(UTexture2D* iTexture, UObj
     return layerStack;
 }
 
+namespace
+{
+/** Rounds a float image to 8 bits when it is read into an 8-bit block, which a raw conversion would truncate. */
+void RoundFloatImageForBlock(FImage& Image, ::ULIS::eFormat BlockFormat)
+{
+    const bool bFloatImage = Image.Format == ERawImageFormat::RGBA16F || Image.Format == ERawImageFormat::RGBA32F;
+    if (!bFloatImage || ULIS_R_FLOATING(BlockFormat) || ULIS_R_DEPTH(BlockFormat) != 1)
+        return;
+
+    // The values are the bytes to write, already encoded when needed: no gamma conversion.
+    FImage RoundedImage;
+    Image.CopyTo(RoundedImage, ERawImageFormat::BGRA8, EGammaSpace::Linear);
+    Image = MoveTemp(RoundedImage);
+}
+
+/** Reads an area of the render target back into the same area of a block, converted to its format. Waits for the GPU. */
+void ReadBackRect(UTextureRenderTarget2D* RenderTarget, const FIntRect& Rect, ::ULIS::FBlock& Destination)
+{
+    FImage OutImage;
+    if (!FImageUtils::GetRenderTargetImage(RenderTarget, OutImage, Rect))
+        return;
+
+    RoundFloatImageForBlock(OutImage, Destination.Format());
+    const ::ULIS::eFormat srcFormat = ULISFormatForRawImageFormat(OutImage.Format);
+    ::ULIS::FBlock src(OutImage.GetWidth(), OutImage.GetHeight(), srcFormat);
+    CopyImageToBlock(OutImage, &src);
+
+    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(Destination.Format());
+    ctx.ConvertFormat(src, Destination, src.Rect(), ::ULIS::FVec2I(Rect.Min.X, Rect.Min.Y));
+    ctx.Finish();
+}
+}
+
 UOdysseyTextureLayerStack::~UOdysseyTextureLayerStack()
 {
     IOdysseyRenderingAbility::OnRenderingChangedDelegate().RemoveAll(this);
+    FCoreUObjectDelegates::OnObjectPropertyChanged.RemoveAll(this);
 }
 
 UOdysseyTextureLayerStack::UOdysseyTextureLayerStack()
@@ -99,6 +132,99 @@ UOdysseyTextureLayerStack::UOdysseyTextureLayerStack()
     SupportedLayerClasses.Add(UOdysseyTextureLayerImageVector::StaticClass());
 
     IOdysseyRenderingAbility::OnRenderingChangedDelegate().AddUObject(this, &UOdysseyTextureLayerStack::OnRenderingChanged);
+    FCoreUObjectDelegates::OnObjectPropertyChanged.AddUObject(this, &UOdysseyTextureLayerStack::OnObjectPropertyChanged);
+}
+
+bool
+UOdysseyTextureLayerStack::IsSRGB() const
+{
+    UTexture2D* texture = GetTexture();
+    if (!texture)
+        return false;
+
+    const ETextureSourceFormat format = texture->Source.GetFormat();
+    return (format == TSF_BGRA8 || format == TSF_G8) && texture->SRGB;
+}
+
+bool
+UOdysseyTextureLayerStack::UsesLinearCompositing() const
+{
+    const UOdysseyTextureLayerStackUserData* userData = Cast<UOdysseyTextureLayerStackUserData>(GetOuter());
+    return userData && userData->bLinearCompositing;
+}
+
+bool
+UOdysseyTextureLayerStack::KeepsBytesOnSRGBChange() const
+{
+    const UOdysseyTextureLayerStackUserData* userData = Cast<UOdysseyTextureLayerStackUserData>(GetOuter());
+    return !userData || userData->SRGBChangePolicy == EOdysseyTextureSRGBChangePolicy::KeepBytes;
+}
+
+EOdysseyColorConversion
+UOdysseyTextureLayerStack::GetLayerColorConversion() const
+{
+    return IsSRGB() && !UsesLinearCompositing() ? EOdysseyColorConversion::Encode : EOdysseyColorConversion::None;
+}
+
+EOdysseyColorConversion
+UOdysseyTextureLayerStack::GetDisplayColorConversion(const UOdysseyLayer* RenderedLayer) const
+{
+    return RenderedLayer && GetLayerColorConversion() == EOdysseyColorConversion::None && IsSRGB()
+        ? EOdysseyColorConversion::Encode
+        : EOdysseyColorConversion::None;
+}
+
+EOdysseyColorConversion
+UOdysseyTextureLayerStack::GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const
+{
+    return IsSRGB() && UsesLinearCompositing() ? EOdysseyColorConversion::Encode : EOdysseyColorConversion::None;
+}
+
+ETextureRenderTargetFormat
+UOdysseyTextureLayerStack::GetCompositingFormat() const
+{
+    UTexture2D* texture = GetTexture();
+    if (!texture)
+        return RTF_RGBA8;
+
+    switch (texture->Source.GetFormat())
+    {
+        // 16-bit and float textures are blended in 32-bit floats, which keep every 16-bit value.
+        case TSF_R16F:
+        case TSF_G16:
+        case TSF_RGBA16:
+        case TSF_RGBA16F:
+        case TSF_R32F:
+        case TSF_RGBA32F:
+            return RTF_RGBA32f;
+
+        default:
+            // Linear colors need more than 8 bits to keep every sRGB encoded color.
+            return IsSRGB() && UsesLinearCompositing() ? RTF_RGBA16f : RTF_RGBA8;
+    }
+}
+
+void
+UOdysseyTextureLayerStack::ColorSettingsChanged()
+{
+    for (UOdysseyLayer* layer : GetLayers())
+    {
+        if (UOdysseyTextureLayer* textureLayer = Cast<UOdysseyTextureLayer>(layer))
+            textureLayer->ColorSettingsChanged();
+    }
+    RenderingCompositionChanged(false);
+}
+
+void
+UOdysseyTextureLayerStack::OnObjectPropertyChanged(UObject* Object, FPropertyChangedEvent& PropertyChangedEvent)
+{
+    if (!Object || Object != GetTexture())
+        return;
+
+    // The sRGB setting changes how the layers interpret the bytes of the texture.
+    // Changes without property name are ignored: texture compilations send them, while no texture may be compiled.
+    if (PropertyChangedEvent.GetPropertyName() == GET_MEMBER_NAME_CHECKED(UTexture, SRGB))
+        ColorSettingsChanged();
 }
 
 void
@@ -208,9 +334,22 @@ UOdysseyTextureLayerStack::InactivateTextureFastUpdate()
     FCoreUObjectDelegates::OnPreObjectPropertyChanged.RemoveAll(this);
     UPackage::PreSavePackageWithContextEvent.RemoveAll(this);
     UPackage::PackageSavedWithContextEvent.RemoveAll(this);
+    // The texture source, written below, holds the committed pixels only.
+    RenderWithoutPreview();
+    if (mRenderPreview)
+    {
+        mRenderPreview->OnInvalidated().Remove(mRenderPreviewInvalidatedHandle);
+        mRenderPreview.Reset();
+    }
     CompressTexture();
     texture->UpdateResource();
     mTextureFastUpdateSurface = nullptr;
+    // The render target, as large as the texture, is created again when the layers are rendered next.
+    if (RenderTarget)
+    {
+        RenderTarget->ReleaseResource();
+        RenderTarget = nullptr;
+    }
 }
 
 void
@@ -269,7 +408,75 @@ UOdysseyTextureLayerStack::CompressTexture()
 }
 
 void
-UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& iRects)
+UOdysseyTextureLayerStack::SetRenderPreview(TSharedPtr<FOdysseyRenderPreview> Preview)
+{
+    if (mRenderPreview == Preview)
+    {
+        return;
+    }
+    const bool bHadOverrides = HasPreviewOverrides();
+    if (mRenderPreview)
+    {
+        mRenderPreview->OnInvalidated().Remove(mRenderPreviewInvalidatedHandle);
+    }
+    mRenderPreview = MoveTemp(Preview);
+    if (mRenderPreview)
+    {
+        mRenderPreviewInvalidatedHandle = mRenderPreview->OnInvalidated().AddUObject(this, &UOdysseyTextureLayerStack::OnRenderPreviewInvalidated);
+    }
+    if (bHadOverrides || HasPreviewOverrides())
+    {
+        OnRenderPreviewInvalidated({});
+    }
+}
+
+void
+UOdysseyTextureLayerStack::RenderWithoutPreview()
+{
+    if (!HasPreviewOverrides() || !mTextureFastUpdateSurface.IsValid())
+        return;
+
+    if (!RenderTarget)
+        CreateRenderTarget();
+
+    UpdateRenderTargetFormat();
+    FastUpdateTexture({ GetDefaultRenderRect() }, false);
+}
+
+bool
+UOdysseyTextureLayerStack::HasPreviewOverrides() const
+{
+    if (!mRenderPreview)
+        return false;
+
+    // The preview may also replace nodes of other assets.
+    const TMap<FGuid, FOdysseyRenderOverride>& overrides = mRenderPreview->GetContext().Overrides;
+    for (const FGuid& id : GetRenderingComposition(EOdysseyRenderingType::Editor, 0))
+    {
+        if (overrides.Contains(id))
+            return true;
+    }
+    return false;
+}
+
+void
+UOdysseyTextureLayerStack::OnRenderPreviewInvalidated(const TArray<FIntRect>& Rects)
+{
+    if (Rects.IsEmpty())
+    {
+        mInvalidTileMap.Invalidate();
+    }
+    else
+    {
+        mInvalidTileMap.Invalidate(Rects);
+    }
+
+    if (mTextureUpdateMode == EOdysseyTextureLayerStackTextureUpdateMode::Instantaneous)
+        UpdateTexture();
+}
+
+void
+UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& iRects, bool bWithPreview)
 {
     UTexture2D* texture = GetTexture();
     if ( !texture )
@@ -278,9 +485,10 @@ UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& iRects)
     FTextureCompilingManager::Get().FinishCompilation({ texture });
     ETextureSourceFormat textureSourceFormat = texture->Source.GetFormat();
 
+    const FOdysseyRenderContext* renderContext = bWithPreview && mRenderPreview ? &mRenderPreview->GetContext() : nullptr;
     for (const FIntRect& rect : iRects)
     {
-        Render_GameThread(RenderTarget, FFrameNumber(0), EOdysseyRenderingType::Editor, rect);
+        Render_GameThread(RenderTarget, EOdysseyRenderingType::Editor, rect, renderContext);
     }
 
     //Fence ?
@@ -288,20 +496,11 @@ UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& iRects)
     fence.BeginFence();
     fence.Wait();
 
+    // TODO(GPU-tools): the edited texture is read back to the CPU at each update; keep the texture source on the GPU while editing.
     TSharedPtr<::ULIS::FBlock> dst = mTextureFastUpdateSurface->Block();
     for (const FIntRect& rect : iRects)
     {
-        FImage OutImage;
-        if (!FImageUtils::GetRenderTargetImage(RenderTarget, OutImage, rect))
-            continue;
-
-        ::ULIS::eFormat srcFormat = ULISFormatForRawImageFormat( OutImage.Format );
-        ::ULIS::FBlock src(OutImage.GetWidth(), OutImage.GetHeight(), srcFormat);
-        CopyImageToBlock(OutImage, &src);
-
-        ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(dst->Format());
-        ctx.ConvertFormat(src, *dst, src.Rect(), ::ULIS::FVec2I(rect.Min.X, rect.Min.Y));
-        ctx.Finish();
+        ReadBackRect(RenderTarget, rect, *dst);
     }
 
     mTextureFastUpdateSurface->Invalidate(::ULISUtils::ToULISRectIs(iRects));
@@ -327,9 +526,13 @@ UOdysseyTextureLayerStack::OnPreGlobalObjectPropertyChanged(UObject* iObject, co
     if ( texture != Cast<UTexture2D>(iObject) )
         return;
 
+    // The texture source holds the committed pixels only.
+    RenderWithoutPreview();
     UpdateTextureSource();
-    // Texture->UpdateResource();
-    //FTextureCompilingManager::Get().FinishCompilation({Texture});
+    if (HasPreviewOverrides())
+    {
+        OnRenderPreviewInvalidated({});
+    }
 }
 
 void
@@ -343,6 +546,8 @@ UOdysseyTextureLayerStack::OnPackagePreSave(UPackage* iPackage, FObjectPreSaveCo
     if ( package != iPackage )
         return;
 
+    // The saved source holds the committed pixels only.
+    RenderWithoutPreview();
     CompressTexture();
 }
 
@@ -358,6 +563,10 @@ UOdysseyTextureLayerStack::OnPackageSaved(const FString& iPackageFilename, UPack
         return;
 
     UncompressTexture();
+    if (HasPreviewOverrides())
+    {
+        OnRenderPreviewInvalidated({});
+    }
 }
 
 void
@@ -402,7 +611,7 @@ UOdysseyTextureLayerStack::UpdateTexture(bool iForceRefresh)
 
         for (const FIntRect& rect : invalidRects)
         {
-            Render_GameThread(RenderTarget, FFrameNumber(0), EOdysseyRenderingType::Render, rect);
+            Render_GameThread(RenderTarget, EOdysseyRenderingType::Render, rect);
         }
 
         ::ULIS::eFormat format = ULISFormatForTextureSourceFormat(texture->Source.GetFormat());
@@ -411,17 +620,7 @@ UOdysseyTextureLayerStack::UpdateTexture(bool iForceRefresh)
         //Fence ?
         for (const FIntRect& rect : invalidRects)
         {
-            FImage OutImage;
-            if (!FImageUtils::GetRenderTargetImage(RenderTarget, OutImage, rect))
-                continue;
-
-            ::ULIS::eFormat srcFormat = ULISFormatForRawImageFormat( OutImage.Format );
-            ::ULIS::FBlock src(OutImage.GetWidth(), OutImage.GetHeight(), srcFormat);
-            CopyImageToBlock(OutImage, &src);
-
-            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(dst->Format());
-            ctx.ConvertFormat(src, *dst, src.Rect(), ::ULIS::FVec2I(rect.Min.X, rect.Min.Y));
-            ctx.Finish();
+            ReadBackRect(RenderTarget, rect, *dst);
         }
 
         CopyBlockDataIntoUTexture(dst.Get(), texture);
@@ -456,42 +655,12 @@ UOdysseyTextureLayerStack::UpdateRenderTargetFormat()
 
     FTextureCompilingManager::Get().FinishCompilation({ texture });
 
-    ETextureSourceFormat textureSourceFormat = texture->Source.GetFormat();
-    //bool expectSRGB = false; //(textureSourceFormat == TSF_BGRA8 || textureSourceFormat == TSF_G8) && texture->SRGB;
-    ETextureRenderTargetFormat format = RTF_RGBA8;
-
-    switch(textureSourceFormat)
-    {
-        case TSF_BGRA8:
-        case TSF_BGRE8:
-        case TSF_G8:
-        case TSF_RGBA8_DEPRECATED:
-        case TSF_RGBE8_DEPRECATED:
-        {
-            format = RTF_RGBA8; //expectSRGB ? RTF_RGBA8_SRGB : RTF_RGBA8;
-        }
-        break;
-
-        case TSF_R16F: //we could use RTF_R16f here
-        case TSF_G16:
-        case TSF_RGBA16:
-        case TSF_RGBA16F:
-        {
-            format = RTF_RGBA16f;
-        }
-
-        case TSF_R32F: //we could use RTF_R32f here
-        case TSF_RGBA32F:
-        {
-            format = RTF_RGBA32f;
-        }
-    }
-
+    const ETextureRenderTargetFormat format = GetCompositingFormat();
 
     if (RenderTarget->RenderTargetFormat != format)
     {
         RenderTarget->RenderTargetFormat = format;
-        RenderTarget->bForceLinearGamma = true; //!expectSRGB;
+        RenderTarget->bForceLinearGamma = true;
         RenderTarget->PostEditChange();
         RenderTarget->UpdateResourceImmediate();
     }
@@ -512,35 +681,7 @@ UOdysseyTextureLayerStack::CreateRenderingRenderTarget() const
 
     FTextureCompilingManager::Get().FinishCompilation({ texture });
 
-    ETextureSourceFormat textureSourceFormat = texture->Source.GetFormat();
-    ETextureRenderTargetFormat format = RTF_RGBA8;
-
-    switch(textureSourceFormat)
-    {
-        case TSF_BGRA8:
-        case TSF_BGRE8:
-        case TSF_G8:
-        case TSF_RGBA8_DEPRECATED:
-        case TSF_RGBE8_DEPRECATED:
-        {
-            format = RTF_RGBA8; //expectSRGB ? RTF_RGBA8_SRGB : RTF_RGBA8;
-        }
-        break;
-
-        case TSF_R16F: //we could use RTF_R16f here
-        case TSF_G16:
-        case TSF_RGBA16:
-        case TSF_RGBA16F:
-        {
-            format = RTF_RGBA16f;
-        }
-
-        case TSF_R32F: //we could use RTF_R32f here
-        case TSF_RGBA32F:
-        {
-            format = RTF_RGBA32f;
-        }
-    }
+    const ETextureRenderTargetFormat format = GetCompositingFormat();
 
     UTextureRenderTarget2D* renderTarget = NewObject<UTextureRenderTarget2D>();
     renderTarget->RenderTargetFormat = format;

@@ -2,7 +2,10 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "Tools/RasterEraserTool/OdysseyPainterEditorRasterEraserTool.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterBlockEdit.h"
+#include "OdysseyRasterContent.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyHUDElement.h"
@@ -20,6 +23,7 @@
 #include "Interpolation/OdysseyInterpolationCatmullRom.h"
 #include "Interpolation/OdysseyInterpolationLine.h"
 #include "OdysseyPainterEditorRasterSelection.h"
+#include "OdysseyRasterContentBlocks.h"
 #include "SOdysseySinglePropertyView.h"
 
 #include "ToolMenu.h"
@@ -104,8 +108,8 @@ void
 UOdysseyPainterEditorRasterEraserTool::Unload()
 {
     Shapes.GetActiveShape()->Abort();
-
-    mPaintEngine.RasterBlock(nullptr);
+    mWorker.Clear();
+    mPaintEngine.EndEdit();
     mPaintEngine.SetMaskBlock(nullptr);
 
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
@@ -149,33 +153,10 @@ UOdysseyPainterEditorRasterEraserTool::GetRadius() const
     return Size / 2.f;
 }
 
-TSharedPtr<FOdysseyRasterBlock>
-UOdysseyPainterEditorRasterEraserTool::GetRasterBlockFromEditor(bool iCreate) const
-{
-
-    FOdysseyMediaProvider mediaProvider = GetEditor()->GetCurrentMediaProvider();
-    if (mediaProvider.IsLocked())
-        return nullptr;
-
-    bool hasRaster = mediaProvider.HasMedia<FOdysseyMediaRaster>();
-    if (!hasRaster)
-        return nullptr;
-
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters;
-    if (iCreate)
-        mediaRasters = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
-    else
-        mediaRasters = mediaProvider.GetMedias<FOdysseyMediaRaster>();
-
-    if( mediaRasters.Num() <= 0 )
-        return nullptr;
-
-    return mediaRasters[0]->GetRasterBlock();
-}
-
 void
 UOdysseyPainterEditorRasterEraserTool::Tick(float iDeltaTime)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::Tick);
     Shapes.GetActiveShape()->Tick(iDeltaTime);
     mWorker.ExecuteFor(1000 / 60); //60fps
     mPaintEngine.Update(mBlendParameters);
@@ -184,16 +165,19 @@ UOdysseyPainterEditorRasterEraserTool::Tick(float iDeltaTime)
 bool
 UOdysseyPainterEditorRasterEraserTool::OnMouseDown(const FOdysseyPoint& iPointInTexture, const FKey& iKey)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::OnMouseDown);
     UOdysseyPainterEditorTool::OnMouseDown(iPointInTexture, iKey);
 
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(true);
-    if (!rasterBlock)
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(true);
+    if (!mediaRaster)
         return false;
 
-    mPaintEngine.RasterBlock(rasterBlock);
+    //Keep the edit of a shape drawn with several clicks, begin an edit otherwise
+    if (!BeginOrKeepEdit(mPaintEngine, mediaRaster))
+        return false;
 
     mSubPixelPoint = iPointInTexture;
     if (!SubPixel)
@@ -208,11 +192,12 @@ UOdysseyPainterEditorRasterEraserTool::OnMouseDown(const FOdysseyPoint& iPointIn
 bool
 UOdysseyPainterEditorRasterEraserTool::OnMouseUp(const FOdysseyPoint& iPointInTexture, const FKey& iKey)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::OnMouseUp);
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock || rasterBlock != mPaintEngine.GetRasterBlock())
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return false;
@@ -231,8 +216,7 @@ UOdysseyPainterEditorRasterEraserTool::OnMouseUp(const FOdysseyPoint& iPointInTe
 void
 UOdysseyPainterEditorRasterEraserTool::OnMouseHover(const FOdysseyPoint& iPointInTexture)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return;
 
     mSubPixelPoint = iPointInTexture;
@@ -248,8 +232,9 @@ UOdysseyPainterEditorRasterEraserTool::OnMouseHover(const FOdysseyPoint& iPointI
 void
 UOdysseyPainterEditorRasterEraserTool::OnMouseDrag(const FOdysseyPoint& iPointInTexture)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock || rasterBlock != mPaintEngine.GetRasterBlock())
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::OnMouseDrag);
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return;
@@ -273,8 +258,7 @@ UOdysseyPainterEditorRasterEraserTool::OnMouseDrag(const FOdysseyPoint& iPointIn
 bool
 UOdysseyPainterEditorRasterEraserTool::OnKeyDown(const FKey& iKey)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return false;
 
     return Shapes.GetActiveShape()->OnKeyDown(iKey);
@@ -283,8 +267,7 @@ UOdysseyPainterEditorRasterEraserTool::OnKeyDown(const FKey& iKey)
 bool
 UOdysseyPainterEditorRasterEraserTool::OnKeyUp(const FKey& iKey)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return false;
 
     return Shapes.GetActiveShape()->OnKeyUp(iKey);
@@ -293,6 +276,7 @@ UOdysseyPainterEditorRasterEraserTool::OnKeyUp(const FKey& iKey)
 void
 UOdysseyPainterEditorRasterEraserTool::Commit()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::Commit);
     mPaintEngine.Commit(mBlendParameters);
 
     FOdysseyPainterEditor* editor = GetEditor();
@@ -417,6 +401,8 @@ void
 UOdysseyPainterEditorRasterEraserTool::UpdateStampBlock()
 {
     TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.PaintBlock();
+    if (!paintBlock)
+        return;
 
     if (!mStampBlock || bNeedsStampBlockUpdate)
     {
@@ -434,9 +420,12 @@ UOdysseyPainterEditorRasterEraserTool::UpdateStampBlock()
 void
 UOdysseyPainterEditorRasterEraserTool::Stamp(const FOdysseyPoint& iPoint)
 {
-    UpdateStampBlock();
-
+    //No paint block once the edit ended, e.g. a stamp queued before an undo
     TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.PaintBlock();
+    if (!paintBlock)
+        return;
+
+    UpdateStampBlock();
     ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(paintBlock->Format());
 
     if (Antialiasing)
@@ -582,6 +571,7 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeBegin()
 void
 UOdysseyPainterEditorRasterEraserTool::OnShapeInteractive(const TArray<FOdysseyPoint>& iPoints)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::OnShapeInteractive);
     if ( !Shapes.GetActiveShape()->IsProgressive() )
         return;
 
@@ -603,10 +593,12 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeInteractive(const TArray<FOdysseyP
 void
 UOdysseyPainterEditorRasterEraserTool::OnShapeCommit(const TArray<FOdysseyPoint>& iPoints, bool iReset)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterEraserTool::OnShapeCommit);
     if ( iReset )
     {
         ResetInterpolation();
-        mPaintEngine.Abort();
+        //Discard the stroke, keep the edit to draw it again
+        mPaintEngine.DiscardStroke();
 
         for ( const FOdysseyPoint& point : iPoints )
         {
@@ -617,8 +609,6 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeCommit(const TArray<FOdysseyPoint>
             }
         }
     }
-
-    mPaintEngine.Update(mBlendParameters);
 
     Flush();
     mWorker.Finish();
@@ -632,8 +622,9 @@ void
 UOdysseyPainterEditorRasterEraserTool::OnShapeAbort()
 {
     ResetInterpolation();
-    mPaintEngine.Abort();
-    mPaintEngine.Update(mBlendParameters);
+    //The stamps still queued belong to the aborted stroke, and EndEdit() frees the block they draw into
+    mWorker.Clear();
+    mPaintEngine.EndEdit();
     if(mTransaction)
         mTransaction->Cancel();
     mTransaction = nullptr; //Finish the undo transaction

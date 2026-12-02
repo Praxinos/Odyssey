@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Engine/TextureDefines.h"
+
 #include "OdysseyLayer.h"
 
 #include "OdysseyMediaProvider.h"
@@ -20,34 +22,26 @@ public:
     UFUNCTION(BlueprintPure, Category="Odyssey|Layer")
     UTexture2D* GetTexture() const;
 
-    /** Return the texture containing the render of this layer only. */
-    UFUNCTION(BlueprintPure, Category="Odyssey|Layer")
-    UTexture2D* GetRenderTexture() const;
-
 public:
-    virtual void PostLoad() override;
-    virtual void PostDuplicate( EDuplicateMode::Type iDuplicateMode ) override;
+    virtual bool BuildsCompositeContent() const override { return bCanHaveChildren; }
 
-public:
-    virtual void InitTexture();
-    virtual bool BuildRenderPipelineInternal( FFrameNumber iFrame, uint64 iType, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction, const IOdysseyTextureRenderingAbility::FCanRenderFunction& iCanRenderFunction, const TArray<const IOdysseyTextureRenderingAbility*>& iParents ) const override;
+    /** Applies a change of the color settings of the texture or of the layer stack, e.g. its sRGB setting. */
+    virtual void ColorSettingsChanged();
 
 public:
 #if WITH_EDITOR
-    /* UFUNCTION(BlueprintCallable, Category="Odyssey|Layer")
-    UTexture2D* ExportAsTexture(FString iAssetName, FString iPath ); */
-
     FSimpleMulticastDelegate& OnThumbnailChanged();
     FSimpleMulticastDelegate& OnThumbnailDirtied();
 #endif
 
-private:
-    void UpdateTextureSize();
+protected:
+    /** Encodes the linear colors of the layer when its stack blends sRGB encoded colors. */
+    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const override;
+
+    /** Returns the source format of the pixels of a layer for a texture of the given source format. */
+    static ETextureSourceFormat GetLayerTextureFormat(ETextureSourceFormat TextureFormat);
 
 private:
-    UPROPERTY(NonTransactional)
-    mutable TObjectPtr<UTexture2D> Texture; //mutable is temporary, will be removed when layers will be 100% GPU based and there's no more dependency on ULIS
-
 #if WITH_EDITORONLY_DATA
     UPROPERTY(NonTransactional)
     bool ThumbnailIsDirty = false;

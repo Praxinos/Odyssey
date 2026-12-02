@@ -18,7 +18,7 @@
 #include "OdysseyAnimationComponent.h"
 #include "OdysseyAnimationPlayer.h"
 #include "OdysseyAnimationLayerStack.h"
-#include "OdysseyLayerCell.h"
+#include "OdysseyAnimationCell.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorAnimationOutOfPegsTool.h"
 #include "OdysseyPainterEditorAnimationTimelinePosition.h"
@@ -27,6 +27,7 @@
 #include "OdysseyViewportDrawingEditorEdMode.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
 #include "SOdysseyAnimationTimelineTreeView.h"
+#include "OdysseyAnimationEditorData.h"
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
 
@@ -96,7 +97,7 @@ SOdysseyAnimationTimelineSection::OnPreviewMouseButtonDown(const FGeometry& MyGe
 }
 
 void
-SOdysseyAnimationTimelineSection::OnActivateOutOfPegs(UOdysseyLayerCell* iCell)
+SOdysseyAnimationTimelineSection::OnActivateOutOfPegs(UOdysseyAnimationCell* iCell)
 {
     if (!GLevelEditorModeTools().IsModeActive( FOdysseyViewportDrawingEditorEdMode::EM_OdysseyViewportDrawingEditorEdModeId ))
         return;
@@ -148,7 +149,7 @@ SOdysseyAnimationTimelineSection::OnInactivateOutOfPegs()
 }
 
 ECheckBoxState
-SOdysseyAnimationTimelineSection::OnIsOutOfPegsChecked(UOdysseyLayerCell* iCell)
+SOdysseyAnimationTimelineSection::OnIsOutOfPegsChecked(UOdysseyAnimationCell* iCell)
 {
     if (!GLevelEditorModeTools().IsModeActive( FOdysseyViewportDrawingEditorEdMode::EM_OdysseyViewportDrawingEditorEdModeId))
         return ECheckBoxState::Unchecked;
@@ -201,7 +202,7 @@ SOdysseyAnimationTimelineSection::RebuildWidgets()
     if (!animation)
         return;
 
-    UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(animation->GetLayerStack());
+    UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
 
     TSharedRef<SEnumComboBox> preBehaviourComboBoxWidget = SNew(SEnumComboBox, StaticEnum<EOdysseyAnimationPlayerPostBehaviour>())
         .Clipping(EWidgetClipping::ClipToBounds)
