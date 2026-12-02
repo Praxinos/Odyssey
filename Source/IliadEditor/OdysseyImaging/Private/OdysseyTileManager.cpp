@@ -114,7 +114,7 @@ FOdysseyTileManager::Finalize()
     {
         return;
     }
-    WaitUntilAllTilesAreCached(false);
+    WaitUntilAllTilesAreCached();
     // Buffers of tiles no slot references any more may still be queued; write them before the directory is deleted.
     CacheFile->Close();
     FlushRenderingCommands();
@@ -304,7 +304,7 @@ FOdysseyTileManager::GetStats() const
 }
 
 void
-FOdysseyTileManager::WaitUntilAllTilesAreCached(bool InEvictTiles)
+FOdysseyTileManager::WaitUntilAllTilesAreCached()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::WaitUntilAllTilesAreCached);
 
@@ -325,8 +325,7 @@ FOdysseyTileManager::WaitUntilAllTilesAreCached(bool InEvictTiles)
         TileData->WaitUntilCachedOnDisk();
     });
 
-    if (InEvictTiles)
-        EvictTiles();
+    // Compact the GPU cache now that the readbacks are done; the flush below runs it.
     GPUCache.RequestMaintenance();
     FlushRenderingCommands();
 }

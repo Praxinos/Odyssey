@@ -183,10 +183,11 @@ public:
     const FOdysseyTileManagerStats& GetStats() const;
 
     /**
-     * Waits until all tiles are cached on disk and GPU cache compaction is published, then evicted if needed.
-     * Blocks the game thread. Intended for explicit synchronization and shutdown, not polling.
+     * Blocks until every tile's GPU readback is done and its data is written to the disk cache, and every queued render
+     * command has run. Call EvictTiles() afterwards to apply the memory budgets now rather than at the next Tick. Intended
+     * for explicit synchronization and shutdown. Game thread only.
      */
-    void WaitUntilAllTilesAreCached(bool InEvictTiles = true);
+    void WaitUntilAllTilesAreCached();
 
     /** Writes the memory use, the tile counts and the budgets of the tile manager to the log. Game thread only. */
     void LogStats();
