@@ -71,6 +71,8 @@ private:
     bool CanRemoveKey(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide) const;
     void SetKeyInterpolation(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide, int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation);
     bool IsKeyInterpolation(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide, int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation) const;
+    /** Whether InGuide's keys can be added, moved, removed or changed: false when the guide is gone or locked. */
+    bool CanEditGuide(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide) const;
 
 private:
     /** Diamond size in pixels. */
