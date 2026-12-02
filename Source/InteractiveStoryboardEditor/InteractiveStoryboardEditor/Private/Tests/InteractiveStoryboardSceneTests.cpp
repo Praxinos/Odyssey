@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
 #include "Editor.h"
 #include "Engine/Texture2D.h"
@@ -59,6 +60,7 @@ struct FSceneSlateHierarchy
 {
     TSharedPtr<SBorder> Border;
     TSharedPtr<SWidget> ScaleBox;
+    TSharedPtr<SWidget> SizeBox;
     TSharedPtr<SWidget> Overlay;
     TSharedPtr<SImage> Image;
     TSharedPtr<SWidget> Content;
@@ -79,7 +81,11 @@ FindSceneSlateHierarchy( const TSharedPtr<SWidget>& SceneWidget )
     if( !IsSlateType( Hierarchy.ScaleBox, TEXT( "SScaleBox" ) ) )
         return Hierarchy;
 
-    Hierarchy.Overlay = GetOnlyChild( Hierarchy.ScaleBox );
+    Hierarchy.SizeBox = GetOnlyChild( Hierarchy.ScaleBox );
+    if( !IsSlateType( Hierarchy.SizeBox, TEXT( "SBox" ) ) )
+        return Hierarchy;
+
+    Hierarchy.Overlay = GetOnlyChild( Hierarchy.SizeBox );
     if( !IsSlateType( Hierarchy.Overlay, TEXT( "SOverlay" ) ) )
         return Hierarchy;
 
@@ -158,6 +164,11 @@ FInteractiveStoryboardSceneHierarchyTest::RunTest( const FString& Parameters )
         {
             UTextBlock* Text = Scene->WidgetTree->ConstructWidget<UTextBlock>();
             Canvas->AddChildToCanvas( Text );
+
+            // A widget of the user moved out of the scene, anchored top-left (the default)
+            UTextBlock* OutsideText = Scene->WidgetTree->ConstructWidget<UTextBlock>();
+            UCanvasPanelSlot* OutsideSlot = Canvas->AddChildToCanvas( OutsideText );
+            OutsideSlot->SetPosition( UInteractiveStoryboardScene::GetDefaultSceneSize() * 2.f );
         }
 
         // Keep the root Slate widget alive, otherwise the scene releases its Slate resources
@@ -165,12 +176,21 @@ FInteractiveStoryboardSceneHierarchyTest::RunTest( const FString& Parameters )
         const Tests::FSceneSlateHierarchy Hierarchy = Tests::FindSceneSlateHierarchy( SceneWidget );
         TestTrue( TEXT( "The scene starts with a border" ), Hierarchy.Border.IsValid() );
         TestTrue( TEXT( "The border contains a scale box" ), Hierarchy.ScaleBox.IsValid() );
-        TestTrue( TEXT( "The scale box contains an overlay" ), Hierarchy.Overlay.IsValid() );
+        TestTrue( TEXT( "The scale box contains a size box" ), Hierarchy.SizeBox.IsValid() );
+        TestTrue( TEXT( "The size box contains an overlay" ), Hierarchy.Overlay.IsValid() );
         TestTrue( TEXT( "The overlay contains the background image first" ), Hierarchy.Image.IsValid() );
         TestTrue( TEXT( "The overlay contains the canvas of the asset over the image" ), Canvas && Hierarchy.Content.IsValid() && Hierarchy.Content == Canvas->GetCachedWidget() );
         if( Canvas )
         {
-            TestEqual( TEXT( "The widget of the user stays in the canvas" ), Canvas->GetChildrenCount(), 1 );
+            TestEqual( TEXT( "The widgets of the user stay in the canvas" ), Canvas->GetChildrenCount(), 2 );
+        }
+
+        // The canvas grows with the widget out of the scene, not the scene
+        if( Hierarchy.SizeBox && Hierarchy.Content )
+        {
+            SceneWidget->SlatePrepass( 1.f );
+            TestTrue( TEXT( "The canvas grows with the widget out of the scene" ), Hierarchy.Content->GetDesiredSize().X > UInteractiveStoryboardScene::GetDefaultSceneSize().X );
+            TestTrue( TEXT( "The scene keeps the size of the background" ), Hierarchy.SizeBox->GetDesiredSize() == UInteractiveStoryboardScene::GetDefaultSceneSize() );
         }
 
         Scene->RemoveFromParent();
@@ -211,7 +231,7 @@ FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
     // Keep the root Slate widget alive, otherwise the scene releases its Slate resources
     const TSharedRef<SWidget> SceneWidget = Scene->TakeWidget();
     const Tests::FSceneSlateHierarchy Hierarchy = Tests::FindSceneSlateHierarchy( SceneWidget );
-    if( TestTrue( TEXT( "The scene has its border and its image" ), Hierarchy.Border.IsValid() && Hierarchy.Image.IsValid() ) )
+    if( TestTrue( TEXT( "The scene has its border, its size box and its image" ), Hierarchy.Border.IsValid() && Hierarchy.SizeBox.IsValid() && Hierarchy.Image.IsValid() ) )
     {
         const TSharedRef<SImage> Image = Hierarchy.Image.ToSharedRef();
 
@@ -230,13 +250,23 @@ FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
             Brush = &Scene->GetBackgroundBrush();
             TestTrue( TEXT( "The image displays the background texture" ), Brush && Brush->GetResourceObject() == Texture );
             Image->SlatePrepass( 1.f );
-            TestTrue( TEXT( "The scene takes the size of the background texture" ), Image->GetDesiredSize() == FVector2D( Texture->GetSizeX(), Texture->GetSizeY() ) );
+            TestTrue( TEXT( "The image takes the size of the background texture" ), Image->GetDesiredSize() == FVector2D( Texture->GetSizeX(), Texture->GetSizeY() ) );
+            if( Hierarchy.SizeBox )
+            {
+                Hierarchy.SizeBox->SlatePrepass( 1.f );
+                TestTrue( TEXT( "The scene takes the size of the background texture" ), Hierarchy.SizeBox->GetDesiredSize() == FVector2D( Texture->GetSizeX(), Texture->GetSizeY() ) );
+            }
             TestTrue( TEXT( "The getter returns the background texture" ), Scene->GetBackgroundTexture() == Texture );
         }
 
         Scene->SetBackgroundTexture( nullptr );
         Brush = &Scene->GetBackgroundBrush();
         TestTrue( TEXT( "The image displays no texture once it is cleared" ), Brush && !Brush->GetResourceObject() );
+        if( Hierarchy.SizeBox )
+        {
+            Hierarchy.SizeBox->SlatePrepass( 1.f );
+            TestTrue( TEXT( "The scene takes back the default size once the texture is cleared" ), Hierarchy.SizeBox->GetDesiredSize() == UInteractiveStoryboardScene::GetDefaultSceneSize() );
+        }
 
         // Background color
         Scene->SetBackgroundColor( FLinearColor::Red );

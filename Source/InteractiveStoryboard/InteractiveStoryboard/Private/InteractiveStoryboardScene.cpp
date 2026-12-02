@@ -9,6 +9,7 @@
 #endif
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SOverlay.h"
 
@@ -99,6 +100,7 @@ UInteractiveStoryboardScene::ReleaseSlateResources( bool bReleaseChildren ) //ov
     Super::ReleaseSlateResources( bReleaseChildren );
 
     SceneBorder.Reset();
+    SceneBox.Reset();
     BackgroundImage.Reset();
 }
 
@@ -122,21 +124,27 @@ UInteractiveStoryboardScene::RebuildWidget() //override
             .HAlign( HAlign_Center )
             .VAlign( VAlign_Center )
             [
-                SNew( SOverlay )
-                + SOverlay::Slot()
-                .Padding( 0.f )
-                .HAlign( HAlign_Fill )
-                .VAlign( VAlign_Fill )
+                // Size of the background, whatever the desired size of the content: the scale box scales the scene, not its content
+                SAssignNew( SceneBox, SBox )
+                .WidthOverride( BackgroundBrush.ImageSize.X )
+                .HeightOverride( BackgroundBrush.ImageSize.Y )
                 [
-                    SAssignNew( BackgroundImage, SImage )
-                    .Image( &BackgroundBrush )
-                ]
-                + SOverlay::Slot()
-                .Padding( 0.f )
-                .HAlign( HAlign_Fill )
-                .VAlign( VAlign_Fill )
-                [
-                    Content
+                    SNew( SOverlay )
+                    + SOverlay::Slot()
+                    .Padding( 0.f )
+                    .HAlign( HAlign_Fill )
+                    .VAlign( VAlign_Fill )
+                    [
+                        SAssignNew( BackgroundImage, SImage )
+                        .Image( &BackgroundBrush )
+                    ]
+                    + SOverlay::Slot()
+                    .Padding( 0.f )
+                    .HAlign( HAlign_Fill )
+                    .VAlign( VAlign_Fill )
+                    [
+                        Content
+                    ]
                 ]
             ]
         ];
@@ -191,6 +199,12 @@ UInteractiveStoryboardScene::UpdateBackgroundTexture()
     {
         BackgroundBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
         BackgroundBrush.ImageSize = GetDefaultSceneSize();
+    }
+
+    if( SceneBox )
+    {
+        SceneBox->SetWidthOverride( BackgroundBrush.ImageSize.X );
+        SceneBox->SetHeightOverride( BackgroundBrush.ImageSize.Y );
     }
 
     if( BackgroundImage )
