@@ -16,6 +16,9 @@
 #include "OdysseyTileId.h"
 #include "TileManager/OdysseyTileAtlasTexture.h"
 #include "TileManager/OdysseyTileData.h"
+#include "TileManager/OdysseyTileDataEviction.h"
+#include "TileManager/OdysseyTileResidency.h"
+#include "TileManager/OdysseyTileServices.h"
 #include "TileManager/OdysseyTileManagerStats.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
@@ -58,10 +61,8 @@ public:
     static FOdysseyTileManager& Get();
     static FString GetCacheOnDiskPath();
 
-    /**
-     * Returns the disk cache of the tile buffers, initializing the manager if needed.
-     * TODO(tile-manager-split): give FOdysseyTileData the disk cache instead of this public accessor.
-     */
+private:
+    /** Returns the disk cache of the tile buffers, initializing the manager if needed. */
     static FOdysseyTileDiskCacheFile& GetCacheOnDiskFile();
 
 public:
@@ -347,6 +348,12 @@ private:
     TArray<TSharedPtr<FTile>> PendingTilesToReadBack;
 
     FOdysseyTileManagerStats Stats;
+    /** Orders the buffers of the tile data resident in RAM. */
+    FOdysseyTileResidency Residency;
+    /** What the tile data reach outside themselves; declared after Stats and Residency, which it points to. */
+    FOdysseyTileServices TileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile };
+    /** Evicts tile buffers from RAM under the budgets of UOdysseyTileManagerSettings. */
+    FOdysseyTileDataEviction Eviction{ Residency, Stats };
     TUniquePtr<FOdysseyTileDiskCacheDirectory> CacheSession;
     /**
      * File the tile buffers are cached to and reloaded from. Created with CacheSession, closed by Finalize(). Declared

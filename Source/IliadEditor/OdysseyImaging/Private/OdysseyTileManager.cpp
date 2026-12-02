@@ -24,7 +24,6 @@
 #include "OdysseyAreTextureTilesEmptyShader.h"
 #include "OdysseyTileManagerSettings.h"
 #include "OdysseyTileUtils.h"
-#include "TileManager/OdysseyTileDataEviction.h"
 #include "TileManager/OdysseyTileManagerLog.h"
 
 /**
@@ -764,7 +763,7 @@ FOdysseyTileManager::CreateTile(const FIoHash& InHash, const FCompressedBuffer& 
         HashToTileData.MultiFind(InHash, TilesData, false);
         if (TilesData.IsEmpty())
         {
-            TileData = FTileData::FromCompressedBuffer(InHash, InCompressedBuffer);
+            TileData = FTileData::FromCompressedBuffer(TileServices, InHash, InCompressedBuffer);
             HashToTileData.Add(InHash, TileData);
         }
         else
@@ -773,7 +772,7 @@ FOdysseyTileManager::CreateTile(const FIoHash& InHash, const FCompressedBuffer& 
             TileData = FindTileData(InHash, Buffer.GetView());
             if (!TileData)
             {
-                TileData = FTileData::FromBuffers(InHash, Buffer, InCompressedBuffer);
+                TileData = FTileData::FromBuffers(TileServices, InHash, Buffer, InCompressedBuffer);
                 HashToTileData.Add(InHash, TileData);
             }
         }
@@ -875,7 +874,7 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
         TSharedPtr<FTileData> TileData = FindTileData(TileBuffer.Hash, TileBuffer.Buffer.GetView());
         if (!TileData)
         {
-            TileData = FTileData::FromUncompressedBuffer(TileBuffer.Hash, TileBuffer.Buffer);
+            TileData = FTileData::FromUncompressedBuffer(TileServices, TileBuffer.Hash, TileBuffer.Buffer);
             HashToTileData.Add(TileBuffer.Hash, TileData);
         }
         CreatedTile.Id = CreateNewTile(TileData)->Id;
@@ -1104,7 +1103,7 @@ FOdysseyTileManager::LoadTileFromReadBack(TSharedPtr<FTile> InTile)
                     TSharedPtr<FTileData> TileData = FindTileData(Hash, TileBuffer.GetView());
                     if (!TileData)
                     {
-                        TileData = FTileData::FromUncompressedBuffer(Hash, TileBuffer);
+                        TileData = FTileData::FromUncompressedBuffer(TileServices, Hash, TileBuffer);
                         HashToTileData.Add(Hash, TileData);
                     }
 
@@ -1547,14 +1546,14 @@ FOdysseyTileManager::EvictTiles()
 
     uint64 MaxUncompressedSize = UOdysseyTileManagerSettings::Get()->MaxUncompressedSize * 1000 * 1000;
     uint64 MaxCompressedSize = UOdysseyTileManagerSettings::Get()->MaxCompressedSize * 1000 * 1000;
-    FOdysseyTileDataEviction::EvictTiles(MaxUncompressedSize, MaxCompressedSize);
+    Eviction.EvictTiles(MaxUncompressedSize, MaxCompressedSize);
     SetGPUCacheBudget(FMath::Min<uint64>(UOdysseyTileManagerSettings::Get()->MaxGPUSize, MAX_int64 / 1000000) * 1000000);
 }
 
 void
 FOdysseyTileManager::EvictAllTiles()
 {
-    FOdysseyTileDataEviction::EvictTiles(0, 0);
+    Eviction.EvictTiles(0, 0);
     ClearGPUCache();
 }
 

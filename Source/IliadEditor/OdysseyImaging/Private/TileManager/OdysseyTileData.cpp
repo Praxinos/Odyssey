@@ -7,21 +7,20 @@
 #include "Logging/StructuredLog.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
-#include "OdysseyTileManager.h"
 #include "TileManager/OdysseyTileManagerLog.h"
+#include "TileManager/OdysseyTileManagerStats.h"
 
 TSharedRef<FOdysseyTileData>
-FOdysseyTileData::FromUncompressedBuffer(const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer)
+FOdysseyTileData::FromUncompressedBuffer(const FOdysseyTileServices& InServices, const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::FromUncompressedBuffer);
 
     TSharedRef<FOdysseyTileData> TileData = MakeShared<FOdysseyTileData>();
+    TileData->Services = &InServices;
     TileData->Hash = InHash;
     TileData->UncompressedBuffer = InUncompressedBuffer;
 
-    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-
-    FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+    FOdysseyTileManagerStats& TileStats = *TileData->Services->Stats;
     TileStats.AddUncompressed(TileData->UncompressedBuffer);
     TPromise<FCompressedBuffer> Promise;
     TileData->CompressedBuffer = Promise.GetFuture();
@@ -32,9 +31,7 @@ FOdysseyTileData::FromUncompressedBuffer(const FIoHash& InHash, const FSharedBuf
         {
             FCompressedBuffer Buffer = TileData->Compress();
 
-            FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-
-            FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+            FOdysseyTileManagerStats& TileStats = *TileData->Services->Stats;
             TileStats.AddCompressed(Buffer);
 
             Promise.SetValue(Buffer);
@@ -43,7 +40,7 @@ FOdysseyTileData::FromUncompressedBuffer(const FIoHash& InHash, const FSharedBuf
     );
 
     {
-        FOdysseyTileResidency& Residency = FOdysseyTileResidency::Get();
+        FOdysseyTileResidency& Residency = *TileData->Services->Residency;
         const FOdysseyTileResidency::FScope Scope(Residency);
         TileData->Touch(Scope);
     }
@@ -52,20 +49,19 @@ FOdysseyTileData::FromUncompressedBuffer(const FIoHash& InHash, const FSharedBuf
 }
 
 TSharedRef<FOdysseyTileData>
-FOdysseyTileData::FromCompressedBuffer(const FIoHash& InHash, const FCompressedBuffer& InCompressedBuffer)
+FOdysseyTileData::FromCompressedBuffer(const FOdysseyTileServices& InServices, const FIoHash& InHash, const FCompressedBuffer& InCompressedBuffer)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::FromCompressedBuffer);
 
     TSharedRef<FOdysseyTileData> TileData = MakeShared<FOdysseyTileData>();
+    TileData->Services = &InServices;
     TileData->Hash = InHash;
 
     TPromise<FCompressedBuffer> Promise;
     TileData->CompressedBuffer = Promise.GetFuture();
     Promise.SetValue(InCompressedBuffer);
 
-    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-
-    FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+    FOdysseyTileManagerStats& TileStats = *TileData->Services->Stats;
     TileStats.AddCompressed(TileData->CompressedBuffer.Get());
 
     TPromise<void> CacheCompressedPromise;
@@ -75,7 +71,7 @@ FOdysseyTileData::FromCompressedBuffer(const FIoHash& InHash, const FCompressedB
     TileData->CacheOnDisk(InCompressedBuffer);
 
     {
-        FOdysseyTileResidency& Residency = FOdysseyTileResidency::Get();
+        FOdysseyTileResidency& Residency = *TileData->Services->Residency;
         const FOdysseyTileResidency::FScope Scope(Residency);
         TileData->Touch(Scope);
     }
@@ -84,11 +80,12 @@ FOdysseyTileData::FromCompressedBuffer(const FIoHash& InHash, const FCompressedB
 }
 
 TSharedRef<FOdysseyTileData>
-FOdysseyTileData::FromBuffers(const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer, const FCompressedBuffer& InCompressedBuffer)
+FOdysseyTileData::FromBuffers(const FOdysseyTileServices& InServices, const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer, const FCompressedBuffer& InCompressedBuffer)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::FromBuffers);
 
     TSharedRef<FOdysseyTileData> TileData = MakeShared<FOdysseyTileData>();
+    TileData->Services = &InServices;
     TileData->Hash = InHash;
     TileData->UncompressedBuffer = InUncompressedBuffer;
 
@@ -96,9 +93,7 @@ FOdysseyTileData::FromBuffers(const FIoHash& InHash, const FSharedBuffer& InUnco
     TileData->CompressedBuffer = Promise.GetFuture();
     Promise.SetValue(InCompressedBuffer);
 
-    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-
-    FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+    FOdysseyTileManagerStats& TileStats = *TileData->Services->Stats;
     TileStats.AddUncompressed(TileData->UncompressedBuffer);
     TileStats.AddCompressed(TileData->CompressedBuffer.Get());
 
@@ -109,7 +104,7 @@ FOdysseyTileData::FromBuffers(const FIoHash& InHash, const FSharedBuffer& InUnco
     TileData->CacheOnDisk(InCompressedBuffer);
 
     {
-        FOdysseyTileResidency& Residency = FOdysseyTileResidency::Get();
+        FOdysseyTileResidency& Residency = *TileData->Services->Residency;
         const FOdysseyTileResidency::FScope Scope(Residency);
         TileData->Touch(Scope);
     }
@@ -122,7 +117,7 @@ FOdysseyTileData::GetUncompressedBuffer(FSharedBuffer& OutBuffer) const
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::GetUncompressedBuffer);
 
-    FOdysseyTileResidency& Residency = FOdysseyTileResidency::Get();
+    FOdysseyTileResidency& Residency = *Services->Residency;
     const FOdysseyTileResidency::FScope Scope(Residency);
     if (!LoadUncompressedBuffer())
     {
@@ -140,7 +135,7 @@ FOdysseyTileData::GetCompressedBuffer(FCompressedBuffer& OutBuffer) const
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::GetCompressedBuffer);
 
-    FOdysseyTileResidency& Residency = FOdysseyTileResidency::Get();
+    FOdysseyTileResidency& Residency = *Services->Residency;
     const FOdysseyTileResidency::FScope Scope(Residency);
     if (!LoadCompressedBuffer())
     {
@@ -175,8 +170,7 @@ FOdysseyTileData::LoadUncompressedBuffer() const
 
         if (!UncompressedBuffer.IsNull())
         {
-            FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-            FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+            FOdysseyTileManagerStats& TileStats = *Services->Stats;
             TileStats.AddUncompressed(UncompressedBuffer);
         }
     }
@@ -206,7 +200,7 @@ FOdysseyTileData::LoadCompressedBuffer() const
             return false;
         }
 
-        const FOdysseyTileDiskCacheFile& DiskCacheFile = FOdysseyTileManager::GetCacheOnDiskFile();
+        const FOdysseyTileDiskCacheFile& DiskCacheFile = Services->GetDiskCacheFile();
         Buffer = DiskCacheFile.Read(Location);
         if (Buffer.IsNull())
         {
@@ -214,9 +208,7 @@ FOdysseyTileData::LoadCompressedBuffer() const
             return false;
         }
 
-        FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-
-        FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+        FOdysseyTileManagerStats& TileStats = *Services->Stats;
         TileStats.AddCompressed(Buffer);
 
         TPromise<FCompressedBuffer> Promise;
@@ -239,7 +231,7 @@ FOdysseyTileData::CacheOnDisk(FCompressedBuffer InBuffer)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::CacheOnDisk);
 
-    FOdysseyTileDiskCacheFile& DiskCacheFile = FOdysseyTileManager::GetCacheOnDiskFile();
+    FOdysseyTileDiskCacheFile& DiskCacheFile = Services->GetDiskCacheFile();
     TFuture<FOdysseyTileDiskCacheLocation> Location = DiskCacheFile.Append(MoveTemp(InBuffer));
     CacheOnDiskCompletionEvent = Location.Then(
         [Self = AsShared()](TFuture<FOdysseyTileDiskCacheLocation> InLocation) -> void
@@ -267,8 +259,7 @@ FOdysseyTileData::OnCachedOnDisk(const FOdysseyTileDiskCacheLocation InLocation)
 
     if (bCached)
     {
-        FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-        FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+        FOdysseyTileManagerStats& TileStats = *Services->Stats;
         TileStats.AddCachedOnDisk(InLocation.Size);
     }
 }
@@ -291,9 +282,7 @@ FOdysseyTileData::TryEvictUncompressed(const FOdysseyTileResidency::FScope& InSc
         return;
     }
 
-    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-
-    FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+    FOdysseyTileManagerStats& TileStats = *Services->Stats;
     TileStats.RemoveUncompressed(UncompressedBuffer);
 
     UncompressedBuffer = FSharedBuffer();
@@ -320,9 +309,7 @@ FOdysseyTileData::TryEvictCompressed(const FOdysseyTileResidency::FScope& InScop
         return;
     }
 
-    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-
-    FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
+    FOdysseyTileManagerStats& TileStats = *Services->Stats;
     TileStats.RemoveCompressed(CompressedBuffer.Get());
 
     TPromise<FCompressedBuffer> Promise;

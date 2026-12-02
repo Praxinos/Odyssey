@@ -39,12 +39,6 @@ public:
         FScopeLock Lock;
     };
 
-    /**
-     * Returns the residency of the editor session.
-     * TODO(tile-manager-split): give the residency to the tile manager instead of this accessor.
-     */
-    static FOdysseyTileResidency& Get();
-
 public:
     /** Adds a tile data holding an uncompressed buffer as the most recently used one; returns its place. */
     FNode* LinkUncompressed(const FScope& InScope, TSharedRef<FOdysseyTileData> InTileData);

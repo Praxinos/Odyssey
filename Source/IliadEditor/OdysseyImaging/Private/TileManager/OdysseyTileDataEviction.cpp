@@ -5,23 +5,25 @@
 
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
-#include "OdysseyTileManager.h"
 #include "TileManager/OdysseyTileData.h"
+#include "TileManager/OdysseyTileManagerStats.h"
 #include "TileManager/OdysseyTileResidency.h"
+
+FOdysseyTileDataEviction::FOdysseyTileDataEviction(FOdysseyTileResidency& InResidency, FOdysseyTileManagerStats& InStats)
+    : Residency(InResidency)
+    , Stats(InStats)
+{
+}
 
 void
 FOdysseyTileDataEviction::EvictTiles(uint64 InMaxUncompressedSize, uint64 InMaxCompressedSize)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileDataEviction::EvictTiles);
 
-    FOdysseyTileResidency& Residency = FOdysseyTileResidency::Get();
     const FOdysseyTileResidency::FScope Scope(Residency);
 
-    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
-    FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
-
     FOdysseyTileResidency::FNode* NodeUncompressed = Residency.GetLeastRecentUncompressed(Scope);
-    while (NodeUncompressed && (uint64)TileStats.GetSizeUncompressed() > InMaxUncompressedSize)
+    while (NodeUncompressed && (uint64)Stats.GetSizeUncompressed() > InMaxUncompressedSize)
     {
         FOdysseyTileResidency::FNode* Node = NodeUncompressed;
         // Read the previous node first: evicting this one unlinks it.
@@ -32,7 +34,7 @@ FOdysseyTileDataEviction::EvictTiles(uint64 InMaxUncompressedSize, uint64 InMaxC
     }
 
     FOdysseyTileResidency::FNode* NodeCompressed = Residency.GetLeastRecentCompressed(Scope);
-    while (NodeCompressed && (uint64)TileStats.GetSizeCompressed() > InMaxCompressedSize)
+    while (NodeCompressed && (uint64)Stats.GetSizeCompressed() > InMaxCompressedSize)
     {
         FOdysseyTileResidency::FNode* Node = NodeCompressed;
         NodeCompressed = Node->GetPrevNode();

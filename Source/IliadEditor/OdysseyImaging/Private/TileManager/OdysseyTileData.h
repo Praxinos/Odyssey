@@ -11,6 +11,7 @@
 
 #include "OdysseyTileDiskCacheFile.h"
 #include "TileManager/OdysseyTileResidency.h"
+#include "TileManager/OdysseyTileServices.h"
 
 /** Holds the pixels of a deduplicated tile, in RAM and in the disk cache. Several tiles may share one tile data. Safe to call from any thread. */
 class FOdysseyTileData
@@ -18,13 +19,13 @@ class FOdysseyTileData
 {
 public:
     /** Creates the data of new pixels: compresses them in the background, then writes them to the disk cache. */
-    static TSharedRef<FOdysseyTileData> FromUncompressedBuffer(const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer);
+    static TSharedRef<FOdysseyTileData> FromUncompressedBuffer(const FOdysseyTileServices& InServices, const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer);
 
     /** Creates the data of saved pixels, decompressed on first use, and writes them to the disk cache. */
-    static TSharedRef<FOdysseyTileData> FromCompressedBuffer(const FIoHash& InHash, const FCompressedBuffer& InCompressedBuffer);
+    static TSharedRef<FOdysseyTileData> FromCompressedBuffer(const FOdysseyTileServices& InServices, const FIoHash& InHash, const FCompressedBuffer& InCompressedBuffer);
 
     /** Creates the data of pixels held in both forms, and writes them to the disk cache. */
-    static TSharedRef<FOdysseyTileData> FromBuffers(const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer, const FCompressedBuffer& InCompressedBuffer);
+    static TSharedRef<FOdysseyTileData> FromBuffers(const FOdysseyTileServices& InServices, const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer, const FCompressedBuffer& InCompressedBuffer);
 
 public:
     /**
@@ -94,6 +95,8 @@ private:
     /** Completes once the pixels are written to the disk cache, or the write failed. */
     TFuture<void> CacheOnDiskCompletionEvent;
 
+    /** What the data reaches outside itself; InServices of the factory, which outlives the data. */
+    const FOdysseyTileServices* Services = nullptr;
     /** The place of the data in the uncompressed list of the residency; null when out of it. */
     mutable FOdysseyTileResidency::FNode* UncompressedLRUNode = nullptr;
     /** The place of the data in the compressed list of the residency; null when out of it. */

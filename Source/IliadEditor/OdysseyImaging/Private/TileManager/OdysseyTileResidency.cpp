@@ -5,12 +5,6 @@
 
 #include "TileManager/OdysseyTileData.h"
 
-namespace UE::Odyssey::TileResidency::Private
-{
-/** The residency of the editor session; at namespace scope, so that it is destroyed after the tile manager, a function-local static. */
-FOdysseyTileResidency SessionResidency;
-}
-
 FOdysseyTileResidency::FScope::FScope(FOdysseyTileResidency& InResidency)
     : Residency(InResidency)
     , Lock(&InResidency.Mutex)
@@ -21,12 +15,6 @@ FOdysseyTileResidency&
 FOdysseyTileResidency::FScope::GetResidency() const
 {
     return Residency;
-}
-
-FOdysseyTileResidency&
-FOdysseyTileResidency::Get()
-{
-    return UE::Odyssey::TileResidency::Private::SessionResidency;
 }
 
 FOdysseyTileResidency::FNode*
