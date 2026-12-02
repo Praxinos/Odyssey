@@ -354,7 +354,9 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
     formatCtx.Blend(*dstBlock, *mPaintEngine.PaintBlock(), dstBlock->Rect(), invalidRect.Position());
     formatCtx.Finish();
 
-    mPaintEngine.PaintBlock()->Dirty();
+    // Only the bounds of the shape changed: the other tiles are neither composed nor committed.
+    const TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.PaintBlock();
+    paintBlock->Dirty(invalidRect);
 
     Flush();
     Commit();
