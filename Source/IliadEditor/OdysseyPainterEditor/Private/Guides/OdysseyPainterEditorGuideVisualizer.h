@@ -23,12 +23,15 @@ public:
     /** Creates the HUD element that draws a guide of this type. */
     virtual TSharedRef<FOdysseyHUDElement> CreateShape() const = 0;
 
-    /** Updates a shape created by CreateShape so it matches the guide. */
-    virtual void UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, const FVector2D& InTextureSize) const = 0;
+    /** Updates a shape created by CreateShape so it matches the guide at InFrame. */
+    virtual void UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const = 0;
 
-    /** Fills the positions of the guide's handles, in handle index order. */
-    virtual void GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const = 0;
+    /** Fills the positions of the guide's handles at InFrame, in handle index order. */
+    virtual void GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const = 0;
 
-    /** Moves the handle at InHandleIndex to InPosition and updates the guide accordingly. */
-    virtual void SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const = 0;
+    /**
+     * Moves the handle at InHandleIndex to InPosition and updates the guide at InFrame accordingly.
+     * If the guide has keys, this edits the key at InFrame, created if missing.
+     */
+    virtual void SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const = 0;
 };

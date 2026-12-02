@@ -12,6 +12,11 @@
 #include "OdysseyStyle.h"
 #include "SOdysseyAnimationTimelineControl.h"
 #include "OdysseyAnimation.h"
+#include "SOdysseyPainterEditorGuideTimelineKeys.h"
+#include "SOdysseyPainterEditorGuideTimelineNames.h"
+#include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
 
@@ -57,6 +62,7 @@ SOdysseyAnimationLayerStack::Construct(const FArguments& InArgs)
     mOnInactivateOutOfPegs = InArgs._OnInactivateOutOfPegs;
     mOnIsOutOfPegsChecked = InArgs._OnIsOutOfPegsChecked;
     mCustomValidRange = InArgs._CustomValidRange;
+    mGuideCollection = InArgs._GuideCollection;
     mOnScrubStart = InArgs._OnScrubStart;
     mOnScrubEnd = InArgs._OnScrubEnd;
 
@@ -119,12 +125,30 @@ SOdysseyAnimationLayerStack::RebuildWidgets()
             }
         )
         [
-            SAssignNew(mTreeView, SOdysseyAnimationLayerStackTreeView)
-            .LayerStack(layerStack)
-            .TimelinePosition(mTimelinePosition.Get())
-            .ExternalScrollbar(mTimelineScrollBarV)
-            .OnTreeViewScrolled(this, &SOdysseyAnimationLayerStack::OnTreeViewScrolled)
-            .CurrentFrame(this, &SOdysseyAnimationLayerStack::GetCurrentFrame)
+            SNew(SVerticalBox)
+            + SVerticalBox::Slot()
+            .FillHeight(1.0f)
+            [
+                SAssignNew(mTreeView, SOdysseyAnimationLayerStackTreeView)
+                .LayerStack(layerStack)
+                .TimelinePosition(mTimelinePosition.Get())
+                .ExternalScrollbar(mTimelineScrollBarV)
+                .OnTreeViewScrolled(this, &SOdysseyAnimationLayerStack::OnTreeViewScrolled)
+                .CurrentFrame(this, &SOdysseyAnimationLayerStack::GetCurrentFrame)
+            ]
+            + SVerticalBox::Slot()
+            .AutoHeight()
+            [
+                CreateGuidesTitle()
+            ]
+            + SVerticalBox::Slot()
+            .AutoHeight()
+            [
+                SNew(SOdysseyPainterEditorGuideTimelineNames)
+                .Visibility(this, &SOdysseyAnimationLayerStack::GetGuidesRowsVisibility)
+                .GuideCollection(mGuideCollection)
+                .RowHeight(GuideRowHeight)
+            ]
         ]
         + SSplitter::Slot()
         [
@@ -137,19 +161,43 @@ SOdysseyAnimationLayerStack::RebuildWidgets()
                 .TimelinePosition(mTimelinePosition.Get())
                 .CustomValidRange(mCustomValidRange)
                 [
-                    SAssignNew(mTimelineTreeView, SOdysseyAnimationTimelineTreeView)
-                    .LayerStack(layerStack)
-                    .CurrentFrame(this, &SOdysseyAnimationLayerStack::GetCurrentFrame)
-                    .TimelinePosition(mTimelinePosition.Get())
-                    .OnActivateOutOfPegs(mOnActivateOutOfPegs)
-                    .OnInactivateOutOfPegs(mOnInactivateOutOfPegs)
-                    .OnIsOutOfPegsChecked(mOnIsOutOfPegsChecked)
-                    .ExternalScrollbar(dummyScrollBar)
-                    .OnTreeViewScrolled(this, &SOdysseyAnimationLayerStack::OnTimelineTreeViewScrolled)
-                    .OnScrubStart(mOnScrubStart)
-                    .OnScrubEnd(mOnScrubEnd)
-                    .OnCurrentFrameChanged(this, &SOdysseyAnimationLayerStack::OnCurrentFrameChanged)
-                    .OnCurrentFrameCommited(this, &SOdysseyAnimationLayerStack::OnCurrentFrameCommited)
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot()
+                    .FillHeight(1.0f)
+                    [
+                        SAssignNew(mTimelineTreeView, SOdysseyAnimationTimelineTreeView)
+                        .LayerStack(layerStack)
+                        .CurrentFrame(this, &SOdysseyAnimationLayerStack::GetCurrentFrame)
+                        .TimelinePosition(mTimelinePosition.Get())
+                        .OnActivateOutOfPegs(mOnActivateOutOfPegs)
+                        .OnInactivateOutOfPegs(mOnInactivateOutOfPegs)
+                        .OnIsOutOfPegsChecked(mOnIsOutOfPegsChecked)
+                        .ExternalScrollbar(dummyScrollBar)
+                        .OnTreeViewScrolled(this, &SOdysseyAnimationLayerStack::OnTimelineTreeViewScrolled)
+                        .OnScrubStart(mOnScrubStart)
+                        .OnScrubEnd(mOnScrubEnd)
+                        .OnCurrentFrameChanged(this, &SOdysseyAnimationLayerStack::OnCurrentFrameChanged)
+                        .OnCurrentFrameCommited(this, &SOdysseyAnimationLayerStack::OnCurrentFrameCommited)
+                    ]
+                    + SVerticalBox::Slot()
+                    .AutoHeight()
+                    [
+                        // Empty band facing the guides title on the left side.
+                        SNew(SBox)
+                        .Visibility(this, &SOdysseyAnimationLayerStack::GetGuidesSectionVisibility)
+                        .HeightOverride(GuidesTitleHeight)
+                    ]
+                    + SVerticalBox::Slot()
+                    .AutoHeight()
+                    [
+                        SNew(SOdysseyPainterEditorGuideTimelineKeys)
+                        .Visibility(this, &SOdysseyAnimationLayerStack::GetGuidesRowsVisibility)
+                        .GuideCollection(mGuideCollection)
+                        .TimelinePosition(mTimelinePosition.Get())
+                        .CurrentFrame(this, &SOdysseyAnimationLayerStack::GetCurrentFrame)
+                        .RowHeight(GuideRowHeight)
+                        .OnFrameRequested(this, &SOdysseyAnimationLayerStack::OnCurrentFrameChanged)
+                    ]
                 ]
             ]
             + SHorizontalBox::Slot()
@@ -294,6 +342,50 @@ SOdysseyAnimationLayerStack::GetCurrentFrame() const
         return 0;
 
     return player->GetDisplayedFrame().FrameNumber.Value;
+}
+
+TSharedRef<SWidget>
+SOdysseyAnimationLayerStack::CreateGuidesTitle()
+{
+    return SNew(SBox)
+        .Visibility(this, &SOdysseyAnimationLayerStack::GetGuidesSectionVisibility)
+        .HeightOverride(GuidesTitleHeight)
+        .VAlign(VAlign_Center)
+        .Padding(FMargin(4.f, 0.f))
+        [
+            SNew(SCheckBox)
+            .IsChecked(this, &SOdysseyAnimationLayerStack::GetGuidesExpandedState)
+            .OnCheckStateChanged(this, &SOdysseyAnimationLayerStack::OnGuidesExpandedChanged)
+            .ToolTipText(LOCTEXT("guides-section.tooltip", "Show the guide keys in the timeline"))
+            [
+                SNew(STextBlock)
+                .Text(LOCTEXT("guides-section.title", "Guides"))
+            ]
+        ];
+}
+
+EVisibility
+SOdysseyAnimationLayerStack::GetGuidesSectionVisibility() const
+{
+    return mGuideCollection.IsBound() ? EVisibility::Visible : EVisibility::Collapsed;
+}
+
+EVisibility
+SOdysseyAnimationLayerStack::GetGuidesRowsVisibility() const
+{
+    return mGuideCollection.IsBound() && mAreGuidesExpanded ? EVisibility::Visible : EVisibility::Collapsed;
+}
+
+ECheckBoxState
+SOdysseyAnimationLayerStack::GetGuidesExpandedState() const
+{
+    return mAreGuidesExpanded ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+}
+
+void
+SOdysseyAnimationLayerStack::OnGuidesExpandedChanged(ECheckBoxState iState)
+{
+    mAreGuidesExpanded = iState == ECheckBoxState::Checked;
 }
 
 void

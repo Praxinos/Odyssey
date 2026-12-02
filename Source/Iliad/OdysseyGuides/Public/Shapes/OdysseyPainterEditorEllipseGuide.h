@@ -23,6 +23,28 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
     /** Ellipse rotation in degrees. */
     UPROPERTY(EditAnywhere, Category="Ellipse")
     float Angle = 0.0f;
+
+    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
+    static FOdysseyPainterEditorEllipseGuideState Interpolate(const FOdysseyPainterEditorEllipseGuideState& InA, const FOdysseyPainterEditorEllipseGuideState& InB, double InAlpha);
+};
+
+/** Ellipse geometry at a given animation frame. */
+USTRUCT()
+struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideKey
+{
+    GENERATED_BODY()
+
+    /** Animation frame of the key. */
+    UPROPERTY(EditAnywhere, Category="Key")
+    int32 Frame = 0;
+
+    /** How the state reaches the next key. */
+    UPROPERTY(EditAnywhere, Category="Key")
+    EOdysseyPainterEditorGuideKeyInterpolation Interpolation = EOdysseyPainterEditorGuideKeyInterpolation::Linear;
+
+    /** Ellipse geometry at this frame. */
+    UPROPERTY(EditAnywhere, Category="Key", meta=(ShowOnlyInnerProperties))
+    FOdysseyPainterEditorEllipseGuideState State;
 };
 
 /** A visual guide represented by a rotated ellipse in normalized texture space. */
@@ -37,7 +59,23 @@ public:
     /** Returns the ellipse guide type. */
     virtual EOdysseyPainterEditorGuideType GetGuideType() const override;
 
-    /** Current ellipse geometry. */
+    //UOdysseyPainterEditorGuide key overrides
+    virtual void GetKeyTimes(TArray<FOdysseyPainterEditorGuideKeyTime>& OutKeyTimes) const override;
+    virtual void AddKey(int32 InFrame) override;
+    virtual void RemoveKey(int32 InFrame) override;
+    virtual bool MoveKey(int32 InFromFrame, int32 InToFrame) override;
+    virtual void SetKeyInterpolation(int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation) override;
+
+    /** Returns the ellipse geometry at InFrame. */
+    FOdysseyPainterEditorEllipseGuideState Evaluate(int32 InFrame) const;
+    /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
+    FOdysseyPainterEditorEllipseGuideState& FindOrAddStateAt(int32 InFrame);
+
+    /** Ellipse geometry used when the guide has no keys. */
     UPROPERTY(EditAnywhere, Category="Ellipse", meta=(ShowOnlyInnerProperties))
     FOdysseyPainterEditorEllipseGuideState State;
+
+    /** Animated ellipse geometry, sorted by frame, one key per frame. When not empty, it overrides State. Edited from the timeline. */
+    UPROPERTY()
+    TArray<FOdysseyPainterEditorEllipseGuideKey> Keys;
 };

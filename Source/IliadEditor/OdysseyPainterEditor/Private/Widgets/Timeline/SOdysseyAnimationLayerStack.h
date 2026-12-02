@@ -19,6 +19,7 @@ class FOdysseyPainterEditorAnimationTimelinePosition;
 class UOdysseyAnimation;
 class UOdysseyAnimationPlayer;
 class FOdysseyPainterEditor;
+class UOdysseyPainterEditorGuideCollection;
 
 class SOdysseyAnimationLayerStack
     : public SCompoundWidget
@@ -39,6 +40,8 @@ public:
         SLATE_ATTRIBUTE( float, PlaybackFramesPerSecond )
         SLATE_ATTRIBUTE( TSharedPtr<FOdysseyPainterEditorAnimationTimelinePosition>, TimelinePosition )
         SLATE_ATTRIBUTE( FInt32Range, CustomValidRange)
+        /** Guides of the animation, shown as a dope sheet under the layers. Leave unbound to hide the guides section. */
+        SLATE_ATTRIBUTE( UOdysseyPainterEditorGuideCollection*, GuideCollection )
         SLATE_EVENT(SOdysseyAnimationTimelineOutOfPegsKey::FOnActivateOutOfPegs, OnActivateOutOfPegs)
         SLATE_EVENT(FSimpleDelegate, OnInactivateOutOfPegs)
         SLATE_EVENT(SOdysseyAnimationTimelineOutOfPegsKey::FOnIsOutOfPegsChecked, OnIsOutOfPegsChecked)
@@ -72,7 +75,19 @@ private:
 
     int GetCurrentFrame() const;
 
+    // Guides section
+    TSharedRef<SWidget> CreateGuidesTitle();
+    EVisibility GetGuidesSectionVisibility() const;
+    EVisibility GetGuidesRowsVisibility() const;
+    ECheckBoxState GetGuidesExpandedState() const;
+    void OnGuidesExpandedChanged(ECheckBoxState iState);
+
 private:
+    /** Height of the guides section title, shared by both sides of the splitter so the rows stay aligned. */
+    static constexpr float GuidesTitleHeight = 22.0f;
+    /** Height of one guide row in the dope sheet. */
+    static constexpr float GuideRowHeight = 20.0f;
+
     TSlateAttribute<UOdysseyAnimation*> mAnimation;
     TAttribute<UOdysseyAnimationPlayer*> mPlayer;
     TAttribute<EVisibility> mPlayerControlsVisibility;
@@ -80,6 +95,9 @@ private:
     TAttribute<float> mPlaybackFramesPerSecond;
     TAttribute<TSharedPtr<FOdysseyPainterEditorAnimationTimelinePosition>> mTimelinePosition;
     TAttribute<FInt32Range> mCustomValidRange;
+    TAttribute<UOdysseyPainterEditorGuideCollection*> mGuideCollection;
+    /** Whether the guides dope sheet rows are shown; the section title stays visible. */
+    bool mAreGuidesExpanded = false;
     SOdysseyAnimationTimelineOutOfPegsKey::FOnActivateOutOfPegs mOnActivateOutOfPegs;
     FSimpleDelegate mOnInactivateOutOfPegs;
     SOdysseyAnimationTimelineOutOfPegsKey::FOnIsOutOfPegsChecked mOnIsOutOfPegsChecked;
