@@ -56,6 +56,8 @@ private:
     TSharedRef<IDetailCustomization> CreateGuideDetails();
     /** Frame shown in the viewport, or INDEX_NONE without an editor. */
     int32 GetDisplayedFrame() const;
+    /** Whether the Details view can edit the selected guide: false without a selection or when the guide is locked. */
+    bool IsSelectedGuideEditable() const;
     TSharedRef<SWidget> MakeAddMenu();
     TSharedRef<ITableRow> MakeGuideRow(TWeakObjectPtr<UOdysseyPainterEditorGuide> Guide, const TSharedRef<STableViewBase>& OwnerTable);
     TOptional<EItemDropZone> CanDropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuide);

@@ -46,6 +46,8 @@ void SOdysseyPainterEditorGuidesPanel::Construct(const FArguments& Args)
     DetailsArgs.bAllowSearch = false;
     DetailsArgs.NameAreaSettings = FDetailsViewArgs::HideNameArea;
     mDetailsView = PropertyEditor.CreateDetailView(DetailsArgs);
+    // A locked guide shows its details read-only. It is unlocked from its row in the list.
+    mDetailsView->SetIsPropertyEditingEnabledDelegate(FIsPropertyEditingEnabled::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::IsSelectedGuideEditable));
     mDetailsView->RegisterInstancedCustomPropertyLayout(UOdysseyPainterEditorGuide::StaticClass(), FOnGetDetailCustomizationInstance::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::CreateGuideDetails));
 
     SAssignNew(mListView, SListView<TWeakObjectPtr<UOdysseyPainterEditorGuide>>)
@@ -129,6 +131,12 @@ TSharedRef<IDetailCustomization> SOdysseyPainterEditorGuidesPanel::CreateGuideDe
 int32 SOdysseyPainterEditorGuidesPanel::GetDisplayedFrame() const
 {
     return mEditor ? mEditor->GetDisplayedFrame() : INDEX_NONE;
+}
+
+bool SOdysseyPainterEditorGuidesPanel::IsSelectedGuideEditable() const
+{
+    const UOdysseyPainterEditorGuide* SelectedGuide = mSelectedGuide.Get();
+    return SelectedGuide && !SelectedGuide->bLocked;
 }
 
 void SOdysseyPainterEditorGuidesPanel::PostUndo(bool bSuccess)
@@ -301,7 +309,12 @@ void SOdysseyPainterEditorGuidesPanel::SelectGuide(TWeakObjectPtr<UOdysseyPainte
         mDetailsView->SetObject(Guide.Get());
     FOdysseyPainterEditor* Editor = mEditor;
     if (Editor && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool())
+    {
         Editor->GetGuideEditTool()->SetGuide(Guide.Get());
+        // The viewport edit stops when the newly selected guide is locked or hidden.
+        if (!Editor->GetGuideEditTool()->IsActivable())
+            Editor->InactivateTemporaryTool();
+    }
 }
 
 FReply SOdysseyPainterEditorGuidesPanel::ToggleVisibility(UOdysseyPainterEditorGuide* Guide)

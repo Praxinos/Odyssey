@@ -107,7 +107,7 @@ void FOdysseyPainterEditorGuideDetailCustomization::ApplyState()
 {
     UOdysseyPainterEditorGuide* Guide = mGuide.Get();
     const int32 Frame = mFrame.Get();
-    if (!Guide || !mState.IsValid() || Frame == INDEX_NONE)
+    if (!Guide || Guide->bLocked || !mState.IsValid() || Frame == INDEX_NONE)
         return;
 
     // Merges into the property editor's transaction when one is open, such as during a slider drag.
