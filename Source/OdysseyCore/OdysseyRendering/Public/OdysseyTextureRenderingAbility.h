@@ -124,6 +124,12 @@ protected:
      * so that a replacement is given in content space.
      */
     virtual FMatrix GetContentTransform(const FOdysseyRenderContext* RenderContext) const { return FMatrix::Identity; }
+
+    /**
+     * Builds the render of the content of this node. Returns false, leaving the function empty, when there is nothing to render.
+     * BuildRenderPipeline() skips it when the context replaces the whole render or the content of a non-composite node
+     * (FOdysseyRenderOverride::ContentReplacement): overrides must not rely on it for other effects, such as caches.
+     */
     virtual bool BuildRenderPipelineInternal(
         FRenderFunction& oRenderFunction,
         const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext

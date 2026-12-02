@@ -354,6 +354,8 @@ public:
      * loaded synchronously from the disk/compression cache.
      */
     TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const;
+    /** Returns the number of tile textures requested by GetTileTextures() since the session began, missing tiles included. */
+    uint64 GetTileTextureRequestCount() const;
 
     /** Blocking game-thread access for serialization; may wait for GPU readback, compression and disk I/O.
      * Returns true with a null buffer for an empty tile, and false on a data retrieval error. */
@@ -478,6 +480,8 @@ private:
     TAtomic<bool> bGPUCacheMaintenanceQueued{false};
     /** Number of tiles uploaded from RAM to the GPU since the session began; a fast growth means the GPU budget is too small. */
     TAtomic<uint64> GPUUploadCount{0};
+    /** Counter returned by GetTileTextureRequestCount(); GetTileTextures() adds the number of ids it is given. */
+    TAtomic<uint64> TileTextureRequestCount{0};
 
     TArray64<TSharedPtr<FTile>> Tiles;
     TArray64<FOdysseyTileId> FreeTiles;

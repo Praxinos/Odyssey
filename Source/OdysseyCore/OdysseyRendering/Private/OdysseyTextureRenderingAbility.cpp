@@ -220,11 +220,13 @@ bool IOdysseyTextureRenderingAbility::BuildRenderPipeline(FRenderFunction& OutRe
     }
     Parents.Add(this);
     const FOdysseyRenderOverride* Override = RenderContext ? RenderContext->Find(*this) : nullptr;
+    // A content replacement takes the place of the content: building the content would only load tiles it never shows.
+    const bool bReplacesContent = Override && !Override->RenderReplacement && Override->ContentReplacement && !BuildsCompositeContent();
     if (Override && Override->RenderReplacement)
     {
         OutRenderFunction = Override->RenderReplacement;
     }
-    else
+    else if (!bReplacesContent)
     {
         BuildRenderPipelineInternal(OutRenderFunction, Parents, RenderContext);
     }

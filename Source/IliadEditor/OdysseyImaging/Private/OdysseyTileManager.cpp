@@ -40,6 +40,7 @@ TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_LiveSlots, TEXT("Odyssey/TileManage
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_UniqueTileData, TEXT("Odyssey/TileManager/Unique tile data"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_PendingReadBacks, TEXT("Odyssey/TileManager/Pending readbacks"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_GPUUploads, TEXT("Odyssey/TileManager/GPU uploads"));
+TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_TileTextureRequests, TEXT("Odyssey/TileManager/Tile texture requests"));
 
 static FAutoConsoleCommand GOdysseyTileManagerDumpStatsCommand(
     TEXT("Odyssey.TileManager.DumpStats"),
@@ -1165,6 +1166,7 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
 
     check(IsInGameThread());
     FOdysseyTileManager* Self = const_cast<FOdysseyTileManager*>(this);
+    Self->TileTextureRequestCount += InTileIds.Num();
     TArray<TPromise<TSharedPtr<FTileTextureHandle>>> RenderThreadPromises;
     RenderThreadPromises.Reserve(InTileIds.Num());
 
@@ -1529,6 +1531,7 @@ FOdysseyTileManager::TraceStats()
     TRACE_COUNTER_SET(OdysseyTileManager_UniqueTileData, Counts.NumUniqueTileData);
     TRACE_COUNTER_SET(OdysseyTileManager_PendingReadBacks, Counts.NumPendingReadBacks);
     TRACE_COUNTER_SET(OdysseyTileManager_GPUUploads, int64(GPUUploadCount.Load()));
+    TRACE_COUNTER_SET(OdysseyTileManager_TileTextureRequests, int64(TileTextureRequestCount.Load()));
 #endif
 }
 
@@ -1552,6 +1555,13 @@ FOdysseyTileManager::LogStats()
         Stats.GetNumTilesOnDisk(), Stats.GetSizeOnDisk() / BytesPerMB);
     UE_LOGF(LogOdysseyTileManager, Display, "  Tile slots: %lld live of %lld; unique tile data: %lld; pending readbacks: %lld; GPU uploads: %llu",
         Counts.NumLiveSlots, Counts.NumSlots, Counts.NumUniqueTileData, Counts.NumPendingReadBacks, GPUUploadCount.Load());
+    UE_LOGF(LogOdysseyTileManager, Display, "  Tile texture requests: %llu", TileTextureRequestCount.Load());
+}
+
+uint64
+FOdysseyTileManager::GetTileTextureRequestCount() const
+{
+    return TileTextureRequestCount.Load();
 }
 
 void

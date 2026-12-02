@@ -24,6 +24,8 @@
 #include "OdysseyTextureLayerImageRaster.h"
 #include "OdysseyTextureLayerStack.h"
 #include "OdysseyTextureLayerStackUserData.h"
+#include "OdysseyTileId.h"
+#include "OdysseyTileManagerDiagnostics.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyRasterContentBlocks.h"
 
@@ -120,6 +122,46 @@ FLinearColor ReadCommitted(const UOdysseyTextureLayerImageRaster* Layer, FIntPoi
     return Pixels.IsValidIndex(Position.Y * Width + Position.X) ? Pixels[Position.Y * Width + Position.X] : FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
 }
 
+/** Returns the tile identifiers of an image, read from its private tile table. */
+TMap<FIntPoint, FOdysseyTileId> ReadTileIds(const UOdysseyTiledImage& Image)
+{
+    const UClass* ImageClass = Image.GetClass();
+    const FMapProperty* Property = FindFProperty<FMapProperty>(ImageClass, TEXT("Tiles"));
+    if (!Property)
+    {
+        UE_LOGF(LogTemp, Error, "UOdysseyTiledImage has no Tiles map property.");
+        return {};
+    }
+    return *Property->ContainerPtrToValuePtr<TMap<FIntPoint, FOdysseyTileId>>(&Image);
+}
+
+/** Returns the coordinates of the tiles whose identifier changed or which appeared or disappeared. */
+TArray<FIntPoint> FindChangedTiles(const TMap<FIntPoint, FOdysseyTileId>& Before, const TMap<FIntPoint, FOdysseyTileId>& After)
+{
+    TSet<FIntPoint> Coordinates;
+    const int32 MaxCoordinates = Before.Num() + After.Num();
+    Coordinates.Reserve(MaxCoordinates);
+    Before.GetKeys(Coordinates);
+    for (const TPair<FIntPoint, FOdysseyTileId>& Tile : After)
+    {
+        Coordinates.Add(Tile.Key);
+    }
+
+    TArray<FIntPoint> Changed;
+    const int32 NumCoordinates = Coordinates.Num();
+    Changed.Reserve(NumCoordinates);
+    for (const FIntPoint& Coordinate : Coordinates)
+    {
+        const FOdysseyTileId* BeforeId = Before.Find(Coordinate);
+        const FOdysseyTileId* AfterId = After.Find(Coordinate);
+        if (!BeforeId || !AfterId || !(*BeforeId == *AfterId))
+        {
+            Changed.Add(Coordinate);
+        }
+    }
+    return Changed;
+}
+
 bool IsShown(const UOdysseyTextureLayerImageRaster* Layer)
 {
     FOdysseyRenderContext Context;
@@ -155,11 +197,19 @@ bool FOdysseyPaintEngineTest::RunTest(const FString& Parameters)
     Engine.Update(Blend);
     TestTrue(TEXT("The views show the stroke"), ReadShown(Layer, Inside).Equals(Red, Tolerance));
     TestTrue(TEXT("The views show the pixels outside the stroke"), ReadShown(Layer, Outside).Equals(Background, Tolerance));
+    const uint64 RequestsBeforeShown = Odyssey::TileManager::GetTileTextureRequestCount();
+    ReadShown(Layer, Inside);
+    const uint64 RequestsAfterShown = Odyssey::TileManager::GetTileTextureRequestCount();
+    TestEqual(TEXT("The views of an edited layer do not load its tiles"), RequestsAfterShown, RequestsBeforeShown);
     TestTrue(TEXT("The tiles are not painted before the commit"), ReadCommitted(Layer, Inside).Equals(Background, Tolerance));
     Engine.EndEdit();
     TestFalse(TEXT("Ending the edit ends it"), Engine.GetEdit().IsValid() || IsShown(Layer));
     TestFalse(TEXT("Ending the edit frees the paint block"), Engine.PaintBlock().IsValid());
     TestTrue(TEXT("An ended edit leaves the tiles"), ReadCommitted(Layer, Inside).Equals(Background, Tolerance));
+    const uint64 RequestsBeforeLayer = Odyssey::TileManager::GetTileTextureRequestCount();
+    ReadShown(Layer, Inside);
+    const uint64 RequestsAfterLayer = Odyssey::TileManager::GetTileTextureRequestCount();
+    TestTrue(TEXT("The views of a layer without edit load its tiles"), RequestsAfterLayer > RequestsBeforeLayer);
 
     // Reset: the edit goes on from the original pixels.
     Engine.BeginEdit(Odyssey::RasterContentBlocks::BeginBlockEdit(Layer->GetRasterContent()).ToSharedRef());
@@ -170,12 +220,18 @@ bool FOdysseyPaintEngineTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Discarding the stroke keeps the edit"), Engine.GetEdit().IsValid() && IsShown(Layer));
     TestTrue(TEXT("Discarding the stroke shows the original pixels"), ReadShown(Layer, Inside).Equals(Background, Tolerance));
 
-    // Commit: one undoable change of the tiles.
+    // Commit: one undoable change of the tiles the stroke dirties.
+    const UOdysseyTiledImage* TiledImage = Layer->GetTiledImage();
+    const TMap<FIntPoint, FOdysseyTileId> TilesBefore = ReadTileIds(*TiledImage);
     PaintStroke(Engine);
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyPaintEngineTests", "Commit", "Paint stroke"));
         TestTrue(TEXT("Commit the stroke"), Engine.Commit(Blend));
     }
+    const TMap<FIntPoint, FOdysseyTileId> TilesAfter = ReadTileIds(*TiledImage);
+    const TArray<FIntPoint> ChangedTiles = FindChangedTiles(TilesBefore, TilesAfter);
+    const bool bOnlyOriginTileChanged = ChangedTiles.Num() == 1 && ChangedTiles.Contains(FIntPoint::ZeroValue);
+    TestTrue(TEXT("Only the tile the stroke touches is committed"), bOnlyOriginTileChanged);
     TestFalse(TEXT("A commit ends the edit"), Engine.GetEdit().IsValid() || IsShown(Layer));
     TestTrue(TEXT("A commit keeps the paint block for the next stroke"), Engine.PaintBlock().IsValid());
     TestTrue(TEXT("The tiles hold the stroke"), ReadCommitted(Layer, Inside).Equals(Red, Tolerance));
