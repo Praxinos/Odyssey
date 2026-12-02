@@ -663,7 +663,7 @@ FArianeEditor::ExtendLevelEditorToolbar( UToolMenu* iToolbar )
         FNewToolMenuDelegate::CreateLambda(
             [this](UToolMenu* iToolMenu)
             {
-                ExtendToolbarSaveAssetButton(iToolMenu);
+                //ExtendToolbarSaveAssetButton(iToolMenu);
                 ExtendToolbarToolParameters(iToolMenu);
             }
         )
