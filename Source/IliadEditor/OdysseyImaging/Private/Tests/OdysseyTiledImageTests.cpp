@@ -66,15 +66,24 @@ struct FOdysseyTileManagerTestAccess
     static bool IsCached(FOdysseyTileId Id, uint32 Size = 32, EPixelFormat Format = PF_R8G8B8A8)
     {
         FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
-        const TSharedPtr<FOdysseyTileManager::FTile> Tile = Manager.Tiles[Id.Index];
+        TSharedPtr<FOdysseyTileManager::FTile> Tile;
+        if (Manager.Table.FindTile(Id, Tile) != EOdysseyTileLookup::Found)
+        {
+            return false;
+        }
+
         FScopeLock TileLock(&Tile->Mutex);
         const TSharedPtr<FOdysseyTileManager::FTileData> Data = Tile->TileData.IsReady() ? Tile->TileData.Get() : nullptr;
         FScopeLock Lock(&Manager.GPUCacheMutex);
-        return Tile->Id == Id && Data && Manager.GPUTextures.Contains({Data.Get(), Size, Format});
+        return Data && Manager.GPUTextures.Contains({Data.Get(), Size, Format});
     }
     static void Poll(FOdysseyTileManager& Manager, FOdysseyTileId Id)
     {
-        Manager.TryLoadTileFromReadBack(Manager.Tiles[Id.Index]);
+        TSharedPtr<FOdysseyTileManager::FTile> Tile;
+        if (Manager.Table.FindTile(Id, Tile) == EOdysseyTileLookup::Found)
+        {
+            Manager.TryLoadTileFromReadBack(Tile);
+        }
     }
 };
 

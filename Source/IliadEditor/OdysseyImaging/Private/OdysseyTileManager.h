@@ -20,6 +20,7 @@
 #include "TileManager/OdysseyTileDataEviction.h"
 #include "TileManager/OdysseyTileResidency.h"
 #include "TileManager/OdysseyTileServices.h"
+#include "TileManager/OdysseyTileTable.h"
 #include "TileManager/OdysseyTileManagerStats.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
@@ -47,7 +48,7 @@ class UTexture;
  * Threads and locks:
  * | Data                                     | Threads              | Lock                 |
  * |------------------------------------------|----------------------|----------------------|
- * | Tiles, FreeTiles (slot table)            | game, render         | FreeTilesMutex       |
+ * | FOdysseyTileTable (slot table)           | game, render         | table lock           |
  * | one FOdysseyTile (futures, readbacks)    | game, render         | FOdysseyTile::Mutex  |
  * | HashToTileData                           | render, game         | HashToTileDataMutex  |
  * | FOdysseyTileResidency lists and buffers  | game, render         | residency lock       |
@@ -200,9 +201,6 @@ private:
     /** Publishes the stats as trace counters, shown by Unreal Insights when the counters channel is traced. */
     void TraceStats();
 
-    template<typename... ArgsType>
-    TSharedPtr<FTile> CreateNewTile(ArgsType&&... Args);
-
     void TryLoadTileFromReadBack(TSharedPtr<FTile> InTile);
     void LoadTileFromReadBack(TSharedPtr<FTile> InTile);
     /** Removes from PendingTilesToReadBack the tiles whose readback has started. Game thread only. */
@@ -260,7 +258,6 @@ private:
     friend struct FOdysseyTileManagerTestAccess;
 #endif
 
-    FCriticalSection FreeTilesMutex;
     FCriticalSection HashToTileDataMutex;
     FCriticalSection GPUCacheMutex;
     TMap<FGPUCacheKey, FGPUCachedTile> GPUTextures;
@@ -274,8 +271,8 @@ private:
     bool bGPUCacheDirty = false;
     TAtomic<bool> bGPUCacheMaintenanceQueued{false};
 
-    TArray64<TSharedPtr<FTile>> Tiles;
-    TArray64<FOdysseyTileId> FreeTiles;
+    /** The slots of the tiles of the session. */
+    FOdysseyTileTable Table;
 
     TMultiMap<FIoHash, TSharedPtr<FTileData>> HashToTileData;
     TArray<TSharedPtr<FTile>> PendingTilesToReadBack;

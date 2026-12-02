@@ -582,7 +582,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
         FTileToCreate& TileToCreate = TilesToCreate[Index];
 
         //Create a new tile representing the new version of the updated tile
-        TSharedPtr<FTile> Tile = CreateNewTile();
+        TSharedPtr<FTile> Tile = Table.AllocatePendingTile();
         TileToCreate.Tile = Tile;
 
         PendingTilesToReadBack.Add(Tile);
@@ -778,7 +778,7 @@ FOdysseyTileManager::CreateTile(const FIoHash& InHash, const FCompressedBuffer& 
         }
     }
 
-    TSharedPtr<FTile> Tile = CreateNewTile(TileData);
+    TSharedPtr<FTile> Tile = Table.AllocateTile(TileData);
     return Tile->Id;
 }
 
@@ -877,7 +877,7 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
             TileData = FTileData::FromUncompressedBuffer(TileServices, TileBuffer.Hash, TileBuffer.Buffer);
             HashToTileData.Add(TileBuffer.Hash, TileData);
         }
-        CreatedTile.Id = CreateNewTile(TileData)->Id;
+        CreatedTile.Id = Table.AllocateTile(TileData)->Id;
     }
     return CreatedTiles;
 }
@@ -960,37 +960,6 @@ FOdysseyTileManager::IsTileEmpty(FMemoryView InTile, EPixelFormat InTileFormat)
     }
 }
 
-template<typename... ArgsType>
-TSharedPtr<FOdysseyTileManager::FTile>
-FOdysseyTileManager::CreateNewTile(ArgsType&&... Args)
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::CreateNewTile);
-
-    TSharedPtr<FTile> Tile;
-    {
-        FScopeLock Lock(&FreeTilesMutex);
-        FOdysseyTileId TileId;
-        if (FreeTiles.Num() > 0)
-        {
-            //Retrieve the first FreeTile
-            TileId = FreeTiles[0];
-            FreeTiles.RemoveAtSwap(0);
-        }
-        else
-        {
-            //Create a brand new Tile
-            TileId.Index = Tiles.Num();
-            TileId.Generation = 0;
-            Tiles.AddDefaulted();
-        }
-        Tile = MakeShared<FTile>(TileId);
-        Tiles[TileId.Index] = Tile;
-        Tile->Initialize(Forward<ArgsType>(Args)...);
-    }
-
-    return Tile;
-}
-
 void
 FOdysseyTileManager::TryLoadTileFromReadBack(TSharedPtr<FTile> InTile)
 {
@@ -1049,17 +1018,7 @@ FOdysseyTileManager::LoadTileFromReadBack(TSharedPtr<FTile> InTile)
 
                 if (IsEmpty) //Is Empty
                 {
-                    //We have 2 locks here
-                    //1 to Modify FreeTiles
-                    //1 to the Tile itself
-                    FScopeLock Lock(&FreeTilesMutex);
-                    FScopeLock TileLock(&InTile->Mutex);
-
-                    InTile->CompleteReadBack(nullptr);
-
-                    FOdysseyTileId TileId = InTile->Id;
-                    TileId.Generation++;
-                    FreeTiles.Add(TileId);
+                    Table.ReleaseEmptyTile(*InTile);
                     return;
                 }
             }
@@ -1145,28 +1104,17 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
         TSharedFuture<TSharedPtr<FTileTextureHandle>> Future = Promise.GetFuture().Share();
         Futures.Add(MoveTemp(Future));
 
-        //Check if TileIndex is out of bounds
-        if (!TileId.IsValid() || TileId.Index >= (uint64)Tiles.Num())
+        //A stale id designates a tile found empty and freed
+        TSharedPtr<FTile> Tile;
+        if (Table.FindTile(TileId, Tile) != EOdysseyTileLookup::Found)
         {
             Promise.SetValue(TSharedPtr<FTileTextureHandle>());
             continue;
         }
-
-        //Retrieve Tile
-        TSharedPtr<FTile> Tile = Tiles[TileId.Index];
 
         //We read the tile here
         //We lock its mutex to ensure it is not modified by another thread
         FScopeLock TileLock(&Tile->Mutex);
-
-        //If Tile.Id does not correspond to TileId
-        //it indicates the tile corresponding to the TileId was empty
-        //and freed.
-        if (Tile->Id != TileId)
-        {
-            Promise.SetValue(TSharedPtr<FTileTextureHandle>());
-            continue;
-        }
 
         //Check if the Tile has a CreationTexture
         //Indicating the Tile's ReadBack has not yet finished
@@ -1320,23 +1268,22 @@ FOdysseyTileManager::GetTileCompressedBuffer(FOdysseyTileId InTileId, FCompresse
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::GetTileCompressedBuffer);
 
     OutBuffer = FCompressedBuffer();
-    if (InTileId.Index >= (uint64)Tiles.Num())
+    TSharedPtr<FTile> Tile;
+    const EOdysseyTileLookup Lookup = Table.FindTile(InTileId, Tile);
+    if (Lookup == EOdysseyTileLookup::OutOfRange)
+    {
         return false;
+    }
 
-    TSharedPtr<FTile> Tile = Tiles[InTileId.Index];
-
-    //We read the tile here
-    //We lock its mutex to ensure it is not modified by another thread
-    FScopeLock TileLock(&Tile->Mutex);
-
-    //If Tile.Id does not correspond to TileId
-    //it indicates the tile corresponding to the TileId was empty
-    //and freed.
-    if (Tile->Id != InTileId)
+    if (Lookup == EOdysseyTileLookup::Stale)
     {
         // Slots are only reused after the previous generation was found to be empty.
         return true;
     }
+
+    //We read the tile here
+    //We lock its mutex to ensure it is not modified by another thread
+    FScopeLock TileLock(&Tile->Mutex);
 
     //If readback is still valid, we need to start reading back
     if (Tile->GPUReadBackState == FTile::EGPUReadBackState::Idle)
@@ -1361,20 +1308,16 @@ FOdysseyTileManager::GetTileHash(FOdysseyTileId InTileId, FIoHash& OutHash)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::GetTileHash);
 
-    if (InTileId.Index >= (uint64)Tiles.Num())
+    //A stale id designates a tile found empty and freed: it has no hash
+    TSharedPtr<FTile> Tile;
+    if (Table.FindTile(InTileId, Tile) != EOdysseyTileLookup::Found)
+    {
         return false;
-
-    TSharedPtr<FTile> Tile = Tiles[InTileId.Index];
+    }
 
     //We read the tile here
     //We lock its mutex to ensure it is not modified by another thread
     FScopeLock TileLock(&Tile->Mutex);
-
-    //If Tile.Id does not correspond to TileId
-    //it indicates the tile corresponding to the TileId was empty
-    //and freed.
-    if (Tile->Id != InTileId)
-        return false;
 
     //If readback is still valid, we need to start reading back
     if (Tile->GPUReadBackState == FTile::EGPUReadBackState::Idle)
@@ -1418,16 +1361,18 @@ FOdysseyTileManager::WaitUntilAllTilesAreCached(bool InEvictTiles)
     }
     RemoveStartedReadBacks();
 
-    for (TSharedPtr<FTile>& Tile : Tiles)
+    Table.ForEachTile([](const TSharedPtr<FTile>& Tile) -> void
     {
         //Calling Tile.TileData.Get() waits until GPU Readback is finished
         TSharedPtr<FTileData> TileData = Tile->TileData.Get();
         if (!TileData)
-            continue;
+        {
+            return;
+        }
 
         //Then wait until the caching process is finished
         TileData->WaitUntilCachedOnDisk();
-    }
+    });
 
     if (InEvictTiles)
         EvictTiles();
@@ -1466,11 +1411,9 @@ FOdysseyTileManager::CreateTileCounts()
 {
     // Slots and tile data are read under the mutex guarding each; PendingTilesToReadBack is owned by the game thread.
     FTileCounts Counts;
-    {
-        FScopeLock Lock(&FreeTilesMutex);
-        Counts.NumSlots = Tiles.Num();
-        Counts.NumLiveSlots = Tiles.Num() - FreeTiles.Num();
-    }
+    const FOdysseyTileTable::FSlotCounts SlotCounts = Table.CountSlots();
+    Counts.NumSlots = SlotCounts.NumSlots;
+    Counts.NumLiveSlots = SlotCounts.NumLiveSlots;
 
     {
         FScopeLock Lock(&HashToTileDataMutex);
