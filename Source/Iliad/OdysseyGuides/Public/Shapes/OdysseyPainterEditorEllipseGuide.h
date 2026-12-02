@@ -12,16 +12,19 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
 {
     GENERATED_BODY()
 
+    // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
+    // Without them, an unbounded spin box drags faster the larger the value.
+
     /** Ellipse center in normalized texture coordinates, from (0, 0) to (1, 1). */
-    UPROPERTY(EditAnywhere, Category="Ellipse")
+    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
     FVector2D Center = FVector2D(0.5f, 0.5f);
 
     /** Horizontal and vertical radii, each normalized to the corresponding texture dimension. */
-    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(ClampMin="0.0", UIMin="0.0"))
+    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(ClampMin="0.0", UIMin="0.0", Delta="0.001", LinearDeltaSensitivity="1"))
     FVector2D Radius = FVector2D(0.25f, 0.25f);
 
     /** Ellipse rotation in degrees. */
-    UPROPERTY(EditAnywhere, Category="Ellipse")
+    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(Delta="0.5", LinearDeltaSensitivity="1"))
     float Angle = 0.0f;
 
     /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
@@ -66,13 +69,18 @@ public:
     virtual bool MoveKey(int32 InFromFrame, int32 InToFrame) override;
     virtual void SetKeyInterpolation(int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation) override;
 
+    //UOdysseyPainterEditorGuide state overrides
+    virtual const UScriptStruct* GetStateStruct() const override;
+    virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const override;
+    virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
+
     /** Returns the ellipse geometry at InFrame. */
     FOdysseyPainterEditorEllipseGuideState Evaluate(int32 InFrame) const;
     /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
     FOdysseyPainterEditorEllipseGuideState& FindOrAddStateAt(int32 InFrame);
 
-    /** Ellipse geometry used when the guide has no keys. */
-    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(ShowOnlyInnerProperties))
+    /** Ellipse geometry used when the guide has no keys. The Guides panel customization replaces it if it has keys. */
+    UPROPERTY(EditAnywhere, Category="Ellipse")
     FOdysseyPainterEditorEllipseGuideState State;
 
     /** Animated ellipse geometry, sorted by frame, one key per frame. When not empty, it overrides State. Edited from the timeline. */

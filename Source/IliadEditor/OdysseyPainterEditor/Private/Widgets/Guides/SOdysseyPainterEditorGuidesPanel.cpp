@@ -4,6 +4,7 @@
 #include "SOdysseyPainterEditorGuidesPanel.h"
 
 #include "OdysseyPainterEditor.h"
+#include "OdysseyPainterEditorGuideDetailCustomization.h"
 #include "Shapes/OdysseyPainterEditorEllipseGuide.h"
 #include "Shapes/OdysseyPainterEditorLineGuide.h"
 #include "Tools/GuideEditTool/OdysseyPainterEditorGuideEditTool.h"
@@ -45,6 +46,7 @@ void SOdysseyPainterEditorGuidesPanel::Construct(const FArguments& Args)
     DetailsArgs.bAllowSearch = false;
     DetailsArgs.NameAreaSettings = FDetailsViewArgs::HideNameArea;
     mDetailsView = PropertyEditor.CreateDetailView(DetailsArgs);
+    mDetailsView->RegisterInstancedCustomPropertyLayout(UOdysseyPainterEditorGuide::StaticClass(), FOnGetDetailCustomizationInstance::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::CreateGuideDetails));
 
     SAssignNew(mListView, SListView<TWeakObjectPtr<UOdysseyPainterEditorGuide>>)
         .ListItemsSource(&mGuideItems)
@@ -106,6 +108,27 @@ void SOdysseyPainterEditorGuidesPanel::Construct(const FArguments& Args)
         mEditor->OnSourceChanged().AddSP(this, &SOdysseyPainterEditorGuidesPanel::OnSourceChanged);
 
     Refresh();
+}
+
+void SOdysseyPainterEditorGuidesPanel::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+    SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+
+    // The shown geometry follows playback, scrubbing, and edits made in the viewport or the timeline.
+    if (TSharedPtr<FOdysseyPainterEditorGuideDetailCustomization> GuideDetails = mGuideDetails.Pin())
+        GuideDetails->RefreshState();
+}
+
+TSharedRef<IDetailCustomization> SOdysseyPainterEditorGuidesPanel::CreateGuideDetails()
+{
+    TSharedRef<FOdysseyPainterEditorGuideDetailCustomization> GuideDetails = MakeShared<FOdysseyPainterEditorGuideDetailCustomization>(TAttribute<int32>::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::GetDisplayedFrame));
+    mGuideDetails = GuideDetails;
+    return GuideDetails;
+}
+
+int32 SOdysseyPainterEditorGuidesPanel::GetDisplayedFrame() const
+{
+    return mEditor ? mEditor->GetDisplayedFrame() : INDEX_NONE;
 }
 
 void SOdysseyPainterEditorGuidesPanel::PostUndo(bool bSuccess)
