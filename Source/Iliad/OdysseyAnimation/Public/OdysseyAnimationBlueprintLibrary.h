@@ -10,7 +10,7 @@ class UOdysseyAnimation;
 class UOdysseyAnimationCellImageRaster;
 class UOdysseyLayerStack;
 class UOdysseyLayer;
-class UOdysseyLayerCell;
+class UOdysseyAnimationCell;
 
 UCLASS(BlueprintType)
 class UOdysseyAnimationBlueprintLibrary : public UBlueprintFunctionLibrary
@@ -27,7 +27,7 @@ class UOdysseyAnimationBlueprintLibrary : public UBlueprintFunctionLibrary
 
     /** Return the Animation 2D that owns the given cell. */
     UFUNCTION(BlueprintPure, Category = "Odyssey|Cell", meta=(DisplayName="Get Animation", HidePin="Cell", DefaultToSelf="Cell"))
-    static UOdysseyAnimation* GetCellAnimation(UOdysseyLayerCell* Cell);
+    static UOdysseyAnimation* GetCellAnimation(UOdysseyAnimationCell* Cell);
 
     /** Fill the cell content by a single color
       *
