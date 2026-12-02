@@ -79,7 +79,7 @@ public:
 
     /**
      * Copies the selected pixels of a content into a new block covering its canvas, in the format the owner expects:
-     * their alpha is multiplied by the feathered mask, the other pixels are transparent. Only the area of the selection is read.
+     * their alpha is multiplied by the feathered mask (see GetFeatheredBlock()), the other pixels are transparent.
      * @param iContent The content to copy from.
      * @return Null when the content cannot be read.
      */

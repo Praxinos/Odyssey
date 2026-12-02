@@ -92,7 +92,7 @@ void
 UOdysseyPainterEditorRasterSelection::Clear()
 {
     EditMask(
-        [](::ULIS::FBlock& ioMask)
+        [](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
             ctx.Clear(ioMask);
@@ -121,6 +121,7 @@ UOdysseyPainterEditorRasterSelection::CopySelectedPixels(FOdysseyRasterContent& 
     if (area.Width() <= 0 || area.Height() <= 0)
         return copyBlock;
 
+    // Only the area of the selection is read.
     TSharedPtr<::ULIS::FBlock> pixels = Odyssey::RasterContentBlocks::ReadBlock(iContent, area, area);
     if (!pixels)
         return nullptr;
@@ -130,7 +131,7 @@ UOdysseyPainterEditorRasterSelection::CopySelectedPixels(FOdysseyRasterContent& 
     ctx.Finish();
 
     // The feathered mask lies inside the selection, so the area read covers it.
-    TSharedPtr<::ULIS::FBlock> mask = GetFeatheredBlock();
+    const TSharedPtr<::ULIS::FBlock> mask = GetFeatheredBlock();
     ctx.FilterInto(
         [](const ::ULIS::FPixel& iSrcPixel, ::ULIS::FPixel& iDstPixel, uint64 iNumPixels)
         {
@@ -228,7 +229,7 @@ UOdysseyPainterEditorRasterSelection::Add(const TArray<FVector2D>& iPolygon)
     }
 
     EditMaskArea(
-        [&](::ULIS::FBlock& ioMask)
+        [&](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
@@ -245,6 +246,7 @@ UOdysseyPainterEditorRasterSelection::Add(const TArray<TArray<FVector2D>>& iPoly
 {
     TArray<FVector2D> allPoints;
     std::vector<std::vector<::ULIS::FVec2I>> polygonsPoints;
+    polygonsPoints.reserve(iPolygons.Num());
     for (const TArray<FVector2D>& polygon : iPolygons)
     {
         allPoints.Append(polygon);
@@ -255,9 +257,10 @@ UOdysseyPainterEditorRasterSelection::Add(const TArray<TArray<FVector2D>>& iPoly
             points.push_back(::ULIS::FVec2I(point.X, point.Y));
         }
     }
+    const ::ULIS::FRectI boundingRect = ComputeBoundingRect(allPoints);
 
     EditMaskArea(
-        [&](::ULIS::FBlock& ioMask)
+        [&](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
@@ -268,7 +271,7 @@ UOdysseyPainterEditorRasterSelection::Add(const TArray<TArray<FVector2D>>& iPoly
 
             ctx.Finish();
         },
-        ComputeBoundingRect(allPoints)
+        boundingRect
     );
 }
 
@@ -279,7 +282,7 @@ void UOdysseyPainterEditorRasterSelection::Add(TSharedPtr<::ULIS::FBlock> iMaskB
     TSharedPtr<::ULIS::FBlock> tempMaskBlock = MakeShared<::ULIS::FBlock>(iMaskBlock->Width(), iMaskBlock->Height(), ::ULIS::Format_GF);
 
     EditMaskArea(
-        [&](::ULIS::FBlock& ioMask)
+        [&](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
@@ -314,7 +317,7 @@ UOdysseyPainterEditorRasterSelection::Substract(const TArray<FVector2D>& iPolygo
     }
 
     EditMaskArea(
-        [&](::ULIS::FBlock& ioMask)
+        [&](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
@@ -330,6 +333,7 @@ UOdysseyPainterEditorRasterSelection::Substract(const TArray<TArray<FVector2D>>&
 {
     TArray<FVector2D> allPoints;
     std::vector<std::vector<::ULIS::FVec2I>> polygonsPoints;
+    polygonsPoints.reserve(iPolygons.Num());
     for (const TArray<FVector2D>& polygon : iPolygons)
     {
         allPoints.Append(polygon);
@@ -340,9 +344,10 @@ UOdysseyPainterEditorRasterSelection::Substract(const TArray<TArray<FVector2D>>&
             points.push_back(::ULIS::FVec2I(point.X, point.Y));
         }
     }
+    const ::ULIS::FRectI boundingRect = ComputeBoundingRect(allPoints);
 
     EditMaskArea(
-        [&](::ULIS::FBlock& ioMask)
+        [&](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
@@ -353,7 +358,7 @@ UOdysseyPainterEditorRasterSelection::Substract(const TArray<TArray<FVector2D>>&
 
             ctx.Finish();
         },
-        ComputeBoundingRect(allPoints)
+        boundingRect
     );
 }
 
@@ -364,7 +369,7 @@ void UOdysseyPainterEditorRasterSelection::Substract(TSharedPtr<::ULIS::FBlock> 
     TSharedPtr<::ULIS::FBlock> tempMaskBlock = MakeShared<::ULIS::FBlock>(iMaskBlock->Width(), iMaskBlock->Height(), ::ULIS::Format_GF);
 
     EditMaskArea(
-        [&](::ULIS::FBlock& ioMask)
+        [&](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
@@ -395,7 +400,7 @@ void UOdysseyPainterEditorRasterSelection::Invert()
     ::ULIS::FRectI boundingRect = ::ULIS::FRectI::FromXYWH(0, 0, mBlock->Width(), mBlock->Height());
 
     EditMaskArea(
-        [&](::ULIS::FBlock& ioMask)
+        [&](::ULIS::FBlock& ioMask) -> void
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
             ctx.FilterInto(

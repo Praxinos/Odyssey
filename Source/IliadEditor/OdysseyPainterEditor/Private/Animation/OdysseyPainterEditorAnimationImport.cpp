@@ -28,6 +28,8 @@
 #include "OdysseyAnimationEditorData.h"
 #include "OdysseyRasterContentBlocks.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogOdysseyPainterEditorAnimationImport, Log, All);
+
 #define LOCTEXT_NAMESPACE "FOdysseyPainterEditorAnimationImport"
 
 namespace
@@ -189,7 +191,16 @@ FOdysseyPainterEditorAnimationCellImport::ImportTextureSequence( UOdysseyAnimati
 
     result.mImportedCells.Add(cell);
 
-    Odyssey::RasterContentBlocks::WriteBlock(cell->GetRasterContent(), *block, { FIntRect(0, 0, animation->GetWidth(), animation->GetHeight()) });
+    FOdysseyRasterContent& content = cell->GetRasterContent();
+    const int32 width = animation->GetWidth();
+    const int32 height = animation->GetHeight();
+    const FIntRect importRect(0, 0, width, height);
+    // TODO(GPU-tools): CPU round trip, write the imported render target with FOdysseyRasterContent::Write() instead.
+    const bool bWritten = Odyssey::RasterContentBlocks::WriteBlock(content, *block, { importRect });
+    if (!bWritten)
+    {
+        UE_LOGF(LogOdysseyPainterEditorAnimationImport, Warning, "Import: nothing was written to %ls", *GetNameSafe(cell));
+    }
 
     return result;
 }

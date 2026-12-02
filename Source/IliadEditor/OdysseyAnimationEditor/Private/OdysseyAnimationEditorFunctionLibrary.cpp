@@ -14,6 +14,8 @@
 #include "OdysseyRasterContentBlocks.h"
 #include "ULISLoaderModule.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogOdysseyAnimationEditorFunctionLibrary, Log, All);
+
 #define LOCTEXT_NAMESPACE "UOdysseyAnimationEditorFunctionLibrary"
 
 UOdysseyAnimation*
@@ -88,14 +90,21 @@ UOdysseyAnimationEditorFunctionLibrary::Fill( UOdysseyAnimationCellImageRaster* 
 {
     //FScopedTransaction ScopedTransaction( LOCTEXT( "animation-cell-raster.fill", "Fill" ) );
 
-    Odyssey::RasterContentBlocks::EditBlock( iCell->GetRasterContent(),
-        [&iColor]( ::ULIS::FBlock& ioBlock )
+    FOdysseyRasterContent& content = iCell->GetRasterContent();
+    const ::ULIS::FColor fillColor = ::ULIS::FColor::FromRGBAF( iColor.R, iColor.G, iColor.B, iColor.A );
+    const bool bWritten = Odyssey::RasterContentBlocks::EditBlock( content,
+        [&fillColor]( ::ULIS::FBlock& ioBlock ) -> void
         {
-            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext( ioBlock.Format() );
-            ctx.Fill( ioBlock, ::ULIS::FColor::FromRGBAF( iColor.R, iColor.G, iColor.B, iColor.A ) );
+            const ::ULIS::eFormat format = ioBlock.Format();
+            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext( format );
+            ctx.Fill( ioBlock, fillColor );
             ctx.Finish();
         }
     );
+    if( !bWritten )
+    {
+        UE_LOGF( LogOdysseyAnimationEditorFunctionLibrary, Warning, "Fill: nothing was written to %ls", *GetNameSafe( iCell ) );
+    }
 }
 
 #undef LOCTEXT_NAMESPACE
