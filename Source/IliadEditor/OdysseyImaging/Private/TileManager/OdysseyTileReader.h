@@ -36,15 +36,22 @@ private:
         Resolved,
         /** The request still needs the next step. */
         Unresolved,
+        /** The request is settled with a null handle: the texture found is not of the requested size or format. */
+        Mismatched,
     };
 
     /**
      * Resolves the request of InTile from its creation texture, if any. InOutTileLock must hold InTile's mutex; it is
      * released when the request is resolved on the render thread, and held otherwise.
-     * Returns Resolved when the creation texture is still pending or holds a texture, Unresolved when InTile has no
-     * creation texture or it holds a null handle.
+     * Returns Resolved when the creation texture is still pending or holds a texture of InTileSize pixels of InTileFormat,
+     * Mismatched when it holds a texture of another size or format, Unresolved when InTile has no creation texture or it
+     * holds a null handle. A pending creation texture of another size or format resolves to a null handle, with an error
+     * logged on the render thread.
      */
-    static ETextureRequest ResolveFromCreationTexture(const FOdysseyTile& InTile, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise);
+    static ETextureRequest ResolveFromCreationTexture(const FOdysseyTile& InTile, uint32 InTileSize, EPixelFormat InTileFormat, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise);
+
+    /** Returns whether InHandle designates a slot of InTileSize pixels in a texture of InTileFormat. */
+    static bool HasGeometry(const FOdysseyTileTextureHandle& InHandle, uint32 InTileSize, EPixelFormat InTileFormat);
 
     /**
      * Resolves the request of InKey from GPUCache: fulfils InOutPromise with a cached texture, or replaces

@@ -1015,6 +1015,85 @@ bool FOdysseyGPUCacheMismatchedTileBytesTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGPUCacheMismatchedCreationTextureTest, "Odyssey.Imaging.GPUCache.MismatchedCreationTexture", TestFlags)
+/** A tile still in its creation texture is returned only at the size and format it was drawn at, pending or ready. */
+bool FOdysseyGPUCacheMismatchedCreationTextureTest::RunTest(const FString& Parameters)
+{
+    FGPUCacheTestScope Scope;
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    const TStrongObjectPtr<UTexture2D> Source = MakeSource(32, 32, 83);
+    FEvent* Gate = FPlatformProcess::GetSynchEventFromPool(true);
+    ON_SCOPE_EXIT
+    {
+        Gate->Trigger();
+        FlushRenderingCommands();
+        FPlatformProcess::ReturnSynchEventToPool(Gate);
+    };
+    ENQUEUE_RENDER_COMMAND(OdysseyGPUCacheTest_HoldProducer)([Gate](FRHICommandListImmediate&) -> void
+    {
+        Gate->Wait(2000); // Bound a regression's stall rather than hanging the automation process.
+    });
+
+    const int64 PendingReadBacksBefore = FOdysseyTileManagerTestAccess::NumPendingReadBacks();
+    const TArray<FOdysseyTileManager::FCreatedTile> Tiles = Manager.CreateOrUpdateTiles(
+        Source.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue, 32, PF_R8G8B8A8);
+    if (!TestEqual(TEXT("One tile created"), Tiles.Num(), 1))
+    {
+        return false;
+    }
+
+    const FOdysseyTileId Id = Tiles[0].Id;
+    AddExpectedError(TEXT("a tile is drawn in a texture of another size or format"), EAutomationExpectedErrorFlags::Contains, 2);
+    AddExpectedError(TEXT("tiles are drawn in textures of another size or format"), EAutomationExpectedErrorFlags::Contains, 2);
+    const uint64 Before = FOdysseyTileManagerTestAccess::UploadCount();
+
+    const TArray<TSharedFuture<FGPUHandle>> PendingOtherSize = Manager.GetTileTextures({Id}, 16, PF_R8G8B8A8);
+    const TArray<TSharedFuture<FGPUHandle>> PendingOtherFormat = Manager.GetTileTextures({Id}, 32, PF_B8G8R8A8);
+    const TArray<TSharedFuture<FGPUHandle>> PendingMatching = Manager.GetTileTextures({Id}, 32, PF_R8G8B8A8);
+    TestFalse(TEXT("The creation texture is still pending"), PendingMatching[0].IsReady());
+    Gate->Trigger();
+    FlushRenderingCommands();
+    const bool bOtherSizeReady = PendingOtherSize[0].IsReady();
+    TestTrue(TEXT("A pending creation texture of another size is ready"), bOtherSizeReady);
+    if (bOtherSizeReady)
+    {
+        const FGPUHandle OtherSizeHandle = PendingOtherSize[0].Get();
+        TestFalse(TEXT("A pending creation texture of another size gives a null handle"), OtherSizeHandle.IsValid());
+    }
+
+    const bool bOtherFormatReady = PendingOtherFormat[0].IsReady();
+    TestTrue(TEXT("A pending creation texture of another format is ready"), bOtherFormatReady);
+    if (bOtherFormatReady)
+    {
+        const FGPUHandle OtherFormatHandle = PendingOtherFormat[0].Get();
+        TestFalse(TEXT("A pending creation texture of another format gives a null handle"), OtherFormatHandle.IsValid());
+    }
+
+    if (!TestTrue(TEXT("A pending creation texture of the same geometry is ready"), PendingMatching[0].IsReady()))
+    {
+        return false;
+    }
+    const FGPUHandle CreationHandle = PendingMatching[0].Get();
+    if (!TestTrue(TEXT("A pending creation texture of the same geometry is returned"), CreationHandle.IsValid()))
+    {
+        return false;
+    }
+    const FIntRect CreationRect = CreationHandle->GetRectInTexture();
+    const FIntPoint CreationSize = CreationRect.Size();
+    TestEqual(TEXT("The creation texture keeps its tile size"), CreationSize, FIntPoint(32, 32));
+
+    // The creation texture is ready, but no Tick polled the readback yet.
+    TestEqual(TEXT("The readback has not started"), FOdysseyTileManagerTestAccess::NumPendingReadBacks(), PendingReadBacksBefore + 1);
+    const FGPUHandle ReadyOtherSize = GetHandle(Id, 16, PF_R8G8B8A8);
+    const FGPUHandle ReadyOtherFormat = GetHandle(Id, 32, PF_B8G8R8A8);
+    const FGPUHandle ReadyMatching = GetHandle(Id, 32, PF_R8G8B8A8);
+    TestFalse(TEXT("A ready creation texture of another size gives a null handle"), ReadyOtherSize.IsValid());
+    TestFalse(TEXT("A ready creation texture of another format gives a null handle"), ReadyOtherFormat.IsValid());
+    TestTrue(TEXT("A ready creation texture of the same geometry is returned"), ReadyMatching == CreationHandle);
+    TestEqual(TEXT("Creation textures upload nothing"), FOdysseyTileManagerTestAccess::UploadCount(), Before);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCreateFromPixelsDedupTest, "Odyssey.Imaging.TiledImage.CreateTilesFromPixelsDeduplicates", TestFlags)
 /** Identical tiles from CreateTilesFromPixels, within one call and across calls, share one tile data and one GPU upload. */
 bool FOdysseyTileCreateFromPixelsDedupTest::RunTest(const FString& Parameters)

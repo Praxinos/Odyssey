@@ -25,7 +25,8 @@ FOdysseyTileReader::FOdysseyTileReader(const FOdysseyTileTable& InTable, FOdysse
 
 // Resolves each tile from its pending creation texture, then from GPUCache, else adds it to one upload batch; data already
 // pending upload shares its future. A buffer whose size differs from the requested geometry is never uploaded, as
-// FOdysseyTileGPUCache::UploadBatch() requires; the mismatches are logged once per call.
+// FOdysseyTileGPUCache::UploadBatch() requires, and a creation texture of another geometry is never returned; the
+// mismatches known on the game thread are logged once per call.
 TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>>
 FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const
 {
@@ -42,6 +43,7 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
 
     const uint64 ExpectedTileBytes = uint64(InTileSize) * InTileSize * GPixelFormats[InTileFormat].BlockBytes;
     int32 NumMismatchedTiles = 0;
+    int32 NumMismatchedCreationTextures = 0;
 
     for (const FOdysseyTileId& TileId : InTileIds)
     {
@@ -62,9 +64,15 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
         // Tile->Mutex keeps the tile from being modified by another thread while it is read.
         FScopeLock TileLock(&Tile->Mutex);
 
-        const ETextureRequest CreationTextureRequest = ResolveFromCreationTexture(*Tile, TileLock, Promise);
+        const ETextureRequest CreationTextureRequest = ResolveFromCreationTexture(*Tile, InTileSize, InTileFormat, TileLock, Promise);
         if (CreationTextureRequest == ETextureRequest::Resolved)
         {
+            continue;
+        }
+
+        if (CreationTextureRequest == ETextureRequest::Mismatched)
+        {
+            ++NumMismatchedCreationTextures;
             continue;
         }
 
@@ -109,6 +117,11 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
         UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: %d tiles do not hold the %llu bytes of %ux%u pixels of %ls.", NumMismatchedTiles, ExpectedTileBytes, InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
     }
 
+    if (NumMismatchedCreationTextures > 0)
+    {
+        UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: %d tiles are drawn in textures of another size or format than %ux%u pixels of %ls.", NumMismatchedCreationTextures, InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
+    }
+
     if (!Uploads.IsEmpty())
     {
         GPUCache.UploadBatch(InTileSize, InTileFormat, MoveTemp(Uploads));
@@ -119,8 +132,9 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
 
 // A pending creation texture belongs to a producer already queued on the render thread: a render command queued after it
 // fulfils the promise without blocking, and a copy of the future keeps its shared state alive independently of InTile.
+// The geometry of a pending creation texture is only known once the producer ran, so the render command checks it.
 FOdysseyTileReader::ETextureRequest
-FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise)
+FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, uint32 InTileSize, EPixelFormat InTileFormat, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise)
 {
     if (!InTile.CreationTexture.IsValid())
     {
@@ -132,21 +146,51 @@ FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, FScop
         const TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>> PendingTexture = InTile.CreationTexture;
         InOutTileLock.Unlock();
         ENQUEUE_RENDER_COMMAND(FOdysseyTileReader_ResolvePendingTexture)(
-            [PendingTexture, Promise = MoveTemp(InOutPromise)](FRHICommandListImmediate&) mutable -> void
+            [PendingTexture, InTileSize, InTileFormat, Promise = MoveTemp(InOutPromise)](FRHICommandListImmediate&) mutable -> void
             {
-                Promise.SetValue(PendingTexture.Get());
+                const TSharedPtr<FOdysseyTileTextureHandle>& PendingHandle = PendingTexture.Get();
+                if (PendingHandle.IsValid() && !HasGeometry(*PendingHandle, InTileSize, InTileFormat))
+                {
+                    UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: a tile is drawn in a texture of another size or format than %ux%u pixels of %ls.", InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
+                    Promise.SetValue(TSharedPtr<FOdysseyTileTextureHandle>());
+                    return;
+                }
+
+                Promise.SetValue(PendingHandle);
             });
         return ETextureRequest::Resolved;
     }
 
     const TSharedPtr<FOdysseyTileTextureHandle> TileTextureHandle = InTile.CreationTexture.Get();
-    if (TileTextureHandle.IsValid())
+    if (!TileTextureHandle.IsValid())
     {
-        InOutPromise.SetValue(TileTextureHandle);
-        return ETextureRequest::Resolved;
+        return ETextureRequest::Unresolved;
     }
 
-    return ETextureRequest::Unresolved;
+    if (!HasGeometry(*TileTextureHandle, InTileSize, InTileFormat))
+    {
+        InOutPromise.SetValue(TSharedPtr<FOdysseyTileTextureHandle>());
+        return ETextureRequest::Mismatched;
+    }
+
+    InOutPromise.SetValue(TileTextureHandle);
+    return ETextureRequest::Resolved;
+}
+
+bool
+FOdysseyTileReader::HasGeometry(const FOdysseyTileTextureHandle& InHandle, uint32 InTileSize, EPixelFormat InTileFormat)
+{
+    const FTextureRHIRef TextureRHI = InHandle.GetTextureRHI();
+    if (!TextureRHI)
+    {
+        return false;
+    }
+
+    const FIntRect SlotRect = InHandle.GetRectInTexture();
+    const FIntPoint SlotSize = SlotRect.Size();
+    const int32 TileSizeInPixels = static_cast<int32>(InTileSize);
+    const FIntPoint RequestedSize(TileSizeInPixels, TileSizeInPixels);
+    return SlotSize == RequestedSize && TextureRHI->GetFormat() == InTileFormat;
 }
 
 // A pending upload already owns the promise that will fulfil its future, so the request takes that future and its own
