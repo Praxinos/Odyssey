@@ -70,10 +70,11 @@ FOdysseyTileManager::Get()
 FString
 FOdysseyTileManager::GetCacheOnDiskPath()
 {
-    FOdysseyTileManager& Manager = Get();
+    const FOdysseyTileManager& Manager = Get();
     if (!Manager.CacheSession)
     {
-        Manager.Initialize();
+        UE_LOGF(LogOdysseyTileManager, Warning, "GetCacheOnDiskPath: the tile manager session is not started; returning an empty path.");
+        return FString();
     }
     return Manager.CacheSession->GetCacheFilePath();
 }
@@ -82,17 +83,16 @@ FOdysseyTileManager::GetCacheOnDiskPath()
 FOdysseyTileDiskCacheFile&
 FOdysseyTileManager::GetCacheOnDiskFile()
 {
-    FOdysseyTileManager& Manager = Get();
-    if (!Manager.CacheSession)
-    {
-        Manager.Initialize();
-    }
+    // No lock: CacheFile is set once on the game thread before any task reaching here is launched, and is never reset.
+    const FOdysseyTileManager& Manager = Get();
+    checkf(Manager.CacheFile, TEXT("The tile manager session is not started: FOdysseyImagingModule::StartupModule must call Initialize() before any tile is created."));
     return *Manager.CacheFile;
 }
 
 void
 FOdysseyTileManager::Initialize()
 {
+    check(IsInGameThread());
     if (SessionState == ESessionState::Started)
     {
         return;

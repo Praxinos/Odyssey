@@ -34,7 +34,7 @@ class UTexture;
 /**
  * Holds every tile of the editor session: the pixels of all the UOdysseyTiledImage, deduplicated, compressed and cached
  * on the GPU, in RAM and on disk within the budgets of UOdysseyTileManagerSettings.
- * Created and destroyed by the OdysseyImaging module. See Documentation/Doxygen/manual/Architecture/TiledImage.md.
+ * Started (Initialize()) and finalized by the OdysseyImaging module; no tile may be created before Initialize(). See Documentation/Doxygen/manual/Architecture/TiledImage.md.
  *
  * Pipeline of a write (UOdysseyTiledImage::CopyFromTexture -> CreateOrUpdateTiles, served by FOdysseyTileWriter):
  *   1. render thread: the writer draws the old tile and the source into a GPU atlas (the creation texture of each new
@@ -62,10 +62,14 @@ class FOdysseyTileManager
 {
 public:
     static FOdysseyTileManager& Get();
+    /** Returns the path of the session's disk cache file; empty before Initialize(). */
     static FString GetCacheOnDiskPath();
 
 private:
-    /** Returns the disk cache of the tile buffers, initializing the manager if needed. */
+    /**
+     * Returns the disk cache of the session. Any thread. The session must be started (Initialize()); it stays valid,
+     * closed, after Finalize().
+     */
     static FOdysseyTileDiskCacheFile& GetCacheOnDiskFile();
 
 public:

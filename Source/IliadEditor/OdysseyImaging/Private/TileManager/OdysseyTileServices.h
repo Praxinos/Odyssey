@@ -17,6 +17,6 @@ struct FOdysseyTileServices
     FOdysseyTileManagerStats* Stats = nullptr;
     /** The residency the tile data link their resident buffers into. */
     FOdysseyTileResidency* Residency = nullptr;
-    /** Returns the disk cache of the session, starting the session if needed. */
+    /** Returns the disk cache of the session; the session is started before any tile data exists. */
     TFunction<FOdysseyTileDiskCacheFile&()> GetDiskCacheFile;
 };

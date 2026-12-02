@@ -568,6 +568,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheSessionTest, "Odyssey.Imaging.
 bool FOdysseyTileCacheSessionTest::RunTest(const FString& Parameters)
 {
     const FString CachePath = FOdysseyTileManager::GetCacheOnDiskPath();
+    const bool bCachePathIsEmpty = CachePath.IsEmpty();
+    TestFalse(TEXT("The module started the session"), bCachePathIsEmpty);
     const FString SessionDirectory = FPaths::GetPath(CachePath);
     const FString SharedDirectory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Temp"), TEXT("OdysseyTileManager"));
     TestTrue(TEXT("Cache is in a session subdirectory"), FPaths::IsSamePath(FPaths::GetPath(SessionDirectory), SharedDirectory));
