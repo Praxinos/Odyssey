@@ -14,22 +14,36 @@ public:
     FOdysseyTileManagerStats();
 
 public:
+    /** Counts InBuffer as one more tile held uncompressed in RAM. */
     void AddUncompressed(const FSharedBuffer& InBuffer);
+    /** Counts InBuffer as one more tile held compressed in RAM. */
     void AddCompressed(const FCompressedBuffer& InBuffer);
+    /** Counts one more tile written to the disk cache, taking InSizeOnDisk bytes. */
     void AddCachedOnDisk(int64 InSizeOnDisk);
 
+    /** Stops counting InBuffer, released from the uncompressed RAM cache. */
     void RemoveUncompressed(const FSharedBuffer& InBuffer);
+    /** Stops counting InBuffer, released from the compressed RAM cache. */
     void RemoveCompressed(const FCompressedBuffer& InBuffer);
 
+    /** Returns the number of tiles held uncompressed in RAM. */
     int64 GetNumTilesUncompressed() const;
+    /** Returns the bytes of the tiles held uncompressed in RAM; the eviction keeps it within its budget. */
     int64 GetSizeUncompressed() const;
+    /** Returns the number of tiles held compressed in RAM. */
     int64 GetNumTilesCompressed() const;
+    /** Returns the bytes of the tiles held compressed in RAM; the eviction keeps it within its budget. */
     int64 GetSizeCompressed() const;
+    /** Returns the number of tiles written to the disk cache. */
     int64 GetNumTilesOnDisk() const;
+    /** Returns the bytes of the tiles written to the disk cache. */
     int64 GetSizeOnDisk() const;
-    int64 GetNumTilesOnGPU() const { return NumTilesOnGPU; }
-    int64 GetSizeOnGPU() const { return SizeOnGPU; }
-    void SetGPUCacheStats(int64 NumTiles, int64 Size) { NumTilesOnGPU = NumTiles; SizeOnGPU = Size; }
+    /** Returns the number of tiles held in the GPU cache. */
+    int64 GetNumTilesOnGPU() const;
+    /** Returns the bytes of the atlases of the GPU cache. */
+    int64 GetSizeOnGPU() const;
+    /** Replaces the tile count and the byte size of the GPU cache. */
+    void SetGPUCacheStats(int64 NumTiles, int64 Size);
 
     /** Adds InNumTiles to GetGPUUploadCount(). */
     void AddGPUUploads(uint64 InNumTiles);
@@ -41,14 +55,21 @@ public:
     uint64 GetTileTextureRequestCount() const;
 
 private:
-    //Stats
+    /** Tiles held uncompressed in RAM. */
     TAtomic<int64> NumTilesUncompressed;
+    /** Bytes of the tiles held uncompressed in RAM. */
     TAtomic<int64> SizeUncompressed;
+    /** Tiles held compressed in RAM. */
     TAtomic<int64> NumTilesCompressed;
+    /** Bytes of the tiles held compressed in RAM. */
     TAtomic<int64> SizeCompressed;
+    /** Tiles written to the disk cache. */
     TAtomic<int64> NumTilesOnDisk;
+    /** Bytes of the tiles written to the disk cache. */
     TAtomic<int64> SizeOnDisk;
+    /** Tiles held in the GPU cache, as SetGPUCacheStats() last set it. */
     TAtomic<int64> NumTilesOnGPU{0};
+    /** Bytes of the atlases of the GPU cache, as SetGPUCacheStats() last set it. */
     TAtomic<int64> SizeOnGPU{0};
     /** Tiles uploaded to the GPU cache; AddGPUUploads() adds to it, GetGPUUploadCount() reads it. */
     TAtomic<uint64> GPUUploadCount{0};

@@ -85,6 +85,25 @@ FOdysseyTileManagerStats::GetSizeOnDisk() const
     return SizeOnDisk;
 }
 
+int64
+FOdysseyTileManagerStats::GetNumTilesOnGPU() const
+{
+    return NumTilesOnGPU;
+}
+
+int64
+FOdysseyTileManagerStats::GetSizeOnGPU() const
+{
+    return SizeOnGPU;
+}
+
+void
+FOdysseyTileManagerStats::SetGPUCacheStats(int64 NumTiles, int64 Size)
+{
+    NumTilesOnGPU = NumTiles;
+    SizeOnGPU = Size;
+}
+
 void
 FOdysseyTileManagerStats::AddGPUUploads(uint64 InNumTiles)
 {
