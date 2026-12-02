@@ -82,22 +82,29 @@ void MainCS(uint3 DispatchThreadId : SV_DispatchThreadID)
         Stroke.a *= MaskAtlas.Load(Load);
     }
 
+    // A locked alpha blends as the Back alpha mode, whose color is source-atop; the base alpha is restored below unrounded.
+    uint BlendAlphaMode = AlphaMode;
+    if (bKeepBaseAlpha != 0)
+    {
+        BlendAlphaMode = ODYSSEY_ALPHABLENDMODE_Back;
+    }
+
     float4 Composed;
     if (Encoding == ENCODING_SRGB8)
     {
         const float4 EncodedBase = EncodeToByteGrid(Base);
-        const float4 Blended = Blend(EncodedBase, Stroke, Opacity, ColorMode, AlphaMode, ContentPosition);
+        const float4 Blended = Blend(EncodedBase, Stroke, Opacity, ColorMode, BlendAlphaMode, ContentPosition);
         Composed = DecodeFromByteGrid(Blended);
     }
     else if (Encoding == ENCODING_QUANTIZE8)
     {
-        const float4 Blended = Blend(Base, Stroke, Opacity, ColorMode, AlphaMode, ContentPosition);
+        const float4 Blended = Blend(Base, Stroke, Opacity, ColorMode, BlendAlphaMode, ContentPosition);
         const uint4 Bytes = Quantize8(Blended);
         Composed = float4(Bytes) / 255.0f;
     }
     else
     {
-        Composed = Blend(Base, Stroke, Opacity, ColorMode, AlphaMode, ContentPosition);
+        Composed = Blend(Base, Stroke, Opacity, ColorMode, BlendAlphaMode, ContentPosition);
     }
 
     if (bKeepBaseAlpha != 0)

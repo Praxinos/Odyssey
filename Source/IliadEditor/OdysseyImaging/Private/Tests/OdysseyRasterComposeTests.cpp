@@ -5,6 +5,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Algo/Count.h"
+#include "Algo/Find.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/StringBuilder.h"
@@ -265,9 +267,19 @@ TArray<FLinearColor> FillCanvasFromAtlas(TConstArrayView<FLinearColor> AtlasPixe
     return Pixels;
 }
 
+/** Returns where the composed alpha of a case comes from. */
+EOdysseyRasterComposeAlpha FindComposeAlpha(FComposeCase Case)
+{
+    if (Case.bAlphaLock)
+    {
+        return EOdysseyRasterComposeAlpha::KeepBase;
+    }
+    return EOdysseyRasterComposeAlpha::Blend;
+}
+
 /** Composes a stroke over the base with FOdysseyRasterComposePass, and returns the composed canvas; empty on failure. */
 TArray<FLinearColor> ComposeOnGPU(const UOdysseyTiledImage& Base, const ::ULIS::FBlock& Stroke, const ::ULIS::FBlock* Mask,
-    FFormatCase Format, FComposeCase Case, float Opacity)
+    FFormatCase Format, FOdysseyBlendSettings Blend, EOdysseyRasterComposeAlpha Alpha)
 {
     const int32 NumColumns = FMath::DivideAndRoundUp(Width, TileSize);
     const int32 NumRows = FMath::DivideAndRoundUp(Height, TileSize);
@@ -301,12 +313,9 @@ TArray<FLinearColor> ComposeOnGPU(const UOdysseyTiledImage& Base, const ::ULIS::
     }
 
     FOdysseyRasterComposeInputs Inputs;
-    Inputs.Blend = MakeULISCompatibleBlendSettings(Case.Color, Case.Alpha, Opacity);
+    Inputs.Blend = Blend;
     Inputs.Encoding = Odyssey::TiledImage::ComposeEncodingForULISFormat(Format.Format, Format.bSRGB);
-    if (Case.bAlphaLock)
-    {
-        Inputs.Alpha = EOdysseyRasterComposeAlpha::KeepBase;
-    }
+    Inputs.Alpha = Alpha;
 
     const FIntPoint Extent = Layout.GetExtent();
     TStrongObjectPtr<UTextureRenderTarget2D> Readback = CreateFloatTarget(Extent);
@@ -356,13 +365,21 @@ TArray<FLinearColor> ComposeOnGPU(const UOdysseyTiledImage& Base, const ::ULIS::
     return FillCanvasFromAtlas(AtlasPixels, Layout, Origins);
 }
 
-/** Returns true when the GPU formula of the case differs from the one of ULIS; Dissolve draws noise, which cannot match. */
+/**
+ * Returns true when the GPU formula of the case differs from the one of ULIS: the GPU follows Photoshop through W3C
+ * Compositing and Blending Level 1, and Krita for the modes Photoshop lacks, where ULIS does not; Dissolve draws noise,
+ * which cannot match. FOdysseyBlendFormulaTest checks those formulas on known values.
+ */
 bool IsBlendedDifferently(FComposeCase Case)
 {
     switch (Case.Color)
     {
+        case EOdysseyColorBlendMode::ColorBurn:
+        case EOdysseyColorBlendMode::ColorDodge:
         case EOdysseyColorBlendMode::SoftLight:
         case EOdysseyColorBlendMode::VividLight:
+        case EOdysseyColorBlendMode::Reflect:
+        case EOdysseyColorBlendMode::Glow:
         case EOdysseyColorBlendMode::AngleCorrected:
         case EOdysseyColorBlendMode::Dissolve:
         case EOdysseyColorBlendMode::BayerDither8x8:
@@ -370,7 +387,150 @@ bool IsBlendedDifferently(FComposeCase Case)
         default:
             break;
     }
-    return Case.Alpha == EOdysseyAlphaBlendMode::Dissolve || Case.Alpha == EOdysseyAlphaBlendMode::BayerDither8x8;
+
+    const bool bBlendsColor = Case.Color != EOdysseyColorBlendMode::Back && Case.Color != EOdysseyColorBlendMode::Top;
+    if (bBlendsColor && (Case.bAlphaLock || Case.Alpha == EOdysseyAlphaBlendMode::Back))
+    {
+        return true;
+    }
+
+    switch (Case.Alpha)
+    {
+        case EOdysseyAlphaBlendMode::Dissolve:
+        case EOdysseyAlphaBlendMode::BayerDither8x8:
+        case EOdysseyAlphaBlendMode::DissolveOpaque:
+        case EOdysseyAlphaBlendMode::BayerDither8x8Opaque:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/** One compose of uniform pixels whose result is known. */
+struct FFormulaCase
+{
+    /** The compose to run, with an opacity of 1. */
+    FComposeCase Compose;
+    /** The color of every pixel of the base, in straight alpha. */
+    FLinearColor Backdrop;
+    /** The color of every pixel of the stroke, in straight alpha. */
+    FLinearColor Source;
+    /** The composed color, from W3C Compositing and Blending Level 1. */
+    FLinearColor Expected;
+    /** Names the case in the failures. */
+    const TCHAR* Name;
+};
+
+/** Creates a float block of the canvas size whose pixels all have one color. */
+[[nodiscard]] TSharedRef<::ULIS::FBlock> CreateUniformBlock(FLinearColor Color)
+{
+    TSharedRef<::ULIS::FBlock> Block = MakeShared<::ULIS::FBlock>(Width, Height, ::ULIS::Format_RGBAF);
+    for (int32 PixelY = 0; PixelY < Height; ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < Width; ++PixelX)
+        {
+            ::ULIS::FPixel Pixel = Block->Pixel(static_cast<uint16>(PixelX), static_cast<uint16>(PixelY));
+            Pixel.SetRF(Color.R);
+            Pixel.SetGF(Color.G);
+            Pixel.SetBF(Color.B);
+            Pixel.SetAlphaF(Color.A);
+        }
+    }
+    return Block;
+}
+
+/** One dithered compose of uniform pixels: every pixel is either drawn or left as it was. */
+struct FDitherCase
+{
+    /** The compose to run, with an opacity of 1. */
+    FComposeCase Compose;
+    /** The color of every pixel of the base, in straight alpha. */
+    FLinearColor Backdrop;
+    /** The color of every pixel of the stroke, in straight alpha; its alpha is the expected share of drawn pixels. */
+    FLinearColor Source;
+    /** The color of a drawn pixel. */
+    FLinearColor Drawn;
+    /** The color of a pixel that is not drawn. */
+    FLinearColor NotDrawn;
+    /** Names the case in the failures. */
+    const TCHAR* Name;
+};
+
+// Float tiles may hold half floats.
+constexpr float FormulaTolerance = 2e-3f;
+
+/** Composes uniform pixels on the GPU, in float, with an opacity of 1; empty on failure. */
+TArray<FLinearColor> ComposeUniformOnGPU(FComposeCase Compose, FLinearColor Backdrop, FLinearColor Source)
+{
+    const FFormatCase FloatFormat = FormatCases[3];
+    const TSharedRef<::ULIS::FBlock> BaseBlock = CreateUniformBlock(Backdrop);
+    const TSharedRef<::ULIS::FBlock> Stroke = CreateUniformBlock(Source);
+    const TStrongObjectPtr<UOdysseyTiledImage> Base = CreateImage(*BaseBlock, FloatFormat);
+    FOdysseyBlendSettings Blend;
+    Blend.Color = Compose.Color;
+    Blend.Alpha = Compose.Alpha;
+    TArray<FLinearColor> Pixels = ComposeOnGPU(*Base, *Stroke, nullptr, FloatFormat, Blend, FindComposeAlpha(Compose));
+    if (Pixels.Num() != Width * Height)
+    {
+        Pixels.Reset();
+    }
+    return Pixels;
+}
+
+/** Composes one dithered case and reports the pixels that are neither drawn nor untouched, and a wrong share of drawn ones. */
+void TestDitherCase(FAutomationTestBase& Test, const FDitherCase& Case)
+{
+    constexpr float ShareTolerance = 0.1f;
+    const TArray<FLinearColor> Actual = ComposeUniformOnGPU(Case.Compose, Case.Backdrop, Case.Source);
+    if (Actual.IsEmpty())
+    {
+        Test.AddError(FString::Printf(TEXT("%s: cannot read the composed pixels"), Case.Name));
+        return;
+    }
+
+    const int32 NumDrawn = Algo::CountIf(Actual, [&Case](FLinearColor Pixel) -> bool
+    {
+        return Pixel.Equals(Case.Drawn, FormulaTolerance);
+    });
+    const int32 NumNotDrawn = Algo::CountIf(Actual, [&Case](FLinearColor Pixel) -> bool
+    {
+        return Pixel.Equals(Case.NotDrawn, FormulaTolerance);
+    });
+
+    if (NumDrawn + NumNotDrawn != Actual.Num())
+    {
+        Test.AddError(FString::Printf(TEXT("%s: %d pixels are neither %s nor %s"), Case.Name, Actual.Num() - NumDrawn - NumNotDrawn,
+            *Case.Drawn.ToString(), *Case.NotDrawn.ToString()));
+    }
+
+    const float Share = float(NumDrawn) / float(Actual.Num());
+    if (FMath::Abs(Share - Case.Source.A) > ShareTolerance)
+    {
+        Test.AddError(FString::Printf(TEXT("%s: %.3f of the pixels are drawn, expected %.3f"), Case.Name, Share, Case.Source.A));
+    }
+}
+
+/** Composes one formula case on the GPU, in float, and reports the pixels far from the expected color. */
+void TestFormulaCase(FAutomationTestBase& Test, const FFormulaCase& Case)
+{
+    const TArray<FLinearColor> Actual = ComposeUniformOnGPU(Case.Compose, Case.Backdrop, Case.Source);
+    if (Actual.IsEmpty())
+    {
+        Test.AddError(FString::Printf(TEXT("%s: cannot read the composed pixels"), Case.Name));
+        return;
+    }
+
+    const auto IsDifferent = [&Case](FLinearColor Pixel) -> bool
+    {
+        return !Pixel.Equals(Case.Expected, FormulaTolerance);
+    };
+    const int32 NumDifferent = Algo::CountIf(Actual, IsDifferent);
+    if (NumDifferent > 0)
+    {
+        const FLinearColor* const FirstDifferent = Algo::FindByPredicate(Actual, IsDifferent);
+        Test.AddError(FString::Printf(TEXT("%s: %d pixels differ, expected %s, first got %s"), Case.Name, NumDifferent,
+            *Case.Expected.ToString(), *FirstDifferent->ToString()));
+    }
 }
 
 /** Returns the largest accepted difference, in steps: the non-separable modes round differently on the 8-bit grid. */
@@ -449,7 +609,8 @@ void TestCase(FAutomationTestBase& Test, const UOdysseyTiledImage& Base, const :
     const EOdysseyRasterComposeEncoding Encoding = Odyssey::TiledImage::ComposeEncodingForULISFormat(Format.Format, Format.bSRGB);
     const double Tolerance = FindTolerance(Case.Color, Encoding);
     const TArray<FLinearColor> Expected = ComposeOnCPU(Base, Stroke, Mask, Format, Case, Opacity);
-    const TArray<FLinearColor> Actual = ComposeOnGPU(Base, Stroke, Mask, Format, Case, Opacity);
+    const FOdysseyBlendSettings Blend = MakeULISCompatibleBlendSettings(Case.Color, Case.Alpha, Opacity);
+    const TArray<FLinearColor> Actual = ComposeOnGPU(Base, Stroke, Mask, Format, Blend, FindComposeAlpha(Case));
     const FString Name = FindCaseName(Format, Case, BaseName);
     if (Expected.Num() != Width * Height || Actual.Num() != Width * Height)
     {
@@ -489,7 +650,7 @@ bool FOdysseyRasterComposeParityTest::RunTest(const FString& Parameters)
     using namespace Odyssey::RasterComposeTests;
 
     TArray<FComposeCase> Cases;
-    Cases.Reserve(int32(EOdysseyColorBlendMode::ColorBlendMode_Count) + int32(EOdysseyAlphaBlendMode::AlphaBlendMode_Count) + 5);
+    Cases.Reserve(int32(EOdysseyColorBlendMode::ColorBlendMode_Count) + int32(EOdysseyAlphaBlendMode::AlphaBlendMode_Count) + 3);
     for (const EOdysseyColorBlendMode Color : TEnumRange<EOdysseyColorBlendMode>())
     {
         Cases.Add({ Color, EOdysseyAlphaBlendMode::Normal, false, false });
@@ -507,10 +668,8 @@ bool FOdysseyRasterComposeParityTest::RunTest(const FString& Parameters)
     {
         return IsBlendedDifferently(Case);
     });
-    // The eraser, an alpha lock and a selection.
+    // The eraser and a selection.
     Cases.Add({ EOdysseyColorBlendMode::Back, EOdysseyAlphaBlendMode::Erase, false, false });
-    Cases.Add({ EOdysseyColorBlendMode::Normal, EOdysseyAlphaBlendMode::Normal, true, false });
-    Cases.Add({ EOdysseyColorBlendMode::Multiply, EOdysseyAlphaBlendMode::Normal, true, true });
     Cases.Add({ EOdysseyColorBlendMode::Normal, EOdysseyAlphaBlendMode::Normal, false, true });
     Cases.Add({ EOdysseyColorBlendMode::Back, EOdysseyAlphaBlendMode::Erase, false, true });
 
@@ -542,6 +701,83 @@ bool FOdysseyRasterComposeParityTest::RunTest(const FString& Parameters)
     const TSharedRef<::ULIS::FBlock> SRGB8Stroke = CreatePatternBlock(SRGB8.Format, 2, EPatternAlpha::Sparse);
     const FComposeCase NormalCase = { EOdysseyColorBlendMode::Normal, EOdysseyAlphaBlendMode::Normal, false, false };
     TestCase(*this, *FloatingBase.Get(), *SRGB8Stroke, nullptr, SRGB8, NormalCase, TEXT("a floating base"));
+    return true;
+}
+
+/** Checks the GPU blend formulas on uniform pixels against W3C Compositing and Blending Level 1, Krita and Photoshop values. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyBlendFormulaTest, "Odyssey.Imaging.RasterCompose.BlendFormulas", Odyssey::RasterComposeTests::TestFlags)
+bool FOdysseyBlendFormulaTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterComposeTests;
+
+    constexpr EOdysseyAlphaBlendMode Normal = EOdysseyAlphaBlendMode::Normal;
+    const FFormulaCase Cases[] = {
+        // D(0.5) = sqrt(0.5): 0.5 + (2 * 1 - 1) * (0.7071 - 0.5).
+        { { EOdysseyColorBlendMode::SoftLight, Normal, false, false }, FLinearColor(0.5f, 0.5f, 0.5f, 1.f),
+            FLinearColor(1.f, 1.f, 1.f, 1.f), FLinearColor(0.70711f, 0.70711f, 0.70711f, 1.f), TEXT("Soft Light, light source") },
+        // The dark branch: 0.5 - (1 - 2 * 0.25) * 0.5 * (1 - 0.5).
+        { { EOdysseyColorBlendMode::SoftLight, Normal, false, false }, FLinearColor(0.5f, 0.5f, 0.5f, 1.f),
+            FLinearColor(0.25f, 0.25f, 0.25f, 1.f), FLinearColor(0.375f, 0.375f, 0.375f, 1.f), TEXT("Soft Light, dark source") },
+        { { EOdysseyColorBlendMode::ColorBurn, Normal, false, false }, FLinearColor(1.f, 1.f, 1.f, 1.f),
+            FLinearColor(0.f, 0.f, 0.f, 1.f), FLinearColor(1.f, 1.f, 1.f, 1.f), TEXT("Color Burn, white backdrop") },
+        { { EOdysseyColorBlendMode::ColorBurn, Normal, false, false }, FLinearColor(0.5f, 0.5f, 0.5f, 1.f),
+            FLinearColor(0.f, 0.f, 0.f, 1.f), FLinearColor(0.f, 0.f, 0.f, 1.f), TEXT("Color Burn, black source") },
+        { { EOdysseyColorBlendMode::ColorDodge, Normal, false, false }, FLinearColor(0.f, 0.f, 0.f, 1.f),
+            FLinearColor(1.f, 1.f, 1.f, 1.f), FLinearColor(0.f, 0.f, 0.f, 1.f), TEXT("Color Dodge, black backdrop") },
+        { { EOdysseyColorBlendMode::ColorDodge, Normal, false, false }, FLinearColor(0.5f, 0.5f, 0.5f, 1.f),
+            FLinearColor(1.f, 1.f, 1.f, 1.f), FLinearColor(1.f, 1.f, 1.f, 1.f), TEXT("Color Dodge, white source") },
+        // Photoshop applies no backdrop case to Vivid Light.
+        { { EOdysseyColorBlendMode::VividLight, Normal, false, false }, FLinearColor(1.f, 1.f, 1.f, 1.f),
+            FLinearColor(0.f, 0.f, 0.f, 1.f), FLinearColor(0.f, 0.f, 0.f, 1.f), TEXT("Vivid Light, white backdrop") },
+        { { EOdysseyColorBlendMode::VividLight, Normal, false, false }, FLinearColor(0.f, 0.f, 0.f, 1.f),
+            FLinearColor(1.f, 1.f, 1.f, 1.f), FLinearColor(1.f, 1.f, 1.f, 1.f), TEXT("Vivid Light, black backdrop") },
+        // Krita: Reflect = Cb^2 / (1 - Cs) = 0.36 / 0.8, Glow = Cs^2 / (1 - Cb) = 0.04 / 0.4.
+        { { EOdysseyColorBlendMode::Reflect, Normal, false, false }, FLinearColor(0.6f, 0.6f, 0.6f, 1.f),
+            FLinearColor(0.2f, 0.2f, 0.2f, 1.f), FLinearColor(0.45f, 0.45f, 0.45f, 1.f), TEXT("Reflect") },
+        { { EOdysseyColorBlendMode::Glow, Normal, false, false }, FLinearColor(0.6f, 0.6f, 0.6f, 1.f),
+            FLinearColor(0.2f, 0.2f, 0.2f, 1.f), FLinearColor(0.1f, 0.1f, 0.1f, 1.f), TEXT("Glow") },
+        // RNM over a flat backdrop keeps the source normal (0.6, 0, 0.8); UDN would give (0.514, 0, 0.857).
+        { { EOdysseyColorBlendMode::AngleCorrected, Normal, false, false }, FLinearColor(0.5f, 0.5f, 1.f, 1.f),
+            FLinearColor(0.8f, 0.5f, 0.9f, 1.f), FLinearColor(0.8f, 0.5f, 0.9f, 1.f), TEXT("Angle Corrected, flat backdrop") },
+        // RNM of (0.6, 0, 0.8) over itself: t = (0.6, 0, 1.8), u = (-0.6, 0, 0.8), t * 1.08 / 1.8 - u = (0.96, 0, 0.28).
+        { { EOdysseyColorBlendMode::AngleCorrected, Normal, false, false }, FLinearColor(0.8f, 0.5f, 0.9f, 1.f),
+            FLinearColor(0.8f, 0.5f, 0.9f, 1.f), FLinearColor(0.98f, 0.5f, 0.64f, 1.f), TEXT("Angle Corrected, tilted backdrop") },
+        // Source-atop: 0.5 * 0.8 + (1 - 0.5) * 0.2; source-over would give 0.6.
+        { { EOdysseyColorBlendMode::Normal, Normal, true, false }, FLinearColor(0.2f, 0.2f, 0.2f, 0.5f),
+            FLinearColor(0.8f, 0.8f, 0.8f, 0.5f), FLinearColor(0.5f, 0.5f, 0.5f, 0.5f), TEXT("Normal, alpha lock") },
+        // The inherited alpha of a layer: 0.5 * (0.4 * 0.5) + (1 - 0.5) * 0.4.
+        { { EOdysseyColorBlendMode::Multiply, EOdysseyAlphaBlendMode::Back, false, false }, FLinearColor(0.4f, 0.4f, 0.4f, 0.5f),
+            FLinearColor(0.5f, 0.5f, 0.5f, 0.5f), FLinearColor(0.3f, 0.3f, 0.3f, 0.5f), TEXT("Multiply, Back alpha") },
+        // Source-over: (1 - 2 / 3) * 0.2 + 2 / 3 * ((1 - 0.5) * 0.8 + 0.5 * 0.8).
+        { { EOdysseyColorBlendMode::Normal, Normal, false, false }, FLinearColor(0.2f, 0.2f, 0.2f, 0.5f),
+            FLinearColor(0.8f, 0.8f, 0.8f, 0.5f), FLinearColor(0.6f, 0.6f, 0.6f, 0.75f), TEXT("Normal, source-over") },
+    };
+
+    for (const FFormulaCase& Case : Cases)
+    {
+        TestFormulaCase(*this, Case);
+    }
+
+    const FLinearColor Backdrop(0.2f, 0.2f, 0.2f, 0.5f);
+    const FLinearColor Source(0.8f, 0.8f, 0.8f, 0.5f);
+    const FDitherCase DitherCases[] = {
+        // Photoshop: a drawn pixel takes the source color, opaque; the others keep the backdrop.
+        { { EOdysseyColorBlendMode::Dissolve, EOdysseyAlphaBlendMode::DissolveOpaque, false, false }, Backdrop, Source,
+            FLinearColor(0.8f, 0.8f, 0.8f, 1.f), Backdrop, TEXT("Dissolve preset") },
+        { { EOdysseyColorBlendMode::BayerDither8x8, EOdysseyAlphaBlendMode::BayerDither8x8Opaque, false, false }, Backdrop, Source,
+            FLinearColor(0.8f, 0.8f, 0.8f, 1.f), Backdrop, TEXT("BayerDither8x8 preset") },
+        // The color mode alone picks the color; the Normal alpha is source-over: 0.5 + 0.5 - 0.25.
+        { { EOdysseyColorBlendMode::Dissolve, Normal, false, false }, Backdrop, Source,
+            FLinearColor(0.8f, 0.8f, 0.8f, 0.75f), FLinearColor(0.2f, 0.2f, 0.2f, 0.75f), TEXT("Dissolve color, Normal alpha") },
+        // The alpha mode alone picks the alpha; the Normal color is (1 - 0.8) * 0.2 + 0.8 * 0.8.
+        { { EOdysseyColorBlendMode::Normal, EOdysseyAlphaBlendMode::BayerDither8x8, false, false }, FLinearColor(0.2f, 0.2f, 0.2f, 0.25f),
+            Source, FLinearColor(0.68f, 0.68f, 0.68f, 0.5f), FLinearColor(0.68f, 0.68f, 0.68f, 0.25f), TEXT("Normal color, BayerDither8x8 alpha") },
+    };
+
+    for (const FDitherCase& Case : DitherCases)
+    {
+        TestDitherCase(*this, Case);
+    }
     return true;
 }
 

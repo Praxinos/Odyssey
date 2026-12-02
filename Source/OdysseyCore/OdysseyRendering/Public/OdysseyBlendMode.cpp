@@ -115,8 +115,9 @@ GetAlphaBlendModeFromBlendMode(EOdysseyBlendMode InBlendMode)
         case EOdysseyBlendMode::WhiteOut: return EOdysseyAlphaBlendMode::Normal;
         case EOdysseyBlendMode::AngleCorrected: return EOdysseyAlphaBlendMode::Normal;
 
-        case EOdysseyBlendMode::Dissolve: return EOdysseyAlphaBlendMode::Dissolve; //break;
-        case EOdysseyBlendMode::BayerDither8x8: return EOdysseyAlphaBlendMode::BayerDither8x8; //break;
+        // Photoshop: a drawn pixel takes the source color, opaque.
+        case EOdysseyBlendMode::Dissolve: return EOdysseyAlphaBlendMode::DissolveOpaque; //break;
+        case EOdysseyBlendMode::BayerDither8x8: return EOdysseyAlphaBlendMode::BayerDither8x8Opaque; //break;
     }
 
     check(false);
@@ -130,12 +131,12 @@ MakeULISCompatibleBlendSettings(EOdysseyColorBlendMode InColor, EOdysseyAlphaBle
     Settings.Color = InColor;
     Settings.Alpha = InAlpha;
     Settings.Opacity = InOpacity;
-    if (InAlpha == EOdysseyAlphaBlendMode::Dissolve)
+    if (InAlpha == EOdysseyAlphaBlendMode::Dissolve || InAlpha == EOdysseyAlphaBlendMode::DissolveOpaque)
     {
         Settings.Color = EOdysseyColorBlendMode::Dissolve;
         Settings.Alpha = EOdysseyAlphaBlendMode::Normal;
     }
-    else if (InAlpha == EOdysseyAlphaBlendMode::BayerDither8x8)
+    else if (InAlpha == EOdysseyAlphaBlendMode::BayerDither8x8 || InAlpha == EOdysseyAlphaBlendMode::BayerDither8x8Opaque)
     {
         Settings.Color = EOdysseyColorBlendMode::BayerDither8x8;
         Settings.Alpha = EOdysseyAlphaBlendMode::Normal;

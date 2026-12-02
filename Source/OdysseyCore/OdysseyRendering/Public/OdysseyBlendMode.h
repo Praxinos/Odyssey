@@ -94,8 +94,15 @@ enum class EOdysseyAlphaBlendMode : uint8
     Min,
     Max,
 
+    /** The source alpha where Dissolve draws the pixel, else the backdrop alpha. */
     Dissolve,
+    /** The source alpha where BayerDither8x8 draws the pixel, else the backdrop alpha. */
     BayerDither8x8,
+
+    /** Opaque where Dissolve draws the pixel, else the backdrop alpha, as Photoshop dissolves. */
+    DissolveOpaque,
+    /** Opaque where BayerDither8x8 draws the pixel, else the backdrop alpha. */
+    BayerDither8x8Opaque,
 
     AlphaBlendMode_Count      UMETA(Hidden)
 };
@@ -189,6 +196,6 @@ struct FOdysseyBlendSettings
 
 /**
  * Returns the settings that blend as ULIS does with the given modes: ULIS has no Dissolve or BayerDither8x8 alpha mode,
- * so those become the color mode and the alpha mode is Normal. Every other mode is kept.
+ * opaque or not, so those become the color mode and the alpha mode is Normal. Every other mode is kept.
  */
 ODYSSEYRENDERING_API FOdysseyBlendSettings MakeULISCompatibleBlendSettings(EOdysseyColorBlendMode InColor, EOdysseyAlphaBlendMode InAlpha, float InOpacity);

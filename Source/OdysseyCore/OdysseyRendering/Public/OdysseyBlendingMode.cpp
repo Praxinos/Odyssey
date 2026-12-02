@@ -31,7 +31,7 @@ GetColorAndAlphaBlendModesFromDeprecatedBlendingMode(EOdysseyBlendingMode InBlen
         case EOdysseyBlendingMode::kDissolve:
         {
             OutColorBlendMode = EOdysseyColorBlendMode::Dissolve;
-            OutAlphaBlendMode = EOdysseyAlphaBlendMode::Dissolve;
+            OutAlphaBlendMode = EOdysseyAlphaBlendMode::DissolveOpaque;
             return;
         }
         //break;
@@ -39,7 +39,7 @@ GetColorAndAlphaBlendModesFromDeprecatedBlendingMode(EOdysseyBlendingMode InBlen
         case EOdysseyBlendingMode::kBayerDither8x8:
         {
             OutColorBlendMode = EOdysseyColorBlendMode::BayerDither8x8;
-            OutAlphaBlendMode = EOdysseyAlphaBlendMode::BayerDither8x8;
+            OutAlphaBlendMode = EOdysseyAlphaBlendMode::BayerDither8x8Opaque;
             return;
         }
         //break;
