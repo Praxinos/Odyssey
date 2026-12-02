@@ -82,10 +82,13 @@ public:
 
     //~ Begin UK2Node
     virtual bool IsNodeSafeToIgnore() const override { return true; }
+    virtual FName GetCornerIcon() const override;
+    virtual FText GetToolTipHeading() const override;
     virtual void ExpandNode( FKismetCompilerContext& CompilerContext, UEdGraph* SourceGraph ) override;
     virtual bool HasExternalDependencies( TArray<UStruct*>* OptionalOutput ) const override;
     virtual void GetMenuActions( FBlueprintActionDatabaseRegistrar& ActionRegistrar ) const override;
     virtual FText GetMenuCategory() const override;
+    virtual bool IsLatentForMacros() const override;
     //~ End UK2Node
 
 private:

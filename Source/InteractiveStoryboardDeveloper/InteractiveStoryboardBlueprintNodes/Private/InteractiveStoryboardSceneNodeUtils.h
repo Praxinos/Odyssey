@@ -129,6 +129,15 @@ void RegisterMenuAction( const UEdGraphNode& Node, FBlueprintActionDatabaseRegis
 /** Return the menu category of the nodes. */
 FText GetMenuCategory();
 
+/**
+ * Return the tooltip heading of the nodes, like the latent function
+ * calls (Delay).
+ *
+ * "Latent" is put first, before the heading of UK2Node (a breakpoint
+ * state for instance).
+ */
+FText GetLatentToolTipHeading( const FText& SuperHeading );
+
 //--- Expansion
 
 /**

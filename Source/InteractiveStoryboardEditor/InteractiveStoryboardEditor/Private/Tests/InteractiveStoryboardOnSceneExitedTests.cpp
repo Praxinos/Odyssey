@@ -39,6 +39,9 @@ FInteractiveStoryboardOnSceneExitedPinsTest::RunTest( const FString& Parameters 
 
         // Pins built from the connected scene class
         TestTrue( TEXT( "The scene class is deduced from the connected pin" ), Node->GetSceneClass() == SceneBlueprint->GeneratedClass );
+        TestEqual( TEXT( "The node displays the latent clock in its corner" ), Node->GetCornerIcon(), FName( TEXT( "Graph.Latent.LatentIcon" ) ) );
+        TestEqual( TEXT( "The tooltip heading of the node is Latent" ), Node->GetToolTipHeading().ToString(), FString( TEXT( "Latent" ) ) );
+        TestTrue( TEXT( "The node is latent for the macros" ), Node->IsLatentForMacros() );
         TestEqual( TEXT( "None and duplicated output values are skipped" ), Node->GetSceneOutputValues().Num(), 2 );
         UEdGraphPin* ToOutsidePin = Node->GetOutputPin( ToOutside );
         if( TestNotNull( TEXT( "The node has a pin for ToOutside" ), ToOutsidePin ) )

@@ -121,9 +121,9 @@ UK2Node_InteractiveStoryboardPlayScene::GetTooltipText() const //override
 FSlateIcon
 UK2Node_InteractiveStoryboardPlayScene::GetIconAndTint( FLinearColor& OutColor ) const //override
 {
-    // Like the asynchronous nodes
+    // Like the latent function calls (Delay): the clock is the corner icon
     OutColor = FLinearColor::White;
-    return FSlateIcon( FAppStyle::GetAppStyleSetName(), "Graph.Latent.LatentIcon" );
+    return FSlateIcon( FAppStyle::GetAppStyleSetName(), "Kismet.AllClasses.FunctionIcon" );
 }
 
 void
@@ -150,6 +150,19 @@ bool
 UK2Node_InteractiveStoryboardPlayScene::IsCompatibleWithGraph( const UEdGraph* TargetGraph ) const //override
 {
     return SceneNodeUtils::IsEventGraph( TargetGraph ) && Super::IsCompatibleWithGraph( TargetGraph );
+}
+
+FName
+UK2Node_InteractiveStoryboardPlayScene::GetCornerIcon() const //override
+{
+    // Clock of the latent nodes, like Delay: the output value pins and Interrupted are fired later, when the scene ends
+    return TEXT( "Graph.Latent.LatentIcon" );
+}
+
+FText
+UK2Node_InteractiveStoryboardPlayScene::GetToolTipHeading() const //override
+{
+    return SceneNodeUtils::GetLatentToolTipHeading( Super::GetToolTipHeading() );
 }
 
 void
@@ -265,6 +278,13 @@ FText
 UK2Node_InteractiveStoryboardPlayScene::GetMenuCategory() const //override
 {
     return SceneNodeUtils::GetMenuCategory();
+}
+
+bool
+UK2Node_InteractiveStoryboardPlayScene::IsLatentForMacros() const //override
+{
+    // A macro using the node is latent: it cannot be placed in a function graph
+    return true;
 }
 
 void

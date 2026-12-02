@@ -37,6 +37,9 @@ FInteractiveStoryboardPlaySceneNodePinsTest::RunTest( const FString& Parameters 
     if( TestTrue( TEXT( "The listener blueprint is created" ), Listener.Blueprint && Node ) )
     {
         TestTrue( TEXT( "The scene class is deduced from the connected pin" ), Node->GetSceneClass() == SceneBlueprint->GeneratedClass );
+        TestEqual( TEXT( "The node displays the latent clock in its corner" ), Node->GetCornerIcon(), FName( TEXT( "Graph.Latent.LatentIcon" ) ) );
+        TestEqual( TEXT( "The tooltip heading of the node is Latent" ), Node->GetToolTipHeading().ToString(), FString( TEXT( "Latent" ) ) );
+        TestTrue( TEXT( "The node is latent for the macros" ), Node->IsLatentForMacros() );
         TestTrue( TEXT( "The node has a pin per output value" ), Node->GetOutputPin( ToOutside ) && Node->GetOutputPin( ToReserve ) );
 
         UEdGraphPin* SubsystemPin = Node->GetSubsystemPin();
