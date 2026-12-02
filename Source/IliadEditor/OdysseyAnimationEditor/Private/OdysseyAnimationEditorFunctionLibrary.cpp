@@ -10,8 +10,7 @@
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationCell.h"
-#include "OdysseyRasterBlock.h"
-#include "OdysseyRasterBlockMutator.h"
+#include "OdysseyRasterContent.h"
 #include "ULISLoaderModule.h"
 
 #define LOCTEXT_NAMESPACE "UOdysseyAnimationEditorFunctionLibrary"
@@ -88,20 +87,14 @@ UOdysseyAnimationEditorFunctionLibrary::Fill( UOdysseyAnimationCellImageRaster* 
 {
     //FScopedTransaction ScopedTransaction( LOCTEXT( "animation-cell-raster.fill", "Fill" ) );
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = iCell->GetRasterBlock();
-
-    FOdysseyRasterBlockMutator mutator( rasterBlock );
-    mutator.EditTilesFromRects(
-        { ::ULIS::FRectI::FromXYWH( 0, 0, rasterBlock->GetWidth(), rasterBlock->GetHeight() ) },
-        [&]( TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap ) -> TArray<::ULIS::FEvent>
+    iCell->GetRasterContent().EditBlock(
+        [&iColor]( ::ULIS::FBlock& ioBlock )
         {
-            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext( rasterBlock->GetFormat() );
-            ::ULIS::FEvent eventFill;
-            ctx.Fill( *iBlock, ::ULIS::FColor::FromRGBAF( iColor.R, iColor.G, iColor.B, iColor.A ), ::ULIS::FRectI::Auto, ::ULIS::FSchedulePolicy::CacheEfficient, 0, nullptr, &eventFill );
-            return { eventFill };
+            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext( ioBlock.Format() );
+            ctx.Fill( ioBlock, ::ULIS::FColor::FromRGBAF( iColor.R, iColor.G, iColor.B, iColor.A ) );
+            ctx.Finish();
         }
     );
-    mutator.Commit();
 }
 
 #undef LOCTEXT_NAMESPACE
