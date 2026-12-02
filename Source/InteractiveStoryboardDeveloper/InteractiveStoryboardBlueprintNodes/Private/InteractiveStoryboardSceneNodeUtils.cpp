@@ -211,6 +211,16 @@ GetMenuCategory()
     return LOCTEXT( "menu-category", "Interactive Storyboard" );
 }
 
+FText
+GetLatentToolTipHeading( const FText& SuperHeading )
+{
+    const FText LatentHeading = LOCTEXT( "tooltip-heading.latent", "Latent" );
+    if( SuperHeading.IsEmpty() )
+        return LatentHeading;
+
+    return FText::Format( LOCTEXT( "tooltip-heading.format", "{0}\n{1}" ), LatentHeading, SuperHeading );
+}
+
 //--- Expansion
 
 bool
