@@ -39,17 +39,6 @@ TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_PendingReadBacks, TEXT("Odyssey/Til
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_GPUUploads, TEXT("Odyssey/TileManager/GPU uploads"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_TileTextureRequests, TEXT("Odyssey/TileManager/Tile texture requests"));
 
-namespace UE::Odyssey::TileManager::Private
-{
-/** Returns the GPU cache budget of UOdysseyTileManagerSettings, in bytes. */
-uint64 GetGPUCacheBudgetBytes()
-{
-    const UOdysseyTileManagerSettings* Settings = UOdysseyTileManagerSettings::Get();
-    const uint64 MaxGPUMegabytes = FMath::Min<uint64>(Settings->MaxGPUSize, MAX_int64 / 1000000);
-    return MaxGPUMegabytes * 1000000;
-}
-}
-
 static FAutoConsoleCommand GOdysseyTileManagerDumpStatsCommand(
     TEXT("Odyssey.TileManager.DumpStats"),
     TEXT("Writes the memory use, the tile counts and the budgets of the Odyssey tile manager to the log."),
@@ -111,7 +100,9 @@ FOdysseyTileManager::Initialize()
     CacheSession->Initialize();
     const FString& CacheFilePath = CacheSession->GetCacheFilePath();
     CacheFile = MakeUnique<FOdysseyTileDiskCacheFile>(CacheFilePath);
-    GPUCache.SetBudget(UE::Odyssey::TileManager::Private::GetGPUCacheBudgetBytes());
+    const UOdysseyTileManagerSettings* Settings = UOdysseyTileManagerSettings::Get();
+    const uint64 MaxGPUBytes = Settings->GetMaxGPUBytes();
+    GPUCache.SetBudget(MaxGPUBytes);
     SessionState = ESessionState::Started;
 }
 
@@ -424,10 +415,12 @@ FOdysseyTileManager::EvictTiles()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::EvictTiles);
 
-    uint64 MaxUncompressedSize = UOdysseyTileManagerSettings::Get()->MaxUncompressedSize * 1000 * 1000;
-    uint64 MaxCompressedSize = UOdysseyTileManagerSettings::Get()->MaxCompressedSize * 1000 * 1000;
-    Eviction.EvictTiles(MaxUncompressedSize, MaxCompressedSize);
-    GPUCache.SetBudget(UE::Odyssey::TileManager::Private::GetGPUCacheBudgetBytes());
+    const UOdysseyTileManagerSettings* Settings = UOdysseyTileManagerSettings::Get();
+    const uint64 MaxUncompressedBytes = Settings->GetMaxUncompressedBytes();
+    const uint64 MaxCompressedBytes = Settings->GetMaxCompressedBytes();
+    Eviction.EvictTiles(MaxUncompressedBytes, MaxCompressedBytes);
+    const uint64 MaxGPUBytes = Settings->GetMaxGPUBytes();
+    GPUCache.SetBudget(MaxGPUBytes);
 }
 
 void

@@ -26,3 +26,30 @@ UOdysseyTileManagerSettings::PostEditChangeProperty( FPropertyChangedEvent& Prop
 
     Super::PostEditChangeProperty( PropertyChangedEvent );
 }
+
+uint64
+UOdysseyTileManagerSettings::GetMaxUncompressedBytes() const
+{
+    return MegabytesToBytes(MaxUncompressedSize);
+}
+
+uint64
+UOdysseyTileManagerSettings::GetMaxCompressedBytes() const
+{
+    return MegabytesToBytes(MaxCompressedSize);
+}
+
+uint64
+UOdysseyTileManagerSettings::GetMaxGPUBytes() const
+{
+    return MegabytesToBytes(MaxGPUSize);
+}
+
+//Static
+uint64
+UOdysseyTileManagerSettings::MegabytesToBytes( uint64 InMegabytes )
+{
+    // Clamping the MB count before the multiplication keeps the product below MAX_int64, so it cannot wrap.
+    constexpr uint64 BytesPerMB = 1000 * 1000;
+    return FMath::Min<uint64>(InMegabytes, MAX_int64 / BytesPerMB) * BytesPerMB;
+}

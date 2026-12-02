@@ -498,6 +498,61 @@ bool FOdysseyTileStatsTest::RunTest(const FString& Parameters)
     return true;
 }
 
+// Checks the MB-to-byte conversion and cap of the tile manager budget getters.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileManagerSettingsBudgetBytesTest, "Odyssey.Imaging.TiledImage.BudgetBytes", TestFlags)
+bool FOdysseyTileManagerSettingsBudgetBytesTest::RunTest(const FString& Parameters)
+{
+    // Only the settings getters are called: the tile manager is not evicted, so its state is left alone.
+    UOdysseyTileManagerSettings* Settings = GetMutableDefault<UOdysseyTileManagerSettings>();
+    const uint64 PreviousUncompressed = Settings->MaxUncompressedSize;
+    const uint64 PreviousCompressed = Settings->MaxCompressedSize;
+    const uint64 PreviousGPU = Settings->MaxGPUSize;
+    ON_SCOPE_EXIT
+    {
+        Settings->MaxUncompressedSize = PreviousUncompressed;
+        Settings->MaxCompressedSize = PreviousCompressed;
+        Settings->MaxGPUSize = PreviousGPU;
+    };
+
+    Settings->MaxUncompressedSize = 512;
+    Settings->MaxCompressedSize = 1;
+    Settings->MaxGPUSize = 0;
+    const uint64 SmallUncompressedBytes = Settings->GetMaxUncompressedBytes();
+    const uint64 SmallCompressedBytes = Settings->GetMaxCompressedBytes();
+    const uint64 SmallGPUBytes = Settings->GetMaxGPUBytes();
+    TestEqual(TEXT("512 MB uncompressed"), SmallUncompressedBytes, uint64(512000000ull));
+    TestEqual(TEXT("1 MB compressed"), SmallCompressedBytes, uint64(1000000ull));
+    TestEqual(TEXT("0 MB on the GPU"), SmallGPUBytes, uint64(0));
+
+    const uint64 SaturatedBytes = uint64(MAX_int64 / 1000000) * 1000000;
+    const uint64 FirstWrappingMegabytes = MAX_uint64 / 1000000 + 1;
+    for (const uint64 HugeMegabytes : { MAX_uint64, FirstWrappingMegabytes })
+    {
+        Settings->MaxUncompressedSize = HugeMegabytes;
+        Settings->MaxCompressedSize = HugeMegabytes;
+        Settings->MaxGPUSize = HugeMegabytes;
+        const uint64 HugeUncompressedBytes = Settings->GetMaxUncompressedBytes();
+        const uint64 HugeCompressedBytes = Settings->GetMaxCompressedBytes();
+        const uint64 HugeGPUBytes = Settings->GetMaxGPUBytes();
+        TestEqual(TEXT("Huge uncompressed budget saturates"), HugeUncompressedBytes, SaturatedBytes);
+        TestEqual(TEXT("Huge compressed budget saturates"), HugeCompressedBytes, SaturatedBytes);
+        TestEqual(TEXT("Huge GPU budget saturates"), HugeGPUBytes, SaturatedBytes);
+    }
+
+    // The same MB count converts to the same bytes on the CPU and the GPU.
+    const uint64 SharedMegabytes = MAX_int64 / 1000000 - 7;
+    Settings->MaxUncompressedSize = SharedMegabytes;
+    Settings->MaxCompressedSize = SharedMegabytes;
+    Settings->MaxGPUSize = SharedMegabytes;
+    const uint64 SharedUncompressedBytes = Settings->GetMaxUncompressedBytes();
+    const uint64 SharedCompressedBytes = Settings->GetMaxCompressedBytes();
+    const uint64 SharedGPUBytes = Settings->GetMaxGPUBytes();
+    TestEqual(TEXT("Uncompressed and GPU budgets agree"), SharedUncompressedBytes, SharedGPUBytes);
+    TestEqual(TEXT("Compressed and GPU budgets agree"), SharedCompressedBytes, SharedGPUBytes);
+    TestEqual(TEXT("Unsaturated budget is exact"), SharedGPUBytes, SharedMegabytes * 1000000);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheFailureTest, "Odyssey.Imaging.TiledImage.CacheFailures", TestFlags)
 bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
 {

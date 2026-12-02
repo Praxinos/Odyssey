@@ -24,6 +24,20 @@ public:
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent ) override;
 
 public:
+    /** Returns MaxUncompressedSize in bytes, capped at MAX_int64 rounded down to a whole MB. */
+    uint64 GetMaxUncompressedBytes() const;
+
+    /** Returns MaxCompressedSize in bytes, capped as GetMaxUncompressedBytes is. */
+    uint64 GetMaxCompressedBytes() const;
+
+    /** Returns MaxGPUSize in bytes, capped as GetMaxUncompressedBytes is. */
+    uint64 GetMaxGPUBytes() const;
+
+private:
+    /** Converts InMegabytes to bytes with the cap GetMaxUncompressedBytes states. */
+    static uint64 MegabytesToBytes( uint64 InMegabytes );
+
+public:
     /** Maximum size of the uncompressed tile data kept in RAM, in MB; beyond it, the uncompressed buffers of the least recently used tiles are released and decompressed again when needed. */
     UPROPERTY(config, EditAnywhere, Category="Tile Manager", meta=(ClampMin = "1", UIMin = "1"))
     uint64 MaxUncompressedSize = 512;
