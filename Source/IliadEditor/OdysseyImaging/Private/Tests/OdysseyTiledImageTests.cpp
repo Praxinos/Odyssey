@@ -31,6 +31,7 @@
 #include "OdysseyTileManager.h"
 #include "OdysseyTileUtils.h"
 #include "OdysseyTileManagerSettings.h"
+#include "TileManager/OdysseyTileManagerLog.h"
 
 struct FOdysseyTileManagerTestAccess
 {
@@ -113,6 +114,67 @@ struct FOdysseyTileManagerTestAccess
         FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
         const FOdysseyTileManager::FTileCounts Counts = Manager.CreateTileCounts();
         return Counts.NumUniqueTileData;
+    }
+    /** Returns whether the data of tile Id is in the compressed list of the residency. */
+    static bool IsInCompressedResidency(FOdysseyTileId Id)
+    {
+        FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        const TSharedPtr<FOdysseyTileManager::FTileData> Data = FindTileData(Manager, Id);
+        if (!Data)
+        {
+            return false;
+        }
+
+        const FOdysseyTileResidency::FScope Scope(Manager.Residency);
+        FOdysseyTileResidency::FNode* Node = Manager.Residency.GetLeastRecentCompressed(Scope);
+        return ContainsData(Node, Data.Get());
+    }
+    /** Returns whether the data of tile Id is in the uncompressed list of the residency. */
+    static bool IsInUncompressedResidency(FOdysseyTileId Id)
+    {
+        FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        const TSharedPtr<FOdysseyTileManager::FTileData> Data = FindTileData(Manager, Id);
+        if (!Data)
+        {
+            return false;
+        }
+
+        const FOdysseyTileResidency::FScope Scope(Manager.Residency);
+        FOdysseyTileResidency::FNode* Node = Manager.Residency.GetLeastRecentUncompressed(Scope);
+        return ContainsData(Node, Data.Get());
+    }
+
+private:
+    /** Returns the data of tile Id once its readback is done; null otherwise. Releases the tile lock before returning. */
+    static TSharedPtr<FOdysseyTileManager::FTileData> FindTileData(FOdysseyTileManager& Manager, FOdysseyTileId Id)
+    {
+        TSharedPtr<FOdysseyTileManager::FTile> Tile;
+        if (Manager.Table.FindTile(Id, Tile) != EOdysseyTileLookup::Found)
+        {
+            UE_LOGF(LogOdysseyTileManager, Warning, "Test access: tile %llu.%llu is not in the tile table.", Id.Index, Id.Generation);
+            return nullptr;
+        }
+
+        FScopeLock TileLock(&Tile->Mutex);
+        if (!Tile->TileData.IsReady())
+        {
+            UE_LOGF(LogOdysseyTileManager, Warning, "Test access: tile %llu.%llu has no tile data yet.", Id.Index, Id.Generation);
+            return nullptr;
+        }
+        return Tile->TileData.Get();
+    }
+    /** Returns whether InData is at InNode or before it, walking towards the most recently used data. */
+    static bool ContainsData(FOdysseyTileResidency::FNode* InNode, const FOdysseyTileManager::FTileData* InData)
+    {
+        for (FOdysseyTileResidency::FNode* Node = InNode; Node; Node = Node->GetPrevNode())
+        {
+            const TSharedPtr<FOdysseyTileManager::FTileData>& Data = Node->GetValue();
+            if (Data.Get() == InData)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 };
 
@@ -624,6 +686,75 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
     const FSharedBuffer ReloadedRaw = Reloaded.Decompress();
     const FMemoryView ReloadedView = ReloadedRaw.GetView();
     TestTrue(TEXT("Reloaded tile preserves its bytes"), ReloadedView.EqualBytes(NextRawView));
+    return true;
+}
+
+// A data whose disk write failed releases its uncompressed buffer, keeps its compressed one and leaves the compressed list.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileFailedDiskWriteTest, "Odyssey.Imaging.TiledImage.FailedDiskWriteEviction", TestFlags)
+bool FOdysseyTileFailedDiskWriteTest::RunTest(const FString& Parameters)
+{
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    Manager.WaitUntilAllTilesAreCached();
+    Manager.EvictAllTiles();
+    const FOdysseyTileManagerStats& Stats = Manager.GetStats();
+    const int64 BaselineUncompressed = Stats.GetNumTilesUncompressed();
+    const int64 BaselineCompressed = Stats.GetNumTilesCompressed();
+
+    const FString CachePath = Manager.GetCacheOnDiskPath();
+    FPlatformFileManager& PlatformFileManager = FPlatformFileManager::Get();
+    IPlatformFile& PlatformFile = PlatformFileManager.GetPlatformFile();
+    if (!TestTrue(TEXT("Make cache read-only"), PlatformFile.SetReadOnly(*CachePath, true)))
+    {
+        return false;
+    }
+    ON_SCOPE_EXIT
+    {
+        PlatformFile.SetReadOnly(*CachePath, false);
+    };
+    AddExpectedMessage(TEXT("Failed to cache tile"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+
+    constexpr int32 TileSize = 32;
+    constexpr uint8 Seed = 229;
+    const TStrongObjectPtr<UTexture2D> Source = MakeSource(TileSize, TileSize, Seed);
+    const TArray<FOdysseyTileManager::FCreatedTile> Tiles = Manager.CreateOrUpdateTiles(
+        Source.Get(), FIntRect(0, 0, TileSize, TileSize), FIntPoint::ZeroValue, TileSize, PF_R8G8B8A8);
+    if (!TestEqual(TEXT("One tile created"), Tiles.Num(), 1))
+    {
+        return false;
+    }
+    const FOdysseyTileId Id = Tiles[0].Id;
+    Manager.WaitUntilAllTilesAreCached();
+    TestEqual(TEXT("The new tile holds an uncompressed buffer"), Stats.GetNumTilesUncompressed(), BaselineUncompressed + 1);
+    TestTrue(TEXT("The new tile is in the uncompressed list"), FOdysseyTileManagerTestAccess::IsInUncompressedResidency(Id));
+    Manager.EvictAllTiles();
+
+    TestEqual(TEXT("The uncompressed buffer of a failed write is evicted"), Stats.GetNumTilesUncompressed(), BaselineUncompressed);
+    TestEqual(TEXT("The compressed buffer of a failed write is kept"), Stats.GetNumTilesCompressed(), BaselineCompressed + 1);
+    TestFalse(TEXT("A failed write leaves the compressed list"), FOdysseyTileManagerTestAccess::IsInCompressedResidency(Id));
+    TestFalse(TEXT("An evicted uncompressed buffer leaves the uncompressed list"), FOdysseyTileManagerTestAccess::IsInUncompressedResidency(Id));
+
+    TArray<uint8> Expected;
+    Expected.Reserve(TileSize * TileSize * 4);
+    for (int32 Row = 0; Row < TileSize; ++Row)
+    {
+        for (int32 Column = 0; Column < TileSize; ++Column)
+        {
+            const FColor Pixel = GetPixel(Column, Row, Seed);
+            Expected.Add(Pixel.R);
+            Expected.Add(Pixel.G);
+            Expected.Add(Pixel.B);
+            Expected.Add(Pixel.A);
+        }
+    }
+    FCompressedBuffer Retained;
+    TestTrue(TEXT("A failed write keeps the compressed buffer"), Manager.GetTileCompressedBuffer(Id, Retained));
+    const FSharedBuffer RetainedRaw = Retained.Decompress();
+    const FMemoryView RetainedView = RetainedRaw.GetView();
+    const FMemoryView ExpectedView = MakeMemoryView(Expected);
+    TestTrue(TEXT("The retained buffer holds the source pixels"), RetainedView.EqualBytes(ExpectedView));
+    TestFalse(TEXT("A touch does not link a failed write again"), FOdysseyTileManagerTestAccess::IsInCompressedResidency(Id));
+
+    TestTrue(TEXT("Restore cache write access"), PlatformFile.SetReadOnly(*CachePath, false));
     return true;
 }
 

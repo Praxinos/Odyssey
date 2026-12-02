@@ -53,14 +53,20 @@ public:
     /** Waits until the pixels are compressed and written to the disk cache, or the write failed. */
     void WaitUntilCachedOnDisk();
 
-    /** Releases the uncompressed buffer once the disk cache holds the pixels; does nothing before. */
+    /**
+     * Releases the uncompressed buffer once another copy of the pixels exists: the disk cache holds them, or the write to
+     * the disk cache failed and the compressed buffer is resident. Does nothing while the write is in progress.
+     */
     void TryEvictUncompressed(const FOdysseyTileResidency::FScope& InScope);
 
-    /** Releases the compressed buffer once the disk cache holds the pixels; does nothing before. */
+    /**
+     * Releases the compressed buffer once the disk cache holds the pixels; does nothing while the write is in progress.
+     * When the write failed, the compressed buffer stays in RAM for the session and the data leaves the compressed list.
+     */
     void TryEvictCompressed(const FOdysseyTileResidency::FScope& InScope);
 
 private:
-    /** Moves the data to the head of the lists of the buffers it holds. */
+    /** Moves the data to the head of the lists of the buffers it holds; a data whose write failed stays out of the compressed list. */
     void Touch(const FOdysseyTileResidency::FScope& InScope) const;
 
     FCompressedBuffer Compress() const;
@@ -73,9 +79,11 @@ private:
     bool LoadUncompressedBuffer() const;
     /** Makes the compressed buffer resident again; returns false when it cannot be read again. Requires the residency lock. */
     bool LoadCompressedBuffer() const;
+    /** Returns whether the compression finished and its buffer is in RAM. Requires the residency lock. */
+    bool HasResidentCompressedBuffer() const;
 
 private:
-    /** How far the write to the disk cache went. */
+    /** How far the write to the disk cache went; Failed is final. */
     enum class ECacheState
     {
         InProgress,
@@ -83,11 +91,14 @@ private:
         Failed
     };
 
+    /** Returns CacheState, read under CacheStateMutex. */
+    ECacheState GetCacheState() const;
+
     /** Guards CacheState and DiskCacheLocation. */
     mutable FCriticalSection CacheStateMutex;
     /** The hash of the uncompressed pixels. */
     FIoHash Hash;
-    /** The progress of the write of this data to the disk cache; a buffer is evicted only once Cached. */
+    /** The progress of the write of this data to the disk cache; gates TryEvictUncompressed() and TryEvictCompressed(). */
     ECacheState CacheState = ECacheState::InProgress;
     /** The uncompressed pixels; null once evicted. Guarded by the residency lock. */
     mutable FSharedBuffer UncompressedBuffer;

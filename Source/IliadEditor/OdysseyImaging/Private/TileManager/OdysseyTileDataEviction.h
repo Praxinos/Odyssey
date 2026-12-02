@@ -17,8 +17,9 @@ public:
 
     /**
      * Releases the least recently used uncompressed buffers until their size is at most InMaxUncompressedSize, then the
-     * compressed ones until theirs is at most InMaxCompressedSize, in bytes. A buffer is released only once the disk cache
-     * holds it.
+     * compressed ones until theirs is at most InMaxCompressedSize, in bytes. Only the buffers that
+     * FOdysseyTileData::TryEvictUncompressed() and TryEvictCompressed() may release leave the RAM; a compressed buffer
+     * kept after a failed disk write still counts against InMaxCompressedSize.
      */
     void EvictTiles(uint64 InMaxUncompressedSize, uint64 InMaxCompressedSize);
 

@@ -66,6 +66,6 @@ private:
     FCriticalSection Mutex;
     /** The tile data holding an uncompressed buffer. */
     FList Uncompressed;
-    /** The tile data holding a compressed buffer, or about to. */
+    /** The tile data holding a compressed buffer, or about to, that may leave the RAM. */
     FList Compressed;
 };

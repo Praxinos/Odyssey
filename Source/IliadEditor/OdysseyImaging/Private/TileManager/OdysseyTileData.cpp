@@ -219,6 +219,31 @@ FOdysseyTileData::LoadCompressedBuffer() const
     return !Buffer.IsNull();
 }
 
+bool
+FOdysseyTileData::HasResidentCompressedBuffer() const
+{
+    if (!CompressedBuffer.IsValid())
+    {
+        return false;
+    }
+
+    // Being ready also means that Compress() on the thread pool finished reading UncompressedBuffer.
+    if (!CompressedBuffer.IsReady())
+    {
+        return false;
+    }
+
+    const FCompressedBuffer& Buffer = CompressedBuffer.Get();
+    return !Buffer.IsNull();
+}
+
+FOdysseyTileData::ECacheState
+FOdysseyTileData::GetCacheState() const
+{
+    FScopeLock Lock(&CacheStateMutex);
+    return CacheState;
+}
+
 FCompressedBuffer
 FOdysseyTileData::Compress() const
 {
@@ -269,12 +294,17 @@ void
 FOdysseyTileData::TryEvictUncompressed(const FOdysseyTileResidency::FScope& InScope)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::TryEvictUncompressed);
+    // LoadUncompressedBuffer() decompresses the resident compressed buffer again when needed.
+    const ECacheState State = GetCacheState();
+    if (State == ECacheState::InProgress)
     {
-        FScopeLock Lock(&CacheStateMutex);
-        if (CacheState != ECacheState::Cached)
-        {
-            return;
-        }
+        return;
+    }
+
+    const bool bHasOtherCopy = State == ECacheState::Cached || HasResidentCompressedBuffer();
+    if (!bHasOtherCopy)
+    {
+        return;
     }
 
     FOdysseyTileResidency::FNode* Node = UncompressedLRUNode;
@@ -296,12 +326,22 @@ void
 FOdysseyTileData::TryEvictCompressed(const FOdysseyTileResidency::FScope& InScope)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileData::TryEvictCompressed);
+    const ECacheState State = GetCacheState();
+    if (State == ECacheState::InProgress)
     {
-        FScopeLock Lock(&CacheStateMutex);
-        if (CacheState != ECacheState::Cached)
+        return;
+    }
+
+    FOdysseyTileResidency& Residency = InScope.GetResidency();
+    if (State == ECacheState::Failed)
+    {
+        // The only copy of the pixels: keep it, and unlink it so the eviction stops walking this data.
+        if (CompressedLRUNode)
         {
-            return;
+            Residency.UnlinkCompressed(InScope, CompressedLRUNode);
+            CompressedLRUNode = nullptr;
         }
+        return;
     }
 
     FOdysseyTileResidency::FNode* Node = CompressedLRUNode;
@@ -318,7 +358,6 @@ FOdysseyTileData::TryEvictCompressed(const FOdysseyTileResidency::FScope& InScop
     Promise.SetValue(FCompressedBuffer());
 
     CompressedLRUNode = nullptr;
-    FOdysseyTileResidency& Residency = InScope.GetResidency();
     Residency.UnlinkCompressed(InScope, Node);
 }
 
@@ -361,7 +400,14 @@ FOdysseyTileData::Touch(const FOdysseyTileResidency::FScope& InScope) const
             bCompressedResident = !Buffer.IsNull();
         }
     }
-    if (bCompressedResident)
+
+    if (!bCompressedResident)
+    {
+        return;
+    }
+
+    const ECacheState State = GetCacheState();
+    if (State != ECacheState::Failed)
     {
         CompressedLRUNode = Residency.LinkCompressed(InScope, Self);
     }
