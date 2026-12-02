@@ -210,22 +210,22 @@ private:
     friend struct FOdysseyTileManagerTestAccess;
 #endif
 
-    /** The tile textures kept on the GPU. */
-    FOdysseyTileGPUCache GPUCache{ Stats };
+    // The members are declared in the order of their dependencies, so that each one is destroyed before those it uses.
 
-    /** The slots of the tiles of the session. */
-    FOdysseyTileTable Table;
-    /** Serves GetTileTextures() over Table. */
-    FOdysseyTileReader Reader{ Table, GPUCache, Stats };
-
-    /** Every tile data of the session, deduplicated by content. */
-    FOdysseyTileDataStore TileDataStore{ FOdysseyTileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile } };
-    /** Serves CreateOrUpdateTiles() and the readbacks of the tiles it creates. */
-    FOdysseyTileWriter Writer{ Table, TileDataStore, GPUCache, Reader };
-
+    /** The counters of the caches and of the activity of the tile manager. */
     FOdysseyTileManagerStats Stats;
     /** The residency of every tile data of the session; TileDataStore and Eviction point to it. */
     FOdysseyTileResidency Residency;
+    /** Every tile data of the session, deduplicated by content. */
+    FOdysseyTileDataStore TileDataStore{ FOdysseyTileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile } };
+    /** The slots of the tiles of the session. */
+    FOdysseyTileTable Table;
+    /** The tile textures kept on the GPU. */
+    FOdysseyTileGPUCache GPUCache{ Stats };
+    /** Serves GetTileTextures() over Table. */
+    FOdysseyTileReader Reader{ Table, GPUCache, Stats };
+    /** Serves CreateOrUpdateTiles() and the readbacks of the tiles it creates. */
+    FOdysseyTileWriter Writer{ Table, TileDataStore, GPUCache, Reader };
     /** Evicts tile buffers from RAM under the budgets of UOdysseyTileManagerSettings. */
     FOdysseyTileDataEviction Eviction{ Residency, Stats };
     TUniquePtr<FOdysseyTileDiskCacheDirectory> CacheSession;
