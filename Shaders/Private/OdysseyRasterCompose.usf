@@ -94,7 +94,15 @@ void MainCS(uint3 DispatchThreadId : SV_DispatchThreadID)
     {
         const float4 EncodedBase = EncodeToByteGrid(Base);
         const float4 Blended = Blend(EncodedBase, Stroke, Opacity, ColorMode, BlendAlphaMode, ContentPosition);
-        Composed = DecodeFromByteGrid(Blended);
+        // Where the stroke leaves the pixel as it was, the base stays unrounded, e.g. the floating values of a merged cell.
+        if (all(Blended == EncodedBase))
+        {
+            Composed = Base;
+        }
+        else
+        {
+            Composed = DecodeFromByteGrid(Blended);
+        }
     }
     else if (Encoding == ENCODING_QUANTIZE8)
     {

@@ -692,7 +692,7 @@ bool FOdysseyRasterComposeParityTest::RunTest(const FString& Parameters)
         }
     }
 
-    // A merged 8-bit sRGB cell keeps floating values: both paths snap the untouched pixels of a composed tile to the 8-bit grid.
+    // A floating base: the CPU snaps the untouched pixels to the 8-bit grid, the GPU keeps them, less than a step away.
     const FFormatCase SRGB8 = FormatCases[0];
     const TSharedRef<::ULIS::FBlock> FloatingBlock = CreatePatternBlock(::ULIS::Format_RGBAF, 3, EPatternAlpha::Pattern);
     UPackage* const TransientPackage = GetTransientPackage();

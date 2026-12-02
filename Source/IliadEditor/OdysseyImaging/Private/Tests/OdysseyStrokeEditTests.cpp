@@ -5,6 +5,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Algo/Count.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/NotNull.h"
@@ -211,6 +212,32 @@ int32 CountWrongPixels(TConstArrayView<FLinearColor> Target, TConstArrayView<FLi
     }
     return NumWrong;
 }
+
+/** Creates a linear float block whose channels fall between the steps of the 8-bit sRGB grid, as in a merged cell. */
+TSharedRef<::ULIS::FBlock> CreateFloatingBlock(FIntPoint Size, int32 Seed)
+{
+    TSharedRef<::ULIS::FBlock> Block = MakeShared<::ULIS::FBlock>(Size.X, Size.Y, ::ULIS::Format_RGBAF);
+    for (int32 PixelY = 0; PixelY < Size.Y; ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < Size.X; ++PixelX)
+        {
+            float* Pixel = reinterpret_cast<float*>(Block->PixelBits(static_cast<uint16>(PixelX), static_cast<uint16>(PixelY)));
+            for (int32 Channel = 0; Channel < 4; ++Channel)
+            {
+                Pixel[Channel] = (float(PatternByte(PixelX, PixelY, Channel, Seed)) + 0.5f) / 256.f;
+            }
+        }
+    }
+    return Block;
+}
+
+/** Returns true when a color differs from its value rounded to the 8-bit sRGB grid. */
+bool IsOffGrid(FLinearColor Color)
+{
+    const FColor SnappedBytes = Color.ToFColorSRGB();
+    const FLinearColor Snapped = FLinearColor::FromSRGBColor(SnappedBytes);
+    return !Color.Equals(Snapped, 1e-3f);
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyStrokeEditComposeTest, "Odyssey.Imaging.StrokeEdit.Compose", Odyssey::StrokeEditTests::TestFlags)
@@ -376,6 +403,76 @@ bool FOdysseyStrokeEditBatchesTest::RunTest(const FString& Parameters)
     {
         Other->End();
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyStrokeEditFloatingBaseTest, "Odyssey.Imaging.StrokeEdit.FloatingBase", Odyssey::StrokeEditTests::TestFlags)
+/** The pixels a stroke leaves untouched keep their floating values, which a merge left between the steps of the 8-bit grid. */
+bool FOdysseyStrokeEditFloatingBaseTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::StrokeEditTests;
+    const FIntPoint Size(100, 70);
+    const FIntRect Canvas(FIntPoint::ZeroValue, Size);
+    const TSharedPtr<FTestContent> Test = CreateContent(Size);
+    if (!TestTrue(TEXT("Create a content"), Test.IsValid()))
+    {
+        return false;
+    }
+
+    const TSharedRef<::ULIS::FBlock> Floating = CreateFloatingBlock(Size, 4);
+    const bool bSet = Odyssey::TiledImage::SetFromBlock(*Test->Image, *Floating, EOdysseyBlockEncoding::Linear);
+    if (!TestTrue(TEXT("Fill the content with floating values"), bSet))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> Base = ReadImage(Test->Image.Get(), Size);
+    const int32 NumOffGrid = Algo::CountIf(Base, &IsOffGrid);
+    const bool bMostlyOffGrid = NumOffGrid > Base.Num() / 2;
+    TestTrue(TEXT("The base holds values off the 8-bit grid"), bMostlyOffGrid);
+    const TSharedRef<::ULIS::FBlock> Stroke = CreateBlock(Size, EPattern::Stroke, 2);
+    const TSharedPtr<FOdysseyStrokeEdit> Edit = FOdysseyStrokeEdit::Begin(*Test->Content);
+    if (!TestTrue(TEXT("Begin a stroke edit"), Edit.IsValid()))
+    {
+        return false;
+    }
+
+    Edit->Invalidate({ Canvas });
+    const bool bComposed = Edit->Compose(*Stroke, nullptr, FOdysseyBlendSettings());
+    TestTrue(TEXT("Compose the stroke"), bComposed);
+    const FOdysseyRasterEditSession& Session = Edit->GetSession();
+    UTextureRenderTarget2D* const Target = Session.GetTarget();
+    if (!TestNotNull(TEXT("The session has a target"), Target))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> Composed = ReadTarget(Target);
+    if (!TestEqual(TEXT("Read the target"), Composed.Num(), Base.Num()))
+    {
+        return false;
+    }
+
+    int32 NumChangedUntouched = 0;
+    int32 NumWrongPainted = 0;
+    for (int32 Index = 0; Index < Composed.Num(); ++Index)
+    {
+        const int32 PixelX = Index % Size.X;
+        const int32 PixelY = Index / Size.X;
+        if (IsPainted(PixelX, PixelY, 2))
+        {
+            const FLinearColor Painted = StrokeColor(*Stroke, PixelX, PixelY);
+            const int32 Difference = ByteDifference(Painted, Composed[Index]);
+            NumWrongPainted += Difference > ByteTolerance;
+        }
+        else
+        {
+            NumChangedUntouched += !Composed[Index].Equals(Base[Index], 1e-5f);
+        }
+    }
+    TestEqual(TEXT("The untouched pixels keep their floating values"), NumChangedUntouched, 0);
+    TestEqual(TEXT("The painted pixels hold the stroke"), NumWrongPainted, 0);
+    Edit->End();
     return true;
 }
 
