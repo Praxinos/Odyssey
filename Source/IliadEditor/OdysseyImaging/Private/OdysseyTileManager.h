@@ -82,7 +82,12 @@ private:
     using FTile = FOdysseyTile;
 
 public:
+    /** Starts the session and creates its disk cache. Does nothing once started or finalized. Game thread. */
     void Initialize();
+    /**
+     * Ends the session: blocks until the pending tiles are written, then releases its disk and GPU caches. Does nothing
+     * unless started. Game thread.
+     */
     void Finalize();
 
     /**
@@ -203,6 +208,8 @@ private:
 private:
     // FTickableGameObject implementation
     virtual void Tick(float DeltaTime) override;
+    /** Ticks until Finalize(). */
+    virtual bool IsTickable() const override;
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FOdysseyTileManager, STATGROUP_Tickables); }
 
 private:
@@ -211,6 +218,8 @@ private:
 #endif
 
     // The members are declared in the order of their dependencies, so that each one is destroyed before those it uses.
+    // The disk cache comes last on purpose: TileDataStore reaches it only through GetCacheOnDiskFile(), and Finalize()
+    // closes it before the members are destroyed.
 
     /** The counters of the caches and of the activity of the tile manager. */
     FOdysseyTileManagerStats Stats;
@@ -228,10 +237,23 @@ private:
     FOdysseyTileWriter Writer{ Table, TileDataStore, GPUCache, Reader };
     /** Evicts tile buffers from RAM under the budgets of UOdysseyTileManagerSettings. */
     FOdysseyTileDataEviction Eviction{ Residency, Stats };
+    /** The stages of the session's lifetime. */
+    enum class ESessionState : uint8
+    {
+        /** Initialize() has not run. */
+        NotStarted,
+        /** Between Initialize() and Finalize(). */
+        Started,
+        /** Finalize() has run. */
+        Finalized,
+    };
+
+    /** The current stage of the session; Initialize() and Finalize() change it on the game thread. */
+    ESessionState SessionState = ESessionState::NotStarted;
     TUniquePtr<FOdysseyTileDiskCacheDirectory> CacheSession;
     /**
-     * File the tile buffers are cached to and reloaded from. Created with CacheSession, closed by Finalize(). Declared
-     * after CacheSession so that it is destroyed first.
+     * File the tile buffers are cached to and reloaded from. Created with CacheSession, closed by Finalize(); destroyed
+     * before CacheSession.
      */
     TUniquePtr<FOdysseyTileDiskCacheFile> CacheFile;
 };

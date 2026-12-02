@@ -93,8 +93,16 @@ FOdysseyTileManager::GetCacheOnDiskFile()
 void
 FOdysseyTileManager::Initialize()
 {
-    if (CacheSession)
+    if (SessionState == ESessionState::Started)
+    {
         return;
+    }
+
+    if (SessionState == ESessionState::Finalized)
+    {
+        UE_LOGF(LogOdysseyTileManager, Warning, "Initialize: the tile manager session is finalized and cannot start again.");
+        return;
+    }
 
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::Initialize);
 
@@ -104,13 +112,14 @@ FOdysseyTileManager::Initialize()
     const FString& CacheFilePath = CacheSession->GetCacheFilePath();
     CacheFile = MakeUnique<FOdysseyTileDiskCacheFile>(CacheFilePath);
     GPUCache.SetBudget(UE::Odyssey::TileManager::Private::GetGPUCacheBudgetBytes());
+    SessionState = ESessionState::Started;
 }
 
 void
 FOdysseyTileManager::Finalize()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::Finalize);
-    if (!CacheSession)
+    if (SessionState != ESessionState::Started)
     {
         return;
     }
@@ -120,6 +129,9 @@ FOdysseyTileManager::Finalize()
     FlushRenderingCommands();
     GPUCache.SetBudget(0);
     CacheSession->Finalize();
+    // Stops the Tick, which would set the GPU budget again and evict into the closed disk cache; direct calls to
+    // EvictTiles() are not blocked.
+    SessionState = ESessionState::Finalized;
 }
 
 TArray<FOdysseyTileManager::FCreatedTile>
@@ -346,6 +358,12 @@ FOdysseyTileManager::WaitUntilAllTilesAreCached(bool InEvictTiles)
         EvictTiles();
     GPUCache.RequestMaintenance();
     FlushRenderingCommands();
+}
+
+bool
+FOdysseyTileManager::IsTickable() const
+{
+    return SessionState != ESessionState::Finalized;
 }
 
 void
