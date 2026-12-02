@@ -9,6 +9,7 @@
 #include "RenderGraphFwd.h"
 #include "Serialization/EditorBulkData.h"
 
+#include "OdysseyTileAtlasLayout.h"
 #include "OdysseyTileId.h"
 
 #include "OdysseyTiledImage.generated.h"
@@ -111,6 +112,17 @@ public:
      */
     using FRenderFunction = TFunction<void(FRDGBuilder&, FRDGTextureRef, FIntPoint)>;
     FRenderFunction BuildRenderFunction(FIntRect SourceRect) const;
+
+    /**
+     * Prepare on the game thread, invoke on the render thread in an existing graph: renders tiles of the image into the slots
+     * of an atlas, tile I into slot I, without scaling or blending; a tile without pixels is cleared to transparent.
+     * Later edits of the image do not change the render, as with BuildRenderFunction().
+     * @param InTiles The tile coordinates, in tiles of this image.
+     * @param Layout The layout of the atlas, whose tile size is the one of this image, with at least as many slots as InTiles.
+     * @return An empty function when the tile size of the layout differs or the layout has too few slots.
+     */
+    using FAtlasRenderFunction = TFunction<void(FRDGBuilder&, FRDGTextureRef)>;
+    FAtlasRenderFunction BuildAtlasRenderFunction(TConstArrayView<FIntPoint> InTiles, FOdysseyTileAtlasLayout Layout) const;
 
     /**
      * Creates a linear render target whose pixel format is the tile pixel format,

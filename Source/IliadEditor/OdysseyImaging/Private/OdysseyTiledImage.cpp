@@ -220,6 +220,71 @@ UOdysseyTiledImage::FRenderFunction UOdysseyTiledImage::BuildRenderFunction(FInt
     };
 }
 
+UOdysseyTiledImage::FAtlasRenderFunction UOdysseyTiledImage::BuildAtlasRenderFunction(TConstArrayView<FIntPoint> InTiles,
+    const FOdysseyTileAtlasLayout Layout) const
+{
+    check(IsInGameThread());
+    if (int64(Layout.GetTileSize()) != int64(TileSize) || InTiles.Num() > Layout.GetNumTiles())
+    {
+        UE_LOGF(LogOdysseyTiledImage, Warning, "Cannot render %d tiles of %u pixels of %ls into an atlas of %d slots of %d pixels.",
+            InTiles.Num(), TileSize, *GetPathName(), Layout.GetNumTiles(), Layout.GetTileSize());
+        return {};
+    }
+
+    TArray<FOdysseyTileId> TileIds;
+    TileIds.Reserve(InTiles.Num());
+    for (const FIntPoint& Tile : InTiles)
+    {
+        const FOdysseyTileId* TileId = Tiles.Find(Tile);
+        if (TileId)
+        {
+            TileIds.Add(*TileId);
+        }
+        else
+        {
+            TileIds.Add(FOdysseyTileId());
+        }
+    }
+
+    const EPixelFormat PixelFormat = GetPixelFormat();
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    TArray<TSharedFuture<TSharedPtr<FOdysseyTileManager::FTileTextureHandle>>> TileHandles =
+        Manager.GetTileTextures(TileIds, TileSize, PixelFormat);
+    return [TileHandles = MoveTemp(TileHandles), Layout](FRDGBuilder& GraphBuilder, FRDGTextureRef Atlas) -> void
+    {
+        RDG_EVENT_SCOPE(GraphBuilder, "Odyssey.TiledImage.RenderAtlas");
+        const int32 AtlasTileSize = Layout.GetTileSize();
+        const FIntPoint TileExtent(AtlasTileSize, AtlasTileSize);
+        for (int32 Index = 0; Index < TileHandles.Num(); ++Index)
+        {
+            const FIntPoint Slot = Layout.GetSlotOrigin(Index);
+            TSharedPtr<FOdysseyTileManager::FTileTextureHandle> Handle;
+            if (TileHandles[Index].IsValid())
+            {
+                Handle = TileHandles[Index].Get();
+            }
+
+            FTextureRHIRef TileRHI;
+            if (Handle)
+            {
+                TileRHI = Handle->GetTextureRHI();
+            }
+
+            if (TileRHI.IsValid())
+            {
+                TRefCountPtr<IPooledRenderTarget> TileTarget = ::CreateRenderTarget(TileRHI, TEXT("Odyssey.TiledImage.Tile"));
+                const FRDGTextureRef TileTexture = GraphBuilder.RegisterExternalTexture(TileTarget);
+                const FIntPoint SourcePosition = Handle->GetPositionInTexture();
+                AddDrawTexturePass(GraphBuilder, FScreenPassViewInfo(), TileTexture, Atlas, SourcePosition, TileExtent, Slot, TileExtent);
+            }
+            else
+            {
+                AddClearRenderTargetPass(GraphBuilder, Atlas, FLinearColor::Transparent, FIntRect(Slot, Slot + TileExtent));
+            }
+        }
+    };
+}
+
 UTextureRenderTarget2D* UOdysseyTiledImage::CreateRenderTarget(FIntPoint Size, UObject* Outer) const
 {
     if (Size.X <= 0 || Size.Y <= 0)
