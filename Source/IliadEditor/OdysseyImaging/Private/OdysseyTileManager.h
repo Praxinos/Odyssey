@@ -24,6 +24,7 @@
 #include "TileManager/OdysseyTileServices.h"
 #include "TileManager/OdysseyTileTable.h"
 #include "TileManager/OdysseyTileManagerStats.h"
+#include "TileManager/OdysseyTileReader.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
 
@@ -226,6 +227,8 @@ private:
 
     /** The slots of the tiles of the session. */
     FOdysseyTileTable Table;
+    /** Serves GetTileTextures() over Table. */
+    FOdysseyTileReader Reader{ Table, GPUCache, Stats };
 
     /** Every tile data of the session, deduplicated by content. */
     FOdysseyTileDataStore TileDataStore{ FOdysseyTileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile } };
