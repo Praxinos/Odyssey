@@ -15,6 +15,7 @@
 #include "OdysseyTileDiskCacheFile.h"
 #include "OdysseyTileId.h"
 #include "TileManager/OdysseyTileAtlasTexture.h"
+#include "TileManager/OdysseyTileData.h"
 #include "TileManager/OdysseyTileManagerStats.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
@@ -45,7 +46,7 @@ class UTexture;
  * | Tiles, FreeTiles (slot table)            | game, render         | FreeTilesMutex       |
  * | one FTile (futures, readbacks)           | game, render         | FTile::Mutex         |
  * | HashToTileData                           | render, game         | HashToTileDataMutex  |
- * | FTileData LRU lists (static)             | game, render         | FTileData::LRUMutex  |
+ * | FOdysseyTileResidency lists and buffers  | game, render         | residency lock       |
  * | GPU cache (GPUTextures)                  | game, render         | GPUCacheMutex        |
  *
  * Known limitation: tiles are never released during a session; only their buffers are evicted.
@@ -57,9 +58,13 @@ public:
     static FOdysseyTileManager& Get();
     static FString GetCacheOnDiskPath();
 
-private:
-    /** Returns the disk cache of the tile buffers, initializing the manager if needed. */
+    /**
+     * Returns the disk cache of the tile buffers, initializing the manager if needed.
+     * TODO(tile-manager-split): public for FOdysseyTileData until S5b gives it the disk cache.
+     */
     static FOdysseyTileDiskCacheFile& GetCacheOnDiskFile();
+
+private:
 
 public:
     //Public structs/classes
@@ -70,75 +75,7 @@ public:
 private:
     //Private structs/classes
 
-    /**
-     * FTileData contains the real Tile Data after GPU ReadBack
-     * A FTileData is created asyncronously once GPU ReadBack is done
-     * Allowing us to create a FTileData only if it contains non empty data
-     */
-    class FTileData
-        : public TSharedFromThis<FTileData>
-    {
-        public:
-            static void EvictTiles(uint64 InMaxUncompressedSize, uint64 InMaxCompressedSize);
-
-        public:
-            //Used when creating a tile while drawing
-            static TSharedRef<FTileData> FromUncompressedBuffer(const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer);
-            static TSharedRef<FTileData> FromCompressedBuffer(const FIoHash& InHash, const FCompressedBuffer& InCompressedBuffer);
-            static TSharedRef<FTileData> FromBuffers(const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer, const FCompressedBuffer& InCompressedBuffer);
-
-        public:
-            bool GetUncompressedBuffer(FSharedBuffer& OutBuffer) const;
-            bool GetCompressedBuffer(FCompressedBuffer& OutBuffer) const;
-            const FIoHash& GetHash() const;
-
-            void WaitUntilCachedOnDisk();
-
-        private:
-            static void Touch(TSharedRef<FTileData>);
-
-            FCompressedBuffer Compress() const;
-            /** Queues the buffer of this tile to the disk cache; CacheOnDiskCompletionEvent completes once it is written or has failed. */
-            void CacheOnDisk(FCompressedBuffer InBuffer);
-            /** Publishes where the buffer of this tile was cached, or that caching failed. */
-            void OnCachedOnDisk(FOdysseyTileDiskCacheLocation InLocation);
-
-            bool LoadUncompressedBuffer() const;
-            bool LoadCompressedBuffer() const;
-
-            void EvictUncompressed();
-            void EvictCompressed();
-
-        private:
-            enum class ECacheState
-            {
-                InProgress,
-                Cached,
-                Failed
-            };
-
-            //Static members
-            /** Guards the static LRU lists of tile data. */
-            static FCriticalSection LRUMutex;
-
-            static TDoubleLinkedList<TSharedPtr<FTileData>> UncompressedLRU;
-            static TDoubleLinkedList<TSharedPtr<FTileData>> CompressedLRU;
-
-            //Non-Static members
-            /** Guards CacheState and DiskCacheLocation. Taken after LRUMutex, never before. */
-            mutable FCriticalSection CacheStateMutex;
-            FIoHash Hash;
-            ECacheState CacheState = ECacheState::InProgress;
-            mutable FSharedBuffer UncompressedBuffer;
-            mutable TFuture<FCompressedBuffer> CompressedBuffer;
-            /** Where the compressed buffer of this tile lies in the disk cache; invalid until OnCachedOnDisk() publishes a successful write. */
-            FOdysseyTileDiskCacheLocation DiskCacheLocation;
-            TFuture<void> CacheCompressedCompletionEvent;
-            TFuture<void> CacheOnDiskCompletionEvent;
-
-            mutable TDoubleLinkedList<TSharedPtr<FTileData>>::TDoubleLinkedListNode* UncompressedLRUNode = nullptr;
-            mutable TDoubleLinkedList<TSharedPtr<FTileData>>::TDoubleLinkedListNode* CompressedLRUNode = nullptr;
-    };
+    using FTileData = FOdysseyTileData;
 
     /**
      * FTile is a reliable structure identifying a Tile
