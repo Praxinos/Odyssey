@@ -59,7 +59,8 @@ class ARIANE_API FArianePathGeometry3D : public FArianeMeshGeometry3D
         void BuildSegmentAsTube( FArianeSegment* Segment
                                , double T0
                                , double T1
-                               , FVector& InOutPreviousPerpendicularVector );
+                               , FVector& InOutPreviousPerpendicularVector
+                               , FVector& InOutPreviousTangentVector );
         void BuildSegmentAsFlat( FArianeSegment* Segment
                                , double SegmentT0
                                , double SegmentT1

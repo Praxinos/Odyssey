@@ -18,7 +18,6 @@
 #include "StaticMeshResources.h"
 #include "RenderResource.h"
 #include "MeshBatch.h"
-#include "Kismet/KismetMathLibrary.h"
 #include "RawIndexBuffer.h"
 #include "Materials/MaterialRenderProxy.h"
 
@@ -1517,17 +1516,17 @@ FArianePathGeometry3D::BuildSegmentAsFlat( FArianeSegment* Segment
         const FArianeSegment::FFraction& SegmentFraction = Fractions[FractionIndex];
         uint32 ModelVertexOffset0 =   FractionIndex * 2;
         uint32 ModelVertexOffset1 = ( FractionIndex + 1 ) * 2;
-        FVector3f SampleVec0 = ModelVertexCache[ModelVertexOffset0 + 1].Position
-                             - ModelVertexCache[ModelVertexOffset0 + 0].Position;
-        FVector3f SampleVec1 = ModelVertexCache[ModelVertexOffset1 + 1].Position
-                             - ModelVertexCache[ModelVertexOffset1 + 0].Position;
+        //FVector3f SampleVec0 = ModelVertexCache[ModelVertexOffset0 + 1].Position
+        //                     - ModelVertexCache[ModelVertexOffset1 + 0].Position;
+        //FVector3f SampleVec1 = ModelVertexCache[ModelVertexOffset1 + 1].Position
+        //                     - ModelVertexCache[ModelVertexOffset0 + 0].Position;
 
-        bool Twisted = ( SampleVec0.Dot( SampleVec1 ) < 0.0f ) ? true : false;
+        //bool Twisted = ( SampleVec0.Dot( SampleVec1 ) < 0.0f ) ? true : false;
 
         uint32 Triangle0Index = ( FractionIndex * 2 * 3 ); // 2 triangles per quad, 3 indexes per tirangle
         uint32 Triangle1Index = Triangle0Index + 3;
 
-        if( Twisted == false )
+        //if( Twisted == false )
         {
             // first triangle
             IndexCache[Triangle0Index+0] = ModelVertexOffset1 + 1;
@@ -1539,6 +1538,7 @@ FArianePathGeometry3D::BuildSegmentAsFlat( FArianeSegment* Segment
             IndexCache[Triangle1Index+1] = ModelVertexOffset1;
             IndexCache[Triangle1Index+2] = ModelVertexOffset1 + 1;
         }
+/*
         else
         {
             // first triangle
@@ -1551,6 +1551,7 @@ FArianePathGeometry3D::BuildSegmentAsFlat( FArianeSegment* Segment
             IndexCache[Triangle1Index+1] = ModelVertexOffset1 + 1;
             IndexCache[Triangle1Index+2] = ModelVertexOffset1;
         }
+*/
     }
 }
 
@@ -1558,7 +1559,8 @@ void
 FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
                                          , double SegmentT0
                                          , double SegmentT1
-                                         , FVector& InOutPreviousPerpendicularVector )
+                                         , FVector& InOutPreviousPerpendicularVector
+                                         , FVector& InOutPreviousTangentVector )
 {
     FArianePath* Path = GetPath();
     FArianeVertex* SegmentVertices[2] = { Segment->GetVertex(0)
@@ -1569,9 +1571,21 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
     double SegmentRadius1 = SegmentVertices[1]->GetRadius();
     double SegmentDeltaRadius = SegmentRadius1 - SegmentRadius0;
     double SegmentDeltaT = SegmentT1 - SegmentT0;
-    uint32 QuadDivisions = 12;
-    uint32 VertexDivisions = QuadDivisions + 1;
+    constexpr uint32 QuadDivisions = 12;
+    constexpr uint32 VertexDivisions = QuadDivisions + 1;
     const FArianeSegment::FFraction* PrevFraction = nullptr;
+    // Ring directions only depend on the angle: cos / sin once per segment instead of a rotator per vertex
+    double RingCos[VertexDivisions];
+    double RingSin[VertexDivisions];
+
+    // Cosinus / Sinus lookup table
+    for( uint32 j = 0; j < VertexDivisions; j++ )
+    {
+        double Angle = ( 2.0 * PI * j ) / QuadDivisions;
+
+        RingCos[j] = FMath::Cos( Angle );
+        RingSin[j] = FMath::Sin( Angle );
+    }
 
     // Nb: The tube is not a closed one we duplicate the vertex at seam, this is required for proper UV coords
     // That's why we create "Divisions + 1" vertices for each ring
@@ -1623,8 +1637,21 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
         //                                          , Step.T );
         //FVector TangentVector = SegmentVector.GetSafeNormal();
 
-        FVector ProjectedVector = TangentVector.Dot( InOutPreviousPerpendicularVector ) * TangentVector;
-        FVector PerpendicularVector = InOutPreviousPerpendicularVector - ProjectedVector;
+        FVector PerpendicularVector = FVector::Zero();
+
+        if( InOutPreviousTangentVector.IsZero() )
+        {
+            // Start of a transport: just make the initial vector perpendicular to the tangent
+            PerpendicularVector = InOutPreviousPerpendicularVector
+                                - ( TangentVector.Dot( InOutPreviousPerpendicularVector ) * TangentVector );
+        }
+        else
+        {
+            // Smallest rotation taking the previous tangent onto the current one: carries the frame without roll, whatever the angle
+            FQuat Transport = FQuat::FindBetweenNormals( InOutPreviousTangentVector, TangentVector );
+
+            PerpendicularVector = Transport.RotateVector( InOutPreviousPerpendicularVector );
+        }
 
         PerpendicularVector.Normalize();
 
@@ -1635,15 +1662,15 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
 
         if( PerpendicularVector.IsZero() == false )
         {
-            float AngleInDegrees = 0.0f;
-            float StepAngle = ( float ) 360 / QuadDivisions;
+            // Rotating Perpendicular around Tangent by an angle gives cos * Perpendicular + sin * Binormal
+            FVector BinormalVector = TangentVector.Cross( PerpendicularVector );
+            FVector StepPosition = Step.Point->GetPosition();
 
             for( uint32 j = 0; j < VertexDivisions; j++ )
             {
-                FRotator Rotator = UKismetMathLibrary::RotatorFromAxisAndAngle( TangentVector, AngleInDegrees );
                 FDynamicMeshVertex* ModelVertex = &ModelVertexCache[ModelVertexOffset+j];
-                FVector StepPosition = Step.Point->GetPosition();
-                FVector RotatedPosition = StepPosition + ( Rotator.RotateVector( PerpendicularVector ) * PointRadius );
+                FVector NormalVector = ( RingCos[j] * PerpendicularVector ) + ( RingSin[j] * BinormalVector );
+                FVector RotatedPosition = StepPosition + ( NormalVector * PointRadius );
 
                 ModelVertex->Position.X = RotatedPosition.X;
                 ModelVertex->Position.Y = RotatedPosition.Y;
@@ -1654,15 +1681,13 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
                 ModelVertex->TextureCoordinate[0].X = SegmentT0 + ( VertexU * SegmentDeltaT );
                 ModelVertex->TextureCoordinate[0].Y = (double) j / QuadDivisions;
 
-                FVector NormalVector = ( RotatedPosition - StepPosition ).GetSafeNormal();
                 ModelVertex->TangentX = TangentVector;
-                ModelVertex->TangentZ = NormalVector;
-
-                AngleInDegrees += StepAngle;
+                ModelVertex->TangentZ = NormalVector; // unit length already: no GetSafeNormal needed
             }
         }
 
         InOutPreviousPerpendicularVector = PerpendicularVector;
+        InOutPreviousTangentVector = TangentVector;
 
         PrevFraction = CurrFraction;
     }
@@ -1674,12 +1699,12 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
         const FArianeSegment::FFraction& SegmentFraction = Fractions[FractionIndex];
         uint32 ModelVertexOffset0 =   FractionIndex       * VertexDivisions;
         uint32 ModelVertexOffset1 = ( FractionIndex + 1 ) * VertexDivisions;
-        FVector3f SampleVec0 = ModelVertexCache[ModelVertexOffset0 + 1].Position
-                             - ModelVertexCache[ModelVertexOffset0 + 0].Position;
-        FVector3f SampleVec1 = ModelVertexCache[ModelVertexOffset1 + 1].Position
-                             - ModelVertexCache[ModelVertexOffset1 + 0].Position;
+        //FVector3f SampleVec0 = ModelVertexCache[ModelVertexOffset0 + 1].Position
+        //                     - ModelVertexCache[ModelVertexOffset0 + 0].Position;
+        //FVector3f SampleVec1 = ModelVertexCache[ModelVertexOffset1 + 1].Position
+        //                     - ModelVertexCache[ModelVertexOffset1 + 0].Position;
 
-        bool Twisted = ( SampleVec0.Dot( SampleVec1 ) < 0.0f ) ? true : false;
+        //bool Twisted = ( SampleVec0.Dot( SampleVec1 ) < 0.0f ) ? true : false;
 
         // for( uint32 i = 0, j = ( Divisions * 2 ) - 1; i < Divisions; i++, j-- ) // commented-out: version with twist-detection.
         for( uint32 i = 0; i < QuadDivisions; i++ )
@@ -1687,7 +1712,7 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
             uint32 Triangle0Index = ( FractionIndex * QuadDivisions * 2 * 3 ) + ( i * 2 * 3 ); // 2 triangles per quad, 3 indexes per tirangle
             uint32 Triangle1Index = Triangle0Index + 3;
 
-            if( Twisted == false )
+            //if( Twisted == false )
             {
                 // first triangle
                 IndexCache[Triangle0Index+0] = ModelVertexOffset1 + ( ( i + 1 ) );
@@ -1731,6 +1756,7 @@ FArianePathGeometry3D::Build()
     uint32 TotalModelVertexCount = 0;
     uint32 TotalIndexCount = 0;
     FVector PreviousPerpendicularVector = FVector::Zero();
+    FVector PreviousTangentVector = FVector::Zero();
 
     MeshVertices.Empty();
     MeshIndices.Empty();
@@ -1740,12 +1766,16 @@ FArianePathGeometry3D::Build()
         FArianeSegment* FirstSegment = Chain.Segments[0];
         bool bForceRebuild = false;
         double T0 = 0.0f;
+        // Loops end on their leading vertex: keep its normal so the next rebuild starts from the same frame
+        bool bClosed = ( Chain.LeadingVertex->GetSegments().Num() == 2 );
+        FVector LeadingNormal = Chain.LeadingVertex->GetNormal();
 
         Chain.IterateSegments( [ this
                                 , Path
                                 , &Chain
                                 , &bForceRebuild
                                 , &PreviousPerpendicularVector
+                                , &PreviousTangentVector
                                 , &T0 ] ( FArianeVertex* Vertex, FArianeSegment* Segment ) -> bool
         {
             FArianeVertex* OtherVertex = Segment->GetOtherVertex( Vertex );
@@ -1760,6 +1790,8 @@ FArianePathGeometry3D::Build()
                 bForceRebuild = true;
 
                 PreviousPerpendicularVector = Segment->GetVertex(0)->GetNormal();
+                // New transport start: the stored normal is not tied to any previous tangent
+                PreviousTangentVector = FVector::Zero();
             }
 
             switch( Path->GetLineType() )
@@ -1790,7 +1822,8 @@ FArianePathGeometry3D::Build()
                         BuildSegmentAsTube( Segment
                                           , T0
                                           , T1
-                                          , PreviousPerpendicularVector );
+                                          , PreviousPerpendicularVector
+                                          , PreviousTangentVector );
                         // however for tubes,  a segment perpendicular vector depends on the previous segment perpendicular vector
                         // bForceRebuild = true; // commented-out because useless, but left for clarity
                     }
@@ -1805,6 +1838,11 @@ FArianePathGeometry3D::Build()
 
             return false; // continue
         } );
+
+        if( bClosed )
+        {
+            Chain.LeadingVertex->SetNormal( LeadingNormal );
+        }
     }
 
     Path->GetInvalidatedSegments().Empty();

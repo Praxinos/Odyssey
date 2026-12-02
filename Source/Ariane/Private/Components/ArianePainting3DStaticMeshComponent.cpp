@@ -76,9 +76,9 @@ UArianePainting3DStaticMeshComponent::ConvertCycleToStaticMesh( FMeshDescription
             MeshDescriptionBuilder.SetInstanceColor( MeshVertexInstanceID[j], FLinearColor( Cycle->GetColor() ) );
         }
 
-        MeshDescriptionBuilder.AppendTriangle( MeshVertexInstanceID[2]
+        MeshDescriptionBuilder.AppendTriangle( MeshVertexInstanceID[0]
                                              , MeshVertexInstanceID[1]
-                                             , MeshVertexInstanceID[0]
+                                             , MeshVertexInstanceID[2]
                                              , PolygonGroup );
     }
 }
