@@ -38,6 +38,7 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
         GuideShapes.Remove(StaleGuideKey);
 
     const FVector2D TextureSize(Params.mTextureWidth, Params.mTextureHeight);
+    const int32 Frame = EditorPtr->GetDisplayedFrame();
     for (const TObjectPtr<UOdysseyPainterEditorGuide>& GuideObject : Collection->Guides)
     {
         UOdysseyPainterEditorGuide* Guide = GuideObject.Get();
@@ -52,7 +53,7 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
         if (!Shape)
             Shape = &GuideShapes.Add(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Guide), Visualizer->CreateShape());
 
-        Visualizer->UpdateShape(**Shape, *Guide, TextureSize);
+        Visualizer->UpdateShape(**Shape, *Guide, Frame, TextureSize);
         (*Shape)->SetIsVisible(TAttribute<bool>(Guide->bVisible));
         AddElement(*Shape);
     }

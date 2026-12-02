@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Algo/BinarySearch.h"
 #include "OdysseyPainterEditorGuide.generated.h"
 
 /** Identifies a guide shape that can be stored in an Odyssey guide collection. */
@@ -18,6 +19,23 @@ enum class EOdysseyPainterEditorGuideType : uint8
     Undefined
 };
 
+/** How a guide key's state reaches the next key's state. */
+UENUM()
+enum class EOdysseyPainterEditorGuideKeyInterpolation : uint8
+{
+    /** The state stays constant until the next key. */
+    Hold,
+    /** The state moves linearly towards the next key's state. */
+    Linear
+};
+
+/** Timing of one guide key, without its geometry. */
+struct FOdysseyPainterEditorGuideKeyTime
+{
+    int32 Frame = 0;
+    EOdysseyPainterEditorGuideKeyInterpolation Interpolation = EOdysseyPainterEditorGuideKeyInterpolation::Hold;
+};
+
 /** Base data for a visual guide displayed over an Odyssey texture or animation. */
 UCLASS(Abstract, BlueprintType, EditInlineNew, DefaultToInstanced)
 class ODYSSEYGUIDES_API UOdysseyPainterEditorGuide : public UObject
@@ -30,6 +48,19 @@ public:
 
     /** Returns the shape type represented by this guide. */
     virtual EOdysseyPainterEditorGuideType GetGuideType() const;
+
+    // Keys are identified by frame: a guide has at most one key per frame. Callers handle Modify() and transactions.
+
+    /** Fills the frame and interpolation of every key, sorted by frame. */
+    virtual void GetKeyTimes(TArray<FOdysseyPainterEditorGuideKeyTime>& OutKeyTimes) const;
+    /** Adds a key at InFrame holding the geometry currently evaluated there. Does nothing if a key exists at InFrame. */
+    virtual void AddKey(int32 InFrame);
+    /** Removes the key at InFrame. Removing the last key keeps its geometry as the guide's static geometry. */
+    virtual void RemoveKey(int32 InFrame);
+    /** Moves the key at InFromFrame to InToFrame. Returns false if there is no key at InFromFrame or InToFrame is taken. */
+    virtual bool MoveKey(int32 InFromFrame, int32 InToFrame);
+    /** Sets how the key at InFrame reaches the next key. */
+    virtual void SetKeyInterpolation(int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation);
 
     /** User-editable name shown in the Guides panel. */
     UPROPERTY(EditAnywhere, Category="Guide")
@@ -54,4 +85,125 @@ public:
     /** Guide stroke width in viewport units. */
     UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.5", UIMin="0.5", ClampMax="10.0", UIMax="10.0"))
     float Thickness = 2.0f;
+
+protected:
+    // Key helpers shared by the guide types. Keys are sorted by frame, one key per frame.
+    // KeyType needs Frame, Interpolation and State members; StateType needs a static Interpolate(A, B, Alpha).
+
+    /** Returns the index of the key at InFrame, or INDEX_NONE. */
+    template<typename KeyType>
+    static int32 FindKeyIndex(const TArray<KeyType>& InKeys, int32 InFrame)
+    {
+        const int32 Index = Algo::LowerBoundBy(InKeys, InFrame, &KeyType::Frame);
+        if (InKeys.IsValidIndex(Index) && InKeys[Index].Frame == InFrame)
+            return Index;
+        return INDEX_NONE;
+    }
+
+    /**
+     * Returns the state at InFrame. Without keys, returns InDefaultState.
+     * Before the first key and after the last one, the nearest key's state holds.
+     */
+    template<typename KeyType, typename StateType>
+    static StateType EvaluateKeys(const TArray<KeyType>& InKeys, const StateType& InDefaultState, int32 InFrame)
+    {
+        if (InKeys.IsEmpty())
+            return InDefaultState;
+
+        const int32 NextIndex = Algo::UpperBoundBy(InKeys, InFrame, &KeyType::Frame);
+        if (NextIndex == 0)
+            return InKeys[0].State;
+
+        const KeyType& PreviousKey = InKeys[NextIndex - 1];
+        if (NextIndex == InKeys.Num() || PreviousKey.Interpolation == EOdysseyPainterEditorGuideKeyInterpolation::Hold)
+            return PreviousKey.State;
+
+        const KeyType& NextKey = InKeys[NextIndex];
+        const double Alpha = static_cast<double>(InFrame - PreviousKey.Frame) / static_cast<double>(NextKey.Frame - PreviousKey.Frame);
+        return StateType::Interpolate(PreviousKey.State, NextKey.State, Alpha);
+    }
+
+    /** Inserts a key at InFrame holding the state evaluated there, unless one exists. Returns the key's index. */
+    template<typename KeyType, typename StateType>
+    static int32 InsertKey(TArray<KeyType>& InOutKeys, const StateType& InDefaultState, int32 InFrame)
+    {
+        const int32 Index = Algo::LowerBoundBy(InOutKeys, InFrame, &KeyType::Frame);
+        if (InOutKeys.IsValidIndex(Index) && InOutKeys[Index].Frame == InFrame)
+            return Index;
+
+        KeyType NewKey;
+        NewKey.Frame = InFrame;
+        NewKey.State = EvaluateKeys(InOutKeys, InDefaultState, InFrame);
+        InOutKeys.Insert(NewKey, Index);
+        return Index;
+    }
+
+    /**
+     * Returns the state to edit at InFrame. Without keys, this is InOutDefaultState.
+     * Otherwise it is the key at InFrame, created from the evaluated state if missing.
+     */
+    template<typename KeyType, typename StateType>
+    static StateType& FindOrAddKeyState(TArray<KeyType>& InOutKeys, StateType& InOutDefaultState, int32 InFrame)
+    {
+        if (InOutKeys.IsEmpty())
+            return InOutDefaultState;
+
+        const int32 Index = InsertKey(InOutKeys, InOutDefaultState, InFrame);
+        return InOutKeys[Index].State;
+    }
+
+    /** Removes the key at InFrame. The last key's state becomes InOutDefaultState, so the guide does not jump. */
+    template<typename KeyType, typename StateType>
+    static void EraseKey(TArray<KeyType>& InOutKeys, StateType& InOutDefaultState, int32 InFrame)
+    {
+        const int32 Index = FindKeyIndex(InOutKeys, InFrame);
+        if (Index == INDEX_NONE)
+            return;
+
+        if (InOutKeys.Num() == 1)
+            InOutDefaultState = InOutKeys[Index].State;
+        InOutKeys.RemoveAt(Index);
+    }
+
+    /** Moves the key at InFromFrame to InToFrame. Returns false if there is no key at InFromFrame or InToFrame is taken. */
+    template<typename KeyType>
+    static bool MoveKeyFrame(TArray<KeyType>& InOutKeys, int32 InFromFrame, int32 InToFrame)
+    {
+        const int32 FromIndex = FindKeyIndex(InOutKeys, InFromFrame);
+        if (FromIndex == INDEX_NONE)
+            return false;
+        if (InFromFrame == InToFrame)
+            return true;
+        if (FindKeyIndex(InOutKeys, InToFrame) != INDEX_NONE)
+            return false;
+
+        KeyType MovedKey = InOutKeys[FromIndex];
+        MovedKey.Frame = InToFrame;
+        InOutKeys.RemoveAt(FromIndex);
+        InOutKeys.Insert(MovedKey, Algo::LowerBoundBy(InOutKeys, InToFrame, &KeyType::Frame));
+        return true;
+    }
+
+    /** Fills the frame and interpolation of every key. */
+    template<typename KeyType>
+    static void CollectKeyTimes(const TArray<KeyType>& InKeys, TArray<FOdysseyPainterEditorGuideKeyTime>& OutKeyTimes)
+    {
+        OutKeyTimes.Reserve(OutKeyTimes.Num() + InKeys.Num());
+        for (const KeyType& Key : InKeys)
+        {
+            FOdysseyPainterEditorGuideKeyTime KeyTime;
+            KeyTime.Frame = Key.Frame;
+            KeyTime.Interpolation = Key.Interpolation;
+            OutKeyTimes.Add(KeyTime);
+        }
+    }
+
+    /** Sets the interpolation of the key at InFrame, if any. */
+    template<typename KeyType>
+    static void SetKeyInterpolationAt(TArray<KeyType>& InOutKeys, int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation)
+    {
+        const int32 Index = FindKeyIndex(InOutKeys, InFrame);
+        if (Index != INDEX_NONE)
+            InOutKeys[Index].Interpolation = InInterpolation;
+    }
 };

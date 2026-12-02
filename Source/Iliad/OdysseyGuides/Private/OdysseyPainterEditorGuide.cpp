@@ -7,3 +7,26 @@ EOdysseyPainterEditorGuideType UOdysseyPainterEditorGuide::GetGuideType() const
 {
     return EOdysseyPainterEditorGuideType::Undefined;
 }
+
+// A guide type without keys keeps these defaults: no keys to list, and key edits do nothing.
+
+void UOdysseyPainterEditorGuide::GetKeyTimes(TArray<FOdysseyPainterEditorGuideKeyTime>& OutKeyTimes) const
+{
+}
+
+void UOdysseyPainterEditorGuide::AddKey(int32 InFrame)
+{
+}
+
+void UOdysseyPainterEditorGuide::RemoveKey(int32 InFrame)
+{
+}
+
+bool UOdysseyPainterEditorGuide::MoveKey(int32 InFromFrame, int32 InToFrame)
+{
+    return false;
+}
+
+void UOdysseyPainterEditorGuide::SetKeyInterpolation(int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation)
+{
+}

@@ -11,9 +11,9 @@ TSharedRef<FOdysseyHUDElement> FOdysseyPainterEditorEllipseGuideVisualizer::Crea
     return MakeShared<FOdysseyHUDEllipse>(FVector2D::ZeroVector, FVector2D::ZeroVector);
 }
 
-void FOdysseyPainterEditorEllipseGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, const FVector2D& InTextureSize) const
+void FOdysseyPainterEditorEllipseGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const
 {
-    const FOdysseyPainterEditorEllipseGuideState& State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->State;
+    const FOdysseyPainterEditorEllipseGuideState State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->Evaluate(InFrame);
     FOdysseyHUDEllipse& Ellipse = static_cast<FOdysseyHUDEllipse&>(InOutShape);
     Ellipse.SetCenter(State.Center * InTextureSize);
     Ellipse.SetRadius(State.Radius * InTextureSize);
@@ -23,9 +23,9 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::UpdateShape(FOdysseyHUDElement
     Ellipse.SetThickness(InGuide.Thickness);
 }
 
-void FOdysseyPainterEditorEllipseGuideVisualizer::GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const
+void FOdysseyPainterEditorEllipseGuideVisualizer::GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const
 {
-    const FOdysseyPainterEditorEllipseGuideState& State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->State;
+    const FOdysseyPainterEditorEllipseGuideState State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->Evaluate(InFrame);
     FVector2D AxisX;
     FVector2D AxisY;
     ComputeAxes(State.Angle, AxisX, AxisY);
@@ -36,9 +36,9 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::GetHandlePositions(const UOdys
     OutPositions.Add(Center + AxisY * (State.Radius.Y * InTextureSize.Y));
 }
 
-void FOdysseyPainterEditorEllipseGuideVisualizer::SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const
+void FOdysseyPainterEditorEllipseGuideVisualizer::SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const
 {
-    FOdysseyPainterEditorEllipseGuideState& State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InOutGuide)->State;
+    FOdysseyPainterEditorEllipseGuideState& State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
     const FVector2D Position = (InPosition / InTextureSize).ClampAxes(0.0, 1.0);
     if (InHandleIndex == 0)
     {

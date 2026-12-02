@@ -66,10 +66,15 @@ void UOdysseyPainterEditorGuideEditTool::DragHandle(const FVector2D& TexturePosi
     const TSharedPtr<FOdysseyPainterEditorSource> Source = GetEditor()->GetSource();
     if (!Source.IsValid() || Source->Width() <= 0 || Source->Height() <= 0)
         return;
+    // Key the frame the user sees, which differs from the current frame while paused after playback.
+    const int32 Frame = GetEditor()->GetDisplayedFrame();
+    // No frame means no animation player to key against: leave the guide untouched.
+    if (Frame == INDEX_NONE)
+        return;
     const FOdysseyPainterEditorGuideVisualizer* Visualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType());
     if (!Visualizer)
         return;
-    Visualizer->SetHandlePosition(*Guide, ActiveHandle, TexturePosition, FVector2D(Source->Width(), Source->Height()));
+    Visualizer->SetHandlePosition(*Guide, Frame, ActiveHandle, TexturePosition, FVector2D(Source->Width(), Source->Height()));
 }
 
 void UOdysseyPainterEditorGuideEditTool::EndHandleDrag()

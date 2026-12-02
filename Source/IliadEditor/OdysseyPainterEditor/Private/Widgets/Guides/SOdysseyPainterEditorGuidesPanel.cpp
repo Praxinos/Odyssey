@@ -152,6 +152,9 @@ void SOdysseyPainterEditorGuidesPanel::AddGuide(UClass* GuideClass)
 
     Collection->Modify();
     UOdysseyPainterEditorGuide* Guide = NewObject<UOdysseyPainterEditorGuide>(Collection, GuideClass, NAME_None, RF_Transactional);
+    // In an animation, a guide always has at least one key, so it shows in the timeline's dope sheet.
+    if (mEditor->GetAnimation())
+        Guide->AddKey(FMath::Max(mEditor->GetDisplayedFrame(), 0));
     Collection->Guides.Add(Guide);
     Collection->MarkPackageDirty();
     Refresh();
