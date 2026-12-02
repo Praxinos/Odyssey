@@ -41,7 +41,8 @@ struct FOdysseyTileManagerTestAccess
     }
     static void Budget(uint64 Bytes)
     {
-        FOdysseyTileManager::Get().SetGPUCacheBudget(Bytes);
+        FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        Manager.GPUCache.SetBudget(Bytes);
         FlushRenderingCommands();
     }
     static void EvictCPU()
@@ -49,19 +50,15 @@ struct FOdysseyTileManagerTestAccess
         FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
         Manager.Eviction.EvictTiles(0, 0);
     }
-    static int32 AtlasCount() { return FOdysseyTileManager::Get().GPUAtlases.Num(); }
+    static int32 AtlasCount()
+    {
+        const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        return Manager.GPUCache.GetNumAtlasesForTests();
+    }
     static bool IsCompacted()
     {
-        FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
-        FScopeLock Lock(&Manager.GPUCacheMutex);
-        for (const auto& Pair : Manager.GPUAtlases)
-        {
-            if (Pair.Value->GetUsage() != EOdysseyTileAtlasUsage::Cache)
-            {
-                return false;
-            }
-        }
-        return true;
+        const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        return Manager.GPUCache.IsCompactedForTests();
     }
     static bool IsCached(FOdysseyTileId Id, uint32 Size = 32, EPixelFormat Format = PF_R8G8B8A8)
     {
@@ -74,14 +71,13 @@ struct FOdysseyTileManagerTestAccess
 
         FScopeLock TileLock(&Tile->Mutex);
         const TSharedPtr<FOdysseyTileManager::FTileData> Data = Tile->TileData.IsReady() ? Tile->TileData.Get() : nullptr;
-        FScopeLock Lock(&Manager.GPUCacheMutex);
         if (!Data)
         {
             return false;
         }
 
-        const FOdysseyTileManager::FGPUCacheKey Key{Data.Get(), Size, Format};
-        return Manager.GPUTextures.Contains(Key);
+        const FOdysseyTileGPUCache::FKey Key{Data.Get(), Size, Format};
+        return Manager.GPUCache.ContainsForTests(Key);
     }
     static void Poll(FOdysseyTileManager& Manager, FOdysseyTileId Id)
     {

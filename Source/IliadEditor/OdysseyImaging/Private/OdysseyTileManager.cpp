@@ -43,6 +43,17 @@ TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_PendingReadBacks, TEXT("Odyssey/Til
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_GPUUploads, TEXT("Odyssey/TileManager/GPU uploads"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_TileTextureRequests, TEXT("Odyssey/TileManager/Tile texture requests"));
 
+namespace UE::Odyssey::TileManager::Private
+{
+/** Returns the GPU cache budget of UOdysseyTileManagerSettings, in bytes. */
+uint64 GetGPUCacheBudgetBytes()
+{
+    const UOdysseyTileManagerSettings* Settings = UOdysseyTileManagerSettings::Get();
+    const uint64 MaxGPUMegabytes = FMath::Min<uint64>(Settings->MaxGPUSize, MAX_int64 / 1000000);
+    return MaxGPUMegabytes * 1000000;
+}
+}
+
 static FAutoConsoleCommand GOdysseyTileManagerDumpStatsCommand(
     TEXT("Odyssey.TileManager.DumpStats"),
     TEXT("Writes the memory use, the tile counts and the budgets of the Odyssey tile manager to the log."),
@@ -96,7 +107,7 @@ FOdysseyTileManager::Initialize()
     CacheSession->Initialize();
     const FString& CacheFilePath = CacheSession->GetCacheFilePath();
     CacheFile = MakeUnique<FOdysseyTileDiskCacheFile>(CacheFilePath);
-    SetGPUCacheBudget(FMath::Min<uint64>(UOdysseyTileManagerSettings::Get()->MaxGPUSize, MAX_int64 / 1000000) * 1000000);
+    GPUCache.SetBudget(UE::Odyssey::TileManager::Private::GetGPUCacheBudgetBytes());
 }
 
 void
@@ -111,340 +122,8 @@ FOdysseyTileManager::Finalize()
     // Buffers of tiles no slot references any more may still be queued; write them before the directory is deleted.
     CacheFile->Close();
     FlushRenderingCommands();
-    SetGPUCacheBudget(0);
+    GPUCache.SetBudget(0);
     CacheSession->Finalize();
-}
-
-TSharedPtr<FOdysseyTileManager::FTileTextureHandle> FOdysseyTileManager::FindGPUTexture(const FGPUCacheKey& Key)
-{
-    FScopeLock Lock(&GPUCacheMutex);
-    if (FGPUCachedTile* Tile = GPUTextures.Find(Key))
-    {
-        Tile->LastUsed = ++GPUUseCounter;
-        return Tile->Handle;
-    }
-    return nullptr;
-}
-
-void FOdysseyTileManager::UpdateGPUCacheStats()
-{
-    GPUAtlases.Reset();
-    GPUCacheBytes = 0;
-    for (const auto& Pair : GPUTextures)
-    {
-        const TSharedPtr<FOdysseyTileAtlasTexture>& Atlas = Pair.Value.Handle->GetAtlas();
-        if (!GPUAtlases.Contains(Atlas.Get()))
-        {
-            GPUCacheBytes += Atlas->GetSizeInBytes();
-            GPUAtlases.Add(Atlas.Get(), Atlas);
-        }
-    }
-    Stats.SetGPUCacheStats(GPUTextures.Num(), GPUCacheBytes);
-}
-
-void FOdysseyTileManager::CacheGPUTexture(const FGPUCacheKey& Key, TSharedPtr<FTileTextureHandle> Handle)
-{
-    FScopeLock Lock(&GPUCacheMutex);
-    PendingGPUTextures.Remove(Key);
-    if (!Handle || GPUCacheBudget == 0)
-    {
-        return;
-    }
-    if (FGPUCachedTile* Existing = GPUTextures.Find(Key))
-    {
-        Existing->LastUsed = ++GPUUseCounter;
-        return;
-    }
-    const TSharedPtr<FOdysseyTileAtlasTexture> Atlas = Handle->GetAtlas();
-    GPUTextures.Add(Key, {MoveTemp(Handle), ++GPUUseCounter});
-    if (!GPUAtlases.Contains(Atlas.Get()))
-    {
-        GPUAtlases.Add(Atlas.Get(), Atlas);
-        GPUCacheBytes += Atlas->GetSizeInBytes();
-    }
-    bGPUCacheDirty = true;
-    Stats.SetGPUCacheStats(GPUTextures.Num(), GPUCacheBytes);
-}
-
-void FOdysseyTileManager::ClearGPUCache()
-{
-    FScopeLock Lock(&GPUCacheMutex);
-    GPUTextures.Reset();
-    GPUAtlases.Reset();
-    GPUCacheBytes = 0;
-    bGPUCacheDirty = false;
-    ++GPUCacheRevision;
-    Stats.SetGPUCacheStats(0, 0);
-}
-
-void FOdysseyTileManager::SetGPUCacheBudget(uint64 Bytes)
-{
-    {
-        FScopeLock Lock(&GPUCacheMutex);
-        if (GPUCacheBudget != Bytes)
-        {
-            GPUCacheBudget = Bytes;
-            bGPUCacheDirty = true;
-            ++GPUCacheRevision;
-        }
-    }
-    if (Bytes == 0)
-    {
-        ClearGPUCache();
-    }
-    else
-    {
-        RequestGPUCacheMaintenance();
-    }
-}
-
-void FOdysseyTileManager::RequestGPUCacheMaintenance()
-{
-    if (bGPUCacheMaintenanceQueued.Exchange(true))
-    {
-        return;
-    }
-    ENQUEUE_RENDER_COMMAND(OdysseyMaintainGPUCache)([this](FRHICommandListImmediate& RHICmdList)
-    {
-        bGPUCacheMaintenanceQueued = false;
-        MaintainGPUCache(RHICmdList);
-    });
-}
-
-void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::MaintainGPUCache);
-    struct FItem
-    {
-        FGPUCacheKey Key;
-        FGPUCachedTile Tile;
-    };
-    struct FGroup
-    {
-        uint32 TileSize;
-        EPixelFormat Format;
-        uint32 MaxTiles;
-        TMap<uint32, uint64> PageSizes;
-        TArray<FItem> Items;
-    };
-    TArray<FItem> Items;
-    uint64 Budget;
-    uint64 Revision;
-    {
-        FScopeLock Lock(&GPUCacheMutex);
-        if (!bGPUCacheDirty)
-        {
-            return;
-        }
-        bGPUCacheDirty = false;
-        Budget = GPUCacheBudget;
-        Revision = GPUCacheRevision;
-        Items.Reserve(GPUTextures.Num());
-        for (const auto& Pair : GPUTextures)
-        {
-            Items.Add({Pair.Key, Pair.Value});
-        }
-    }
-    // All relocation and RHI work is outside GPUCacheMutex. Game-thread cache hits stay short.
-    Items.Sort([](const FItem& A, const FItem& B) { return A.Tile.LastUsed > B.Tile.LastUsed; });
-    auto GroupId = [](const FGPUCacheKey& Key) { return (uint64(Key.TileSize) << 32) | uint32(Key.Format); };
-    TMap<uint64, FGroup> Groups;
-    for (const FItem& Item : Items)
-    {
-        const uint64 Id = GroupId(Item.Key);
-        if (!Groups.Contains(Id))
-        {
-            const uint64 TileBytes = uint64(Item.Key.TileSize) * Item.Key.TileSize * GPixelFormats[Item.Key.Format].BlockBytes;
-            const uint32 MaxTiles = uint32(FMath::RoundDownToPowerOfTwo64(
-                FMath::Clamp<uint64>(Odyssey::TileUtils::GPUCachePageBytes / TileBytes, 1, Odyssey::TileUtils::MaxAtlasTiles)));
-            Groups.Add(Id, {Item.Key.TileSize, Item.Key.Format, MaxTiles, {}, {}});
-        }
-    }
-    auto PageBytes = [](FGroup& Group, uint32 Count)
-    {
-        if (const uint64* Found = Group.PageSizes.Find(Count))
-        {
-            return *Found;
-        }
-        const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
-        const uint64 TexelBytes = uint64(Desc.Extent.X) * Desc.Extent.Y * GPixelFormats[Group.Format].BlockBytes;
-        const uint64 Bytes = FMath::Max<uint64>(TexelBytes, RHICalcTexturePlatformSize(Desc).Size);
-        Group.PageSizes.Add(Count, Bytes);
-        return Bytes;
-    };
-    auto PackedBytes = [&](int32 Count)
-    {
-        TMap<uint64, uint32> Counts;
-        for (int32 Index = 0; Index < Count; ++Index)
-        {
-            ++Counts.FindOrAdd(GroupId(Items[Index].Key));
-        }
-        uint64 Bytes = 0;
-        for (const auto& Pair : Counts)
-        {
-            FGroup& Group = Groups.FindChecked(Pair.Key);
-            const uint32 FullPages = Pair.Value / Group.MaxTiles;
-            const uint32 Tail = Pair.Value % Group.MaxTiles;
-            if (FullPages)
-            {
-                Bytes += uint64(FullPages) * PageBytes(Group, Group.MaxTiles);
-            }
-            if (Tail)
-            {
-                Bytes += PageBytes(Group, Tail);
-            }
-        }
-        return Bytes;
-    };
-    // Keep the most recently used prefix that fits, including the RHI's actual allocation alignment.
-    int32 Low = 0;
-    int32 High = Items.Num();
-    while (Low < High)
-    {
-        const int32 Mid = Low + (High - Low + 1) / 2;
-        if (PackedBytes(Mid) <= Budget)
-        {
-            Low = Mid;
-        }
-        else
-        {
-            High = Mid - 1;
-        }
-    }
-    for (int32 Index = 0; Index < Low; ++Index)
-    {
-        Groups.FindChecked(GroupId(Items[Index].Key)).Items.Add(Items[Index]);
-    }
-
-    TMap<FGPUCacheKey, FGPUCachedTile> Packed;
-    Packed.Reserve(Low);
-    FRDGBuilder GraphBuilder(RHICmdList);
-    for (auto& Pair : Groups)
-    {
-        FGroup& Group = Pair.Value;
-        TMap<FOdysseyTileAtlasTexture*, uint32> Counts;
-        for (const FItem& Item : Group.Items)
-        {
-            const TSharedPtr<FOdysseyTileAtlasTexture>& ItemAtlas = Item.Tile.Handle->GetAtlas();
-            ++Counts.FindOrAdd(ItemAtlas.Get());
-        }
-        TArray<FItem> ToPack;
-        for (const FItem& Item : Group.Items)
-        {
-            const TSharedPtr<FOdysseyTileAtlasTexture>& Atlas = Item.Tile.Handle->GetAtlas();
-            if (Atlas->GetUsage() == EOdysseyTileAtlasUsage::Cache && Atlas->GetCapacity() == Group.MaxTiles
-                && Counts.FindChecked(Atlas.Get()) == Group.MaxTiles)
-            {
-                // A full page already has no holes. Leave its handles and texture untouched.
-                Packed.Add(Item.Key, Item.Tile);
-            }
-            else
-            {
-                ToPack.Add(Item);
-            }
-        }
-        for (int32 Start = 0; Start < ToPack.Num(); Start += Group.MaxTiles)
-        {
-            const uint32 Count = FMath::Min<uint32>(Group.MaxTiles, ToPack.Num() - Start);
-            const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
-            const TSharedPtr<FOdysseyTileAtlasTexture>& SourceAtlas = ToPack[Start].Tile.Handle->GetAtlas();
-            bool bAlreadyPacked = SourceAtlas->GetUsage() == EOdysseyTileAtlasUsage::Cache
-                && SourceAtlas->GetTexture()->GetDesc().Extent == Desc.Extent;
-            for (uint32 Index = 0; Index < Count && bAlreadyPacked; ++Index)
-            {
-                bAlreadyPacked = ToPack[Start + Index].Tile.Handle->GetAtlas() == SourceAtlas;
-            }
-            if (bAlreadyPacked)
-            {
-                for (uint32 Index = 0; Index < Count; ++Index)
-                {
-                    const FItem& Item = ToPack[Start + Index];
-                    Packed.Add(Item.Key, Item.Tile);
-                }
-                continue;
-            }
-            // The last page is sized to its remaining contents, never to a large fixed capacity.
-            const TSharedPtr<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
-            FRDGTextureRef Destination = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("OdysseyPackedTileCache")));
-            for (uint32 Index = 0; Index < Count; ++Index)
-            {
-                const FItem& Item = ToPack[Start + Index];
-                const TSharedPtr<FTileTextureHandle>& OldHandle = Item.Tile.Handle;
-                TSharedPtr<FTileTextureHandle> NewHandle = MakeShared<FTileTextureHandle>(Atlas, Index);
-                FRDGTextureRef Source = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(OldHandle->GetTextureRHI(), TEXT("OdysseyTileCacheCopySource")));
-                AddCopyTexturePass(GraphBuilder, Source, Destination, OldHandle->GetPositionInTexture(),
-                    NewHandle->GetPositionInTexture(), FIntPoint(Group.TileSize, Group.TileSize));
-                Packed.Add(Item.Key, {MoveTemp(NewHandle), Item.Tile.LastUsed});
-            }
-        }
-    }
-    GraphBuilder.Execute();
-    bool bRetry = false;
-    {
-        FScopeLock Lock(&GPUCacheMutex);
-        if (Revision != GPUCacheRevision)
-        {
-            // A clear or budget change made while copying must never resurrect old cache entries.
-            bGPUCacheDirty = true;
-            bRetry = true;
-        }
-        else
-        {
-            for (auto& Pair : Packed)
-            {
-                if (const FGPUCachedTile* Current = GPUTextures.Find(Pair.Key))
-                {
-                    Pair.Value.LastUsed = Current->LastUsed;
-                }
-            }
-            GPUTextures = MoveTemp(Packed);
-            UpdateGPUCacheStats();
-        }
-    }
-    if (bRetry)
-    {
-        RequestGPUCacheMaintenance();
-    }
-}
-
-uint32 FOdysseyTileManager::GetMaxTilesPerGPUAtlas(uint32 TileSize, EPixelFormat Format)
-{
-    FScopeLock Lock(&GPUCacheMutex);
-    const uint64 BytesPerTile = uint64(TileSize) * TileSize * GPixelFormats[Format].BlockBytes;
-    const uint32 MaxTiles = GPUCacheBudget == 0 ? uint32(Odyssey::TileUtils::MaxAtlasTiles)
-        : uint32(FMath::Clamp<uint64>(GPUCacheBudget / BytesPerTile, 1, Odyssey::TileUtils::MaxAtlasTiles));
-    // Power-of-two batches avoid padding beyond the configured budget.
-    return static_cast<uint32>(FMath::RoundDownToPowerOfTwo64(MaxTiles));
-}
-
-BEGIN_SHADER_PARAMETER_STRUCT(FWriteTileParameters, )
-    RDG_TEXTURE_ACCESS(Texture, ERHIAccess::CopyDest)
-END_SHADER_PARAMETER_STRUCT()
-
-//static
-void
-FOdysseyTileManager::AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint TilePositionInAtlas, uint32 InTileSize, FSharedBuffer InBuffer)
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::AddWriteTilePass);
-
-    FWriteTileParameters* Params = GraphBuilder.AllocParameters<FWriteTileParameters>();
-    Params->Texture = OutAtlasTexture;
-
-    GraphBuilder.AddPass(
-        RDG_EVENT_NAME("UOdysseyTiledImage::AddWriteTilePass"),
-        Params,
-        ERDGPassFlags::Copy | ERDGPassFlags::NeverCull,
-        [OutAtlasTexture, InBuffer, TilePositionInAtlas, InTileSize](FRHICommandList& RHICmdList)
-        {
-            const FRDGTextureDesc& Desc = OutAtlasTexture->Desc;
-            const FPixelFormatInfo& PixelFormatInfo = GPixelFormats[Desc.Format];
-            uint32 BytesPerPixel = PixelFormatInfo.BlockBytes;
-            uint32 BufferStride = BytesPerPixel * InTileSize;
-
-            FUpdateTextureRegion2D Region(TilePositionInAtlas.X, TilePositionInAtlas.Y, 0, 0, InTileSize, InTileSize);
-            RHICmdList.UpdateTexture2D(OutAtlasTexture->GetRHI(), 0, Region, BufferStride, (const uint8*)InBuffer.GetData());
-        }
-    );
 }
 
 TArray<FOdysseyTileManager::FCreatedTile>
@@ -618,7 +297,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
             const FGlobalShaderMap* ShaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
             TMap<FRDGTextureRef, TArray<int>> ReadBackParams;
 
-            const uint32 MaxTilesPerAtlas = GetMaxTilesPerGPUAtlas(TileSize, PixelFormat);
+            const uint32 MaxTilesPerAtlas = GPUCache.GetMaxTilesPerAtlas(TileSize, PixelFormat);
             uint32 NumAtlases = (TilesToCreate.Num() + MaxTilesPerAtlas - 1) / MaxTilesPerAtlas;
             for (uint32 AtlasIndex = 0; AtlasIndex < NumAtlases; AtlasIndex++)
             {
@@ -1018,8 +697,10 @@ FOdysseyTileManager::LoadTileFromReadBack(TSharedPtr<FTile> InTile)
 
                     {
                         FScopeLock TileLock(&InTile->Mutex);
-                        CacheGPUTexture({&TileData.Get(), PixelsReadBack.TileSize,
-                            InTile->CreationTexture.Get()->GetTextureRHI()->GetFormat()}, InTile->CreationTexture.Get());
+                        const TSharedPtr<FTileTextureHandle> CreationHandle = InTile->CreationTexture.Get();
+                        const FTextureRHIRef CreationTextureRHI = CreationHandle->GetTextureRHI();
+                        const EPixelFormat CreationFormat = CreationTextureRHI->GetFormat();
+                        GPUCache.Add({&TileData.Get(), PixelsReadBack.TileSize, CreationFormat}, CreationHandle);
                         InTile->CompleteReadBack(TileData);
                     }
                 }
@@ -1037,15 +718,12 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
     FOdysseyTileManager* Self = const_cast<FOdysseyTileManager*>(this);
     const int32 NumRequestedTiles = InTileIds.Num();
     Self->Stats.AddTileTextureRequests(NumRequestedTiles);
-    TArray<TPromise<TSharedPtr<FTileTextureHandle>>> RenderThreadPromises;
-    RenderThreadPromises.Reserve(InTileIds.Num());
+    TArray<FOdysseyTileGPUCache::FUpload> Uploads;
+    Uploads.Reserve(InTileIds.Num());
 
     TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> Futures;
     Futures.Reserve(InTileIds.Num());
 
-    TArray<FSharedBuffer> Buffers;
-    Buffers.Reserve(InTileIds.Num());
-    TArray<FGPUCacheKey> UploadKeys;
     for (int i = 0; i < InTileIds.Num(); i++)
     {
         const FOdysseyTileId& TileId = InTileIds[i];
@@ -1108,20 +786,19 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
             continue;
         }
 
-        const FGPUCacheKey Key{TileData.Get(), InTileSize, InTileFormat};
-        if (TSharedPtr<FTileTextureHandle> Cached = Self->FindGPUTexture(Key))
+        const FOdysseyTileGPUCache::FKey Key{TileData.Get(), InTileSize, InTileFormat};
+        if (TSharedPtr<FTileTextureHandle> Cached = Self->GPUCache.Find(Key))
         {
             Promise.SetValue(MoveTemp(Cached));
             continue;
         }
+
+        TSharedFuture<TSharedPtr<FTileTextureHandle>> Pending = Self->GPUCache.FindPending(Key);
+        if (Pending.IsValid())
         {
-            FScopeLock CacheLock(&Self->GPUCacheMutex);
-            if (const TSharedFuture<TSharedPtr<FTileTextureHandle>>* Pending = Self->PendingGPUTextures.Find(Key))
-            {
-                Futures.Last() = *Pending;
-                Promise.SetValue(nullptr);
-                continue;
-            }
+            Futures.Last() = MoveTemp(Pending);
+            Promise.SetValue(nullptr);
+            continue;
         }
 
         FSharedBuffer Buffer;
@@ -1133,73 +810,13 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
             continue;
         }
 
-        RenderThreadPromises.Add(MoveTemp(Promise));
-        Buffers.Add(Buffer);
-        UploadKeys.Add(Key);
-        {
-            FScopeLock CacheLock(&Self->GPUCacheMutex);
-            Self->PendingGPUTextures.Add(Key, Futures.Last());
-        }
+        Uploads.Add({Key, Buffer, MoveTemp(Promise)});
+        Self->GPUCache.AddPending(Key, Futures.Last());
     }
 
-    if (Buffers.Num() > 0)
+    if (!Uploads.IsEmpty())
     {
-        ENQUEUE_RENDER_COMMAND(FOdysseyTileManager_GetTileTextures)(
-            [
-                self = const_cast<FOdysseyTileManager*>(this),
-                Buffers,
-                UploadKeys,
-                PixelFormat = InTileFormat,
-                TileSize = InTileSize,
-                Promises = MoveTemp(RenderThreadPromises)
-            ](FRHICommandListImmediate& RHICmdList) mutable
-            {
-                TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::GetTileTextures_UploadRenderThread);
-
-                const uint32 MaxTilesPerAtlas = self->GetMaxTilesPerGPUAtlas(TileSize, PixelFormat);
-                uint32 NumAtlases = (Buffers.Num() + MaxTilesPerAtlas - 1) / MaxTilesPerAtlas;
-                TArray<TSharedPtr<FTileTextureHandle>> Handles;
-                Handles.Reserve(Buffers.Num());
-                FRDGBuilder GraphBuilder(RHICmdList);
-                for (uint32 AtlasIndex = 0; AtlasIndex < NumAtlases; AtlasIndex++)
-                {
-                    //Create an Atlas Texture containing the new tiles
-                    uint32 NumTilesInAtlas = FMath::Min(MaxTilesPerAtlas, Buffers.Num() - AtlasIndex * MaxTilesPerAtlas);
-                    const TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
-                    FRDGTextureRef AtlasTexture = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("FOdysseyTileManager::TileAtlasTexture")));
-
-                    for (uint32 TileIndex = 0; TileIndex < NumTilesInAtlas; TileIndex++)
-                    {
-                        int BufferIndex = AtlasIndex * MaxTilesPerAtlas + TileIndex;
-                        FSharedBuffer Buffer = Buffers[BufferIndex];
-
-                        TSharedPtr<FTileTextureHandle> TileTextureHandle = MakeShared<FTileTextureHandle>(Atlas, TileIndex);
-                        Handles.Add(TileTextureHandle);
-                        self->Stats.AddGPUUploads(1);
-
-                        AddWriteTilePass(
-                            GraphBuilder,
-                            AtlasTexture,
-                            TileTextureHandle->GetPositionInTexture(),
-                            TileSize,
-                            Buffer
-                        );
-                    }
-                }
-
-                GraphBuilder.Execute();
-                for (int32 Index = 0; Index < Handles.Num(); ++Index)
-                {
-                    self->CacheGPUTexture(UploadKeys[Index], Handles[Index]);
-                }
-                self->MaintainGPUCache(RHICmdList);
-                for (int32 Index = 0; Index < Handles.Num(); ++Index)
-                {
-                    TSharedPtr<FTileTextureHandle> Cached = self->FindGPUTexture(UploadKeys[Index]);
-                    Promises[Index].SetValue(Cached ? MoveTemp(Cached) : Handles[Index]);
-                }
-            }
-        );
+        Self->GPUCache.UploadBatch(InTileSize, InTileFormat, MoveTemp(Uploads));
     }
 
     return Futures;
@@ -1324,7 +941,7 @@ FOdysseyTileManager::WaitUntilAllTilesAreCached(bool InEvictTiles)
 
     if (InEvictTiles)
         EvictTiles();
-    RequestGPUCacheMaintenance();
+    GPUCache.RequestMaintenance();
     FlushRenderingCommands();
 }
 
@@ -1424,12 +1041,12 @@ FOdysseyTileManager::EvictTiles()
     uint64 MaxUncompressedSize = UOdysseyTileManagerSettings::Get()->MaxUncompressedSize * 1000 * 1000;
     uint64 MaxCompressedSize = UOdysseyTileManagerSettings::Get()->MaxCompressedSize * 1000 * 1000;
     Eviction.EvictTiles(MaxUncompressedSize, MaxCompressedSize);
-    SetGPUCacheBudget(FMath::Min<uint64>(UOdysseyTileManagerSettings::Get()->MaxGPUSize, MAX_int64 / 1000000) * 1000000);
+    GPUCache.SetBudget(UE::Odyssey::TileManager::Private::GetGPUCacheBudgetBytes());
 }
 
 void
 FOdysseyTileManager::EvictAllTiles()
 {
     Eviction.EvictTiles(0, 0);
-    ClearGPUCache();
+    GPUCache.Clear();
 }

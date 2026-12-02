@@ -19,6 +19,7 @@
 #include "TileManager/OdysseyTileData.h"
 #include "TileManager/OdysseyTileDataEviction.h"
 #include "TileManager/OdysseyTileDataStore.h"
+#include "TileManager/OdysseyTileGPUCache.h"
 #include "TileManager/OdysseyTileResidency.h"
 #include "TileManager/OdysseyTileServices.h"
 #include "TileManager/OdysseyTileTable.h"
@@ -43,8 +44,8 @@ class UTexture;
  *      the directory of FOdysseyTileDiskCacheDirectory);
  *   4. Tick: EvictTiles() releases the uncompressed buffers beyond MaxUncompressedSize, then the compressed buffers already
  *      on disk beyond MaxCompressedSize (least recently used first); they are reloaded when needed.
- * Reads (GetTileTextures): pending creation texture, GPU cache hit, or an upload batched into an atlas. MaintainGPUCache()
- * keeps the most recently used tiles within MaxGPUSize, repacked into atlases of GPUCachePageBytes.
+ * Reads (GetTileTextures): pending creation texture, GPU cache hit, or an upload batched into an atlas. FOdysseyTileGPUCache
+ * keeps the most recently used tiles within MaxGPUSize.
  *
  * Threads and locks:
  * | Data                                     | Threads              | Lock                 |
@@ -53,7 +54,7 @@ class UTexture;
  * | one FOdysseyTile (futures, readbacks)    | game, render         | FOdysseyTile::Mutex  |
  * | FOdysseyTileDataStore (tile data by hash)| render, game         | store lock           |
  * | FOdysseyTileResidency lists and buffers  | game, render         | residency lock       |
- * | GPU cache (GPUTextures)                  | game, render         | GPUCacheMutex        |
+ * | FOdysseyTileGPUCache                     | game, render         | GPU cache lock       |
  *
  * Known limitation: tiles are never released during a session; only their buffers are evicted.
  */
@@ -210,42 +211,6 @@ private:
     /** Returns true when the tile is empty, as CreateTilesFromPixels() defines it. */
     static bool IsTileEmpty(FMemoryView InTile, EPixelFormat InTileFormat);
 
-    static void AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint TilePositionInAtlas, uint32 InTileSize, FSharedBuffer InBuffer);
-
-    struct FGPUCacheKey
-    {
-        FGPUCacheKey(const FTileData* InTileData, uint32 InTileSize, EPixelFormat InFormat)
-            : TileData(InTileData), TileSize(InTileSize), Format(InFormat)
-        {
-        }
-
-        /** TileDataStore retains the immutable content identity throughout the session. */
-        const FTileData* TileData;
-        uint32 TileSize;
-        EPixelFormat Format;
-        bool operator==(const FGPUCacheKey&) const = default;
-        friend uint32 GetTypeHash(const FGPUCacheKey& Key)
-        {
-            return HashCombine(PointerHash(Key.TileData),
-                HashCombine(::GetTypeHash(Key.TileSize), ::GetTypeHash(uint32(Key.Format))));
-        }
-    };
-
-    struct FGPUCachedTile
-    {
-        TSharedPtr<FTileTextureHandle> Handle;
-        uint64 LastUsed = 0;
-    };
-
-    TSharedPtr<FTileTextureHandle> FindGPUTexture(const FGPUCacheKey& Key);
-    void CacheGPUTexture(const FGPUCacheKey& Key, TSharedPtr<FTileTextureHandle> Handle);
-    void RequestGPUCacheMaintenance();
-    void MaintainGPUCache(FRHICommandListImmediate& RHICmdList);
-    void UpdateGPUCacheStats(); // GPUCacheMutex must be held.
-    void ClearGPUCache();
-    void SetGPUCacheBudget(uint64 Bytes);
-    uint32 GetMaxTilesPerGPUAtlas(uint32 TileSize, EPixelFormat Format);
-
 private:
     // FTickableGameObject implementation
     virtual void Tick(float DeltaTime) override;
@@ -256,17 +221,8 @@ private:
     friend struct FOdysseyTileManagerTestAccess;
 #endif
 
-    FCriticalSection GPUCacheMutex;
-    TMap<FGPUCacheKey, FGPUCachedTile> GPUTextures;
-    TMap<FGPUCacheKey, TSharedFuture<TSharedPtr<FTileTextureHandle>>> PendingGPUTextures;
-    /** Each atlas the handles of GPUTextures use, once, keyed by address, so that its memory counts once in GPUCacheBytes. */
-    TMap<FOdysseyTileAtlasTexture*, TSharedPtr<FOdysseyTileAtlasTexture>> GPUAtlases;
-    uint64 GPUCacheBytes = 0;
-    uint64 GPUCacheBudget = 0;
-    uint64 GPUUseCounter = 0;
-    uint64 GPUCacheRevision = 0;
-    bool bGPUCacheDirty = false;
-    TAtomic<bool> bGPUCacheMaintenanceQueued{false};
+    /** The tile textures kept on the GPU. */
+    FOdysseyTileGPUCache GPUCache{ Stats };
 
     /** The slots of the tiles of the session. */
     FOdysseyTileTable Table;
