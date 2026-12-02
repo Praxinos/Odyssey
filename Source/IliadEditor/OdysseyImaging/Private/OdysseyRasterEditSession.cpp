@@ -200,10 +200,7 @@ FOdysseyRasterEditSession::Commit(const TArray<FIntRect>& Rects)
     UTextureRenderTarget2D* Source = Target.Get();
     const TArray<FIntRect> Clipped = Odyssey::TileUtils::ClipRects(Rects, FIntRect(0, 0, Source->SizeX, Source->SizeY));
     ApplyOriginalAlpha(Clipped);
-    for (const FIntRect& Rect : Clipped)
-    {
-        TiledImage->CopyFromTexture(Source, Rect, Rect.Min);
-    }
+    TiledImage->CopyFromTexture(Source, Clipped, FIntPoint::ZeroValue);
     // The tiles are written on the render thread, which reads the target.
     FlushRenderingCommands();
     End();

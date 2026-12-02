@@ -81,6 +81,15 @@ public:
     void CopyFromTexture(UTexture* Texture, FIntRect Rect, FIntPoint Position);
 
     /**
+     * Copies areas of a texture into the image at once, replacing each touched tile once whatever the number of areas.
+     * Calls Modify(), so the copy is undoable within a transaction.
+     * @param Texture The source texture.
+     * @param Rects The areas of the texture to copy.
+     * @param Offset The offset, in image pixels, from a texture pixel to its position in the image.
+     */
+    void CopyFromTexture(UTexture* Texture, TConstArrayView<FIntRect> Rects, FIntPoint Offset);
+
+    /**
      * Replaces the tiles touched by an area with CPU pixels, without going through the GPU. Does not call Modify(), as Initialize():
      * meant to create or migrate content, not to edit it.
      * @param Position The position of the top-left pixel of the area, in image pixels; a multiple of the tile size.

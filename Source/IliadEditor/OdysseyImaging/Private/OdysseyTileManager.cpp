@@ -566,6 +566,20 @@ FOdysseyTileManager::CreateOrUpdateTiles(
     const FGetExistingTileId& InGetExistingTileId
 )
 {
+    const FIntPoint Offset = InPosition - InRect.Min;
+    return CreateOrUpdateTiles(InTexture, MakeConstArrayView(&InRect, 1), Offset, InTileSize, InTileFormat, InGetExistingTileId);
+}
+
+TArray<FOdysseyTileManager::FCreatedTile>
+FOdysseyTileManager::CreateOrUpdateTiles(
+    UTexture* InTexture,
+    TConstArrayView<FIntRect> InRects,
+    FIntPoint InOffset,
+    uint32 InTileSize,
+    EPixelFormat InTileFormat,
+    const FGetExistingTileId& InGetExistingTileId
+)
+{
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::CreateOrUpdateTiles);
 
     if (!InTexture || !Odyssey::TileUtils::IsValidTileSize(InTileSize))
@@ -573,60 +587,121 @@ FOdysseyTileManager::CreateOrUpdateTiles(
         return {};
     }
 
-    FIntRect SourceRect(0, 0, InTexture->GetSurfaceWidth(), InTexture->GetSurfaceHeight());
-    SourceRect.Clip(InRect);
-    FIntRect DestinationRect(
-        InPosition + (SourceRect.Min - InRect.Min),
-        InPosition + (SourceRect.Min - InRect.Min) + SourceRect.Size()
-    );
+    /** One area of the source drawn into a tile. */
+    struct FTileDraw
+    {
+        /** The area of the source, in source pixels. */
+        FIntRect SourceRect;
+        /** Where it goes, relative to the origin of the tile. */
+        FIntPoint PositionInTile;
+    };
 
+    /** A tile the rects touch, and how its new version is drawn. */
     struct FTileToCreate
     {
         FIntPoint TileCoord;
         TSharedPtr<FTile> Tile;
+        /** The areas of the source drawn into the tile, in the order of the rects. */
+        TArray<FTileDraw> Draws;
+        /** True when one draw covers the whole tile: neither the old pixels nor a clear are needed. */
+        bool bCovered = false;
         FRDGTextureRef RDGTexture;
         TSharedPtr<FTileTextureHandle> TextureHandle;
         TSharedFuture<TSharedPtr<FTileTextureHandle>> OldTextureHandle;
     };
 
-    TArray<FIntPoint> TileCoords = Odyssey::TileUtils::GetTileCoordsInRect(InTileSize, DestinationRect);
+    // Split the rects into tile draws, on the game thread, so that each tile is created once.
+    const FIntRect TextureRect(0, 0, InTexture->GetSurfaceWidth(), InTexture->GetSurfaceHeight());
+    const int32 TileSizeInPixels = static_cast<int32>(InTileSize);
+    const FIntPoint TileExtent(TileSizeInPixels, TileSizeInPixels);
     TArray<FTileToCreate> TilesToCreate;
-
-    TilesToCreate.Reserve(TileCoords.Num());
-
-    TArray<FOdysseyTileManager::FCreatedTile> CreatedTiles;
-
-    TArray<FOdysseyTileId> OldTileIds;
-    OldTileIds.Reserve(TileCoords.Num());
-    for (const FIntPoint& TileCoord : TileCoords)
+    TMap<FIntPoint, int32> TileIndices;
+    for (FIntRect SourceRect : InRects)
     {
-        FOdysseyTileId OldTileId;
-        if (InGetExistingTileId.IsBound())
-            OldTileId = InGetExistingTileId.Execute(TileCoord);
-        OldTileIds.Add(OldTileId);
+        SourceRect.Clip(TextureRect);
+        if (SourceRect.IsEmpty())
+        {
+            continue;
+        }
+
+        const FIntRect DestinationRect = SourceRect + InOffset;
+        const TArray<FIntPoint> RectTileCoords = Odyssey::TileUtils::GetTileCoordsInRect(InTileSize, DestinationRect);
+        for (const FIntPoint& TileCoord : RectTileCoords)
+        {
+            const FIntPoint TileOrigin = TileCoord * TileSizeInPixels;
+            FIntRect TileDestinationRect(TileOrigin, TileOrigin + TileExtent);
+            TileDestinationRect.Clip(DestinationRect);
+            int32& TileIndex = TileIndices.FindOrAdd(TileCoord, INDEX_NONE);
+            if (TileIndex == INDEX_NONE)
+            {
+                TileIndex = TilesToCreate.AddDefaulted();
+                TilesToCreate[TileIndex].TileCoord = TileCoord;
+            }
+
+            FTileToCreate& TileToCreate = TilesToCreate[TileIndex];
+            const FIntPoint DrawSize = TileDestinationRect.Size();
+            TileToCreate.bCovered |= DrawSize == TileExtent;
+            const FIntPoint SourceMin = TileDestinationRect.Min - InOffset;
+            const FTileDraw Draw{ FIntRect(SourceMin, SourceMin + DrawSize), TileDestinationRect.Min - TileOrigin };
+            TileToCreate.Draws.Add(Draw);
+        }
     }
 
-    TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> OldTileTextureHandles = GetTileTextures(OldTileIds, InTileSize, InTileFormat);
-
-    for (int i = 0; i < TileCoords.Num(); i++)
+    // The old pixels are read only for the tiles the draws cover partially.
+    TArray<FOdysseyTileId> OldTileIds;
+    TArray<int32> OldTileIndices;
+    OldTileIds.Reserve(TilesToCreate.Num());
+    OldTileIndices.Reserve(TilesToCreate.Num());
+    for (int32 Index = 0; Index < TilesToCreate.Num(); ++Index)
     {
-        const FIntPoint& TileCoord = TileCoords[i];
+        const FTileToCreate& TileToCreate = TilesToCreate[Index];
+        if (TileToCreate.bCovered)
+        {
+            continue;
+        }
+
+        FOdysseyTileId OldTileId;
+        if (InGetExistingTileId.IsBound())
+        {
+            OldTileId = InGetExistingTileId.Execute(TileToCreate.TileCoord);
+        }
+        OldTileIds.Add(OldTileId);
+        OldTileIndices.Add(Index);
+    }
+
+    TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> OldTileTextureHandles;
+    if (!OldTileIds.IsEmpty())
+    {
+        OldTileTextureHandles = GetTileTextures(OldTileIds, InTileSize, InTileFormat);
+    }
+
+    for (int32 OldIndex = 0; OldIndex < OldTileIndices.Num(); ++OldIndex)
+    {
+        const int32 Index = OldTileIndices[OldIndex];
+        TilesToCreate[Index].OldTextureHandle = MoveTemp(OldTileTextureHandles[OldIndex]);
+    }
+
+    TArray<FOdysseyTileManager::FCreatedTile> CreatedTiles;
+    CreatedTiles.Reserve(TilesToCreate.Num());
+    for (int32 Index = 0; Index < TilesToCreate.Num(); ++Index)
+    {
+        FTileToCreate& TileToCreate = TilesToCreate[Index];
 
         //Create a new tile representing the new version of the updated tile
         TSharedPtr<FTile> Tile = CreateNewTile();
-
-        FTileToCreate TileToCreate;
-        TileToCreate.TileCoord = TileCoord;
         TileToCreate.Tile = Tile;
-        TileToCreate.OldTextureHandle = MoveTemp(OldTileTextureHandles[i]);
-        TilesToCreate.Add(MoveTemp(TileToCreate));
 
         PendingTilesToReadBack.Add(Tile);
 
         FCreatedTile CreatedTile;
         CreatedTile.Id = Tile->Id;
-        CreatedTile.TileCoord = TileCoord;
+        CreatedTile.TileCoord = TileToCreate.TileCoord;
         CreatedTiles.Add(CreatedTile);
+    }
+
+    if (TilesToCreate.IsEmpty())
+    {
+        return CreatedTiles;
     }
 
     ENQUEUE_RENDER_COMMAND(FOdysseyTileManager_CreateTiles)(
@@ -635,8 +710,6 @@ FOdysseyTileManager::CreateOrUpdateTiles(
             Source = InTexture,
             TileSize = InTileSize,
             PixelFormat = InTileFormat,
-            SourceRect,
-            DestinationRect,
             TilesToCreate = MoveTemp(TilesToCreate)
         ](FRHICommandListImmediate& RHICmdList) mutable
         {
@@ -675,23 +748,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
                     if (TileToCreate.OldTextureHandle.IsValid())
                         OldTileTextureHandle = TileToCreate.OldTextureHandle.Get();
 
-                    //Ensure the Rects are precisely the one we need
-                    //to prevent bleeding on neighbour Tiles in the Tile's Texture Atlas
-                    FIntPoint TileDstPos = TileToCreate.TileCoord * TileSize;
-                    FIntRect TileDstRect(TileDstPos, TileDstPos + FIntPoint(TileSize, TileSize));
-                    TileDstRect.Clip(DestinationRect);
-
-                    FIntPoint TileSrcPos(
-                        SourceRect.Min.X + (TileDstRect.Min.X - DestinationRect.Min.X),
-                        SourceRect.Min.Y + (TileDstRect.Min.Y - DestinationRect.Min.Y)
-                    );
-                    FIntRect TileSrcRect(
-                        TileSrcPos,
-                        TileSrcPos + TileDstRect.Size()
-                    );
-                    TileDstRect -= TileDstPos;
-
-                    //Draw in the Tile Texture
+                    //Draw in the Tile Texture; a covered tile has no old pixels to keep and needs no clear
                     if (OldTileTextureHandle.IsValid())
                     {
                         //First we draw the Old pixels in the tile
@@ -709,7 +766,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
                             FIntPoint(TileSize, TileSize)
                         );
                     }
-                    else
+                    else if (!TileToCreate.bCovered)
                     {
                         //First we clear the Tile
                         FRDGTextureClearInfo ClearInfo;
@@ -720,16 +777,20 @@ FOdysseyTileManager::CreateOrUpdateTiles(
                         AddClearRenderTargetPass(GraphBuilder, AtlasTexture, ClearInfo);
                     }
 
-                    AddDrawTexturePass(
-                        GraphBuilder,
-                        FScreenPassViewInfo(),
-                        SourceTexture,
-                        AtlasTexture,
-                        TileSrcRect.Min,
-                        TileSrcRect.Size(),
-                        TileDstRect.Min + TileToCreate.TextureHandle->GetPositionInTexture(),
-                        TileSrcRect.Size()
-                    );
+                    //The rects are exactly the areas of the tile, to prevent bleeding on the neighbour tiles in the atlas
+                    for (const FTileDraw& Draw : TileToCreate.Draws)
+                    {
+                        AddDrawTexturePass(
+                            GraphBuilder,
+                            FScreenPassViewInfo(),
+                            SourceTexture,
+                            AtlasTexture,
+                            Draw.SourceRect.Min,
+                            Draw.SourceRect.Size(),
+                            Draw.PositionInTile + TileToCreate.TextureHandle->GetPositionInTexture(),
+                            Draw.SourceRect.Size()
+                        );
+                    }
                 }
 
                 //Initiate Is Altas Texture Empty Readback

@@ -276,10 +276,13 @@ bool CopyFromBlock(UOdysseyTiledImage& Image, const ::ULIS::FBlock& Block, const
     {
         return false;
     }
+    TArray<FIntRect> RectsInTexture;
+    RectsInTexture.Reserve(Clipped.Num());
     for (const FIntRect& Rect : Clipped)
     {
-        Image.CopyFromTexture(Texture.Get(), Rect - Bounds.Min, Rect.Min);
+        RectsInTexture.Add(Rect - Bounds.Min);
     }
+    Image.CopyFromTexture(Texture.Get(), RectsInTexture, Bounds.Min);
     // The tiles are written on the render thread, which reads the texture.
     FlushRenderingCommands();
     return true;

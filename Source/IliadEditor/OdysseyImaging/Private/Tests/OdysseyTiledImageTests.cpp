@@ -979,4 +979,82 @@ bool FOdysseyGPUCacheEmptyTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageManyRectsTest, "Odyssey.Imaging.TiledImage.CopyManyRects", TestFlags)
+/**
+ * A copy of many areas writes each of them and keeps the other pixels; it reads the old pixels of the tiles it covers
+ * partially only, and areas that share a tile are all written into it.
+ */
+bool FOdysseyTiledImageManyRectsTest::RunTest(const FString& Parameters)
+{
+    constexpr int32 TileSize = 32;
+    constexpr int32 Width = 4 * TileSize;
+    constexpr int32 Height = 3 * TileSize;
+    constexpr uint8 OldSeed = 11;
+    constexpr uint8 NewSeed = 77;
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    const FIntRect Canvas(0, 0, Width, Height);
+    TStrongObjectPtr<UTexture2D> OldSource = MakeSource(Width, Height, OldSeed);
+    TStrongObjectPtr<UTexture2D> NewSource = MakeSource(Width, Height, NewSeed);
+    TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
+    Image->Initialize(TileSize, EOdysseyTiledImageFormat::RGBA8);
+    Image->CopyFromTexture(OldSource.Get(), Canvas, FIntPoint::ZeroValue);
+    Manager.WaitUntilAllTilesAreCached(false);
+    FlushRenderingCommands();
+
+    // Whole tiles in a checkerboard, as a fragmented commit, and two areas in one tile.
+    const FIntPoint WholeTiles[] = { FIntPoint(0, 0), FIntPoint(2, 0), FIntPoint(1, 1), FIntPoint(3, 1), FIntPoint(0, 2) };
+    TArray<FIntRect> Rects;
+    Rects.Reserve(UE_ARRAY_COUNT(WholeTiles) + 2);
+    for (const FIntPoint& Tile : WholeTiles)
+    {
+        const FIntPoint Origin = Tile * TileSize;
+        Rects.Add(FIntRect(Origin, Origin + FIntPoint(TileSize, TileSize)));
+    }
+    const FIntPoint SharedOrigin(2 * TileSize, 2 * TileSize);
+    Rects.Add(FIntRect(SharedOrigin + FIntPoint(2, 3), SharedOrigin + FIntPoint(10, 9)));
+    Rects.Add(FIntRect(SharedOrigin + FIntPoint(20, 20), SharedOrigin + FIntPoint(30, 28)));
+    const FOdysseyTileManagerStats& Stats = Manager.GetStats();
+    const uint64 RequestsBefore = Stats.GetTileTextureRequestCount();
+    Image->CopyFromTexture(NewSource.Get(), Rects, FIntPoint::ZeroValue);
+    const uint64 RequestsAfter = Stats.GetTileTextureRequestCount();
+    TestEqual(TEXT("Only the tile covered partially reads its old pixels"), RequestsAfter - RequestsBefore, uint64(1));
+    Manager.WaitUntilAllTilesAreCached(false);
+    FlushRenderingCommands();
+
+    TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(Width, Height);
+    Image->Render(Target.Get(), Canvas, FIntPoint::ZeroValue);
+    FlushRenderingCommands();
+    TArray<FColor> Pixels;
+    FReadSurfaceDataFlags Flags(RCM_UNorm);
+    Flags.SetLinearToGamma(false);
+    FTextureRenderTargetResource* const Resource = Target->GameThread_GetRenderTargetResource();
+    const bool bRead = Resource->ReadPixels(Pixels, Flags);
+    if (!TestTrue(TEXT("Read the rendered pixels"), bRead && Pixels.Num() == Width * Height))
+    {
+        return false;
+    }
+
+    int32 NumWrong = 0;
+    for (int32 PixelY = 0; PixelY < Height; ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < Width; ++PixelX)
+        {
+            const FIntPoint Pixel(PixelX, PixelY);
+            const bool bCopied = Rects.ContainsByPredicate([Pixel](FIntRect Rect) -> bool
+            {
+                return Rect.Contains(Pixel);
+            });
+            uint8 Seed = OldSeed;
+            if (bCopied)
+            {
+                Seed = NewSeed;
+            }
+            const FColor Expected = GetPixel(PixelX, PixelY, Seed);
+            NumWrong += Pixels[PixelY * Width + PixelX] != Expected;
+        }
+    }
+    TestEqual(TEXT("The copied areas hold the new pixels and the others the old ones"), NumWrong, 0);
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

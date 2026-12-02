@@ -340,6 +340,26 @@ public:
     );
 
     /**
+     * Creates tiles from areas of a texture, in one pass over the GPU whatever their number.
+     * @param InTexture Texture to copy from
+     * @param InRects The texture rects to copy from; areas that touch the same tile are all written into its new tile
+     * @param InOffset Offset from a texture pixel to its position in the tile space, in pixels
+     * @param InTileSize Width and height of the tile to create in pixels, tiles are always squares
+     * @param InTileFormat The tile pixel format
+     * @param InGetExistingTileId Returns the id of the tile already at a tile coordinate, if any: the pixels of a tile that
+     *                            the rects cover partially are kept outside the rects.
+     * @return The new tile of each tile coordinate the rects touch, once each. Game thread.
+     */
+    TArray<FCreatedTile> CreateOrUpdateTiles(
+        UTexture* InTexture,
+        TConstArrayView<FIntRect> InRects,
+        FIntPoint InOffset,
+        uint32 InTileSize,
+        EPixelFormat InTileFormat,
+        const FGetExistingTileId& InGetExistingTileId = FGetExistingTileId()
+    );
+
+    /**
      * Creates a tile from saved data (UOdysseyTiledImage::Serialize), deduplicated with the existing data of the same hash.
      * The data is decompressed on first use. Game thread.
      */
