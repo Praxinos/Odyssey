@@ -288,15 +288,12 @@ FOdysseyTileGPUCache::BuildGroups(TConstArrayView<FItem> InItems)
 uint64
 FOdysseyTileGPUCache::PageBytes(FGroup& InOutGroup, uint32 InCount)
 {
-    // The RHI may allocate more than the texels for alignment; the largest of both counts.
     if (const uint64* Found = InOutGroup.PageSizes.Find(InCount))
     {
         return *Found;
     }
     const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(InOutGroup.TileSize, InOutGroup.Format, InCount, EOdysseyTileAtlasUsage::Cache);
-    const uint64 TexelBytes = uint64(Desc.Extent.X) * Desc.Extent.Y * GPixelFormats[InOutGroup.Format].BlockBytes;
-    const uint64 PlatformBytes = RHICalcTexturePlatformSize(Desc).Size;
-    const uint64 Bytes = FMath::Max<uint64>(TexelBytes, PlatformBytes);
+    const uint64 Bytes = FOdysseyTileAtlasTexture::GetSizeInBytes(Desc);
     InOutGroup.PageSizes.Add(InCount, Bytes);
     return Bytes;
 }

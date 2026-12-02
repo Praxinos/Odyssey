@@ -6,13 +6,10 @@
 #include "RHI.h"
 #include "RHICommandList.h"
 
-#include "OdysseyTileUtils.h"
-
 FRHITextureCreateDesc
 FOdysseyTileAtlasTexture::GetTextureDesc(uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, EOdysseyTileAtlasUsage InUsage)
 {
-    const uint32 Height = FMath::RoundUpToPowerOfTwo((InNumTiles - 1) / Odyssey::TileUtils::MaxAtlasDimensionInTiles + 1);
-    const uint32 Width = (InNumTiles - 1) / Height + 1;
+    const FOdysseyTileAtlasLayout AtlasLayout(static_cast<int32>(InTileSize), static_cast<int32>(InNumTiles));
     ETextureCreateFlags UsageFlags = ETextureCreateFlags::RenderTargetable;
     if (InUsage == EOdysseyTileAtlasUsage::Cache)
     {
@@ -20,7 +17,8 @@ FOdysseyTileAtlasTexture::GetTextureDesc(uint32 InTileSize, EPixelFormat InTileF
     }
 
     FRHITextureCreateDesc Desc = FRHITextureCreateDesc::Create2D(TEXT("FOdysseyTileAtlasTexture"));
-    Desc.SetExtent(Width * InTileSize, Height * InTileSize);
+    const FIntPoint Extent = AtlasLayout.GetExtent();
+    Desc.SetExtent(Extent);
     Desc.SetFormat(InTileFormat);
     Desc.SetClearValue(FClearValueBinding::Transparent);
     Desc.SetFlags(ETextureCreateFlags::ShaderResource | UsageFlags);
@@ -29,19 +27,13 @@ FOdysseyTileAtlasTexture::GetTextureDesc(uint32 InTileSize, EPixelFormat InTileF
 
 FOdysseyTileAtlasTexture::FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList, uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles,
     EOdysseyTileAtlasUsage InUsage)
-    : TileSize(InTileSize)
+    : Layout(static_cast<int32>(InTileSize), static_cast<int32>(InNumTiles))
     , Usage(InUsage)
 {
-    HeightInTiles = FMath::RoundUpToPowerOfTwo((InNumTiles - 1) / Odyssey::TileUtils::MaxAtlasDimensionInTiles + 1);
-    WidthInTiles = (InNumTiles - 1) / HeightInTiles + 1;
-    const FIntPoint AtlasSize(WidthInTiles * InTileSize, HeightInTiles * InTileSize);
-
     const FRHITextureCreateDesc CreateDesc = GetTextureDesc(InTileSize, InTileFormat, InNumTiles, InUsage);
 
     Texture = InRHICmdList.CreateTexture(CreateDesc);
-    const uint64 TexelBytes = uint64(AtlasSize.X) * AtlasSize.Y * GPixelFormats[InTileFormat].BlockBytes;
-    const uint64 PlatformBytes = RHICalcTexturePlatformSize(CreateDesc).Size;
-    SizeInBytes = FMath::Max(TexelBytes, PlatformBytes);
+    SizeInBytes = GetSizeInBytes(CreateDesc);
 #if RHI_ENABLE_RESOURCE_INFO
     FRHIResourceInfo Info;
     if (Texture->GetResourceInfo(Info))
@@ -49,6 +41,16 @@ FOdysseyTileAtlasTexture::FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList
         SizeInBytes = FMath::Max<uint64>(SizeInBytes, Info.VRamAllocation.AllocationSize);
     }
 #endif
+}
+
+//static
+uint64
+FOdysseyTileAtlasTexture::GetSizeInBytes(const FRHITextureCreateDesc& InDesc)
+{
+    // The RHI may allocate more than the texels for alignment; the largest of both counts.
+    const uint64 TexelBytes = uint64(InDesc.Extent.X) * InDesc.Extent.Y * GPixelFormats[InDesc.Format].BlockBytes;
+    const uint64 PlatformBytes = RHICalcTexturePlatformSize(InDesc).Size;
+    return FMath::Max(TexelBytes, PlatformBytes);
 }
 
 FTextureRHIRef
@@ -61,19 +63,15 @@ FIntRect
 FOdysseyTileAtlasTexture::GetTileRect(uint32 InTileIndexInAtlas) const
 {
     const FIntPoint Position = GetTilePosition(InTileIndexInAtlas);
-    return FIntRect(
-        Position,
-        Position + FIntPoint(TileSize, TileSize)
-    );
+    const int32 TileSize = Layout.GetTileSize();
+    const FIntPoint TileExtent(TileSize, TileSize);
+    return FIntRect(Position, Position + TileExtent);
 }
 
 FIntPoint
 FOdysseyTileAtlasTexture::GetTilePosition(uint32 InTileIndexInAtlas) const
 {
-    return FIntPoint(
-        TileSize * (InTileIndexInAtlas % WidthInTiles),
-        TileSize * (InTileIndexInAtlas / WidthInTiles)
-    );
+    return Layout.GetSlotOrigin(static_cast<int32>(InTileIndexInAtlas));
 }
 
 uint64
@@ -85,7 +83,7 @@ FOdysseyTileAtlasTexture::GetSizeInBytes() const
 uint32
 FOdysseyTileAtlasTexture::GetCapacity() const
 {
-    return WidthInTiles * HeightInTiles;
+    return static_cast<uint32>(Layout.GetCapacity());
 }
 
 EOdysseyTileAtlasUsage

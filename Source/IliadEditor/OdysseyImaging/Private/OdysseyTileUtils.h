@@ -5,10 +5,12 @@
 
 #include "CoreMinimal.h"
 
+#include "OdysseyTileAtlasLayout.h"
+
 namespace Odyssey::TileUtils {
 
-    /** The largest atlas is a square of this many tiles per side. */
-    inline constexpr uint32 MaxAtlasDimensionInTiles = 64;
+    /** FOdysseyTileAtlasLayout::MaxColumns, as an unsigned count. */
+    inline constexpr uint32 MaxAtlasDimensionInTiles = FOdysseyTileAtlasLayout::MaxColumns;
 
     /** The number of tiles of the largest atlas. */
     inline constexpr uint32 MaxAtlasTiles = MaxAtlasDimensionInTiles * MaxAtlasDimensionInTiles;

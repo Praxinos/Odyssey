@@ -7,6 +7,8 @@
 #include "PixelFormat.h"
 #include "RHIResources.h"
 
+#include "OdysseyTileAtlasLayout.h"
+
 class FRHICommandList;
 
 /** How the texture of an atlas is used. */
@@ -18,7 +20,7 @@ enum class EOdysseyTileAtlasUsage : uint8
     Cache,
 };
 
-/** Allocates a GPU texture divided into tile slots; the texture and its slots never change after construction. */
+/** Allocates a GPU texture divided into tile slots, placed by FOdysseyTileAtlasLayout; the texture and its slots never change after construction. */
 class FOdysseyTileAtlasTexture
 {
 public:
@@ -28,6 +30,9 @@ public:
 
     /** Returns the description of the texture the constructor creates for the same arguments, e.g. to size it first; InNumTiles is 1 or more. */
     static FRHITextureCreateDesc GetTextureDesc(uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, EOdysseyTileAtlasUsage InUsage);
+
+    /** Returns the GPU memory a texture of this description takes; at least its texels. */
+    static uint64 GetSizeInBytes(const FRHITextureCreateDesc& InDesc);
 
 public:
     /** Returns the texture of the atlas. */
@@ -51,12 +56,8 @@ public:
 private:
     /** The texture holding the slots. */
     FTextureRHIRef Texture;
-    /** The number of slots per row. */
-    uint32 WidthInTiles;
-    /** The number of rows of slots. */
-    uint32 HeightInTiles;
-    /** The width and height of a slot, in pixels. */
-    uint32 TileSize;
+    /** Where the slots are in the texture. */
+    FOdysseyTileAtlasLayout Layout;
     /** The GPU memory the texture takes. */
     uint64 SizeInBytes = 0;
     /** What the atlas was created for; selects the flags of the texture. */
