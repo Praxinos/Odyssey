@@ -16,6 +16,10 @@ namespace InteractiveStoryboard
  *
  * Hold the editor tools of the feature, like the factory creating
  * scene Widget Blueprints from the Content Browser.
+ *
+ * When a scene opens in the Widget Blueprint editor, its root (the scene
+ * itself) is selected, so the Details panel displays the scene settings
+ * (output values, background) right away.
  */
 class FInteractiveStoryboardEditorModule
     : public IModuleInterface
@@ -25,6 +29,20 @@ public:
     virtual void StartupModule() override;
     virtual void ShutdownModule() override;
     //~ End IModuleInterface
+
+private:
+    /** Listen to the asset editors opening, once the editor exists. */
+    void RegisterAssetEditorOpened();
+
+    /** Select the root of a scene opened in the Widget Blueprint editor. */
+    void OnAssetEditorOpened( UObject* Asset );
+
+private:
+    /** Handle of the registration to the engine initialization, when the module starts before the editor. */
+    FDelegateHandle PostEngineInitHandle;
+
+    /** Handle of the registration to the asset editors opening. */
+    FDelegateHandle AssetEditorOpenedHandle;
 };
 
 } // namespace InteractiveStoryboard
