@@ -14,19 +14,19 @@ FOdysseyTileTable::AllocateSlot(ArgsType&&... InArgs)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileTable::AllocateSlot);
 
+    // A free slot is reused before the table grows; the whole allocation holds FreeTilesMutex.
+
     TSharedPtr<FOdysseyTile> Tile;
     {
         FScopeLock Lock(&FreeTilesMutex);
         FOdysseyTileId TileId;
         if (!FreeTiles.IsEmpty())
         {
-            //Retrieve the first FreeTile
             TileId = FreeTiles[0];
             FreeTiles.RemoveAtSwap(0);
         }
         else
         {
-            //Create a brand new Tile
             TileId.Index = Tiles.Num();
             TileId.Generation = 0;
             Tiles.AddDefaulted();
@@ -54,6 +54,7 @@ FOdysseyTileTable::AllocateTile(TSharedPtr<FOdysseyTileData> InTileData)
 void
 FOdysseyTileTable::ReleaseEmptyTile(FOdysseyTile& InTile)
 {
+    // The table lock, then the mutex of the tile, as everywhere else.
     FScopeLock Lock(&FreeTilesMutex);
     FScopeLock TileLock(&InTile.Mutex);
 
@@ -99,6 +100,6 @@ FOdysseyTileTable::CountSlots() const
     FScopeLock Lock(&FreeTilesMutex);
     FSlotCounts Counts;
     Counts.NumSlots = Tiles.Num();
-    Counts.NumLiveSlots = Tiles.Num() - FreeTiles.Num();
+    Counts.NumLiveSlots = Counts.NumSlots - FreeTiles.Num();
     return Counts;
 }

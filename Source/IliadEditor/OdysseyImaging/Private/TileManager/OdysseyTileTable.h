@@ -21,10 +21,7 @@ enum class EOdysseyTileLookup : uint8
     OutOfRange,
 };
 
-/**
- * Holds the table of the tile slots, where a stale id finds nothing.
- * The game thread allocates and looks up; the render thread releases the slots of empty tiles.
- */
+/** Holds the table of the tile slots, where a stale id finds nothing. */
 class FOdysseyTileTable
 {
 public:
@@ -46,21 +43,21 @@ public:
 
     /**
      * Completes the readback of a version found empty and frees its slot for the next generation, so that its id becomes stale.
-     * Takes the table lock, then the mutex of the version. Any thread.
+     * The caller must not hold the mutex of InTile. Any thread.
      */
     void ReleaseEmptyTile(FOdysseyTile& InTile);
 
     /** Looks up InId; OutTile is the record only when Found. Game thread. */
     EOdysseyTileLookup FindTile(FOdysseyTileId InId, TSharedPtr<FOdysseyTile>& OutTile) const;
 
-    /** Calls InVisit on the record of every slot, free ones included; game thread, no lock held, so InVisit may block. */
+    /** Calls InVisit on the record of every slot, free ones included. Game thread; InVisit may block. */
     void ForEachTile(TFunctionRef<void(const TSharedPtr<FOdysseyTile>&)> InVisit) const;
 
-    /** Returns the number of slots, under the table lock. */
+    /** Returns the slot counts. Any thread. */
     FSlotCounts CountSlots() const;
 
 private:
-    /** Allocates a slot, a free one first, and initializes its new record with InArgs, under the table lock. */
+    /** Allocates a slot and returns its new record, initialized with InArgs. */
     template<typename... ArgsType>
     TSharedPtr<FOdysseyTile> AllocateSlot(ArgsType&&... InArgs);
 

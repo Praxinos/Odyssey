@@ -1104,7 +1104,6 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
         TSharedFuture<TSharedPtr<FTileTextureHandle>> Future = Promise.GetFuture().Share();
         Futures.Add(MoveTemp(Future));
 
-        //A stale id designates a tile found empty and freed
         TSharedPtr<FTile> Tile;
         if (Table.FindTile(TileId, Tile) != EOdysseyTileLookup::Found)
         {
@@ -1308,7 +1307,6 @@ FOdysseyTileManager::GetTileHash(FOdysseyTileId InTileId, FIoHash& OutHash)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::GetTileHash);
 
-    //A stale id designates a tile found empty and freed: it has no hash
     TSharedPtr<FTile> Tile;
     if (Table.FindTile(InTileId, Tile) != EOdysseyTileLookup::Found)
     {

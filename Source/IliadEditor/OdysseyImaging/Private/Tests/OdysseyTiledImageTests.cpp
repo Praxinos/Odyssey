@@ -75,7 +75,13 @@ struct FOdysseyTileManagerTestAccess
         FScopeLock TileLock(&Tile->Mutex);
         const TSharedPtr<FOdysseyTileManager::FTileData> Data = Tile->TileData.IsReady() ? Tile->TileData.Get() : nullptr;
         FScopeLock Lock(&Manager.GPUCacheMutex);
-        return Data && Manager.GPUTextures.Contains({Data.Get(), Size, Format});
+        if (!Data)
+        {
+            return false;
+        }
+
+        const FOdysseyTileManager::FGPUCacheKey Key{Data.Get(), Size, Format};
+        return Manager.GPUTextures.Contains(Key);
     }
     static void Poll(FOdysseyTileManager& Manager, FOdysseyTileId Id)
     {
