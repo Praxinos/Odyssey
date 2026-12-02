@@ -15,6 +15,7 @@
 #include "OdysseyTileDiskCacheFile.h"
 #include "OdysseyTileId.h"
 #include "TileManager/OdysseyTileManagerStats.h"
+#include "TileManager/OdysseyTileWriteTypes.h"
 
 class UTexture;
 
@@ -62,12 +63,7 @@ private:
 
 public:
     //Public structs/classes
-    struct FCreatedTile
-    {
-        FOdysseyTileId Id;
-        /** The tile coordinate: the pixel position of the tile divided by the tile size. */
-        FIntPoint TileCoord;
-    };
+    using FCreatedTile = FOdysseyCreatedTile;
 
     class FTileTextureHandle
     {
@@ -269,7 +265,7 @@ public:
 
 public:
 
-    DECLARE_DELEGATE_RetVal_OneParam(FOdysseyTileId, FGetExistingTileId, const FIntPoint&)
+    using FGetExistingTileId = FOdysseyGetExistingTileId;
 
     /** Single-rect form of CreateOrUpdateTiles(UTexture*, TConstArrayView<FIntRect>, ...): InRect lands at InPosition in the tile space. */
     TArray<FCreatedTile> CreateOrUpdateTiles(
