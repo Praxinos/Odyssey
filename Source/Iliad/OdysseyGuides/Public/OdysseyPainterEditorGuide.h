@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Algo/BinarySearch.h"
+#include "UObject/StructOnScope.h"
 #include "OdysseyPainterEditorGuide.generated.h"
 
 /** Identifies a guide shape that can be stored in an Odyssey guide collection. */
@@ -61,6 +62,16 @@ public:
     virtual bool MoveKey(int32 InFromFrame, int32 InToFrame);
     /** Sets how the key at InFrame reaches the next key. */
     virtual void SetKeyInterpolation(int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation);
+
+    /** Struct holding the guide's geometry, or null for a guide type without geometry. */
+    virtual const UScriptStruct* GetStateStruct() const;
+    /** Copies the geometry at InFrame into OutState, which must hold a GetStateStruct(). */
+    virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const;
+    /**
+     * Sets the geometry at InFrame from InState, which must hold a GetStateStruct().
+     * Without keys, this sets the static geometry; otherwise it sets the key at InFrame, created if missing.
+     */
+    virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState);
 
     /** User-editable name shown in the Guides panel. */
     UPROPERTY(EditAnywhere, Category="Guide")
@@ -205,5 +216,21 @@ protected:
         const int32 Index = FindKeyIndex(InOutKeys, InFrame);
         if (Index != INDEX_NONE)
             InOutKeys[Index].Interpolation = InInterpolation;
+    }
+
+    /** Writes InState into OutState, which must hold a StateType. */
+    template<typename StateType>
+    static void WriteState(const StateType& InState, FStructOnScope& OutState)
+    {
+        check(OutState.GetStruct() == StateType::StaticStruct());
+        *reinterpret_cast<StateType*>(OutState.GetStructMemory()) = InState;
+    }
+
+    /** Returns the StateType held by InState. */
+    template<typename StateType>
+    static const StateType& ReadState(const FStructOnScope& InState)
+    {
+        check(InState.GetStruct() == StateType::StaticStruct());
+        return *reinterpret_cast<const StateType*>(InState.GetStructMemory());
     }
 };

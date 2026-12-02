@@ -10,6 +10,8 @@
 #include "Templates/SharedPointer.h"
 
 class FOdysseyPainterEditor;
+class FOdysseyPainterEditorGuideDetailCustomization;
+class IDetailCustomization;
 class IDetailsView;
 class SListViewBase;
 template<typename ItemType> class SListView;
@@ -40,6 +42,9 @@ public:
     /** Reloads the list from the current asset's guide collection. */
     void Refresh();
 
+    //SWidget overrides
+    virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+
     //FEditorUndoClient overrides
     virtual void PostUndo(bool bSuccess) override;
     virtual void PostRedo(bool bSuccess) override;
@@ -47,6 +52,10 @@ public:
 private:
     /** Called when the editor switches to another texture or animation. */
     void OnSourceChanged();
+    /** Creates the Details layout of the selected guide, which edits its geometry at the displayed frame. */
+    TSharedRef<IDetailCustomization> CreateGuideDetails();
+    /** Frame shown in the viewport, or INDEX_NONE without an editor. */
+    int32 GetDisplayedFrame() const;
     TSharedRef<SWidget> MakeAddMenu();
     TSharedRef<ITableRow> MakeGuideRow(TWeakObjectPtr<UOdysseyPainterEditorGuide> Guide, const TSharedRef<STableViewBase>& OwnerTable);
     TOptional<EItemDropZone> CanDropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuide);
@@ -72,5 +81,7 @@ private:
     TArray<TWeakObjectPtr<UOdysseyPainterEditorGuide>> mGuideItems;
     TSharedPtr<SListView<TWeakObjectPtr<UOdysseyPainterEditorGuide>>> mListView;
     TSharedPtr<IDetailsView> mDetailsView;
+    /** Current Details layout. Owned by the Details view, which recreates it on every refresh. */
+    TWeakPtr<FOdysseyPainterEditorGuideDetailCustomization> mGuideDetails;
     TWeakObjectPtr<UOdysseyPainterEditorGuide> mSelectedGuide;
 };
