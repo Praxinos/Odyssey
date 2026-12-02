@@ -44,16 +44,6 @@ public:
     UK2Node_InteractiveStoryboardOnSceneExited( const FObjectInitializer& ObjectInitializer );
 
 public:
-    /** Return the name of the scene input pin. */
-    static FName GetScenePinName();
-
-    /** Return the name of the scene output pin. */
-    static FName GetSceneOutputPinName();
-
-    /** Return the name of the exec output pin of an output value. */
-    static FName GetOutputPinName( FName OutputValue );
-
-public:
     /** Return the scene input pin. */
     UEdGraphPin* GetScenePin() const;
 
@@ -99,11 +89,20 @@ public:
     //~ End UK2Node
 
 private:
-    /** Return the scene class given by a pin type, resolved to the generated class of its blueprint. */
-    static UClass* GetSceneClassFromPinType( const FEdGraphPinType& PinType, const UEdGraphNode& Node );
+    /**
+     * Create the pins depending on the scene class: the Scene output pin
+     * and the output value pins.
+     */
+    void CreateSceneClassPins();
 
-    /** Check if the scene class can be used to build the output pins. */
-    bool IsSceneClassValid() const;
+    /**
+     * Rebuild the pins depending on the scene class, once it changed.
+     *
+     * The other pins are kept, unlike ReconstructNode(), so the Scene pin
+     * being connected stays valid. The links of the rebuilt pins are moved
+     * to the new pins, or kept on orphaned pins.
+     */
+    void RefreshSceneClassPins();
 
 private:
     /**
