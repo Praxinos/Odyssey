@@ -45,7 +45,10 @@ struct FOdysseyTileManagerTestAccess
         FOdysseyTileManager::Get().SetGPUCacheBudget(Bytes);
         FlushRenderingCommands();
     }
-    static void EvictCPU() { FOdysseyTileDataEviction::EvictTiles(0, 0); }
+    static void EvictCPU()
+    {
+        FOdysseyTileDataEviction::EvictTiles(0, 0);
+    }
     static int32 AtlasCount() { return FOdysseyTileManager::Get().GPUAtlases.Num(); }
     static bool IsCompacted()
     {

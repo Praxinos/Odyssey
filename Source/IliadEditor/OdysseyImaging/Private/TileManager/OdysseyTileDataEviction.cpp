@@ -17,13 +17,14 @@ FOdysseyTileDataEviction::EvictTiles(uint64 InMaxUncompressedSize, uint64 InMaxC
     FOdysseyTileResidency& Residency = FOdysseyTileResidency::Get();
     const FOdysseyTileResidency::FScope Scope(Residency);
 
-    FOdysseyTileManagerStats& TileStats = FOdysseyTileManager::Get().GetStats();
+    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
+    FOdysseyTileManagerStats& TileStats = TileManager.GetStats();
 
-    // A node is read before its data is evicted, which unlinks it.
     FOdysseyTileResidency::FNode* NodeUncompressed = Residency.GetLeastRecentUncompressed(Scope);
     while (NodeUncompressed && (uint64)TileStats.GetSizeUncompressed() > InMaxUncompressedSize)
     {
         FOdysseyTileResidency::FNode* Node = NodeUncompressed;
+        // Read the previous node first: evicting this one unlinks it.
         NodeUncompressed = Node->GetPrevNode();
 
         const TSharedPtr<FOdysseyTileData> TileData = Node->GetValue();

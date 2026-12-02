@@ -60,11 +60,9 @@ public:
 
     /**
      * Returns the disk cache of the tile buffers, initializing the manager if needed.
-     * TODO(tile-manager-split): public for FOdysseyTileData until S5b gives it the disk cache.
+     * TODO(tile-manager-split): give FOdysseyTileData the disk cache instead of this public accessor.
      */
     static FOdysseyTileDiskCacheFile& GetCacheOnDiskFile();
-
-private:
 
 public:
     //Public structs/classes

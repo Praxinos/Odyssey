@@ -7,10 +7,7 @@
 
 namespace UE::Odyssey::TileResidency::Private
 {
-/**
- * The residency of the editor session. A namespace-scope object, as the lists it replaces: it is destroyed after the tile
- * manager, which is a function-local static.
- */
+/** The residency of the editor session; at namespace scope, so that it is destroyed after the tile manager, a function-local static. */
 FOdysseyTileResidency SessionResidency;
 }
 

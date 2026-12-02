@@ -6,15 +6,16 @@
 #include "CoreMinimal.h"
 
 /**
- * Chooses the tile buffers that leave the RAM under the budgets, the least recently used first.
- * TODO(tile-manager-split): S5b makes it an object holding the residency and the stats of the tile manager.
+ * Chooses the tile buffers that leave the RAM under the budgets.
+ * TODO(tile-manager-split): give it the residency and the stats of the tile manager instead of reaching them statically.
  */
 class FOdysseyTileDataEviction
 {
 public:
     /**
      * Releases the least recently used uncompressed buffers until their size is at most InMaxUncompressedSize, then the
-     * compressed ones until theirs is at most InMaxCompressedSize. A buffer is released only once the disk cache holds it.
+     * compressed ones until theirs is at most InMaxCompressedSize, in bytes. A buffer is released only once the disk cache
+     * holds it.
      */
     static void EvictTiles(uint64 InMaxUncompressedSize, uint64 InMaxCompressedSize);
 };

@@ -9,11 +9,7 @@
 
 class FOdysseyTileData;
 
-/**
- * Orders the tile buffers resident in RAM, from the least to the most recently used.
- * Its lock, the residency lock, guards the lists and the buffers of every tile data; an FScope holding it is the proof that
- * every operation takes, so that nothing touches the lists or the buffers without the lock. Safe to call from any thread.
- */
+/** Orders the tile buffers resident in RAM, from the least to the most recently used. Every operation requires an FScope. Safe to call from any thread. */
 class FOdysseyTileResidency
 {
 public:
@@ -29,6 +25,7 @@ public:
         /** Takes the lock of InResidency, waiting for it. */
         explicit FScope(FOdysseyTileResidency& InResidency);
 
+        /** Not copyable: the lock is held by exactly one scope. */
         FScope(const FScope&) = delete;
         FScope& operator=(const FScope&) = delete;
 
@@ -38,13 +35,13 @@ public:
     private:
         /** The residency whose lock is held. */
         FOdysseyTileResidency& Residency;
-        /** Holds the lock. */
+        /** Keeps the Mutex of Residency locked until this scope is destroyed. */
         FScopeLock Lock;
     };
 
     /**
      * Returns the residency of the editor session.
-     * TODO(tile-manager-split): S5b makes it a member of the tile manager; it is a static object until then.
+     * TODO(tile-manager-split): give the residency to the tile manager instead of this accessor.
      */
     static FOdysseyTileResidency& Get();
 
@@ -55,10 +52,10 @@ public:
     /** Adds a tile data holding a compressed buffer, or about to, as the most recently used one; returns its place. */
     FNode* LinkCompressed(const FScope& InScope, TSharedRef<FOdysseyTileData> InTileData);
 
-    /** Removes a tile data from the uncompressed list. */
+    /** Removes a tile data from the uncompressed list; InNode was returned by LinkUncompressed(). */
     void UnlinkUncompressed(const FScope& InScope, FNode* InNode);
 
-    /** Removes a tile data from the compressed list. */
+    /** Removes a tile data from the compressed list; InNode was returned by LinkCompressed(). */
     void UnlinkCompressed(const FScope& InScope, FNode* InNode);
 
     /** Returns the least recently used tile data holding an uncompressed buffer; null when none. */
@@ -68,7 +65,7 @@ public:
     FNode* GetLeastRecentCompressed(const FScope& InScope) const;
 
 private:
-    /** The residency lock. */
+    /** The residency lock: guards Uncompressed, Compressed and the buffers of every tile data; taken through FScope. */
     FCriticalSection Mutex;
     /** The tile data holding an uncompressed buffer. */
     FList Uncompressed;
