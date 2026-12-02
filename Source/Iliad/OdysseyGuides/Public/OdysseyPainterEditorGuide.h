@@ -77,12 +77,12 @@ public:
     UPROPERTY(EditAnywhere, Category="Guide")
     FText Name;
 
-    /** Whether this guide is drawn in the editor viewport. */
-    UPROPERTY(EditAnywhere, Category="Guide")
+    /** Whether this guide is drawn in the editor viewport. Toggled from the Guides panel list only. */
+    UPROPERTY()
     bool bVisible = true;
 
-    /** Whether viewport handle editing is disabled for this guide. */
-    UPROPERTY(EditAnywhere, Category="Guide")
+    /** Whether the guide is protected from edits: geometry, keys and Details properties. Toggled from the Guides panel list only. */
+    UPROPERTY()
     bool bLocked = false;
 
     /** Guide stroke color. */

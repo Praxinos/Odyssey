@@ -171,7 +171,8 @@ FReply SOdysseyPainterEditorGuideTimelineKeys::OnMouseMove(const FGeometry& InGe
     const FVector2D LocalPosition = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
     if (!mDragTransaction.IsValid())
     {
-        if (FVector2D::Distance(LocalPosition, mPressPosition) < DragThreshold)
+        // A locked guide's keys can still be clicked to jump to their frame, but not moved.
+        if (FVector2D::Distance(LocalPosition, mPressPosition) < DragThreshold || !CanEditGuide(Guide))
             return FReply::Handled();
 
         mDragTransaction = MakeUnique<FScopedTransaction>(LOCTEXT("move-guide-key-transaction", "Move Guide Key"));
@@ -228,7 +229,8 @@ FReply SOdysseyPainterEditorGuideTimelineKeys::OnMouseButtonDoubleClick(const FG
     if (!Guide)
         return FReply::Unhandled();
 
-    AddKey(Guide, FMath::Max(LocalXToFrame(LocalPosition.X), 0));
+    if (CanEditGuide(Guide))
+        AddKey(Guide, FMath::Max(LocalXToFrame(LocalPosition.X), 0));
     return FReply::Handled();
 }
 
@@ -299,6 +301,8 @@ void SOdysseyPainterEditorGuideTimelineKeys::OpenContextMenu(const FPointerEvent
 {
     const TWeakObjectPtr<UOdysseyPainterEditorGuide> Guide(InGuide);
     FMenuBuilder MenuBuilder(true, nullptr);
+    // Every entry edits the guide, so a locked guide shows them all disabled.
+    const FCanExecuteAction CanEdit = FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::CanEditGuide, Guide);
 
     if (InKeyFrame != INDEX_NONE)
     {
@@ -309,7 +313,7 @@ void SOdysseyPainterEditorGuideTimelineKeys::OpenContextMenu(const FPointerEvent
             FSlateIcon(),
             FUIAction(
                 FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::SetKeyInterpolation, Guide, InKeyFrame, EOdysseyPainterEditorGuideKeyInterpolation::Hold),
-                FCanExecuteAction(),
+                CanEdit,
                 FIsActionChecked::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::IsKeyInterpolation, Guide, InKeyFrame, EOdysseyPainterEditorGuideKeyInterpolation::Hold)),
             NAME_None,
             EUserInterfaceActionType::RadioButton);
@@ -319,7 +323,7 @@ void SOdysseyPainterEditorGuideTimelineKeys::OpenContextMenu(const FPointerEvent
             FSlateIcon(),
             FUIAction(
                 FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::SetKeyInterpolation, Guide, InKeyFrame, EOdysseyPainterEditorGuideKeyInterpolation::Linear),
-                FCanExecuteAction(),
+                CanEdit,
                 FIsActionChecked::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::IsKeyInterpolation, Guide, InKeyFrame, EOdysseyPainterEditorGuideKeyInterpolation::Linear)),
             NAME_None,
             EUserInterfaceActionType::RadioButton);
@@ -338,14 +342,14 @@ void SOdysseyPainterEditorGuideTimelineKeys::OpenContextMenu(const FPointerEvent
             FText::Format(LOCTEXT("guide-key-add-here", "Add Key at Frame {0}"), FText::AsNumber(InLaneFrame)),
             FText(),
             FSlateIcon(),
-            FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::AddKey, Guide, InLaneFrame)));
+            FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::AddKey, Guide, InLaneFrame), CanEdit));
     }
 
     MenuBuilder.AddMenuEntry(
         LOCTEXT("guide-key-add-current", "Add Key at Current Frame"),
         FText(),
         FSlateIcon(),
-        FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::AddKey, Guide, static_cast<int32>(mCurrentFrame.Get()))));
+        FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuideTimelineKeys::AddKey, Guide, static_cast<int32>(mCurrentFrame.Get())), CanEdit));
 
     FSlateApplication::Get().PushMenu(AsShared(), FWidgetPath(), MenuBuilder.MakeWidget(), InMouseEvent.GetScreenSpacePosition(), FPopupTransitionEffect(FPopupTransitionEffect::ContextMenu));
 }
@@ -353,7 +357,7 @@ void SOdysseyPainterEditorGuideTimelineKeys::OpenContextMenu(const FPointerEvent
 void SOdysseyPainterEditorGuideTimelineKeys::AddKey(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide, int32 InFrame)
 {
     UOdysseyPainterEditorGuide* Guide = InGuide.Get();
-    if (!Guide || InFrame < 0)
+    if (!CanEditGuide(InGuide) || InFrame < 0)
         return;
 
     FScopedTransaction Transaction(LOCTEXT("add-guide-key-transaction", "Add Guide Key"));
@@ -384,7 +388,7 @@ void SOdysseyPainterEditorGuideTimelineKeys::RemoveKey(TWeakObjectPtr<UOdysseyPa
 bool SOdysseyPainterEditorGuideTimelineKeys::CanRemoveKey(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide) const
 {
     const UOdysseyPainterEditorGuide* Guide = InGuide.Get();
-    if (!Guide)
+    if (!CanEditGuide(InGuide))
         return false;
 
     // A guide in an animation always keeps one key, so it stays visible in the dope sheet.
@@ -396,7 +400,7 @@ bool SOdysseyPainterEditorGuideTimelineKeys::CanRemoveKey(TWeakObjectPtr<UOdysse
 void SOdysseyPainterEditorGuideTimelineKeys::SetKeyInterpolation(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide, int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation)
 {
     UOdysseyPainterEditorGuide* Guide = InGuide.Get();
-    if (!Guide)
+    if (!CanEditGuide(InGuide))
         return;
 
     FScopedTransaction Transaction(LOCTEXT("set-guide-key-interpolation-transaction", "Set Guide Key Interpolation"));
@@ -419,6 +423,12 @@ bool SOdysseyPainterEditorGuideTimelineKeys::IsKeyInterpolation(TWeakObjectPtr<U
             return KeyTime.Interpolation == InInterpolation;
     }
     return false;
+}
+
+bool SOdysseyPainterEditorGuideTimelineKeys::CanEditGuide(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide) const
+{
+    const UOdysseyPainterEditorGuide* Guide = InGuide.Get();
+    return Guide && !Guide->bLocked;
 }
 
 #undef LOCTEXT_NAMESPACE
