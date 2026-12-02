@@ -27,7 +27,6 @@
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyPainterEditorViewportTab.h"
 #include "OdysseyPixelFormat.h"
-#include "OdysseyRasterBlock.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseySurfaceTexture2DEditable.h"
 #include "Palette/OdysseyPaletteEntryColor.h"
@@ -144,7 +143,8 @@ UOdysseyPainterEditorRasterPaintBucketTool::OnMouseUp( const FOdysseyPoint& iPoi
     if( mediaRasters.IsEmpty() )
         return false;
 
-    TSharedPtr<FOdysseyRasterBlockEdit> edit = mediaRasters[0]->BeginEdit();
+    TSharedPtr<FOdysseyRasterContent> content = mediaRasters[0]->GetContent();
+    TSharedPtr<FOdysseyRasterBlockEdit> edit = content ? content->BeginEdit() : nullptr;
     if (!edit)
         return false;
 
