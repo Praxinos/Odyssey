@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 
+#include "OdysseyRasterComposePass.h"
 #include "OdysseyTiledImage.h"
 
 #include <ULIS>
@@ -29,6 +30,15 @@ namespace Odyssey::TiledImage
  * 16-bit integer and floating formats map to RGBA32F.
  */
 ODYSSEYIMAGING_API EOdysseyTiledImageFormat TiledImageFormatForULISFormat(::ULIS::eFormat Format, bool bSRGB = false);
+
+/** Returns true when a block of the given format holds sRGB encoded colors, which the image holds decoded: bSRGB on an 8-bit format. */
+ODYSSEYIMAGING_API bool HoldsEncodedColors(::ULIS::eFormat Format, bool bSRGB);
+
+/**
+ * Returns how to compose over an image a stroke held in a block of the given format, so that the result matches a blend of
+ * the block itself: in the encoded space for sRGB encoded colors, on the 8-bit grid for other 8-bit formats.
+ */
+ODYSSEYIMAGING_API EOdysseyRasterComposeEncoding ComposeEncodingForULISFormat(::ULIS::eFormat Format, bool bSRGB);
 
 /**
  * Returns the RGBA ULIS format whose channel order and type match the given tile format.

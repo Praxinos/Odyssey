@@ -122,3 +122,23 @@ GetAlphaBlendModeFromBlendMode(EOdysseyBlendMode InBlendMode)
     check(false);
     return EOdysseyAlphaBlendMode::Normal;
 }
+
+FOdysseyBlendSettings
+MakeULISCompatibleBlendSettings(EOdysseyColorBlendMode InColor, EOdysseyAlphaBlendMode InAlpha, float InOpacity)
+{
+    FOdysseyBlendSettings Settings;
+    Settings.Color = InColor;
+    Settings.Alpha = InAlpha;
+    Settings.Opacity = InOpacity;
+    if (InAlpha == EOdysseyAlphaBlendMode::Dissolve)
+    {
+        Settings.Color = EOdysseyColorBlendMode::Dissolve;
+        Settings.Alpha = EOdysseyAlphaBlendMode::Normal;
+    }
+    else if (InAlpha == EOdysseyAlphaBlendMode::BayerDither8x8)
+    {
+        Settings.Color = EOdysseyColorBlendMode::BayerDither8x8;
+        Settings.Alpha = EOdysseyAlphaBlendMode::Normal;
+    }
+    return Settings;
+}

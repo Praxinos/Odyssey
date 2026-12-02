@@ -175,3 +175,20 @@ ENUM_RANGE_BY_COUNT(EOdysseyBlendMode, EOdysseyBlendMode::BlendMode_Count)
 
 ODYSSEYRENDERING_API EOdysseyColorBlendMode GetColorBlendModeFromBlendMode(EOdysseyBlendMode InBlendMode);
 ODYSSEYRENDERING_API EOdysseyAlphaBlendMode GetAlphaBlendModeFromBlendMode(EOdysseyBlendMode InBlendMode);
+
+/** How a source is blended over a background. */
+struct FOdysseyBlendSettings
+{
+    /** Blends the color channels. */
+    EOdysseyColorBlendMode Color = EOdysseyColorBlendMode::Normal;
+    /** Blends the alpha channel. */
+    EOdysseyAlphaBlendMode Alpha = EOdysseyAlphaBlendMode::Normal;
+    /** Scales the alpha of the source, in [0, 1]. */
+    float Opacity = 1.f;
+};
+
+/**
+ * Returns the settings that blend as ULIS does with the given modes: ULIS has no Dissolve or BayerDither8x8 alpha mode,
+ * so those become the color mode and the alpha mode is Normal. Every other mode is kept.
+ */
+ODYSSEYRENDERING_API FOdysseyBlendSettings MakeULISCompatibleBlendSettings(EOdysseyColorBlendMode InColor, EOdysseyAlphaBlendMode InAlpha, float InOpacity);

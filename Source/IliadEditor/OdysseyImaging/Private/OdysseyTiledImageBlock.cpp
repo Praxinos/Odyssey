@@ -113,7 +113,7 @@ FSharedBuffer ToTileMemory(EOdysseyTiledImageFormat TileFormat, EPixelFormat Pix
     }
 
     // Convert to the memory layout of the tiles.
-    const bool bDecode = bSRGB && Is8Bit(Block.Format());
+    const bool bDecode = Odyssey::TiledImage::HoldsEncodedColors(Block.Format(), bSRGB);
     // Linear colors need more than 8 bits to keep every sRGB encoded color.
     if (bDecode && TileFormat == EOdysseyTiledImageFormat::RGBA8)
     {
@@ -223,6 +223,25 @@ EOdysseyTiledImageFormat TiledImageFormatForULISFormat(::ULIS::eFormat Format, b
     return EOdysseyTiledImageFormat::RGBA32F;
 }
 
+bool HoldsEncodedColors(::ULIS::eFormat Format, bool bSRGB)
+{
+    return bSRGB && Is8Bit(Format);
+}
+
+EOdysseyRasterComposeEncoding ComposeEncodingForULISFormat(::ULIS::eFormat Format, bool bSRGB)
+{
+    if (HoldsEncodedColors(Format, bSRGB))
+    {
+        return EOdysseyRasterComposeEncoding::SRGB8;
+    }
+
+    if (Is8Bit(Format))
+    {
+        return EOdysseyRasterComposeEncoding::Quantize8;
+    }
+    return EOdysseyRasterComposeEncoding::None;
+}
+
 ::ULIS::eFormat ULISFormatForTiledImageFormat(EOdysseyTiledImageFormat Format)
 {
     return Format == EOdysseyTiledImageFormat::RGBA8 ? ::ULIS::Format_RGBA8 : ::ULIS::Format_RGBAF;
@@ -278,7 +297,7 @@ bool SetFromBlock(UOdysseyTiledImage& Image, const ::ULIS::FBlock& Block, EOdyss
     }
 
     const bool bSRGB = Encoding == EOdysseyBlockEncoding::SRGB;
-    if (bSRGB && Is8Bit(Block.Format()) && Image.GetFormat() == EOdysseyTiledImageFormat::RGBA8)
+    if (HoldsEncodedColors(Block.Format(), bSRGB) && Image.GetFormat() == EOdysseyTiledImageFormat::RGBA8)
     {
         UE_LOGF(LogOdysseyTiledImageBlock, Error, "Cannot set the tiled image %ls from an sRGB block: 8-bit tiles cannot hold decoded colors.", *GetNameSafe(&Image));
         return false;
@@ -372,7 +391,7 @@ TSharedPtr<::ULIS::FBlock> CopyToBlock(const UOdysseyTiledImage& Image, FIntRect
     const bool bLinear = ULIS_R_LINEAR(Format) != 0;
     const int32 NumPixels = Size.X * Size.Y;
     TSharedPtr<::ULIS::FBlock> Result = MakeShared<::ULIS::FBlock>(Size.X, Size.Y, Format);
-    if (bSRGB && Is8Bit(Format) && Image.GetFormat() != EOdysseyTiledImageFormat::RGBA8)
+    if (HoldsEncodedColors(Format, bSRGB) && Image.GetFormat() != EOdysseyTiledImageFormat::RGBA8)
     {
         TArray<FLinearColor> Pixels;
         if (!Resource->ReadLinearColorPixels(Pixels, FReadSurfaceDataFlags(RCM_MinMax)) || Pixels.Num() != NumPixels)
