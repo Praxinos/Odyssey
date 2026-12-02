@@ -5,6 +5,8 @@
 
 #include "DetailCategoryBuilder.h"
 #include "DetailLayoutBuilder.h"
+#include "DetailWidgetRow.h"
+#include "IDetailPropertyRow.h"
 #include "OdysseyPainterEditorGuide.h"
 #include "PropertyHandle.h"
 #include "ScopedTransaction.h"
@@ -50,7 +52,8 @@ void FOdysseyPainterEditorGuideDetailCustomization::CustomizeDetails(IDetailLayo
     RefreshState();
 
     IDetailCategoryBuilder& Category = InDetailBuilder.EditCategory(CategoryName);
-    const TArray<TSharedPtr<IPropertyHandle>> Handles = Category.AddAllExternalStructureProperties(mState.ToSharedRef());
+    TArray<IDetailPropertyRow*> Rows;
+    const TArray<TSharedPtr<IPropertyHandle>> Handles = Category.AddAllExternalStructureProperties(mState.ToSharedRef(), EPropertyLocation::Default, &Rows);
     const FSimpleDelegate OnStateChanged = FSimpleDelegate::CreateSP(this, &FOdysseyPainterEditorGuideDetailCustomization::ApplyState);
     for (const TSharedPtr<IPropertyHandle>& Handle : Handles)
     {
@@ -58,6 +61,36 @@ void FOdysseyPainterEditorGuideDetailCustomization::CustomizeDetails(IDetailLayo
         // Struct properties such as FVector2D are edited through their X and Y children.
         Handle->SetOnChildPropertyValueChanged(OnStateChanged);
     }
+
+    for (IDetailPropertyRow* Row : Rows)
+        RemoveExpansion(*Row);
+}
+
+void FOdysseyPainterEditorGuideDetailCustomization::RemoveExpansion(IDetailPropertyRow& InOutRow)
+{
+    uint32 ChildCount = 0;
+    InOutRow.GetPropertyHandle()->GetNumChildren(ChildCount);
+    if (ChildCount == 0)
+        return;
+
+    // The default widgets keep the struct's own customization, such as the X and Y spin boxes of an FVector2D.
+    TSharedPtr<SWidget> NameWidget;
+    TSharedPtr<SWidget> ValueWidget;
+    FDetailWidgetRow DefaultRow;
+    InOutRow.GetDefaultWidgets(NameWidget, ValueWidget, DefaultRow);
+
+    const bool bShowChildren = false;
+    InOutRow.CustomWidget(bShowChildren)
+    .NameContent()
+    [
+        NameWidget.ToSharedRef()
+    ]
+    .ValueContent()
+    .MinDesiredWidth(DefaultRow.ValueWidget.MinWidth)
+    .MaxDesiredWidth(DefaultRow.ValueWidget.MaxWidth)
+    [
+        ValueWidget.ToSharedRef()
+    ];
 }
 
 void FOdysseyPainterEditorGuideDetailCustomization::RefreshState()

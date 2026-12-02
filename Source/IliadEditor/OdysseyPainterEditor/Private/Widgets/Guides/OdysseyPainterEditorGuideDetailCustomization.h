@@ -6,6 +6,7 @@
 #include "IDetailCustomization.h"
 #include "UObject/StructOnScope.h"
 
+class IDetailPropertyRow;
 class UOdysseyPainterEditorGuide;
 
 /**
@@ -27,6 +28,8 @@ public:
 private:
     /** Writes the edited geometry to the guide at the current frame, in an undoable change. */
     void ApplyState();
+    /** Shows a struct field such as an FVector2D on its header line only, since its values are already editable there. */
+    static void RemoveExpansion(IDetailPropertyRow& InOutRow);
 
 private:
     TAttribute<int32> mFrame;
