@@ -30,3 +30,16 @@ bool UOdysseyPainterEditorGuide::MoveKey(int32 InFromFrame, int32 InToFrame)
 void UOdysseyPainterEditorGuide::SetKeyInterpolation(int32 InFrame, EOdysseyPainterEditorGuideKeyInterpolation InInterpolation)
 {
 }
+
+const UScriptStruct* UOdysseyPainterEditorGuide::GetStateStruct() const
+{
+    return nullptr;
+}
+
+void UOdysseyPainterEditorGuide::CopyStateAt(int32 InFrame, FStructOnScope& OutState) const
+{
+}
+
+void UOdysseyPainterEditorGuide::SetStateAt(int32 InFrame, const FStructOnScope& InState)
+{
+}

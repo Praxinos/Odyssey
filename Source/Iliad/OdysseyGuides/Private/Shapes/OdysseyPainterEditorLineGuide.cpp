@@ -58,4 +58,19 @@ void UOdysseyPainterEditorLineGuide::SetKeyInterpolation(int32 InFrame, EOdyssey
     SetKeyInterpolationAt(Keys, InFrame, InInterpolation);
 }
 
+const UScriptStruct* UOdysseyPainterEditorLineGuide::GetStateStruct() const
+{
+    return FOdysseyPainterEditorLineGuideState::StaticStruct();
+}
+
+void UOdysseyPainterEditorLineGuide::CopyStateAt(int32 InFrame, FStructOnScope& OutState) const
+{
+    WriteState(Evaluate(InFrame), OutState);
+}
+
+void UOdysseyPainterEditorLineGuide::SetStateAt(int32 InFrame, const FStructOnScope& InState)
+{
+    FindOrAddStateAt(InFrame) = ReadState<FOdysseyPainterEditorLineGuideState>(InState);
+}
+
 #undef LOCTEXT_NAMESPACE
