@@ -14,6 +14,7 @@
 #include "OdysseyTileDiskCacheDirectory.h"
 #include "OdysseyTileDiskCacheFile.h"
 #include "OdysseyTileId.h"
+#include "TileManager/OdysseyTile.h"
 #include "TileManager/OdysseyTileAtlasTexture.h"
 #include "TileManager/OdysseyTileData.h"
 #include "TileManager/OdysseyTileDataEviction.h"
@@ -47,7 +48,7 @@ class UTexture;
  * | Data                                     | Threads              | Lock                 |
  * |------------------------------------------|----------------------|----------------------|
  * | Tiles, FreeTiles (slot table)            | game, render         | FreeTilesMutex       |
- * | one FTile (futures, readbacks)           | game, render         | FTile::Mutex         |
+ * | one FOdysseyTile (futures, readbacks)    | game, render         | FOdysseyTile::Mutex  |
  * | HashToTileData                           | render, game         | HashToTileDataMutex  |
  * | FOdysseyTileResidency lists and buffers  | game, render         | residency lock       |
  * | GPU cache (GPUTextures)                  | game, render         | GPUCacheMutex        |
@@ -76,66 +77,7 @@ private:
 
     using FTileData = FOdysseyTileData;
 
-    /**
-     * FTile is a reliable structure identifying a Tile
-     * It contains the GPU ReadBack Buffers.
-     * And the FTileData created after GPU ReadBack
-     * FTile is created Synchronously and is directly linked to a FTileId
-     *
-     *
-     * Several FTile can, in fine, point to the same FTileData.
-     * An FTile can also be empty, in which case it will be marked as "Free" after ReadBack
-     */
-    class FTile
-    {
-    public:
-        FTile(const FOdysseyTileId& InId);
-
-    public:
-        void Initialize();
-        void Initialize(TSharedPtr<FTileData> InTileData);
-
-    public:
-        enum class EGPUReadBackState
-        {
-            Idle, //GPU Readback has not started yet
-            InProgress, //GPU Readback is in progress
-            Done //GPU Readback is finished
-        };
-
-
-        //When reading a Tile, its data must stay consistent
-        FCriticalSection Mutex;
-
-        FOdysseyTileId Id;
-        TUniquePtr<TPromise<TSharedPtr<FTileTextureHandle>>> CreationTexturePromise;
-        TSharedFuture<TSharedPtr<FTileTextureHandle>> CreationTexture;
-
-        EGPUReadBackState GPUReadBackState;
-
-        struct FPartialBufferReadBack
-        {
-            TSharedPtr<FRHIGPUBufferReadback> ReadBack;
-            uint32 ResultSize;
-            uint32 ResultIndex;
-        };
-
-        struct FPartialTextureReadBack
-        {
-            TSharedPtr<FRHIGPUTextureReadback> ReadBack;
-            FIntPoint PositionInPixels;
-            uint32 BytesPerPixel;
-            uint32 TileSize;
-        };
-
-        TUniquePtr<TPromise<FPartialBufferReadBack>> GPUIsEmptyReadBackPromise;
-        TFuture<FPartialBufferReadBack> GPUIsEmptyReadBack;
-
-        TUniquePtr<TPromise<FPartialTextureReadBack>> GPUReadBackPromise;
-        TFuture<FPartialTextureReadBack> GPUReadBack;
-        TPromise<TSharedPtr<FTileData>> TileDataPromise;
-        TFuture<TSharedPtr<FTileData>> TileData;
-    };
+    using FTile = FOdysseyTile;
 
 public:
     void Initialize();
@@ -276,7 +218,6 @@ private:
      * Ends the readback of a tile: releases its creation texture and readbacks and gives its data, null for an empty tile.
      * The caller holds the mutex of the tile.
      */
-    static void CompleteReadBack(FTile& InTile, const TSharedPtr<FTileData>& InTileData);
 
     void CompressTile(TSharedPtr<FTileData> InTileData);
     void CacheTileOnDisk(TSharedPtr<FTileData> InTileData);

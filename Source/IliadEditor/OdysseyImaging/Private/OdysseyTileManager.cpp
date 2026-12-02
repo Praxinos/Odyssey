@@ -1055,7 +1055,7 @@ FOdysseyTileManager::LoadTileFromReadBack(TSharedPtr<FTile> InTile)
                     FScopeLock Lock(&FreeTilesMutex);
                     FScopeLock TileLock(&InTile->Mutex);
 
-                    CompleteReadBack(*InTile, nullptr);
+                    InTile->CompleteReadBack(nullptr);
 
                     FOdysseyTileId TileId = InTile->Id;
                     TileId.Generation++;
@@ -1111,26 +1111,12 @@ FOdysseyTileManager::LoadTileFromReadBack(TSharedPtr<FTile> InTile)
                         FScopeLock TileLock(&InTile->Mutex);
                         CacheGPUTexture({TileData.Get(), PixelsReadBack.TileSize,
                             InTile->CreationTexture.Get()->GetTextureRHI()->GetFormat()}, InTile->CreationTexture.Get());
-                        CompleteReadBack(*InTile, TileData);
+                        InTile->CompleteReadBack(TileData);
                     }
                 }
             }
         }
     );
-}
-
-//static
-void
-FOdysseyTileManager::CompleteReadBack(FTile& InTile, const TSharedPtr<FTileData>& InTileData)
-{
-    InTile.CreationTexture = {};
-    InTile.CreationTexturePromise.Reset();
-    InTile.TileDataPromise.SetValue(InTileData);
-    InTile.GPUIsEmptyReadBack.Reset();
-    InTile.GPUIsEmptyReadBackPromise.Reset();
-    InTile.GPUReadBack.Reset();
-    InTile.GPUReadBackPromise.Reset();
-    InTile.GPUReadBackState = FTile::EGPUReadBackState::Done;
 }
 
 TArray<TSharedFuture<TSharedPtr<FOdysseyTileManager::FTileTextureHandle>>>
@@ -1555,38 +1541,4 @@ FOdysseyTileManager::EvictAllTiles()
 {
     Eviction.EvictTiles(0, 0);
     ClearGPUCache();
-}
-
-/*************************************
- * FTile
- *************************************/
-
-FOdysseyTileManager::FTile::FTile(const FOdysseyTileId& InId)
-    : Id(InId)
-{
-}
-
-void
-FOdysseyTileManager::FTile::Initialize()
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::FTile::Initialize);
-    CreationTexturePromise = MakeUnique<TPromise<TSharedPtr<FTileTextureHandle>>>();
-    CreationTexture = CreationTexturePromise->GetFuture().Share();
-    TileData = TileDataPromise.GetFuture();
-
-    GPUReadBackPromise = MakeUnique<TPromise<FPartialTextureReadBack>>();
-    GPUReadBack = GPUReadBackPromise->GetFuture();
-    GPUIsEmptyReadBackPromise = MakeUnique<TPromise<FPartialBufferReadBack>>();
-    GPUIsEmptyReadBack = GPUIsEmptyReadBackPromise->GetFuture();
-    GPUReadBackState = EGPUReadBackState::Idle;
-}
-
-void
-FOdysseyTileManager::FTile::Initialize(TSharedPtr<FTileData> InTileData)
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::FTile::InitializeWithTileData);
-    TileData = TileDataPromise.GetFuture();
-    TileDataPromise.SetValue(InTileData);
-
-    GPUReadBackState = EGPUReadBackState::Done;
 }
