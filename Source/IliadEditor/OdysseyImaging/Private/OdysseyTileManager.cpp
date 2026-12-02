@@ -262,19 +262,7 @@ FOdysseyTileManager::GetTileCompressedBuffer(FOdysseyTileId InTileId, FCompresse
         return true;
     }
 
-    //We read the tile here
-    //We lock its mutex to ensure it is not modified by another thread
-    FScopeLock TileLock(&Tile->Mutex);
-
-    //If readback is still valid, we need to start reading back
-    if (Tile->GPUReadBackState == FTile::EGPUReadBackState::Idle)
-    {
-        Writer.StartReadBack(Tile);
-    }
-
-    //We don't rely on FTile anymore
-    //So we can release the lock here
-    TileLock.Unlock();
+    Writer.StartReadBack(Tile);
 
     //Tile->TileData is a future, so it will block current thread until GPU Readback is done
     TSharedPtr<FTileData> TileData = Tile->TileData.Get();
@@ -297,19 +285,7 @@ FOdysseyTileManager::GetTileHash(FOdysseyTileId InTileId, FIoHash& OutHash)
         return false;
     }
 
-    //We read the tile here
-    //We lock its mutex to ensure it is not modified by another thread
-    FScopeLock TileLock(&Tile->Mutex);
-
-    //If readback is still valid, we need to start reading back
-    if (Tile->GPUReadBackState == FTile::EGPUReadBackState::Idle)
-    {
-        Writer.StartReadBack(Tile);
-    }
-
-    //We don't rely on FTile anymore
-    //So we can release the lock here
-    TileLock.Unlock();
+    Writer.StartReadBack(Tile);
 
     //Tile->TileData is a future, so it will block current thread until GPU Readback is done
     TSharedPtr<FTileData> TileData = Tile->TileData.Get();

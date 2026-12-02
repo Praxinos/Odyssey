@@ -446,8 +446,10 @@ FOdysseyTileWriter::TryStartReadBack(TSharedPtr<FOdysseyTile> InTile)
         return;
     }
 
+    // The readback is claimed before the unlock, so no other start can claim it between the unlock and the enqueue.
+    InTile->GPUReadBackState = FOdysseyTile::EGPUReadBackState::InProgress;
     TileLock.Unlock();
-    StartReadBack(InTile);
+    EnqueueReadBack(InTile);
 }
 
 void
@@ -456,13 +458,24 @@ FOdysseyTileWriter::StartReadBack(TSharedPtr<FOdysseyTile> InTile)
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::StartReadBack);
 
     // Started tiles leave PendingTilesToReadBack in bulk, at the next RemoveStartedReadBacks().
-    if (InTile->GPUReadBackState != FOdysseyTile::EGPUReadBackState::Idle)
     {
-        return;
+        FScopeLock TileLock(&InTile->Mutex);
+        if (InTile->GPUReadBackState != FOdysseyTile::EGPUReadBackState::Idle)
+        {
+            return;
+        }
+
+        InTile->GPUReadBackState = FOdysseyTile::EGPUReadBackState::InProgress;
     }
 
-    InTile->GPUReadBackState = FOdysseyTile::EGPUReadBackState::InProgress;
+    // The command is queued without the tile mutex: it may run inline and take the store and table locks, which precede it.
+    EnqueueReadBack(InTile);
+}
 
+void
+FOdysseyTileWriter::EnqueueReadBack(TSharedPtr<FOdysseyTile> InTile)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::EnqueueReadBack);
     ENQUEUE_RENDER_COMMAND(FOdysseyTileWriter_StartReadBack)(
         [
             this,
@@ -510,9 +523,10 @@ void
 FOdysseyTileWriter::RemoveStartedReadBacks()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::RemoveStartedReadBacks);
-    // Only the game thread moves a tile out of Idle, in StartReadBack(), so the state read here is stable.
+    // Only the game thread moves a tile out of Idle, so a tile found started stays started.
     PendingTilesToReadBack.RemoveAll([](const TSharedPtr<FOdysseyTile>& Tile) -> bool
     {
+        FScopeLock TileLock(&Tile->Mutex);
         return Tile->GPUReadBackState != FOdysseyTile::EGPUReadBackState::Idle;
     });
 }

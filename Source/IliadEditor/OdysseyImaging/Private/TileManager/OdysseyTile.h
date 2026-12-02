@@ -83,7 +83,10 @@ public:
     /** The texture the version is drawn into, until the readback completes. */
     TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>> CreationTexture;
 
-    /** How far the readback of the version went. */
+    /**
+     * How far the readback of the version went. Guarded by Mutex after Initialize(). Leaves Idle on the game thread only,
+     * and reaches Done on the render thread, in CompleteReadBack().
+     */
     EGPUReadBackState GPUReadBackState = EGPUReadBackState::Idle;
 
     /** Fulfilled with where the empty test of the version lies, once recorded. */

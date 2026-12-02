@@ -54,7 +54,7 @@ public:
 
     /**
      * Starts the readback of InTile unless it has started; once it completes, the tile data is published, or its slot
-     * freed when the tile is empty. The caller may hold the mutex of InTile. Game thread.
+     * freed when the tile is empty. The caller must not hold the mutex of InTile. Game thread.
      */
     void StartReadBack(TSharedPtr<FOdysseyTile> InTile);
 
@@ -132,6 +132,9 @@ private:
 
     /** Starts the readback of InTile if it has not started and its GPU copies are ready. Game thread. */
     void TryStartReadBack(TSharedPtr<FOdysseyTile> InTile);
+
+    /** Queues the readback command of InTile, whose readback the caller has claimed. Do not hold the mutex of InTile. Game thread. */
+    void EnqueueReadBack(TSharedPtr<FOdysseyTile> InTile);
 
     /** Removes from PendingTilesToReadBack the tiles whose readback has started. Game thread. */
     void RemoveStartedReadBacks();

@@ -87,6 +87,25 @@ struct FOdysseyTileManagerTestAccess
             Manager.Writer.TryStartReadBack(Tile);
         }
     }
+    /** Moves the tile writer's pending readbacks whose GPU copies are ready to started. */
+    static void PollReadBacks()
+    {
+        FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        Manager.Writer.PollReadBacks();
+    }
+    /** Returns the number of tiles whose readback has not started. */
+    static int64 NumPendingReadBacks()
+    {
+        const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        return Manager.Writer.GetNumPendingReadBacks();
+    }
+    /** Returns the number of live slots in the tile table. */
+    static int64 NumLiveSlots()
+    {
+        const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        const FOdysseyTileTable::FSlotCounts SlotCounts = Manager.Table.CountSlots();
+        return SlotCounts.NumLiveSlots;
+    }
 };
 
 namespace Odyssey::TiledImageTests
@@ -294,6 +313,74 @@ bool FOdysseyTiledImageEmptyTileTest::RunTest(const FString& Parameters)
         const FIntRect TileBounds = Loaded->GetTileBounds();
         TestEqual(TEXT("Only the tile with an opaque pixel is kept"), TileBounds, FIntRect(TileSize, 0, TileSize * 2, TileSize));
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageSaveStartsReadBacksTest, "Odyssey.Imaging.TiledImage.SaveStartsPendingReadBacks", TestFlags)
+/**
+ * A save right after a copy starts the readbacks itself, through the facade, while they are still pending; each readback
+ * runs once: the empty tile frees its slot once, and the content tile survives the save.
+ */
+bool FOdysseyTiledImageSaveStartsReadBacksTest::RunTest(const FString& Parameters)
+{
+    constexpr int32 TileSize = 32;
+    constexpr uint8 Seed = 89;
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    Manager.WaitUntilAllTilesAreCached();
+    const int64 LiveSlotsBefore = FOdysseyTileManagerTestAccess::NumLiveSlots();
+
+    // Two tiles: the left one fully transparent, the right one with content.
+    TStrongObjectPtr<UTexture2D> Source(UTexture2D::CreateTransient(TileSize * 2, TileSize, PF_R8G8B8A8));
+    Source->SRGB = false;
+    FByteBulkData& BulkData = Source->GetPlatformData()->Mips[0].BulkData;
+    void* LockedData = BulkData.Lock(LOCK_READ_WRITE);
+    uint8* Bytes = static_cast<uint8*>(LockedData);
+    for (int32 PixelY = 0; PixelY < TileSize; ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < TileSize * 2; ++PixelX)
+        {
+            FColor Pixel = FColor::Transparent;
+            if (PixelX >= TileSize)
+            {
+                Pixel = GetPixel(PixelX, PixelY, Seed);
+            }
+            const int32 Offset = (PixelY * TileSize * 2 + PixelX) * 4;
+            Bytes[Offset] = Pixel.R;
+            Bytes[Offset + 1] = Pixel.G;
+            Bytes[Offset + 2] = Pixel.B;
+            Bytes[Offset + 3] = Pixel.A;
+        }
+    }
+    BulkData.Unlock();
+    Source->UpdateResource();
+    FlushRenderingCommands();
+
+    TStrongObjectPtr<UOdysseyTiledImage> Image(NewObject<UOdysseyTiledImage>());
+    Image->Initialize(TileSize, EOdysseyTiledImageFormat::RGBA8);
+    Image->CopyFromTexture(Source.Get(), FIntRect(0, 0, TileSize * 2, TileSize), FIntPoint::ZeroValue);
+
+    // No Tick nor wait: the save finds both readbacks pending and starts them.
+    TArray<uint8> Saved;
+    FCustomVersionContainer Versions;
+    const bool bSaved = SaveImage(Image.Get(), Saved, Versions);
+    TestTrue(TEXT("Save the image"), bSaved);
+
+    FOdysseyTileManagerTestAccess::PollReadBacks();
+    Manager.WaitUntilAllTilesAreCached();
+    const int64 NumPendingReadBacks = FOdysseyTileManagerTestAccess::NumPendingReadBacks();
+    TestEqual(TEXT("No readback is left pending"), NumPendingReadBacks, int64(0));
+    const int64 LiveSlotsAfter = FOdysseyTileManagerTestAccess::NumLiveSlots();
+    TestEqual(TEXT("The empty tile frees its slot exactly once"), LiveSlotsAfter, LiveSlotsBefore + 1);
+
+    TStrongObjectPtr<UOdysseyTiledImage> Loaded(NewObject<UOdysseyTiledImage>());
+    const bool bLoaded = LoadImage(Loaded.Get(), Saved, Versions);
+    TestTrue(TEXT("Load the image"), bLoaded);
+    const FIntRect TileBounds = Loaded->GetTileBounds();
+    TestEqual(TEXT("Only the content tile is kept"), TileBounds, FIntRect(TileSize, 0, TileSize * 2, TileSize));
+
+    TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeTarget(TileSize, TileSize);
+    Loaded->Render(Target.Get(), FIntRect(TileSize, 0, TileSize * 2, TileSize), FIntPoint::ZeroValue);
+    CheckPixels(*this, Target.Get(), TileSize, 0, Seed);
     return true;
 }
 
