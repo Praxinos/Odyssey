@@ -5,7 +5,12 @@
 
 #include "CoreMinimal.h"
 
-/** Who keeps the alpha of the content during an edit session. */
+/**
+ * Who keeps the alpha of the content during an edit session.
+ * Transitional: RestoredFromOriginal serves the writers that do not keep a locked alpha themselves, the CPU tools and
+ * FOdysseyRasterContent::Write().
+ * TODO(GPU-tools): remove with the original pixels of the session once every writer keeps the alpha, as the GPU compose does.
+ */
 enum class EOdysseyEditSessionAlpha : uint8
 {
     /** The writer of the target sets every alpha, e.g. an unlocked content, or a writer that keeps a locked alpha itself. */
