@@ -17,6 +17,8 @@ FOdysseyTileDataStore::FScope::FScope(FOdysseyTileDataStore& InStore)
 TSharedRef<FOdysseyTileData>
 FOdysseyTileDataStore::FScope::FindOrAddUncompressed(const FIoHash& InHash, const FSharedBuffer& InBuffer)
 {
+    // Checking a candidate of the same hash may decompress, wait for the compression of, or read from disk its buffer
+    // (residency lock, then possibly CacheStateMutex of the candidate).
     const FMemoryView BufferView = InBuffer.GetView();
     if (const TSharedPtr<FOdysseyTileData> TileData = Store.FindTileData(InHash, BufferView))
     {
@@ -31,7 +33,8 @@ FOdysseyTileDataStore::FScope::FindOrAddUncompressed(const FIoHash& InHash, cons
 TSharedRef<FOdysseyTileData>
 FOdysseyTileDataStore::FScope::FindOrAddCompressed(const FIoHash& InHash, const FCompressedBuffer& InCompressedBuffer)
 {
-    // Without a data of the same hash, the content is new: no need to decompress it.
+    // Without a data of the same hash, the content is new: no need to decompress it. The new data is queued to the disk
+    // cache under the store lock (disk file queue lock).
     if (!Store.HashToTileData.Contains(InHash))
     {
         TSharedRef<FOdysseyTileData> TileData = FOdysseyTileData::FromCompressedBuffer(Store.Services, InHash, InCompressedBuffer);

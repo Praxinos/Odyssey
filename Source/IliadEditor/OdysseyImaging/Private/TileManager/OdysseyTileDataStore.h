@@ -31,10 +31,17 @@ public:
         FScope(const FScope&) = delete;
         FScope& operator=(const FScope&) = delete;
 
-        /** Returns the data holding the bytes of InBuffer, whose hash is InHash, created if none does. */
+        /**
+         * Returns the data holding the bytes of InBuffer, whose hash is InHash, created if none does.
+         * May block on decompression or a disk read while the store lock is held; takes locks per the lock order of
+         * FOdysseyTileManager.
+         */
         TSharedRef<FOdysseyTileData> FindOrAddUncompressed(const FIoHash& InHash, const FSharedBuffer& InBuffer);
 
-        /** Returns the data holding the content of InCompressedBuffer, whose hash is InHash, created if none does. */
+        /**
+         * Returns the data holding the content of InCompressedBuffer, whose hash is InHash, created if none does.
+         * Blocks and locks as FindOrAddUncompressed; a new data is also queued to the disk cache.
+         */
         TSharedRef<FOdysseyTileData> FindOrAddCompressed(const FIoHash& InHash, const FCompressedBuffer& InCompressedBuffer);
 
         /** Returns the number of distinct tile data. */

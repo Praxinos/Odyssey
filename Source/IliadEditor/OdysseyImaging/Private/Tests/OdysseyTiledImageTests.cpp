@@ -14,6 +14,7 @@
 #include "HAL/PlatformFileManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
+#include "Misc/Guid.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
@@ -105,6 +106,13 @@ struct FOdysseyTileManagerTestAccess
         const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
         const FOdysseyTileTable::FSlotCounts SlotCounts = Manager.Table.CountSlots();
         return SlotCounts.NumLiveSlots;
+    }
+    /** Returns the number of distinct tile data in the store. */
+    static int64 UniqueTileDataCount()
+    {
+        FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+        const FOdysseyTileManager::FTileCounts Counts = Manager.CreateTileCounts();
+        return Counts.NumUniqueTileData;
     }
 };
 
@@ -768,6 +776,79 @@ bool FOdysseyGPUCacheMismatchedTileBytesTest::RunTest(const FString& Parameters)
     if (Matching.IsValid())
     {
         TestEqual(TEXT("A matching geometry keeps its tile size"), Matching->GetRectInTexture().Size(), FIntPoint(32, 32));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCreateFromPixelsDedupTest, "Odyssey.Imaging.TiledImage.CreateTilesFromPixelsDeduplicates", TestFlags)
+/** Identical tiles from CreateTilesFromPixels, within one call and across calls, share one tile data and one GPU upload. */
+bool FOdysseyTileCreateFromPixelsDedupTest::RunTest(const FString& Parameters)
+{
+    FGPUCacheTestScope Scope;
+    FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
+    Manager.WaitUntilAllTilesAreCached(false);
+    FlushRenderingCommands();
+
+    // Two 32x32 tiles of identical opaque bytes, seeded per run so that no other test created the same content.
+    constexpr int32 TileSize = 32;
+    constexpr int32 AreaWidth = TileSize * 2;
+    const FGuid Seed = FGuid::NewGuid();
+    const uint32 SeedValue = GetTypeHash(Seed);
+    TArray<uint8> Pixels;
+    Pixels.SetNumZeroed(AreaWidth * TileSize * 4);
+    for (int32 PixelY = 0; PixelY < TileSize; ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < TileSize; ++PixelX)
+        {
+            const uint32 PixelIndex = uint32(PixelY * TileSize + PixelX);
+            for (int32 TileX = 0; TileX < 2; ++TileX)
+            {
+                uint8* Pixel = &Pixels[((PixelY * AreaWidth) + TileX * TileSize + PixelX) * 4];
+                Pixel[0] = uint8(SeedValue + PixelIndex);
+                Pixel[1] = uint8((SeedValue >> 8) + PixelIndex * 3);
+                Pixel[2] = uint8((SeedValue >> 16) + PixelIndex * 7);
+                Pixel[3] = 255;
+            }
+        }
+    }
+    const FMemoryView PixelsView = MakeMemoryView(Pixels);
+    const FIntPoint AreaSize(AreaWidth, TileSize);
+
+    const int64 DataBefore = FOdysseyTileManagerTestAccess::UniqueTileDataCount();
+    const TArray<FOdysseyTileManager::FCreatedTile> First = Manager.CreateTilesFromPixels(FIntPoint::ZeroValue, AreaSize, PixelsView, TileSize, PF_R8G8B8A8);
+    const int32 NumFirstTiles = First.Num();
+    if (!TestEqual(TEXT("The area creates two tiles"), NumFirstTiles, 2))
+    {
+        return false;
+    }
+    const bool bFirstValid = First[0].Id.IsValid();
+    const bool bSecondValid = First[1].Id.IsValid();
+    TestTrue(TEXT("Both tiles are valid"), bFirstValid && bSecondValid);
+    TestTrue(TEXT("Identical tiles still have distinct ids"), First[0].Id != First[1].Id);
+    const int64 DataAfterFirst = FOdysseyTileManagerTestAccess::UniqueTileDataCount();
+    TestEqual(TEXT("Identical tiles of one call share one data"), DataAfterFirst, DataBefore + 1);
+
+    const TArray<FOdysseyTileManager::FCreatedTile> Second = Manager.CreateTilesFromPixels(FIntPoint::ZeroValue, AreaSize, PixelsView, TileSize, PF_R8G8B8A8);
+    const int32 NumSecondTiles = Second.Num();
+    if (!TestEqual(TEXT("The second call creates two tiles"), NumSecondTiles, 2))
+    {
+        return false;
+    }
+    const int64 DataAfterSecond = FOdysseyTileManagerTestAccess::UniqueTileDataCount();
+    TestEqual(TEXT("A second call with the same pixels adds no data"), DataAfterSecond, DataAfterFirst);
+
+    const uint64 UploadsBefore = FOdysseyTileManagerTestAccess::UploadCount();
+    const TArray<FOdysseyTileId> Ids = {First[0].Id, First[1].Id, Second[0].Id, Second[1].Id};
+    const TArray<TSharedFuture<FGPUHandle>> Handles = Manager.GetTileTextures(Ids, TileSize, PF_R8G8B8A8);
+    FlushRenderingCommands();
+    const uint64 UploadsAfter = FOdysseyTileManagerTestAccess::UploadCount();
+    TestEqual(TEXT("The four tiles upload their shared data once"), UploadsAfter, UploadsBefore + 1);
+    const FGPUHandle FirstHandle = Handles[0].Get();
+    TestTrue(TEXT("The shared data is uploaded"), FirstHandle.IsValid());
+    for (int32 HandleIndex = 1; HandleIndex < Handles.Num(); ++HandleIndex)
+    {
+        const FGPUHandle Handle = Handles[HandleIndex].Get();
+        TestTrue(TEXT("The four tiles share one handle"), Handle == FirstHandle);
     }
     return true;
 }

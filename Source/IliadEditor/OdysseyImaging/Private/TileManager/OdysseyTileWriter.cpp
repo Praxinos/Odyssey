@@ -504,7 +504,8 @@ FOdysseyTileWriter::EnqueueReadBack(TSharedPtr<FOdysseyTile> InTile)
 void
 FOdysseyTileWriter::PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, uint32 InTileSize)
 {
-    // The pixels are deduplicated by their hash; the store scope encloses the tile mutex.
+    // The store scope encloses GPUCache.Add, giving the declaration's guarantee; GPUCache.Add precedes CompleteReadBack
+    // under the tile mutex, so a reader of this tile sees either the creation texture or the cached data.
     const FMemoryView TileView = InTileBuffer.GetView();
     const FIoHash Hash = FIoHashBuilder::HashBuffer(TileView);
 

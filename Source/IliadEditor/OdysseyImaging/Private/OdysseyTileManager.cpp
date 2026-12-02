@@ -216,7 +216,7 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
 
     TArray<FCreatedTile> CreatedTiles;
     CreatedTiles.Reserve(TileBuffers.Num());
-    FOdysseyTileDataStore::FScope StoreScope(TileDataStore);
+    // Store scope per tile, released before AllocateTile (lock order); lets render-thread publications interleave with a large import.
     for (const Odyssey::TilePixels::FTileBuffer& TileBuffer : TileBuffers)
     {
         FCreatedTile& CreatedTile = CreatedTiles.AddDefaulted_GetRef();
@@ -225,7 +225,11 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
         {
             continue;
         }
-        const TSharedRef<FTileData> TileData = StoreScope.FindOrAddUncompressed(TileBuffer.Hash, TileBuffer.Buffer);
+        TSharedPtr<FTileData> TileData;
+        {
+            FOdysseyTileDataStore::FScope StoreScope(TileDataStore);
+            TileData = StoreScope.FindOrAddUncompressed(TileBuffer.Hash, TileBuffer.Buffer);
+        }
         CreatedTile.Id = Table.AllocateTile(TileData)->Id;
     }
     return CreatedTiles;

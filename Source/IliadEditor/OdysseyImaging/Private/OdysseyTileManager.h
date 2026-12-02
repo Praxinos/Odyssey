@@ -49,11 +49,12 @@ class UTexture;
  * Reads (GetTileTextures, served by FOdysseyTileReader): pending creation texture, GPU cache hit, or an upload batched into
  * an atlas. FOdysseyTileGPUCache keeps the most recently used tiles within MaxGPUSize.
  *
- * Lock order: a lock is only taken while holding locks that precede it in one of these chains, which share only the store
- * lock:
- *   - store lock -> table lock -> FOdysseyTile::Mutex -> GPU cache lock;
+ * Lock order: a lock is only taken while holding locks that precede it in one of these chains:
+ *   - store lock -> FOdysseyTile::Mutex -> GPU cache lock;
+ *   - table lock -> FOdysseyTile::Mutex;
  *   - store lock -> residency lock -> CacheStateMutex of FOdysseyTileData;
  *   - store lock -> disk file queue lock (QueueMutex of FOdysseyTileDiskCacheFile).
+ * The store lock and the table lock are never held together.
  *
  * Known limitation: tiles are never released during a session; only their buffers are evicted.
  */

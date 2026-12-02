@@ -127,7 +127,10 @@ private:
     /** Sets the creation texture promise of each of InTilesToCreate; call once the render graph has executed. Render thread. */
     static void PublishCreationTextures(TConstArrayView<FTileToCreate> InTilesToCreate);
 
-    /** Adds the pixels InTileBuffer of InTile to the store and the GPU cache, and completes its readback. Render thread. */
+    /**
+     * Adds the pixels InTileBuffer of InTile to the store and the GPU cache, and completes its readback. Render thread.
+     * Once the data can be found in the store, its creation texture is already in the GPU cache.
+     */
     void PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, uint32 InTileSize);
 
     /** Starts the readback of InTile if it has not started and its GPU copies are ready. Game thread. */
