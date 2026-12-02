@@ -84,7 +84,7 @@ struct FOdysseyTileManagerTestAccess
         TSharedPtr<FOdysseyTileManager::FTile> Tile;
         if (Manager.Table.FindTile(Id, Tile) == EOdysseyTileLookup::Found)
         {
-            Manager.TryLoadTileFromReadBack(Tile);
+            Manager.Writer.TryStartReadBack(Tile);
         }
     }
 };

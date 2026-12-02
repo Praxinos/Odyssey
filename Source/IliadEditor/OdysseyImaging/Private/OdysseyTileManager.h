@@ -27,6 +27,7 @@
 #include "TileManager/OdysseyTileReader.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
+#include "TileManager/OdysseyTileWriter.h"
 
 class UTexture;
 
@@ -204,14 +205,6 @@ private:
     /** Publishes the stats as trace counters, shown by Unreal Insights when the counters channel is traced. */
     void TraceStats();
 
-    void TryLoadTileFromReadBack(TSharedPtr<FTile> InTile);
-    void LoadTileFromReadBack(TSharedPtr<FTile> InTile);
-    /** Removes from PendingTilesToReadBack the tiles whose readback has started. Game thread only. */
-    void RemoveStartedReadBacks();
-
-    /** Returns true when the tile is empty, as CreateTilesFromPixels() defines it. */
-    static bool IsTileEmpty(FMemoryView InTile, EPixelFormat InTileFormat);
-
 private:
     // FTickableGameObject implementation
     virtual void Tick(float DeltaTime) override;
@@ -232,7 +225,8 @@ private:
 
     /** Every tile data of the session, deduplicated by content. */
     FOdysseyTileDataStore TileDataStore{ FOdysseyTileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile } };
-    TArray<TSharedPtr<FTile>> PendingTilesToReadBack;
+    /** Serves CreateOrUpdateTiles() and the readbacks of the tiles it creates. */
+    FOdysseyTileWriter Writer{ Table, TileDataStore, GPUCache, Reader };
 
     FOdysseyTileManagerStats Stats;
     /** The residency of every tile data of the session; TileDataStore and Eviction point to it. */
