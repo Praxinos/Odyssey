@@ -50,7 +50,6 @@ static FAutoConsoleCommand GOdysseyTileManagerDumpStatsCommand(
     }));
 
 /*static*/ FCriticalSection FOdysseyTileManager::FTileData::LRUMutex;
-/*static*/ FCriticalSection FOdysseyTileManager::FTileData::CacheOnDiskMutex;
 
 /*static*/ TDoubleLinkedList<TSharedPtr<FOdysseyTileManager::FTileData>> FOdysseyTileManager::FTileData::UncompressedLRU;
 /*static*/ TDoubleLinkedList<TSharedPtr<FOdysseyTileManager::FTileData>> FOdysseyTileManager::FTileData::CompressedLRU;
@@ -157,6 +156,18 @@ FOdysseyTileManager::GetCacheOnDiskPath()
     return Manager.CacheSession->GetCacheFilePath();
 }
 
+//static
+FOdysseyTileDiskCacheFile&
+FOdysseyTileManager::GetCacheOnDiskFile()
+{
+    FOdysseyTileManager& Manager = Get();
+    if (!Manager.CacheSession)
+    {
+        Manager.Initialize();
+    }
+    return *Manager.CacheFile;
+}
+
 void
 FOdysseyTileManager::Initialize()
 {
@@ -168,6 +179,8 @@ FOdysseyTileManager::Initialize()
     CacheSession = MakeUnique<FOdysseyTileDiskCacheDirectory>(
         FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Temp"), TEXT("OdysseyTileManager")));
     CacheSession->Initialize();
+    const FString& CacheFilePath = CacheSession->GetCacheFilePath();
+    CacheFile = MakeUnique<FOdysseyTileDiskCacheFile>(CacheFilePath);
     SetGPUCacheBudget(FMath::Min<uint64>(UOdysseyTileManagerSettings::Get()->MaxGPUSize, MAX_int64 / 1000000) * 1000000);
 }
 
@@ -180,6 +193,8 @@ FOdysseyTileManager::Finalize()
         return;
     }
     WaitUntilAllTilesAreCached(false);
+    // Buffers of tiles no slot references any more may still be queued; write them before the directory is deleted.
+    CacheFile->Close();
     FlushRenderingCommands();
     SetGPUCacheBudget(0);
     CacheSession->Finalize();
@@ -1616,6 +1631,7 @@ FOdysseyTileManager::FTileData::FromUncompressedBuffer(const FIoHash& InHash, co
             TileStats.AddCompressed(Buffer);
 
             Promise.SetValue(Buffer);
+            TileData->CacheOnDisk(MoveTemp(Buffer));
         }
     );
 
@@ -1646,13 +1662,7 @@ FOdysseyTileManager::FTileData::FromCompressedBuffer(const FIoHash& InHash, cons
     TileData->CacheCompressedCompletionEvent = CacheCompressedPromise.GetFuture();
     CacheCompressedPromise.SetValue();
 
-    TileData->CacheOnDiskCompletionEvent = Async(
-        EAsyncExecution::ThreadPool,
-        [TileData]()
-        {
-            TileData->CacheOnDisk();
-        }
-    );
+    TileData->CacheOnDisk(InCompressedBuffer);
 
     {
         FScopeLock Lock(&LRUMutex);
@@ -1683,13 +1693,7 @@ FOdysseyTileManager::FTileData::FromBuffers(const FIoHash& InHash, const FShared
     TileData->CacheCompressedCompletionEvent = CacheCompressedPromise.GetFuture();
     CacheCompressedPromise.SetValue();
 
-    TileData->CacheOnDiskCompletionEvent = Async(
-        EAsyncExecution::ThreadPool,
-        [TileData]()
-        {
-            TileData->CacheOnDisk();
-        }
-    );
+    TileData->CacheOnDisk(InCompressedBuffer);
 
     {
         FScopeLock Lock(&LRUMutex);
@@ -1767,40 +1771,28 @@ FOdysseyTileManager::FTileData::LoadCompressedBuffer() const
     //If Buffer Is Null, it means CompressedBuffer has been evicted and needs to be loaded from disk cache
     if (Buffer.IsNull())
     {
-        FScopeLock Lock(&CacheOnDiskMutex);
-
-        if (DiskCacheOffset == INDEX_NONE)
+        FOdysseyTileDiskCacheLocation Location;
         {
+            FScopeLock Lock(&CacheStateMutex);
+            Location = DiskCacheLocation;
+        }
+
+        if (!Location.IsValid())
+        {
+            UE_LOGF(LogOdysseyTileManager, Warning, "Tile %ls has no compressed buffer and no disk cache location.", *LexToString(Hash));
             return false;
         }
 
-        FString FilePath = GetCacheOnDiskPath();
-        const TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileReader(*FilePath));
-        if (!Ar)
+        const FOdysseyTileDiskCacheFile& DiskCacheFile = GetCacheOnDiskFile();
+        Buffer = DiskCacheFile.Read(Location);
+        if (Buffer.IsNull())
         {
+            UE_LOGF(LogOdysseyTileManager, Warning, "Cannot reload tile %ls from the disk cache.", *LexToString(Hash));
             return false;
         }
 
-        if (DiskCacheOffset < 0 || DiskCacheOffset >= Ar->TotalSize())
-        {
-            return false;
-        }
-
-        Ar->Seek(DiskCacheOffset);
-        *Ar << Buffer;
-
-        const bool bReadSucceeded = !Ar->IsError() && !Buffer.IsNull();
-        const bool bClosed = Ar->Close();
-        if (!bReadSucceeded || !bClosed)
-        {
-            return false;
-        }
-
-        if (!Buffer.IsNull())
-        {
-            FOdysseyTileManagerStats& TileStats = FOdysseyTileManager::Get().GetStats();
-            TileStats.AddCompressed(Buffer);
-        }
+        FOdysseyTileManagerStats& TileStats = FOdysseyTileManager::Get().GetStats();
+        TileStats.AddCompressed(Buffer);
 
         TPromise<FCompressedBuffer> Promise;
         CompressedBuffer = Promise.GetFuture();
@@ -1810,64 +1802,48 @@ FOdysseyTileManager::FTileData::LoadCompressedBuffer() const
 }
 
 FCompressedBuffer
-FOdysseyTileManager::FTileData::Compress()
+FOdysseyTileManager::FTileData::Compress() const
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::FTileData::Compress);
 
-    FCompressedBuffer Buffer = FCompressedBuffer::Compress(UncompressedBuffer);
-
-    CacheOnDiskCompletionEvent = Async(
-        EAsyncExecution::ThreadPool,
-        [self = AsShared()]()
-        {
-            self->CacheOnDisk();
-        }
-    );
-
-    return Buffer;
+    return FCompressedBuffer::Compress(UncompressedBuffer);
 }
 
 void
-FOdysseyTileManager::FTileData::CacheOnDisk()
+FOdysseyTileManager::FTileData::CacheOnDisk(FCompressedBuffer InBuffer)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::FTileData::CacheOnDisk);
 
-    FString FilePath = FOdysseyTileManager::GetCacheOnDiskPath();
-    bool bCached = false;
-
-    //We lock to prevent several threads to write in the file at the same time
-    {
-        FScopeLock Lock(&CacheOnDiskMutex);
-
-        const TUniquePtr<FArchive> Ar(IFileManager::Get().CreateFileWriter(*FilePath, FILEWRITE_Append));
-        if (Ar)
+    FOdysseyTileDiskCacheFile& DiskCacheFile = GetCacheOnDiskFile();
+    TFuture<FOdysseyTileDiskCacheLocation> Location = DiskCacheFile.Append(MoveTemp(InBuffer));
+    CacheOnDiskCompletionEvent = Location.Then(
+        [Self = AsShared()](TFuture<FOdysseyTileDiskCacheLocation> InLocation) -> void
         {
-            const int64 Offset = Ar->Tell();
-            FCompressedBuffer Buffer = CompressedBuffer.Get();
-            if (!Buffer.IsNull())
-            {
-                *Ar << Buffer;
-                Ar->Flush();
-                const int64 SizeOnDisk = Ar->Tell() - Offset;
-                const bool bWriteSucceeded = !Ar->IsError() && SizeOnDisk > 0;
-                const bool bClosed = Ar->Close();
-                bCached = bWriteSucceeded && bClosed;
-                if (bCached)
-                {
-                    DiskCacheOffset = Offset;
-                    FOdysseyTileManager::Get().GetStats().AddCachedOnDisk(SizeOnDisk);
-                }
-            }
+            Self->OnCachedOnDisk(InLocation.Get());
+        });
+}
+
+void
+FOdysseyTileManager::FTileData::OnCachedOnDisk(const FOdysseyTileDiskCacheLocation InLocation)
+{
+    const bool bCached = InLocation.IsValid();
+    {
+        FScopeLock Lock(&CacheStateMutex);
+        DiskCacheLocation = InLocation;
+        if (bCached)
+        {
+            CacheState = ECacheState::Cached;
+        }
+        else
+        {
+            CacheState = ECacheState::Failed;
         }
     }
 
+    if (bCached)
     {
-        FScopeLock Lock(&CacheStateMutex);
-        CacheState = bCached ? ECacheState::Cached : ECacheState::Failed;
-    }
-    if (!bCached)
-    {
-        UE_LOG(LogOdysseyTileManager, Warning, TEXT("Failed to cache tile %s on disk; its buffers will remain in memory."), *LexToString(Hash));
+        FOdysseyTileManagerStats& TileStats = FOdysseyTileManager::Get().GetStats();
+        TileStats.AddCachedOnDisk(InLocation.Size);
     }
 }
 

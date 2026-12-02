@@ -12,6 +12,7 @@
 #include "RHIGPUReadback.h"
 #include "TickableEditorObject.h"
 #include "OdysseyTileDiskCacheDirectory.h"
+#include "OdysseyTileDiskCacheFile.h"
 #include "OdysseyTileId.h"
 
 class UTexture;
@@ -62,7 +63,8 @@ private:
  *   2. Tick (game thread) polls the readbacks; once one is ready, a render command processes it: an empty tile frees its slot
  *      (Generation + 1); otherwise its pixels are hashed and deduplicated against HashToTileData, or become a new FTileData,
  *      and the creation texture moves to the GPU cache;
- *   3. thread pool: the data is compressed, then appended to the disk file of the session (FOdysseyTileDiskCacheDirectory);
+ *   3. thread pool: the data is compressed, then queued to the disk cache of the session (FOdysseyTileDiskCacheFile, in
+ *      the directory of FOdysseyTileDiskCacheDirectory);
  *   4. Tick: EvictTiles() releases the uncompressed buffers beyond MaxUncompressedSize, then the compressed buffers already
  *      on disk beyond MaxCompressedSize (least recently used first); they are reloaded when needed.
  * Reads (GetTileTextures): pending creation texture, GPU cache hit, or an upload batched into an atlas. MaintainGPUCache()
@@ -88,6 +90,9 @@ public:
 
 private:
     class FTileAtlas;
+
+    /** Returns the disk cache of the tile buffers, initializing the manager if needed. */
+    static FOdysseyTileDiskCacheFile& GetCacheOnDiskFile();
 
 public:
     //Public structs/classes
@@ -176,8 +181,11 @@ private:
         private:
             static void Touch(TSharedRef<FTileData>);
 
-            FCompressedBuffer Compress();
-            void CacheOnDisk();
+            FCompressedBuffer Compress() const;
+            /** Queues the buffer of this tile to the disk cache; CacheOnDiskCompletionEvent completes once it is written or has failed. */
+            void CacheOnDisk(FCompressedBuffer InBuffer);
+            /** Publishes where the buffer of this tile was cached, or that caching failed. */
+            void OnCachedOnDisk(FOdysseyTileDiskCacheLocation InLocation);
 
             bool LoadUncompressedBuffer() const;
             bool LoadCompressedBuffer() const;
@@ -196,18 +204,19 @@ private:
             //Static members
             /** Guards the static LRU lists of tile data. */
             static FCriticalSection LRUMutex;
-            static FCriticalSection CacheOnDiskMutex;
 
             static TDoubleLinkedList<TSharedPtr<FTileData>> UncompressedLRU;
             static TDoubleLinkedList<TSharedPtr<FTileData>> CompressedLRU;
 
             //Non-Static members
-            FCriticalSection CacheStateMutex;
+            /** Guards CacheState and DiskCacheLocation. Taken after LRUMutex, never before. */
+            mutable FCriticalSection CacheStateMutex;
             FIoHash Hash;
             ECacheState CacheState = ECacheState::InProgress;
             mutable FSharedBuffer UncompressedBuffer;
             mutable TFuture<FCompressedBuffer> CompressedBuffer;
-            int64 DiskCacheOffset = INDEX_NONE;
+            /** Where the compressed buffer of this tile lies in the disk cache; invalid until OnCachedOnDisk() publishes a successful write. */
+            FOdysseyTileDiskCacheLocation DiskCacheLocation;
             TFuture<void> CacheCompressedCompletionEvent;
             TFuture<void> CacheOnDiskCompletionEvent;
 
@@ -478,4 +487,9 @@ private:
 
     FOdysseyTileManagerStats Stats;
     TUniquePtr<FOdysseyTileDiskCacheDirectory> CacheSession;
+    /**
+     * File the tile buffers are cached to and reloaded from. Created with CacheSession, closed by Finalize(). Declared
+     * after CacheSession so that it is destroyed first.
+     */
+    TUniquePtr<FOdysseyTileDiskCacheFile> CacheFile;
 };

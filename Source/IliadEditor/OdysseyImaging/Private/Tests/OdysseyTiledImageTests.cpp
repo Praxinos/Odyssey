@@ -413,6 +413,8 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
     TArray<uint8> Bytes;
     FCustomVersionContainer Versions;
     AddExpectedError(TEXT("Cannot save tiled image"), EAutomationExpectedErrorFlags::Contains, 1);
+    AddExpectedMessage(TEXT("to read a tile buffer"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 0);
+    AddExpectedMessage(TEXT("from the disk cache"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 0);
     TestFalse(TEXT("A missing cached tile fails the save instead of dropping pixels"), SaveImage(Image.Get(), Bytes, Versions));
     TestTrue(TEXT("Restore cache"), Files.Move(*CachePath, *BackupPath));
     Bytes.Reset();
@@ -432,6 +434,26 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
     FCompressedBuffer Retained;
     TestTrue(TEXT("A failed disk write keeps the tile resident"), Manager.GetTileCompressedBuffer(Tile, Retained));
     TestTrue(TEXT("Retained tile preserves its bytes"), Retained.Decompress().GetView().EqualBytes(Raw.GetView()));
+
+    FUniqueBuffer NextUniqueRaw = FUniqueBuffer::Alloc(32 * 32 * 4);
+    FMemory::Memset(NextUniqueRaw.GetData(), 174, NextUniqueRaw.GetSize());
+    const FSharedBuffer NextRaw = NextUniqueRaw.MoveToShared();
+    const FMemoryView NextRawView = NextRaw.GetView();
+    const FIoHash NextHash = FIoHashBuilder::HashBuffer(NextRawView);
+    const FCompressedBuffer NextCompressed = FCompressedBuffer::Compress(NextRaw);
+    const FOdysseyTileId NextTile = Manager.CreateTile(NextHash, NextCompressed);
+    Manager.WaitUntilAllTilesAreCached();
+    FOdysseyTileManagerStats& Stats = Manager.GetStats();
+    const int64 NumTilesCompressedBefore = Stats.GetNumTilesCompressed();
+    Manager.EvictAllTiles();
+    const int64 NumTilesCompressedAfter = Stats.GetNumTilesCompressed();
+    TestTrue(TEXT("A tile cached once write access returns can be evicted"), NumTilesCompressedAfter < NumTilesCompressedBefore);
+    FCompressedBuffer Reloaded;
+    const bool bReloaded = Manager.GetTileCompressedBuffer(NextTile, Reloaded);
+    TestTrue(TEXT("The tile cached after the failure reloads from disk"), bReloaded);
+    const FSharedBuffer ReloadedRaw = Reloaded.Decompress();
+    const FMemoryView ReloadedView = ReloadedRaw.GetView();
+    TestTrue(TEXT("Reloaded tile preserves its bytes"), ReloadedView.EqualBytes(NextRawView));
     return true;
 }
 
