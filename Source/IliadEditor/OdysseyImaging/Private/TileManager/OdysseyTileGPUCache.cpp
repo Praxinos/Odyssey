@@ -128,6 +128,8 @@ FOdysseyTileGPUCache::UpdateStats()
 void
 FOdysseyTileGPUCache::Add(const FKey& InKey, TSharedPtr<FOdysseyTileTextureHandle> InHandle)
 {
+    // Filled on the render thread only, so that a maintenance publishing its repacked textures replaces no newer entry.
+    check(IsInRenderingThread());
     FScopeLock Lock(&Mutex);
     PendingTextures.Remove(InKey);
     if (!InHandle || BudgetBytes == 0)
@@ -204,6 +206,7 @@ void
 FOdysseyTileGPUCache::Maintain(FRHICommandListImmediate& RHICmdList)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::Maintain);
+    check(IsInRenderingThread());
     struct FItem
     {
         FKey Key;
