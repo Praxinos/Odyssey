@@ -754,28 +754,10 @@ FOdysseyTileManager::CreateTile(const FIoHash& InHash, const FCompressedBuffer& 
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::CreateTile);
 
     check(IsInGameThread());
-    //Compare Buffer to other buffers
-    TArray<TSharedPtr<FTileData>> TilesData;
     TSharedPtr<FTileData> TileData;
-
     {
-        FScopeLock Lock(&HashToTileDataMutex);
-        HashToTileData.MultiFind(InHash, TilesData, false);
-        if (TilesData.IsEmpty())
-        {
-            TileData = FTileData::FromCompressedBuffer(TileServices, InHash, InCompressedBuffer);
-            HashToTileData.Add(InHash, TileData);
-        }
-        else
-        {
-            FSharedBuffer Buffer = InCompressedBuffer.Decompress();
-            TileData = FindTileData(InHash, Buffer.GetView());
-            if (!TileData)
-            {
-                TileData = FTileData::FromBuffers(TileServices, InHash, Buffer, InCompressedBuffer);
-                HashToTileData.Add(InHash, TileData);
-            }
-        }
+        FOdysseyTileDataStore::FScope StoreScope(TileDataStore);
+        TileData = StoreScope.FindOrAddCompressed(InHash, InCompressedBuffer);
     }
 
     TSharedPtr<FTile> Tile = Table.AllocateTile(TileData);
@@ -861,7 +843,7 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
 
     TArray<FCreatedTile> CreatedTiles;
     CreatedTiles.Reserve(TileCoords.Num());
-    FScopeLock Lock(&HashToTileDataMutex);
+    FOdysseyTileDataStore::FScope StoreScope(TileDataStore);
     for (int32 Index = 0; Index < TileCoords.Num(); ++Index)
     {
         FCreatedTile& CreatedTile = CreatedTiles.AddDefaulted_GetRef();
@@ -871,37 +853,10 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
         {
             continue;
         }
-        TSharedPtr<FTileData> TileData = FindTileData(TileBuffer.Hash, TileBuffer.Buffer.GetView());
-        if (!TileData)
-        {
-            TileData = FTileData::FromUncompressedBuffer(TileServices, TileBuffer.Hash, TileBuffer.Buffer);
-            HashToTileData.Add(TileBuffer.Hash, TileData);
-        }
+        const TSharedRef<FTileData> TileData = StoreScope.FindOrAddUncompressed(TileBuffer.Hash, TileBuffer.Buffer);
         CreatedTile.Id = Table.AllocateTile(TileData)->Id;
     }
     return CreatedTiles;
-}
-
-TSharedPtr<FOdysseyTileManager::FTileData>
-FOdysseyTileManager::FindTileData(const FIoHash& InHash, FMemoryView InBuffer) const
-{
-    TArray<TSharedPtr<FTileData>> Candidates;
-    HashToTileData.MultiFind(InHash, Candidates, false);
-    for (const TSharedPtr<FTileData>& Candidate : Candidates)
-    {
-        FSharedBuffer CandidateBuffer;
-        if (!Candidate->GetUncompressedBuffer(CandidateBuffer))
-        {
-            UE_LOGF(LogOdysseyTileManager, Warning, "FindTileData: cannot read the buffer of tile data %ls.", *LexToString(InHash));
-            continue;
-        }
-
-        if (CandidateBuffer.GetView().EqualBytes(InBuffer))
-        {
-            return Candidate;
-        }
-    }
-    return nullptr;
 }
 
 //static
@@ -997,7 +952,7 @@ FOdysseyTileManager::LoadTileFromReadBack(TSharedPtr<FTile> InTile)
 
     ENQUEUE_RENDER_COMMAND(FOdysseyTileManager_LoadTileFromReadBack)(
         [
-            this, //To access HashToTileData and Mutexes
+            this, //To access TileDataStore and the GPU cache
             InTile
         ](FRHICommandListImmediate& RHICmdList) mutable
         {
@@ -1058,17 +1013,12 @@ FOdysseyTileManager::LoadTileFromReadBack(TSharedPtr<FTile> InTile)
                 FIoHash Hash = FIoHashBuilder::HashBuffer(TileBuffer.GetView());
 
                 {
-                    FScopeLock HashToTileDataLock(&HashToTileDataMutex);
-                    TSharedPtr<FTileData> TileData = FindTileData(Hash, TileBuffer.GetView());
-                    if (!TileData)
-                    {
-                        TileData = FTileData::FromUncompressedBuffer(TileServices, Hash, TileBuffer);
-                        HashToTileData.Add(Hash, TileData);
-                    }
+                    FOdysseyTileDataStore::FScope StoreScope(TileDataStore);
+                    const TSharedRef<FTileData> TileData = StoreScope.FindOrAddUncompressed(Hash, TileBuffer);
 
                     {
                         FScopeLock TileLock(&InTile->Mutex);
-                        CacheGPUTexture({TileData.Get(), PixelsReadBack.TileSize,
+                        CacheGPUTexture({&TileData.Get(), PixelsReadBack.TileSize,
                             InTile->CreationTexture.Get()->GetTextureRHI()->GetFormat()}, InTile->CreationTexture.Get());
                         InTile->CompleteReadBack(TileData);
                     }
@@ -1414,8 +1364,8 @@ FOdysseyTileManager::CreateTileCounts()
     Counts.NumLiveSlots = SlotCounts.NumLiveSlots;
 
     {
-        FScopeLock Lock(&HashToTileDataMutex);
-        Counts.NumUniqueTileData = HashToTileData.Num();
+        const FOdysseyTileDataStore::FScope StoreScope(TileDataStore);
+        Counts.NumUniqueTileData = StoreScope.Num();
     }
     Counts.NumPendingReadBacks = PendingTilesToReadBack.Num();
     return Counts;

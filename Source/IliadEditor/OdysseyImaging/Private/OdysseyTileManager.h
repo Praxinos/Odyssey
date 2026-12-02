@@ -18,6 +18,7 @@
 #include "TileManager/OdysseyTileAtlasTexture.h"
 #include "TileManager/OdysseyTileData.h"
 #include "TileManager/OdysseyTileDataEviction.h"
+#include "TileManager/OdysseyTileDataStore.h"
 #include "TileManager/OdysseyTileResidency.h"
 #include "TileManager/OdysseyTileServices.h"
 #include "TileManager/OdysseyTileTable.h"
@@ -36,7 +37,7 @@ class UTexture;
  *   1. render thread: the old tile and the source are drawn into a GPU atlas (the creation texture of each new FTile),
  *      the empty tiles are tested (AddAreTextureTilesEmptyPass) and a readback of the atlas is enqueued;
  *   2. Tick (game thread) polls the readbacks; once one is ready, a render command processes it: an empty tile frees its slot
- *      (Generation + 1); otherwise its pixels are hashed and deduplicated against HashToTileData, or become a new FTileData,
+ *      (Generation + 1); otherwise its pixels are hashed and deduplicated by FOdysseyTileDataStore, or become a new FTileData,
  *      and the creation texture moves to the GPU cache;
  *   3. thread pool: the data is compressed, then queued to the disk cache of the session (FOdysseyTileDiskCacheFile, in
  *      the directory of FOdysseyTileDiskCacheDirectory);
@@ -50,7 +51,7 @@ class UTexture;
  * |------------------------------------------|----------------------|----------------------|
  * | FOdysseyTileTable (slot table)           | game, render         | table lock           |
  * | one FOdysseyTile (futures, readbacks)    | game, render         | FOdysseyTile::Mutex  |
- * | HashToTileData                           | render, game         | HashToTileDataMutex  |
+ * | FOdysseyTileDataStore (tile data by hash)| render, game         | store lock           |
  * | FOdysseyTileResidency lists and buffers  | game, render         | residency lock       |
  * | GPU cache (GPUTextures)                  | game, render         | GPUCacheMutex        |
  *
@@ -206,9 +207,6 @@ private:
     /** Removes from PendingTilesToReadBack the tiles whose readback has started. Game thread only. */
     void RemoveStartedReadBacks();
 
-    /** Returns the data holding the same bytes as InBuffer under InHash, or null. HashToTileDataMutex must be held. */
-    TSharedPtr<FTileData> FindTileData(const FIoHash& InHash, FMemoryView InBuffer) const;
-
     /** Returns true when the tile is empty, as CreateTilesFromPixels() defines it. */
     static bool IsTileEmpty(FMemoryView InTile, EPixelFormat InTileFormat);
 
@@ -221,7 +219,7 @@ private:
         {
         }
 
-        // HashToTileData retains the immutable content identity throughout the session.
+        /** TileDataStore retains the immutable content identity throughout the session. */
         const FTileData* TileData;
         uint32 TileSize;
         EPixelFormat Format;
@@ -258,7 +256,6 @@ private:
     friend struct FOdysseyTileManagerTestAccess;
 #endif
 
-    FCriticalSection HashToTileDataMutex;
     FCriticalSection GPUCacheMutex;
     TMap<FGPUCacheKey, FGPUCachedTile> GPUTextures;
     TMap<FGPUCacheKey, TSharedFuture<TSharedPtr<FTileTextureHandle>>> PendingGPUTextures;
@@ -274,14 +271,13 @@ private:
     /** The slots of the tiles of the session. */
     FOdysseyTileTable Table;
 
-    TMultiMap<FIoHash, TSharedPtr<FTileData>> HashToTileData;
+    /** Every tile data of the session, deduplicated by content. */
+    FOdysseyTileDataStore TileDataStore{ FOdysseyTileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile } };
     TArray<TSharedPtr<FTile>> PendingTilesToReadBack;
 
     FOdysseyTileManagerStats Stats;
-    /** The residency of every tile data this manager creates; TileServices and Eviction point to it. */
+    /** The residency of every tile data of the session; TileDataStore and Eviction point to it. */
     FOdysseyTileResidency Residency;
-    /** The services handed to every tile data this manager creates. */
-    FOdysseyTileServices TileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile };
     /** Evicts tile buffers from RAM under the budgets of UOdysseyTileManagerSettings. */
     FOdysseyTileDataEviction Eviction{ Residency, Stats };
     TUniquePtr<FOdysseyTileDiskCacheDirectory> CacheSession;
