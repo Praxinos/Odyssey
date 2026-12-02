@@ -201,15 +201,6 @@ protected:
     UPROPERTY()
     TArray<FOdysseyAnimationFrame> Frames;
 
-    /**
-     * Keep the layer stack in cooked builds.
-     *
-     * If enabled, the layers and cells are packaged and rendered at runtime.
-     * Otherwise, only the pre-rendered frames of the animation are packaged.
-     */
-    UPROPERTY(EditAnywhere, Category = "Odyssey|Animation", NonTransactional)
-    bool PreserveLayerStackAtRuntime = false;
-
     /** The layer stack holding the layers and cells of the animation. */
     UPROPERTY(BlueprintReadOnly, Category = "Odyssey|Animation", meta = (DisplayName = "Layer Stack", LoadBehavior = "LazyOnDemand"))
     TObjectPtr<UOdysseyLayerStack> mLayerStack;
