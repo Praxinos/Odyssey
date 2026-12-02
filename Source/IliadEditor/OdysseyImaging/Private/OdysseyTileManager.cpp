@@ -24,13 +24,14 @@
 #include "OdysseyAreTextureTilesEmptyShader.h"
 #include "OdysseyTileManagerSettings.h"
 #include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileManagerLog.h"
 
 /**
  * A 64x64 Tiles Atlas of 64x64 RGBA8 pixels tiles
  * Is ~64MB on GPU
  */
 
-DEFINE_LOG_CATEGORY_STATIC(LogOdysseyTileManager, Log, All);
+DEFINE_LOG_CATEGORY(LogOdysseyTileManager);
 
 TRACE_DECLARE_MEMORY_COUNTER(OdysseyTileManager_RAMUncompressed, TEXT("Odyssey/TileManager/RAM uncompressed"));
 TRACE_DECLARE_MEMORY_COUNTER(OdysseyTileManager_RAMCompressed, TEXT("Odyssey/TileManager/RAM compressed"));
