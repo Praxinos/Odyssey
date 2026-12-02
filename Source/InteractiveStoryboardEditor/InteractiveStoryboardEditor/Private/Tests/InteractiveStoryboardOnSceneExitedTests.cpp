@@ -1,155 +1,21 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "Blueprint/UserWidget.h"
-#include "EdGraph/EdGraph.h"
-#include "EdGraphSchema_K2.h"
 #include "Editor.h"
-#include "Engine/Blueprint.h"
-#include "Engine/BlueprintGeneratedClass.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "K2Node_CustomEvent.h"
-#include "K2Node_VariableSet.h"
-#include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
 #include "UObject/Script.h"
 #include "UObject/UnrealType.h"
 #include "WidgetBlueprint.h"
 
+#include "InteractiveStoryboardNodeTestUtils.h"
 #include "InteractiveStoryboardScene.h"
 #include "InteractiveStoryboardTestUtils.h"
 #include "K2Node_InteractiveStoryboardOnSceneExited.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-
-namespace Odyssey
-{
-namespace InteractiveStoryboard
-{
-namespace Tests
-{
-
-/** Name of the listening event of the listener blueprint. */
-static const TCHAR* ListenFunctionName = TEXT( "Listen" );
-
-/** Name of the variable set by the listener blueprint with the last output value. */
-static const TCHAR* LastOutputVariableName = TEXT( "LastOutput" );
-
-/** Name of the variable set by the listener blueprint with the Scene output pin, after Then. */
-static const TCHAR* ListenedSceneVariableName = TEXT( "ListenedScene" );
-
-/** Name of the variable set by the listener blueprint with the Scene output pin, after an output value pin. */
-static const TCHAR* ExitedSceneVariableName = TEXT( "ExitedScene" );
-
-/**
- * Actor blueprint listening to a scene with the On Scene Exited node.
- *
- * Its custom event Listen( Scene ) binds the node:
- * - after Then, ListenedScene = Scene output pin
- * - after an output value pin, LastOutput = output value, then
- *   ExitedScene = Scene output pin
- */
-struct FListenerBlueprint
-{
-    UBlueprint* Blueprint = nullptr;
-    UK2Node_InteractiveStoryboardOnSceneExited* Node = nullptr;
-};
-
-/** Create the listener blueprint, with a Scene parameter typed with a class. */
-static FListenerBlueprint
-CreateListenerBlueprint( UClass* ScenePinClass, bool bConnectScene = true )
-{
-    FListenerBlueprint Listener;
-    Listener.Blueprint = FKismetEditorUtilities::CreateBlueprint( AActor::StaticClass(), CreateTestPackage( TEXT( "Listener" ) ), TEXT( "BP_TestListener" ), BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass() );
-    if( !Listener.Blueprint )
-        return Listener;
-
-    const UEdGraphSchema_K2* Schema = GetDefault<UEdGraphSchema_K2>();
-
-    FEdGraphPinType NamePinType;
-    NamePinType.PinCategory = UEdGraphSchema_K2::PC_Name;
-    FBlueprintEditorUtils::AddMemberVariable( Listener.Blueprint, LastOutputVariableName, NamePinType );
-
-    FEdGraphPinType ScenePinType;
-    ScenePinType.PinCategory = UEdGraphSchema_K2::PC_Object;
-    ScenePinType.PinSubCategoryObject = ScenePinClass;
-    FBlueprintEditorUtils::AddMemberVariable( Listener.Blueprint, ListenedSceneVariableName, ScenePinType );
-    FBlueprintEditorUtils::AddMemberVariable( Listener.Blueprint, ExitedSceneVariableName, ScenePinType );
-
-    // Custom event Listen( Scene ), in the event graph (the node expands into an event)
-    UEdGraph* Graph = FBlueprintEditorUtils::FindEventGraph( Listener.Blueprint );
-    if( !Graph )
-        return Listener;
-
-    FGraphNodeCreator<UK2Node_CustomEvent> EventCreator( *Graph );
-    UK2Node_CustomEvent* EntryNode = EventCreator.CreateNode();
-    EntryNode->CustomFunctionName = ListenFunctionName;
-    EventCreator.Finalize();
-
-    UEdGraphPin* EntryScenePin = EntryNode->CreateUserDefinedPin( TEXT( "Scene" ), ScenePinType, EGPD_Output );
-
-    // On Scene Exited node
-    FGraphNodeCreator<UK2Node_InteractiveStoryboardOnSceneExited> NodeCreator( *Graph );
-    Listener.Node = NodeCreator.CreateNode();
-    NodeCreator.Finalize();
-
-    Schema->TryCreateConnection( EntryNode->FindPinChecked( UEdGraphSchema_K2::PN_Then ), Listener.Node->GetExecPin() );
-    if( bConnectScene )
-    {
-        Schema->TryCreateConnection( EntryScenePin, Listener.Node->GetScenePin() );
-    }
-
-    // Variable set node, executed after an exec pin
-    const auto CreateVariableSetNode = [ Graph, Schema ]( const TCHAR* VariableName, UEdGraphPin* PreviousExecPin )
-    {
-        FGraphNodeCreator<UK2Node_VariableSet> SetCreator( *Graph );
-        UK2Node_VariableSet* SetNode = SetCreator.CreateNode();
-        SetNode->VariableReference.SetSelfMember( VariableName );
-        SetCreator.Finalize();
-
-        Schema->TryCreateConnection( PreviousExecPin, SetNode->GetExecPin() );
-        return SetNode;
-    };
-
-    // ListenedScene = Scene output pin, after Then
-    UK2Node_VariableSet* SetListenedSceneNode = CreateVariableSetNode( ListenedSceneVariableName, Listener.Node->GetThenPin() );
-    Schema->TryCreateConnection( Listener.Node->GetSceneOutputPin(), SetListenedSceneNode->FindPinChecked( ListenedSceneVariableName ) );
-
-    // LastOutput = <output value>, then ExitedScene = Scene output pin, for each output pin
-    for( const FName& OutputValue : Listener.Node->GetSceneOutputValues() )
-    {
-        UK2Node_VariableSet* SetLastOutputNode = CreateVariableSetNode( LastOutputVariableName, Listener.Node->GetOutputPin( OutputValue ) );
-        Schema->TrySetDefaultValue( *SetLastOutputNode->FindPinChecked( LastOutputVariableName ), OutputValue.ToString() );
-
-        UK2Node_VariableSet* SetExitedSceneNode = CreateVariableSetNode( ExitedSceneVariableName, SetLastOutputNode->FindPinChecked( UEdGraphSchema_K2::PN_Then ) );
-        Schema->TryCreateConnection( Listener.Node->GetSceneOutputPin(), SetExitedSceneNode->FindPinChecked( ExitedSceneVariableName ) );
-    }
-
-    return Listener;
-}
-
-/** Set the output values of a scene blueprint, then compile it like the editor does. */
-static void
-ChangeSceneOutputValues( UWidgetBlueprint& SceneBlueprint, const TArray<FName>& OutputValues )
-{
-    SetSceneOutputValues( *SceneBlueprint.GeneratedClass->GetDefaultObject<UInteractiveStoryboardScene>(), OutputValues );
-    FKismetEditorUtilities::CompileBlueprint( &SceneBlueprint );
-}
-
-/** Check if a blueprint is compiled without error. */
-static bool
-IsCompiledWithoutError( const UBlueprint& Blueprint )
-{
-    return Blueprint.Status == BS_UpToDate || Blueprint.Status == BS_UpToDateWithWarnings;
-}
-
-} // namespace Tests
-} // namespace InteractiveStoryboard
-} // namespace Odyssey
-
-//---
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardOnSceneExitedPinsTest, "Odyssey.InteractiveStoryboard.OnSceneExited.Pins", Odyssey::InteractiveStoryboard::Tests::TestFlags )
 
@@ -166,7 +32,7 @@ FInteractiveStoryboardOnSceneExitedPinsTest::RunTest( const FString& Parameters 
     if( !TestNotNull( TEXT( "The scene blueprint is created" ), SceneBlueprint ) )
         return false;
 
-    Tests::FListenerBlueprint Listener = Tests::CreateListenerBlueprint( SceneBlueprint->GeneratedClass );
+    Tests::TListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited> Listener = Tests::CreateListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited>( SceneBlueprint->GeneratedClass );
     if( TestTrue( TEXT( "The listener blueprint is created" ), Listener.Blueprint && Listener.Node ) )
     {
         UK2Node_InteractiveStoryboardOnSceneExited* Node = Listener.Node;
@@ -203,6 +69,20 @@ FInteractiveStoryboardOnSceneExitedPinsTest::RunTest( const FString& Parameters 
         TestFalse( TEXT( "The listener blueprint does not compile with an orphaned pin" ), Tests::IsCompiledWithoutError( *Listener.Blueprint ) );
     }
 
+    // Drag and drop of a scene variable onto the Scene pin: the output pins are rebuilt while the autowire uses the Scene pin
+    Tests::TListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited> AutowireListener = Tests::CreateListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited>( SceneBlueprint->GeneratedClass, /* bConnectScene */ false );
+    if( TestTrue( TEXT( "The listener blueprint without scene is created" ), AutowireListener.Blueprint && AutowireListener.Node ) )
+    {
+        if( Tests::ConnectSceneByAutowire( *this, AutowireListener, SceneBlueprint->GeneratedClass ) )
+        {
+            // The scene output values are { ToOutside, ToRoof } since the last change
+            TestTrue( TEXT( "The autowire adds a pin per output value" ), AutowireListener.Node->GetOutputPin( ToOutside ) && AutowireListener.Node->GetOutputPin( ToRoof ) && !AutowireListener.Node->GetOutputPin( ToReserve ) );
+            FKismetEditorUtilities::CompileBlueprint( AutowireListener.Blueprint );
+            TestTrue( TEXT( "The autowired listener blueprint compiles without error" ), Tests::IsCompiledWithoutError( *AutowireListener.Blueprint ) );
+        }
+    }
+
+    Tests::DestroyTestBlueprint( AutowireListener.Blueprint );
     Tests::DestroyTestBlueprint( Listener.Blueprint );
     Tests::DestroyTestBlueprint( SceneBlueprint );
 
@@ -222,7 +102,7 @@ FInteractiveStoryboardOnSceneExitedErrorsTest::RunTest( const FString& Parameter
     AddExpectedError( TEXT( "needs a scene connected to its Scene pin" ), EAutomationExpectedErrorFlags::Contains, 0 );
 
     // Scene typed with the base class
-    Tests::FListenerBlueprint BaseClassListener = Tests::CreateListenerBlueprint( UInteractiveStoryboardScene::StaticClass() );
+    Tests::TListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited> BaseClassListener = Tests::CreateListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited>( UInteractiveStoryboardScene::StaticClass() );
     if( TestTrue( TEXT( "The listener blueprint of the base class is created" ), BaseClassListener.Blueprint && BaseClassListener.Node ) )
     {
         TestEqual( TEXT( "The base class gives no output pin" ), BaseClassListener.Node->GetSceneOutputValues().Num(), 0 );
@@ -233,7 +113,7 @@ FInteractiveStoryboardOnSceneExitedErrorsTest::RunTest( const FString& Parameter
 
     // Scene not connected
     UWidgetBlueprint* SceneBlueprint = Tests::CreateSceneBlueprintWithOutputs( { TEXT( "ToOutside" ) } );
-    Tests::FListenerBlueprint UnconnectedListener = SceneBlueprint ? Tests::CreateListenerBlueprint( SceneBlueprint->GeneratedClass, /* bConnectScene */ false ) : Tests::FListenerBlueprint();
+    Tests::TListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited> UnconnectedListener = SceneBlueprint ? Tests::CreateListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited>( SceneBlueprint->GeneratedClass, /* bConnectScene */ false ) : Tests::TListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited>();
     if( TestTrue( TEXT( "The listener blueprint without scene is created" ), UnconnectedListener.Blueprint && UnconnectedListener.Node ) )
     {
         FKismetEditorUtilities::CompileBlueprint( UnconnectedListener.Blueprint );
@@ -264,7 +144,7 @@ FInteractiveStoryboardOnSceneExitedExecutionTest::RunTest( const FString& Parame
     const FName ToReserve( TEXT( "ToReserve" ) );
 
     UWidgetBlueprint* SceneBlueprint = Tests::CreateSceneBlueprintWithOutputs( { ToOutside, ToReserve } );
-    Tests::FListenerBlueprint Listener = SceneBlueprint ? Tests::CreateListenerBlueprint( SceneBlueprint->GeneratedClass ) : Tests::FListenerBlueprint();
+    Tests::TListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited> Listener = SceneBlueprint ? Tests::CreateListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited>( SceneBlueprint->GeneratedClass ) : Tests::TListenerBlueprint<UK2Node_InteractiveStoryboardOnSceneExited>();
     if( !TestTrue( TEXT( "The scene and listener blueprints are created" ), SceneBlueprint && Listener.Blueprint ) )
     {
         Tests::DestroyTestBlueprint( Listener.Blueprint );

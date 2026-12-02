@@ -2,13 +2,9 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #include "Blueprint/UserWidget.h"
-#include "Engine/Engine.h"
-#include "Engine/GameInstance.h"
-#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "WidgetBlueprint.h"
-#include "Widgets/SOverlay.h"
 
 #include "InteractiveStoryboardScene.h"
 #include "InteractiveStoryboardSubsystem.h"
@@ -61,83 +57,6 @@ namespace InteractiveStoryboard
 {
 namespace Tests
 {
-
-/**
- * Standalone game instance, with a game world and a game viewport.
- *
- * The viewport has no window: its overlay receives the widgets added to
- * the viewport, so the test can count them.
- */
-struct FTestGame
-{
-    /** Create the game instance, its world and its viewport. Return false on failure. */
-    bool Create()
-    {
-        GameInstance = NewObject<UGameInstance>( GEngine );
-        GameInstance->InitializeStandalone();
-
-        FWorldContext* WorldContext = GameInstance->GetWorldContext();
-        if( !WorldContext || !GameInstance->GetWorld() )
-            return false;
-
-        ViewportOverlay = SNew( SOverlay );
-        ViewportClient = NewObject<UGameViewportClient>( GEngine );
-        ViewportClient->SetViewportOverlayWidget( nullptr, ViewportOverlay.ToSharedRef() );
-        WorldContext->GameViewport = ViewportClient;
-
-        Subsystem = GameInstance->GetSubsystem<UInteractiveStoryboardSubsystem>();
-        return Subsystem != nullptr;
-    }
-
-    /** Destroy the world, like a level change does. */
-    void DestroyWorld()
-    {
-        if( DestroyedWorld )
-            return;
-
-        if( UWorld* World = GameInstance ? GameInstance->GetWorld() : nullptr )
-        {
-            World->DestroyWorld( /* bInformEngineOfWorld */ false );
-            DestroyedWorld = World;
-        }
-    }
-
-    /** Destroy the world, the viewport and the game instance. */
-    void Destroy()
-    {
-        if( !GameInstance )
-            return;
-
-        DestroyWorld();
-
-        if( FWorldContext* WorldContext = GameInstance->GetWorldContext() )
-        {
-            WorldContext->GameViewport = nullptr;
-        }
-        GameInstance->Shutdown();
-        if( DestroyedWorld )
-        {
-            GEngine->DestroyWorldContext( DestroyedWorld );
-        }
-
-        ViewportClient->MarkAsGarbage();
-        GameInstance->MarkAsGarbage();
-        GameInstance = nullptr;
-        Subsystem = nullptr;
-    }
-
-    /** Return the number of widgets added to the viewport. */
-    int32 GetViewportWidgetCount() const
-    {
-        return ViewportOverlay ? ViewportOverlay->GetNumWidgets() : 0;
-    }
-
-    UGameInstance* GameInstance = nullptr;
-    UGameViewportClient* ViewportClient = nullptr;
-    TSharedPtr<SOverlay> ViewportOverlay;
-    UInteractiveStoryboardSubsystem* Subsystem = nullptr;
-    UWorld* DestroyedWorld = nullptr;
-};
 
 /** Output values of the test scenes. */
 static const FName ToOutside( TEXT( "ToOutside" ) );
