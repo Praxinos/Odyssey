@@ -241,7 +241,7 @@ FOdysseyTileWriter::CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdLi
     FRDGBuilder GraphBuilder(InRHICmdList);
 
     const FTextureResource* SourceResource = InSource->GetResource();
-    const TRefCountPtr<IPooledRenderTarget> SourceRenderTarget = CreateRenderTarget(SourceResource->TextureRHI, TEXT("FOdysseyTileManager::CreateTiles"));
+    const TRefCountPtr<IPooledRenderTarget> SourceRenderTarget = CreateRenderTarget(SourceResource->TextureRHI, TEXT("FOdysseyTileWriter::CreateTiles"));
     const FRDGTextureRef SourceTexture = GraphBuilder.RegisterExternalTexture(SourceRenderTarget);
 
     const uint32 MaxTilesPerAtlas = GPUCache.GetMaxTilesPerAtlas(InTileSize, InPixelFormat);
@@ -272,7 +272,7 @@ FOdysseyTileWriter::DrawAtlas(FRDGBuilder& InGraphBuilder, FRHICommandListImmedi
     const uint32 NumTilesInAtlas = static_cast<uint32>(InOutAtlasTiles.Num());
     const TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(InRHICmdList, InTileSize, InPixelFormat, NumTilesInAtlas);
     const FTextureRHIRef AtlasTextureRHI = Atlas->GetTexture();
-    const TRefCountPtr<IPooledRenderTarget> AtlasRenderTarget = CreateRenderTarget(AtlasTextureRHI, TEXT("FOdysseyTileManager::TileAtlasTexture"));
+    const TRefCountPtr<IPooledRenderTarget> AtlasRenderTarget = CreateRenderTarget(AtlasTextureRHI, TEXT("FOdysseyTileWriter::TileAtlasTexture"));
     const FRDGTextureRef AtlasTexture = InGraphBuilder.RegisterExternalTexture(AtlasRenderTarget);
 
     TArray<FIntPoint> TilePositionsInAtlas;
@@ -302,7 +302,7 @@ FOdysseyTileWriter::DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourc
     if (OldTileTextureHandle.IsValid())
     {
         const FTextureRHIRef OldTextureRHI = OldTileTextureHandle->GetTextureRHI();
-        const TRefCountPtr<IPooledRenderTarget> OldRenderTarget = CreateRenderTarget(OldTextureRHI, TEXT("FOdysseyTileManager::TileOldTexture"));
+        const TRefCountPtr<IPooledRenderTarget> OldRenderTarget = CreateRenderTarget(OldTextureRHI, TEXT("FOdysseyTileWriter::TileOldTexture"));
         const FRDGTextureRef TileOldTexture = InGraphBuilder.RegisterExternalTexture(OldRenderTarget);
         const FIntPoint OldPositionInTexture = OldTileTextureHandle->GetPositionInTexture();
         const FIntPoint PositionInAtlas = InTileToCreate.TextureHandle->GetPositionInTexture();
@@ -342,7 +342,7 @@ FOdysseyTileWriter::AddReadBacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas&
 
     // Every tile of the atlas shares the empty test and the readback of the atlas, each at its own index or position.
     const uint32 NumTilesInAtlas = static_cast<uint32>(InAtlasTiles.Num());
-    const TSharedRef<FRHIGPUBufferReadback> GPUIsEmptyReadBack = MakeShared<FRHIGPUBufferReadback>(TEXT("FOdysseyTileManager::FTile::GPUIsEmptyReadBack"));
+    const TSharedRef<FRHIGPUBufferReadback> GPUIsEmptyReadBack = MakeShared<FRHIGPUBufferReadback>(TEXT("FOdysseyTileWriter::GPUIsEmptyReadBack"));
     Odyssey::Shaders::AddAreTextureTilesEmptyPass(
         InGraphBuilder,
         GMaxRHIFeatureLevel,
@@ -352,7 +352,7 @@ FOdysseyTileWriter::AddReadBacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas&
         GPUIsEmptyReadBack
     );
 
-    const TSharedPtr<FRHIGPUTextureReadback> GPUReadBack = MakeShared<FRHIGPUTextureReadback>(TEXT("FOdysseyTileManager::FTile::GPUReadBack"));
+    const TSharedPtr<FRHIGPUTextureReadback> GPUReadBack = MakeShared<FRHIGPUTextureReadback>(TEXT("FOdysseyTileWriter::GPUReadBack"));
     AddEnqueueCopyPass(
         InGraphBuilder,
         GPUReadBack.Get(),
@@ -469,7 +469,7 @@ FOdysseyTileWriter::StartReadBack(TSharedPtr<FOdysseyTile> InTile)
             InTile
         ](FRHICommandListImmediate& RHICmdList) mutable -> void
         {
-            TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::LoadTileFromReadBack_RenderThread);
+            TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::StartReadBack_RenderThread);
 
             const FRHIGPUMask GPUMask = RHICmdList.GetGPUMask();
 

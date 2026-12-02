@@ -8,7 +8,7 @@
 class FOdysseyTileManagerStats;
 class FOdysseyTileResidency;
 
-/** Chooses the tile buffers that leave the RAM under the budgets. */
+/** Chooses the tile buffers that leave the RAM under the budgets. Game thread; holds the residency lock while it evicts. */
 class FOdysseyTileDataEviction
 {
 public:

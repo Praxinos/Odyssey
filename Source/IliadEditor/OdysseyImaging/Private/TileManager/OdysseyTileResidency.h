@@ -9,7 +9,10 @@
 
 class FOdysseyTileData;
 
-/** Orders the tile buffers resident in RAM, from the least to the most recently used. Every operation requires an FScope. Safe to call from any thread. */
+/**
+ * Orders the tile buffers resident in RAM, from the least to the most recently used. Every operation requires an FScope,
+ * which holds the residency lock. Safe to call from any thread; used from the game and render threads.
+ */
 class FOdysseyTileResidency
 {
 public:

@@ -15,19 +15,17 @@ class FOdysseyTileManagerStats;
 class FOdysseyTileTable;
 class FOdysseyTileTextureHandle;
 
-/** Provides the GPU textures of tiles designated by their id. */
+/**
+ * Provides the GPU textures of tiles designated by their id. Game thread only. Holds the FOdysseyTile::Mutex of one tile
+ * at a time, and releases it before it uses the GPU cache or the buffers of the tile data.
+ */
 class FOdysseyTileReader
 {
 public:
     /** Creates a reader of the tiles of InTable; InTable, InGPUCache and InStats must outlive it. */
     FOdysseyTileReader(const FOdysseyTileTable& InTable, FOdysseyTileGPUCache& InGPUCache, FOdysseyTileManagerStats& InStats);
 
-    /**
-     * Returns a future of the texture of each id of InTileIds at InTileSize and InTileFormat, in order. A future holds a
-     * null handle for an empty tile or an id that designates none. Game thread only.
-     * Does not wait for queued render commands: consume the futures in a render command queued after this call, or once
-     * IsReady(). Resident CPU data may be loaded synchronously from the disk cache.
-     */
+    /** Returns the textures of InTileIds, as FOdysseyTileManager::GetTileTextures() states. */
     TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>> GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const;
 
 private:

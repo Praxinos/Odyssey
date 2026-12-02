@@ -27,11 +27,6 @@
 #include "TileManager/OdysseyTileManagerLog.h"
 #include "TileManager/OdysseyTilePixels.h"
 
-/**
- * A 64x64 Tiles Atlas of 64x64 RGBA8 pixels tiles
- * Is ~64MB on GPU
- */
-
 DEFINE_LOG_CATEGORY(LogOdysseyTileManager);
 
 TRACE_DECLARE_MEMORY_COUNTER(OdysseyTileManager_RAMUncompressed, TEXT("Odyssey/TileManager/RAM uncompressed"));

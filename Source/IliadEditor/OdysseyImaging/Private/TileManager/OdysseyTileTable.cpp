@@ -14,7 +14,7 @@ FOdysseyTileTable::AllocateSlot(ArgsType&&... InArgs)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileTable::AllocateSlot);
 
-    // A free slot is reused before the table grows; the whole allocation holds FreeTilesMutex.
+    // A free slot is reused before the table grows; the whole allocation holds the table lock.
 
     TSharedPtr<FOdysseyTile> Tile;
     {

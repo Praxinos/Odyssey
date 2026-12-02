@@ -21,7 +21,10 @@ enum class EOdysseyTileLookup : uint8
     OutOfRange,
 };
 
-/** Holds the table of the tile slots, where a stale id finds nothing. */
+/**
+ * Holds the table of the tile slots, where a stale id finds nothing. Used from the game thread, and from the render thread
+ * through ReleaseEmptyTile(); its lock is the table lock.
+ */
 class FOdysseyTileTable
 {
 public:
@@ -62,7 +65,7 @@ private:
     TSharedPtr<FOdysseyTile> AllocateSlot(ArgsType&&... InArgs);
 
 private:
-    /** Guards FreeTiles, and the writes of Tiles against CountSlots(). */
+    /** The table lock: guards FreeTiles, and the writes of Tiles against CountSlots(). */
     mutable FCriticalSection FreeTilesMutex;
     /** The record of every slot; grows on the game thread only, which reads it without lock. */
     TArray64<TSharedPtr<FOdysseyTile>> Tiles;

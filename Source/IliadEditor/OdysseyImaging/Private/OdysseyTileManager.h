@@ -36,27 +36,24 @@ class UTexture;
  * on the GPU, in RAM and on disk within the budgets of UOdysseyTileManagerSettings.
  * Created and destroyed by the OdysseyImaging module. See Documentation/Doxygen/manual/Architecture/TiledImage.md.
  *
- * Pipeline of a write (UOdysseyTiledImage::CopyFromTexture -> CreateOrUpdateTiles):
- *   1. render thread: the old tile and the source are drawn into a GPU atlas (the creation texture of each new FTile),
- *      the empty tiles are tested (AddAreTextureTilesEmptyPass) and a readback of the atlas is enqueued;
- *   2. Tick (game thread) polls the readbacks; once one is ready, a render command processes it: an empty tile frees its slot
- *      (Generation + 1); otherwise its pixels are hashed and deduplicated by FOdysseyTileDataStore, or become a new FTileData,
- *      and the creation texture moves to the GPU cache;
+ * Pipeline of a write (UOdysseyTiledImage::CopyFromTexture -> CreateOrUpdateTiles, served by FOdysseyTileWriter):
+ *   1. render thread: the writer draws the old tile and the source into a GPU atlas (the creation texture of each new
+ *      FOdysseyTile), tests the empty tiles (AddAreTextureTilesEmptyPass) and enqueues a readback of the atlas;
+ *   2. Tick (game thread) polls the readbacks; once one is ready, a render command processes it: an empty tile frees its
+ *      slot in FOdysseyTileTable (Generation + 1); otherwise its pixels are hashed and deduplicated by FOdysseyTileDataStore,
+ *      or become a new FOdysseyTileData, and the creation texture moves to FOdysseyTileGPUCache;
  *   3. thread pool: the data is compressed, then queued to the disk cache of the session (FOdysseyTileDiskCacheFile, in
  *      the directory of FOdysseyTileDiskCacheDirectory);
- *   4. Tick: EvictTiles() releases the uncompressed buffers beyond MaxUncompressedSize, then the compressed buffers already
- *      on disk beyond MaxCompressedSize (least recently used first); they are reloaded when needed.
- * Reads (GetTileTextures): pending creation texture, GPU cache hit, or an upload batched into an atlas. FOdysseyTileGPUCache
- * keeps the most recently used tiles within MaxGPUSize.
+ *   4. Tick: FOdysseyTileDataEviction releases the uncompressed buffers beyond MaxUncompressedSize, then the compressed
+ *      buffers already on disk beyond MaxCompressedSize (least recently used first); they are reloaded when needed.
+ * Reads (GetTileTextures, served by FOdysseyTileReader): pending creation texture, GPU cache hit, or an upload batched into
+ * an atlas. FOdysseyTileGPUCache keeps the most recently used tiles within MaxGPUSize.
  *
- * Threads and locks:
- * | Data                                     | Threads              | Lock                 |
- * |------------------------------------------|----------------------|----------------------|
- * | FOdysseyTileTable (slot table)           | game, render         | table lock           |
- * | one FOdysseyTile (futures, readbacks)    | game, render         | FOdysseyTile::Mutex  |
- * | FOdysseyTileDataStore (tile data by hash)| render, game         | store lock           |
- * | FOdysseyTileResidency lists and buffers  | game, render         | residency lock       |
- * | FOdysseyTileGPUCache                     | game, render         | GPU cache lock       |
+ * Lock order: a lock is only taken while holding locks that precede it in one of these chains, which share only the store
+ * lock:
+ *   - store lock -> table lock -> FOdysseyTile::Mutex -> GPU cache lock;
+ *   - store lock -> residency lock -> CacheStateMutex of FOdysseyTileData;
+ *   - store lock -> disk file queue lock (QueueMutex of FOdysseyTileDiskCacheFile).
  *
  * Known limitation: tiles are never released during a session; only their buffers are evicted.
  */
@@ -155,12 +152,10 @@ public:
     TArray<FCreatedTile> CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, uint32 InTileSize, EPixelFormat InTileFormat);
 
     /**
-     * Returns, for each TileId, a FTextureRHIRef containing the Tile's Texture
-     * The returned FTextureRHIRef can be invalid, indicating an empty texture
-     * Please check FTextureRHIRef::IsValid() before using it
-     * Does not wait for queued render commands on the game thread. Consume the returned futures
-     * in a render command queued after this call, or after IsReady(). Resident CPU data may be
-     * loaded synchronously from the disk/compression cache.
+     * Returns a future of the texture of each id of InTileIds at InTileSize and InTileFormat, in order. A future holds a
+     * null handle for an empty tile or an id that designates none. Game thread only.
+     * Does not wait for queued render commands: consume the futures in a render command queued after this call, or once
+     * IsReady(). The pixels of an evicted tile may be decompressed or read from the disk cache synchronously.
      */
     TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const;
 

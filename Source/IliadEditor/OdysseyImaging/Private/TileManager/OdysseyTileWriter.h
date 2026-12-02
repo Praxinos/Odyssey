@@ -23,7 +23,10 @@ class FOdysseyTileReader;
 class FOdysseyTileTable;
 class UTexture;
 
-/** Creates new tile versions from textures, and publishes the data of each once its readback completes. */
+/**
+ * Creates new tile versions from textures, and publishes the data of each once its readback completes. Called on the game
+ * thread; its render commands run on the render thread. Owns no lock: PendingTilesToReadBack is game thread only.
+ */
 class FOdysseyTileWriter
 {
 public:

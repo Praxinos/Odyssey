@@ -15,7 +15,8 @@ class FRHIGPUTextureReadback;
 
 /**
  * Records a version of a tile, from its creation to the publication of its data. Its owner reads and writes its fields
- * directly; several versions may end up sharing one tile data.
+ * directly; several versions may end up sharing one tile data. Used from the game and render threads; Id is read without
+ * lock.
  */
 class FOdysseyTile
 {

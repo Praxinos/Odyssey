@@ -13,7 +13,10 @@
 
 class FOdysseyTileData;
 
-/** Holds every tile data of the session, one per distinct content: a new pixel buffer reuses the data of the same bytes. */
+/**
+ * Holds every tile data of the session, one per distinct content: a new pixel buffer reuses the data of the same bytes.
+ * Used from the game thread and the render thread, under the store lock.
+ */
 class FOdysseyTileDataStore
 {
 public:
@@ -55,7 +58,7 @@ private:
 private:
     /** The services handed to every tile data the store creates. */
     const FOdysseyTileServices Services;
-    /** Guards HashToTileData. */
+    /** The store lock: guards HashToTileData. */
     FCriticalSection Mutex;
     /** The tile data by content hash; data of the same hash and different bytes share a key. */
     TMultiMap<FIoHash, TSharedPtr<FOdysseyTileData>> HashToTileData;

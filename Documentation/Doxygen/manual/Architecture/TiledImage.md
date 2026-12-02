@@ -32,29 +32,43 @@ No `FChange` is needed: undo goes through `UObject::Modify()` of the tiled image
 ## FOdysseyTileManager
 
 The singleton, created and destroyed by the `OdysseyImaging` module, holds every tile of the editor session.
+It is a facade over the components of `Private/TileManager/`:
+
+- `FOdysseyTileTable`: the tile slots; a stale id, whose version was found empty, finds nothing.
+- `FOdysseyTile`: one version of a tile, and its readback.
+- `FOdysseyTileData`: the pixels of one content: uncompressed and compressed buffers, compression, disk cache.
+- `FOdysseyTileDataStore`: one tile data per content hash, so that duplicated cells and layers cost almost nothing.
+- `FOdysseyTileResidency` and `FOdysseyTileDataEviction`: the LRU order of the buffers in RAM, and the buffers that
+  leave it.
+- `FOdysseyTileGPUCache`: the most recently used tile textures within MaxGPUSize, repacked into cache pages;
+  the uploads are batched.
+- `FOdysseyTileReader`: tile id -> GPU texture.
+- `FOdysseyTileWriter`: texture -> new tile versions, and their readbacks.
+- `Odyssey::TilePixels`: cutting CPU pixels into tile buffers, and the empty test.
+- Shared types: `FOdysseyTileManagerStats`, `FOdysseyTileAtlasTexture`, `FOdysseyTileTextureHandle`,
+  `FOdysseyTileServices` and `OdysseyTileWriteTypes.h`.
 
 ```
  CopyFromTexture (game thread)
-   -> CreateOrUpdateTiles (render graph): draw the source into a GPU atlas, test the empty tiles, enqueue a readback
+   -> CreateOrUpdateTiles -> writer (render graph): draw the source into a GPU atlas, test the empty tiles,
+      enqueue a readback
  Tick (game thread)
-   -> readback ready, processed by a render command: empty tile -> slot freed;
-      otherwise hash -> deduplicate -> FTileData (uncompressed, in RAM)
+   -> writer PollReadBacks: a ready readback is processed by a render command: empty tile -> slot freed;
+      otherwise hash -> data store -> FOdysseyTileData (uncompressed, in RAM); the creation texture goes to the GPU cache
    -> compress on the thread pool -> append to the session disk file
-   -> eviction (LRU): uncompressed buffers above MaxUncompressedSize, then compressed buffers above MaxCompressedSize
+   -> EvictTiles (LRU): uncompressed buffers above MaxUncompressedSize, then compressed buffers above MaxCompressedSize
       once they are on disk; a buffer is reloaded (decompressed, or read from disk) when needed
  BuildRenderFunction / GetTileTextures
-   -> pending creation texture, or GPU cache hit, or upload; the GPU cache keeps the most recently used tiles
-      within MaxGPUSize, repacked into compact atlases
+   -> reader: pending creation texture, or GPU cache hit, or GPU cache UploadBatch, then Maintain
 ```
 
-- Identical tiles share one `FTileData` (deduplication by hash): duplicated cells and layers cost almost nothing.
 - The budgets are per-user editor settings: *Editor Preferences > Plugins > Odyssey - Tile Manager*
   (`UOdysseyTileManagerSettings`, sizes in MB of 10^6 bytes).
 - The session directory is under `Saved/Temp/OdysseyTileManager`, deleted on exit; the directories of crashed sessions
   are deleted by the next session (`FOdysseyTileDiskCacheDirectory`).
 - `UOdysseyTileManagerBlueprintLibrary` gives Blueprint access to the statistics and to `EvictAllTiles`, for diagnostics.
 
-See the overview comment of `OdysseyTileManager.h` for the threads and locks.
+Each component documents its threads and its lock; the facade, `OdysseyTileManager.h`, documents the global lock order.
 
 ## Bridge with CPU blocks (transitional)
 

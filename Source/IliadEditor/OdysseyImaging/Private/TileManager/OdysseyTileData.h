@@ -12,9 +12,13 @@
 #include "OdysseyTileDiskCacheFile.h"
 #include "TileManager/OdysseyTileResidency.h"
 
-/** Holds the pixels of a deduplicated tile, in RAM and in the disk cache. Several tiles may share one tile data. Safe to call from any thread. */
 struct FOdysseyTileServices;
 
+/**
+ * Holds the pixels of a deduplicated tile, in RAM and in the disk cache. Several tiles may share one tile data. Safe to
+ * call from any thread; used from the game and render threads, compressed on the thread pool, and told its disk cache
+ * location by the writer of the disk cache.
+ */
 class FOdysseyTileData
     : public TSharedFromThis<FOdysseyTileData>
 {
@@ -30,15 +34,15 @@ public:
 
 public:
     /**
-     * Returns the uncompressed pixels in OutBuffer, reloading them if they were evicted; may block. Marks the data as the most
-     * recently used.
+     * Returns the uncompressed pixels in OutBuffer, reloading them if they were evicted; may block, holding the residency lock
+     * while it decompresses them or reads the disk cache. Marks the data as the most recently used.
      * @return False when the pixels cannot be read again.
      */
     bool GetUncompressedBuffer(FSharedBuffer& OutBuffer) const;
 
     /**
-     * Returns the compressed pixels in OutBuffer, reloading them if they were evicted; may block. Marks the data as the most
-     * recently used.
+     * Returns the compressed pixels in OutBuffer, reloading them if they were evicted; may block, holding the residency lock
+     * while it reads the disk cache. Marks the data as the most recently used.
      * @return False when the pixels cannot be read again.
      */
     bool GetCompressedBuffer(FCompressedBuffer& OutBuffer) const;
@@ -79,7 +83,7 @@ private:
         Failed
     };
 
-    /** Guards CacheState and DiskCacheLocation. Taken after the residency lock, never before. */
+    /** Guards CacheState and DiskCacheLocation. */
     mutable FCriticalSection CacheStateMutex;
     /** The hash of the uncompressed pixels. */
     FIoHash Hash;
@@ -98,8 +102,8 @@ private:
 
     /** The InServices given to the factory that created this data. */
     const FOdysseyTileServices* Services = nullptr;
-    /** The place of the data in the uncompressed list of the residency; null when out of it. */
+    /** The place of the data in the uncompressed list of the residency; null when out of it. Guarded by the residency lock. */
     mutable FOdysseyTileResidency::FNode* UncompressedLRUNode = nullptr;
-    /** The place of the data in the compressed list of the residency; null when out of it. */
+    /** The place of the data in the compressed list of the residency; null when out of it. Guarded by the residency lock. */
     mutable FOdysseyTileResidency::FNode* CompressedLRUNode = nullptr;
 };

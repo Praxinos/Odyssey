@@ -63,7 +63,7 @@ FOdysseyTileGPUCache::UploadBatch(uint32 InTileSize, EPixelFormat InFormat, TArr
         ](FRHICommandListImmediate& RHICmdList) mutable -> void
         {
             // One render command uploads the batch into new atlases, caches it and maintains the cache before fulfilling the promises.
-            TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::GetTileTextures_UploadRenderThread);
+            TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::UploadBatch_RenderThread);
 
             const uint32 MaxTilesPerAtlas = GetMaxTilesPerAtlas(TileSize, PixelFormat);
             const uint32 NumAtlases = (Uploads.Num() + MaxTilesPerAtlas - 1) / MaxTilesPerAtlas;
@@ -74,7 +74,7 @@ FOdysseyTileGPUCache::UploadBatch(uint32 InTileSize, EPixelFormat InFormat, TArr
             {
                 const uint32 NumTilesInAtlas = FMath::Min(MaxTilesPerAtlas, Uploads.Num() - AtlasIndex * MaxTilesPerAtlas);
                 const TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
-                const TRefCountPtr<IPooledRenderTarget> AtlasTarget = CreateRenderTarget(Atlas->GetTexture(), TEXT("FOdysseyTileManager::TileAtlasTexture"));
+                const TRefCountPtr<IPooledRenderTarget> AtlasTarget = CreateRenderTarget(Atlas->GetTexture(), TEXT("FOdysseyTileGPUCache::UploadAtlas"));
                 FRDGTextureRef AtlasTexture = GraphBuilder.RegisterExternalTexture(AtlasTarget);
 
                 for (uint32 TileIndex = 0; TileIndex < NumTilesInAtlas; TileIndex++)
@@ -195,7 +195,7 @@ FOdysseyTileGPUCache::RequestMaintenance()
     {
         return;
     }
-    ENQUEUE_RENDER_COMMAND(OdysseyMaintainGPUCache)([this](FRHICommandListImmediate& RHICmdList)
+    ENQUEUE_RENDER_COMMAND(FOdysseyTileGPUCache_Maintain)([this](FRHICommandListImmediate& RHICmdList) -> void
     {
         bMaintenanceQueued = false;
         Maintain(RHICmdList);
@@ -225,7 +225,7 @@ FOdysseyTileGPUCache::Maintain(FRHICommandListImmediate& RHICmdList)
 bool
 FOdysseyTileGPUCache::TryTakeSnapshot(FSnapshot& OutSnapshot)
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::Snapshot);
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::TryTakeSnapshot);
     FScopeLock Lock(&Mutex);
     if (!bDirty)
     {
@@ -494,7 +494,7 @@ FOdysseyTileGPUCache::CopyPage(FRHICommandListImmediate& RHICmdList, FRDGBuilder
 bool
 FOdysseyTileGPUCache::TryPublish(uint64 InStartRevision, TMap<FKey, FCachedTile>& InOutPacked)
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::Publish);
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::TryPublish);
     FScopeLock Lock(&Mutex);
     if (InStartRevision != Revision)
     {
@@ -571,7 +571,7 @@ FOdysseyTileGPUCache::AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef
     Params->Texture = OutAtlasTexture;
 
     GraphBuilder.AddPass(
-        RDG_EVENT_NAME("UOdysseyTiledImage::AddWriteTilePass"),
+        RDG_EVENT_NAME("FOdysseyTileGPUCache::AddWriteTilePass"),
         Params,
         ERDGPassFlags::Copy | ERDGPassFlags::NeverCull,
         [OutAtlasTexture, InBuffer, InTilePositionInAtlas, InTileSize](FRHICommandList& RHICmdList) -> void

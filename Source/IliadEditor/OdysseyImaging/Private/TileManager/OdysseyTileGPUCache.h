@@ -18,7 +18,8 @@ class FRHICommandListImmediate;
 
 /**
  * Keeps the most recently used tile textures on the GPU within a budget, packed into cache atlases of GPUCachePageBytes.
- * Any thread unless stated. It never calls another tile component while holding its lock.
+ * Any thread unless stated; used from the game and render threads, under the GPU cache lock. It takes no other lock while
+ * holding it.
  */
 class FOdysseyTileGPUCache
 {
@@ -230,7 +231,7 @@ private:
 private:
     /** Counts the cached tiles, their bytes and the uploads. */
     FOdysseyTileManagerStats& Stats;
-    /** Guards every member below except bMaintenanceQueued. */
+    /** The GPU cache lock: guards every member below except bMaintenanceQueued. */
     mutable FCriticalSection Mutex;
     /** The cached textures. */
     TMap<FKey, FCachedTile> Textures;
