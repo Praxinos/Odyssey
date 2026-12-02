@@ -58,8 +58,11 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     cell->BuildRenderPipeline(childRenderFunction);
 
     // Thumbnails show encoded colors, as the cells blended with encoded colors render them.
-    if (cell->GetContentColorConversion(nullptr) == EOdysseyColorConversion::None)
+    const UOdysseyAnimation* Animation = cell->GetAnimation();
+    if (!Animation || Animation->UsesLinearCompositing())
+    {
         childRenderFunction = IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), EOdysseyColorConversion::Encode);
+    }
 
     FIntRect srcRect = cell->GetDefaultRenderRect();
     ENQUEUE_RENDER_COMMAND(UOdysseyAnimationCellThumbnailRenderer_Draw)(
