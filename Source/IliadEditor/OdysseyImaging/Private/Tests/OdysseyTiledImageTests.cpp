@@ -52,7 +52,7 @@ struct FOdysseyTileManagerTestAccess
         FScopeLock Lock(&Manager.GPUCacheMutex);
         for (const auto& Pair : Manager.GPUAtlases)
         {
-            if (!Pair.Value->IsCacheAtlas())
+            if (Pair.Value->GetUsage() != EOdysseyTileAtlasUsage::Cache)
             {
                 return false;
             }

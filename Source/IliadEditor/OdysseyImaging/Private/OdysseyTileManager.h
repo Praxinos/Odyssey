@@ -14,7 +14,9 @@
 #include "OdysseyTileDiskCacheDirectory.h"
 #include "OdysseyTileDiskCacheFile.h"
 #include "OdysseyTileId.h"
+#include "TileManager/OdysseyTileAtlasTexture.h"
 #include "TileManager/OdysseyTileManagerStats.h"
+#include "TileManager/OdysseyTileTextureHandle.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
 
 class UTexture;
@@ -56,8 +58,6 @@ public:
     static FString GetCacheOnDiskPath();
 
 private:
-    class FTileAtlas;
-
     /** Returns the disk cache of the tile buffers, initializing the manager if needed. */
     static FOdysseyTileDiskCacheFile& GetCacheOnDiskFile();
 
@@ -65,56 +65,10 @@ public:
     //Public structs/classes
     using FCreatedTile = FOdysseyCreatedTile;
 
-    class FTileTextureHandle
-    {
-        friend class FOdysseyTileManager;
-    public:
-        /** Holds an immutable location, keeping already submitted renders valid during compaction. */
-        ~FTileTextureHandle();
-        FTileTextureHandle();
-        FTileTextureHandle(TSharedPtr<FTileAtlas> InAtlas, uint32 InTileIndexInAtlas);
-
-    public:
-        FTextureRHIRef GetTextureRHI() const;
-        FIntRect GetRectInTexture() const;
-        FIntPoint GetPositionInTexture() const;
-
-    private:
-        /** Defines the Atlas containing the Tile */
-        TSharedPtr<FTileAtlas> Atlas;
-
-        /** The slice of the Atlas containing the Tile */
-        uint32 TileIndexInAtlas;
-    };
+    using FTileTextureHandle = FOdysseyTileTextureHandle;
 
 private:
     //Private structs/classes
-
-    class FTileAtlas
-    {
-    public:
-        FTileAtlas() = default;
-        FTileAtlas(FRHICommandList& InRHICmdList, uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, bool bInCacheAtlas = false);
-        static FRHITextureCreateDesc GetTextureDesc(uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, bool bInCacheAtlas);
-
-    public:
-        FTextureRHIRef GetTexture() const { return Texture; };
-
-        FIntRect GetTileRect(uint32 InTileIndexInAtlas) const;
-        FIntPoint GetTilePosition(uint32 InTileIndexInAtlas) const;
-        uint64 GetSizeInBytes() const { return SizeInBytes; }
-        uint32 GetCapacity() const { return WidthInTiles * HeightInTiles; }
-        bool IsCacheAtlas() const { return bCacheAtlas; }
-
-    private:
-        FTextureRHIRef Texture;
-
-        uint32 WidthInTiles;
-        uint32 HeightInTiles;
-        uint32 TileSize;
-        uint64 SizeInBytes = 0;
-        bool bCacheAtlas = false;
-    };
 
     /**
      * FTileData contains the real Tile Data after GPU ReadBack
@@ -433,7 +387,6 @@ private:
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FOdysseyTileManager, STATGROUP_Tickables); }
 
 private:
-    friend class FTileTextureHandle;
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FOdysseyTileManagerTestAccess;
 #endif
@@ -443,7 +396,7 @@ private:
     FCriticalSection GPUCacheMutex;
     TMap<FGPUCacheKey, FGPUCachedTile> GPUTextures;
     TMap<FGPUCacheKey, TSharedFuture<TSharedPtr<FTileTextureHandle>>> PendingGPUTextures;
-    TMap<FTileAtlas*, TSharedPtr<FTileAtlas>> GPUAtlases;
+    TMap<FOdysseyTileAtlasTexture*, TSharedPtr<FOdysseyTileAtlasTexture>> GPUAtlases;
     uint64 GPUCacheBytes = 0;
     uint64 GPUCacheBudget = 0;
     uint64 GPUUseCounter = 0;

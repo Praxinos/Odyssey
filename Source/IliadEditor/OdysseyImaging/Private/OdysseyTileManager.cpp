@@ -137,7 +137,7 @@ void FOdysseyTileManager::UpdateGPUCacheStats()
     GPUCacheBytes = 0;
     for (const auto& Pair : GPUTextures)
     {
-        const TSharedPtr<FTileAtlas>& Atlas = Pair.Value.Handle->Atlas;
+        const TSharedPtr<FOdysseyTileAtlasTexture>& Atlas = Pair.Value.Handle->GetAtlas();
         if (!GPUAtlases.Contains(Atlas.Get()))
         {
             GPUCacheBytes += Atlas->GetSizeInBytes();
@@ -160,7 +160,7 @@ void FOdysseyTileManager::CacheGPUTexture(const FGPUCacheKey& Key, TSharedPtr<FT
         Existing->LastUsed = ++GPUUseCounter;
         return;
     }
-    const TSharedPtr<FTileAtlas> Atlas = Handle->Atlas;
+    const TSharedPtr<FOdysseyTileAtlasTexture> Atlas = Handle->GetAtlas();
     GPUTextures.Add(Key, {MoveTemp(Handle), ++GPUUseCounter});
     if (!GPUAtlases.Contains(Atlas.Get()))
     {
@@ -271,7 +271,7 @@ void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
         {
             return *Found;
         }
-        const FRHITextureCreateDesc Desc = FTileAtlas::GetTextureDesc(Group.TileSize, Group.Format, Count, true);
+        const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
         const uint64 TexelBytes = uint64(Desc.Extent.X) * Desc.Extent.Y * GPixelFormats[Group.Format].BlockBytes;
         const uint64 Bytes = FMath::Max<uint64>(TexelBytes, RHICalcTexturePlatformSize(Desc).Size);
         Group.PageSizes.Add(Count, Bytes);
@@ -327,16 +327,16 @@ void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
     for (auto& Pair : Groups)
     {
         FGroup& Group = Pair.Value;
-        TMap<FTileAtlas*, uint32> Counts;
+        TMap<FOdysseyTileAtlasTexture*, uint32> Counts;
         for (const FItem& Item : Group.Items)
         {
-            ++Counts.FindOrAdd(Item.Tile.Handle->Atlas.Get());
+            ++Counts.FindOrAdd(Item.Tile.Handle->GetAtlas().Get());
         }
         TArray<FItem> ToPack;
         for (const FItem& Item : Group.Items)
         {
-            const TSharedPtr<FTileAtlas>& Atlas = Item.Tile.Handle->Atlas;
-            if (Atlas->IsCacheAtlas() && Atlas->GetCapacity() == Group.MaxTiles
+            const TSharedPtr<FOdysseyTileAtlasTexture>& Atlas = Item.Tile.Handle->GetAtlas();
+            if (Atlas->GetUsage() == EOdysseyTileAtlasUsage::Cache && Atlas->GetCapacity() == Group.MaxTiles
                 && Counts.FindChecked(Atlas.Get()) == Group.MaxTiles)
             {
                 // A full page already has no holes. Leave its handles and texture untouched.
@@ -350,13 +350,13 @@ void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
         for (int32 Start = 0; Start < ToPack.Num(); Start += Group.MaxTiles)
         {
             const uint32 Count = FMath::Min<uint32>(Group.MaxTiles, ToPack.Num() - Start);
-            const FRHITextureCreateDesc Desc = FTileAtlas::GetTextureDesc(Group.TileSize, Group.Format, Count, true);
-            TSharedPtr<FTileAtlas> SourceAtlas = ToPack[Start].Tile.Handle->Atlas;
-            bool bAlreadyPacked = SourceAtlas->IsCacheAtlas()
+            const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
+            TSharedPtr<FOdysseyTileAtlasTexture> SourceAtlas = ToPack[Start].Tile.Handle->GetAtlas();
+            bool bAlreadyPacked = SourceAtlas->GetUsage() == EOdysseyTileAtlasUsage::Cache
                 && SourceAtlas->GetTexture()->GetDesc().Extent == Desc.Extent;
             for (uint32 Index = 0; Index < Count && bAlreadyPacked; ++Index)
             {
-                bAlreadyPacked = ToPack[Start + Index].Tile.Handle->Atlas == SourceAtlas;
+                bAlreadyPacked = ToPack[Start + Index].Tile.Handle->GetAtlas() == SourceAtlas;
             }
             if (bAlreadyPacked)
             {
@@ -368,7 +368,7 @@ void FOdysseyTileManager::MaintainGPUCache(FRHICommandListImmediate& RHICmdList)
                 continue;
             }
             // The last page is sized to its remaining contents, never to a large fixed capacity.
-            TSharedPtr<FTileAtlas> Atlas = MakeShared<FTileAtlas>(RHICmdList, Group.TileSize, Group.Format, Count, true);
+            TSharedPtr<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, Group.TileSize, Group.Format, Count, EOdysseyTileAtlasUsage::Cache);
             FRDGTextureRef Destination = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("OdysseyPackedTileCache")));
             for (uint32 Index = 0; Index < Count; ++Index)
             {
@@ -628,7 +628,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
             {
                 //Create an Atlas Texture containing the new tiles
                 uint32 NumTilesInAtlas = FMath::Min(MaxTilesPerAtlas, TilesToCreate.Num() - AtlasIndex * MaxTilesPerAtlas);
-                TSharedRef<FTileAtlas> Atlas = MakeShared<FTileAtlas>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
+                TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
                 FRDGTextureRef AtlasTexture = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("FOdysseyTileManager::TileAtlasTexture")));
 
                 TArray<FIntPoint> TilePositionsInAtlas;
@@ -1286,7 +1286,7 @@ FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, ui
                 {
                     //Create an Atlas Texture containing the new tiles
                     uint32 NumTilesInAtlas = FMath::Min(MaxTilesPerAtlas, Buffers.Num() - AtlasIndex * MaxTilesPerAtlas);
-                    TSharedRef<FTileAtlas> Atlas = MakeShared<FTileAtlas>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
+                    TSharedRef<FOdysseyTileAtlasTexture> Atlas = MakeShared<FOdysseyTileAtlasTexture>(RHICmdList, TileSize, PixelFormat, NumTilesInAtlas);
                     FRDGTextureRef AtlasTexture = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(Atlas->GetTexture(), TEXT("FOdysseyTileManager::TileAtlasTexture")));
 
                     for (uint32 TileIndex = 0; TileIndex < NumTilesInAtlas; TileIndex++)
@@ -1960,99 +1960,4 @@ FOdysseyTileManager::FTileData::WaitUntilCachedOnDisk()
     //CacheCompressedCompletionEvent's Value has been set
     CacheCompressedCompletionEvent.Wait();
     CacheOnDiskCompletionEvent.Wait();
-}
-
-FRHITextureCreateDesc FOdysseyTileManager::FTileAtlas::GetTextureDesc(uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, bool bInCacheAtlas)
-{
-    const uint32 Height = FMath::RoundUpToPowerOfTwo((InNumTiles - 1) / Odyssey::TileUtils::MaxAtlasDimensionInTiles + 1);
-    const uint32 Width = (InNumTiles - 1) / Height + 1;
-    return FRHITextureCreateDesc::Create2D(TEXT("FOdysseyTileManager::FTileAtlas::Texture"))
-        .SetExtent(Width * InTileSize, Height * InTileSize)
-        .SetFormat(InTileFormat)
-        .SetClearValue(FClearValueBinding::Transparent)
-        .SetFlags(ETextureCreateFlags::ShaderResource | (bInCacheAtlas ? ETextureCreateFlags::None : ETextureCreateFlags::RenderTargetable));
-}
-
-FOdysseyTileManager::FTileAtlas::FTileAtlas(FRHICommandList& InRHICmdList, uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, bool bInCacheAtlas)
-    : TileSize(InTileSize)
-    , bCacheAtlas(bInCacheAtlas)
-{
-    HeightInTiles = FMath::RoundUpToPowerOfTwo((InNumTiles - 1) / Odyssey::TileUtils::MaxAtlasDimensionInTiles + 1);
-    WidthInTiles = (InNumTiles - 1) / HeightInTiles + 1;
-    FIntPoint AtlasSize(WidthInTiles * InTileSize, HeightInTiles * InTileSize);
-
-    const FRHITextureCreateDesc CreateDesc = GetTextureDesc(InTileSize, InTileFormat, InNumTiles, bInCacheAtlas);
-
-    Texture = InRHICmdList.CreateTexture(CreateDesc);
-    SizeInBytes = FMath::Max<uint64>(uint64(AtlasSize.X) * AtlasSize.Y * GPixelFormats[InTileFormat].BlockBytes,
-        RHICalcTexturePlatformSize(CreateDesc).Size);
-#if RHI_ENABLE_RESOURCE_INFO
-    FRHIResourceInfo Info;
-    if (Texture->GetResourceInfo(Info))
-    {
-        SizeInBytes = FMath::Max<uint64>(SizeInBytes, Info.VRamAllocation.AllocationSize);
-    }
-#endif
-}
-
-FIntRect
-FOdysseyTileManager::FTileAtlas::GetTileRect(uint32 InTileIndexInAtlas) const
-{
-    FIntPoint Position = GetTilePosition(InTileIndexInAtlas);
-    return FIntRect(
-        Position,
-        Position + FIntPoint(TileSize, TileSize)
-    );
-}
-
-FIntPoint
-FOdysseyTileManager::FTileAtlas::GetTilePosition(uint32 InTileIndexInAtlas) const
-{
-    return FIntPoint(
-        TileSize * (InTileIndexInAtlas % WidthInTiles),
-        TileSize * (InTileIndexInAtlas / WidthInTiles)
-    );
-}
-
-FOdysseyTileManager::FTileTextureHandle::~FTileTextureHandle()
-{
-}
-
-FOdysseyTileManager::FTileTextureHandle::FTileTextureHandle()
-    : Atlas()
-    , TileIndexInAtlas(INDEX_NONE)
-{
-}
-
-FOdysseyTileManager::FTileTextureHandle::FTileTextureHandle(TSharedPtr<FTileAtlas> InAtlas, uint32 InTileIndexInAtlas)
-    : Atlas(InAtlas)
-    , TileIndexInAtlas(InTileIndexInAtlas)
-{
-}
-
-FTextureRHIRef
-FOdysseyTileManager::FTileTextureHandle::GetTextureRHI() const
-{
-    if (!Atlas)
-        return FTextureRHIRef();
-
-    return Atlas->GetTexture();
-}
-
-FIntRect
-FOdysseyTileManager::FTileTextureHandle::GetRectInTexture() const
-{
-    if (!Atlas)
-        return FIntRect();
-
-    return Atlas->GetTileRect(TileIndexInAtlas);
-}
-
-FIntPoint
-FOdysseyTileManager::FTileTextureHandle::GetPositionInTexture() const
-{
-    if (!Atlas)
-        return FIntPoint();
-
-    return Atlas->GetTilePosition(TileIndexInAtlas);
 }
