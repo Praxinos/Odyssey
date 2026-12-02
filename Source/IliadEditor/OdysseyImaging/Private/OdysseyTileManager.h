@@ -348,9 +348,9 @@ private:
     TArray<TSharedPtr<FTile>> PendingTilesToReadBack;
 
     FOdysseyTileManagerStats Stats;
-    /** Orders the buffers of the tile data resident in RAM. */
+    /** The residency of every tile data this manager creates; TileServices and Eviction point to it. */
     FOdysseyTileResidency Residency;
-    /** What the tile data reach outside themselves; declared after Stats and Residency, which it points to. */
+    /** The services handed to every tile data this manager creates. */
     FOdysseyTileServices TileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile };
     /** Evicts tile buffers from RAM under the budgets of UOdysseyTileManagerSettings. */
     FOdysseyTileDataEviction Eviction{ Residency, Stats };

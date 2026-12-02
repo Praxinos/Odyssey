@@ -11,9 +11,10 @@
 
 #include "OdysseyTileDiskCacheFile.h"
 #include "TileManager/OdysseyTileResidency.h"
-#include "TileManager/OdysseyTileServices.h"
 
 /** Holds the pixels of a deduplicated tile, in RAM and in the disk cache. Several tiles may share one tile data. Safe to call from any thread. */
+struct FOdysseyTileServices;
+
 class FOdysseyTileData
     : public TSharedFromThis<FOdysseyTileData>
 {
@@ -95,7 +96,7 @@ private:
     /** Completes once the pixels are written to the disk cache, or the write failed. */
     TFuture<void> CacheOnDiskCompletionEvent;
 
-    /** What the data reaches outside itself; InServices of the factory, which outlives the data. */
+    /** The InServices given to the factory that created this data. */
     const FOdysseyTileServices* Services = nullptr;
     /** The place of the data in the uncompressed list of the residency; null when out of it. */
     mutable FOdysseyTileResidency::FNode* UncompressedLRUNode = nullptr;

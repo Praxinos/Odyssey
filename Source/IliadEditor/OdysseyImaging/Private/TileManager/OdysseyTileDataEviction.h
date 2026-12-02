@@ -12,7 +12,7 @@ class FOdysseyTileResidency;
 class FOdysseyTileDataEviction
 {
 public:
-    /** Evicts the buffers that InResidency orders, measuring them with InStats; both outlive the eviction. */
+    /** Creates an eviction over InResidency and InStats, which must outlive it. */
     FOdysseyTileDataEviction(FOdysseyTileResidency& InResidency, FOdysseyTileManagerStats& InStats);
 
     /**

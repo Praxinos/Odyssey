@@ -9,6 +9,7 @@
 
 #include "TileManager/OdysseyTileManagerLog.h"
 #include "TileManager/OdysseyTileManagerStats.h"
+#include "TileManager/OdysseyTileServices.h"
 
 TSharedRef<FOdysseyTileData>
 FOdysseyTileData::FromUncompressedBuffer(const FOdysseyTileServices& InServices, const FIoHash& InHash, const FSharedBuffer& InUncompressedBuffer)

@@ -10,12 +10,12 @@ class FOdysseyTileDiskCacheFile;
 class FOdysseyTileManagerStats;
 class FOdysseyTileResidency;
 
-/** What a tile data reaches outside itself, all owned by the tile manager, which outlives its tile data. */
+/** The collaborators a tile data uses beyond its own buffers; every member is set, and they outlive every tile data created with them. */
 struct FOdysseyTileServices
 {
     /** Counts the buffers the tile data hold. */
     FOdysseyTileManagerStats* Stats = nullptr;
-    /** Orders the buffers of the tile data resident in RAM. */
+    /** The residency the tile data link their resident buffers into. */
     FOdysseyTileResidency* Residency = nullptr;
     /** Returns the disk cache of the session, starting the session if needed. */
     TFunction<FOdysseyTileDiskCacheFile&()> GetDiskCacheFile;
