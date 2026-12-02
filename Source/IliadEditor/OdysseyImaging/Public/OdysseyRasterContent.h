@@ -8,6 +8,7 @@
 #include "UObject/ObjectPtr.h"
 
 #include "OdysseyColorConversion.h"
+#include "OdysseyEditSessionAlpha.h"
 #include "OdysseyTextureRenderingAbility.h"
 
 #include <ULIS>
@@ -41,7 +42,7 @@ class UTextureRenderTarget2D;
  * - preview: FOdysseyRasterEditPreview, which makes the views of a source show the active edit sessions;
  * - media: FOdysseyMediaRaster, the weak handle the layer or cell gives the tools.
  *
- * Threading: game thread only. Write(), the conversions of EnsureImage(), BeginEditSession() and Clear() of a content whose
+ * Threading: game thread only. Write(), BeginEditSession(), the conversions of EnsureImage() and Clear() of a content whose
  * alpha is locked wait for the GPU. Read() only enqueues the render: flush the rendering commands before reading the
  * destination on the CPU.
  */
@@ -100,10 +101,10 @@ public:
      * @param InImage The owner's instanced property holding the tiled image. It must outlive this object.
      * @param InGetDescription Returns the content the owner expects.
      * @param InOnChanged Called when pixels changed.
-     * @param InIsAlphaLocked Returns true when edits must keep the alpha of the content.
+     * @param InAlphaLockedQuery Returns true when edits must keep the alpha of the content.
      */
     FOdysseyRasterContent(UObject& InOwner, const FGuid& InRenderingId, TObjectPtr<UOdysseyTiledImage>& InImage,
-        FGetDescription InGetDescription, FOnChanged InOnChanged, FIsAlphaLocked InIsAlphaLocked);
+        FGetDescription InGetDescription, FOnChanged InOnChanged, FIsAlphaLocked InAlphaLockedQuery);
 
     FOdysseyRasterContent(const FOdysseyRasterContent&) = delete;
     FOdysseyRasterContent& operator=(const FOdysseyRasterContent&) = delete;
@@ -136,11 +137,15 @@ public:
     /**
      * Begins an edit of the content: the tool writes into the render target of the session, initialized with the pixels of the content,
      * which the views show until it is committed or ended. Ends the active edit of this content, if any.
-     * The edit keeps the alpha of the content when it is locked. Its commit is undoable within a transaction,
-     * and notifies the owner that pixels changed.
+     * Its commit is undoable within a transaction, and notifies the owner that pixels changed.
+     * @param LockedAlpha Who keeps the alpha when it is locked; pass OwnedByWriter when the tool keeps it while writing.
+     *        Ignored when the alpha is not locked.
      * @return Null when the owner cannot hold content or the rendering is unavailable.
      */
-    TSharedPtr<FOdysseyRasterEditSession> BeginEditSession();
+    TSharedPtr<FOdysseyRasterEditSession> BeginEditSession(EOdysseyEditSessionAlpha LockedAlpha = EOdysseyEditSessionAlpha::RestoredFromOriginal);
+
+    /** Returns the answer of the owner's FIsAlphaLocked, false when the owner gave none; tools keeping the alpha read it. */
+    bool IsAlphaLocked() const;
 
     /**
      * Creates a render target holding pixels in the tile format, as large as the content, to read or write the content.
@@ -207,7 +212,8 @@ private:
     TObjectPtr<UOdysseyTiledImage>& Image;
     FGetDescription GetDescription;
     FOnChanged OnChanged;
-    FIsAlphaLocked IsAlphaLocked;
+    /** Asks the owner whether edits must keep the alpha of the content; unset when the owner never locks it. */
+    FIsAlphaLocked AlphaLockedQuery;
 
     /** The image whose undo notification is bound. */
     TWeakObjectPtr<UOdysseyTiledImage> BoundImage;

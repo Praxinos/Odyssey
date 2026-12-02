@@ -9,6 +9,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
+#include "OdysseyEditSessionAlpha.h"
 #include "OdysseyTextureRenderingAbility.h"
 
 class FOdysseyRenderPreview;
@@ -25,12 +26,12 @@ struct FOdysseyRenderContext;
  * in content space: the content transform of the node, e.g. the out of pegs transform of a cell, still applies.
  * Other renders, e.g. thumbnails or exports, show the tiles.
  *
- * A session preserving alpha, e.g. for a layer whose alpha is locked, shows and commits the colors of its target with the alpha
- * of the tiles at its beginning: the views compose both over the area they sample, and the commit composes them once into the target.
+ * A session restoring alpha (EOdysseyEditSessionAlpha::RestoredFromOriginal), e.g. for a layer whose alpha is locked, shows and
+ * commits its colors with the alpha of the tiles at its beginning.
  *
  * At most one session is active per content (rendering id); beginning another one ends it. The registry of active sessions
  * and the delegates are game thread only; Begin() and Commit() wait for the render thread.
- * Memory: one canvas-sized render target in the tile format, plus a copy of the original pixels when alpha is preserved.
+ * Memory: one canvas-sized render target in the tile format, plus a copy of the original pixels when alpha is restored; see End().
  */
 class ODYSSEYIMAGING_API FOdysseyRasterEditSession
     : public TSharedFromThis<FOdysseyRasterEditSession>
@@ -48,7 +49,7 @@ public:
 
     /**
      * Use Begin().
-     * @param InOriginal When preserving alpha, the tiles at the beginning of the session; null otherwise.
+     * @param InOriginal When restoring alpha, the tiles at the beginning of the session; null otherwise.
      */
     FOdysseyRasterEditSession(const FGuid& InRenderingId, UOdysseyTiledImage& InImage, UTextureRenderTarget2D& InTarget,
         UTextureRenderTarget2D* InOriginal = nullptr);
@@ -60,10 +61,11 @@ public:
      * @param RenderingId The rendering id of the edited node.
      * @param Image The tiled image holding the content.
      * @param Size The size of the edited area, from the image origin.
-     * @param bPreserveAlpha True to keep the alpha of the tiles, e.g. for a layer whose alpha is locked: only colors are edited.
+     * @param Alpha RestoredFromOriginal for a locked alpha the writer does not keep.
      * @return The session, or null when Size is empty.
      */
-    static TSharedPtr<FOdysseyRasterEditSession> Begin(const FGuid& RenderingId, UOdysseyTiledImage& Image, FIntPoint Size, bool bPreserveAlpha = false);
+    static TSharedPtr<FOdysseyRasterEditSession> Begin(const FGuid& RenderingId, UOdysseyTiledImage& Image, FIntPoint Size,
+        EOdysseyEditSessionAlpha Alpha = EOdysseyEditSessionAlpha::OwnedByWriter);
 
     /** Returns the active session of a content, if any. */
     static TSharedPtr<FOdysseyRasterEditSession> Find(const FGuid& RenderingId);
@@ -80,7 +82,7 @@ public:
     /** Returns the pixels editors write into, in the tile format. Null once the session ended. */
     UTextureRenderTarget2D* GetTarget() const;
 
-    /** Returns true when the session keeps the alpha of the tiles. */
+    /** Returns true when the session restores the alpha of the tiles (EOdysseyEditSessionAlpha::RestoredFromOriginal). */
     bool PreservesAlpha() const;
 
     bool IsActive() const;
@@ -90,12 +92,12 @@ public:
 
     /**
      * Writes areas of the target into the tiled image, undoable within a transaction, then ends the session.
-     * When preserving alpha, the areas of the target are first given the alpha of the original.
+     * When restoring alpha, the committed areas keep the alpha of the original.
      * @return False when the session already ended or its image was destroyed.
      */
     bool Commit(const TArray<FIntRect>& Rects);
 
-    /** Ends the session: its target is discarded and the views show the tiles again. */
+    /** Ends the session: its render targets are released and the views show the tiles again. */
     void End();
 
     /** Called after a commit, with the committed areas, once the session ended. */
@@ -105,7 +107,7 @@ public:
     void SetOnCommitted(FOnCommitted InOnCommitted);
 
 private:
-    /** When preserving alpha, gives areas of the target the alpha of the original, keeping their colors. */
+    /** When restoring alpha, gives areas of the target the alpha of the original, keeping their colors. */
     void ApplyOriginalAlpha(const TArray<FIntRect>& Rects) const;
 
     IOdysseyTextureRenderingAbility::FRenderFunction BuildRenderFunction() const;
@@ -114,7 +116,7 @@ private:
     FGuid RenderingId;
     TWeakObjectPtr<UOdysseyTiledImage> Image;
     TStrongObjectPtr<UTextureRenderTarget2D> Target;
-    /** When preserving alpha: the tiles at the beginning of the session. */
+    /** When restoring alpha: the tiles at the beginning of the session. */
     TStrongObjectPtr<UTextureRenderTarget2D> Original;
     /** The bounds of the areas invalidated since the beginning, rendered again when the session ends; unset when none. */
     TOptional<FIntRect> InvalidBounds;

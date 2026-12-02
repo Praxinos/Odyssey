@@ -630,6 +630,17 @@ bool FOdysseyTextureLayerEditAlphaLockTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Commit the edit"), Edit->Commit());
     }
     CheckPixels(TEXT("Committed tiles"), ReadImage(Layer->GetTiledImage()));
+
+    // A tool that keeps the locked alpha while writing gets a session that restores nothing.
+    FOdysseyRasterContent& Content = Layer->GetRasterContent();
+    TestTrue(TEXT("The content of a locked layer reports its alpha locked"), Content.IsAlphaLocked());
+    const TSharedPtr<FOdysseyRasterEditSession> OwnedAlpha = Content.BeginEditSession(EOdysseyEditSessionAlpha::OwnedByWriter);
+    const bool bOwnedByWriter = OwnedAlpha.IsValid() && !OwnedAlpha->PreservesAlpha();
+    TestTrue(TEXT("A writer keeping the locked alpha gets a session that does not restore it"), bOwnedByWriter);
+    if (OwnedAlpha)
+    {
+        OwnedAlpha->End();
+    }
     return true;
 }
 

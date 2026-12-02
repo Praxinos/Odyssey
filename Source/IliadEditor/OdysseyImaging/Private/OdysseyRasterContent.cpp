@@ -65,13 +65,13 @@ FOdysseyRasterContent::~FOdysseyRasterContent()
 }
 
 FOdysseyRasterContent::FOdysseyRasterContent(UObject& InOwner, const FGuid& InRenderingId, TObjectPtr<UOdysseyTiledImage>& InImage,
-    FGetDescription InGetDescription, FOnChanged InOnChanged, FIsAlphaLocked InIsAlphaLocked)
+    FGetDescription InGetDescription, FOnChanged InOnChanged, FIsAlphaLocked InAlphaLockedQuery)
     : Owner(InOwner)
     , RenderingId(InRenderingId)
     , Image(InImage)
     , GetDescription(MoveTemp(InGetDescription))
     , OnChanged(MoveTemp(InOnChanged))
-    , IsAlphaLocked(MoveTemp(InIsAlphaLocked))
+    , AlphaLockedQuery(MoveTemp(InAlphaLockedQuery))
 {
 }
 
@@ -221,7 +221,7 @@ FOdysseyRasterContent::MigrateLegacy(TObjectPtr<UTexture2D>& LegacyTexture, TSha
 }
 
 TSharedPtr<FOdysseyRasterEditSession>
-FOdysseyRasterContent::BeginEditSession()
+FOdysseyRasterContent::BeginEditSession(const EOdysseyEditSessionAlpha LockedAlpha)
 {
     check(IsInGameThread());
     if (!EnsureImage())
@@ -230,8 +230,13 @@ FOdysseyRasterContent::BeginEditSession()
     }
 
     // Beginning a session ends the active session of the content.
-    const bool bPreserveAlpha = IsAlphaLocked && IsAlphaLocked();
-    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(RenderingId, *Image, GetDescription().Size, bPreserveAlpha);
+    EOdysseyEditSessionAlpha Alpha = EOdysseyEditSessionAlpha::OwnedByWriter;
+    if (IsAlphaLocked())
+    {
+        Alpha = LockedAlpha;
+    }
+    const FDescription Description = GetDescription();
+    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(RenderingId, *Image, Description.Size, Alpha);
     if (!Session)
     {
         return nullptr;
@@ -288,8 +293,12 @@ FOdysseyRasterContent::Write(UTextureRenderTarget2D& Source, const TArray<FIntRe
 
     // Beginning a session ends the active edit, which started from the previous pixels: committing it would discard this change.
     // The session keeps the alpha of the content when it is locked.
-    const bool bPreserveAlpha = IsAlphaLocked && IsAlphaLocked();
-    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(RenderingId, *Image, Description.Size, bPreserveAlpha);
+    EOdysseyEditSessionAlpha Alpha = EOdysseyEditSessionAlpha::OwnedByWriter;
+    if (IsAlphaLocked())
+    {
+        Alpha = EOdysseyEditSessionAlpha::RestoredFromOriginal;
+    }
+    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(RenderingId, *Image, Description.Size, Alpha);
     if (!Session)
     {
         return false;
@@ -328,6 +337,12 @@ FOdysseyRasterContent::Write(UTextureRenderTarget2D& Source, const TArray<FIntRe
 }
 
 bool
+FOdysseyRasterContent::IsAlphaLocked() const
+{
+    return AlphaLockedQuery && AlphaLockedQuery();
+}
+
+bool
 FOdysseyRasterContent::Clear()
 {
     check(IsInGameThread());
@@ -335,7 +350,8 @@ FOdysseyRasterContent::Clear()
     {
         return false;
     }
-    if (IsAlphaLocked && IsAlphaLocked())
+
+    if (IsAlphaLocked())
     {
         // Transparent pixels keep the alpha of the content: only its colors are cleared.
         TStrongObjectPtr<UTextureRenderTarget2D> Transparent(CreateRenderTarget());

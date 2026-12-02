@@ -41,7 +41,7 @@ FOdysseyRasterEditSession::FOdysseyRasterEditSession(const FGuid& InRenderingId,
 }
 
 TSharedPtr<FOdysseyRasterEditSession>
-FOdysseyRasterEditSession::Begin(const FGuid& RenderingId, UOdysseyTiledImage& Image, FIntPoint Size, bool bPreserveAlpha)
+FOdysseyRasterEditSession::Begin(const FGuid& RenderingId, UOdysseyTiledImage& Image, FIntPoint Size, const EOdysseyEditSessionAlpha Alpha)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyRasterEditSession::Begin);
     check(IsInGameThread());
@@ -59,7 +59,7 @@ FOdysseyRasterEditSession::Begin(const FGuid& RenderingId, UOdysseyTiledImage& I
     UTextureRenderTarget2D* Target = Image.CreateRenderTarget(Size);
     Image.Render(Target, Bounds, FIntPoint::ZeroValue);
     UTextureRenderTarget2D* Original = nullptr;
-    if (bPreserveAlpha)
+    if (Alpha == EOdysseyEditSessionAlpha::RestoredFromOriginal)
     {
         Original = Image.CreateRenderTarget(Size);
         Image.Render(Original, Bounds, FIntPoint::ZeroValue);
@@ -207,8 +207,14 @@ FOdysseyRasterEditSession::End()
     {
         return;
     }
+    // The views drop their RHI references when OnActiveSessionsChanged rebuilds their context; commands already enqueued run first.
+    Target->ReleaseResource();
     Target.Reset();
-    Original.Reset();
+    if (Original.IsValid())
+    {
+        Original->ReleaseResource();
+        Original.Reset();
+    }
     ActiveSessions().RemoveAll([this](const TWeakPtr<FOdysseyRasterEditSession>& Weak)
     {
         return !Weak.IsValid() || Weak.Pin().Get() == this;

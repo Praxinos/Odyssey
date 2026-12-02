@@ -176,7 +176,10 @@ bool FOdysseyRasterEditSessionPreviewTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("A content has a single session"), Session->IsActive());
     PreviewInvalidations.Reset();
     ClearTarget(*Second, Erased);
+    const TWeakObjectPtr<UTextureRenderTarget2D> SecondTarget = Second->GetTarget();
     Second->End();
+    const bool bTargetReleased = !SecondTarget.IsValid() || !SecondTarget->GetResource();
+    TestTrue(TEXT("Ending a session releases its render target"), bTargetReleased);
     TestTrue(TEXT("Ending a session removes its replacement"), RenderPreview->GetContext().Overrides.IsEmpty());
     TestTrue(TEXT("Ending a session renders its edits again"), PreviewInvalidations.Contains(Erased));
     TestTrue(TEXT("Ending a session leaves the tiles"), ReadTileIds(*Image).OrderIndependentCompareEqual(OriginalTiles));
@@ -235,7 +238,7 @@ bool FOdysseyRasterEditSessionPreserveAlphaTest::RunTest(const FString& Paramete
     const TArray<FLinearColor> Original = ReadImage(*Image);
 
     const FGuid Id = FGuid::NewGuid();
-    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(Id, *Image, FIntPoint(TestSize, TestSize), true);
+    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(Id, *Image, FIntPoint(TestSize, TestSize), EOdysseyEditSessionAlpha::RestoredFromOriginal);
     if (!TestTrue(TEXT("Begin a session"), Session.IsValid()))
     {
         return false;
@@ -309,7 +312,7 @@ bool FOdysseyRasterEditSessionPreserveAlphaAreaTest::RunTest(const FString& Para
     TStrongObjectPtr<UOdysseyTiledImage> Image = MakeImage();
     const TArray<FLinearColor> Original = ReadImage(*Image);
     const FGuid Id = FGuid::NewGuid();
-    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(Id, *Image, FIntPoint(TestSize, TestSize), true);
+    TSharedPtr<FOdysseyRasterEditSession> Session = FOdysseyRasterEditSession::Begin(Id, *Image, FIntPoint(TestSize, TestSize), EOdysseyEditSessionAlpha::RestoredFromOriginal);
     if (!TestTrue(TEXT("Begin a session preserving alpha"), Session.IsValid() && Session->PreservesAlpha()))
     {
         return false;
