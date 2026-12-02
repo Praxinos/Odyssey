@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Memory/MemoryView.h"
+#include "Memory/SharedBuffer.h"
 #include "PixelFormat.h"
 #include "RenderGraphFwd.h"
 #include "Serialization/EditorBulkData.h"
@@ -40,8 +41,8 @@ enum class EOdysseyTiledImageFormat : uint8
  * - a tile whose alpha is 0 everywhere is empty and is not kept, whatever its RGB values;
  * - pixel positions are not bounded: pixels outside the canvas of the owner are kept.
  *
- * Undo: Modify() records the tile ids; the tile data is immutable in FOdysseyTileManager. CopyFromTexture() and
- * RemoveAllTiles() call Modify(); Initialize() does not (call Modify() first to make it undoable).
+ * Undo: Modify() records the tile ids; the tile data is immutable in FOdysseyTileManager. Each editing function states
+ * whether it calls Modify().
  * See Documentation/Doxygen/manual/Architecture/TiledImage.md.
  * Game thread only.
  */
@@ -83,6 +84,18 @@ public:
      * @param Offset The offset, in image pixels, from a texture pixel to its position in the image.
      */
     void CopyFromTexture(UTexture* Texture, TConstArrayView<FIntRect> Rects, FIntPoint Offset);
+
+    /**
+     * Copies areas of CPU pixels into the image, as CopyFromTexture() does: the touched tiles are replaced and their pixels
+     * outside the areas are kept. Calls Modify(), so the copy is undoable within a transaction.
+     * To create or migrate whole content without the GPU, see ReplaceTilesFromPixels().
+     * @param Size The size of the pixels, in pixels.
+     * @param Pixels The pixels in the tile pixel format, in rows of Size.X pixels without padding; held until the write has run.
+     * @param Rects The areas of the pixels to copy, clipped to Size.
+     * @param Offset The offset, in image pixels, from a pixel to its position in the image.
+     * @return False, with an error logged, when the pixels cannot be written: e.g. too few, or Size beyond the maximum texture size.
+     */
+    bool CopyFromPixels(FIntPoint Size, FSharedBuffer Pixels, TConstArrayView<FIntRect> Rects, FIntPoint Offset);
 
     /**
      * Replaces the tiles touched by an area with CPU pixels, without going through the GPU. Does not call Modify(), as Initialize():

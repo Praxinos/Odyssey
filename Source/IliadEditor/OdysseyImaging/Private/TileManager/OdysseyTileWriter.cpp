@@ -3,7 +3,6 @@
 
 #include "TileManager/OdysseyTileWriter.h"
 
-#include "Engine/Texture.h"
 #include "GlobalShader.h"
 #include "Misc/ScopeLock.h"
 #include "PooledRenderTarget.h"
@@ -23,6 +22,7 @@
 #include "TileManager/OdysseyTileData.h"
 #include "TileManager/OdysseyTileDataStore.h"
 #include "TileManager/OdysseyTileGPUCache.h"
+#include "TileManager/OdysseyTileManagerLog.h"
 #include "TileManager/OdysseyTileReader.h"
 #include "TileManager/OdysseyTileTable.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
@@ -83,7 +83,7 @@ FOdysseyTileWriter::FOdysseyTileWriter(FOdysseyTileTable& InTable, FOdysseyTileD
 
 TArray<FOdysseyCreatedTile>
 FOdysseyTileWriter::CreateOrUpdateTiles(
-    UTexture* InTexture,
+    const FOdysseyTileWriteSource& InSource,
     TConstArrayView<FIntRect> InRects,
     FIntPoint InOffset,
     uint32 InTileSize,
@@ -93,13 +93,21 @@ FOdysseyTileWriter::CreateOrUpdateTiles(
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::CreateOrUpdateTiles);
 
-    if (!InTexture || !Odyssey::TileUtils::IsValidTileSize(InTileSize))
+    // Checked before the tiles are allocated: once allocated, their render command must complete them.
+    if (!InSource.IsValid())
     {
         return {};
     }
 
+    if (!Odyssey::TileUtils::IsValidTileSize(InTileSize))
+    {
+        UE_LOGF(LogOdysseyTileManager, Warning, "Cannot create tiles of invalid size %u.", InTileSize);
+        return {};
+    }
+
     // The rects are split on the game thread so that each tile is created once, in one render graph for every rect.
-    TArray<FTileToCreate> TilesToCreate = SplitIntoTileDraws(InTexture, InRects, InOffset, InTileSize);
+    const FIntPoint SourceExtent = InSource.GetExtent();
+    TArray<FTileToCreate> TilesToCreate = SplitIntoTileDraws(SourceExtent, InRects, InOffset, InTileSize);
     ReadPartialTiles(TilesToCreate, InTileSize, InTileFormat, InGetExistingTileId);
     TArray<FOdysseyCreatedTile> CreatedTiles = AllocateTiles(TilesToCreate);
     if (TilesToCreate.IsEmpty())
@@ -110,7 +118,7 @@ FOdysseyTileWriter::CreateOrUpdateTiles(
     ENQUEUE_RENDER_COMMAND(FOdysseyTileWriter_CreateTiles)(
         [
             this,
-            Source = InTexture,
+            Source = InSource,
             TileSize = InTileSize,
             PixelFormat = InTileFormat,
             TilesToCreate = MoveTemp(TilesToCreate)
@@ -125,21 +133,19 @@ FOdysseyTileWriter::CreateOrUpdateTiles(
 }
 
 TArray<FOdysseyTileWriter::FTileToCreate>
-FOdysseyTileWriter::SplitIntoTileDraws(TNotNull<const UTexture*> InTexture, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, uint32 InTileSize)
+FOdysseyTileWriter::SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, uint32 InTileSize)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::SplitIntoTileDraws);
 
     // TileIndices maps each tile coordinate to its entry, so that the rects touching one tile add their draws to it.
-    const int32 TextureWidth = static_cast<int32>(InTexture->GetSurfaceWidth());
-    const int32 TextureHeight = static_cast<int32>(InTexture->GetSurfaceHeight());
-    const FIntRect TextureRect(0, 0, TextureWidth, TextureHeight);
+    const FIntRect SourceBounds(FIntPoint::ZeroValue, InSourceExtent);
     const int32 TileSizeInPixels = static_cast<int32>(InTileSize);
     const FIntPoint TileExtent(TileSizeInPixels, TileSizeInPixels);
     TArray<FTileToCreate> TilesToCreate;
     TMap<FIntPoint, int32> TileIndices;
     for (FIntRect SourceRect : InRects)
     {
-        SourceRect.Clip(TextureRect);
+        SourceRect.Clip(SourceBounds);
         if (SourceRect.IsEmpty())
         {
             continue;
@@ -235,14 +241,12 @@ FOdysseyTileWriter::AllocateTiles(TArrayView<FTileToCreate> InOutTilesToCreate)
 }
 
 void
-FOdysseyTileWriter::CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, TNotNull<UTexture*> InSource, uint32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const
+FOdysseyTileWriter::CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, const FOdysseyTileWriteSource& InSource, uint32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const
 {
     // Each atlas is drawn then read back before the next one, all in one render graph.
     FRDGBuilder GraphBuilder(InRHICmdList);
 
-    const FTextureResource* SourceResource = InSource->GetResource();
-    const TRefCountPtr<IPooledRenderTarget> SourceRenderTarget = CreateRenderTarget(SourceResource->TextureRHI, TEXT("FOdysseyTileWriter::CreateTiles"));
-    const FRDGTextureRef SourceTexture = GraphBuilder.RegisterExternalTexture(SourceRenderTarget);
+    const FRDGTextureRef SourceTexture = InSource.RegisterTexture(GraphBuilder);
 
     const uint32 MaxTilesPerAtlas = GPUCache.GetMaxTilesPerAtlas(InTileSize, InPixelFormat);
     const uint32 NumTiles = static_cast<uint32>(InOutTilesToCreate.Num());

@@ -6,6 +6,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Misc/AutomationTest.h"
 #include "RenderingThread.h"
@@ -13,6 +14,7 @@
 #include "TextureResource.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectIterator.h"
 
 #include "Tests/OdysseyImagingTestUtils.h"
 #include "ULISLoaderModule.h"
@@ -393,6 +395,34 @@ bool FOdysseyTiledImageSetFromBlockTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("8-bit tiles reject an sRGB block"), bRejected);
     const FIntRect KeptBounds = Linear8->GetTileBounds();
     TestEqual(TEXT("A rejected block leaves the image unchanged"), KeptBounds, FIntRect(0, 0, 32, 32));
+    return true;
+}
+
+// A texture created per copy keeps its RHI memory until the next garbage collection.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageBlockNoTextureTest, "Odyssey.Imaging.TiledImage.Block.CopyFromBlockCreatesNoTexture", TestFlags)
+bool FOdysseyTiledImageBlockNoTextureTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TiledImage;
+    const TSharedPtr<::ULIS::FBlock> Source = MakeBlock(96, 70, ::ULIS::Format_RGBA8, 5);
+    TStrongObjectPtr<UOdysseyTiledImage> Image = MakeImage(EOdysseyTiledImageFormat::RGBA16F);
+    auto CountTextures = []() -> int32
+    {
+        int32 Count = 0;
+        for (TObjectIterator<UTexture2D> It; It; ++It)
+        {
+            ++Count;
+        }
+        return Count;
+    };
+
+    const int32 TexturesBefore = CountTextures();
+    const bool bBlockCopied = CopyFromBlock(*Image, *Source, FIntRect(0, 0, 96, 70), FIntPoint(7, 3), true);
+    TestTrue(TEXT("The block is copied"), bBlockCopied);
+    const TArray<FIntRect> Rects = { FIntRect(0, 0, 40, 20), FIntRect(50, 30, 96, 70) };
+    const bool bRectsCopied = CopyFromBlock(*Image, *Source, Rects, true);
+    TestTrue(TEXT("The rects are copied"), bRectsCopied);
+    const int32 TexturesAfter = CountTextures();
+    TestEqual(TEXT("Copying a block creates no texture"), TexturesAfter, TexturesBefore);
     return true;
 }
 

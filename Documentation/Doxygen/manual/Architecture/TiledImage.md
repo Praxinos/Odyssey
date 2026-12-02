@@ -11,7 +11,8 @@ so that large canvases and long animations do not keep one texture per layer or 
 - **Tiles hold linear colors.** 8-bit sRGB content is decoded and stored in `RGBA16F`, an exact round trip;
   8-bit linear content is stored in `RGBA8`; 16-bit and float content in `RGBA32F`.
 - **A tile whose alpha is 0 everywhere is empty**: it is dropped, whatever its RGB values.
-- Writing: `CopyFromTexture()` replaces the tiles a rect touches. Reading: `BuildRenderFunction()` (game thread) returns a
+- Writing: `CopyFromTexture()` and `CopyFromPixels()` replace the tiles a rect touches, from a texture or from CPU pixels;
+  `ReplaceTilesFromPixels()` creates whole tiles on the CPU, to create or migrate content. Reading: `BuildRenderFunction()` (game thread) returns a
   function that draws the tiles of a rect in a render graph (render thread); `Render()` wraps it in its own render command.
 - `CreateRenderTarget()` creates a render target in the tile pixel format, so that a round trip involves no conversion.
 - The pixels can be any size: they are not bound to the canvas. A shrunk canvas keeps the pixels outside it.
@@ -20,7 +21,7 @@ so that large canvases and long animations do not keep one texture per layer or 
 
 ```
  change:  Modify()  ->  the transaction records the map of tile ids (the tile data is immutable)
-          CopyFromTexture() / RemoveAllTiles()  ->  new ids
+          CopyFromTexture() / CopyFromPixels() / RemoveAllTiles()  ->  new ids
  undo:    the transaction restores the previous ids  ->  PostEditUndo()  ->  OnTilesRestored (also on redo)
  save:    Serialize() writes the compressed data and hash of each tile (waits for pending readbacks)
  load:    Serialize() creates the tiles from their compressed data, decompressed on first use
@@ -43,13 +44,15 @@ It is a facade over the components of `Private/TileManager/`:
 - `FOdysseyTileGPUCache`: the most recently used tile textures within MaxGPUSize, repacked into cache pages;
   the uploads are batched.
 - `FOdysseyTileReader`: tile id -> GPU texture.
-- `FOdysseyTileWriter`: texture -> new tile versions, and their readbacks.
+- `FOdysseyTileWriter`: write source -> new tile versions, and their readbacks.
+- `FOdysseyTileWriteSource`: what a write draws from: the resource of a texture, or CPU pixels uploaded into a texture
+  that only the render graph of the write holds (`Odyssey::TextureUpload`), so that no texture outlives the write.
 - `Odyssey::TilePixels`: cutting CPU pixels into tile buffers, and the empty test.
 - Shared types: `FOdysseyTileManagerStats`, `FOdysseyTileAtlasTexture`, `FOdysseyTileTextureHandle`,
   `FOdysseyTileServices` and `OdysseyTileWriteTypes.h`.
 
 ```
- CopyFromTexture (game thread)
+ CopyFromTexture / CopyFromPixels (game thread)
    -> CreateOrUpdateTiles -> writer (render graph): draw the source into a GPU atlas, test the empty tiles,
       enqueue a readback
  Tick (game thread)

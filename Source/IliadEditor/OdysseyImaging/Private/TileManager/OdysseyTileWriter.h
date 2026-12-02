@@ -6,10 +6,10 @@
 #include "Async/Future.h"
 #include "CoreMinimal.h"
 #include "Memory/SharedBuffer.h"
-#include "Misc/NotNull.h"
 #include "PixelFormat.h"
 #include "RenderGraphFwd.h"
 
+#include "TileManager/OdysseyTileWriteSource.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
 
 class FOdysseyTile;
@@ -21,10 +21,9 @@ class FRHICommandListImmediate;
 class FOdysseyTileGPUCache;
 class FOdysseyTileReader;
 class FOdysseyTileTable;
-class UTexture;
 
 /**
- * Creates new tile versions from textures, and publishes the data of each once its readback completes. Called on the game
+ * Creates new tile versions from a write source, and publishes the data of each once its readback completes. Called on the game
  * thread; its render commands run on the render thread. Owns no lock: PendingTilesToReadBack is game thread only.
  */
 class FOdysseyTileWriter
@@ -33,9 +32,9 @@ public:
     /** Creates a writer into InTable and InTileDataStore; the four collaborators must outlive it. */
     FOdysseyTileWriter(FOdysseyTileTable& InTable, FOdysseyTileDataStore& InTileDataStore, FOdysseyTileGPUCache& InGPUCache, const FOdysseyTileReader& InReader);
 
-    /** Creates the tiles of areas of a texture, as FOdysseyTileManager::CreateOrUpdateTiles() states. Game thread. */
+    /** Creates the tiles of areas of a source, as FOdysseyTileManager::CreateOrUpdateTiles() states. Game thread. */
     TArray<FOdysseyCreatedTile> CreateOrUpdateTiles(
-        UTexture* InTexture,
+        const FOdysseyTileWriteSource& InSource,
         TConstArrayView<FIntRect> InRects,
         FIntPoint InOffset,
         uint32 InTileSize,
@@ -101,10 +100,10 @@ private:
     };
 
     /**
-     * Clips InRects to InTexture and splits them into one entry per tile they touch, in the order the rects first touch
+     * Clips InRects to the source, of InSourceExtent pixels, and splits them into one entry per tile they touch, in the order the rects first touch
      * each tile, each with its draws in the order of the rects. Game thread.
      */
-    static TArray<FTileToCreate> SplitIntoTileDraws(TNotNull<const UTexture*> InTexture, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, uint32 InTileSize);
+    static TArray<FTileToCreate> SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, uint32 InTileSize);
 
     /** Sets the old texture of each tile of InOutTilesToCreate its draws do not cover. Game thread. */
     void ReadPartialTiles(TArrayView<FTileToCreate> InOutTilesToCreate, uint32 InTileSize, EPixelFormat InTileFormat, const FOdysseyGetExistingTileId& InGetExistingTileId) const;
@@ -113,7 +112,7 @@ private:
     TArray<FOdysseyCreatedTile> AllocateTiles(TArrayView<FTileToCreate> InOutTilesToCreate);
 
     /** Draws the new versions of InOutTilesToCreate into atlases, reads them back, and publishes their textures. Render thread. */
-    void CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, TNotNull<UTexture*> InSource, uint32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const;
+    void CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, const FOdysseyTileWriteSource& InSource, uint32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const;
 
     /** Creates an atlas for InOutAtlasTiles, reserves a slot for each, and draws each tile into it. Render thread. */
     static FDrawnAtlas DrawAtlas(FRDGBuilder& InGraphBuilder, FRHICommandListImmediate& InRHICmdList, FRDGTextureRef InSourceTexture, TArrayView<FTileToCreate> InOutAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat);
