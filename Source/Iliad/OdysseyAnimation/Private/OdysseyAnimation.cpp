@@ -15,19 +15,23 @@
 #include "TextureResource.h"
 #include "UObject/DevObjectVersion.h"
 #include "UObject/ObjectSaveContext.h"
+#include "UObject/ObjectSaveOverride.h"
 #include "UObject/SavePackage.h"
 
 #if WITH_EDITOR
 #include "AssetToolsModule.h"
 #include "IAssetTools.h"
-#include "TextureCompiler.h"
 #endif
 
+#include "OdysseyAnimationFrameBaker.h"
+#include "OdysseyAnimationLog.h"
 #include "OdysseyAnimationRenderingOverride.h"
 #include "OdysseyAnimationRenderContext.h"
 #include "OdysseyRenderContext.h"
 
 #define LOCTEXT_NAMESPACE "Animation"
+
+DEFINE_LOG_CATEGORY(LogOdysseyAnimation);
 
 int
 UOdysseyAnimation::GetWidth() const
@@ -520,71 +524,59 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
     if( !FApp::CanEverRender() ) //Returns false while packaging a Game, in which case any rendering is forbidden and Render_GameThread would fail
         return;
 
-    Frames.Empty();
+    BakedFrames = FOdysseyAnimationFrameBaker::Bake(*this, this);
 
-    TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
-    renderTarget->RenderTargetFormat = RTF_RGBA8_SRGB;
-    renderTarget->bForceLinearGamma = false;
-    renderTarget->InitAutoFormat(GetWidth(), GetHeight());
-    renderTarget->UpdateResourceImmediate();
-
-    FInt32Range range = GetFrameRange();
-    TArray<FGuid> lastRenderingComposition;
-    for ( int i = range.GetLowerBoundValue(); i <= range.GetUpperBoundValue(); i++ )
-    {
-        TArray<FGuid> renderingComposition = GetRenderingComposition(EOdysseyRenderingType::Render, i);
-        if ( renderingComposition == lastRenderingComposition )
-        {
-            Frames.Last().Exposure++;
-            continue;
-        }
-
-        lastRenderingComposition = renderingComposition;
-
-        FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(i));
-        Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
-
-
-        FString Name = FString::Printf(TEXT("OdysseyAnimationFrameTexture%d"), i);
-
-        UTexture2D* texture = Cast<UTexture2D>(renderTarget->ConstructTexture(this, Name, RF_Public, CTF_Default));
-        texture->PreSave(SaveContext);
-        texture->BlockOnAnyAsyncBuild();
-
-        FOdysseyAnimationFrame frame;
-        frame.Texture = texture;
-        frame.Exposure = 1;
-        frame.RenderingComposition = renderingComposition;
-        Frames.Add(frame);
-    }
+    // Frames a cook-on-the-side built from the previous pixels must not outlive them.
+    CookedFrames.ReleaseAll(Frames);
 }
 
 void
-UOdysseyAnimation::PostSaveRoot(FObjectPostSaveRootContext SaveContext)
+UOdysseyAnimation::CollectSaveOverrides(FObjectCollectSaveOverridesContext SaveContext)
 {
-    Super::PostSaveRoot(SaveContext);
+    Super::CollectSaveOverrides(SaveContext);
 
-    // Once saved, the frame textures rebaked by PreSave() keep the stand-in resource of their build while no compiling
-    // manager tracks them anymore: they report a compilation nothing finishes, which prevents unloading the animation.
-    // Tracking them again lets the texture compiling manager finish them and install their resource.
-    FTextureCompilingManager& CompilingManager = FTextureCompilingManager::Get();
-    TArray<UTexture*> StrandedTextures;
-    for (const FOdysseyAnimationFrame& Frame : Frames)
-    {
-        UTexture* Texture = Frame.Texture;
-        if (Texture && Texture->IsCompiling() && !CompilingManager.IsCompilingTexture(Texture))
-        {
-            StrandedTextures.Add(Texture);
-        }
-    }
-
-    if (StrandedTextures.IsEmpty())
+    if (SaveContext.IsCooking())
     {
         return;
     }
 
-    CompilingManager.AddTextures(StrandedTextures);
-    CompilingManager.FinishCompilation(StrandedTextures);
+    // Only cooked packages hold frames: an editor save during a cook-on-the-side must not write them.
+    FObjectSaveOverride ObjectOverride;
+    FPropertySaveOverride& FramesOverride = ObjectOverride.PropOverrides.AddDefaulted_GetRef();
+    UClass* AnimationClass = StaticClass();
+    FProperty* FramesProperty = FindFProperty<FProperty>(AnimationClass, GET_MEMBER_NAME_CHECKED(UOdysseyAnimation, Frames));
+    FramesOverride.PropertyPath = FFieldPath(FramesProperty);
+    FramesOverride.bMarkTransient = true;
+    SaveContext.AddSaveOverride(this, MoveTemp(ObjectOverride));
+}
+
+void
+UOdysseyAnimation::BeginCacheForCookedPlatformData(const ITargetPlatform* TargetPlatform)
+{
+    Super::BeginCacheForCookedPlatformData(TargetPlatform);
+
+    if (BakedFrames.IsEmpty() && GetFrameCount() > 0)
+    {
+        UE_LOGF(LogOdysseyAnimation, Error, "%ls has no baked frames and would play nothing once cooked: open and save it in the editor.", *GetPathName());
+    }
+
+    CookedFrames.Acquire(TargetPlatform, this, BakedFrames, Frames);
+}
+
+void
+UOdysseyAnimation::ClearCachedCookedPlatformData(const ITargetPlatform* TargetPlatform)
+{
+    CookedFrames.Release(TargetPlatform, Frames);
+
+    Super::ClearCachedCookedPlatformData(TargetPlatform);
+}
+
+void
+UOdysseyAnimation::ClearAllCachedCookedPlatformData()
+{
+    CookedFrames.ReleaseAll(Frames);
+
+    Super::ClearAllCachedCookedPlatformData();
 }
 
 UTexture2D*
@@ -734,6 +726,9 @@ struct FOdysseyAnimationObjectVersion
         // Layers are blended with sRGB encoded colors unless bLinearCompositing is set
         EncodedCompositingByDefault,
 
+        // Editor saves bake frames as editor-only pixels instead of frame textures, which only cooks build
+        FramesBakedAsEditorPixels,
+
         // -----<new versions can be added above this line>-------------------------------------------------
         VersionPlusOne,
         LatestVersion = VersionPlusOne - 1
@@ -768,7 +763,70 @@ UOdysseyAnimation::Serialize(FArchive& Ar)
 {
     Super::Serialize(Ar);
     Ar.UsingCustomVersion(FOdysseyAnimationObjectVersion::GUID);
+
+#if WITH_EDITORONLY_DATA
+    // Only package files carry baked frames: they are rebaked at each save, never edited, undone or duplicated.
+    if (Ar.IsPersistent() && !Ar.IsFilterEditorOnly() && Ar.CustomVer(FOdysseyAnimationObjectVersion::GUID) >= FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
+    {
+        SerializeBakedFrames(Ar);
+    }
+#endif
 }
+
+#if WITH_EDITORONLY_DATA
+void
+UOdysseyAnimation::SerializeBakedFrames(FArchive& Ar)
+{
+    int32 NumFrames = BakedFrames.Num();
+    Ar << NumFrames;
+    if (Ar.IsLoading())
+    {
+        BakedFrames.SetNum(NumFrames);
+    }
+
+    for (FOdysseyAnimationBakedFrame& BakedFrame : BakedFrames)
+    {
+        BakedFrame.Serialize(Ar, this);
+    }
+}
+
+void
+UOdysseyAnimation::MigrateLegacyFrameTextures()
+{
+    BakedFrames.Reset(Frames.Num());
+    for (int32 FrameIndex = 0; FrameIndex < Frames.Num(); FrameIndex++)
+    {
+        const FOdysseyAnimationFrame& Frame = Frames[FrameIndex];
+        if (Frame.Texture)
+        {
+            Frame.Texture->ConditionalPostLoad();
+        }
+
+        TOptional<FOdysseyAnimationBakedFrame> BakedFrame = FOdysseyAnimationBakedFrame::CreateFromLegacyFrame(this, Frame);
+        if (BakedFrame.IsSet())
+        {
+            BakedFrames.Add(MoveTemp(*BakedFrame));
+        }
+        else
+        {
+            UE_LOGF(LogOdysseyAnimation, Warning, "%ls: legacy frame %d is dropped; save the animation in the editor to bake it again.", *GetPathName(), FrameIndex);
+        }
+
+        if (Frame.Texture)
+        {
+            FOdysseyAnimationCookedFrames::Neutralize(Frame.Texture);
+        }
+    }
+
+    Frames.Empty();
+}
+
+TConstArrayView<FOdysseyAnimationBakedFrame>
+UOdysseyAnimation::GetBakedFrames() const
+{
+    return BakedFrames;
+}
+#endif
 
 void
 UOdysseyAnimation::PostLoad()
@@ -780,6 +838,15 @@ UOdysseyAnimation::PostLoad()
     if (GetLinkerCustomVersion(FOdysseyAnimationObjectVersion::GUID) < FOdysseyAnimationObjectVersion::EncodedCompositingByDefault)
     {
         bLinearCompositing = true;
+    }
+
+    // Older editor saves stored frame textures, which the editor no longer keeps.
+    const UPackage* Package = GetPackage();
+    const bool bIsCooked = Package->HasAnyPackageFlags(PKG_Cooked);
+    const int32 Version = GetLinkerCustomVersion(FOdysseyAnimationObjectVersion::GUID);
+    if (!bIsCooked && Version < FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
+    {
+        MigrateLegacyFrameTextures();
     }
 #endif
 

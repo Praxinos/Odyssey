@@ -110,6 +110,7 @@ namespace UnrealBuildTool.Rules
                     "RHI",
                     "Slate",
                     "SlateCore",
+                    "TargetPlatform", // Target platforms the automation tests call the cook hooks with.
                     "Sequencer",
                     "SequencerCore",
                     "ToolWidgets",

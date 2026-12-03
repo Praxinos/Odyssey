@@ -26,7 +26,9 @@ Each page covers one subsystem and stays short: the details live in the comments
                                                           GPU atlases (budget, LRU) / RAM (deduplicated, compressed, LRU) / disk
 ```
 
-- The layer stacks are editor data. At runtime, an animation plays the frames baked into `UOdysseyAnimation`.
+- The layer stacks are editor data. At runtime, an animation plays the frames baked into `UOdysseyAnimation`: each editor save bakes
+  their pixels as editor-only data (`FOdysseyAnimationBakedFrame`), and the cook builds their textures from them
+  (`FOdysseyAnimationCookedFrames`).
 - In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationRenderingOverride` found on its asset user data
   (`UOdysseyAnimationLayerStackUserData`). A texture renders its `UOdysseyTextureLayerStack` into its source.
 - Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderPipeline()` and an `FOdysseyRenderContext`

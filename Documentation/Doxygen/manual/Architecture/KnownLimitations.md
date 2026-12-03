@@ -40,8 +40,9 @@ even to write a small area (paste, clear of a selection, import).
 
 ## Animation memory (inherited from odyssey-dev-5.8)
 
-- `UOdysseyAnimation::PreSave()` bakes one `UTexture2D` per distinct frame at every editor save, for cooked playback.
-  These textures are loaded with the asset in the editor: their cost grows with the number of frames.
+- `UOdysseyAnimation::PreSave()` still renders every distinct frame at each editor save. The pixels are kept as
+  editor-only bulk data that loads on demand, so the editor holds no frame texture; the cook builds the frame textures
+  from these pixels, without a GPU. An animation saved by an older version is converted when loaded.
 - Each `UOdysseyAnimationPlayer` owns a canvas-sized `RGBA16F` render target with mips (about 171 MB at 4096 x 4096),
   one per animation component and per painter editor source.
 
