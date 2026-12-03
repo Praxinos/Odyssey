@@ -5,7 +5,7 @@
 #include "ArianeEditorTool.h"
 #include "ArianeEditorToolInputProcessor.h"
 #include "ArianeEditor.h"
-#include "ArianeEditorSettings.h"
+#include "ArianeEditorUserSettings.h"
 // Ariane Headers
 #include "ArianeCore.h"
 #include "ArianePainting3DComponent.h"
@@ -31,6 +31,7 @@
 #include "InteractiveToolManager.h"
 #include "LevelEditorViewport.h"
 #include "Misc/TransactionObjectEvent.h"
+#include "PrimitiveDrawingUtils.h"
 #include "SEditorViewport.h"
 #include "Slate/SceneViewport.h"
 #include "StylusInput.h"
@@ -55,6 +56,7 @@ UArianeEditorTool::UArianeEditorTool()
     , VertexContourTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Vertex_Contour") ) )
     , HandleTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Handle_Full") ) )
     , LineOutlinedTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Line_Outlined") ) )
+    , GridBackgroundMaterial( LoadObject<UMaterialInterface>( nullptr, TEXT("/Odyssey/Materials/M_ArianeGridBackground.M_ArianeGridBackground") ) )
     , Icon ( nullptr )
 {
     // For global key events
@@ -474,10 +476,16 @@ UArianeEditorTool::PostTransacted( const FTransactionObjectEvent& iTransactionEv
 void
 UArianeEditorTool::RenderDrawingGrid( IToolsContextRenderAPI* RenderAPI )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
     double GridSize = Settings->GetGridSize();
     double GridOpacity = Settings->GetGridOpacity();
-    FLinearColor GridColor = Settings->GetGridColor().CopyWithNewOpacity( GridOpacity );
+    FLinearColor GridLineColor = Settings->GetGridLineColor().CopyWithNewOpacity( GridOpacity );
+    // Translucency blends in linear space, but the screen shows linear values through the sRGB curve,
+    // roughly Displayed = Linear^(1/2.2): 25% of white over black already looks like about 54%.
+    // Raising the opacity to 2.2 inverts that curve, so the opacity slider looks linear (exact over black only)
+    const double DisplayGamma = 2.2;
+    double BackgroundOpacity = FMath::Pow( GridOpacity, DisplayGamma );
+    FLinearColor GridBackgroundColor = Settings->GetGridBackgroundColor().CopyWithNewOpacity( BackgroundOpacity );
     FLinearColor GridXAxisColor = Settings->GetGridXAxisColor().CopyWithNewOpacity( GridOpacity );
     FLinearColor GridYAxisColor = Settings->GetGridYAxisColor().CopyWithNewOpacity( GridOpacity );
 
@@ -559,6 +567,35 @@ UArianeEditorTool::RenderDrawingGrid( IToolsContextRenderAPI* RenderAPI )
         break;
     }
 
+    if( Settings->GetGridWithBackground() )
+    {
+        const FSceneView* SceneView = RenderAPI->GetSceneView();
+        FVector BackgroundCenter = WorldMatrix.GetOrigin();
+        double BackgroundSize = GridSize;
+
+        if( SceneView->IsPerspectiveProjection() )
+        {
+            // Scaling the rectangle from the camera moves each corner along its own view ray: it covers exactly
+            // the same pixels but lies slightly further, so the drawings lying on the plane win the depth test
+            const double DepthOffsetScale = 1.001;
+            FVector ViewOrigin = SceneView->ViewMatrices.GetViewOrigin();
+
+            BackgroundCenter = ViewOrigin + ( BackgroundCenter - ViewOrigin ) * DepthOffsetScale;
+            BackgroundSize *= DepthOffsetScale;
+        }
+
+        // Drawn before the lines so they stay on top
+        DrawRectangleMesh( PDI
+                         , BackgroundCenter
+                         , WorldMatrix.GetUnitAxis( EAxis::X )
+                         , WorldMatrix.GetUnitAxis( EAxis::Y )
+                         , GridBackgroundColor.ToFColor( true ) // the vertex color is sRGB
+                         , BackgroundSize
+                         , BackgroundSize
+                         , GridBackgroundMaterial->GetRenderProxy()
+                         , SDPG_World );
+    }
+
     // vertical lines
     OriX = -GridRadius;
     OriY = -GridRadius;
@@ -572,7 +609,7 @@ UArianeEditorTool::RenderDrawingGrid( IToolsContextRenderAPI* RenderAPI )
 
         PDI->DrawTranslucentLine( WorldMatrix.TransformPosition( Origin )
                                 , WorldMatrix.TransformPosition( EndPos )
-                                , ( i == StepCountHalf ) ? GridXAxisColor : GridColor
+                                , ( i == StepCountHalf ) ? GridXAxisColor : GridLineColor
                                 , SDPG_Foreground // SDPG_World
                                 , AdjustedThickness
                                 , 0.0f ); // Lifetime 1 frame
@@ -593,7 +630,7 @@ UArianeEditorTool::RenderDrawingGrid( IToolsContextRenderAPI* RenderAPI )
 
         PDI->DrawTranslucentLine( WorldMatrix.TransformPosition( Origin )
                                 , WorldMatrix.TransformPosition( EndPos )
-                                , ( i == StepCountHalf ) ? GridYAxisColor : GridColor
+                                , ( i == StepCountHalf ) ? GridYAxisColor : GridLineColor
                                 , SDPG_Foreground // SDPG_World
                                 , AdjustedThickness
                                 , 0.0f ); // Lifetime 1 frame

@@ -6,7 +6,7 @@
 #include "ArianeEditorCommands.h"
 #include "ArianeEditorViewportToolkit.h"
 #include "ArianeEditor.h"
-#include "ArianeEditorSettings.h"
+#include "ArianeEditorUserSettings.h"
 #include "ArianeEditorColorSelectorTab.h"
 #include "ArianeEditorLayerStackTab.h"
 #include "ArianeEditorSceneTreeViewTab.h"
@@ -157,7 +157,7 @@ FArianeEditorModule::StartupModule()
 
     RegisterSettings();
     // config is loaded at this point, PostEditChangeProperty() pushes the later changes
-    GetDefault<UArianeEditorSettings>()->PushRuntimeSettings();
+    GetDefault<UArianeEditorUserSettings>()->PushRuntimeSettings();
 
 
     // for Ariane Image tracks in the sequencer
@@ -570,10 +570,11 @@ FArianeEditorModule::RegisterSettings()
     if( !SettingsModule )
         return;
 
-    SettingsModule->RegisterSettings( "Editor", "Plugins", "ArianeEditor"
+    // UArianeEditorProjectSettings is not registered: an empty page would show in the Project Settings
+    SettingsModule->RegisterSettings( "Editor", "Plugins", "ArianeEditorUser"
         , LOCTEXT( "user-settings.ariane-editor.name", "Ariane Editor" )
         , LOCTEXT( "user-settings.ariane-editor.tooltip", "Configure the look and feel of the Ariane Editor." )
-        , GetMutableDefault<UArianeEditorSettings>() );
+        , GetMutableDefault<UArianeEditorUserSettings>() );
 }
 
 void
@@ -584,7 +585,7 @@ FArianeEditorModule::UnregisterSettings()
     if( !SettingsModule )
         return;
 
-    SettingsModule->UnregisterSettings( "Editor", "Plugins", "ArianeEditor" );
+    SettingsModule->UnregisterSettings( "Editor", "Plugins", "ArianeEditorUser" );
 }
 
 void

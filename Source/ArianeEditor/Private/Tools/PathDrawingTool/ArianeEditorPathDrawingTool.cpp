@@ -4,7 +4,7 @@
 // Ariane Editor headers
 #include "PathDrawingTool/ArianeEditorPathDrawingTool.h"
 #include "ArianeEditor.h"
-#include "ArianeEditorSettings.h"
+#include "ArianeEditorUserSettings.h"
 #include "ArianeEditorStyle.h"
 // Ariane headers
 #include "ArianePainting3DComponent.h"
@@ -51,7 +51,7 @@ UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
 void
 UArianeEditorPathDrawingTool::Init( FArianeEditor* InEditor )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     Super::Init( InEditor );
 
@@ -81,7 +81,7 @@ UArianeEditorPathDrawingTool::OnMouseDown( FEditorViewportClient* ViewportClient
                                          , const FArianePointerState& PointerState
                                          , bool iRepeat )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     PreviousSegment = CurrentSegment = nullptr;
 
@@ -462,7 +462,7 @@ UArianeEditorPathDrawingTool::SupportsColorType( EOdysseyPainterEditorColorType 
 void
 UArianeEditorPathDrawingTool::PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent)
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     Super::PostEditChangeProperty(PropertyChangedEvent);
     FName PropertyName = PropertyChangedEvent.GetPropertyName();

@@ -8,19 +8,20 @@
 #include "UObject/Object.h"
 #include "UObject/ObjectMacros.h"
 
-#include "ArianeEditorSettings.generated.h"
+#include "ArianeEditorUserSettings.generated.h"
 
 
 /**
- * Implements the Editor's user settings.
+ * Implements the Editor's user settings: per user, saved locally, not in the project's shared config.
+ * Settings shared by the whole team go to UArianeEditorProjectSettings.
  */
-UCLASS(config=Ariane, defaultconfig)
-class ARIANEEDITOR_API UArianeEditorSettings : public UObject
+UCLASS(config=EditorPerProjectUserSettings)
+class ARIANEEDITOR_API UArianeEditorUserSettings : public UObject
 {
     GENERATED_UCLASS_BODY()
 
 public:
-    static UArianeEditorSettings* Get();
+    static UArianeEditorUserSettings* Get();
 
 public:
 #if WITH_EDITOR
@@ -38,10 +39,20 @@ public:
     double GetGridOpacity() const;
     /** Sets the layer grid opacity. */
     void SetGridOpacity( double InGridOpacity );
-    /** Gets the layer grid's color. */
-    FLinearColor GetGridColor() const;
-    /** Sets the layer grid color. */
-    void SetGridColor( FLinearColor InGridColor );
+    /** Gets the layer grid lines color. */
+    FLinearColor GetGridLineColor() const;
+    /** Sets the layer grid lines color. */
+    void SetGridLineColor( FLinearColor InGridLineColor );
+    /** Gets the layer grid background color. */
+    FLinearColor GetGridBackgroundColor() const;
+    /** Sets the layer grid background color. */
+    void SetGridBackgroundColor( FLinearColor InGridBackgroundColor );
+    /** Whether the grid is drawn over a filled background. */
+    bool GetGridWithBackground() const;
+    /** Sets whether the grid is drawn over a filled background. */
+    void SetGridWithBackground( bool InGridWithBackground );
+    /** Resets the grid settings shown in the grid options menu to their default values. */
+    void ResetGridToDefaults();
     /** Gets the layer grid X-Axis color. */
     FLinearColor GetGridXAxisColor() const;
     /** Sets the layer grid X-Axis color. */
@@ -81,9 +92,17 @@ private:
     UPROPERTY(config, EditAnywhere, Category=Grid, DisplayName = "The layer grid opacity")
     double GridOpacity;
 
-    /** The layer grid color. */
-    UPROPERTY(config, EditAnywhere, Category=Grid, DisplayName = "The layer grid color")
-    FLinearColor GridColor;
+    /** The layer grid lines color. */
+    UPROPERTY(config, EditAnywhere, Category=Grid, DisplayName = "The layer grid lines color")
+    FLinearColor GridLineColor;
+
+    /** The layer grid background color. */
+    UPROPERTY(config, EditAnywhere, Category=Grid, DisplayName = "The layer grid background color")
+    FLinearColor GridBackgroundColor;
+
+    /** Whether the grid is drawn over a filled background. */
+    UPROPERTY(config, EditAnywhere, Category=Grid, DisplayName = "Draw the layer grid with a background")
+    bool bGridWithBackground;
 
     /** The layer grid X-Axis color. */
     UPROPERTY(config, EditAnywhere, Category=Grid, DisplayName = "The layer grid X-Axis color")

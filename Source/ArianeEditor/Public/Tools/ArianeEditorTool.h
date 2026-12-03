@@ -521,6 +521,8 @@ protected:
     UTexture* VertexContourTexture;
     UTexture* HandleTexture;
     UTexture* LineOutlinedTexture;
+    // Translucent vertex color material, depth tested unlike the engine gizmo one so the drawings stay in front
+    UMaterialInterface* GridBackgroundMaterial;
 
 public:
     const FSlateBrush* Icon;
