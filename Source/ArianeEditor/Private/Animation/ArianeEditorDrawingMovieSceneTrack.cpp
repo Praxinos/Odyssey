@@ -6,6 +6,9 @@
 // Ariane Headers
 #include "ArianeDrawingMovieSceneTrack.h"
 #include "ArianeLayerVector.h"
+#include "ArianeLayerStack.h"
+#include "ArianeLayerFolder.h"
+#include "ArianePainting3DComponent.h"
 
 FArianeEditorDrawingMovieSceneTrack::FArianeEditorDrawingMovieSceneTrack(TSharedRef<ISequencer> InSequencer)
     : FMovieSceneTrackEditor(InSequencer)
@@ -41,6 +44,106 @@ FArianeEditorDrawingMovieSceneTrack::BuildObjectBindingTrackMenu( FMenuBuilder& 
 }
 
 void
+FArianeEditorDrawingMovieSceneTrack::OnInitialize()
+{
+    // One track editor per Sequencer: listen to the actors added to this one
+    ActorAddedHandle = GetSequencer()->OnActorAddedToSequencer().AddSP( this, &FArianeEditorDrawingMovieSceneTrack::OnActorAddedToSequencer );
+}
+
+void
+FArianeEditorDrawingMovieSceneTrack::OnRelease()
+{
+    // Also called from ~FSequencer after Close(): the Sequencer is already gone by then
+    TSharedPtr<ISequencer> Sequencer = GetSequencer();
+
+    if( Sequencer.IsValid() )
+    {
+        Sequencer->OnActorAddedToSequencer().Remove( ActorAddedHandle );
+    }
+}
+
+void
+FArianeEditorDrawingMovieSceneTrack::OnActorAddedToSequencer( AActor* InActor, const FGuid InActorBinding )
+{
+    UArianePainting3DComponent* PaintingComponent = InActor->FindComponentByClass<UArianePainting3DComponent>();
+
+    if( PaintingComponent )
+    {
+        TSharedPtr<ISequencer> Sequencer = GetSequencer();
+        UMovieScene* MovieScene = Sequencer->GetFocusedMovieSceneSequence()->GetMovieScene();
+        bool bAddedTrack = false;
+
+        UArianeLayerFolder::Traverse( PaintingComponent->GetLayerStack()->GetRootFolder()
+                              , [ MovieScene
+                                , &bAddedTrack, this ] ( UArianeLayer* Layer ) -> UArianeLayer::ETraversalReturnValue
+            {
+                UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>( Layer );
+
+                if( VectorLayer )
+                {
+                    FGuid LayerBinding = GetOrCreateLayerBinding( MovieScene, VectorLayer );
+
+                    bAddedTrack |= AddArianeTrackToBinding( MovieScene, LayerBinding );
+                }
+
+                return UArianeLayer::ETraversalReturnValue::Continue;
+            } );
+
+        if( bAddedTrack )
+        {
+            Sequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
+        }
+    }
+}
+
+FGuid
+FArianeEditorDrawingMovieSceneTrack::GetOrCreateLayerBinding( UMovieScene* InMovieScene, UArianeLayerVector* InVectorLayer )
+{
+    TSharedPtr<ISequencer> Sequencer = GetSequencer();
+    FGuid LayerBinding = Sequencer->GetHandleToObject( InVectorLayer, false );
+
+    if( LayerBinding.IsValid() == false )
+    {
+        // Creates the layer binding as a child of the actor binding (the layer is a component)
+        LayerBinding = Sequencer->GetHandleToObject( InVectorLayer );
+        // Named after the UObject name by default: show the layer name instead
+        InMovieScene->FindPossessable( LayerBinding )->SetName( InVectorLayer->GetDisplayName() );
+    }
+
+    return LayerBinding;
+}
+
+bool
+FArianeEditorDrawingMovieSceneTrack::AddArianeTrackToBinding( UMovieScene* InMovieScene, const FGuid& InBinding )
+{
+    if( InMovieScene->FindTrack( UArianeDrawingMovieSceneTrack::StaticClass(), InBinding ) == nullptr )
+    {
+        InMovieScene->Modify();
+
+        UArianeDrawingMovieSceneTrack* NewTrack = Cast<UArianeDrawingMovieSceneTrack>( InMovieScene->AddTrack( UArianeDrawingMovieSceneTrack::StaticClass(), InBinding ) );
+
+        if( NewTrack )
+        {
+            static const FName DrawingPropertyName( "Drawing" );
+            NewTrack->SetPropertyNameAndPath( DrawingPropertyName, DrawingPropertyName.ToString() );
+
+            UMovieSceneSection* NewSection = NewTrack->CreateNewSection();
+
+            if( NewSection )
+            {
+                // Infinite section, spanning the whole timeline
+                NewSection->SetRange( TRange<FFrameNumber>::All() );
+                NewTrack->AddSection( *NewSection );
+            }
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void
 FArianeEditorDrawingMovieSceneTrack::AddArianeTrack(TArray<FGuid> ObjectBindings)
 {
     TSharedPtr<ISequencer> Sequencer = GetSequencer();
@@ -50,33 +153,15 @@ FArianeEditorDrawingMovieSceneTrack::AddArianeTrack(TArray<FGuid> ObjectBindings
                                                     , "ariane-editor-add-drawing-track"
                                                     , "Add Ariane Drawing Track"));
 
-    for ( const FGuid& Binding : ObjectBindings )
+    bool bAddedTrack = false;
+
+    for( const FGuid& Binding : ObjectBindings )
     {
-        if (!MovieScene->FindTrack(UArianeDrawingMovieSceneTrack::StaticClass(), Binding))
-        {
-            MovieScene->Modify();
+        bAddedTrack |= AddArianeTrackToBinding( MovieScene, Binding );
+    }
 
-            UArianeDrawingMovieSceneTrack* NewTrack = Cast<UArianeDrawingMovieSceneTrack>( MovieScene->AddTrack(UArianeDrawingMovieSceneTrack::StaticClass(), Binding ) );
-
-            if ( NewTrack )
-            {
-                UMovieSceneSection* NewSection = NewTrack->CreateNewSection();
-                static const FName ImagePropertyName("Drawing");
-
-                NewTrack->SetPropertyNameAndPath( ImagePropertyName, ImagePropertyName.ToString() );
-
-                if ( NewSection )
-                {
-                    // 2. THE CRUCIAL LINK: give the section a time range!
-                    // "All()" makes the section infinite, spanning the whole grey timeline
-                    NewSection->SetRange(TRange<FFrameNumber>::All());
-
-                    // 3. THE ACTUAL REGISTRATION: physically add it to the track's array
-                    NewTrack->AddSection(*NewSection);
-                }
-
-                Sequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
-            }
-        }
+    if( bAddedTrack )
+    {
+        Sequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
     }
 }

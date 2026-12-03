@@ -121,6 +121,7 @@ public:
     virtual void PostDuplicate( EDuplicateMode::Type DuplicateMode ) override;
     void RemoveLayers( TArray<UArianeLayer*> LayersToRemove, bool bDestroy, bool bTriggerEvent );
     void UnselectLayers( TArray<UArianeLayer*> LayersToUnselect, bool bTriggerEvent );
+    void GetAllVectorLayers( TArray<UArianeLayerVector*>& OutVectorLayers );
 
 #if WITH_EDITOR
     void PreEditUndo();
