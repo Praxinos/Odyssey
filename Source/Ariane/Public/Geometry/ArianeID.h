@@ -38,7 +38,7 @@ struct ARIANE_API FArianeObjectID
         EArianeAllocationModel AllocationModel;
 
     protected:
-        FGuid CachedDrawingAllocatorGuid;
+        FGuid CachedObjectGenerationGuid;
         FArianeObject* CachedObject;
 };
 
@@ -65,7 +65,7 @@ struct ARIANE_API FArianeVertexID
         EArianeAllocationModel AllocationModel;
 
     protected:
-        FGuid CachedObjectAllocatorGuid;
+        FGuid CachedElementGenerationGuid;
         FArianeVertex* CachedVertex;
 };
 
@@ -93,7 +93,7 @@ struct ARIANE_API FArianeSegmentID
         EArianeAllocationModel AllocationModel;
 
     protected:
-        FGuid CachedObjectAllocatorGuid;
+        FGuid CachedElementGenerationGuid;
         FArianeSegment* CachedSegment;
 };
 
@@ -120,6 +120,6 @@ struct ARIANE_API FArianeTagID
         EArianeAllocationModel AllocationModel;
 
     protected:
-        FGuid CachedObjectAllocatorGuid;
+        FGuid CachedElementGenerationGuid;
         FArianeTag* CachedTag;
 };

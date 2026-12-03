@@ -49,6 +49,8 @@ public:
      */
     void InvalidateChildLayer( UArianeLayer* Child );
 
+    virtual void ResetRuntimeState() override;
+
     /**
      * @brief Recursively execute a function
      * @param Callback the function to run
@@ -80,6 +82,6 @@ protected:
     UPROPERTY()
     TArray<UArianeLayer*> ChildLayers;
 
-    UPROPERTY(Transient, DuplicateTransient)
+    // Runtime state, see UArianeLayer::ResetRuntimeState
     TArray<UArianeLayer*> InvalidatedChildLayers;
 };

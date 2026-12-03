@@ -305,7 +305,7 @@ public:
     void ResetTransform();
     FArianeObject* GetNextChild( FArianeObject* Child );
     virtual void Animate( const FArianeKeyedObject* KeyedObject, const FArianeKeyedObject* NextKeyedObject, float T );
-    const FGuid& GetAllocatorGuid();
+    const FGuid& GetElementGenerationGuid();
     virtual void PostReset();
     /** Called once every object of the drawing is PostReset: sorts the children back in their saved order. */
     void SortChildren();
@@ -377,8 +377,9 @@ protected:
     UArianeDrawing* Drawing;
 
     FInstancedStruct InstancedInvalidationFlags;
-    // Random Guid used for safe pointer resolution. See ArianeID.h
-    FGuid AllocatorGuid = FGuid::NewGuid();
+    // Changed whenever the vertices, segments and tags may have been recreated: the vertex/segment/tag ID caches
+    // compare it to know if their pointer is still valid. See ArianeID.h
+    FGuid ElementGenerationGuid = FGuid::NewGuid();
     FTransform WorldTransform;
     uint32 WorldTransformVersion;
     TArray<FArianeObject*> InvalidatedChildren;
