@@ -90,7 +90,6 @@ FArianeEditor::GetHUDDrawingFlags()
 bool
 FArianeEditor::IsSequencerPlaying() const
 {
-    // The module tracks the Sequencer: it may have been opened before this editor existed
     return FModuleManager::GetModuleChecked<FArianeEditorModule>( "ArianeEditor" ).IsSequencerPlaying();
 }
 

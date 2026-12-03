@@ -7,6 +7,7 @@
 #include "ArianeEditor.h"
 #include "LayerTransformTool/ArianeEditorLayerTransformTool.h"
 #include "ArianeEditorStyle.h"
+#include "ArianeEditorDrawingMovieSceneTrack.h"
 // Ariane headers
 #include "ArianeLayer.h"
 #include "ArianeLayerVector.h"
@@ -265,7 +266,10 @@ SArianeEditorLayerRow::GenerateWidgetForColumn ( const FName& InColumnName )
 
         TextBlockWidget = SNew(SInlineEditableTextBlock)
                            // display cell name only for insensitive objects, i.e objects from another cell
-                           .Text( FText::FromString(Layer->GetDisplayName() ) )
+                           .Text_Lambda( [ this ]
+                                         {
+                                             return FText::FromString( Layer->GetDisplayName() );
+                                         } )
                            .ToolTipText_Lambda( [ this ]
                                                 {
                                                     return FText::FromString( Layer->GetDisplayName() );
@@ -388,8 +392,7 @@ SArianeEditorLayerRow::OnTextChanged( const FText& InText
     const TSharedPtr< SArianeEditorLayerStack > treeView = StaticCastSharedPtr<SArianeEditorLayerStack>(OwnerTablePtr.Pin());
 
     Layer->SetDisplayName( *InText.ToString() );
-
-    TextBlockWidget.Get()->SetText( FText::FromString( Layer->GetDisplayName() ) );
+    FArianeEditorDrawingMovieSceneTrack::UpdateLayerBindingNames();
 }
 
 FReply

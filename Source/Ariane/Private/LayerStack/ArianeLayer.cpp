@@ -104,7 +104,7 @@ void UArianeLayer::SetDisplayName( const FString & InDisplayName )
     DisplayName = InDisplayName;
 }
 
-const FString& UArianeLayer::GetDisplayName()
+const FString& UArianeLayer::GetDisplayName() const
 {
     return DisplayName;
 }

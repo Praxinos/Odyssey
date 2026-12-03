@@ -104,7 +104,7 @@ public:
     const FName& GetId() const;
 
     /**
-     * @brief True while the open Sequencer plays or scrubs: the drawing changes every frame
+     * @brief True while an open Sequencer plays or scrubs: the drawing changes every frame
      */
     bool IsSequencerPlaying() const;
 

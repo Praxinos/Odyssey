@@ -120,7 +120,7 @@ public:
     uint32 GetWorldTransformVersion() const;
 
     void SetDisplayName( const FString& DisplayName );
-    const FString& GetDisplayName();
+    const FString& GetDisplayName() const;
 
 protected:
     ETraversalReturnValue TraverseBackwards_Private( TFunctionRef<ETraversalReturnValue(UArianeLayer*)> Callback );
