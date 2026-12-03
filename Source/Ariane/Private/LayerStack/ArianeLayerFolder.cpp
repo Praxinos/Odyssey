@@ -195,8 +195,6 @@ void UArianeLayerFolder::OnChildDetached( USceneComponent* ChildComponent )
 
         ChildLayers.Remove(ChildLayer);
         InvalidatedChildLayers.Remove(ChildLayer);
-        // The layer is no longer in this folder's list: let it register in its next parent
-        ChildLayer->SetInvalidatedInParentFolder( false );
         Invalidate();
     }
 }
@@ -254,11 +252,18 @@ UArianeLayerFolder::OnVisibilityChanged()
 void
 UArianeLayerFolder::InvalidateChildLayer( UArianeLayer* Child )
 {
-    InvalidatedChildLayers.Add( Child );
+    InvalidatedChildLayers.AddUnique( Child );
 
-    // Register this folder in its own parent, or else its Update() is never called.
-    // Stops at the first ancestor already registered (bInvalidatedInParentFolder)
+    // Register this folder in its own parent, or else its Update() is never called
     Invalidate();
+}
+
+void
+UArianeLayerFolder::ResetRuntimeState()
+{
+    Super::ResetRuntimeState();
+
+    InvalidatedChildLayers.Empty();
 }
 
 void
@@ -268,11 +273,8 @@ UArianeLayerFolder::Update( bool bInteractive )
     {
         Layer->Update( bInteractive );
 
-        bool bHasAnyFlags = Layer->IsInvalidated();
-        // if the layer has any flag, it will remain in the list of invalidated layers
-        Layer->SetInvalidatedInParentFolder( bHasAnyFlags );
-
-        return bHasAnyFlags ? false : true;
+        // Still invalidated: it remains in the list
+        return Layer->IsInvalidated() == false;
     } );
 
     Super::Update( bInteractive );

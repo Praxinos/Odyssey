@@ -50,26 +50,33 @@ UArianeDrawing::UArianeDrawing()
 }
 
 FGuid
-UArianeDrawing::GetAllocatorGuid()
+UArianeDrawing::GetObjectGenerationGuid()
 {
-    return AllocatorGuid;
+    return ObjectGenerationGuid;
 }
 
 void
-UArianeDrawing::RebindObjects()
+UArianeDrawing::InvalidateObjectIDCaches()
 {
-    AllocatorGuid = FGuid::NewGuid();
+    ObjectGenerationGuid = FGuid::NewGuid();
 }
 
 void UArianeDrawing::Serialize(FArchive& Ar)
 {
     Super::Serialize(Ar);
+
+    // InstancedObjects has just been rebuilt (undo/redo, load): RootGroupID survives and its cache would still
+    // point to the freed root
+    if( Ar.IsLoading() )
+    {
+        InvalidateObjectIDCaches();
+    }
 }
 
 void
 UArianeDrawing::Reset()
 {
-    AllocatorGuid = FGuid::NewGuid();
+    InvalidateObjectIDCaches();
 
     // Empty the map before reloading. Each path will populate or increment the attached value.
     UsedMaterials.Empty();

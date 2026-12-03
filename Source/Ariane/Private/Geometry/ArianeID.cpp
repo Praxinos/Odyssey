@@ -14,7 +14,7 @@
 FArianeObjectID::FArianeObjectID()
     : Guid ( FGuid() )
     , AllocationModel (  EArianeAllocationModel::Unknown  )
-    , CachedDrawingAllocatorGuid( FGuid() )
+    , CachedObjectGenerationGuid( FGuid() )
     , CachedObject( nullptr )
 {
 }
@@ -22,7 +22,7 @@ FArianeObjectID::FArianeObjectID()
 FArianeObjectID::FArianeObjectID( FArianeObject* Object )
     : Guid ( Object ? Object->GetGuid() : FGuid() )
     , AllocationModel( Object ? Object->GetAllocationModel() : EArianeAllocationModel::InstancedStruct )
-    , CachedDrawingAllocatorGuid( FGuid() )
+    , CachedObjectGenerationGuid( FGuid() )
     , CachedObject( Object )
 {
 }
@@ -32,10 +32,10 @@ FArianeObjectID::GetObject( UArianeDrawing* Drawing )
 {
     if( AllocationModel == EArianeAllocationModel::InstancedStruct )
     {
-        if( Drawing->GetAllocatorGuid() != CachedDrawingAllocatorGuid )
+        if( Drawing->GetObjectGenerationGuid() != CachedObjectGenerationGuid )
         {
             CachedObject = Drawing->GetObject( Guid );
-            CachedDrawingAllocatorGuid = Drawing->GetAllocatorGuid();
+            CachedObjectGenerationGuid = Drawing->GetObjectGenerationGuid();
         }
     }
 
@@ -54,7 +54,7 @@ FArianeVertexID::FArianeVertexID()
     : OwnerID( FArianeObjectID() )
     , Guid ( FGuid() )
     , AllocationModel (  EArianeAllocationModel::Unknown  )
-    , CachedObjectAllocatorGuid ( FGuid() )
+    , CachedElementGenerationGuid ( FGuid() )
     , CachedVertex( nullptr )
 {
 }
@@ -63,7 +63,7 @@ FArianeVertexID::FArianeVertexID( FArianeVertex* Vertex )
     : OwnerID( Vertex->GetOwner() )
     , Guid ( Vertex->GetGuid() )
     , AllocationModel( Vertex->GetAllocationModel() )
-    , CachedObjectAllocatorGuid ( FGuid() )
+    , CachedElementGenerationGuid ( FGuid() )
     , CachedVertex( Vertex )
 {
 }
@@ -75,14 +75,14 @@ FArianeVertexID::GetVertex( UArianeDrawing* Drawing )
     {
         FArianeObject* OwnerObject = OwnerID.GetObject( Drawing );
 
-        if( OwnerObject->GetAllocatorGuid() != CachedObjectAllocatorGuid )
+        if( OwnerObject->GetElementGenerationGuid() != CachedElementGenerationGuid )
         {
             if( OwnerObject->HasBaseClass( FArianePath::StaticClass() ) )
             {
                 FArianePath* Path = static_cast<FArianePath*>(OwnerObject);
 
                 CachedVertex = Path->GetVertexByGuid( Guid );
-                CachedObjectAllocatorGuid = OwnerObject->GetAllocatorGuid();
+                CachedElementGenerationGuid = OwnerObject->GetElementGenerationGuid();
             }
         }
     }
@@ -96,7 +96,7 @@ FArianeSegmentID::FArianeSegmentID()
     : OwnerID( FArianeObjectID() )
     , Guid ( FGuid() )
     , AllocationModel (  EArianeAllocationModel::Unknown  )
-    , CachedObjectAllocatorGuid ( FGuid() )
+    , CachedElementGenerationGuid ( FGuid() )
     , CachedSegment( nullptr )
 {
 }
@@ -105,7 +105,7 @@ FArianeSegmentID::FArianeSegmentID( FArianeSegment* Segment )
     : OwnerID( Segment->GetOwner() )
     , Guid ( Segment->GetGuid() )
     , AllocationModel( Segment->GetAllocationModel() )
-    , CachedObjectAllocatorGuid ( FGuid() )
+    , CachedElementGenerationGuid ( FGuid() )
     , CachedSegment( Segment )
 {
 }
@@ -117,14 +117,14 @@ FArianeSegmentID::GetSegment( UArianeDrawing* Drawing )
     {
         FArianeObject* OwnerObject = OwnerID.GetObject( Drawing );
 
-        if( OwnerObject->GetAllocatorGuid() != CachedObjectAllocatorGuid )
+        if( OwnerObject->GetElementGenerationGuid() != CachedElementGenerationGuid )
         {
             if( OwnerObject->HasBaseClass( FArianePath::StaticClass() ) )
             {
                 FArianePath* Path = static_cast<FArianePath*>(OwnerObject);
 
                 CachedSegment = Path->GetSegmentByGuid( Guid );
-                CachedObjectAllocatorGuid = OwnerObject->GetAllocatorGuid();
+                CachedElementGenerationGuid = OwnerObject->GetElementGenerationGuid();
             }
         }
     }
@@ -138,7 +138,7 @@ FArianeTagID::FArianeTagID()
     : OwnerID( FArianeObjectID() )
     , Guid ( FGuid() )
     , AllocationModel( EArianeAllocationModel::Unknown )
-    , CachedObjectAllocatorGuid ( FGuid() )
+    , CachedElementGenerationGuid ( FGuid() )
     , CachedTag( nullptr )
 {
 }
@@ -147,7 +147,7 @@ FArianeTagID::FArianeTagID( FArianeTag* Tag )
     : OwnerID( Tag->GetOwner() )
     , Guid ( Tag->GetGuid() )
     , AllocationModel( Tag->GetAllocationModel() )
-    , CachedObjectAllocatorGuid ( FGuid() )
+    , CachedElementGenerationGuid ( FGuid() )
     , CachedTag( Tag )
 {
 }
@@ -159,10 +159,10 @@ FArianeTagID::GetTag( UArianeDrawing* Drawing )
     {
         FArianeObject* OwnerObject = OwnerID.GetObject( Drawing );
 
-        if( OwnerObject->GetAllocatorGuid() != CachedObjectAllocatorGuid )
+        if( OwnerObject->GetElementGenerationGuid() != CachedElementGenerationGuid )
         {
             CachedTag = OwnerObject->GetTagByGuid( Guid );
-            CachedObjectAllocatorGuid = OwnerObject->GetAllocatorGuid();
+            CachedElementGenerationGuid = OwnerObject->GetElementGenerationGuid();
         }
     }
 

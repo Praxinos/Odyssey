@@ -25,7 +25,6 @@ UArianeLayer::UArianeLayer()
     , bSelected ( false )
     , WorldTransformVersion( 0 )
     , bInvalidated ( false )
-    , bInvalidatedInParentFolder ( false )
 {
     // for Transform operations
     SetMobility(EComponentMobility::Movable);
@@ -194,11 +193,9 @@ UArianeLayer::Invalidate()
 {
     UArianeLayerFolder* ParentFolder = GetParentFolder();
 
-    if( ParentFolder && ( bInvalidatedInParentFolder == false ) )
+    if( ParentFolder )
     {
         ParentFolder->InvalidateChildLayer( this );
-
-        bInvalidatedInParentFolder = true;
     }
 
     bInvalidated = true;
@@ -212,9 +209,24 @@ UArianeLayer::IsInvalidated()
     return bInvalidated;
 }
 
-void UArianeLayer::SetInvalidatedInParentFolder( bool bInInvalidatedInParentFolder )
+void
+UArianeLayer::ResetRuntimeState()
 {
-    bInvalidatedInParentFolder = bInInvalidatedInParentFolder;
+    // A version: changed, not reset, or else the objects that saw 0 would think their transform is up to date
+    WorldTransformVersion++;
+    bInvalidated = false;
+}
+
+void
+UArianeLayer::Serialize( FArchive& Ar )
+{
+    Super::Serialize( Ar );
+
+    // Load, undo/redo, duplication: the runtime state was computed from the previous data
+    if( Ar.IsLoading() )
+    {
+        ResetRuntimeState();
+    }
 }
 
 void

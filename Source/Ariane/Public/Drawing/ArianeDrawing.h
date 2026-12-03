@@ -151,8 +151,8 @@ public:
     void OnRegisterLayer();
     void Animate( const FArianeDrawingKeyData* KeyData, const FArianeDrawingKeyData* NextKeyData, float T );
     virtual void Serialize(FArchive& Ar) override;
-    void RebindObjects();
-    FGuid GetAllocatorGuid();
+    void InvalidateObjectIDCaches();
+    FGuid GetObjectGenerationGuid();
     void Invalidate();
     void Reset();
 #if WITH_EDITOR
@@ -199,8 +199,9 @@ protected:
     TArray<UMaterialInterface*> UsedMaterials;
 
 protected:
-    // Random Guid used for safe pointer resolution. See ArianeID.h
-    FGuid AllocatorGuid = FGuid::NewGuid();
+    // Changed whenever the objects may have been recreated: the FArianeObjectID caches compare it to know if
+    // their pointer is still valid. See ArianeID.h
+    FGuid ObjectGenerationGuid = FGuid::NewGuid();
 
 
     // Temp

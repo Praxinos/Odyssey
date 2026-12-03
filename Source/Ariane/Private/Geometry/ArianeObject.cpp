@@ -152,9 +152,9 @@ FArianeObject::FArianeObject( UArianeDrawing* InDrawing
 }
 
 const FGuid&
-FArianeObject::GetAllocatorGuid()
+FArianeObject::GetElementGenerationGuid()
 {
-    return AllocatorGuid;
+    return ElementGenerationGuid;
 }
 
 FArianeObjectInvalidationFlags&
@@ -194,7 +194,7 @@ FArianeObject::ResetDrawing( UArianeDrawing* InDrawing )
 {
     InstancedInvalidationFlags.Reset();
     Drawing = InDrawing;
-    AllocatorGuid = FGuid::NewGuid();
+    ElementGenerationGuid = FGuid::NewGuid();
     WorldTransform = FTransform();
     WorldTransformVersion = 0;
     InvalidatedChildren.Empty();

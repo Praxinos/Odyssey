@@ -69,12 +69,6 @@ public:
 #endif
 
     /**
-     * @brief Set the invalidation status of the layer
-     * @return true or false
-     */
-    void SetInvalidatedInParentFolder( bool bInInvalidatedInParentFolder );
-
-    /**
      * @brief Get the layer stack associated to this layer
      * @return the layer stack
      */
@@ -108,6 +102,10 @@ public:
     UArianeLayer::FOnTransformChanged& GetOnTransformChangedDelegate();
 
     bool IsInvalidated();
+    // Resets the runtime state (invalidation, version): not saved, untouched by an undo. Called by Serialize
+    // when loading (load, undo/redo, duplication): the runtime state computed from the previous data is stale
+    virtual void ResetRuntimeState();
+    virtual void Serialize( FArchive& Ar ) override;
 
     void TraverseBackwards( TFunctionRef<ETraversalReturnValue(UArianeLayer*)> Callback );
     bool HasAncestor( UArianeLayer* CandidateAncestor );
@@ -144,14 +142,9 @@ protected:
 #endif
 
 protected:
-    UPROPERTY( Transient, DuplicateTransient )
+    // Runtime state, see ResetRuntimeState
     uint32 WorldTransformVersion;
-
-    UPROPERTY( Transient, DuplicateTransient )
-    bool bInvalidated = false;
-
-    UPROPERTY( Transient, DuplicateTransient )
-    bool bInvalidatedInParentFolder = false;
+    bool bInvalidated;
 
 protected:
     //FOnUpdateDelegate OnPreUpdate;
