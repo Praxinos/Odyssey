@@ -264,6 +264,25 @@ UArianeLayerStack::GetVectorLayerCount()
 }
 
 void
+UArianeLayerStack::GetAllVectorLayers( TArray<UArianeLayerVector*>& OutVectorLayers )
+{
+    UArianeLayerFolder* RootFolder = GetRootFolder();
+
+    UArianeLayerFolder::Traverse( RootFolder
+                               , [ &OutVectorLayers ] ( UArianeLayer* Layer ) -> UArianeLayerFolder::ETraversalReturnValue
+    {
+        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Layer);
+
+        if( VectorLayer )
+        {
+            OutVectorLayers.Add( VectorLayer );
+        }
+
+        return UArianeLayerFolder::ETraversalReturnValue::Continue;
+    } );
+}
+
+void
 UArianeLayerStack::OnComponentDestroyed( bool bDestroyingHierarchy )
 {
     Super::OnComponentDestroyed( bDestroyingHierarchy );
