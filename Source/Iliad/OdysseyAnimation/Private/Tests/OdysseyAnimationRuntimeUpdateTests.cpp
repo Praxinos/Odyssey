@@ -19,7 +19,7 @@ namespace Odyssey::AnimationRuntimeUpdateTests
 /** The wall-clock time a playing player is given to advance; several game frames at any frame rate a test client runs at. */
 constexpr double PlaySeconds = 0.5;
 
-/** Returns a runtime animation of two baked frames, held for two and three frames. */
+/** Returns a runtime animation of two baked frames, held for two and three frames, or nullptr, with a test error, when the baked frames property is missing. */
 UOdysseyAnimation* CreateAnimation(FAutomationTestBase& Test)
 {
     UOdysseyAnimation* const Animation = NewObject<UOdysseyAnimation>();
@@ -51,8 +51,9 @@ bool FOdysseyAnimationRuntimePlayerTickTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    TSharedRef<TStrongObjectPtr<UOdysseyAnimation>> KeptAnimation = MakeShared<TStrongObjectPtr<UOdysseyAnimation>>(Animation);
-    TSharedRef<TStrongObjectPtr<UOdysseyAnimationPlayer>> Player = MakeShared<TStrongObjectPtr<UOdysseyAnimationPlayer>>(NewObject<UOdysseyAnimationPlayer>());
+    const TSharedRef<TStrongObjectPtr<UOdysseyAnimation>> KeptAnimation = MakeShared<TStrongObjectPtr<UOdysseyAnimation>>(Animation);
+    UOdysseyAnimationPlayer* const NewPlayer = NewObject<UOdysseyAnimationPlayer>();
+    const TSharedRef<TStrongObjectPtr<UOdysseyAnimationPlayer>> Player = MakeShared<TStrongObjectPtr<UOdysseyAnimationPlayer>>(NewPlayer);
     // An infinite range without looping keeps the cursor moving past the last frame, whatever the time the test client takes per frame.
     (*Player)->SetPlayRange(EOdysseyAnimationPlayerPlayRange::Infinite);
     (*Player)->SetIsLoopingInPlayRange(false);
@@ -68,7 +69,8 @@ bool FOdysseyAnimationRuntimePlayerTickTest::RunTest(const FString& Parameters)
             return false;
         }
 
-        TestTrue(TEXT("The playing player cursor advances"), (*Player)->GetCursorFrame() > StartFrame);
+        const FFrameTime EndFrame = (*Player)->GetCursorFrame();
+        TestTrue(TEXT("The playing player cursor advances"), EndFrame > StartFrame);
         (*Player)->Stop();
         return true;
     }));
@@ -82,12 +84,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRuntimeComponentDefaultsTest, 
 bool FOdysseyAnimationRuntimeComponentDefaultsTest::RunTest(const FString& Parameters)
 {
     const UOdysseyAnimationComponent* const DefaultComponent = GetDefault<UOdysseyAnimationComponent>();
-    TestNotNull(TEXT("Class default component mesh"), DefaultComponent->GetStaticMesh().Get());
-    TestNotNull(TEXT("Class default component material"), DefaultComponent->GetAnimationMaterial());
+    const UStaticMesh* const DefaultMesh = DefaultComponent->GetStaticMesh().Get();
+    const UMaterialInterface* const DefaultMaterial = DefaultComponent->GetAnimationMaterial();
+    TestNotNull(TEXT("Class default component mesh"), DefaultMesh);
+    TestNotNull(TEXT("Class default component material"), DefaultMaterial);
 
-    TStrongObjectPtr<UOdysseyAnimationComponent> NewComponent(NewObject<UOdysseyAnimationComponent>());
-    TestEqual(TEXT("New component mesh"), NewComponent->GetStaticMesh().Get(), DefaultComponent->GetStaticMesh().Get());
-    TestEqual(TEXT("New component material"), NewComponent->GetAnimationMaterial(), DefaultComponent->GetAnimationMaterial());
+    UOdysseyAnimationComponent* const CreatedComponent = NewObject<UOdysseyAnimationComponent>();
+    const TStrongObjectPtr<UOdysseyAnimationComponent> NewComponent(CreatedComponent);
+    const UStaticMesh* const NewMesh = NewComponent->GetStaticMesh().Get();
+    const UMaterialInterface* const NewMaterial = NewComponent->GetAnimationMaterial();
+    TestEqual(TEXT("New component mesh"), NewMesh, DefaultMesh);
+    TestEqual(TEXT("New component material"), NewMaterial, DefaultMaterial);
 
     int32 LoadedCount = 0;
     for (TObjectIterator<UOdysseyAnimationComponent> It; It; ++It)
@@ -100,8 +107,12 @@ bool FOdysseyAnimationRuntimeComponentDefaultsTest::RunTest(const FString& Param
 
         ++LoadedCount;
         const FString Path = Component->GetPathName();
-        TestNotNull(*FString::Printf(TEXT("Loaded component %s mesh"), *Path), Component->GetStaticMesh().Get());
-        TestNotNull(*FString::Printf(TEXT("Loaded component %s material"), *Path), Component->GetAnimationMaterial());
+        const UStaticMesh* const LoadedMesh = Component->GetStaticMesh().Get();
+        const UMaterialInterface* const LoadedMaterial = Component->GetAnimationMaterial();
+        const FString MeshWhat = FString::Printf(TEXT("Loaded component %s mesh"), *Path);
+        const FString MaterialWhat = FString::Printf(TEXT("Loaded component %s material"), *Path);
+        TestNotNull(*MeshWhat, LoadedMesh);
+        TestNotNull(*MaterialWhat, LoadedMaterial);
     }
 
     if (LoadedCount == 0)

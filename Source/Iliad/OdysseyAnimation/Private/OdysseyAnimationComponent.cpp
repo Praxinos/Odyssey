@@ -15,9 +15,11 @@
 #include "Materials/MaterialInstanceConstant.h"
 #include "UObject/ConstructorHelpers.h"
 
+#include "OdysseyAnimationLog.h"
+
 #include UE_INLINE_GENERATED_CPP_BY_NAME(OdysseyAnimationComponent)
 
-namespace
+namespace UE::OdysseyAnimation::Private
 {
 /** The mesh animations are displayed on, a 1x1 plane. */
 const TCHAR* const DefaultMeshPath = TEXT("/Odyssey/Meshes/S_1_Unit_Plane.S_1_Unit_Plane");
@@ -135,7 +137,9 @@ UOdysseyAnimationComponent::UOdysseyAnimationComponent(const FObjectInitializer&
     // Loaded once, by the class default object: components are also constructed on the loading thread, where loading would recurse.
     struct FDefaultAssets
     {
-        ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh{ DefaultMeshPath };
+        /** The mesh every component displays on by default. */
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh{ UE::OdysseyAnimation::Private::DefaultMeshPath };
+        /** The material every component renders its animation with by default. */
         ConstructorHelpers::FObjectFinder<UMaterial> Material{ TEXT("/Odyssey/Animation2D/DefaultAnimationMaterial.DefaultAnimationMaterial") };
     };
     static const FDefaultAssets DefaultAssets;
@@ -192,12 +196,22 @@ UOdysseyAnimationComponent::PostLoad()
         InitializeFromAnimation( Animation );
     }
 
-    if( GetStaticMesh() && GetStaticMesh()->GetPathName() == TEXT( "/Engine/BasicShapes/Plane.Plane" ) ) // Old mesh (deprecated) used for animation actor component
+    const UStaticMesh* const LoadedMesh = GetStaticMesh();
+    if (!LoadedMesh)
     {
-        SetStaticMesh( LoadObject<UStaticMesh>( this, DefaultMeshPath ) );
-        FVector old_scale = GetRelativeScale3D();
-        FVector new_scale = old_scale * FVector( 100.f, 100.f, 1.f ); // Because Plane.Plane mesh is 100x100 and S_1_Unit_Plane.S_1_Unit_Plane is 1x1
-        SetRelativeScale3D( new_scale );
+        UE_LOGF(LogOdysseyAnimation, Warning, "%ls: no static mesh after load.", *GetPathName());
+    }
+    else
+    {
+        const FString LoadedMeshPath = LoadedMesh->GetPathName();
+        if (LoadedMeshPath == TEXT("/Engine/BasicShapes/Plane.Plane")) // Old mesh (deprecated) used for animation actor component
+        {
+            UStaticMesh* const UnitPlaneMesh = LoadObject<UStaticMesh>(this, UE::OdysseyAnimation::Private::DefaultMeshPath);
+            SetStaticMesh(UnitPlaneMesh);
+            FVector old_scale = GetRelativeScale3D();
+            FVector new_scale = old_scale * FVector( 100.f, 100.f, 1.f ); // Because Plane.Plane mesh is 100x100 and S_1_Unit_Plane.S_1_Unit_Plane is 1x1
+            SetRelativeScale3D( new_scale );
+        }
     }
 
     if (Player)
