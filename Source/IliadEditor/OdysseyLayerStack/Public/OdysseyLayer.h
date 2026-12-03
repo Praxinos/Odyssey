@@ -309,7 +309,7 @@ public:
 
     virtual void PostLoad() override;
     virtual void PostDuplicate(EDuplicateMode::Type iDuplicateMode) override;
-    virtual TArray<FGuid> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
     virtual FIntRect GetDefaultRenderRect() const override;
 
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;

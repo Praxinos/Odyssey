@@ -146,11 +146,11 @@ UOdysseyAnimation::GetFrameIndexAtFrame(int iFrame) const
     return INDEX_NONE;
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyAnimation::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimation::GetRenderingComposition);
-    TArray<FGuid> idComposition = { GetRenderingId() };
+    TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
 #if WITH_EDITOR
     const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
@@ -163,7 +163,8 @@ UOdysseyAnimation::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) 
     if ( frameIndex == INDEX_NONE )
         return idComposition;
 
-    idComposition.Append(Frames[frameIndex].RenderingComposition);
+    const TArray<FOdysseyRenderingCompositionEntry> frameComposition = UE::OdysseyRendering::MakeUnrevisedComposition(Frames[frameIndex].RenderingComposition);
+    idComposition.Append(frameComposition);
 #endif
 
     return idComposition;

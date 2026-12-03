@@ -55,7 +55,8 @@ FOdysseyAnimationMediaSamples::SetRenderType(uint64 iRenderType)
 
     mRenderType = iRenderType;
 
-    TArray<FGuid> imageRenderingComposition = mAnimation->GetRenderingComposition(mRenderType, mCurrentFrameIndex);
+    const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = mAnimation->GetRenderingComposition(mRenderType, mCurrentFrameIndex);
+    TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
     if ( imageRenderingComposition == mImageRenderingComposition )
         return;
 
@@ -336,7 +337,8 @@ FOdysseyAnimationMediaSamples::Update(int iFrameIndex, int64 iSequenceIndex, int
 
     int controlsStartFrame = controls->GetFrameRange().GetLowerBoundValue();
     mCurrentFrameIndex = iFrameIndex + controlsStartFrame;
-    TArray<FGuid> imageRenderingComposition = mAnimation->GetRenderingComposition(mRenderType, mCurrentFrameIndex);
+    const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = mAnimation->GetRenderingComposition(mRenderType, mCurrentFrameIndex);
+    TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
 
     if ( imageRenderingComposition == mImageRenderingComposition )
         return;
@@ -358,7 +360,8 @@ FOdysseyAnimationMediaSamples::OnRenderingChanged(const FOdysseyRenderingChanged
 
     if (iEvent.GetType() == FOdysseyRenderingChangedEvent::eEventType::kCompositionChange)
     {
-        TArray<FGuid> imageRenderingComposition = mAnimation->GetRenderingComposition(mRenderType, mCurrentFrameIndex);
+        const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = mAnimation->GetRenderingComposition(mRenderType, mCurrentFrameIndex);
+        TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
         if ( imageRenderingComposition == mImageRenderingComposition )
             return;
 

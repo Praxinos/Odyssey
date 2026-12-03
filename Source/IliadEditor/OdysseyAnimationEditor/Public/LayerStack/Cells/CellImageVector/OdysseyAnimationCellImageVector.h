@@ -35,7 +35,7 @@ public:
         IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
         const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
     ) const override;
-    virtual TArray<FGuid> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override;
     virtual FIntRect GetDefaultRenderRect() const override;
 
 public:

@@ -196,8 +196,8 @@ SOdysseyFlipbookTimelineTrack::OnRenderingChanged( const FOdysseyRenderingChange
         if( !layerStack )
             continue;
 
-        TArray<FGuid> composition = layerStack->GetRenderingComposition( EOdysseyRenderingType::Render, 0 );
-        if( composition.Contains( iEvent.GetId() ) )
+        TArray<FOdysseyRenderingCompositionEntry> composition = layerStack->GetRenderingComposition( EOdysseyRenderingType::Render, 0 );
+        if( UE::OdysseyRendering::ContainsRenderingId( composition, iEvent.GetId() ) )
         {
             RefreshTextureRenderTarget( texture, mRenderTargets.FindChecked( texture ).Get() );
         }

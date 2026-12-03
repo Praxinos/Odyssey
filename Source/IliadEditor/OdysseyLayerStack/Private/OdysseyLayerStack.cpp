@@ -743,10 +743,10 @@ UOdysseyLayerStack::BuildRenderPipelineInternal(
     return GetLayerRoot()->BuildRenderPipeline(oRenderFunction, iParents, RenderContext);
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyLayerStack::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
 {
-    TArray<FGuid> idComposition = { GetRenderingId() };
+    TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
     UOdysseyLayer* layerRoot = Cast<UOdysseyLayer>(LayerRoot);
     if ( !layerRoot )

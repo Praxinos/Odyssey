@@ -58,7 +58,7 @@ ExportAsFlipbook(UObject* iObject, const FInt32Range& iRange, float iFramesPerSe
     FScopedFlipbookMutator flipbookMutator(flipbook);
     flipbookMutator.FramesPerSecond = iFramesPerSecond;
 
-    TArray<FGuid> lastRenderingComposition;
+    TArray<FOdysseyRenderingCompositionEntry> lastRenderingComposition;
 
     int lastKeyFrameIndex = -1;
     int lastKeyFrameFirstFrame = -1;
@@ -66,7 +66,7 @@ ExportAsFlipbook(UObject* iObject, const FInt32Range& iRange, float iFramesPerSe
     {
         progressBar.EnterProgressFrame();
 
-        TArray<FGuid> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
+        TArray<FOdysseyRenderingCompositionEntry> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
         if (renderingComposition == lastRenderingComposition)
             continue;
 
@@ -124,7 +124,7 @@ ExportAsTextureSequence(UObject* iObject, const FInt32Range& iRange, FString Ass
     FScopedSlowTask progressBar(endFrame - startFrame + 1, LOCTEXT("image-rendering-ability.export-as-texture-sequence.progress-bar.title", "Export As Texture Sequence"));
     progressBar.MakeDialog();
 
-    TArray<FGuid> lastRenderingComposition;
+    TArray<FOdysseyRenderingCompositionEntry> lastRenderingComposition;
 
     TArray<UTexture2D*> textures;
 
@@ -132,7 +132,7 @@ ExportAsTextureSequence(UObject* iObject, const FInt32Range& iRange, FString Ass
     {
         progressBar.EnterProgressFrame();
 
-        TArray<FGuid> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
+        TArray<FOdysseyRenderingCompositionEntry> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
         if (renderingComposition == lastRenderingComposition)
             continue;
 
@@ -171,7 +171,7 @@ ExportAsImageSequence(
     FScopedSlowTask progressBar(endFrame - startFrame + 1, LOCTEXT("image-rendering-ability.export-as-texture-sequence.progress-bar.title", "Export As Texture Sequence"));
     progressBar.MakeDialog();
 
-    TArray<FGuid> lastRenderingComposition;
+    TArray<FOdysseyRenderingCompositionEntry> lastRenderingComposition;
 
     FString endFrameStr = FString::FromInt(endFrame);
     TArray<FString> paths;
@@ -180,7 +180,7 @@ ExportAsImageSequence(
     {
         progressBar.EnterProgressFrame();
 
-        TArray<FGuid> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
+        TArray<FOdysseyRenderingCompositionEntry> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
         if (renderingComposition == lastRenderingComposition)
             continue;
 

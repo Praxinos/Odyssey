@@ -54,12 +54,12 @@ CreateCookedFrames(const TNotNull<UObject*> Outer, const TConstArrayView<FOdysse
     for (int32 Index = 0; Index < BakedFrames.Num(); Index++)
     {
         const FOdysseyAnimationBakedFrame& BakedFrame = BakedFrames[Index];
-        const TConstArrayView<FGuid> RenderingComposition = BakedFrame.GetRenderingComposition();
+        const TConstArrayView<FOdysseyRenderingCompositionEntry> RenderingComposition = BakedFrame.GetRenderingComposition();
 
         FOdysseyAnimationFrame& Frame = Frames.AddDefaulted_GetRef();
         Frame.Texture = CreateCookedFrameTexture(Outer, BakedFrame, Index);
         Frame.Exposure = BakedFrame.GetExposure();
-        Frame.RenderingComposition = TArray<FGuid>(RenderingComposition);
+        Frame.RenderingComposition = UE::OdysseyRendering::GetRenderingIds(RenderingComposition);
     }
     return Frames;
 }

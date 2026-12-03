@@ -39,10 +39,10 @@ UOdysseyAnimationCellImageVector::UOdysseyAnimationCellImageVector()
 {
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyAnimationCellImageVector::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
 {
-    return { GetRenderingId() };
+    return { GetRenderingCompositionEntry() };
 }
 
 FIntRect

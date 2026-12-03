@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "OdysseyRenderingCompositionEntry.h"
 #include "OdysseyRenderingType.h"
 #include "UObject/Interface.h"
 
@@ -57,15 +58,24 @@ public:
     IOdysseyRenderingAbility();
 
 public:
+    /**
+     * Gives this ability a new revision, then announces the change. Every change of what this ability renders calls
+     * one of these, on this ability or on a node whose GetRenderingComposition() always lists it.
+     */
     void RenderingChanged(bool iIsInteractive = false); //Changes the whole rect
     void RenderingChanged(const TArray<FIntRect>& iRects, bool iIsInteractive = false);
     void RenderingCompositionChanged(bool iIsInteractive = false);
     /**
-     * @brief Returns the full Render Image Id, eventually composed of underlying ids
+     * @brief Returns the nodes an image of this ability is rendered from, this one first, with their revisions
      *
-     * @return const FGuid&
+     * See also UE::OdysseyRendering::GetRenderingIds.
      */
-    virtual TArray<FGuid> GetRenderingComposition(uint64 iRenderType, int iFrameIndex = 0) const;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex = 0) const;
+
+    /**
+     * @brief Returns the entry of this ability in its rendering compositions
+     */
+    FOdysseyRenderingCompositionEntry GetRenderingCompositionEntry() const;
 
     /**
      * @brief Returns the full rect that can be rendered
@@ -82,5 +92,11 @@ public:
     virtual FInt32Range GetFrameRange() const = 0;
 
 private:
+    /** Gives this ability a revision it never had before. */
+    void Revise();
+
     FGuid mRenderingId;
+
+    /** The revision GetRenderingCompositionEntry() reports; starts at 1 and only grows, through Revise(). */
+    uint64 mRenderingRevision;
 };

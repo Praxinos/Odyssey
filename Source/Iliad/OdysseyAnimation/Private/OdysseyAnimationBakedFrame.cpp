@@ -10,13 +10,13 @@
 #include "OdysseyAnimationLog.h"
 
 FOdysseyAnimationBakedFrame
-FOdysseyAnimationBakedFrame::Create(const TNotNull<UObject*> Owner, const int32 Exposure, const TConstArrayView<FGuid> RenderingComposition, const FIntPoint Size, FSharedBuffer Pixels)
+FOdysseyAnimationBakedFrame::Create(const TNotNull<UObject*> Owner, const int32 Exposure, const TConstArrayView<FOdysseyRenderingCompositionEntry> RenderingComposition, const FIntPoint Size, FSharedBuffer Pixels)
 {
     check(Pixels.GetSize() == static_cast<uint64>(Size.X) * Size.Y * sizeof(FColor));
 
     FOdysseyAnimationBakedFrame Frame;
     Frame.Exposure = Exposure;
-    Frame.RenderingComposition = TArray<FGuid>(RenderingComposition);
+    Frame.RenderingComposition = TArray<FOdysseyRenderingCompositionEntry>(RenderingComposition);
     Frame.Size = Size;
     Frame.Pixels.SetCompressionOptions(UE::Serialization::ECompressionOptions::Default);
     Frame.Pixels.UpdatePayload(MoveTemp(Pixels), Owner);
@@ -53,7 +53,8 @@ FOdysseyAnimationBakedFrame::CreateFromLegacyFrame(const TNotNull<UObject*> Owne
     FSharedBuffer Pixels = FSharedBuffer::Clone(MipData, NumBytes);
     Texture->Source.UnlockMip(0);
 
-    return Create(Owner, LegacyFrame.Exposure, LegacyFrame.RenderingComposition, FIntPoint(SizeX, SizeY), MoveTemp(Pixels));
+    const TArray<FOdysseyRenderingCompositionEntry> RenderingComposition = UE::OdysseyRendering::MakeUnrevisedComposition(LegacyFrame.RenderingComposition);
+    return Create(Owner, LegacyFrame.Exposure, RenderingComposition, FIntPoint(SizeX, SizeY), MoveTemp(Pixels));
 }
 
 int32
@@ -62,7 +63,7 @@ FOdysseyAnimationBakedFrame::GetExposure() const
     return Exposure;
 }
 
-TConstArrayView<FGuid>
+TConstArrayView<FOdysseyRenderingCompositionEntry>
 FOdysseyAnimationBakedFrame::GetRenderingComposition() const
 {
     return RenderingComposition;
@@ -90,7 +91,15 @@ void
 FOdysseyAnimationBakedFrame::Serialize(FArchive& Ar, UObject* Owner)
 {
     Ar << Exposure;
-    Ar << RenderingComposition;
+
+    // Only the ids are saved: revisions last one session, and a loaded image is never taken for a live one.
+    TArray<FGuid> RenderingIds = UE::OdysseyRendering::GetRenderingIds(RenderingComposition);
+    Ar << RenderingIds;
+    if (Ar.IsLoading())
+    {
+        RenderingComposition = UE::OdysseyRendering::MakeUnrevisedComposition(RenderingIds);
+    }
+
     Ar << Size;
     Pixels.Serialize(Ar, Owner);
 }

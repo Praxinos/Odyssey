@@ -19,7 +19,7 @@ namespace UE::OdysseyAnimation::Private
 struct FBakeRun
 {
     /** The rendering composition of the frames. */
-    TArray<FGuid> Composition;
+    TArray<FOdysseyRenderingCompositionEntry> Composition;
 
     /** The BGRA8 sRGB encoded pixels of the image; null when they could not be read back. */
     FSharedBuffer Pixels;
@@ -98,7 +98,7 @@ FOdysseyAnimationFrameBaker::Bake(const IOdysseyTextureRenderingAbility& Source,
     FBakeRun Run;
     for (int32 Frame = Range.GetLowerBoundValue(); Frame <= Range.GetUpperBoundValue(); Frame++)
     {
-        TArray<FGuid> Composition = Source.GetRenderingComposition(EOdysseyRenderingType::Render, Frame);
+        TArray<FOdysseyRenderingCompositionEntry> Composition = Source.GetRenderingComposition(EOdysseyRenderingType::Render, Frame);
         if (Run.Exposure > 0 && Composition == Run.Composition)
         {
             Run.Exposure++;

@@ -294,8 +294,8 @@ UOdysseyTextureLayerStack::OnRenderingChanged(const FOdysseyRenderingChangedEven
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyTextureLayerStack::OnRenderingChanged);
     const FGuid& eventId =  iEvent.GetId();
-    TArray<FGuid> composition = GetRenderingComposition(EOdysseyRenderingType::Editor, 0);
-    if (!composition.Contains(eventId))
+    TArray<FOdysseyRenderingCompositionEntry> composition = GetRenderingComposition(EOdysseyRenderingType::Editor, 0);
+    if (!UE::OdysseyRendering::ContainsRenderingId(composition, eventId))
         return;
 
     if (!iEvent.IsInteractive())
@@ -451,9 +451,10 @@ UOdysseyTextureLayerStack::HasPreviewOverrides() const
 
     // The preview may also replace nodes of other assets.
     const TMap<FGuid, FOdysseyRenderOverride>& overrides = mRenderPreview->GetContext().Overrides;
-    for (const FGuid& id : GetRenderingComposition(EOdysseyRenderingType::Editor, 0))
+    const TArray<FOdysseyRenderingCompositionEntry> composition = GetRenderingComposition(EOdysseyRenderingType::Editor, 0);
+    for (const FOdysseyRenderingCompositionEntry& entry : composition)
     {
-        if (overrides.Contains(id))
+        if (overrides.Contains(entry.Id))
             return true;
     }
     return false;

@@ -50,7 +50,7 @@ public:
     /** Called when cells change outside undo/redo. */
     static FOnCellsChanged& OnCellsChanged();
     virtual UOdysseyAnimationLayerStack* GetLayerStack() const override;
-    virtual TArray<FGuid> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
     /** Resolves animated cells, pre/post behaviours and editor lighttable content. */
     virtual bool BuildRenderPipelineInternal(FRenderFunction& oRenderFunction,
         const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const override;
@@ -284,7 +284,7 @@ private:
     /** Builds the surrounding animation keys using the request's frame. */
     bool BuildLighttableRenderPipeline(FRenderFunction& oRenderFunction,
         const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const;
-    TArray<FGuid> GetLighttableImageRenderingComposition(int iFrameIndex) const;
+    TArray<FOdysseyRenderingCompositionEntry> GetLighttableImageRenderingComposition(int iFrameIndex) const;
 
 protected:
     friend class FOdysseyAnimationCellsContainerImport;

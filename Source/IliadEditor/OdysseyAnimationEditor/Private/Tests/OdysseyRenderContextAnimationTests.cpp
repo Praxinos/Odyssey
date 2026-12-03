@@ -447,13 +447,13 @@ bool FOdysseyAnimationLayerPostBehaviourCompositionTest::RunTest(const FString& 
     TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
     Layer->SetPostBehaviour(EOdysseyLayerImagePostBehaviour::PingPong);
-    const TArray<FGuid> Composition = Layer->GetRenderingComposition(EOdysseyRenderingType::Render, 7);
+    const TArray<FOdysseyRenderingCompositionEntry> Composition = Layer->GetRenderingComposition(EOdysseyRenderingType::Render, 7);
     UOdysseyAnimationCellImageRaster* First = Cell(Animation.Get(), 0);
     const FGuid FirstId = First->GetRenderingId();
-    TestTrue(TEXT("Rendering composition follows the resolved animation cell"), Composition.Contains(FirstId));
+    TestTrue(TEXT("Rendering composition follows the resolved animation cell"), UE::OdysseyRendering::ContainsRenderingId(Composition, FirstId));
     UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
     const FGuid SecondId = Second->GetRenderingId();
-    TestFalse(TEXT("Rendering composition excludes the other animation cell"), Composition.Contains(SecondId));
+    TestFalse(TEXT("Rendering composition excludes the other animation cell"), UE::OdysseyRendering::ContainsRenderingId(Composition, SecondId));
     return true;
 }
 
