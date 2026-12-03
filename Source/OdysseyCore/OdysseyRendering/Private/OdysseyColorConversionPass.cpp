@@ -46,10 +46,16 @@ public:
         return bAvailable;
     }
 
-    /** Returns the resources rendering a conversion; invalid when unavailable. */
+    /** Returns the resources rendering a conversion; invalid when there is no conversion or when unavailable. */
     FOpenColorIORenderPassResources GetPassResources(EOdysseyColorConversion Conversion)
     {
-        if (!IsAvailable() || Conversion == EOdysseyColorConversion::None)
+        // Tested before IsAvailable(): cooked games only render without conversion, and cannot initialize OpenColorIO.
+        if (Conversion == EOdysseyColorConversion::None)
+        {
+            return FOpenColorIORenderPassResources();
+        }
+
+        if (!IsAvailable())
         {
             return FOpenColorIORenderPassResources();
         }
