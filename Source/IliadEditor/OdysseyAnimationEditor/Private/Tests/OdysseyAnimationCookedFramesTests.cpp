@@ -7,6 +7,7 @@
 #include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "TextureResource.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "UObject/StrongObjectPtr.h"
@@ -14,6 +15,7 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationBakedFrame.h"
 #include "OdysseyAnimationCookedFrames.h"
+#include "OdysseyTextureHelper.h"
 
 #include "OdysseyAnimationEditorTestUtils.h"
 
@@ -184,7 +186,7 @@ bool FOdysseyAnimationCookedFramesEditorSaveTest::RunTest(const FString& Paramet
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookedFramesLegacyTest, "Odyssey.Animation.CookedFrames.Legacy", Odyssey::AnimationEditorTests::Flags)
-/** A frame saved as a texture by older editors becomes a baked frame with its pixels, and its texture is never saved again. */
+/** A frame saved as a texture by older editors becomes a baked frame with its pixels, and its texture is released at once. */
 bool FOdysseyAnimationCookedFramesLegacyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationCookedFramesTests;
@@ -201,6 +203,8 @@ bool FOdysseyAnimationCookedFramesLegacyTest::RunTest(const FString& Parameters)
     const uint8* ColorBytes = reinterpret_cast<const uint8*>(Colors.GetData());
     UTexture2D* Texture = NewObject<UTexture2D>(Animation.Get(), NAME_None, RF_Public | RF_Standalone);
     Texture->Source.Init(Width, Height, 1, 1, TSF_BGRA8, ColorBytes);
+    // As a loaded legacy texture, it builds its platform data and holds a resource.
+    Texture->PostEditChange();
 
     FOdysseyAnimationFrame LegacyFrame;
     LegacyFrame.Texture = Texture;
@@ -217,12 +221,27 @@ bool FOdysseyAnimationCookedFramesLegacyTest::RunTest(const FString& Parameters)
     const TArray<FGuid> RenderingComposition(BakedFrame->GetRenderingComposition());
     TestTrue(TEXT("Legacy rendering composition"), RenderingComposition == LegacyFrame.RenderingComposition);
     TestTrue(TEXT("Legacy size"), BakedFrame->GetSize() == FIntPoint(Width, Height));
+
+    // Released as the migration does, with no garbage collection: the texture must cost nothing from now on.
+    Odyssey::TextureHelper::ReleaseLegacyTexture(Texture);
+    const bool bIsValid = IsValid(Texture);
+    const FTextureResource* const Resource = Texture->GetResource();
+    const bool bHasSource = Texture->Source.IsValid();
+    const bool bIsCompiling = Texture->IsCompiling();
+    const UObject* const Outer = Texture->GetOuter();
+    const UPackage* const TransientPackage = GetTransientPackage();
+    const bool bIsSaved = Texture->HasAnyFlags(RF_Public | RF_Standalone);
+    TestFalse(TEXT("The released texture is garbage"), bIsValid);
+    TestNull(TEXT("The released texture has no resource"), Resource);
+    TestFalse(TEXT("The released texture has no source"), bHasSource);
+    TestFalse(TEXT("The released texture is not compiling"), bIsCompiling);
+    TestTrue(TEXT("The released texture left the animation"), Outer == TransientPackage);
+    TestFalse(TEXT("The released texture is never saved"), bIsSaved);
+
+    // The baked frame owns a copy of the pixels, not the freed source.
     const TArray<uint8> BakedBytes = PixelBytes(*BakedFrame);
     const TArray<uint8> ExpectedBytes(ColorBytes, Colors.Num() * sizeof(FColor));
     TestTrue(TEXT("Legacy pixels"), BakedBytes == ExpectedBytes);
-
-    FOdysseyAnimationCookedFrames::Neutralize(Texture);
-    TestTrue(TEXT("Neutralized texture is never saved"), Texture->HasAnyFlags(RF_Transient) && !Texture->HasAnyFlags(RF_Public | RF_Standalone));
     return true;
 }
 
