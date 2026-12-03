@@ -14,6 +14,7 @@
 #include "ArianePainting3DComponentCustomization.h"
 #include "ArianePrimitiveToolShapeTypeCustomization.h"
 #include "ArianeEditorDrawingMovieSceneTrack.h"
+#include "ArianeSequencerSchema.h"
 #include "ArianeEditorStyle.h"
 #include "ArianeEditorViewportEdMode.h"
 
@@ -45,6 +46,7 @@
 #include "MeshUtilities.h" // for conversion to static mesh
 #include "ISequencerModule.h"
 #include "ISequencer.h"
+#include "LevelEditorSequencerIntegration.h"
 #include "SequencerChannelInterface.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -166,8 +168,8 @@ FArianeEditorModule::StartupModule()
 
     SequencerModule.RegisterChannelInterface<FArianeDrawingMovieSceneChannel>();
 
-    // The tools hide their HUD while the Sequencer plays or scrubs
-    SequencerCreatedHandle = SequencerModule.RegisterOnSequencerCreated( FOnSequencerCreated::FDelegate::CreateRaw( this, &FArianeEditorModule::OnSequencerCreated ) );
+    SequencerSchema = MakeShared<FArianeSequencerSchema>();
+    SequencerModule.RegisterObjectSchema( SequencerSchema );
 
 /* Gary
     RegisterBrushOverrides(); //First thing to do, as it modifies the Brush CDO
@@ -182,26 +184,26 @@ FArianeEditorModule::StartupModule()
 */
 }
 
-void
-FArianeEditorModule::OnSequencerCreated( TSharedRef<ISequencer> InSequencer )
-{
-    Sequencer = InSequencer;
-}
-
 bool
 FArianeEditorModule::IsSequencerPlaying() const
 {
-    TSharedPtr<ISequencer> SequencerPtr = Sequencer.Pin();
-
-    // No Sequencer open, or closed since
-    if( SequencerPtr.IsValid() == false )
+    // The Sequencers working on the level: level sequences, actor sequences
+    for( const TWeakPtr<ISequencer>& WeakSequencer : FLevelEditorSequencerIntegration::Get().GetSequencers() )
     {
-        return false;
+        TSharedPtr<ISequencer> Sequencer = WeakSequencer.Pin();
+
+        if( Sequencer.IsValid() )
+        {
+            EMovieScenePlayerStatus::Type PlaybackStatus = Sequencer->GetPlaybackStatus();
+
+            if( ( PlaybackStatus == EMovieScenePlayerStatus::Scrubbing ) || ( PlaybackStatus == EMovieScenePlayerStatus::Playing ) )
+            {
+                return true;
+            }
+        }
     }
 
-    EMovieScenePlayerStatus::Type PlaybackStatus = SequencerPtr->GetPlaybackStatus();
-
-    return ( ( PlaybackStatus == EMovieScenePlayerStatus::Scrubbing ) || ( PlaybackStatus == EMovieScenePlayerStatus::Playing ) );
+    return false;
 }
 
 void
@@ -227,7 +229,8 @@ FArianeEditorModule::ShutdownModule()
     // for Ariane Image tracks in the sequencer
     ISequencerModule& SequencerModule = FModuleManager::GetModuleChecked<ISequencerModule>("Sequencer");
     SequencerModule.UnRegisterTrackEditor( ImageTrackHandle );
-    SequencerModule.UnregisterOnSequencerCreated( SequencerCreatedHandle );
+    SequencerModule.UnregisterObjectSchema( SequencerSchema );
+    SequencerSchema.Reset();
 
 /* Gary
     UnregisterBrushOverrides();

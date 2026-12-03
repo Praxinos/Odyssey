@@ -5,10 +5,15 @@
 #include "ArianeEditorDrawingMovieSceneTrack.h"
 // Ariane Headers
 #include "ArianeDrawingMovieSceneTrack.h"
+#include "ArianeLayer.h"
 #include "ArianeLayerVector.h"
 #include "ArianeLayerStack.h"
 #include "ArianeLayerFolder.h"
 #include "ArianePainting3DComponent.h"
+// Engine Headers
+#include "LevelEditorSequencerIntegration.h"
+#include "Misc/TransactionObjectEvent.h"
+#include "MovieScene.h"
 
 FArianeEditorDrawingMovieSceneTrack::FArianeEditorDrawingMovieSceneTrack(TSharedRef<ISequencer> InSequencer)
     : FMovieSceneTrackEditor(InSequencer)
@@ -48,6 +53,8 @@ FArianeEditorDrawingMovieSceneTrack::OnInitialize()
 {
     // One track editor per Sequencer: listen to the actors added to this one
     ActorAddedHandle = GetSequencer()->OnActorAddedToSequencer().AddSP( this, &FArianeEditorDrawingMovieSceneTrack::OnActorAddedToSequencer );
+    ActivateSequenceHandle = GetSequencer()->OnActivateSequence().AddSP( this, &FArianeEditorDrawingMovieSceneTrack::OnActivateSequence );
+    ObjectTransactedHandle = FCoreUObjectDelegates::OnObjectTransacted.AddSP( this, &FArianeEditorDrawingMovieSceneTrack::OnObjectTransacted );
 }
 
 void
@@ -59,6 +66,92 @@ FArianeEditorDrawingMovieSceneTrack::OnRelease()
     if( Sequencer.IsValid() )
     {
         Sequencer->OnActorAddedToSequencer().Remove( ActorAddedHandle );
+        Sequencer->OnActivateSequence().Remove( ActivateSequenceHandle );
+    }
+
+    // Not owned by the Sequencer: removed in any case
+    FCoreUObjectDelegates::OnObjectTransacted.Remove( ObjectTransactedHandle );
+}
+
+void
+FArianeEditorDrawingMovieSceneTrack::UpdateLayerBindingNames()
+{
+    for( const TWeakPtr<ISequencer>& WeakSequencer : FLevelEditorSequencerIntegration::Get().GetSequencers() )
+    {
+        TSharedPtr<ISequencer> Sequencer = WeakSequencer.Pin();
+
+        if( Sequencer.IsValid() )
+        {
+            SyncLayerBindingNames( Sequencer.ToSharedRef() );
+        }
+    }
+}
+
+void
+FArianeEditorDrawingMovieSceneTrack::SyncLayerBindingNames( TSharedRef<ISequencer> InSequencer )
+{
+    UMovieScene* MovieScene = InSequencer->GetFocusedMovieSceneSequence()->GetMovieScene();
+    bool bRenamed = false;
+
+    for( int32 PossessableIndex = 0; PossessableIndex < MovieScene->GetPossessableCount(); ++PossessableIndex )
+    {
+        FMovieScenePossessable& Possessable = MovieScene->GetPossessable( PossessableIndex );
+        TArrayView<TWeakObjectPtr<>> BoundObjects = InSequencer->FindObjectsInCurrentSequence( Possessable.GetGuid() );
+
+        // A binding to several objects has no single name to show
+        if( BoundObjects.Num() == 1 )
+        {
+            UArianeLayer* Layer = Cast<UArianeLayer>( BoundObjects[0].Get() );
+
+            // Only when it differs: renaming marks the sequence dirty
+            if( ( Layer ) && ( Possessable.GetName() != Layer->GetDisplayName() ) )
+            {
+                MovieScene->Modify();
+                Possessable.SetName( Layer->GetDisplayName() );
+                bRenamed = true;
+            }
+        }
+    }
+
+    if( bRenamed )
+    {
+        InSequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
+    }
+}
+
+void
+FArianeEditorDrawingMovieSceneTrack::OnActivateSequence( FMovieSceneSequenceIDRef InSequenceID )
+{
+    SyncLayerBindingNames( GetSequencer().ToSharedRef() );
+}
+
+void
+FArianeEditorDrawingMovieSceneTrack::OnObjectTransacted( UObject* InObject, const FTransactionObjectEvent& InEvent )
+{
+    TSharedPtr<ISequencer> Sequencer = GetSequencer();
+    UMovieScene* MovieScene = Sequencer->GetFocusedMovieSceneSequence()->GetMovieScene();
+    bool bEndOfChange = ( InEvent.GetEventType() == ETransactionObjectEventType::Finalized ) || ( InEvent.GetEventType() == ETransactionObjectEventType::UndoRedo );
+
+    // A change of the focused sequence, like "Set Track Name", or its undo
+    if( ( InObject == MovieScene ) && ( bEndOfChange ) )
+    {
+        for( int32 PossessableIndex = 0; PossessableIndex < MovieScene->GetPossessableCount(); ++PossessableIndex )
+        {
+            const FMovieScenePossessable& Possessable = MovieScene->GetPossessable( PossessableIndex );
+            TArrayView<TWeakObjectPtr<>> BoundObjects = Sequencer->FindObjectsInCurrentSequence( Possessable.GetGuid() );
+
+            // A binding to several objects has no single layer to rename
+            if( BoundObjects.Num() == 1 )
+            {
+                UArianeLayer* Layer = Cast<UArianeLayer>( BoundObjects[0].Get() );
+
+                // The binding was renamed in the Sequencer: the layer follows
+                if( ( Layer ) && ( Layer->GetDisplayName() != Possessable.GetName() ) )
+                {
+                    Layer->SetDisplayName( Possessable.GetName() );
+                }
+            }
+        }
     }
 }
 
