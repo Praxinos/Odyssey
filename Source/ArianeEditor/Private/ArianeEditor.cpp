@@ -1594,6 +1594,51 @@ FArianeEditor::DeleteSelectedObjects()
 }
 
 void
+FArianeEditor::MoveSelectionToNewLayer()
+{
+    UArianePainting3DComponent* Painting3DComponent = GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
+        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+        if( VectorLayer )
+        {
+            TArray<FArianeObject*> SelectedTrees;
+
+            LayerStack->Modify();
+
+            UArianeLayerVector* NewLayer = LayerStack->CreateVectorLayer( VectorLayer->GetParentFolder(), true );
+
+            // for undos in case a transaction is opened by the caller
+            VectorLayer->GetDrawing()->Modify();
+            VectorLayer->GetDrawing()->GetSelectedTrees( SelectedTrees );
+
+            for( FArianeObject* SelectedTree : SelectedTrees )
+            {
+                if( SelectedTree->GetParent() )
+                {
+                    FArianeObject::FCopyArgs CopyArgs = { .Flags = {}
+                                                        , .AllocationModel = EArianeAllocationModel::InstancedStruct
+                                                        , .Drawing = NewLayer->GetDrawing() };
+
+                    FArianeObject* SelectedTreeCopy = SelectedTree->Copy( CopyArgs );
+
+                    NewLayer->GetDrawing()->GetRootGroup()->AppendChild( SelectedTreeCopy, FArianeObject::ETransformPolicy::KeepAbsolute );
+
+                    SelectedTree->GetParent()->RemoveChild( SelectedTree, true );
+
+                    SelectedTreeCopy->UpdateTransform();
+                }
+            }
+
+            Painting3DComponent->Update( false );
+        }
+    }
+}
+
+void
 FArianeEditor::ConvertPrimitives( UArianePainting3DComponent* Painting3DComponent
                                 , TArray<FArianePrimitive*>& PrimitivesToConvert )
 {

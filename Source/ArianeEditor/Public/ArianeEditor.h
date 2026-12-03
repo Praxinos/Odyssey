@@ -255,6 +255,7 @@ public:
     void CopySelectedLayers();
     void PasteLayers();
     void SelectAllObjects();
+    void MoveSelectionToNewLayer();
     UArianeLayerVector* GetCurrentVectorLayer();
 
 protected:
