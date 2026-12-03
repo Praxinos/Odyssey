@@ -7,7 +7,7 @@
 #include "ArianeEditorCommands.h"
 #include "ArianeEditorStyle.h"
 #include "ArianeEditorTool.h"
-#include "ArianeEditorSettings.h"
+#include "ArianeEditorUserSettings.h"
 #include "ArianeEditorViewportToolkit.h"
 #include "ArianeEditorColorSelectorTab.h"
 #include "ArianeEditorLayerStackTab.h"
@@ -48,6 +48,10 @@
 #include "Widgets/Input/SSegmentedControl.h"
 #include "SEnumCombo.h"
 #include "Widgets/Input/SNumericEntryBox.h"
+#include "Widgets/Input/SSpinBox.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Colors/SColorBlock.h"
+#include "Widgets/Colors/SColorPicker.h"
 
 #define LOCTEXT_NAMESPACE "ArianeEditor"
 
@@ -485,6 +489,270 @@ FArianeEditor::CreateDrawingDistanceToPlaneSpinBox( const FText& InLabel )
 }
 
 void
+FArianeEditor::FillGridOptionsMenu( UToolMenu* iMenu )
+{
+    // The settings CDO lives as long as the editor, capturing the raw pointer is safe
+    UArianeEditorUserSettings* Settings = UArianeEditorUserSettings::Get();
+
+    FToolMenuSection& Section = iMenu->AddSection( "GridOptions", LOCTEXT("ariane-grid-options.section", "Grid") );
+
+    Section.AddEntry( FToolMenuEntry::InitWidget(
+        "GridSize",
+        SNew(SBox)
+        .WidthOverride( 100.0f )
+        [
+            SNew(SSpinBox<double>)
+            .MinValue( 1.0 )
+            .Delta( 10.0 )
+            .Value_Lambda( [Settings]()
+                {
+                    return Settings->GetGridSize();
+                } )
+            .OnValueChanged_Raw( this, &FArianeEditor::OnGridSizeChanged )
+            .OnValueCommitted_Raw( this, &FArianeEditor::OnGridSizeCommitted )
+        ],
+        LOCTEXT("ariane-grid-options.size", "Size") ) );
+
+    Section.AddEntry( FToolMenuEntry::InitWidget(
+        "GridOpacity",
+        SNew(SBox)
+        .WidthOverride( 100.0f )
+        [
+            // With both a Min and a Max, the spin box is drawn as a filled slider bar
+            SNew(SSpinBox<double>)
+            .MinValue( 0.0 )
+            .MaxValue( 1.0 )
+            .Delta( 0.01 )
+            .Value_Lambda( [Settings]()
+                {
+                    return Settings->GetGridOpacity();
+                } )
+            .OnValueChanged_Raw( this, &FArianeEditor::OnGridOpacityChanged )
+            .OnValueCommitted_Raw( this, &FArianeEditor::OnGridOpacityCommitted )
+        ],
+        LOCTEXT("ariane-grid-options.opacity", "Opacity") ) );
+
+    // A menu entry rather than a widget: the whole row is clickable, like the other menu entries
+    Section.AddEntry( FToolMenuEntry::InitMenuEntry(
+        "GridLineColor",
+        FUIAction( FExecuteAction::CreateRaw( this, &FArianeEditor::OnGridLineColorClicked ) ),
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot()
+        .FillWidth( 1.0f )
+        .VAlign( VAlign_Center )
+        .Padding( FMargin( 2.0f, 0.0f, 6.0f, 0.0f ) ) // same as the labels of the other menu entries
+        [
+            SNew(STextBlock)
+            .Text( LOCTEXT("ariane-grid-options.line-color", "Line Color") )
+        ]
+        + SHorizontalBox::Slot()
+        .AutoWidth()
+        .VAlign( VAlign_Center )
+        [
+            SNew(SBox)
+            .WidthOverride( 100.0f )
+            .HeightOverride( 18.0f )
+            [
+                SNew(SColorBlock)
+                // Opacity is a separate setting: the alpha of the color is meaningless here
+                .AlphaDisplayMode( EColorBlockAlphaDisplayMode::Ignore )
+                .Color_Lambda( [Settings]()
+                    {
+                        return Settings->GetGridLineColor();
+                    } )
+            ]
+        ] ) );
+
+    FToolMenuEntry WithBackgroundEntry = FToolMenuEntry::InitMenuEntry(
+        "GridWithBackground",
+        LOCTEXT("ariane-grid-options.with-background", "With Background"),
+        LOCTEXT("ariane-grid-options.with-background.tooltip", "Draw a filled background behind the grid lines"),
+        FSlateIcon(),
+        FUIAction(
+            FExecuteAction::CreateRaw( this, &FArianeEditor::OnGridWithBackgroundToggled ),
+            FCanExecuteAction(),
+            FIsActionChecked::CreateLambda( [Settings]()
+                {
+                    return Settings->GetGridWithBackground();
+                } )
+        ),
+        EUserInterfaceActionType::ToggleButton
+    );
+    // Keep the menu open so the other grid options can be tweaked right after
+    WithBackgroundEntry.bShouldCloseWindowAfterMenuSelection = false;
+    Section.AddEntry( WithBackgroundEntry );
+
+    // A menu entry rather than a widget: the menu greys the whole row, label included, when it can't execute
+    Section.AddEntry( FToolMenuEntry::InitMenuEntry(
+        "GridBackgroundColor",
+        FUIAction(
+            FExecuteAction::CreateRaw( this, &FArianeEditor::OnGridBackgroundColorClicked ),
+            // The background color is meaningless without a background
+            FCanExecuteAction::CreateLambda( [Settings]()
+                {
+                    return Settings->GetGridWithBackground();
+                } )
+        ),
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot()
+        .FillWidth( 1.0f )
+        .VAlign( VAlign_Center )
+        .Padding( FMargin( 2.0f, 0.0f, 6.0f, 0.0f ) ) // same as the labels of the other menu entries
+        [
+            SNew(STextBlock)
+            .Text( LOCTEXT("ariane-grid-options.background-color", "Background Color") )
+        ]
+        + SHorizontalBox::Slot()
+        .AutoWidth()
+        .VAlign( VAlign_Center )
+        [
+            SNew(SBox)
+            .WidthOverride( 100.0f )
+            .HeightOverride( 18.0f )
+            [
+                SNew(SColorBlock)
+                // Opacity is a separate setting: the alpha of the color is meaningless here
+                .AlphaDisplayMode( EColorBlockAlphaDisplayMode::Ignore )
+                .Color_Lambda( [Settings]()
+                    {
+                        return Settings->GetGridBackgroundColor();
+                    } )
+            ]
+        ] ) );
+
+    // Its own section: a separator keeps it apart from the settings it resets
+    FToolMenuSection& ResetSection = iMenu->AddSection( "GridOptionsReset" );
+
+    FToolMenuEntry ResetEntry = FToolMenuEntry::InitMenuEntry(
+        "GridResetToDefaults",
+        LOCTEXT("ariane-grid-options.reset", "Reset to Defaults"),
+        LOCTEXT("ariane-grid-options.reset.tooltip", "Reset the grid size, opacity, colors and background to their default values"),
+        FSlateIcon(),
+        FUIAction( FExecuteAction::CreateRaw( this, &FArianeEditor::OnGridResetToDefaults ) )
+    );
+    // Keep the menu open so the reset values can be seen
+    ResetEntry.bShouldCloseWindowAfterMenuSelection = false;
+    ResetSection.AddEntry( ResetEntry );
+}
+
+void
+FArianeEditor::OnGridResetToDefaults()
+{
+    UArianeEditorUserSettings* Settings = UArianeEditorUserSettings::Get();
+
+    Settings->ResetGridToDefaults();
+    Settings->SaveConfig();
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridWithBackgroundToggled()
+{
+    UArianeEditorUserSettings* Settings = UArianeEditorUserSettings::Get();
+
+    Settings->SetGridWithBackground( Settings->GetGridWithBackground() == false );
+    Settings->SaveConfig();
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridSizeChanged( double NewValue )
+{
+    UArianeEditorUserSettings::Get()->SetGridSize( NewValue );
+    // The viewport is not realtime: redraw it so the grid follows the menu
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridSizeCommitted( double NewValue, ETextCommit::Type CommitType )
+{
+    UArianeEditorUserSettings* Settings = UArianeEditorUserSettings::Get();
+
+    // Write the ini once, at the end of a drag or on Enter, not on every tick
+    Settings->SetGridSize( NewValue );
+    Settings->SaveConfig();
+}
+
+void
+FArianeEditor::OnGridOpacityChanged( double NewValue )
+{
+    UArianeEditorUserSettings::Get()->SetGridOpacity( NewValue );
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridOpacityCommitted( double NewValue, ETextCommit::Type CommitType )
+{
+    UArianeEditorUserSettings* Settings = UArianeEditorUserSettings::Get();
+
+    Settings->SetGridOpacity( NewValue );
+    Settings->SaveConfig();
+}
+
+void
+FArianeEditor::OnGridBackgroundColorClicked()
+{
+    FColorPickerArgs PickerArgs(
+        UArianeEditorUserSettings::Get()->GetGridBackgroundColor(),
+        FOnLinearColorValueChanged::CreateRaw( this, &FArianeEditor::OnGridBackgroundColorChanged ) );
+
+    PickerArgs.OnColorPickerCancelled = FOnColorPickerCancelled::CreateRaw( this, &FArianeEditor::OnGridBackgroundColorPickerCancelled );
+    PickerArgs.OnColorPickerWindowClosed = FOnWindowClosed::CreateRaw( this, &FArianeEditor::OnGridColorPickerClosed );
+
+    OpenColorPicker( PickerArgs );
+}
+
+void
+FArianeEditor::OnGridBackgroundColorChanged( FLinearColor NewColor )
+{
+    UArianeEditorUserSettings::Get()->SetGridBackgroundColor( NewColor );
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridBackgroundColorPickerCancelled( FLinearColor OriginalColor )
+{
+    // Cancel restores the color the picker was opened with
+    UArianeEditorUserSettings::Get()->SetGridBackgroundColor( OriginalColor );
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridLineColorClicked()
+{
+    FColorPickerArgs PickerArgs(
+        UArianeEditorUserSettings::Get()->GetGridLineColor(),
+        FOnLinearColorValueChanged::CreateRaw( this, &FArianeEditor::OnGridLineColorChanged ) );
+
+    PickerArgs.OnColorPickerCancelled = FOnColorPickerCancelled::CreateRaw( this, &FArianeEditor::OnGridLineColorPickerCancelled );
+    PickerArgs.OnColorPickerWindowClosed = FOnWindowClosed::CreateRaw( this, &FArianeEditor::OnGridColorPickerClosed );
+
+    OpenColorPicker( PickerArgs );
+}
+
+void
+FArianeEditor::OnGridLineColorChanged( FLinearColor NewColor )
+{
+    UArianeEditorUserSettings::Get()->SetGridLineColor( NewColor );
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridLineColorPickerCancelled( FLinearColor OriginalColor )
+{
+    // Cancel restores the color the picker was opened with
+    UArianeEditorUserSettings::Get()->SetGridLineColor( OriginalColor );
+    GEditor->RedrawLevelEditingViewports( false );
+}
+
+void
+FArianeEditor::OnGridColorPickerClosed( const TSharedRef<SWindow>& Window )
+{
+    // Save once when the picker closes rather than on every color change
+    UArianeEditorUserSettings::Get()->SaveConfig();
+}
+
+void
 FArianeEditor::ClearPainting3DComponents()
 {
     UEditorActorSubsystem* editorActorSubsystem = GEditor->GetEditorSubsystem<UEditorActorSubsystem>();
@@ -578,30 +846,42 @@ FArianeEditor::ExtendToolbarToolParameters( UToolMenu* iToolMenu )
 
     FToolMenuSection& showGridSection = iToolMenu->AddSection("ShowGrid");
 
-    clearCanvasSection.AddEntry(
-        FToolMenuEntry::InitToolBarButton(
-            "ShowGrid",
-            FUIAction(
-                FExecuteAction::CreateLambda(
-                    [this]()
-                    {
-                        bShowGrid = !bShowGrid;
-                    }
-                ),
-                FCanExecuteAction(),
-                FIsActionChecked::CreateLambda(
-                    [this]()
-                    {
-                        return bShowGrid;
-                    }
-                )
+    FToolMenuEntry ShowGridEntry = FToolMenuEntry::InitToolBarButton(
+        "ShowGrid",
+        FUIAction(
+            FExecuteAction::CreateLambda(
+                [this]()
+                {
+                    bShowGrid = !bShowGrid;
+                }
             ),
-            FText(),
-            LOCTEXT("ariane-show-grid-toggle", "Show Grid"),
-            FSlateIcon("ArianeEditorStyle", "ArianeEditor.TopBar.Grid64"),
-            EUserInterfaceActionType::ToggleButton
-        )
+            FCanExecuteAction(),
+            FIsActionChecked::CreateLambda(
+                [this]()
+                {
+                    return bShowGrid;
+                }
+            )
+        ),
+        FText(),
+        LOCTEXT("ariane-show-grid-toggle", "Show Grid"),
+        FSlateIcon("ArianeEditorStyle", "ArianeEditor.TopBar.Grid64"),
+        EUserInterfaceActionType::ToggleButton
     );
+    // Left half of a split button, like the Play button
+    ShowGridEntry.StyleNameOverride = FName( "Toolbar.BackplateLeft" );
+    showGridSection.AddEntry( ShowGridEntry );
+
+    FToolMenuEntry GridOptionsEntry = FToolMenuEntry::InitComboButton(
+        "GridOptions",
+        FUIAction(),
+        FNewToolMenuDelegate::CreateRaw( this, &FArianeEditor::FillGridOptionsMenu ),
+        FText(),
+        LOCTEXT("ariane-grid-options.tooltip", "Grid size, color and opacity")
+    );
+    // This style draws a vertical ellipsis instead of the combo arrow
+    GridOptionsEntry.StyleNameOverride = FName( "Toolbar.BackplateRightCombo" );
+    showGridSection.AddEntry( GridOptionsEntry );
 
     FToolMenuSection& DrawingOrientationSection = iToolMenu->AddSection("DrawingOrientation");
 
@@ -970,7 +1250,7 @@ FArianeEditor::GetWorld()
 AArianePainting3DActor*
 FArianeEditor::AddPainting3DActor()
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
     FEditorViewportClient* ViewportClient = static_cast<FEditorViewportClient*>(GEditor->GetActiveViewport()->GetClient());
     FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
                                                                             , ViewportClient->GetScene()

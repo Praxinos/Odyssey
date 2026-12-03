@@ -4,7 +4,7 @@
 // Ariane Editor headers
 #include "PaintBucketTool/ArianeEditorPaintBucketTool.h"
 #include "ArianeEditor.h"
-#include "ArianeEditorSettings.h"
+#include "ArianeEditorUserSettings.h"
 #include "ArianeEditorStyle.h"
 // Ariane headers
 #include "ArianePainting3DComponent.h"
@@ -69,7 +69,7 @@ UArianeEditorPaintBucketTool::UArianeEditorPaintBucketTool()
 void
 UArianeEditorPaintBucketTool::Init( FArianeEditor* InEditor )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     Super::Init( InEditor );
 
@@ -157,7 +157,7 @@ UArianeEditorPaintBucketTool::UnbindDelegates()
 void
 UArianeEditorPaintBucketTool::Activate()
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     Super::Activate();
 
@@ -511,7 +511,7 @@ UArianeEditorPaintBucketTool::OnMouseUp( FEditorViewportClient* ViewportClient
                                        , const FKey& iKey
                                        , const FArianePointerState& PointerState )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     if( iKey == EKeys::LeftMouseButton )
     {
@@ -776,7 +776,7 @@ UArianeEditorPaintBucketTool::DrawToolHUD ( FCanvas* HUDCanvas, IToolsContextRen
 void
 UArianeEditorPaintBucketTool::PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent)
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     Super::PostEditChangeProperty(PropertyChangedEvent);
     FName PropertyName = PropertyChangedEvent.GetPropertyName();

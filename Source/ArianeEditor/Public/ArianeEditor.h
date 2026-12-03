@@ -35,6 +35,7 @@ class UArianeLayer;
 class UArianeLayerFolder;
 class UArianeLayerStack;
 struct FArianePrimitive;
+class SWindow;
 class FUICommandList;
 struct FArianeObject;
 
@@ -288,6 +289,22 @@ protected:
     TSharedRef<SWidget> CreateDrawingCoordinateSystemComboBox( const FText& InLabel );
     TSharedRef<SWidget> CreateDrawingOriginComboBox( const FText& InLabel );
     TSharedRef<SWidget> CreateDrawingDistanceToPlaneSpinBox( const FText& InLabel );
+    // Fills the menu opened by the "..." button next to Show Grid
+    void FillGridOptionsMenu( UToolMenu* iMenu );
+    // Grid options menu events
+    void OnGridWithBackgroundToggled();
+    void OnGridSizeChanged( double NewValue );
+    void OnGridSizeCommitted( double NewValue, ETextCommit::Type CommitType );
+    void OnGridOpacityChanged( double NewValue );
+    void OnGridOpacityCommitted( double NewValue, ETextCommit::Type CommitType );
+    void OnGridBackgroundColorClicked();
+    void OnGridBackgroundColorChanged( FLinearColor NewColor );
+    void OnGridBackgroundColorPickerCancelled( FLinearColor OriginalColor );
+    void OnGridLineColorClicked();
+    void OnGridLineColorChanged( FLinearColor NewColor );
+    void OnGridLineColorPickerCancelled( FLinearColor OriginalColor );
+    void OnGridColorPickerClosed( const TSharedRef<SWindow>& Window );
+    void OnGridResetToDefaults();
     void OnDrawingOriginChanged( int32 EnumID, ESelectInfo::Type );
     const FSlateBrush* GetDrawingOrientationBackgroundBrush( EArianeDrawingOrientation InDrawingOrientation );
     void ClearPainting3DComponents();

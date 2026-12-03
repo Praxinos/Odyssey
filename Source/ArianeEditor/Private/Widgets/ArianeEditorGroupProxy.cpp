@@ -4,7 +4,7 @@
 // Ariane Editor Headers
 #include "ArianeEditorGroupProxy.h"
 #include "ArianeEditor.h"
-#include "ArianeEditorSettings.h"
+#include "ArianeEditorUserSettings.h"
 // Ariane Headers
 #include "ArianeGroup.h"
 
@@ -15,9 +15,9 @@ UArianeEditorGroupProxy::~UArianeEditorGroupProxy()
 }
 
 UArianeEditorGroupProxy::UArianeEditorGroupProxy()
-    : HUDForegroundColor ( GetDefault<UArianeEditorSettings>()->GetHUDForegroundColor() )
+    : HUDForegroundColor ( GetDefault<UArianeEditorUserSettings>()->GetHUDForegroundColor() )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     //bDisplayBackgroundProperties = false;
     //bDisplayForegroundProperties = false;

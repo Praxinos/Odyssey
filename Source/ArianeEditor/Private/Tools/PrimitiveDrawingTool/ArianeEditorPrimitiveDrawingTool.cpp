@@ -4,7 +4,7 @@
 // Ariane Editor Headers
 #include "Tools/PrimitiveDrawingTool/ArianeEditorPrimitiveDrawingTool.h"
 #include "ArianeEditor.h"
-#include "ArianeEditorSettings.h"
+#include "ArianeEditorUserSettings.h"
 #include "ArianeEditorStyle.h"
 //Ariane Headers
 #include "ArianeLayerStack.h"
@@ -64,7 +64,7 @@ UArianeEditorPrimitiveDrawingTool::UArianeEditorPrimitiveDrawingTool()
 void
 UArianeEditorPrimitiveDrawingTool::Init( FArianeEditor* InEditor )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     Super::Init( InEditor );
 
@@ -119,7 +119,7 @@ UArianeEditorPrimitiveDrawingTool::OnMouseDown( FEditorViewportClient* ViewportC
                                               , const FArianePointerState& PointerState
                                               , bool bRepeat )
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     MouseDown.X = PointerState.ViewportX;
     MouseDown.Y = PointerState.ViewportY;
@@ -480,7 +480,7 @@ UArianeEditorPrimitiveDrawingTool::RenderHUD(IToolsContextRenderAPI* RenderAPI)
 void
 UArianeEditorPrimitiveDrawingTool::PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent)
 {
-    const UArianeEditorSettings* Settings = GetDefault<UArianeEditorSettings>();
+    const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     Super::PostEditChangeProperty(PropertyChangedEvent);
     FName PropertyName = PropertyChangedEvent.GetPropertyName();
