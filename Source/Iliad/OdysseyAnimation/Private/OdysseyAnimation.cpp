@@ -526,7 +526,7 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
     if( !FApp::CanEverRender() ) //Returns false while packaging a Game, in which case any rendering is forbidden and Render_GameThread would fail
         return;
 
-    BakedFrames = FOdysseyAnimationFrameBaker::Bake(*this, this);
+    BakedFrames = FOdysseyAnimationFrameBaker::Bake(*this, this, BakedFrames);
 
     // Frames a cook-on-the-side built from the previous pixels must not outlive them.
     CookedFrames.ReleaseAll(Frames);
