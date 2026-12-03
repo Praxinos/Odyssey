@@ -96,6 +96,7 @@ protected:
     virtual void PostLoad() override;
     virtual void PostDuplicate(EDuplicateMode::Type iDuplicateMode) override;
     virtual void Serialize(FArchive& Ar) override;
+    virtual void BeginDestroy() override;
 
 #if WITH_EDITOR
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
@@ -253,6 +254,15 @@ protected:
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UOdysseyAnimation, STATGROUP_Tickables); }
 
 private:
+    /**
+     * Starts ticking, in cooked builds, and listening to rendering changes; does nothing for templates.
+     * Called on the game thread once construction is complete: players are also constructed on the loading thread.
+     */
+    void StartUpdating();
+
+    /** Stops what StartUpdating() started. */
+    void StopUpdating();
+
     void InitializeRenderTarget();
     FFrameTime ApplyPreBehaviour(FFrameTime iFrame) const;
     FFrameTime ApplyPostBehaviour(FFrameTime iFrame) const;
@@ -378,6 +388,9 @@ private:
     FOdysseyInvalidTileMap mInvalidTileMap;
     TSharedPtr<FOdysseyRenderPreview> mRenderPreview;
     FDelegateHandle mRenderPreviewInvalidatedHandle;
+
+    /** The binding of OnRenderingChanged() to IOdysseyRenderingAbility::OnRenderingChangedDelegate(); invalid before StartUpdating(). */
+    FDelegateHandle RenderingChangedHandle;
     EOdysseyAnimationPlayerStatus Status = EOdysseyAnimationPlayerStatus::Stopped;
 
 private:
