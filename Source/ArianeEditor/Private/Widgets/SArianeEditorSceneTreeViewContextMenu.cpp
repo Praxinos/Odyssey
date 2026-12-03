@@ -71,6 +71,13 @@ SArianeEditorSceneTreeViewContextMenu::CreateWidget( SArianeEditorSceneTreeView*
           , FUIAction(FExecuteAction::CreateStatic( &SArianeEditorSceneTreeViewContextMenu::DeleteSelectedObjects, Editor )
                     , FCanExecuteAction::CreateStatic( &SArianeEditorSceneTreeViewContextMenu::CanDelete, RootGroup )));
 
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-scene-tree-view.context-menu.move-selection-to-new-layer.name","Move selection to new layer")
+          , LOCTEXT("ariane-scene-tree-view.context-menu.move-selection-to-new-layer.tooltip","Move selection to new layer")
+          , FSlateIcon()
+          , FUIAction(FExecuteAction::CreateStatic( &SArianeEditorSceneTreeViewContextMenu::MoveSelectionToNewLayer, Editor )
+                    , FCanExecuteAction::CreateStatic( &SArianeEditorSceneTreeViewContextMenu::CanDelete, RootGroup )));
+
         if( HasOnlySelectedPrimitives( RootGroup ) )
         {
              Menu.AddMenuEntry(
@@ -106,6 +113,17 @@ SArianeEditorSceneTreeViewContextMenu::CreateWidget( SArianeEditorSceneTreeView*
     Menu.EndSection();
 
     return Menu.MakeWidget();
+}
+
+// static
+void
+SArianeEditorSceneTreeViewContextMenu::MoveSelectionToNewLayer( FArianeEditor* Editor )
+{
+    GEditor->BeginTransaction( LOCTEXT("ariane-scene-tree-view.transaction.move-selection-to-new-layer", "Move selection to new layer") );
+
+    Editor->MoveSelectionToNewLayer();
+
+    GEditor->EndTransaction();
 }
 
 // static

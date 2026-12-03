@@ -29,4 +29,5 @@ class ARIANEEDITOR_API SArianeEditorSceneTreeViewContextMenu
         static void UngroupSelectedGroups( FArianeEditor* Editor );
         static void ConvertSelectedPrimitives( FArianeEditor* Editor );
         static bool CanConvert( FArianeGroup* RootGroup );
+        static void MoveSelectionToNewLayer( FArianeEditor* Editor );
 };
