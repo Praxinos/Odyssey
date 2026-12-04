@@ -33,6 +33,7 @@ UArianeEditorPathDrawingTool::~UArianeEditorPathDrawingTool()
 
 UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
     : Size( 10.0 )
+    , bShowSizeIndicator ( true )
     , bPressureSensitivity( true )
     , LineType ( EArianePathLineType::Flat )
     , SegmentType ( EArianeEditorPathDrawingToolSegmentType::CubicBezier )
@@ -425,6 +426,72 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
 }
 
 void
+UArianeEditorPathDrawingTool::DrawCircleHUD( FCanvas* Canvas
+                                           , FEditorViewportClient* ViewportClient
+                                           , FSceneView* View
+                                           , const FVector2D& IgnoredHUDCoords
+                                           , double Radius
+                                           , const FLinearColor& Color
+                                           , float Thickness )
+{
+    FPlane DrawingPlane = GetDrawingPlane( ViewportClient, nullptr );
+    FVector RayOrigin, RayDirection;
+    FVector IntersectAt;
+    FVector2D ViewportPosition = FVector2D( ViewportClient->GetCachedMouseX()
+                                          , ViewportClient->GetCachedMouseY() );
+    DeprojectViewportPosition( View
+                             , ViewportPosition
+                             , RayOrigin
+                             , RayDirection );
+
+    if( FArianeCore::IntersectPlane( DrawingPlane, RayOrigin, RayDirection, IntersectAt ) )
+    {
+        // display a disc in flat mode, a "sphere" in tube mode (a disc facing the camera).
+        FPlane CirclePlane = ( LineType == EArianePathLineType::Flat ) ? DrawingPlane
+                                                                       : FPlane( IntersectAt, View->GetViewDirection() );
+        const int32 NumSegments = 64;
+        double StepAngle = ( 2.0f * UE_PI ) / NumSegments;
+        double Angle = StepAngle;
+        FVector AxisU;
+        FVector AxisV;
+
+        CirclePlane.GetNormal().FindBestAxisVectors( AxisU, AxisV );
+
+        FVector P0World = IntersectAt + ( Radius * AxisU );
+        FVector2D P0HUD;
+        bool P0Projected = WorldToHUD( ViewportClient
+                                     , View
+                                     , P0World
+                                     , P0HUD );
+
+        for (int32 Index = 0; Index < NumSegments; Index++, Angle += StepAngle )
+        {
+            FVector P1World = IntersectAt + ( Radius * FMath::Cos( Angle ) * AxisU )
+                                          + ( Radius * FMath::Sin( Angle ) * AxisV );
+            FVector2D P1HUD;
+            bool P1Projected = WorldToHUD( ViewportClient
+                                         , View
+                                         , P1World
+                                         , P1HUD );
+
+            if( P0Projected && P1Projected )
+            {
+                DrawLineHUD( Canvas
+                           , ViewportClient
+                           , View
+                           , P0HUD
+                           , P1HUD
+                           , Color
+                           , Thickness );
+            }
+
+            P0HUD = P1HUD;
+            P0Projected = P1Projected;
+        }
+    }
+}
+
+void
 UArianeEditorPathDrawingTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI* RenderAPI )
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
@@ -441,16 +508,17 @@ UArianeEditorPathDrawingTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRender
                                        , ViewportClient->GetCachedMouseY() );
 
      // picking circle
-/*
-    DrawCircleHUD( Canvas
-                 , ViewportClient
-                 , View
-                 , FVector2D( ViewportClient->GetCachedMouseX()
-                            , ViewportClient->GetCachedMouseY() )
-                 , Size * 0.5f
-                 , HcColor
-                 , 1.0f );
-*/
+    if( bShowSizeIndicator )
+    {
+        DrawCircleHUD( Canvas
+                     , ViewportClient
+                     , View
+                     , FVector2D( ViewportClient->GetCachedMouseX()
+                                , ViewportClient->GetCachedMouseY() )
+                     , Size * 0.5f
+                     , HcColor
+                     , 1.0f );
+    }
 }
 
 bool

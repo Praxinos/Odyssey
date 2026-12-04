@@ -479,13 +479,13 @@ protected:
                     , const FLinearColor& HcColor
                     , const FArianeEditorHUD::FDrawingFlags& HUDDrawingFlags );
 
-    void DrawCircleHUD( FCanvas* Canvas
-                      , FEditorViewportClient* ViewportClient
-                      , FSceneView* View
-                      , const FVector2D& HUDCoords
-                      , double Radius
-                      , const FLinearColor& Color
-                      , float Thickness );
+    virtual void DrawCircleHUD( FCanvas* Canvas
+                              , FEditorViewportClient* ViewportClient
+                              , FSceneView* View
+                              , const FVector2D& HUDCoords
+                              , double Radius
+                              , const FLinearColor& Color
+                              , float Thickness );
     FLinearColor GetForegroundColor();
     FLinearColor GetBackgroundColor();
     FLinearColor GetHighlightColor();
