@@ -34,12 +34,18 @@ IOdysseyTextureRenderingAbility::FRenderFunction Solid(FLinearColor Color)
     };
 }
 
-/** Renders a node as Render_GameThread() does for views and exports, with an optional context, and reads the whole canvas back. */
-TArray<FLinearColor> Read(IOdysseyTextureRenderingAbility* Renderer, const FOdysseyRenderContext* Context)
+/** Renders a node through Render_GameThread() with an optional context, and reads the whole canvas back. */
+TArray<FLinearColor> ReadAs(IOdysseyTextureRenderingAbility* Renderer, uint64 Type, const FOdysseyRenderContext* Context)
 {
     TStrongObjectPtr<UTextureRenderTarget2D> Target = TextureTests::MakeFloatRenderTarget(FIntPoint(TextureTests::PatternWidth, TextureTests::PatternHeight));
-    Renderer->Render_GameThread(Target.Get(), EOdysseyRenderingType::Render, Context);
+    Renderer->Render_GameThread(Target.Get(), Type, Context);
     return TextureTests::ReadRenderTarget(Target.Get());
+}
+
+/** ReadAs() for a final render (EOdysseyRenderingType::Render), as for exports. */
+TArray<FLinearColor> Read(IOdysseyTextureRenderingAbility* Renderer, const FOdysseyRenderContext* Context)
+{
+    return ReadAs(Renderer, EOdysseyRenderingType::Render, Context);
 }
 
 /** A texture holding the raster pattern in its single raster layer. */
@@ -447,6 +453,33 @@ bool FOdysseyTextureRenderContextStackReplacementTest::RunTest(const FString& Pa
     StackOverride.RenderReplacement = Solid(FLinearColor::Blue);
     const TArray<FLinearColor> Pixels = Read(Fixture.Stack, &Context);
     TextureTests::CheckUniform(*this, TEXT("The stack shows its replacement"), Pixels, FLinearColor::Blue, Tolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextDisplayOnlyCurrentLayerTest, "Odyssey.Texture.RenderContext.DisplayOnlyCurrentLayerDimsEditorRendersOnly", Odyssey::RenderContextTests::Flags)
+
+/**
+ * "Display only current layer" dims the other layers in editor renders only: final renders, such as baked animation frames,
+ * show every layer at its own opacity.
+ */
+bool FOdysseyTextureRenderContextDisplayOnlyCurrentLayerTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextTests;
+    const FStackFixture Fixture = MakeStack();
+    const FFolderFixture Folder = AddFolder(Fixture.Stack);
+    Fixture.Stack->SetCurrentLayer(Folder.Child);
+    Fixture.Stack->SetDisplayOnlyCurrentLayer(true);
+    Fixture.Stack->SetOtherLayersOpacity(50.0f);
+    FOdysseyRenderContext Context;
+    const FGuid LayerId = Fixture.Layer->GetRenderingId();
+    FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
+    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+
+    // The current layer is empty: only the opaque red layer, which is not current, shows.
+    const TArray<FLinearColor> Final = ReadAs(Fixture.Stack, EOdysseyRenderingType::Render, &Context);
+    TextureTests::CheckUniform(*this, TEXT("A final render does not dim the other layers"), Final, FLinearColor::Red, Tolerance);
+    const TArray<FLinearColor> Editor = ReadAs(Fixture.Stack, EOdysseyRenderingType::Editor, &Context);
+    CheckChannels(*this, TEXT("An editor render dims the other layers"), Editor, {}, 0.0f, 0.0f, 0.5f);
     return true;
 }
 #endif
