@@ -93,8 +93,6 @@ UArianeEditorPathDrawingTool::OnMouseDown( FEditorViewportClient* ViewportClient
         ::ULIS::FColor rgba8 = color.ToFormat( ::ULIS::eFormat::Format_RGBA8 );
         FColor ueColor = FColor( rgba8.R8(), rgba8.G8(), rgba8.B8(), rgba8.A8() );
 
-        GetToolManager()->BeginUndoTransaction(LOCTEXT("ariane-path-drawing-tool.draw-path","Draw Path"));
-
         if( Painting3DComponent )
         {
             //painting3DComponent->PrintPointers();
@@ -103,6 +101,9 @@ UArianeEditorPathDrawingTool::OnMouseDown( FEditorViewportClient* ViewportClient
 
             if( VectorLayer )
             {
+                // the transaction only exists while a path is being drawn, it is ended in OnMouseUp
+                GetToolManager()->BeginUndoTransaction(LOCTEXT("ariane-path-drawing-tool.draw-path","Draw Path"));
+
                 // choose between the root group and the selected group if any
                 FArianeGroup* ParentGroup = GetParentGroup( VectorLayer );
                 int PathNumber = VectorLayer->GetDrawing()->GetInstancedObjects().Num();
@@ -206,33 +207,29 @@ UArianeEditorPathDrawingTool::PlotVertex( FEditorViewportClient* ViewportClient
     FVector2D PlotAt = FVector2D( PointerState.ViewportX, PointerState.ViewportY );
     static FVector2D PreviousPlotAt = FVector2D( -1, -1 );
 
-    if( Painting3DComponent )
+    // EditedPath is only allocated at mouse down when the current layer was a vector layer,
+    // the current layer may have changed since
+    if( ( Painting3DComponent ) && ( EditedPath ) )
     {
-        //painting3DComponent->PrintPointers();
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
+        const FTransform& PathTransform = EditedPath->GetTransform();
+        // note: we could do that at MouseDown
+        FPlane DrawingPlane = GetDrawingPlane( ViewportClient, nullptr );
+        FVector RayOrigin, RayDirection;
+        FVector IntersectAt;
+        FVector2D ViewportPosition = FVector2D( PointerState.ViewportX
+                                              , PointerState.ViewportY );
 
-        if( VectorLayer )
+        DeprojectViewportPosition( View
+                                 , ViewportPosition
+                                 , RayOrigin
+                                 , RayDirection );
+
+        if( FArianeCore::IntersectPlane( DrawingPlane, RayOrigin, RayDirection, IntersectAt ) )
         {
-            UArianeDrawing* Image = VectorLayer->GetDrawing();
-            const FTransform& PathTransform = EditedPath->GetTransform();
-            // note: we could do that at MouseDown
-            FPlane DrawingPlane = GetDrawingPlane( ViewportClient, nullptr );
-            FVector RayOrigin, RayDirection;
-            FVector IntersectAt;
-            FVector2D ViewportPosition = FVector2D( PointerState.ViewportX
-                                                  , PointerState.ViewportY );
-
-            DeprojectViewportPosition( View
-                                     , ViewportPosition
-                                     , RayOrigin
-                                     , RayDirection );
-
-            if( FArianeCore::IntersectPlane( DrawingPlane, RayOrigin, RayDirection, IntersectAt ) )
-            {
-                FVector localCoords = PathTransform.Inverse().TransformFVector4( IntersectAt );
-                FVector localNormal = PathTransform.Inverse().TransformVector( FVector( DrawingPlane ) );
-                FArianeVertex *Vertex0 = EditedPath->GetVertices().Num() ? EditedPath->GetVertices().Last()
-                                                                         : nullptr;
+            FVector localCoords = PathTransform.Inverse().TransformFVector4( IntersectAt );
+            FVector localNormal = PathTransform.Inverse().TransformVector( FVector( DrawingPlane ) );
+            FArianeVertex *Vertex0 = EditedPath->GetVertices().Num() ? EditedPath->GetVertices().Last()
+                                                                     : nullptr;
 
 ///////////////////////
 /*
@@ -245,112 +242,111 @@ EditedPath->AddVertex( TestVertex1 );
 EditedPath->AddVertex( TestVertex2 );
 
 EditedPath->AddSegment( EditedPath->AllocCubicSegment( TestVertex0
-                                                     , TestVertex0->GetPosition().X
-                                                     , TestVertex0->GetPosition().Y
-                                                     , TestVertex0->GetPosition().Z + 200
-                                                     , TestVertex1->GetPosition().X
-                                                     , TestVertex1->GetPosition().Y
-                                                     , TestVertex1->GetPosition().Z + 200
-                                                     , TestVertex1 ) );
+                                                 , TestVertex0->GetPosition().X
+                                                 , TestVertex0->GetPosition().Y
+                                                 , TestVertex0->GetPosition().Z + 200
+                                                 , TestVertex1->GetPosition().X
+                                                 , TestVertex1->GetPosition().Y
+                                                 , TestVertex1->GetPosition().Z + 200
+                                                 , TestVertex1 ) );
 
 EditedPath->AddSegment( EditedPath->AllocCubicSegment( TestVertex1
-                                                     , TestVertex1->GetPosition().X
-                                                     , TestVertex1->GetPosition().Y
-                                                     , TestVertex1->GetPosition().Z - 200
-                                                     , TestVertex1->GetPosition().X
-                                                     , TestVertex2->GetPosition().Y
-                                                     , TestVertex2->GetPosition().Z
-                                                     , TestVertex2 ) );
+                                                 , TestVertex1->GetPosition().X
+                                                 , TestVertex1->GetPosition().Y
+                                                 , TestVertex1->GetPosition().Z - 200
+                                                 , TestVertex1->GetPosition().X
+                                                 , TestVertex2->GetPosition().Y
+                                                 , TestVertex2->GetPosition().Z
+                                                 , TestVertex2 ) );
 */
 ///////////////////////
 
-                                            // if both points are at the same location, the segment will have length 0
-                                            // which will result in a broken continuity (angled continuity). Quick-fix to prevent this
-                if( ( Vertex0 == nullptr ) || ( ( PreviousPlotAt - PlotAt ).Length() > 2.0f ) )
+                                        // if both points are at the same location, the segment will have length 0
+                                        // which will result in a broken continuity (angled continuity). Quick-fix to prevent this
+            if( ( Vertex0 == nullptr ) || ( ( PreviousPlotAt - PlotAt ).Length() > 2.0f ) )
+            {
+                if( Vertex0 == nullptr )
                 {
-                    if( Vertex0 == nullptr )
+                    Vertex0 = EditedPath->AllocVertex( localCoords
+                                                     , localNormal
+                                                     , Radius
+                                                     , EArianeAllocationModel::InstancedStruct );
+
+                    Vertex0->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::None );
+
+                    EditedPath->AddVertex( Vertex0 );
+
+                    // the mouse down point is the first point of the stroke, or else the tracer
+                    // starts on the first drag point, which can be several pixels away with a mouse
+                    if( SegmentType == EArianeEditorPathDrawingToolSegmentType::CubicBezier )
                     {
-                        Vertex0 = EditedPath->AllocVertex( localCoords
+                        CurrentSegment = PathTracer.Trace( View
+                                                         , nullptr
+                                                         , Vertex0
+                                                         , nullptr
+                                                         , ViewportPosition
+                                                         , localCoords
                                                          , localNormal
-                                                         , Radius
-                                                         , EArianeAllocationModel::InstancedStruct );
-
-                        Vertex0->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::None );
-
-                        EditedPath->AddVertex( Vertex0 );
-
-                        // the mouse down point is the first point of the stroke, or else the tracer
-                        // starts on the first drag point, which can be several pixels away with a mouse
-                        if( SegmentType == EArianeEditorPathDrawingToolSegmentType::CubicBezier )
-                        {
-                            CurrentSegment = PathTracer.Trace( View
-                                                             , nullptr
-                                                             , Vertex0
-                                                             , nullptr
-                                                             , ViewportPosition
-                                                             , localCoords
-                                                             , localNormal
-                                                             , Radius );
-                        }
+                                                         , Radius );
                     }
-                    else
-                    {
-                        switch ( SegmentType )
-                        {
-                            case EArianeEditorPathDrawingToolSegmentType::Polyline :
-                            {
-                                FArianeVertex *Vertex1 = EditedPath->AllocVertex( localCoords
-                                                                                , localNormal
-                                                                                , Radius
-                                                                                , EArianeAllocationModel::InstancedStruct );
-
-                                Vertex1->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::None );
-
-                                EditedPath->AddVertex( Vertex1 );
-
-                                FArianeSegment *Segment = EditedPath->AllocCubicSegment( Vertex0
-                                                                                       , Vertex0->GetPosition()
-                                                                                       , Vertex1->GetPosition()
-                                                                                       , Vertex1
-                                                                                       , EArianeAllocationModel::InstancedStruct );
-
-                                EditedPath->AddSegment( Segment );
-                            }
-                            break;
-
-                            case EArianeEditorPathDrawingToolSegmentType::CubicBezier :
-                            {
-                                FArianeSegmentCubic* CurrentCubicSegment = static_cast<FArianeSegmentCubic*>(CurrentSegment);
-
-                                FArianeSegment* NewSegment = PathTracer.Trace( View
-                                                                             , PreviousSegment
-                                                                             , CurrentCubicSegment ? CurrentCubicSegment->GetVertex(0)
-                                                                                                   : Vertex0
-                                                                             , CurrentCubicSegment
-                                                                             , ViewportPosition
-                                                                             , localCoords
-                                                                             , localNormal
-                                                                             , Radius );
-
-                                if( NewSegment != CurrentSegment )
-                                {
-                                    PreviousSegment = CurrentSegment;
-                                    CurrentSegment = NewSegment;
-                                }
-                            }
-                            break;
-
-                            default :
-                            break;
-                        }
-                    }
-
-                    PreviousPlotAt = PlotAt;
                 }
-            }
+                else
+                {
+                    switch ( SegmentType )
+                    {
+                        case EArianeEditorPathDrawingToolSegmentType::Polyline :
+                        {
+                            FArianeVertex *Vertex1 = EditedPath->AllocVertex( localCoords
+                                                                            , localNormal
+                                                                            , Radius
+                                                                            , EArianeAllocationModel::InstancedStruct );
 
-            Painting3DComponent->Update( bInteractive );
+                            Vertex1->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::None );
+
+                            EditedPath->AddVertex( Vertex1 );
+
+                            FArianeSegment *Segment = EditedPath->AllocCubicSegment( Vertex0
+                                                                                   , Vertex0->GetPosition()
+                                                                                   , Vertex1->GetPosition()
+                                                                                   , Vertex1
+                                                                                   , EArianeAllocationModel::InstancedStruct );
+
+                            EditedPath->AddSegment( Segment );
+                        }
+                        break;
+
+                        case EArianeEditorPathDrawingToolSegmentType::CubicBezier :
+                        {
+                            FArianeSegmentCubic* CurrentCubicSegment = static_cast<FArianeSegmentCubic*>(CurrentSegment);
+
+                            FArianeSegment* NewSegment = PathTracer.Trace( View
+                                                                         , PreviousSegment
+                                                                         , CurrentCubicSegment ? CurrentCubicSegment->GetVertex(0)
+                                                                                               : Vertex0
+                                                                         , CurrentCubicSegment
+                                                                         , ViewportPosition
+                                                                         , localCoords
+                                                                         , localNormal
+                                                                         , Radius );
+
+                            if( NewSegment != CurrentSegment )
+                            {
+                                PreviousSegment = CurrentSegment;
+                                CurrentSegment = NewSegment;
+                            }
+                        }
+                        break;
+
+                        default :
+                        break;
+                    }
+                }
+
+                PreviousPlotAt = PlotAt;
+            }
         }
+
+        Painting3DComponent->Update( bInteractive );
     }
 }
 
@@ -378,8 +374,8 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
 
     if( iKey == EKeys::LeftMouseButton )
     {
-        // EditedPath is only allocated at mouse down when the current layer is a vector layer
-        if( ( Painting3DComponent ) && ( EditedPath ) )
+        // EditedPath and the undo transaction only exist when the mouse down happened on a vector layer
+        if( EditedPath )
         {
             UArianeDrawing* Image = EditedPath->GetDrawing();
             FArianeVertex *Vertex0 = EditedPath->GetVertices().Num() ? EditedPath->GetVertices().Last()
@@ -405,13 +401,17 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
                 EditedPath->GetParent()->RemoveChild( EditedPath, true );
             }
 
-            Painting3DComponent->Update( false );
+            // the component may have been deselected during the stroke, the transaction must be ended anyway
+            if( Painting3DComponent )
+            {
+                Painting3DComponent->Update( false );
+            }
+
+            // The stroke is over: don't keep a pointer an undo could invalidate
+            EditedPath = nullptr;
+
+            GetToolManager()->EndUndoTransaction();
         }
-
-        // The stroke is over: don't keep a pointer an undo could invalidate
-        EditedPath = nullptr;
-
-        GetToolManager()->EndUndoTransaction();
 
         return true;
     }
