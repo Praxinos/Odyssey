@@ -113,8 +113,6 @@ UArianeLayerStack::PostEditUndo()
 void
 UArianeLayerStack::PostLoad()
 {
-    UArianeLayerFolder* RootFolder = GetRootFolder();
-
     Super::PostLoad();
 
     // Patch to clean NULLPTR layers
@@ -129,28 +127,7 @@ UArianeLayerStack::PostLoad()
     OnPreSelectionChanged.Broadcast();
     OnPreHierarchyChanged.Broadcast();
 
-    SelectedLayers.Empty();
-
-    if( RootFolder )
-    {
-        //fix after a change in the naming of th UArianeLayerVector class.
-        //RootFolder->GetChildLayers().Empty();
-
-        // Levels saved before the root folder became unselectable may still have it flagged
-        RootFolder->SetSelected( false );
-
-        // At that step layers are only marked "selected" but not in the list of selected layers
-        UArianeLayerFolder::Traverse( RootFolder
-                                    , [this]( UArianeLayer* Layer ) -> UArianeLayerFolder::ETraversalReturnValue
-            {
-                if( Layer->IsSelected() )
-                {
-                    SelectedLayers.Add( Layer );
-                }
-
-                return UArianeLayerFolder::ETraversalReturnValue::Continue;
-            } );
-    }
+    // SelectedLayers is loaded as saved: it is the only storage of the selection
 
     OnPostSelectionChanged.Broadcast();
     OnPostHierarchyChanged.Broadcast();
@@ -372,8 +349,6 @@ UArianeLayerStack::SelectLayer_Private( UArianeLayer* Layer )
         if( SelectedLayers.Find( Layer ) == INDEX_NONE )
         {
             SelectedLayers.Add( Layer );
-
-            Layer->SetSelected( true );
         }
         else // add it at the end of the list, it will become the current layer
         {
@@ -398,12 +373,7 @@ UArianeLayerStack::UnselectLayer( UArianeLayer* Layer, bool bTriggerevent )
 void
 UArianeLayerStack::UnselectLayer_Private( UArianeLayer* Layer )
 {
-    if( SelectedLayers.Find( Layer ) != INDEX_NONE )
-    {
-        SelectedLayers.Remove( Layer );
-
-        Layer->SetSelected( false );
-    }
+    SelectedLayers.Remove( Layer );
 }
 
 UArianeLayer*
@@ -418,12 +388,7 @@ UArianeLayerStack::ClearLayerSelection( bool bTriggerEvent )
     if( bTriggerEvent )
         OnPreSelectionChanged.Broadcast();
 
-    SelectedLayers.RemoveAll([] ( UArianeLayer* Layer )
-                             {
-                                 Layer->SetSelected( false );
-
-                                 return true;
-                             });
+    SelectedLayers.Empty();
 
     if( bTriggerEvent )
         OnPostSelectionChanged.Broadcast();

@@ -14,7 +14,7 @@ enum class EArianeDrawingOrigin : uint8
 {
     Layer,
     View,
-    Surface,
+    Surface UMETA(Hidden), // not implemented for now
 };
 
 UENUM()

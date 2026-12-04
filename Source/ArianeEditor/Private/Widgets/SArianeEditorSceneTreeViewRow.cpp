@@ -384,6 +384,13 @@ bool
 SArianeEditorSceneTreeViewRow::OnVerifyTextChanged( const FText& NewText
                                                                 , FText& OutErrorMessage )
 {
+    // An object must keep a visible name: empty or whitespace-only names are refused
+    if( NewText.IsEmptyOrWhitespace() )
+    {
+        OutErrorMessage = LOCTEXT( "ariane-scene-tree-view-row.empty-name", "An object name cannot be empty" );
+        return false;
+    }
+
     return true;
 }
 
