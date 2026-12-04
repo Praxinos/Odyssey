@@ -495,6 +495,94 @@ bool FOdysseyTextureLayerStackPreviewTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerStackDisplayOnlyCurrentLayerTest, "Odyssey.Texture.TiledImage.StackDisplayOnlyCurrentLayer",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * While the texture is edited with "display only current layer" on, its displayed pixels dim the other layers,
+ * whereas its source, written when it is saved, when one of its properties changes and when the edition ends, does not.
+ */
+bool FOdysseyTextureLayerStackDisplayOnlyCurrentLayerTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TextureLayerTiledImageTests;
+    // This temporary fixture tests the saved source, not project asset validation.
+    FScopedDisableValidateOnSave DisableValidation;
+    Odyssey::TextureTests::FTemporaryPackageFile File(TEXT("/OdysseyTiledLayerTests/"));
+    UPackage* const Package = File.CreatePackage();
+    UTexture2D* const NewTexture = MakePatternTexture(Package, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerImageRaster* const Layer = MakePatternLayer(Texture.Get());
+    UOdysseyLayerStack* const LayerStack = Layer->GetLayerStack();
+    UOdysseyTextureLayerStack* const Stack = CastChecked<UOdysseyTextureLayerStack>(LayerStack);
+    UClass* const RasterClass = UOdysseyTextureLayerImageRaster::StaticClass();
+    UOdysseyLayer* const EmptyLayer = Stack->AddLayer(RasterClass);
+    Stack->SetCurrentLayer(EmptyLayer);
+    Stack->SetOtherLayersOpacity(50.0f);
+    Stack->SetDisplayOnlyCurrentLayer(true);
+    Stack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Instantaneous);
+    Stack->ActivateTextureFastUpdate();
+    ON_SCOPE_EXIT { Stack->InactivateTextureFastUpdate(); };
+
+    // An opaque pixel of the pattern layer, which is not the current layer: half transparent once dimmed.
+    const FIntPoint Opaque(3, 5);
+    auto ReadDisplayedAlpha = [Stack, Opaque]() -> int32
+    {
+        const TSharedPtr<FOdysseySurfaceTexture2DEditable> Surface = Stack->GetSurface();
+        const TSharedPtr<::ULIS::FBlock> Block = Surface->Block();
+        const uint8* const Pixel = Block->PixelBits(static_cast<uint16>(Opaque.X), static_cast<uint16>(Opaque.Y));
+        return Pixel[3];
+    };
+    auto ReadSourceAlpha = [&Texture, Opaque]() -> int32
+    {
+        FImage Image;
+        if (!Texture->Source.GetMipImage(Image, 0))
+        {
+            UE_LOGF(LogTemp, Error, "Cannot read the source of %ls.", *Texture->GetName());
+            return -1;
+        }
+        const TArrayView64<FColor> Bytes = Image.AsBGRA8();
+        return Bytes[Opaque.Y * Width + Opaque.X].A;
+    };
+    constexpr int32 DimmedAlpha = 128;
+    constexpr int32 OpaqueAlpha = 255;
+    constexpr int32 DimmedTolerance = 2;
+    Stack->UpdateTexture(true);
+    const int32 DisplayedAlpha = ReadDisplayedAlpha();
+    TestTrue(TEXT("The displayed texture dims the other layers"), FMath::Abs(DisplayedAlpha - DimmedAlpha) <= DimmedTolerance);
+
+    const bool bSaved = File.Save(Package, Texture.Get());
+    if (!TestTrue(TEXT("Save texture package"), bSaved))
+    {
+        return false;
+    }
+    const int32 SavedAlpha = ReadSourceAlpha();
+    TestEqual(TEXT("A save writes the undimmed pixels into the texture source"), SavedAlpha, OpaqueAlpha);
+    const int32 DisplayedAfterSave = ReadDisplayedAlpha();
+    TestTrue(TEXT("The displayed texture dims the other layers again after the save"), FMath::Abs(DisplayedAfterSave - DimmedAlpha) <= DimmedTolerance);
+
+    // The Details panel notifies a property change through a property chain, as here.
+    UClass* const TextureClass = UTexture::StaticClass();
+    FProperty* const SRGBProperty = FindFProperty<FProperty>(TextureClass, GET_MEMBER_NAME_CHECKED(UTexture, SRGB));
+    if (!TestNotNull(TEXT("UTexture has an SRGB property"), SRGBProperty))
+    {
+        return false;
+    }
+    FEditPropertyChain PropertyChain;
+    PropertyChain.AddHead(SRGBProperty);
+    PropertyChain.SetActivePropertyNode(SRGBProperty);
+    Texture->PreEditChange(PropertyChain);
+    const int32 ChangedAlpha = ReadSourceAlpha();
+    TestEqual(TEXT("A property change writes the undimmed pixels into the texture source"), ChangedAlpha, OpaqueAlpha);
+    const int32 DisplayedAfterChange = ReadDisplayedAlpha();
+    TestTrue(TEXT("The displayed texture still dims the other layers"), FMath::Abs(DisplayedAfterChange - DimmedAlpha) <= DimmedTolerance);
+
+    Stack->InactivateTextureFastUpdate();
+    const int32 InactivatedAlpha = ReadSourceAlpha();
+    TestEqual(TEXT("Leaving the edition writes the undimmed pixels into the texture source"), InactivatedAlpha, OpaqueAlpha);
+    Stack->ActivateTextureFastUpdate();
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerEditAlphaLockTest, "Odyssey.Texture.TiledImage.EditAlphaLock",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
