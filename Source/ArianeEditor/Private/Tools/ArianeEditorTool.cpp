@@ -16,6 +16,7 @@
 #include "ArianeSegment.h"
 #include "ArianeSegmentCubic.h"
 #include "ArianePath.h"
+#include "ArianeCycle.h"
 #include "ArianeGroup.h"
 // Odyssey
 #include "IOdysseyStylusInputModule.h"
@@ -2389,6 +2390,54 @@ UArianeEditorTool::DrawPathHUD( FCanvas* Canvas
         if( HUDDrawingFlags.PathVertex || ( ( Valence == 2 ) && HUDDrawingFlags.PathVertexValence2 ) )
         {
             DrawVertexHUD( Canvas, ViewportClient, View, Vertex, FgColor, BgColor, HcColor, HUDDrawingFlags );
+        }
+    }
+}
+
+void
+UArianeEditorTool::DrawCycleHUD( FCanvas* Canvas
+                               , FEditorViewportClient* ViewportClient
+                               , FSceneView* View
+                               , FArianeCycle* Cycle
+                               , const FLinearColor& FgColor
+                               , const FLinearColor& BgColor
+                               , const FLinearColor& HcColor
+                               , const FArianeEditorHUD::FDrawingFlags& HUDDrawingFlags )
+{
+    if( HUDDrawingFlags.CycleContour )
+    {
+        const FTransform& CycleTransform = Cycle->GetTransform();
+        TArray<FArianePoint>& Points = Cycle->GetPoints();
+        int32 ContourStart = 0;
+        FCanvasLineItem LineItem;
+
+        LineItem.BlendMode = ESimpleElementBlendMode::SE_BLEND_Translucent;
+
+        LineItem.SetColor( FgColor );
+
+        // contours are linked one by one so the end of a contour is not joined to the start of the next one
+        for( int32 ContourPointCount : Cycle->GetContourPointCounts() )
+        {
+            int32 ContourEnd = ContourStart + ContourPointCount - 1;
+
+            // each contour already repeats its first point at its end, so consecutive points are linked without wrapping
+            for( int32 i = ContourStart; i < ContourEnd; i++ )
+            {
+                FVector P0 = CycleTransform.TransformPosition( Points[i].GetPosition() );
+                FVector P1 = CycleTransform.TransformPosition( Points[i + 1].GetPosition() );
+                FVector2D HUDP0;
+                FVector2D HUDP1;
+
+                if( WorldToHUD( ViewportClient, View, P0, HUDP0 ) && WorldToHUD( ViewportClient, View, P1, HUDP1 ) )
+                {
+                    LineItem.Origin = FVector( HUDP0.X, HUDP0.Y, 0.0f );
+                    LineItem.EndPos = FVector( HUDP1.X, HUDP1.Y, 0.0f );
+
+                    Canvas->DrawItem( LineItem );
+                }
+            }
+
+            ContourStart += ContourPointCount;
         }
     }
 }

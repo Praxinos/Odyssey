@@ -89,7 +89,7 @@ public:
 
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;
-    void DrawCycleHUD ( FCanvas* HUDCanvas
+    void DrawGraphCycleHUD ( FCanvas* HUDCanvas
                       , IToolsContextRenderAPI* RenderAPI
                       , FEditorViewportClient* ViewportClient
                       , FSceneView* View

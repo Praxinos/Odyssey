@@ -24,6 +24,7 @@ namespace FArianeEditorHUD
             FDrawingFlags& SetPathVertexValence0(){ PathVertexValence0 = true; return *this; };
             FDrawingFlags& SetPathVertexValence1(){ PathVertexValence1 = true; return *this; };
             FDrawingFlags& SetPathVertexValence2(){ PathVertexValence2 = true; return *this; };
+            FDrawingFlags& SetCycleContour()      { CycleContour       = true; return *this; };
 
         public:
             EMode Mode = EMode::Object;
@@ -34,5 +35,6 @@ namespace FArianeEditorHUD
             bool PathVertexValence0 : 1 = 0;
             bool PathVertexValence1 : 1 = 0;
             bool PathVertexValence2 : 1 = 0;
+            bool CycleContour       : 1 = 0;
     };
 };

@@ -33,6 +33,7 @@ FArianeCycleInvalidationFlags::AND( const FArianeObjectInvalidationFlags& RHS )
     if( RHS.HasBaseClass( FArianeCycleInvalidationFlags::StaticClass() ) )
     {
         PointAltered &= ((FArianeCycleInvalidationFlags&)RHS).PointAltered;
+        UVAltered    &= ((FArianeCycleInvalidationFlags&)RHS).UVAltered;
     }
 
     Super::AND( RHS );
@@ -46,6 +47,7 @@ FArianeCycleInvalidationFlags::OR( const FArianeObjectInvalidationFlags& RHS )
     if( RHS.HasBaseClass( FArianeCycleInvalidationFlags::StaticClass() ) )
     {
         PointAltered |= ((FArianeCycleInvalidationFlags&)RHS).PointAltered;
+        UVAltered    |= ((FArianeCycleInvalidationFlags&)RHS).UVAltered;
     }
 
     Super::OR( RHS );
@@ -57,6 +59,7 @@ FArianeCycleInvalidationFlags&
 FArianeCycleInvalidationFlags::SetAll()
 {
     PointAltered = 1;
+    UVAltered    = 1;
 
     Super::SetAll();
 
@@ -69,6 +72,7 @@ FArianeCycleInvalidationFlags::Clear()
     Super::Clear();
 
     PointAltered = 0;
+    UVAltered    = 0;
 
     return *this;
 }
@@ -76,7 +80,7 @@ FArianeCycleInvalidationFlags::Clear()
 bool
 FArianeCycleInvalidationFlags::HasAny()
 {
-    return ( PointAltered ) ? true : Super::HasAny();
+    return ( PointAltered || UVAltered ) ? true : Super::HasAny();
 }
 
 //--------------------- Vertex buffer
@@ -227,6 +231,7 @@ FArianeCycle::ContourToCoords( FArianeGraph* Graph
     int32 ArraySize = GraphCycle->ContourSections.Num();
     FVector FirstNodeFittedPosition = GetNodeFittedPosition( Graph, FirstNode, FittingRule );
     const FBox2D& GraphCycleBBox = GraphCycle->GetBBox();
+    int32 FirstPointIndex = OutPoints.Num();
 
     // Earcut will create indices on a Graph in a 2D coordinates system.
     EarcutContour.push_back( FirstNode->Position );
@@ -254,6 +259,8 @@ FArianeCycle::ContourToCoords( FArianeGraph* Graph
             OutUVs.Emplace( ( NextNode->Position - GraphCycleBBox.Min ) / GraphCycleBBox.GetSize() );
         }
     }
+
+    ContourPointCounts.Add( OutPoints.Num() - FirstPointIndex );
 }
 
 void
@@ -284,6 +291,8 @@ void
 FArianeCycle::ImportGraphCycle( FArianeGraph* Graph, FArianeGraph::FCycle* GraphCycle, EArianeCycleFittingRule FittingRule )
 {
     Points.Empty();
+    UVs.Empty();
+    ContourPointCounts.Empty();
     EarcutIndices.Empty();
 
     if( GraphCycle )
@@ -351,9 +360,21 @@ FArianeCycle::CopyShape( const FCopyArgs& CopyArgs )
 
     CycleCopy->EarcutIndices = EarcutIndices;
     CycleCopy->Points = Points;
+    CycleCopy->ContourPointCounts = ContourPointCounts;
     CycleCopy->UVs = UVs;
+    CycleCopy->UVMappingLocalNormal = UVMappingLocalNormal;
 
     return CycleCopy;
+}
+
+void
+FArianeCycle::SetUVs( const TArray<FVector2f>& InUVs, const FVector& InUVMappingWorldNormal )
+{
+    UVs = InUVs;
+    // convert to local coordinate system
+    UVMappingLocalNormal = WorldTransform.InverseTransformVector( InUVMappingWorldNormal );
+
+    Invalidate( FArianeCycleInvalidationFlags().SetUVAltered() );
 }
 
 void
@@ -449,6 +470,7 @@ FArianeCycle::UpdateShape( EUpdateFlags UpdateFlags )
     FArianeCycleInvalidationFlags* CyceInvalidationFlags = &GetInvalidationFlags();
 
     if( ( CyceInvalidationFlags->PointAltered )
+     || ( CyceInvalidationFlags->UVAltered )
      || ( CyceInvalidationFlags->Color ) )
     {
         Geometry3D->Build();
@@ -459,6 +481,12 @@ TArray<FArianePoint>&
 FArianeCycle::GetPoints()
 {
     return Points;
+}
+
+TArray<int32>&
+FArianeCycle::GetContourPointCounts()
+{
+    return ContourPointCounts;
 }
 
 TArray<FVector2f>&
