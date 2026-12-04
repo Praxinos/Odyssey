@@ -631,6 +631,7 @@ UArianeLayerVector::GetCurrentDrawingOriginSettings()
         {
             return &ViewSettings;
         }
+
         case EArianeDrawingOrigin::Surface:
         {
             // Drawing on a surface has no plane
@@ -644,6 +645,7 @@ void
 UArianeLayerVector::SetDrawingDistanceToPlane( float InDrawingDistanceToPlane )
 {
     FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
     if( Settings == nullptr )
     {
         return;
@@ -655,6 +657,7 @@ float
 UArianeLayerVector::GetDrawingDistanceToPlane()
 {
     FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
     if( Settings == nullptr )
     {
         return 0.0f;
@@ -678,6 +681,7 @@ EArianeDrawingOrientation
 UArianeLayerVector::GetDrawingOrientation()
 {
     FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
     if( Settings == nullptr )
     {
         // Surface has no orientation: same default as the settings
@@ -690,11 +694,37 @@ void
 UArianeLayerVector::SetDrawingOrientation( EArianeDrawingOrientation InDrawingOrientation )
 {
     FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
     if( Settings == nullptr )
     {
         return;
     }
     Settings->DrawingOrientation = InDrawingOrientation;
+}
+
+EArianeDrawingCoordinateSystem
+UArianeLayerVector::GetDrawingCoordinateSystem()
+{
+    FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+    if( Settings == nullptr )
+    {
+        // Surface has no coordinate system: same default as the settings
+        return EArianeDrawingCoordinateSystem::Layer;
+    }
+    return Settings->DrawingCoordinateSystem;
+}
+
+void
+UArianeLayerVector::SetDrawingCoordinateSystem( EArianeDrawingCoordinateSystem InDrawingCoordinateSystem )
+{
+    FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+    if( Settings == nullptr )
+    {
+        return;
+    }
+    Settings->DrawingCoordinateSystem = InDrawingCoordinateSystem;
 }
 
 UArianeDrawing*

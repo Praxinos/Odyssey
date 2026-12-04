@@ -27,3 +27,12 @@ enum class EArianeDrawingOrientation : uint8
 
     Count UMETA(Hidden), // Array size
 };
+
+UENUM()
+enum class EArianeDrawingCoordinateSystem : uint8
+{
+    World,
+    Layer,
+    CommonAncestor,
+    Local,
+};

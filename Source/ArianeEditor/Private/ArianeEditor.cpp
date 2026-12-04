@@ -45,8 +45,8 @@
 #include "Selection.h"
 #include "EditorModeManager.h"
 #include "Tools/EdModeInteractiveToolsContext.h"
-#include "Widgets/Input/SSegmentedControl.h"
-#include "SEnumCombo.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
+#include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SNumericEntryBox.h"
 #include "Widgets/Input/SSpinBox.h"
 #include "Widgets/Layout/SBox.h"
@@ -72,7 +72,6 @@ FArianeEditor::FArianeEditor( FArianeEditorViewportToolkit* iToolkit )
     , Name("ArianeEditor")
     , ColorType ( EOdysseyPainterEditorColorType::Raw )
     , DrawingOrigin ( EArianeDrawingOrigin::Layer )
-    , DrawingCoordinateSystem ( EArianeEditorDrawingCoordinateSystem::Layer )
     , bShowGrid(true)
 {
     HUDDrawingFlags.Mode = FArianeEditorHUD::EMode::Object;
@@ -134,10 +133,28 @@ FArianeEditor::ExtendToolbarSaveAssetButton( UToolMenu* iToolMenu )
     );
 }
 
-EArianeEditorDrawingCoordinateSystem
+EArianeDrawingCoordinateSystem
 FArianeEditor::GetDrawingCoordinateSystem()
 {
-    return DrawingCoordinateSystem;
+    UArianeLayerVector* VectorLayer = GetCurrentVectorLayer();
+    // Surface has no coordinate system: same default as the settings
+    EArianeDrawingCoordinateSystem CurrentDrawingCoordinateSystem = EArianeDrawingCoordinateSystem::Layer;
+
+    if( VectorLayer && VectorLayer->GetOverrideDrawingSettings() )
+    {
+        CurrentDrawingCoordinateSystem = VectorLayer->GetDrawingCoordinateSystem();
+    }
+    else
+    {
+        FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+        if( Settings != nullptr )
+        {
+            CurrentDrawingCoordinateSystem = Settings->DrawingCoordinateSystem;
+        }
+    }
+
+    return CurrentDrawingCoordinateSystem;
 }
 
 bool FArianeEditor::GetShowGrid() const
@@ -291,6 +308,7 @@ FArianeEditor::GetCurrentDrawingOriginSettings()
         {
             return &ViewSettings;
         }
+
         case EArianeDrawingOrigin::Surface:
         {
             // Drawing on a surface has no plane
@@ -300,16 +318,8 @@ FArianeEditor::GetCurrentDrawingOriginSettings()
     return nullptr;
 }
 
-const FSlateBrush*
-FArianeEditor::GetDrawingOrientationBackgroundBrush( EArianeDrawingOrientation InDrawingOrientation )
-{
-    static FSlateColorBrush Selected = FSlateColorBrush( FStyleColors::Select );
-
-    return ( GetDrawingOrientation() == InDrawingOrientation ) ? &Selected : nullptr;
-}
-
 TSharedRef<SWidget>
-FArianeEditor::CreateDrawingCoordinateSystemComboBox( const FText& InLabel )
+FArianeEditor::CreateDrawingCoordinateSystemMenu( const FText& InLabel )
 {
     TSharedRef<SHorizontalBox> Box = SNew(SHorizontalBox);
 
@@ -328,25 +338,123 @@ FArianeEditor::CreateDrawingCoordinateSystemComboBox( const FText& InLabel )
         .AutoWidth()
         .VAlign( VAlign_Center )
         [
-            SNew(SEnumComboBox, StaticEnum<EArianeEditorDrawingCoordinateSystem>())
-            .OnEnumSelectionChanged(this, &FArianeEditor::OnDrawingCoordinateSystemChanged)
-            .CurrentValue_Lambda( [this]()
-                {
-                    return (int32)DrawingCoordinateSystem;
-                } )
+            SNew(SComboButton)
+            // Flat look, like the other toolbar buttons
+            .ComboButtonStyle( &FAppStyle::Get().GetWidgetStyle<FComboButtonStyle>( "SimpleComboButton" ) )
+            .ToolTipText( LOCTEXT("ariane-editor.coordinate-system.tooltip", "Coordinate system") )
+            // Built each time the drop-down opens
+            .OnGetMenuContent( FOnGetContent::CreateSP( this, &FArianeEditor::CreateDrawingCoordinateSystemMenuContent ) )
+            .ButtonContent()
+            [
+                SNew(SImage)
+                .Image_Lambda( [this]{ return GetDrawingCoordinateSystemIcon( GetDrawingCoordinateSystem() ).GetIcon(); } )
+            ]
         ];
 
     return Box;
 }
 
-void
-FArianeEditor::OnDrawingCoordinateSystemChanged( int32 EnumID, ESelectInfo::Type )
+TSharedRef<SWidget>
+FArianeEditor::CreateDrawingCoordinateSystemMenuContent()
 {
-    DrawingCoordinateSystem = static_cast<EArianeEditorDrawingCoordinateSystem>(EnumID);
+    const FName StyleSetName = FArianeEditorStyle::Get().GetStyleSetName();
+    FMenuBuilder Menu( true, nullptr );
+
+    Menu.BeginSection("DrawingCoordinateSystem");
+    {
+        // RadioButton: a dot is drawn in front of the entry whose IsActionChecked returns true
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.coordinate-system.World.label", "World")
+          , LOCTEXT("ariane-editor.coordinate-system.World.tooltip", "Use the world coordinate system")
+          , FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_World" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::World )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::World; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.coordinate-system.Layer.label", "Layer")
+          , LOCTEXT("ariane-editor.coordinate-system.Layer.tooltip", "Use the coordinate system of the layer")
+          , FSlateIcon( StyleSetName, "ArianeEditor.Layers16" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::Layer )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::Layer; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.coordinate-system.CommonAncestor.label", "Common Ancestor")
+          , LOCTEXT("ariane-editor.coordinate-system.CommonAncestor.tooltip", "Use the coordinate system of the common ancestor of the selection")
+          , FSlateIcon( StyleSetName, "ArianeEditor.SceneTreeView.Group" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::CommonAncestor )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::CommonAncestor; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.coordinate-system.Local.label", "Local")
+          , LOCTEXT("ariane-editor.coordinate-system.Local.tooltip", "Use the local coordinate system of each object")
+          , FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_Local" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::Local )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::Local; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+    }
+    Menu.EndSection();
+
+    return Menu.MakeWidget();
+}
+
+// static
+FSlateIcon
+FArianeEditor::GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem InDrawingCoordinateSystem )
+{
+    switch( InDrawingCoordinateSystem )
+    {
+        case EArianeDrawingCoordinateSystem::Layer:
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.Layers16" );
+        }
+        case EArianeDrawingCoordinateSystem::CommonAncestor:
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.SceneTreeView.Group" );
+        }
+        case EArianeDrawingCoordinateSystem::Local:
+        {
+            return FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_Local" );
+        }
+        default: // World
+        {
+            return FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_World" );
+        }
+    }
+}
+
+void
+FArianeEditor::SetDrawingCoordinateSystem( EArianeDrawingCoordinateSystem InDrawingCoordinateSystem )
+{
+    UArianeLayerVector* VectorLayer = GetCurrentVectorLayer();
+
+    if( VectorLayer && VectorLayer->GetOverrideDrawingSettings() )
+    {
+        VectorLayer->SetDrawingCoordinateSystem( InDrawingCoordinateSystem );
+    }
+    else
+    {
+        FArianeDrawingOriginSettings* Settings = GetCurrentDrawingOriginSettings();
+
+        if( Settings != nullptr )
+        {
+            Settings->DrawingCoordinateSystem = InDrawingCoordinateSystem;
+        }
+    }
 }
 
 TSharedRef<SWidget>
-FArianeEditor::CreateDrawingOriginComboBox( const FText& InLabel )
+FArianeEditor::CreateDrawingOriginMenu( const FText& InLabel )
 {
     TSharedRef<SHorizontalBox> Box = SNew(SHorizontalBox);
 
@@ -365,25 +473,75 @@ FArianeEditor::CreateDrawingOriginComboBox( const FText& InLabel )
         .AutoWidth()
         .VAlign( VAlign_Center )
         [
-            SNew(SEnumComboBox, StaticEnum<EArianeDrawingOrigin>())
-            .OnEnumSelectionChanged(this, &FArianeEditor::OnDrawingOriginChanged)
-            .CurrentValue_Lambda([this]()
-                {
-                    return (int32)GetDrawingOrigin();
-                } )
+            SNew(SComboButton)
+            // Flat look, like the other toolbar buttons
+            .ComboButtonStyle( &FAppStyle::Get().GetWidgetStyle<FComboButtonStyle>( "SimpleComboButton" ) )
+            .ToolTipText( LOCTEXT("ariane-editor.drawing-origin.tooltip", "Drawing Origin") )
+            // Built each time the drop-down opens
+            .OnGetMenuContent( FOnGetContent::CreateSP( this, &FArianeEditor::CreateDrawingOriginMenuContent ) )
+            .ButtonContent()
+            [
+                SNew(SImage)
+                .Image_Lambda( [this]{ return GetDrawingOriginIcon( GetDrawingOrigin() ).GetIcon(); } )
+            ]
         ];
 
     return Box;
 }
 
-void
-FArianeEditor::OnDrawingOriginChanged( int32 EnumID, ESelectInfo::Type )
+TSharedRef<SWidget>
+FArianeEditor::CreateDrawingOriginMenuContent()
 {
-    SetDrawingOrigin( static_cast<EArianeDrawingOrigin>(EnumID) );
+    const FName StyleSetName = FArianeEditorStyle::Get().GetStyleSetName();
+    FMenuBuilder Menu( true, nullptr );
+
+    Menu.BeginSection("DrawingOrigin");
+    {
+        // RadioButton: a dot is drawn in front of the entry whose IsActionChecked returns true
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.drawing-origin.Layer.label", "Layer")
+          , LOCTEXT("ariane-editor.drawing-origin.Layer.tooltip", "Draw relative to the layer")
+          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.LayerDefined20" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrigin, EArianeDrawingOrigin::Layer )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrigin() == EArianeDrawingOrigin::Layer; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.drawing-origin.View.label", "View")
+          , LOCTEXT("ariane-editor.drawing-origin.View.tooltip", "Draw relative to the camera's view")
+          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.View20" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrigin, EArianeDrawingOrigin::View )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrigin() == EArianeDrawingOrigin::View; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+    }
+    Menu.EndSection();
+
+    return Menu.MakeWidget();
+}
+
+// static
+FSlateIcon
+FArianeEditor::GetDrawingOriginIcon( EArianeDrawingOrigin InDrawingOrigin )
+{
+    switch( InDrawingOrigin )
+    {
+        case EArianeDrawingOrigin::View:
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.View20" );
+        }
+        default: // Layer
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.LayerDefined20" );
+        }
+    }
 }
 
 TSharedRef<SWidget>
-FArianeEditor::CreateDrawingOrientationSegmentControl( const FText& InLabel )
+FArianeEditor::CreateDrawingOrientationMenu( const FText& InLabel )
 {
     TSharedRef<SHorizontalBox> Box = SNew(SHorizontalBox);
 
@@ -402,55 +560,99 @@ FArianeEditor::CreateDrawingOrientationSegmentControl( const FText& InLabel )
         .AutoWidth()
         .VAlign( VAlign_Center )
         [
-            SNew(SSegmentedControl<EArianeDrawingOrientation>)
-            .Value_Lambda( [this]{ return GetDrawingOrientation(); } )
-            .SupportsEmptySelection( false )
-            .SupportsMultiSelection( false )
-            .UniformPadding( FMargin( 2, 0, 2, 0 ) )
-            .OnValueChanged( SSegmentedControl<EArianeDrawingOrientation>::FOnValueChanged::CreateSP( this, &FArianeEditor::SetDrawingOrientation ) )
-            + SSegmentedControl<EArianeDrawingOrientation>::Slot( EArianeDrawingOrientation::View )
-            .ToolTip( LOCTEXT("ariane-editor.drawing-orientation.View.name", "Use Camera's view") )
+            SNew(SComboButton)
+            // Flat look, like the other toolbar buttons
+            .ComboButtonStyle( &FAppStyle::Get().GetWidgetStyle<FComboButtonStyle>( "SimpleComboButton" ) )
+            .ToolTipText( LOCTEXT("ariane-editor.drawing-orientation.tooltip", "Drawing Orientation") )
+            // Built each time the drop-down opens
+            .OnGetMenuContent( FOnGetContent::CreateSP( this, &FArianeEditor::CreateDrawingOrientationMenuContent ) )
+            .ButtonContent()
             [
-                SNew(SBorder)
-                .BorderImage_Lambda( [this]{ return GetDrawingOrientationBackgroundBrush( EArianeDrawingOrientation::View ); } )
-                [
-                    SNew(SImage)
-                    .Image( FArianeEditorStyle::Get().GetBrush( "ArianeEditor.DrawingOrientation.View20") )
-                ]
+                SNew(SImage)
+                .Image_Lambda( [this]{ return GetDrawingOrientationIcon( GetDrawingOrientation() ).GetIcon(); } )
             ]
-            + SSegmentedControl<EArianeDrawingOrientation>::Slot( EArianeDrawingOrientation::XY )
-            .ToolTip( LOCTEXT("ariane-editor.drawing-orientation.LayerXY.name", "Use XY Plane") )
-            [
-                SNew(SBorder)
-                .BorderImage_Lambda( [this]{ return GetDrawingOrientationBackgroundBrush( EArianeDrawingOrientation::XY ); } )
-                [
-                    SNew(SImage)
-                    .Image( FArianeEditorStyle::Get().GetBrush( "ArianeEditor.DrawingOrientation.LayerXY20") )
-                ]
-            ]
-            + SSegmentedControl<EArianeDrawingOrientation>::Slot( EArianeDrawingOrientation::YZ )
-            .ToolTip( LOCTEXT("ariane-editor.drawing-orientation.LayerYZ.name", "Use YZ Plane") )
-            [
-                SNew(SBorder)
-                .BorderImage_Lambda( [this]{ return GetDrawingOrientationBackgroundBrush( EArianeDrawingOrientation::YZ ); } )
-                [
-                    SNew(SImage)
-                    .Image( FArianeEditorStyle::Get().GetBrush( "ArianeEditor.DrawingOrientation.LayerYZ20") )
-                ]
-            ]
-            + SSegmentedControl<EArianeDrawingOrientation>::Slot( EArianeDrawingOrientation::ZX )
-            .ToolTip( LOCTEXT("ariane-editor.drawing-orientation.LayerZX.name", "Use ZX Plane") )
-            [
-                SNew(SBorder)
-                .BorderImage_Lambda( [this]{ return GetDrawingOrientationBackgroundBrush( EArianeDrawingOrientation::ZX ); } )
-                [
-                    SNew(SImage)
-                    .Image( FArianeEditorStyle::Get().GetBrush( "ArianeEditor.DrawingOrientation.LayerZX20") )
-                ]
-            ]
-         ];
+        ];
 
     return Box;
+}
+
+TSharedRef<SWidget>
+FArianeEditor::CreateDrawingOrientationMenuContent()
+{
+    const FName StyleSetName = FArianeEditorStyle::Get().GetStyleSetName();
+    FMenuBuilder Menu( true, nullptr );
+
+    Menu.BeginSection("DrawingOrientation");
+    {
+        // RadioButton: a dot is drawn in front of the entry whose IsActionChecked returns true
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.drawing-orientation.View.label", "View")
+          , LOCTEXT("ariane-editor.drawing-orientation.View.name", "Use View")
+          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.View20" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrientation, EArianeDrawingOrientation::View )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrientation() == EArianeDrawingOrientation::View; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.drawing-orientation.LayerXY.label", "XY Plane")
+          , LOCTEXT("ariane-editor.drawing-orientation.LayerXY.name", "Use XY Plane")
+          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.LayerXY20" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrientation, EArianeDrawingOrientation::XY )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrientation() == EArianeDrawingOrientation::XY; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.drawing-orientation.LayerYZ.label", "YZ Plane")
+          , LOCTEXT("ariane-editor.drawing-orientation.LayerYZ.name", "Use YZ Plane")
+          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.LayerYZ20" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrientation, EArianeDrawingOrientation::YZ )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrientation() == EArianeDrawingOrientation::YZ; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+
+        Menu.AddMenuEntry(
+            LOCTEXT("ariane-editor.drawing-orientation.LayerZX.label", "ZX Plane")
+          , LOCTEXT("ariane-editor.drawing-orientation.LayerZX.name", "Use ZX Plane")
+          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.LayerZX20" )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrientation, EArianeDrawingOrientation::ZX )
+                     , FCanExecuteAction()
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrientation() == EArianeDrawingOrientation::ZX; } ) )
+          , NAME_None
+          , EUserInterfaceActionType::RadioButton );
+    }
+    Menu.EndSection();
+
+    return Menu.MakeWidget();
+}
+
+// static
+FSlateIcon
+FArianeEditor::GetDrawingOrientationIcon( EArianeDrawingOrientation InDrawingOrientation )
+{
+    switch( InDrawingOrientation )
+    {
+        case EArianeDrawingOrientation::XY:
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.LayerXY20" );
+        }
+        case EArianeDrawingOrientation::YZ:
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.LayerYZ20" );
+        }
+        case EArianeDrawingOrientation::ZX:
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.LayerZX20" );
+        }
+        default: // View
+        {
+            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.View20" );
+        }
+    }
 }
 
 TSharedRef<SWidget>
@@ -485,6 +687,28 @@ FArianeEditor::CreateDrawingDistanceToPlaneSpinBox( const FText& InLabel )
         ];
 
     return Box;
+}
+
+bool
+FArianeEditor::AreDrawingSettingsOverridden()
+{
+    UArianeLayerVector* VectorLayer = GetCurrentVectorLayer();
+
+    return VectorLayer && VectorLayer->GetOverrideDrawingSettings();
+}
+
+TSharedRef<SWidget>
+FArianeEditor::CreateOverriddenDrawingSettingsIcon()
+{
+    return SNew(SBox)
+        .VAlign( VAlign_Center )
+        .ToolTipText( LOCTEXT("ariane-editor.overridden-drawing-settings.tooltip",
+                              "Yellow: the current layer overrides the drawing settings, they are saved in this layer only.\n"
+                              "Gray: the editor drawing settings are used.") )
+        [
+            SNew(SImage)
+            .Image_Lambda( [this]{ return FAppStyle::Get().GetBrush( AreDrawingSettingsOverridden() ? "Icons.AlertCircleWithColor" : "DetailsView.OverrideNone" ); } )
+        ];
 }
 
 void
@@ -882,22 +1106,22 @@ FArianeEditor::ExtendToolbarToolParameters( UToolMenu* iToolMenu )
     GridOptionsEntry.StyleNameOverride = FName( "Toolbar.BackplateRightCombo" );
     showGridSection.AddEntry( GridOptionsEntry );
 
-    FToolMenuSection& DrawingOrientationSection = iToolMenu->AddSection("DrawingOrientation");
-
-    DrawingOrientationSection.AddEntry(
-        FToolMenuEntry::InitWidget(
-            NAME_None,
-            CreateDrawingOrientationSegmentControl( FText() ),
-            FText()
-        )
-    );
-
     FToolMenuSection& DrawingOriginSection = iToolMenu->AddSection("DrawingOrigin");
 
     DrawingOriginSection.AddEntry(
         FToolMenuEntry::InitWidget(
             NAME_None,
-            CreateDrawingOriginComboBox( LOCTEXT("ariane-editor-drawing-origin.label", "Drawing Origin" ) ),
+            CreateDrawingOriginMenu( LOCTEXT("ariane-editor-drawing-origin.label", "Drawing Origin" ) ),
+            FText()
+        )
+    );
+
+    FToolMenuSection& DrawingOrientationSection = iToolMenu->AddSection("DrawingOrientation");
+
+    DrawingOrientationSection.AddEntry(
+        FToolMenuEntry::InitWidget(
+            NAME_None,
+            CreateDrawingOrientationMenu( LOCTEXT("ariane-editor-drawing-orientation.label", "Orientation" ) ),
             FText()
         )
     );
@@ -907,7 +1131,7 @@ FArianeEditor::ExtendToolbarToolParameters( UToolMenu* iToolMenu )
     DrawingCoordinateSystemSection.AddEntry(
         FToolMenuEntry::InitWidget(
             NAME_None,
-            CreateDrawingCoordinateSystemComboBox( LOCTEXT("ariane-editor.coordinate-system.label", "Coordinate system" ) ),
+            CreateDrawingCoordinateSystemMenu( LOCTEXT("ariane-editor.coordinate-system.label", "Coordinate system" ) ),
             FText()
         )
     );
@@ -918,6 +1142,16 @@ FArianeEditor::ExtendToolbarToolParameters( UToolMenu* iToolMenu )
         FToolMenuEntry::InitWidget(
             NAME_None,
             CreateDrawingDistanceToPlaneSpinBox( LOCTEXT("ariane-editor.drawing-distance-to-plane.label", "Distance" ) ),
+            FText()
+        )
+    );
+
+    FToolMenuSection& OverriddenDrawingSettingsSection = iToolMenu->AddSection("OverriddenDrawingSettings");
+
+    OverriddenDrawingSettingsSection.AddEntry(
+        FToolMenuEntry::InitWidget(
+            NAME_None,
+            CreateOverriddenDrawingSettingsIcon(),
             FText()
         )
     );
