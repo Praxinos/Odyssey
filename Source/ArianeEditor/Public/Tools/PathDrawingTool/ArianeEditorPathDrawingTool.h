@@ -93,6 +93,14 @@ protected:
                    , bool bInteractive );
     FArianeGroup* GetParentGroup( UArianeLayerVector* VectorLayer );
 
+    virtual void DrawCircleHUD( FCanvas* Canvas
+                              , FEditorViewportClient* ViewportClient
+                              , FSceneView* View
+                              , const FVector2D& HUDCoords
+                              , double Radius
+                              , const FLinearColor& Color
+                              , float Thickness ) override;
+
 public:
     UPROPERTY( EditAnywhere
              , Category = PathDrawingTool
@@ -102,6 +110,12 @@ public:
                       , Delta = "0.1"
                       , UIMin = "0.01" ) )
     double Size;
+
+    UPROPERTY( EditAnywhere
+             , Category = PathDrawingTool
+             , meta=( DisplayName = "Size indicator"
+                    , ToolTip = "Show a circle indicating the brush size" ) )
+    bool bShowSizeIndicator;
 
     UPROPERTY( EditAnywhere
              , Category = PathDrawingTool )
