@@ -737,6 +737,16 @@ UArianeEditorEraserTool::AssignVertex( FArianePath* OwnerPath
                                                                 , EArianeAllocationModel::InstancedStruct );
 
                 OutAddedVertices.Add( WayPoint.AssignedVertex );
+
+                // Import alignment settings
+                if( WayPoint.OriginalVertex->IsHandleAligned() )
+                {
+                    WayPoint.AssignedVertex->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::None );
+                }
+                else
+                {
+                    WayPoint.AssignedVertex->DisableHandleAlignment();
+                }
             }
         }
 
