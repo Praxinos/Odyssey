@@ -638,7 +638,7 @@ UArianeEditorPaintBucketTool::DrawSectionsHUD ( FCanvas* HUDCanvas
 }
 
 void
-UArianeEditorPaintBucketTool::DrawCycleHUD ( FCanvas* HUDCanvas
+UArianeEditorPaintBucketTool::DrawGraphCycleHUD ( FCanvas* HUDCanvas
                                            , IToolsContextRenderAPI* RenderAPI
                                            , FEditorViewportClient* ViewportClient
                                            , FSceneView* View
@@ -763,7 +763,7 @@ UArianeEditorPaintBucketTool::DrawToolHUD ( FCanvas* HUDCanvas, IToolsContextRen
 
         if( PickedCycle )
         {
-            DrawCycleHUD( HUDCanvas, RenderAPI, ViewportClient, View, HcColor, PickedCycle );
+            DrawGraphCycleHUD( HUDCanvas, RenderAPI, ViewportClient, View, HcColor, PickedCycle );
         }
 
         //FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );

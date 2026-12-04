@@ -60,9 +60,11 @@ GENERATED_BODY()
 
     public:
         FArianeCycleInvalidationFlags& SetPointAltered()  { PointAltered  = 1; return *this; };
+        FArianeCycleInvalidationFlags& SetUVAltered()     { UVAltered     = 1; return *this; };
 
     public:
-        uint32 PointAltered  : 1  = 0;
+        uint32 PointAltered : 1  = 0;
+        uint32 UVAltered    : 1  = 0;
 };
 
 class FArianeCycleVertexBuffer : public FVertexBuffer
@@ -125,8 +127,10 @@ public:
     TArray<int32>& GetEarcutIndices();
     void ImportGraphCycle( FArianeGraph* Graph, FArianeGraph::FCycle* GraphCycle, EArianeCycleFittingRule FittingRule );
     TArray<FArianePoint>& GetPoints();
+    TArray<int32>& GetContourPointCounts();
     TArray<FVector2f>& GetUVs();
     virtual FArianeCycleInvalidationFlags& GetInvalidationFlags() override;
+    void SetUVs( const TArray<FVector2f>& UVRect, const FVector& WorldNormal );
 
 protected:
     virtual FArianeObject* CopyShape( const FCopyArgs& CopyArgs ) override;
@@ -160,8 +164,15 @@ protected:
     UPROPERTY( EditAnywhere )
     TArray<FArianePoint> Points;
 
+    // number of points of each contour in Points: the outer contour first, then the holes
+    UPROPERTY()
+    TArray<int32> ContourPointCounts;
+
     UPROPERTY( EditAnywhere )
     TArray<FVector2f> UVs;
+
+    UPROPERTY()
+    FVector UVMappingLocalNormal;
 };
 
 template<>

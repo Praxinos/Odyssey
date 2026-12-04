@@ -26,6 +26,8 @@
 #include "PaintBucketTool/ArianeEditorPaintBucketToolBuilder.h"
 #include "LayerTransformTool/ArianeEditorLayerTransformTool.h"
 #include "LayerTransformTool/ArianeEditorLayerTransformToolBuilder.h"
+#include "UVMappingTool/ArianeEditorUVMappingTool.h"
+#include "UVMappingTool/ArianeEditorUVMappingToolBuilder.h"
 // Ariane headers
 #include "ArianePrimitive.h"
 #include "ArianeGroup.h"
@@ -1324,6 +1326,7 @@ FArianeEditor::RegisterTools()
     AddToolBuilder( NewObject<UArianeEditorEraserToolBuilder>() );
     AddToolBuilder( NewObject<UArianeEditorPaintBucketToolBuilder>() );
     AddToolBuilder( NewObject<UArianeEditorLayerTransformToolBuilder>() );
+    AddToolBuilder( NewObject<UArianeEditorUVMappingToolBuilder>() );
 
     SetCurrentTool( Tools[0], EToolShutdownType::Accept, true );
 }

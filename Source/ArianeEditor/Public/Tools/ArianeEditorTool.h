@@ -25,6 +25,7 @@ struct FArianeSegment;
 struct FArianeSegmentCubic;
 struct FArianeObject;
 struct FArianePath;
+struct FArianeCycle;
 struct FArianePoint;
 struct FArianeHandleSegment;
 class FSceneView;
@@ -326,7 +327,7 @@ protected:
                                          , const FVector2D& ViewportPosition
                                          , FVector& OutRayOrigin
                                          , FVector& OutRayDirection );
-    static bool WorldToScreen( FSceneView* View, const FVector& WorldPosition, FVector2D& OutHUDPosition );
+    static bool WorldToScreen( FSceneView* View, const FVector& WorldPosition, FVector2D& OutScreenPosition );
     static bool WorldToHUD( FEditorViewportClient* ViewportClient
                           , FSceneView* View
                           , const FVector& WorldPosition
@@ -478,6 +479,14 @@ protected:
                     , const FLinearColor& BgColor
                     , const FLinearColor& HcColor
                     , const FArianeEditorHUD::FDrawingFlags& HUDDrawingFlags );
+    void DrawCycleHUD( FCanvas* Canvas
+                     , FEditorViewportClient* ViewportClient
+                     , FSceneView* View
+                     , FArianeCycle* Cycle
+                     , const FLinearColor& FgColor
+                     , const FLinearColor& BgColor
+                     , const FLinearColor& HcColor
+                     , const FArianeEditorHUD::FDrawingFlags& HUDDrawingFlags );
 
     virtual void DrawCircleHUD( FCanvas* Canvas
                               , FEditorViewportClient* ViewportClient
