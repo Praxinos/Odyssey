@@ -14,8 +14,11 @@
 #include "UObject/UnrealType.h"
 #include "WidgetBlueprint.h"
 
+#include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardScene.h"
 #include "InteractiveStoryboardSceneFactory.h"
+#include "InteractiveStoryboardScenePanel.h"
 #include "InteractiveStoryboardSubsystem.h"
 #include "InteractiveStoryboardTestViewportClient.h"
 
@@ -173,6 +176,126 @@ struct FTestGame
     UInteractiveStoryboardTestViewportClient* ViewportClient = nullptr;
     UInteractiveStoryboardSubsystem* Subsystem = nullptr;
     UWorld* DestroyedWorld = nullptr;
+};
+
+/** Create a panel of a board, added to the board. */
+template<typename PanelT>
+PanelT*
+AddTestPanel( UInteractiveStoryboardBoard& Board )
+{
+    PanelT* Panel = NewObject<PanelT>( &Board );
+    Board.AddPanel( Panel );
+
+    return Panel;
+}
+
+/** Return the endpoint of a value of a panel. */
+inline FInteractiveStoryboardEndpoint
+PanelValue( const UInteractiveStoryboardPanel* Panel, const TCHAR* Value )
+{
+    return FInteractiveStoryboardEndpoint( Panel ? Panel->GetId() : FGuid(), FName( Value ) );
+}
+
+/** Return the endpoint of a value of the board itself. */
+inline FInteractiveStoryboardEndpoint
+BoardValue( const TCHAR* Value )
+{
+    return FInteractiveStoryboardEndpoint( FGuid(), FName( Value ) );
+}
+
+/**
+ * Valid storyboard, without validation errors nor warnings:
+ *
+ *   Board 'Chapter' (inputs: Start, Retry / outputs: Win, Lose)
+ *   - Start             -> Intro.Enter
+ *   - Retry             -> Combat.Start
+ *   - Intro.Next        -> Combat.Start
+ *   - Combat.Won        -> End.Enter
+ *   - Combat.Lost       -> Lose
+ *   - End.Done          -> Win
+ *   - End.Again         -> Intro.Enter
+ *
+ *   Board 'Combat' (inputs: Start / outputs: Won, Lost)
+ *   - Start             -> Fight.Enter
+ *   - Fight.Won         -> Won
+ *   - Fight.Lost        -> Lost
+ *
+ * Intro, End and Fight are scene panels, Combat is a board panel.
+ */
+struct FTestStoryboard
+{
+    /** Create the scenes and the boards. Return false on failure. */
+    bool Create()
+    {
+        IntroScene = CreateSceneBlueprintWithOutputs( { TEXT( "Next" ) } );
+        EndScene = CreateSceneBlueprintWithOutputs( { TEXT( "Done" ), TEXT( "Again" ) } );
+        FightScene = CreateSceneBlueprintWithOutputs( { TEXT( "Won" ), TEXT( "Lost" ) } );
+        if( !IntroScene || !EndScene || !FightScene )
+            return false;
+
+        // A package per storyboard, so the fixed names of the boards never collide with the boards of a previous test
+        UPackage* Package = CreateTestPackage( TEXT( "Storyboard" ) );
+
+        CombatBoard = NewObject<UInteractiveStoryboardBoard>( Package, TEXT( "Combat" ) );
+        CombatBoard->SetInputValues( { TEXT( "Start" ) } );
+        CombatBoard->SetOutputValues( { TEXT( "Won" ), TEXT( "Lost" ) } );
+        Fight = AddTestPanel<UInteractiveStoryboardScenePanel>( *CombatBoard );
+        Fight->SetSceneClass( FightScene->GeneratedClass.Get() );
+        CombatBoard->AddLink( BoardValue( TEXT( "Start" ) ), PanelValue( Fight, TEXT( "Enter" ) ) );
+        CombatBoard->AddLink( PanelValue( Fight, TEXT( "Won" ) ), BoardValue( TEXT( "Won" ) ) );
+        CombatBoard->AddLink( PanelValue( Fight, TEXT( "Lost" ) ), BoardValue( TEXT( "Lost" ) ) );
+
+        ChapterBoard = NewObject<UInteractiveStoryboardBoard>( Package, TEXT( "Chapter" ) );
+        ChapterBoard->SetInputValues( { TEXT( "Start" ), TEXT( "Retry" ) } );
+        ChapterBoard->SetOutputValues( { TEXT( "Win" ), TEXT( "Lose" ) } );
+        Intro = AddTestPanel<UInteractiveStoryboardScenePanel>( *ChapterBoard );
+        Intro->SetSceneClass( IntroScene->GeneratedClass.Get() );
+        Combat = AddTestPanel<UInteractiveStoryboardBoardPanel>( *ChapterBoard );
+        Combat->SetBoard( CombatBoard );
+        End = AddTestPanel<UInteractiveStoryboardScenePanel>( *ChapterBoard );
+        End->SetSceneClass( EndScene->GeneratedClass.Get() );
+
+        ChapterBoard->AddLink( BoardValue( TEXT( "Start" ) ), PanelValue( Intro, TEXT( "Enter" ) ) );
+        ChapterBoard->AddLink( BoardValue( TEXT( "Retry" ) ), PanelValue( Combat, TEXT( "Start" ) ) );
+        ChapterBoard->AddLink( PanelValue( Intro, TEXT( "Next" ) ), PanelValue( Combat, TEXT( "Start" ) ) );
+        ChapterBoard->AddLink( PanelValue( Combat, TEXT( "Won" ) ), PanelValue( End, TEXT( "Enter" ) ) );
+        ChapterBoard->AddLink( PanelValue( Combat, TEXT( "Lost" ) ), BoardValue( TEXT( "Lose" ) ) );
+        ChapterBoard->AddLink( PanelValue( End, TEXT( "Done" ) ), BoardValue( TEXT( "Win" ) ) );
+        ChapterBoard->AddLink( PanelValue( End, TEXT( "Again" ) ), PanelValue( Intro, TEXT( "Enter" ) ) );
+
+        return true;
+    }
+
+    /** Destroy the boards and the scenes. */
+    void Destroy()
+    {
+        const TArray<UInteractiveStoryboardBoard*> Boards { ChapterBoard, CombatBoard };
+        for( UInteractiveStoryboardBoard* Board : Boards )
+        {
+            if( Board )
+            {
+                Board->MarkAsGarbage();
+            }
+        }
+        ChapterBoard = nullptr;
+        CombatBoard = nullptr;
+
+        DestroyTestBlueprint( IntroScene );
+        DestroyTestBlueprint( EndScene );
+        DestroyTestBlueprint( FightScene );
+    }
+
+    UWidgetBlueprint* IntroScene = nullptr;
+    UWidgetBlueprint* EndScene = nullptr;
+    UWidgetBlueprint* FightScene = nullptr;
+
+    UInteractiveStoryboardBoard* ChapterBoard = nullptr;
+    UInteractiveStoryboardBoard* CombatBoard = nullptr;
+
+    UInteractiveStoryboardScenePanel* Intro = nullptr;
+    UInteractiveStoryboardBoardPanel* Combat = nullptr;
+    UInteractiveStoryboardScenePanel* End = nullptr;
+    UInteractiveStoryboardScenePanel* Fight = nullptr;
 };
 
 } // namespace Tests
