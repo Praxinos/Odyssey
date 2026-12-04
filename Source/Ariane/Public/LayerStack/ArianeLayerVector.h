@@ -113,6 +113,18 @@ public:
      */
     void SetDrawingOrientation( EArianeDrawingOrientation InDrawingOrientation );
 
+    /**
+     * @brief Get the drawing coordinate system
+     * @return the drawing coordinate system
+     */
+    EArianeDrawingCoordinateSystem GetDrawingCoordinateSystem();
+
+    /**
+     * @brief Set the drawing coordinate system
+     * @param InDrawingCoordinateSystem the drawing coordinate system
+     */
+    void SetDrawingCoordinateSystem( EArianeDrawingCoordinateSystem InDrawingCoordinateSystem );
+
     //virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
     UArianeDrawing* GetDrawing();
     void SetDrawing( UArianeDrawing* InDrawing, bool bTriggerEvent = true );

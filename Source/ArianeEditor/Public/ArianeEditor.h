@@ -19,8 +19,6 @@
 // ULIS Headers
 #include <ULIS>
 
-#include "ArianeEditor.generated.h"
-
 class UArianeEditorTool;
 class FArianeEditorViewportToolkit;
 class FArianeEditorTab;
@@ -38,15 +36,7 @@ struct FArianePrimitive;
 class SWindow;
 class FUICommandList;
 struct FArianeObject;
-
-UENUM()
-enum class EArianeEditorDrawingCoordinateSystem : uint8
-{
-    World,
-    Layer,
-    CommonAncestor,
-    Local,
-};
+struct FSlateIcon;
 
 /**
  * Base class for a Painting Editor
@@ -239,7 +229,7 @@ public:
     void SetCurrentPainting3DComponent( UArianePainting3DComponent* InPainting3DComponent );
     EArianeDrawingOrigin GetDrawingOrigin();
     EArianeDrawingOrientation GetDrawingOrientation();
-    EArianeEditorDrawingCoordinateSystem GetDrawingCoordinateSystem();
+    EArianeDrawingCoordinateSystem GetDrawingCoordinateSystem();
     void SetDrawingDistanceToPlane( float InDrawingDistanceToPlane );
     float GetDrawingDistanceToPlane();
     bool GetShowGrid() const;
@@ -286,10 +276,26 @@ protected:
     void SetDrawingOrientation( EArianeDrawingOrientation InDrawingOrientation);
     // The settings of the current DrawingOrigin, nullptr for Surface (no plane)
     FArianeDrawingOriginSettings* GetCurrentDrawingOriginSettings();
-    TSharedRef<SWidget> CreateDrawingOrientationSegmentControl( const FText& InLabel );
-    TSharedRef<SWidget> CreateDrawingCoordinateSystemComboBox( const FText& InLabel );
-    TSharedRef<SWidget> CreateDrawingOriginComboBox( const FText& InLabel );
+    TSharedRef<SWidget> CreateDrawingOrientationMenu( const FText& InLabel );
+    // Content of the drop-down opened by the drawing orientation button
+    TSharedRef<SWidget> CreateDrawingOrientationMenuContent();
+    // Icon shown on the button for the given orientation
+    static FSlateIcon GetDrawingOrientationIcon( EArianeDrawingOrientation InDrawingOrientation );
+    TSharedRef<SWidget> CreateDrawingCoordinateSystemMenu( const FText& InLabel );
+    // Content of the drop-down opened by the drawing coordinate system button
+    TSharedRef<SWidget> CreateDrawingCoordinateSystemMenuContent();
+    // Icon shown on the button for the given coordinate system
+    static FSlateIcon GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem InDrawingCoordinateSystem );
+    TSharedRef<SWidget> CreateDrawingOriginMenu( const FText& InLabel );
+    // Content of the drop-down opened by the drawing origin button
+    TSharedRef<SWidget> CreateDrawingOriginMenuContent();
+    // Icon shown on the button for the given origin
+    static FSlateIcon GetDrawingOriginIcon( EArianeDrawingOrigin InDrawingOrigin );
     TSharedRef<SWidget> CreateDrawingDistanceToPlaneSpinBox( const FText& InLabel );
+    // True when the current layer uses its own drawing settings instead of the editor ones
+    bool AreDrawingSettingsOverridden();
+    // Override icon: shows whether the current layer overrides the drawing settings
+    TSharedRef<SWidget> CreateOverriddenDrawingSettingsIcon();
     // Fills the menu opened by the "..." button next to Show Grid
     void FillGridOptionsMenu( UToolMenu* iMenu );
     // Grid options menu events
@@ -306,14 +312,12 @@ protected:
     void OnGridLineColorPickerCancelled( FLinearColor OriginalColor );
     void OnGridColorPickerClosed( const TSharedRef<SWindow>& Window );
     void OnGridResetToDefaults();
-    void OnDrawingOriginChanged( int32 EnumID, ESelectInfo::Type );
-    const FSlateBrush* GetDrawingOrientationBackgroundBrush( EArianeDrawingOrientation InDrawingOrientation );
     void ClearPainting3DComponents();
     void OnEditorSelectionChanged( UObject* NewSelection );
     void AddToolBuilder( UArianeEditorToolBuilder* ToolBuilder );
     void ActivateToolFromShortcut( FString ToolType );
     bool CanActivateToolFromShortcut( FString ToolType );
-    void OnDrawingCoordinateSystemChanged( int32, ESelectInfo::Type );
+    void SetDrawingCoordinateSystem( EArianeDrawingCoordinateSystem InDrawingCoordinateSystem );
     static void ConvertPrimitives( UArianePainting3DComponent* Painting3DComponent
                                  , TArray<FArianePrimitive*>& PrimitivesToConvert );
 
@@ -339,6 +343,5 @@ protected:
     EArianeDrawingOrigin DrawingOrigin;
     FArianeDrawingOriginSettings LayerSettings;
     FArianeDrawingOriginSettings ViewSettings;
-    EArianeEditorDrawingCoordinateSystem DrawingCoordinateSystem;
     bool bShowGrid;
 };

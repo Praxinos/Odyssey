@@ -29,6 +29,10 @@ struct ARIANE_API FArianeDrawingOriginSettings
     EArianeDrawingOrientation DrawingOrientation = EArianeDrawingOrientation::View;
 
     UPROPERTY( EditAnywhere
+             , meta = ( ToolTip = "Drawing Coordinate System" ) )
+    EArianeDrawingCoordinateSystem DrawingCoordinateSystem = EArianeDrawingCoordinateSystem::Layer;
+
+    UPROPERTY( EditAnywhere
              , meta = ( DisplayName = "Drawing Distance To Plane", ToolTip = "Drawing distance to plane"
                       , EditCondition = "DrawingOrientation == EArianeDrawingOrientation::XY"
                       , EditConditionHides ) )

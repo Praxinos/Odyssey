@@ -1059,19 +1059,19 @@ UArianeEditorTool::GetDrawingPlane( FEditorViewportClient* ViewportClient
 
         switch ( Editor->GetDrawingCoordinateSystem() )
         {
-            case EArianeEditorDrawingCoordinateSystem::World :
+            case EArianeDrawingCoordinateSystem::World :
                 CoordSystemTransform = FTransform( FQuat(), VectorLayer->GetComponentLocation(), FVector::One() );
             break;
 
-            case EArianeEditorDrawingCoordinateSystem::Layer :
+            case EArianeDrawingCoordinateSystem::Layer :
                 CoordSystemTransform = VectorLayer->GetComponentTransform();
             break;
 
-            case EArianeEditorDrawingCoordinateSystem::CommonAncestor :
+            case EArianeDrawingCoordinateSystem::CommonAncestor :
                 CoordSystemTransform = FTransform::Identity;
             break;
 
-            case EArianeEditorDrawingCoordinateSystem::Local :
+            case EArianeDrawingCoordinateSystem::Local :
             {
                 const TArray<FArianeObject*>& SelectedObjects = VectorLayer->GetDrawing()->GetSelectedObjects();
 
