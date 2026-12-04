@@ -376,6 +376,13 @@ bool
 SArianeEditorLayerRow::OnVerifyTextChanged( const FText& NewText
                                           , FText& OutErrorMessage )
 {
+    // A layer must keep a visible name: empty or whitespace-only names are refused
+    if( NewText.IsEmptyOrWhitespace() )
+    {
+        OutErrorMessage = LOCTEXT( "ariane-layer-row.empty-name", "A layer name cannot be empty" );
+        return false;
+    }
+
     return true;
 }
 

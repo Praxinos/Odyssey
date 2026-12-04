@@ -136,7 +136,8 @@ protected:
     UPROPERTY(Instanced)
     TArray<UArianeLayer*> Layers;
 
-    UPROPERTY(Transient)
+    // The only storage of the layer selection, saved with the level. Ordered: the last one is the current layer
+    UPROPERTY()
     TArray<UArianeLayer*> SelectedLayers;
 
 protected:

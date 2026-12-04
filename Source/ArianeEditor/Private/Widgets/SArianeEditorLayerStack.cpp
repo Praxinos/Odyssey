@@ -109,6 +109,8 @@ SArianeEditorLayerStack::Construct( const FArguments& InArgs, FArianeEditor* InE
         //.OnItemScrolledIntoView(this, &SOdysseyLayerStackTreeView::OnItemScrolledIntoView)
         .OnContextMenuOpening( this, &SArianeEditorLayerStack::OnContextMenuOpening )
         .SelectionMode( ESelectionMode::Multi )
+        // Clicking on an empty area must not clear the selection: at least one layer stays selected
+        .ClearSelectionOnClick( false )
         .HeaderRow(headerRow)
     );
 
@@ -418,29 +420,25 @@ SArianeEditorLayerStack::OnExpansionChanged( UArianeLayer* Layer, bool bExpanded
 }
 
 void
-SArianeEditorLayerStack::ModifyLayerStackAndSelectedLayers( UArianeLayerStack* LayerStack
-                                                          , const TArray<UArianeLayer*>& OldSelectedLayers
-                                                          , const TArray<UArianeLayer*>& NewSelectedLayers )
-{
-    // Modify( false ): recorded for undo, but a selection does not dirty the level
-    for( UArianeLayer* Layer : OldSelectedLayers )
-    {
-        Layer->Modify( false );
-    }
-
-    for( UArianeLayer* Layer : NewSelectedLayers )
-    {
-        Layer->Modify( false );
-    }
-
-    LayerStack->Modify( false );
-}
-
-void
 SArianeEditorLayerStack::OnSelectionChanged( UArianeLayer* Layer
                                            , ESelectInfo::Type SelectInfo )
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    // An empty selection is refused: put back the layer stack selection in the view.
+    // SelectedItems is written directly (not via SetItemSelection) so that no new selection signal is sent
+    if( GetSelectedItems().Num() == 0 )
+    {
+        if( Painting3DComponent )
+        {
+            for( UArianeLayer* SelectedLayer : Painting3DComponent->GetLayerStack()->GetSelectedLayers() )
+            {
+                SelectedItems.Add( SelectedLayer );
+            }
+        }
+
+        return;
+    }
 
     GEditor->BeginTransaction(LOCTEXT("ariane-editor-layer-stack.selection-changed","Layer Selection Changed"));
 
@@ -454,7 +452,6 @@ SArianeEditorLayerStack::OnSelectionChanged( UArianeLayer* Layer
             {
                 TArray<UArianeLayer*> SelectedLayers = GetSelectedItems();
                 UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
-                TArray<UArianeLayer*> OldSelectedLayers = LayerStack->GetSelectedLayers();
                 TArray<UArianeLayer*> NewSelectedLayers;
 
                 for( UArianeLayer* SelectedLayer : SelectedLayers )
@@ -462,16 +459,11 @@ SArianeEditorLayerStack::OnSelectionChanged( UArianeLayer* Layer
                     NewSelectedLayers.Add( SelectedLayer );
                 }
 
-                // Prepare transatction snapshots for all impacted UObjects
-                // to save the bSelected flag in UArianeLayer
-                ModifyLayerStackAndSelectedLayers( Painting3DComponent->GetLayerStack()
-                                                 , OldSelectedLayers
-                                                 , NewSelectedLayers );
-
-                //LayerStack->Modify();
+                // The selection is saved with the level (SelectedLayers only): a change dirties it
+                LayerStack->Modify();
 
                 UnbindComponentDelegates();
-                Painting3DComponent->GetLayerStack()->SelectLayers( NewSelectedLayers, true, true );
+                LayerStack->SelectLayers( NewSelectedLayers, true, true );
                 BindComponentDelegates();
             }
         }
@@ -489,7 +481,13 @@ SArianeEditorLayerStack::SelectAllLayers()
     {
         UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
 
+        GEditor->BeginTransaction( LOCTEXT("ariane-editor-layer-stack.select-all-layers", "Select All Layers") );
+
+        // The selection is saved with the level: a change dirties it
+        LayerStack->Modify();
         LayerStack->SelectAllLayers();
+
+        GEditor->EndTransaction();
     }
 }
 

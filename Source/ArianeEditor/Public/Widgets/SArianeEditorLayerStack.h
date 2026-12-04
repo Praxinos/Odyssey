@@ -86,9 +86,6 @@ class ARIANEEDITOR_API SArianeEditorLayerStack
         void BindComponentDelegates();
         void OnPostLayerStackHierarchyChanged();
         void OnPostLayerStackSelectionChanged();
-        void ModifyLayerStackAndSelectedLayers( UArianeLayerStack* LayerStack
-                                              , const TArray<UArianeLayer*>& OldSelectedLayers
-                                              , const TArray<UArianeLayer*>& NewSelectedLayers );
         UArianeLayerVector* GetAnyVectorLayer( UArianeLayerStack* LayerStack );
 
 /*

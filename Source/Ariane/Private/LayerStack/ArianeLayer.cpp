@@ -22,7 +22,6 @@ UArianeLayer::UArianeLayer()
     : //bVisible ( true )
       //ParentFolder( nullptr )
       bLocked ( false )
-    , bSelected ( false )
     , WorldTransformVersion( 0 )
     , bInvalidated ( false )
 {
@@ -63,7 +62,7 @@ UArianeLayer::GetRootFolder()
 }
 
 UArianeLayerStack*
-UArianeLayer::GetLayerStack()
+UArianeLayer::GetLayerStack() const
 {
     AArianePainting3DActor* Painting3DActor = Cast<AArianePainting3DActor>(GetOwner());
 
@@ -161,16 +160,14 @@ bool UArianeLayer::IsVisible() const
 }
 
 #if WITH_EDITOR
-void
-UArianeLayer::SetSelected( bool bInSelected )
-{
-    bSelected = bInSelected;
-}
-
 bool
 UArianeLayer::IsSelectedInEditor() const
 {
-    return bSelected;
+    UArianeLayerStack* LayerStack = GetLayerStack();
+
+    // No layer stack: a copy in the clipboard, never selected
+    return LayerStack ? LayerStack->GetSelectedLayers().Contains( this )
+                      : false;
 }
 #endif
 

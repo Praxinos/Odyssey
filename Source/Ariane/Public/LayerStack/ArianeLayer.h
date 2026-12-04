@@ -64,15 +64,15 @@ public:
     virtual void OnUpdateTransform(EUpdateTransformFlags Flags, ETeleportType Teleport) override;
 
 #if WITH_EDITOR
+    // The selection is stored once, in the layer stack (UArianeLayerStack::SelectedLayers)
     virtual bool IsSelectedInEditor() const override;
-    void SetSelected( bool bInSelected );
 #endif
 
     /**
      * @brief Get the layer stack associated to this layer
      * @return the layer stack
      */
-    UArianeLayerStack* GetLayerStack();
+    UArianeLayerStack* GetLayerStack() const;
 
     /**
      * @brief Get the root folder, i.e the top-level folder
@@ -135,11 +135,6 @@ protected:
 
     UPROPERTY()
     bool bLocked;
-
-#if WITH_EDITORONLY_DATA
-    UPROPERTY(Transient)
-    bool bSelected;
-#endif
 
 protected:
     // Runtime state, see ResetRuntimeState
