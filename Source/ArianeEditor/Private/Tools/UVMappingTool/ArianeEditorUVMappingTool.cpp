@@ -242,7 +242,7 @@ UArianeEditorUVMappingTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAP
                 {
                     FArianeCycle* Cycle = static_cast<FArianeCycle*>( Object );
 
-                    DrawCycleHUD( Canvas, ViewportClient, View, Cycle, FgColor, BgColor, HcColor, HUDDrawingFlags );
+                    DrawCycleHUD( Canvas, ViewportClient, View, Cycle, FgColor, BgColor, HcColor, 2.0f, HUDDrawingFlags );
                 }
 
                 return FArianeObject::ETraversalReturnValue::Continue;

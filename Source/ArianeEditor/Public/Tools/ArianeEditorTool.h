@@ -486,6 +486,7 @@ protected:
                      , const FLinearColor& FgColor
                      , const FLinearColor& BgColor
                      , const FLinearColor& HcColor
+                     , float LineThickness
                      , const FArianeEditorHUD::FDrawingFlags& HUDDrawingFlags );
 
     virtual void DrawCircleHUD( FCanvas* Canvas

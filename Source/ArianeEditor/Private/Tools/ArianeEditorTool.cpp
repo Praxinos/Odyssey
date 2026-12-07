@@ -2402,6 +2402,7 @@ UArianeEditorTool::DrawCycleHUD( FCanvas* Canvas
                                , const FLinearColor& FgColor
                                , const FLinearColor& BgColor
                                , const FLinearColor& HcColor
+                               , float LineThickness
                                , const FArianeEditorHUD::FDrawingFlags& HUDDrawingFlags )
 {
     if( HUDDrawingFlags.CycleContour )
@@ -2414,6 +2415,7 @@ UArianeEditorTool::DrawCycleHUD( FCanvas* Canvas
         LineItem.BlendMode = ESimpleElementBlendMode::SE_BLEND_Translucent;
 
         LineItem.SetColor( FgColor );
+        LineItem.LineThickness = LineThickness;
 
         // contours are linked one by one so the end of a contour is not joined to the start of the next one
         for( int32 ContourPointCount : Cycle->GetContourPointCounts() )
