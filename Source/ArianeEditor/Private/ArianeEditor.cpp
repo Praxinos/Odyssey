@@ -419,19 +419,19 @@ FArianeEditor::GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem In
     {
         case EArianeDrawingCoordinateSystem::Layer:
         {
-            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.Layer16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.Layer20" );
         }
         case EArianeDrawingCoordinateSystem::CommonGroup:
         {
-            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.CommonGroup16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.CommonGroup20" );
         }
         case EArianeDrawingCoordinateSystem::Object:
         {
-            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.Object16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.Object20" );
         }
         default: // World
         {
-            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.World16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.World20" );
         }
     }
 }
@@ -535,15 +535,15 @@ FArianeEditor::GetDrawingOriginIcon( EArianeDrawingOrigin InDrawingOrigin )
     {
         case EArianeDrawingOrigin::View:
         {
-            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.View16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.View20" );
         }
         case EArianeDrawingOrigin::Surface:
         {
-            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.Surface16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.Surface20" );
         }
         default: // Layer
         {
-            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.Layer16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.Layer20" );
         }
     }
 }
@@ -715,7 +715,14 @@ FArianeEditor::CreateOverriddenDrawingSettingsIcon()
                               "Gray: the editor drawing settings are used.") )
         [
             SNew(SImage)
-            .Image_Lambda( [this]{ return FAppStyle::Get().GetBrush( AreDrawingSettingsOverridden() ? "Icons.AlertCircleWithColor" : "DetailsView.OverrideNone" ); } )
+            .Image_Lambda( [this]
+                {
+                    if( AreDrawingSettingsOverridden() )
+                    {
+                        return FArianeEditorStyle::Get().GetBrush( "ArianeEditor.DrawingSettings.LayerOverride16" );
+                    }
+                    return FAppStyle::Get().GetBrush( "DetailsView.OverrideNone" );
+                } )
         ];
 }
 

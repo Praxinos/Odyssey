@@ -167,16 +167,19 @@ FArianeEditorStyle::Init()
     Set( "ArianeEditor.DrawingOrientation.LayerZX20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Orientation/zx", Icon20x20 ) );
     Set( "ArianeEditor.DrawingOrientation.LayerDefined20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Orientation/layer_defined", Icon20x20 ) );
 
+    // Ariane Editor Drawing Settings overridden by the current layer
+    Set( "ArianeEditor.DrawingSettings.LayerOverride16", new IMAGE_BRUSH_SVG( "ArianeEditor/layer_override", Icon16x16 ) );
+
     // Ariane Editor Drawing Origin
-    Set( "ArianeEditor.DrawingOrigin.Layer16"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/layer"  , Icon16x16 ) );
-    Set( "ArianeEditor.DrawingOrigin.View16"   , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/view"   , Icon16x16 ) );
-    Set( "ArianeEditor.DrawingOrigin.Surface16", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/surface", Icon16x16 ) );
+    Set( "ArianeEditor.DrawingOrigin.Layer20"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/layer"  , Icon20x20 ) );
+    Set( "ArianeEditor.DrawingOrigin.View20"   , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/view"   , Icon20x20 ) );
+    Set( "ArianeEditor.DrawingOrigin.Surface20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/surface", Icon20x20 ) );
 
     // Ariane Editor Drawing Coordinate System
-    Set( "ArianeEditor.DrawingCoordinateSystem.World16"      , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/world", Icon16x16 ) );
-    Set( "ArianeEditor.DrawingCoordinateSystem.Layer16"      , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/layer", Icon16x16 ) );
-    Set( "ArianeEditor.DrawingCoordinateSystem.CommonGroup16", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/common_group", Icon16x16 ) );
-    Set( "ArianeEditor.DrawingCoordinateSystem.Object16"     , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/object", Icon16x16 ) );
+    Set( "ArianeEditor.DrawingCoordinateSystem.World20"      , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/world", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingCoordinateSystem.Layer20"      , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/layer", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingCoordinateSystem.CommonGroup20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/common_group", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingCoordinateSystem.Object20"     , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/object", Icon20x20 ) );
 
     // Ariane Editor Primitive Drawing Tool shapes (same icons and size as Odyssey's shape selector)
     Set( "ArianeEditor.Shapes.Ellipse16"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Shapes/ellipse_filled"  , Icon16x16 ) );
