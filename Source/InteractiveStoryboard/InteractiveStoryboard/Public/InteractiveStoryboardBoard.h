@@ -116,8 +116,12 @@ public:
      *
      * Return a step of kind None if the value is unknown or has no link.
      */
-    UFUNCTION( BlueprintPure, Category = "Interactive Storyboard|Board|Advanced" )
+    UFUNCTION( BlueprintCallable, BlueprintPure = false, Category = "Interactive Storyboard|Board|Advanced" )
     FInteractiveStoryboardStep GetEntryStep( FName InputValue ) const;
+    //DEV: "BlueprintPure = false" must be added here because it's a const function
+    // UHT considers by default BlueprintPure for:
+    // - const function
+    // - only 1 output parameter
 
     /**
      * Return the step following a panel exiting with an output value.
@@ -125,8 +129,9 @@ public:
      * Return a step of kind None if the panel is not in the board, if
      * the value is unknown, or if it has no link.
      */
-    UFUNCTION( BlueprintPure, Category = "Interactive Storyboard|Board|Advanced" )
+    UFUNCTION( BlueprintCallable, BlueprintPure = false, Category = "Interactive Storyboard|Board|Advanced" )
     FInteractiveStoryboardStep GetNextStep( UInteractiveStoryboardPanel* Panel, FName OutputValue ) const;
+    //DEV: see above comment for GetEntryStep()
 
     /**
      * Return the name displayed for a panel of the board.
