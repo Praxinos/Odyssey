@@ -695,4 +695,10 @@ UArianeEditorPathPushTool::ExtendContextMenu( FMenuBuilder& menu )
 */
 }
 
+FText
+UArianeEditorPathPushTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-path-push-tool.tooltip","Path Push Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

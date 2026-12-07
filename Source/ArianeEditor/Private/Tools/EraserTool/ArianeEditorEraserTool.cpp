@@ -1320,4 +1320,10 @@ UArianeEditorEraserTool::PostEditChangeProperty( FPropertyChangedEvent& Property
 */
 }
 
+FText
+UArianeEditorEraserTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-eraser-tool.tooltip","Eraser Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

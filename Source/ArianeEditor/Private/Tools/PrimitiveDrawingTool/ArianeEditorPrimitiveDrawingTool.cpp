@@ -518,4 +518,10 @@ UArianeEditorPrimitiveDrawingTool::ExtendToolbar( UToolMenu* ToolMenu )
     );
 }
 
+FText
+UArianeEditorPrimitiveDrawingTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-primitive-drawing-tool.tooltip","Primitive Drawing Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

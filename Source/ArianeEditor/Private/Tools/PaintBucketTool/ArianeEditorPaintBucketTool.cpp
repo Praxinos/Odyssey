@@ -807,4 +807,10 @@ UArianeEditorPaintBucketTool::PostEditChangeProperty( FPropertyChangedEvent& Pro
     }
 }
 
+FText
+UArianeEditorPaintBucketTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-paint-bucket-tool.tooltip","Paint Bucket Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

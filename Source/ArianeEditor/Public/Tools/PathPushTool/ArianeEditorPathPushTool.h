@@ -114,6 +114,7 @@ public:
     virtual void ExtendToolbar( UToolMenu* iToolMenu ) override;
     bool IsMouseButtonDown();
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
+    virtual FText GetTooltip() const override;
 
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;

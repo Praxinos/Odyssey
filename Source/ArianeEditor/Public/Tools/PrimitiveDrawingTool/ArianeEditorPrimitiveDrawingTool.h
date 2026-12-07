@@ -71,6 +71,7 @@ public:
     virtual void ExtendToolbar( UToolMenu* iToolMenu ) override;
     virtual void RenderHUD(IToolsContextRenderAPI* RenderAPI) override;
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
+    virtual FText GetTooltip() const override;
 
 protected:
     //double GetLineRotationAngle( FArianeLine* iLine, const FOdysseyPoint& iPointInTexture );

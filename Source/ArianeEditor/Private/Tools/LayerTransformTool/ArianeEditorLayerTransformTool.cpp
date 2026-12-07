@@ -377,4 +377,10 @@ UArianeEditorLayerTransformTool::OnCancel()
     return FReply::Handled();
 }
 
+FText
+UArianeEditorLayerTransformTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-layer-transform-tool.tooltip","Layer Transform Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

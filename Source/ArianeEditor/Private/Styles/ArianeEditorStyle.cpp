@@ -67,6 +67,7 @@ FArianeEditorStyle::Init()
     Set( "ArianeEditor.ToolsTab.Transform64"       , new IMAGE_BRUSH_SVG( "PainterEditor/ToolsTab/transform_tool"   , Icon64x64 ) );
     Set( "ArianeEditor.ToolsTab.Transform16"       , new IMAGE_BRUSH_SVG( "PainterEditor/ToolsTab/transform_tool"   , Icon16x16 ) );
     Set( "ArianeEditor.ToolsTab.PaintBucket64"     , new IMAGE_BRUSH_SVG( "PainterEditor/ToolsTab/paint_bucket_tool", Icon64x64 ) );
+    Set( "ArianeEditor.ToolsTab.UVMapping64"       , new IMAGE_BRUSH_SVG( "PainterEditor/ToolsTab/UVMapping_Tool"   , Icon64x64 ) );
 
     // Tools shortcut
     Set( "ArianeEditor.ToolsShortcuts.PathEditAddRemoveVertex20", new IMAGE_BRUSH_SVG( "PainterEditor/ToolsTab/path_edit_tool_add_remove_vertex", Icon20x20 ) );
@@ -160,11 +161,22 @@ FArianeEditorStyle::Init()
     Set( "ArianeEditor.TopBar.Grid64", new IMAGE_BRUSH_SVG( "PainterEditor/ToolsTab/grid_tool", Icon64x64 ) );
 
     // Ariane Editor Drawing Orientation
-    Set( "ArianeEditor.DrawingOrientation.View20", new IMAGE_BRUSH_SVG( "ArianeEditor/drawing_orientation_view", Icon20x20 ) );
-    Set( "ArianeEditor.DrawingOrientation.LayerXY20", new IMAGE_BRUSH_SVG( "ArianeEditor/drawing_orientation_xy", Icon20x20 ) );
-    Set( "ArianeEditor.DrawingOrientation.LayerYZ20", new IMAGE_BRUSH_SVG( "ArianeEditor/drawing_orientation_yz", Icon20x20 ) );
-    Set( "ArianeEditor.DrawingOrientation.LayerZX20", new IMAGE_BRUSH_SVG( "ArianeEditor/drawing_orientation_zx", Icon20x20 ) );
-    Set( "ArianeEditor.DrawingOrientation.LayerDefined20", new IMAGE_BRUSH_SVG( "ArianeEditor/drawing_orientation_layer_defined", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingOrientation.View20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Orientation/view", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingOrientation.LayerXY20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Orientation/xy", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingOrientation.LayerYZ20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Orientation/yz", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingOrientation.LayerZX20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Orientation/zx", Icon20x20 ) );
+    Set( "ArianeEditor.DrawingOrientation.LayerDefined20", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Orientation/layer_defined", Icon20x20 ) );
+
+    // Ariane Editor Drawing Origin
+    Set( "ArianeEditor.DrawingOrigin.Layer16"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/layer"  , Icon16x16 ) );
+    Set( "ArianeEditor.DrawingOrigin.View16"   , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/view"   , Icon16x16 ) );
+    Set( "ArianeEditor.DrawingOrigin.Surface16", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/Origin/surface", Icon16x16 ) );
+
+    // Ariane Editor Drawing Coordinate System
+    Set( "ArianeEditor.DrawingCoordinateSystem.World16"      , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/world", Icon16x16 ) );
+    Set( "ArianeEditor.DrawingCoordinateSystem.Layer16"      , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/layer", Icon16x16 ) );
+    Set( "ArianeEditor.DrawingCoordinateSystem.CommonGroup16", new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/common_group", Icon16x16 ) );
+    Set( "ArianeEditor.DrawingCoordinateSystem.Object16"     , new IMAGE_BRUSH_SVG( "ArianeEditor/Drawing/CoordinateSystem/object", Icon16x16 ) );
 
     // Ariane Editor Primitive Drawing Tool shapes (same icons and size as Odyssey's shape selector)
     Set( "ArianeEditor.Shapes.Ellipse16"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Shapes/ellipse_filled"  , Icon16x16 ) );
@@ -173,13 +185,13 @@ FArianeEditorStyle::Init()
     Set( "ArianeEditor.Shapes.Polygon16"  , new IMAGE_BRUSH_SVG( "ArianeEditor/Shapes/polygon_filled"  , Icon16x16 ) );
 
     // Ariane Editor Scene Tree View
-    Set( "ArianeEditor.SceneTreeView.Path", new IMAGE_BRUSH_SVG( "ArianeEditor/SceneTreeView/Path", Icon16x16 ) );
-    Set( "ArianeEditor.SceneTreeView.Ellipse", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/Primitive_ellipse", Icon16x16));
-    Set( "ArianeEditor.SceneTreeView.Line", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/Primitive_line", Icon16x16));
-    Set( "ArianeEditor.SceneTreeView.Polygon", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/Primitive_polygone", Icon16x16));
-    Set( "ArianeEditor.SceneTreeView.Rectangle", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/Primitive_rectangle", Icon16x16));
-    Set( "ArianeEditor.SceneTreeView.Cycle", new IMAGE_BRUSH_SVG( "ArianeEditor/SceneTreeView/Cycle", Icon16x16 ) );
-    Set( "ArianeEditor.SceneTreeView.Group", new IMAGE_BRUSH_SVG( "ArianeEditor/SceneTreeView/Group", Icon16x16 ) );
+    Set( "ArianeEditor.SceneTreeView.Path", new IMAGE_BRUSH_SVG( "ArianeEditor/SceneTreeView/path", Icon16x16 ) );
+    Set( "ArianeEditor.SceneTreeView.Ellipse", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/primitive_ellipse", Icon16x16));
+    Set( "ArianeEditor.SceneTreeView.Line", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/primitive_line", Icon16x16));
+    Set( "ArianeEditor.SceneTreeView.Polygon", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/primitive_polygon", Icon16x16));
+    Set( "ArianeEditor.SceneTreeView.Rectangle", new IMAGE_BRUSH_SVG("ArianeEditor/SceneTreeView/primitive_rectangle", Icon16x16));
+    Set( "ArianeEditor.SceneTreeView.Cycle", new IMAGE_BRUSH_SVG( "ArianeEditor/SceneTreeView/cycle", Icon16x16 ) );
+    Set( "ArianeEditor.SceneTreeView.Group", new IMAGE_BRUSH_SVG( "ArianeEditor/SceneTreeView/group", Icon16x16 ) );
 
     Set("ArianeEditor.SceneTreeView.IsVisibleToggle", FCheckBoxStyle()
         .SetPadding(FMargin(8)) //8 because left+right = 16 and top+bottom = 16

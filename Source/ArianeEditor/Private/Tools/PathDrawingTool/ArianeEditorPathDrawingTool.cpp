@@ -568,4 +568,10 @@ UArianeEditorPathDrawingTool::ExtendContextMenu( FMenuBuilder& menu )
 */
 }
 
+FText
+UArianeEditorPathDrawingTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-path-drawing-tool.tooltip","Path Drawing Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

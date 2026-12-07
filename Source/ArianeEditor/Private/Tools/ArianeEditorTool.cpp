@@ -1068,11 +1068,11 @@ UArianeEditorTool::GetDrawingPlane( FEditorViewportClient* ViewportClient
                 CoordSystemTransform = VectorLayer->GetComponentTransform();
             break;
 
-            case EArianeDrawingCoordinateSystem::CommonAncestor :
+            case EArianeDrawingCoordinateSystem::CommonGroup :
                 CoordSystemTransform = FTransform::Identity;
             break;
 
-            case EArianeDrawingCoordinateSystem::Local :
+            case EArianeDrawingCoordinateSystem::Object :
             {
                 const TArray<FArianeObject*>& SelectedObjects = VectorLayer->GetDrawing()->GetSelectedObjects();
 

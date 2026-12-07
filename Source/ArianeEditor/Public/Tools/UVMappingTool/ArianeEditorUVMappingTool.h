@@ -59,6 +59,7 @@ public:
     virtual bool SupportsColorType( EOdysseyPainterEditorColorType ColorType ) override;
 
     virtual void DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI* RenderAPI ) override;
+    virtual FText GetTooltip() const override;
 
 protected:
     void RemapTree( FSceneView* View

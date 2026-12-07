@@ -79,6 +79,7 @@ public:
     virtual void DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI* RenderAPI ) override;
     virtual bool GetCursor( EMouseCursor::Type& OutCursor ) override;
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
+    virtual FText GetTooltip() const override;
 
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;

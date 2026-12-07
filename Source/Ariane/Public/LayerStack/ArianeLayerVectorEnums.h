@@ -33,6 +33,6 @@ enum class EArianeDrawingCoordinateSystem : uint8
 {
     World,
     Layer,
-    CommonAncestor,
-    Local,
+    CommonGroup,
+    Object,
 };

@@ -71,6 +71,7 @@ public:
 
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
     virtual void Init( FArianeEditor* InEditor ) override;
+    virtual FText GetTooltip() const override;
 
     void SetPreviousTool( UArianeEditorTool* InPreviousTool );
 

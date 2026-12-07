@@ -1602,4 +1602,10 @@ UArianeEditorPathEditTool::ExtendContextMenu( FMenuBuilder& menu )
 */
 }
 
+FText
+UArianeEditorPathEditTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-path-edit-tool.tooltip","Path Edit Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

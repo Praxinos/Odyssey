@@ -359,7 +359,6 @@ FArianeEditor::CreateDrawingCoordinateSystemMenu( const FText& InLabel )
 TSharedRef<SWidget>
 FArianeEditor::CreateDrawingCoordinateSystemMenuContent()
 {
-    const FName StyleSetName = FArianeEditorStyle::Get().GetStyleSetName();
     FMenuBuilder Menu( true, nullptr );
 
     Menu.BeginSection("DrawingCoordinateSystem");
@@ -368,7 +367,7 @@ FArianeEditor::CreateDrawingCoordinateSystemMenuContent()
         Menu.AddMenuEntry(
             LOCTEXT("ariane-editor.coordinate-system.World.label", "World")
           , LOCTEXT("ariane-editor.coordinate-system.World.tooltip", "Use the world coordinate system")
-          , FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_World" )
+          , GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem::World )
           , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::World )
                      , FCanExecuteAction()
                      , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::World; } ) )
@@ -378,7 +377,7 @@ FArianeEditor::CreateDrawingCoordinateSystemMenuContent()
         Menu.AddMenuEntry(
             LOCTEXT("ariane-editor.coordinate-system.Layer.label", "Layer")
           , LOCTEXT("ariane-editor.coordinate-system.Layer.tooltip", "Use the coordinate system of the layer")
-          , FSlateIcon( StyleSetName, "ArianeEditor.Layers16" )
+          , GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem::Layer )
           , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::Layer )
                      , FCanExecuteAction()
                      , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::Layer; } ) )
@@ -386,22 +385,22 @@ FArianeEditor::CreateDrawingCoordinateSystemMenuContent()
           , EUserInterfaceActionType::RadioButton );
 
         Menu.AddMenuEntry(
-            LOCTEXT("ariane-editor.coordinate-system.CommonAncestor.label", "Common Ancestor")
-          , LOCTEXT("ariane-editor.coordinate-system.CommonAncestor.tooltip", "Use the coordinate system of the common ancestor of the selection")
-          , FSlateIcon( StyleSetName, "ArianeEditor.SceneTreeView.Group" )
-          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::CommonAncestor )
+            LOCTEXT("ariane-editor.coordinate-system.CommonGroup.label", "Common Group")
+          , LOCTEXT("ariane-editor.coordinate-system.CommonGroup.tooltip", "Use the coordinate system of the common group of the selection")
+          , GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem::CommonGroup )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::CommonGroup )
                      , FCanExecuteAction()
-                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::CommonAncestor; } ) )
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::CommonGroup; } ) )
           , NAME_None
           , EUserInterfaceActionType::RadioButton );
 
         Menu.AddMenuEntry(
-            LOCTEXT("ariane-editor.coordinate-system.Local.label", "Local")
-          , LOCTEXT("ariane-editor.coordinate-system.Local.tooltip", "Use the local coordinate system of each object")
-          , FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_Local" )
-          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::Local )
+            LOCTEXT("ariane-editor.coordinate-system.Object.label", "Object")
+          , LOCTEXT("ariane-editor.coordinate-system.Object.tooltip", "Use the coordinate system of each object")
+          , GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem::Object )
+          , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingCoordinateSystem, EArianeDrawingCoordinateSystem::Object )
                      , FCanExecuteAction()
-                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::Local; } ) )
+                     , FIsActionChecked::CreateLambda( [this]{ return GetDrawingCoordinateSystem() == EArianeDrawingCoordinateSystem::Object; } ) )
           , NAME_None
           , EUserInterfaceActionType::RadioButton );
     }
@@ -414,23 +413,25 @@ FArianeEditor::CreateDrawingCoordinateSystemMenuContent()
 FSlateIcon
 FArianeEditor::GetDrawingCoordinateSystemIcon( EArianeDrawingCoordinateSystem InDrawingCoordinateSystem )
 {
+    const FName StyleSetName = FArianeEditorStyle::Get().GetStyleSetName();
+
     switch( InDrawingCoordinateSystem )
     {
         case EArianeDrawingCoordinateSystem::Layer:
         {
-            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.Layers16" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.Layer16" );
         }
-        case EArianeDrawingCoordinateSystem::CommonAncestor:
+        case EArianeDrawingCoordinateSystem::CommonGroup:
         {
-            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.SceneTreeView.Group" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.CommonGroup16" );
         }
-        case EArianeDrawingCoordinateSystem::Local:
+        case EArianeDrawingCoordinateSystem::Object:
         {
-            return FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_Local" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.Object16" );
         }
         default: // World
         {
-            return FSlateIcon( FAppStyle::GetAppStyleSetName(), "EditorViewport.RelativeCoordinateSystem_World" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingCoordinateSystem.World16" );
         }
     }
 }
@@ -494,7 +495,6 @@ FArianeEditor::CreateDrawingOriginMenu( const FText& InLabel )
 TSharedRef<SWidget>
 FArianeEditor::CreateDrawingOriginMenuContent()
 {
-    const FName StyleSetName = FArianeEditorStyle::Get().GetStyleSetName();
     FMenuBuilder Menu( true, nullptr );
 
     Menu.BeginSection("DrawingOrigin");
@@ -503,7 +503,7 @@ FArianeEditor::CreateDrawingOriginMenuContent()
         Menu.AddMenuEntry(
             LOCTEXT("ariane-editor.drawing-origin.Layer.label", "Layer")
           , LOCTEXT("ariane-editor.drawing-origin.Layer.tooltip", "Draw relative to the layer")
-          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.LayerDefined20" )
+          , GetDrawingOriginIcon( EArianeDrawingOrigin::Layer )
           , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrigin, EArianeDrawingOrigin::Layer )
                      , FCanExecuteAction()
                      , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrigin() == EArianeDrawingOrigin::Layer; } ) )
@@ -513,7 +513,7 @@ FArianeEditor::CreateDrawingOriginMenuContent()
         Menu.AddMenuEntry(
             LOCTEXT("ariane-editor.drawing-origin.View.label", "View")
           , LOCTEXT("ariane-editor.drawing-origin.View.tooltip", "Draw relative to the camera's view")
-          , FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrientation.View20" )
+          , GetDrawingOriginIcon( EArianeDrawingOrigin::View )
           , FUIAction( FExecuteAction::CreateSP( this, &FArianeEditor::SetDrawingOrigin, EArianeDrawingOrigin::View )
                      , FCanExecuteAction()
                      , FIsActionChecked::CreateLambda( [this]{ return GetDrawingOrigin() == EArianeDrawingOrigin::View; } ) )
@@ -529,15 +529,21 @@ FArianeEditor::CreateDrawingOriginMenuContent()
 FSlateIcon
 FArianeEditor::GetDrawingOriginIcon( EArianeDrawingOrigin InDrawingOrigin )
 {
+    const FName StyleSetName = FArianeEditorStyle::Get().GetStyleSetName();
+
     switch( InDrawingOrigin )
     {
         case EArianeDrawingOrigin::View:
         {
-            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.View20" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.View16" );
+        }
+        case EArianeDrawingOrigin::Surface:
+        {
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.Surface16" );
         }
         default: // Layer
         {
-            return FSlateIcon( FArianeEditorStyle::Get().GetStyleSetName(), "ArianeEditor.DrawingOrientation.LayerDefined20" );
+            return FSlateIcon( StyleSetName, "ArianeEditor.DrawingOrigin.Layer16" );
         }
     }
 }

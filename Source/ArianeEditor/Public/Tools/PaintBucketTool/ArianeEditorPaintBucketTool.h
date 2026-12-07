@@ -85,6 +85,7 @@ public:
     virtual void Init( FArianeEditor* InEditor ) override;
     virtual void Activate() override;
     virtual void Inactivate() override;
+    virtual FText GetTooltip() const override;
 
 
 protected:

@@ -300,4 +300,10 @@ UArianeEditorUVMappingTool::SupportsColorType( EOdysseyPainterEditorColorType Co
     return true;
 }
 
+FText
+UArianeEditorUVMappingTool::GetTooltip() const
+{
+    return FText( LOCTEXT("ariane-uvmapping-tool.tooltip","UV Mapping Tool") );
+}
+
 #undef LOCTEXT_NAMESPACE

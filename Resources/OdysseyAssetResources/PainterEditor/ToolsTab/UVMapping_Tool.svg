@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" xmlns:c2pa="http://c2pa.org/manifest">
+  <defs>
+    <clipPath id="coins">
+      <rect x="8" y="8" width="112" height="112" rx="12"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#coins)">
+    <rect x="8" y="8" width="112" height="112" fill="#D0D0D0"/>
+    <g fill="#00AA99">
+      <rect x="8"  y="8"  width="28" height="28"/>
+      <rect x="64" y="8"  width="28" height="28"/>
+      <rect x="36" y="36" width="28" height="28"/>
+      <rect x="92" y="36" width="28" height="28"/>
+      <rect x="8"  y="64" width="28" height="28"/>
+      <rect x="64" y="64" width="28" height="28"/>
+      <rect x="36" y="92" width="28" height="28"/>
+      <rect x="92" y="92" width="28" height="28"/>
+    </g>
+  </g>
+ </svg>
