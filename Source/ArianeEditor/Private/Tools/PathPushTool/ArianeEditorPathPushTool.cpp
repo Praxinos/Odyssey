@@ -71,7 +71,8 @@ UArianeEditorPathPushTool::FVertexDisplacement::FVertexDisplacement( FArianeVert
 
 UArianeEditorPathPushTool::~UArianeEditorPathPushTool()
 {
-
+    // the camera idle ticker captures this
+    ClearCameraIdleTicker();
 }
 
 UArianeEditorPathPushTool::UArianeEditorPathPushTool()
@@ -90,6 +91,33 @@ UArianeEditorPathPushTool::OnPostPainting3DComponentUpdate( bool bInteractive, U
     if( bInteractive == false )
     {
         Reset();
+    }
+}
+
+void
+UArianeEditorPathPushTool::OnCameraMoved( const FVector& Location, const FRotator& Rotation, ELevelViewportType ViewportType, int32 ViewIndex )
+{
+    ClearCameraIdleTicker();
+
+    // the quad tree is in screen space: rebuild it once the camera is idle (mousewheel has no begin/end events)
+    CameraIdleTickerHandle = FTSTicker::GetCoreTicker().AddTicker( FTickerDelegate::CreateLambda( [this]( float )
+                                                                   {
+                                                                       CameraIdleTickerHandle.Reset();
+
+                                                                       ResetQuadTree();
+
+                                                                       return false;
+                                                                   } )
+                                                                 , 0.1f ); // 100 ms
+}
+
+void
+UArianeEditorPathPushTool::ClearCameraIdleTicker()
+{
+    if( CameraIdleTickerHandle.IsValid() )
+    {
+        FTSTicker::GetCoreTicker().RemoveTicker( CameraIdleTickerHandle );
+        CameraIdleTickerHandle.Reset();
     }
 }
 
@@ -261,6 +289,7 @@ UArianeEditorPathPushTool::BindEditorDelegates()
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathPushTool::Reset );
+    FEditorDelegates::OnEditorCameraMoved.AddUObject( this, &UArianeEditorPathPushTool::OnCameraMoved );
 
     if( Painting3DComponent )
     {
@@ -274,11 +303,15 @@ UArianeEditorPathPushTool::UnbindEditorDelegates()
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
+    FEditorDelegates::OnEditorCameraMoved.RemoveAll( this );
 
     if( Painting3DComponent )
     {
         UnbindComponentDelegates( Painting3DComponent );
     }
+
+    // would rebuild the quad tree after the tool is inactivated
+    ClearCameraIdleTicker();
 }
 
 void

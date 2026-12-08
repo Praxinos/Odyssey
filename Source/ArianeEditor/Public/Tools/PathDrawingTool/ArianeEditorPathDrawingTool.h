@@ -39,10 +39,36 @@ enum class EArianeEditorPathDrawingToolTracingFidelity: uint8
     Highest =  1
 };
 
+UENUM()
+enum class EArianeEditorPathDrawingToolStrokeMode: uint8
+{
+    None,
+    FirstPoint,
+    EndPoints,
+    AllPoints,
+};
+
 UCLASS()
 class ARIANEEDITOR_API UArianeEditorPathDrawingTool : public UArianeEditorTool
 {
 GENERATED_BODY()
+
+    struct FIntersection
+    {
+        FIntersection( FArianeSegment* InSegment, double InSegmentT, double InCumulT, const FVector& InCrossedWorldPosition )
+            : Segment ( InSegment )
+            , SegmentT ( InSegmentT )
+            , CumulT ( InCumulT )
+            , CrossedWorldPosition( InCrossedWorldPosition )
+        {
+        }
+
+        FArianeSegment* Segment;
+        double SegmentT;
+        double CumulT;
+        // where the stroke crosses the other segment, on that segment: the depth to reproject at
+        FVector CrossedWorldPosition;
+    };
 
 public:
     static FString GetStaticType() { return "ArianeEditor_PathDrawingTool"; };
@@ -80,9 +106,42 @@ public:
     virtual bool GetCursor( EMouseCursor::Type& OutCursor ) override;
     virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent) override;
     virtual FText GetTooltip() const override;
+    /** @brief Binds the delegates that keep the segment quad tree up to date, then builds it. */
+    virtual void Activate() override;
+    /** @brief Unbinds the delegates bound by Activate(). */
+    virtual void Inactivate() override;
 
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;
+
+    /**
+     * @brief Rebuilds the segment quad tree from the root group of the current vector layer, in the active viewport.
+     * The tree is only used by the stroke modes: it is freed when StrokeMode is None or the current layer is not a vector layer.
+     */
+    void ResetQuadTree();
+    /** @brief Rebuilds the quad tree once the camera is idle, so that the next mouse down does not pay for it. */
+    void OnCameraMoved( const FVector& Location, const FRotator& Rotation, ELevelViewportType ViewportType, int32 ViewIndex );
+    /** @brief Removes the pending camera idle ticker, if any. */
+    void ClearCameraIdleTicker();
+    /** @brief Unbinds the delegates of the component about to be deselected. */
+    void OnPre3DPaintingComponentSelectionChanged();
+    /** @brief Binds the delegates of the newly selected component and rebuilds the quad tree. */
+    void OnPost3DPaintingComponentSelectionChanged();
+    /** @brief Rebuilds the quad tree after a non-interactive update (end of stroke, undo, edits from other tools). */
+    void OnPostPainting3DComponentUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent );
+    void OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
+    void OnPostLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
+    void OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
+    void OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
+    void OnPostDrawingChanged( UArianeLayerVector* VectorLayer );
+    void BindEditorDelegates();
+    void UnbindEditorDelegates();
+    void BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
+    void UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
+    void BindLayerStackDelegates( UArianeLayerStack* LayerStack );
+    void UnbindLayerStackDelegates( UArianeLayerStack* LayerStack );
+    void BindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
+    void UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
 
     /**
      * @brief Add a new vertex to the current Path. Create a segment between this vertex and the previously created one.
@@ -102,7 +161,67 @@ protected:
                               , const FLinearColor& Color
                               , float Thickness ) override;
 
+    void GetCrossedWorldPoints( FEditorViewportClient* ViewportClient
+                              , FSceneView* View
+                              , FArianeVertex* FromVertex
+                              , FArianeSegment* FromSegment
+                              , FArianeVertex* ToVertex
+                              , TArray<FIntersection>& OutCrossedWorldPoints );
+    /**
+     * Finds where a stroke crosses a segment.
+     * @param View                  view in which the crossing is tested
+     * @param Point0WorldPosition   stroke start, world space
+     * @param Point0ScreenPosition  stroke start, screen space
+     * @param Point0T               T of the stroke start
+     * @param Point1WorldPosition   stroke end, world space
+     * @param Point1ScreenPosition  stroke end, screen space
+     * @param Point1T               T of the stroke end
+     * @param Segment               crossed segment
+     * @param OutCrossedWorldPosition the crossing point on the crossed segment, world space. Only set when the stroke crosses the segment
+     * @return the T of the crossing between Point0T and Point1T, -1 when the stroke doesn't cross the segment
+     */
+    double IntersectSegment( FSceneView* View
+                           , const FVector& Point0WorldPosition
+                           , const FVector2D& Point0ScreenPosition
+                           , double Point0T
+                           , const FVector& Point1WorldPosition
+                           , const FVector2D& Point1ScreenPosition
+                           , double Point1T
+                           , FArianeSegment* Segment
+                           , FVector& OutCrossedWorldPosition );
+
+    /**
+     * Moves a point along its line of sight onto a plane: it stays under the same pixel.
+     * @param View          view giving the lines of sight
+     * @param Transform     transform of the point's owner
+     * @param Point         point to move, in the owner's local space
+     * @param Plane         destination plane, world space
+     */
+    static void ReprojectPoint( FSceneView* View
+                              , const FTransform& Transform
+                              , FArianePoint* Point
+                              , const FPlane& Plane );
+
+    /**
+     * Moves the vertices and handles of a chain onto a plane, without changing their screen positions.
+     * The vertex normals are set to the plane normal.
+     * @param View          view giving the lines of sight
+     * @param FromVertex    first vertex of the chain
+     * @param FromSegment   first segment of the chain, attached to FromVertex
+     * @param ToVertex      last vertex of the chain
+     * @param RePlane       destination plane, world space
+     */
+    void Reproject( FSceneView* View
+                  , FArianeVertex* FromVertex
+                  , FArianeSegment* FromSegment
+                  , FArianeVertex* ToVertex
+                  , const FPlane& RePlane );
+
 public:
+    UPROPERTY( EditAnywhere
+             , Category = PathDrawingTool )
+    EArianeEditorPathDrawingToolStrokeMode StrokeMode;
+
     UPROPERTY( EditAnywhere
              , Category = PathDrawingTool
              , meta = ( ToolTip = "Size"
@@ -141,7 +260,6 @@ public:
                        , Units = Percent ) )
     float TracingFidelityPercent;
 
-
     UPROPERTY( EditAnywhere
              , Category = PathDrawingTool )
     UMaterialInterface* MaterialInterface;
@@ -153,4 +271,7 @@ protected:
     FArianeSegment* PreviousSegment;
     FArianeSegment* CurrentSegment;
     EMouseCursor::Type Cursor;
+    // Rebuilds the quad tree once the camera is idle: mousewheel moves have no begin/end events
+    FTSTicker::FDelegateHandle CameraIdleTickerHandle;
+    FBox2D DragRect;
 };

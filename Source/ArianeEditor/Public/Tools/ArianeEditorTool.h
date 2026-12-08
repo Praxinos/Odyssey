@@ -84,8 +84,7 @@ public:
                              , double SelectionRadius
                              , TArray<FArianeSegment*>& OutPickedSegments );
 
-            void PickSegmentsInRect( FEditorViewportClient* ViewportClient
-                                   , FSceneView* View
+            void PickSegmentsInRect( FSceneView* View
                                    , const FBox2D& ScreenPickingRect
                                    , TArray<FArianeSegment*>& OutPickedSegments );
 

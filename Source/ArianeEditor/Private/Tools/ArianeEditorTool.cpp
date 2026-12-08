@@ -1415,8 +1415,7 @@ UArianeEditorTool::FSegmentQuadTree::Build( uint32 MaxSegmentsPerQuad
 }
 
 void
-UArianeEditorTool::FSegmentQuadTree::PickSegmentsInRect( FEditorViewportClient* ViewportClient
-                                                       , FSceneView* View
+UArianeEditorTool::FSegmentQuadTree::PickSegmentsInRect( FSceneView* View
                                                        , const FBox2D& ScreenPickingRect
                                                        , TArray<FArianeSegment*>& OutPickedSegments )
 {
@@ -1488,7 +1487,7 @@ UArianeEditorTool::FSegmentQuadTree::PickSegmentsInRect( FEditorViewportClient* 
         {
             for( int i = 0; i < 4; i++ )
             {
-                Children[i]->PickSegmentsInRect( ViewportClient, View, ScreenPickingRect, OutPickedSegments );
+                Children[i]->PickSegmentsInRect( View, ScreenPickingRect, OutPickedSegments );
             }
         }
     }

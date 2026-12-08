@@ -1209,7 +1209,7 @@ UArianeEditorPathEditTool::OnMouseUp( FEditorViewportClient* ViewportClient
                             TArray<FArianeSegment*> SegmentsInRect;
                             FBox2D AreaRect = FBox2D( ScreenMin, ScreenMax );
 
-                            SegmentQuadTree->PickSegmentsInRect( ViewportClient, View, AreaRect, SegmentsInRect );
+                            SegmentQuadTree->PickSegmentsInRect( View, AreaRect, SegmentsInRect );
 
                             OnMouseUpSliceSegments( ViewportClient
                                                   , View

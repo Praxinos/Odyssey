@@ -29,6 +29,8 @@
 
 UArianeEditorPathDrawingTool::~UArianeEditorPathDrawingTool()
 {
+    // the camera idle ticker captures this
+    ClearCameraIdleTicker();
 }
 
 UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
@@ -59,6 +61,261 @@ UArianeEditorPathDrawingTool::Init( FArianeEditor* InEditor )
     MaterialInterface = Settings->GetDefaultPathDrawingMaterial();
 }
 
+void
+UArianeEditorPathDrawingTool::Activate()
+{
+    Super::Activate();
+
+    BindEditorDelegates();
+    ResetQuadTree();
+}
+
+void
+UArianeEditorPathDrawingTool::Inactivate()
+{
+    UnbindEditorDelegates();
+
+    Super::Inactivate();
+}
+
+void
+UArianeEditorPathDrawingTool::ResetQuadTree()
+{
+    FEditorViewportClient* ViewportClient = GetActiveViewportClient();
+    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(GetCurrentLayer());
+
+    // without a stroke mode the tree is useless. Without a vector layer it would keep pointing
+    // to the segments of a layer that may have been destroyed
+    if( ( StrokeMode == EArianeEditorPathDrawingToolStrokeMode::None ) || ( VectorLayer == nullptr ) )
+    {
+        delete SegmentQuadTree;
+        SegmentQuadTree = nullptr;
+    }
+    else if( ViewportClient )
+    {
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        TArray<FArianeObject*> MappedTrees = { VectorLayer->GetDrawing()->GetRootGroup() };
+
+        MakeSegmentQuadTree( ViewportClient, View, MappedTrees, true );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::OnCameraMoved( const FVector& Location, const FRotator& Rotation, ELevelViewportType ViewportType, int32 ViewIndex )
+{
+    ClearCameraIdleTicker();
+
+    // the quad tree is in screen space: rebuild it once the camera is idle (mousewheel has no begin/end events)
+    CameraIdleTickerHandle = FTSTicker::GetCoreTicker().AddTicker( FTickerDelegate::CreateLambda( [this]( float )
+                                                                   {
+                                                                       CameraIdleTickerHandle.Reset();
+
+                                                                       ResetQuadTree();
+
+                                                                       return false;
+                                                                   } )
+                                                                 , 0.1f ); // 100 ms
+}
+
+void
+UArianeEditorPathDrawingTool::ClearCameraIdleTicker()
+{
+    if( CameraIdleTickerHandle.IsValid() )
+    {
+        FTSTicker::GetCoreTicker().RemoveTicker( CameraIdleTickerHandle );
+        CameraIdleTickerHandle.Reset();
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::OnPre3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        UnbindComponentDelegates( Painting3DComponent );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::OnPost3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        BindComponentDelegates( Painting3DComponent );
+    }
+
+    ResetQuadTree();
+}
+
+void
+UArianeEditorPathDrawingTool::OnPostPainting3DComponentUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent )
+{
+    // interactive updates come at each drag event of a stroke: the tree is rebuilt once, at the final update
+    if( bInteractive == false )
+    {
+        ResetQuadTree();
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
+{
+    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+    if( VectorLayer )
+    {
+        UnbindVectorLayerDelegates( VectorLayer );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::OnPostLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
+{
+    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+    if( VectorLayer )
+    {
+        BindVectorLayerDelegates( VectorLayer );
+    }
+
+    // the current layer may have changed: the quad tree must follow it
+    ResetQuadTree();
+}
+
+void
+UArianeEditorPathDrawingTool::OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack )
+{
+    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+    if( VectorLayer )
+    {
+        UnbindVectorLayerDelegates( VectorLayer );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack )
+{
+    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+    if( VectorLayer )
+    {
+        BindVectorLayerDelegates( VectorLayer );
+    }
+
+    // a removed or moved layer may change the current layer or destroy the mapped segments
+    ResetQuadTree();
+}
+
+void
+UArianeEditorPathDrawingTool::OnPostDrawingChanged( UArianeLayerVector* VectorLayer )
+{
+    ResetQuadTree();
+}
+
+void
+UArianeEditorPathDrawingTool::BindVectorLayerDelegates( UArianeLayerVector* VectorLayer )
+{
+    VectorLayer->OnPostDrawingChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPostDrawingChanged, VectorLayer );
+}
+
+void
+UArianeEditorPathDrawingTool::UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer )
+{
+    VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
+}
+
+void
+UArianeEditorPathDrawingTool::BindLayerStackDelegates( UArianeLayerStack* LayerStack )
+{
+    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+    LayerStack->OnPreSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPreLayerStackSelectionChanged, LayerStack );
+    LayerStack->OnPostSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPostLayerStackSelectionChanged, LayerStack );
+    LayerStack->OnPreHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPreLayerStackHierarchyChanged, LayerStack );
+    LayerStack->OnPostHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPostLayerStackHierarchyChanged, LayerStack );
+
+    if( VectorLayer )
+    {
+        BindVectorLayerDelegates( VectorLayer );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::UnbindLayerStackDelegates( UArianeLayerStack* LayerStack )
+{
+    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+    LayerStack->OnPreSelectionChangedDelegate().RemoveAll( this );
+    LayerStack->OnPostSelectionChangedDelegate().RemoveAll( this );
+    LayerStack->OnPreHierarchyChangedDelegate().RemoveAll( this );
+    LayerStack->OnPostHierarchyChangedDelegate().RemoveAll( this );
+
+    if( VectorLayer )
+    {
+        UnbindVectorLayerDelegates( VectorLayer );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
+{
+    Painting3DComponent->OnPostUpdateDelegate().AddUObject( this
+                                                          , &UArianeEditorPathDrawingTool::OnPostPainting3DComponentUpdate
+                                                          , Painting3DComponent );
+
+    BindLayerStackDelegates( Painting3DComponent->GetLayerStack() );
+}
+
+void
+UArianeEditorPathDrawingTool::UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
+{
+    Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
+
+    UnbindLayerStackDelegates( Painting3DComponent->GetLayerStack() );
+}
+
+void
+UArianeEditorPathDrawingTool::BindEditorDelegates()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPre3DPaintingComponentSelectionChanged );
+    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPost3DPaintingComponentSelectionChanged );
+    FEditorDelegates::OnEditorCameraMoved.AddUObject( this, &UArianeEditorPathDrawingTool::OnCameraMoved );
+
+    if( Painting3DComponent )
+    {
+        BindComponentDelegates( Painting3DComponent );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::UnbindEditorDelegates()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
+    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
+    FEditorDelegates::OnEditorCameraMoved.RemoveAll( this );
+
+    if( Painting3DComponent )
+    {
+        UnbindComponentDelegates( Painting3DComponent );
+    }
+
+    // would rebuild the quad tree after the tool is inactivated
+    ClearCameraIdleTicker();
+}
+
 FArianeGroup*
 UArianeEditorPathDrawingTool::GetParentGroup( UArianeLayerVector* VectorLayer )
 {
@@ -85,6 +342,10 @@ UArianeEditorPathDrawingTool::OnMouseDown( FEditorViewportClient* ViewportClient
     const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
 
     PreviousSegment = CurrentSegment = nullptr;
+
+    // an FBox2D() starts at (0,0): the rectangle would always reach the viewport's corner
+    DragRect = FBox2D( ForceInit );
+    DragRect += FVector2D( PointerState.ViewportX, PointerState.ViewportY );
 
     if( iKey == EKeys::LeftMouseButton )
     {
@@ -188,6 +449,192 @@ UArianeEditorPathDrawingTool::RenderHUD(IToolsContextRenderAPI* RenderAPI)
     if  ( Editor->GetShowGrid() )
     {
         RenderDrawingGrid( RenderAPI );
+    }
+}
+
+double // T
+UArianeEditorPathDrawingTool::IntersectSegment( FSceneView* View
+                                              , const FVector& Point0WorldPosition
+                                              , const FVector2D& Point0ScreenPosition
+                                              , double Point0T
+                                              , const FVector& Point1WorldPosition
+                                              , const FVector2D& Point1ScreenPosition
+                                              , double Point1T
+                                              , FArianeSegment* Segment
+                                              , FVector& OutCrossedWorldPosition )
+{
+    const FTransform& OwnerTransform = Segment->GetOwner()->GetTransform();
+
+    for( const FArianeSegment::FFraction& Fraction : Segment->GetFractions() )
+    {
+        FVector FractionP0WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[0]->Point->GetPosition() );
+        FVector FractionP1WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[1]->Point->GetPosition() );
+        FVector2D FractionP0ScreenPosition;
+        FVector2D FractionP1ScreenPosition;
+
+        if( WorldToScreen( View, FractionP0WorldPoition, FractionP0ScreenPosition )
+         && WorldToScreen( View, FractionP1WorldPoition, FractionP1ScreenPosition ) )
+        {
+            // first test, 2D
+            if( FArianeCore::IntersectSegment( Point0ScreenPosition
+                                             , Point1ScreenPosition
+                                             , FractionP0ScreenPosition
+                                             , FractionP1ScreenPosition
+                                             , nullptr
+                                             , nullptr ) )
+            {
+                FVector RayOrigin, RayDirection;
+
+                // Now perform a plane intersection for accurate perspective intersection finding. the test above is 2D. This is 3D
+                DeprojectViewportPosition( View, FractionP1ScreenPosition, RayOrigin, RayDirection );
+
+                // the cutting plane contains the crossed fraction and goes into the depth.
+                // A ray direction instead of the view location keeps it valid in orthographic views
+                FPlane CuttingPlane = FPlane( FractionP0WorldPoition, FractionP1WorldPoition, FractionP1WorldPoition + RayDirection );
+
+                // where the stroke crosses the plane, as a parameter of the stroke
+                double StrokeT = FMath::RayPlaneIntersectionParam( Point0WorldPosition, ( Point1WorldPosition - Point0WorldPosition ), CuttingPlane );
+
+                if( ( StrokeT >= 0.0 ) && ( StrokeT <= 1.0 ) )
+                {
+                    FVector StrokeRayOrigin, StrokeRayDirection;
+
+                    // the crossed point itself: the crossed fraction meets the plane that contains the stroke
+                    DeprojectViewportPosition( View, Point1ScreenPosition, StrokeRayOrigin, StrokeRayDirection );
+
+                    FPlane StrokePlane = FPlane( Point0WorldPosition, Point1WorldPosition, Point1WorldPosition + StrokeRayDirection );
+                    double FractionT = FMath::RayPlaneIntersectionParam( FractionP0WorldPoition, ( FractionP1WorldPoition - FractionP0WorldPoition ), StrokePlane );
+
+                    OutCrossedWorldPosition = FractionP0WorldPoition + ( FractionP1WorldPoition - FractionP0WorldPoition ) * FractionT;
+
+                    // StrokeT will allow us to sort the intersections in order
+                    return Point0T + ( Point1T - Point0T ) * StrokeT;
+                }
+            }
+        }
+    }
+
+    return -1.0;
+}
+
+void
+UArianeEditorPathDrawingTool::GetCrossedWorldPoints( FEditorViewportClient* ViewportClient
+                                                   , FSceneView* View
+                                                   , FArianeVertex* FromVertex
+                                                   , FArianeSegment* FromSegment
+                                                   , FArianeVertex* ToVertex
+                                                   , TArray<FIntersection>& OutCrossedWorldPoints )
+{
+    TArray<FArianeSegment*> PickedSegments;
+    FArianeVertex* ChainVertex = FromVertex;
+    FArianeSegment* ChainSegment = FromSegment;
+    double CumulT = 0.0;
+
+    if( SegmentQuadTree )
+    {
+        SegmentQuadTree->PickSegmentsInRect( View, DragRect, PickedSegments );
+    }
+
+    while( ChainSegment && ( ChainVertex != ToVertex ) )
+    {
+        const FTransform& OwnerTransform = ChainSegment->GetOwner()->GetTransform();
+        FArianeVertex* NextVertex = ChainSegment->GetOtherVertex( ChainVertex );
+        FArianeSegment* NextSegment = NextVertex->GetOtherSegment( ChainSegment );
+
+        for( const FArianeSegment::FFraction& Fraction : ChainSegment->GetFractions() )
+        {
+            FVector P0WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[0]->Point->GetPosition() );
+            FVector P1WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[1]->Point->GetPosition() );
+            FVector2D P0ScreenPosition;
+            FVector2D P1ScreenPosition;
+
+            if( WorldToScreen( View, P0WorldPoition, P0ScreenPosition )
+             && WorldToScreen( View, P1WorldPoition, P1ScreenPosition ) )
+            {
+                for( FArianeSegment* PickedSgment : PickedSegments )
+                {
+                    FVector CrossedWorldPosition;
+                    double ChainSegmentT = IntersectSegment( View
+                                                           , P0WorldPoition
+                                                           , P0ScreenPosition
+                                                           , Fraction.Steps[0]->T
+                                                           , P1WorldPoition
+                                                           , P1ScreenPosition
+                                                           , Fraction.Steps[1]->T
+                                                           , PickedSgment
+                                                           , CrossedWorldPosition );
+
+                    if( ( ChainSegmentT >= 0.0 ) && ( ChainSegmentT <= 1.0 ) )
+                    {
+                        OutCrossedWorldPoints.Emplace( ChainSegment, ChainSegmentT, CumulT + ChainSegmentT, CrossedWorldPosition );
+                    }
+                }
+            }
+        }
+
+        ChainSegment = NextSegment;
+        ChainVertex = NextVertex;
+        CumulT += 1.0;
+    }
+
+    // the intersections are collected segment by segment, in the order of the picked segments:
+    // sort them along the stroke
+    OutCrossedWorldPoints.Sort( []( const FIntersection& A, const FIntersection& B )
+    {
+        return A.CumulT < B.CumulT;
+    } );
+}
+
+// static
+void
+UArianeEditorPathDrawingTool::ReprojectPoint( FSceneView* View
+                                            , const FTransform& Transform
+                                            , FArianePoint* Point
+                                            , const FPlane& Plane )
+{
+    FVector WorldPosition = Transform.TransformPosition( Point->GetPosition() );
+    // in orthographic views all the lines of sight are parallel to the view direction
+    FVector LineOfSight = View->IsPerspectiveProjection() ? WorldPosition - FVector( View->ViewMatrices.GetViewOrigin() )
+                                                          : View->GetViewDirection();
+    FVector ReprojectedWorldPosition = FMath::RayPlaneIntersection( WorldPosition, LineOfSight, Plane );
+
+    Point->SetPosition( Transform.InverseTransformPosition( ReprojectedWorldPosition ) );
+}
+
+void
+UArianeEditorPathDrawingTool::Reproject( FSceneView* View
+                                       , FArianeVertex* FromVertex
+                                       , FArianeSegment* FromSegment
+                                       , FArianeVertex* ToVertex
+                                       , const FPlane& RePlane )
+{
+    const FTransform& Transform = FromVertex->GetOwner()->GetTransform();
+    // same conversion as when the vertices are plotted
+    FVector LocalNormal = Transform.Inverse().TransformVector( FVector( RePlane ) );
+    FArianeVertex* ChainVertex = FromVertex;
+    FArianeSegment* ChainSegment = FromSegment;
+
+    ReprojectPoint( View, Transform, ChainVertex, RePlane );
+    ChainVertex->SetNormal( LocalNormal );
+
+    while( ChainVertex != ToVertex )
+    {
+        FArianeVertex* NextVertex = ChainSegment->GetOtherVertex( ChainVertex );
+
+        // the handles shape the curve between the vertices: they must land on the plane as well
+        if( ChainSegment->GetClass() == FArianeSegmentCubic::StaticClass() )
+        {
+            FArianeSegmentCubic* CubicSegment = static_cast<FArianeSegmentCubic*>( ChainSegment );
+
+            ReprojectPoint( View, Transform, CubicSegment->GetHandle( (uint32) 0 ), RePlane );
+            ReprojectPoint( View, Transform, CubicSegment->GetHandle( (uint32) 1 ), RePlane );
+        }
+
+        ReprojectPoint( View, Transform, NextVertex, RePlane );
+        NextVertex->SetNormal( LocalNormal );
+
+        ChainVertex = NextVertex;
+        ChainSegment = NextVertex->GetOtherSegment( ChainSegment );
     }
 }
 
@@ -358,6 +805,8 @@ UArianeEditorPathDrawingTool::OnMouseDrag( FEditorViewportClient* ViewportClient
 {
     if( iKey == EKeys::LeftMouseButton )
     {
+        DragRect += FVector2D( PointerState.ViewportX, PointerState.ViewportY );
+
         PlotVertex( ViewportClient, PointerState, true );
     }
 
@@ -371,6 +820,8 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
                                        , const FArianePointerState& PointerState )
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+    FVector ViewLocation = ViewportClient->GetViewLocation();
+    FVector ViewDirection = View->GetViewDirection();
 
     if( iKey == EKeys::LeftMouseButton )
     {
@@ -378,8 +829,8 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
         if( EditedPath )
         {
             UArianeDrawing* Image = EditedPath->GetDrawing();
-            FArianeVertex *Vertex0 = EditedPath->GetVertices().Num() ? EditedPath->GetVertices().Last()
-                                                                     : nullptr;
+            FArianeVertex *LastVertex = EditedPath->GetVertices().Num() ? EditedPath->GetVertices().Last()
+                                                                        : nullptr;
             FVector2D ViewportPosition = FVector2D( PointerState.ViewportX
                                                   , PointerState.ViewportY );
             switch ( SegmentType )
@@ -387,7 +838,7 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
                 case EArianeEditorPathDrawingToolSegmentType::CubicBezier :
                 {
                     PathTracer.Flush( View
-                                    , Vertex0
+                                    , LastVertex
                                     , nullptr );
                 }
                 break;
@@ -398,7 +849,77 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
 
             if( EditedPath->GetSegments().Num() == 0 )
             {
+                // the path is freed here: nothing left to reproject
                 EditedPath->GetParent()->RemoveChild( EditedPath, true );
+            }
+            else
+            {
+                switch( StrokeMode )
+                {
+                    case EArianeEditorPathDrawingToolStrokeMode::FirstPoint :
+                    {
+                        TArray<FIntersection> CrossedWorldPoints;
+
+                        GetCrossedWorldPoints( ViewportClient
+                                             , View
+                                             , EditedPath->GetChains()[0].LeadingVertex //FromVertex
+                                             , EditedPath->GetChains()[0].Segments[0] //FromSegment
+                                             , LastVertex//ToVertex
+                                             , CrossedWorldPoints );
+
+                        if( CrossedWorldPoints.Num() )
+                        {
+                            // the depth of the crossed path, not of the stroke
+                            FPlane RePlane = FPlane( CrossedWorldPoints[0].CrossedWorldPosition, ViewDirection );
+
+                            Reproject( View
+                                     , EditedPath->GetChains()[0].LeadingVertex
+                                     , EditedPath->GetChains()[0].Segments[0]
+                                     , LastVertex
+                                     , RePlane );
+                        }
+                    }
+                    break;
+
+                    case EArianeEditorPathDrawingToolStrokeMode::EndPoints :
+                    {
+                        TArray<FIntersection> CrossedWorldPoints;
+
+                        GetCrossedWorldPoints( ViewportClient
+                                             , View
+                                             , EditedPath->GetChains()[0].LeadingVertex //FromVertex
+                                             , EditedPath->GetChains()[0].Segments[0] //FromSegment
+                                             , LastVertex//ToVertex
+                                             , CrossedWorldPoints );
+
+                        if( CrossedWorldPoints.Num() )
+                        {
+                            // the depths of the crossed paths, not of the stroke
+                            const FVector& WorldIntersectAt0 = CrossedWorldPoints[0].CrossedWorldPosition;
+                            const FVector& WorldIntersectAt1 = CrossedWorldPoints.Last().CrossedWorldPosition;
+
+                            FVector V0V1 = WorldIntersectAt1 - WorldIntersectAt0;
+                            // ViewDirection x V0V1 is the normal of the plane through V0V1 seen edge-on (the worst one).
+                            // V0V1 x that normal turns it by 90° around V0V1: the plane through both crossed points that faces the camera the most
+                            FVector RePlaneNormal = FVector::CrossProduct( V0V1, FVector::CrossProduct( ViewDirection, V0V1 ) ).GetSafeNormal();
+                            // same thing: the view direction minus its component along V0V1
+                            // FVector RePlaneNormal = ( ViewDirection - ( V0V1.GetSafeNormal() * FVector::DotProduct( ViewDirection, V0V1.GetSafeNormal() ) ) ).GetSafeNormal();
+                            // a null normal: both crossed points are under the same pixel (or are the same point)
+                            FPlane RePlane = ( ( CrossedWorldPoints.Num() == 1 ) || RePlaneNormal.IsNearlyZero() ) ? FPlane( WorldIntersectAt0, ViewDirection )
+                                                                                                                   : FPlane( WorldIntersectAt0, RePlaneNormal );
+
+                            Reproject( View
+                                     , EditedPath->GetChains()[0].LeadingVertex
+                                     , EditedPath->GetChains()[0].Segments[0]
+                                     , LastVertex
+                                     , RePlane );
+                        }
+                    }
+                    break;
+
+                    default:
+                    break;
+                }
             }
 
             // the component may have been deselected during the stroke, the transaction must be ended anyway
@@ -547,6 +1068,12 @@ UArianeEditorPathDrawingTool::PostEditChangeProperty( FPropertyChangedEvent& Pro
         {
             MaterialInterface = Settings->GetDefaultPathDrawingMaterial();
         }
+    }
+
+    // the quad tree only exists when a stroke mode needs it
+    if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, StrokeMode) )
+    {
+        ResetQuadTree();
     }
 
     return Super::PostEditChangeProperty( PropertyChangedEvent );

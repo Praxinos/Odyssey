@@ -160,6 +160,10 @@ protected:
     void UnbindLayerStackDelegates( UArianeLayerStack* LayerStack );
     void BindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
     void UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
+    /** @brief Rebuilds the quad tree once the camera is idle, so that the next mouse down does not pay for it. */
+    void OnCameraMoved( const FVector& Location, const FRotator& Rotation, ELevelViewportType ViewportType, int32 ViewIndex );
+    /** @brief Removes the pending camera idle ticker, if any. */
+    void ClearCameraIdleTicker();
 
 public:
     UPROPERTY( EditAnywhere
@@ -185,4 +189,6 @@ protected:
     TArray<FArianeSegment*> PickedSegments;
     TArray<FArianeObject*> SelectedTrees;
     double MaxScreenDistanceToMouse;
+    // Rebuilds the quad tree once the camera is idle: mousewheel moves have no begin/end events
+    FTSTicker::FDelegateHandle CameraIdleTickerHandle;
 };
