@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke="#D0D0D0" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" xmlns:c2pa="http://c2pa.org/manifest">
+  <path d="M24 12V104H116"/>
+  <path d="M84 104A60 60 0 0 0 24 44"/>
+  <path d="M24 104L108 20" stroke-dasharray="10 12"/>
+</svg>
