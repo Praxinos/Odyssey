@@ -11,14 +11,15 @@
 
 #include "InteractiveStoryboardSubsystemTestListener.generated.h"
 
+class UInteractiveStoryboardBoard;
 class UInteractiveStoryboardScene;
 
 /**
  * Listener of the Interactive Storyboard subsystem tests.
  *
  * It records the exits notified by the subsystem (the event given to
- * PlayScene()) and by the scenes (OnSceneExited), with the state of the
- * subsystem at notification time.
+ * PlayScene() and to PlayBoard()) and by the scenes (OnSceneExited), with
+ * the state of the subsystem at notification time.
  *
  * @note Only used by the automation tests. UHT does not support reflected
  *       types inside a WITH_DEV_AUTOMATION_TESTS block, so it is always
@@ -50,6 +51,22 @@ public:
         TWeakObjectPtr<UInteractiveStoryboardScene> CurrentScene;
     };
 
+    /** A board end notification, with the state at notification time. */
+    struct FBoardExit
+    {
+        /** The board which ends. */
+        TWeakObjectPtr<UInteractiveStoryboardBoard> Board;
+
+        /** The output value the board exits with. */
+        FName OutputValue;
+
+        /** Whether the board exits with OutputValue, false if it ends without output value. */
+        bool bIsOutputValueValid = false;
+
+        /** The current scene of the subsystem. */
+        TWeakObjectPtr<UInteractiveStoryboardScene> CurrentScene;
+    };
+
 public:
     /** Return an event calling HandleSubsystemExit(), to give to PlayScene(). */
     FInteractiveStoryboardSceneExitedEvent MakeSubsystemEvent();
@@ -61,6 +78,13 @@ public:
     /** Record an exit notified by OnSceneExited of a scene. */
     UFUNCTION()
     void HandleSceneExit( UInteractiveStoryboardScene* Scene, FName OutputValue );
+
+    /** Return an event calling HandleBoardExit(), to give to PlayBoard(). */
+    FInteractiveStoryboardBoardExitedEvent MakeBoardEvent();
+
+    /** Record a board end notified by the subsystem, and play the board again after an exit if asked. */
+    UFUNCTION()
+    void HandleBoardExit( UInteractiveStoryboardBoard* Board, FName OutputValue, bool bIsOutputValueValid );
 
 private:
     /** Return an exit notification, with the current state. */
@@ -79,4 +103,15 @@ public:
 
     /** Exits notified by the scenes. */
     TArray<FExit> SceneExits;
+
+    /**
+     * Input value HandleBoardExit() plays the exiting board again from,
+     * after an exit (not an end without output value).
+     *
+     * None to not play it again.
+     */
+    FName PlayBoardAgainFrom;
+
+    /** Board ends notified by the subsystem. */
+    TArray<FBoardExit> BoardExits;
 };
