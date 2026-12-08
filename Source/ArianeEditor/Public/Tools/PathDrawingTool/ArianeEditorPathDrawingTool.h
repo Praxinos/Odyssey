@@ -9,6 +9,7 @@
 // Ariane Editor Headers
 #include "ArianeEditorTool.h"
 #include "PathDrawingTool/ArianeEditorPathTracer.h"
+#include "ArianeEditorLinearDepthBuffer.h"
 // Ariane Headers
 #include "ArianePainting3DComponent.h" // for EArianePainting3DGeometryMode
 #include "ArianePath.h"
@@ -55,11 +56,12 @@ GENERATED_BODY()
 
     struct FIntersection
     {
-        FIntersection( FArianeSegment* InSegment, double InSegmentT, double InCumulT, const FVector& InCrossedWorldPosition )
+        FIntersection( FArianeSegment* InSegment, double InSegmentT, double InCumulT, const FVector& InCrossedWorldPosition, const FVector& InStrokeWorldPosition )
             : Segment ( InSegment )
             , SegmentT ( InSegmentT )
             , CumulT ( InCumulT )
             , CrossedWorldPosition( InCrossedWorldPosition )
+            , StrokeWorldPosition( InStrokeWorldPosition )
         {
         }
 
@@ -68,6 +70,8 @@ GENERATED_BODY()
         double CumulT;
         // where the stroke crosses the other segment, on that segment: the depth to reproject at
         FVector CrossedWorldPosition;
+        // the same crossing on the stroke, under the same pixel: the depth the stroke was drawn at
+        FVector StrokeWorldPosition;
     };
 
 public:
@@ -178,6 +182,7 @@ protected:
      * @param Point1T               T of the stroke end
      * @param Segment               crossed segment
      * @param OutCrossedWorldPosition the crossing point on the crossed segment, world space. Only set when the stroke crosses the segment
+     * @param OutStrokeWorldPosition the crossing point on the stroke, world space. Only set when the stroke crosses the segment
      * @return the T of the crossing between Point0T and Point1T, -1 when the stroke doesn't cross the segment
      */
     double IntersectSegment( FSceneView* View
@@ -188,7 +193,8 @@ protected:
                            , const FVector2D& Point1ScreenPosition
                            , double Point1T
                            , FArianeSegment* Segment
-                           , FVector& OutCrossedWorldPosition );
+                           , FVector& OutCrossedWorldPosition
+                           , FVector& OutStrokeWorldPosition );
 
     /**
      * Moves a point along its line of sight onto a plane: it stays under the same pixel.
@@ -210,12 +216,58 @@ protected:
      * @param FromSegment   first segment of the chain, attached to FromVertex
      * @param ToVertex      last vertex of the chain
      * @param RePlane       destination plane, world space
+     * @param RadiusScale   factor applied to the vertex radii, to keep the stroke thickness on screen
      */
     void Reproject( FSceneView* View
                   , FArianeVertex* FromVertex
                   , FArianeSegment* FromSegment
                   , FArianeVertex* ToVertex
-                  , const FPlane& RePlane );
+                  , const FPlane& RePlane
+                  , double RadiusScale );
+
+    /**
+     * Gets the factor keeping the on-screen thickness of a stroke moved along its lines of sight
+     * @param View                  view the stroke is seen from
+     * @param StrokeWorldPosition   a point of the stroke before the move, world space
+     * @param AnchorWorldPosition   the same point after the move, under the same pixel, world space
+     * @return the depth ratio after / before in perspective, 1 in orthographic
+     */
+    static double GetRadiusScale( const FSceneView* View
+                                , const FVector& StrokeWorldPosition
+                                , const FVector& AnchorWorldPosition );
+
+    /**
+     * Finds the world position of the path drawn under a point, using the depth buffer
+     * @param View              view the point is seen from
+     * @param WorldPosition     point to look under, world space
+     * @param OutWorldPosition  position on the path found under the point, world space. Only set when a path is found
+     * @return true when a path is drawn under the point
+     */
+    bool GetDepthWorldPosition( FSceneView* View
+                              , const FVector& WorldPosition
+                              , FVector& OutWorldPosition ) const;
+
+    /**
+     * FirstPoint stroke mode: moves the edited path onto the plane facing the camera through the first crossed path.
+     * Without any 3D crossing, the path drawn under the first vertex is used
+     * @param ViewportClient    viewport the stroke was drawn in
+     * @param View              view the stroke was drawn in
+     * @param LastVertex        last vertex of the edited path
+     */
+    void ReprojectFirstPoint( FEditorViewportClient* ViewportClient
+                            , FSceneView* View
+                            , FArianeVertex* LastVertex );
+
+    /**
+     * EndPoints stroke mode: moves the edited path onto the plane through the first and last crossed paths, facing the camera the most.
+     * The depth buffer replaces the missing crossings: under the last vertex with 1 crossing, under both end vertices with none
+     * @param ViewportClient    viewport the stroke was drawn in
+     * @param View              view the stroke was drawn in
+     * @param LastVertex        last vertex of the edited path
+     */
+    void ReprojectEndPoints( FEditorViewportClient* ViewportClient
+                           , FSceneView* View
+                           , FArianeVertex* LastVertex );
 
 public:
     UPROPERTY( EditAnywhere
@@ -274,4 +326,6 @@ protected:
     // Rebuilds the quad tree once the camera is idle: mousewheel moves have no begin/end events
     FTSTicker::FDelegateHandle CameraIdleTickerHandle;
     FBox2D DragRect;
+    // Depth of the paths of the current layer, rebuilt with the quad tree. Used when the stroke doesn't cross enough paths
+    FArianeEditorLinearDepthBuffer DepthBuffer;
 };

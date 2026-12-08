@@ -1317,6 +1317,25 @@ UArianeEditorTool::WorldToScreen( FSceneView* View, const FVector& WorldPosition
 }
 
 // static
+FVector
+UArianeEditorTool::ScreenToWorld( const FSceneView* View
+                                , const FVector2D& ScreenPosition
+                                , double Depth )
+{
+    const FVector ViewOrigin = FVector( View->ViewMatrices.GetViewOrigin() );
+    const FVector ViewDirection = View->GetViewDirection();
+    FVector RayOrigin, RayDirection;
+
+    DeprojectViewportPosition( View, ScreenPosition, RayOrigin, RayDirection );
+
+    // the ray starts on the near plane in perspective: its own depth is not 0
+    double RayOriginDepth = FVector::DotProduct( RayOrigin - ViewOrigin, ViewDirection );
+
+    // along the ray until the depth is reached. In orthographic RayDirection == ViewDirection
+    return RayOrigin + RayDirection * ( ( Depth - RayOriginDepth ) / FVector::DotProduct( RayDirection, ViewDirection ) );
+}
+
+// static
 FVector2D
 UArianeEditorTool::ScreenToHUD( FEditorViewportClient* ViewportClient, const FVector2D& ScreenPosition )
 {

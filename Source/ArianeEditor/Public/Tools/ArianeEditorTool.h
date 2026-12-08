@@ -327,6 +327,16 @@ protected:
                                          , FVector& OutRayOrigin
                                          , FVector& OutRayDirection );
     static bool WorldToScreen( FSceneView* View, const FVector& WorldPosition, FVector2D& OutScreenPosition );
+    /**
+     * @brief reverse of WorldToScreen: rebuilds the world position seen under a screen position at a given depth
+     * @param View
+     * @param ScreenPosition in pixels, same space as FSceneView::WorldToPixel
+     * @param Depth linear view depth, in world units along the view direction (see FArianeEditorLinearDepthBuffer)
+     * @return the world position
+     */
+    static FVector ScreenToWorld( const FSceneView* View
+                                , const FVector2D& ScreenPosition
+                                , double Depth );
     static bool WorldToHUD( FEditorViewportClient* ViewportClient
                           , FSceneView* View
                           , const FVector& WorldPosition

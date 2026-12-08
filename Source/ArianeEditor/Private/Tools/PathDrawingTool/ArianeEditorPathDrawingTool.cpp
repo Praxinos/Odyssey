@@ -90,6 +90,8 @@ UArianeEditorPathDrawingTool::ResetQuadTree()
     {
         delete SegmentQuadTree;
         SegmentQuadTree = nullptr;
+        // a default-constructed buffer has an empty rect: GetDepth always fails
+        DepthBuffer = FArianeEditorLinearDepthBuffer();
     }
     else if( ViewportClient )
     {
@@ -99,8 +101,24 @@ UArianeEditorPathDrawingTool::ResetQuadTree()
         // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
         FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
         TArray<FArianeObject*> MappedTrees = { VectorLayer->GetDrawing()->GetRootGroup() };
+        TArray<FArianeSegment*> Segments;
 
         MakeSegmentQuadTree( ViewportClient, View, MappedTrees, true );
+
+        FArianeObject::Traverse( VectorLayer->GetDrawing()->GetRootGroup()
+                               , FArianeObject::ETraversalPolicy::AllChildren
+                               , [ &Segments ]( FArianeObject* Object ) -> FArianeObject::ETraversalReturnValue
+        {
+            if( Object->GetClass() == FArianePath::StaticClass() )
+            {
+                Segments.Append( static_cast<FArianePath*>( Object )->GetSegments() );
+            }
+
+            return FArianeObject::ETraversalReturnValue::Continue;
+        } );
+
+        // the whole viewport, like the quad tree: off-screen triangles are rejected by Build
+        DepthBuffer.Build( View, View->UnscaledViewRect, Segments );
     }
 }
 
@@ -461,7 +479,8 @@ UArianeEditorPathDrawingTool::IntersectSegment( FSceneView* View
                                               , const FVector2D& Point1ScreenPosition
                                               , double Point1T
                                               , FArianeSegment* Segment
-                                              , FVector& OutCrossedWorldPosition )
+                                              , FVector& OutCrossedWorldPosition
+                                              , FVector& OutStrokeWorldPosition )
 {
     const FTransform& OwnerTransform = Segment->GetOwner()->GetTransform();
 
@@ -506,6 +525,7 @@ UArianeEditorPathDrawingTool::IntersectSegment( FSceneView* View
                     double FractionT = FMath::RayPlaneIntersectionParam( FractionP0WorldPoition, ( FractionP1WorldPoition - FractionP0WorldPoition ), StrokePlane );
 
                     OutCrossedWorldPosition = FractionP0WorldPoition + ( FractionP1WorldPoition - FractionP0WorldPoition ) * FractionT;
+                    OutStrokeWorldPosition = Point0WorldPosition + ( Point1WorldPosition - Point0WorldPosition ) * StrokeT;
 
                     // StrokeT will allow us to sort the intersections in order
                     return Point0T + ( Point1T - Point0T ) * StrokeT;
@@ -554,6 +574,7 @@ UArianeEditorPathDrawingTool::GetCrossedWorldPoints( FEditorViewportClient* View
                 for( FArianeSegment* PickedSgment : PickedSegments )
                 {
                     FVector CrossedWorldPosition;
+                    FVector StrokeWorldPosition;
                     double ChainSegmentT = IntersectSegment( View
                                                            , P0WorldPoition
                                                            , P0ScreenPosition
@@ -562,11 +583,12 @@ UArianeEditorPathDrawingTool::GetCrossedWorldPoints( FEditorViewportClient* View
                                                            , P1ScreenPosition
                                                            , Fraction.Steps[1]->T
                                                            , PickedSgment
-                                                           , CrossedWorldPosition );
+                                                           , CrossedWorldPosition
+                                                           , StrokeWorldPosition );
 
                     if( ( ChainSegmentT >= 0.0 ) && ( ChainSegmentT <= 1.0 ) )
                     {
-                        OutCrossedWorldPoints.Emplace( ChainSegment, ChainSegmentT, CumulT + ChainSegmentT, CrossedWorldPosition );
+                        OutCrossedWorldPoints.Emplace( ChainSegment, ChainSegmentT, CumulT + ChainSegmentT, CrossedWorldPosition, StrokeWorldPosition );
                     }
                 }
             }
@@ -601,12 +623,33 @@ UArianeEditorPathDrawingTool::ReprojectPoint( FSceneView* View
     Point->SetPosition( Transform.InverseTransformPosition( ReprojectedWorldPosition ) );
 }
 
+// static
+double
+UArianeEditorPathDrawingTool::GetRadiusScale( const FSceneView* View
+                                            , const FVector& StrokeWorldPosition
+                                            , const FVector& AnchorWorldPosition )
+{
+    // in orthographic the depth doesn't change the size on screen
+    if( View->IsPerspectiveProjection() == false )
+    {
+        return 1.0;
+    }
+
+    const FVector ViewOrigin = FVector( View->ViewMatrices.GetViewOrigin() );
+    const FVector ViewDirection = View->GetViewDirection();
+
+    // the size on screen goes as radius / depth: the radius must follow the depth
+    return FVector::DotProduct( AnchorWorldPosition - ViewOrigin, ViewDirection )
+         / FVector::DotProduct( StrokeWorldPosition - ViewOrigin, ViewDirection );
+}
+
 void
 UArianeEditorPathDrawingTool::Reproject( FSceneView* View
                                        , FArianeVertex* FromVertex
                                        , FArianeSegment* FromSegment
                                        , FArianeVertex* ToVertex
-                                       , const FPlane& RePlane )
+                                       , const FPlane& RePlane
+                                       , double RadiusScale )
 {
     const FTransform& Transform = FromVertex->GetOwner()->GetTransform();
     // same conversion as when the vertices are plotted
@@ -616,6 +659,8 @@ UArianeEditorPathDrawingTool::Reproject( FSceneView* View
 
     ReprojectPoint( View, Transform, ChainVertex, RePlane );
     ChainVertex->SetNormal( LocalNormal );
+    // the same factor for the whole stroke: the radius ratios of the pressure stay as drawn
+    ChainVertex->SetRadius( ChainVertex->GetRadius() * RadiusScale );
 
     while( ChainVertex != ToVertex )
     {
@@ -632,9 +677,142 @@ UArianeEditorPathDrawingTool::Reproject( FSceneView* View
 
         ReprojectPoint( View, Transform, NextVertex, RePlane );
         NextVertex->SetNormal( LocalNormal );
+        NextVertex->SetRadius( NextVertex->GetRadius() * RadiusScale );
 
         ChainVertex = NextVertex;
         ChainSegment = NextVertex->GetOtherSegment( ChainSegment );
+    }
+}
+
+bool
+UArianeEditorPathDrawingTool::GetDepthWorldPosition( FSceneView* View
+                                                   , const FVector& WorldPosition
+                                                   , FVector& OutWorldPosition ) const
+{
+    FVector2D ScreenPosition;
+    double Depth;
+
+    if( WorldToScreen( View, WorldPosition, ScreenPosition )
+     && DepthBuffer.GetDepth( ScreenPosition, Depth ) )
+    {
+        // same pixel, at the depth of the path drawn there
+        OutWorldPosition = ScreenToWorld( View, ScreenPosition, Depth );
+
+        return true;
+    }
+
+    return false;
+}
+
+void
+UArianeEditorPathDrawingTool::ReprojectFirstPoint( FEditorViewportClient* ViewportClient
+                                                 , FSceneView* View
+                                                 , FArianeVertex* LastVertex )
+{
+    FArianeVertex* FirstVertex = EditedPath->GetChains()[0].LeadingVertex;
+    FArianeSegment* FirstSegment = EditedPath->GetChains()[0].Segments[0];
+    const FTransform& PathTransform = EditedPath->GetTransform();
+    TArray<FIntersection> CrossedWorldPoints;
+    FVector WorldPosition;
+    FVector StrokeWorldPosition;
+    bool bFound = false;
+
+    GetCrossedWorldPoints( ViewportClient, View, FirstVertex, FirstSegment, LastVertex, CrossedWorldPoints );
+
+    // the 3D crossings first: the depth buffer only replaces a missing one
+    if( CrossedWorldPoints.Num() >= 1 )
+    {
+        WorldPosition = CrossedWorldPoints[0].CrossedWorldPosition;
+        StrokeWorldPosition = CrossedWorldPoints[0].StrokeWorldPosition;
+        bFound = true;
+    }
+    else
+    {
+        // the depth is read under the vertex itself
+        StrokeWorldPosition = PathTransform.TransformPosition( FirstVertex->GetPosition() );
+        bFound = GetDepthWorldPosition( View, StrokeWorldPosition, WorldPosition );
+    }
+
+    if( bFound )
+    {
+        // the depth of the crossed path, not of the stroke
+        Reproject( View, FirstVertex, FirstSegment, LastVertex
+                 , FPlane( WorldPosition, View->GetViewDirection() )
+                 , GetRadiusScale( View, StrokeWorldPosition, WorldPosition ) );
+    }
+}
+
+void
+UArianeEditorPathDrawingTool::ReprojectEndPoints( FEditorViewportClient* ViewportClient
+                                                , FSceneView* View
+                                                , FArianeVertex* LastVertex )
+{
+    FArianeVertex* FirstVertex = EditedPath->GetChains()[0].LeadingVertex;
+    FArianeSegment* FirstSegment = EditedPath->GetChains()[0].Segments[0];
+    const FTransform& PathTransform = EditedPath->GetTransform();
+    FVector ViewDirection = View->GetViewDirection();
+    TArray<FIntersection> CrossedWorldPoints;
+    FVector WorldPositions[2];
+    // the stroke points under the same pixels as WorldPositions
+    FVector StrokeWorldPositions[2];
+    int32 NumWorldPositions = 0;
+
+    GetCrossedWorldPoints( ViewportClient, View, FirstVertex, FirstSegment, LastVertex, CrossedWorldPoints );
+
+    // the 3D crossings first: the depth buffer only replaces the missing ones.
+    // 1 crossing: the depth under the last vertex. 0 crossing: the depths under the first and last vertices
+    if( CrossedWorldPoints.Num() >= 1 )
+    {
+        WorldPositions[NumWorldPositions] = CrossedWorldPoints[0].CrossedWorldPosition;
+        StrokeWorldPositions[NumWorldPositions] = CrossedWorldPoints[0].StrokeWorldPosition;
+        NumWorldPositions++;
+    }
+    else
+    {
+        StrokeWorldPositions[NumWorldPositions] = PathTransform.TransformPosition( FirstVertex->GetPosition() );
+
+        if( GetDepthWorldPosition( View, StrokeWorldPositions[NumWorldPositions], WorldPositions[NumWorldPositions] ) )
+        {
+            NumWorldPositions++;
+        }
+    }
+
+    if( CrossedWorldPoints.Num() >= 2 )
+    {
+        WorldPositions[NumWorldPositions] = CrossedWorldPoints.Last().CrossedWorldPosition;
+        StrokeWorldPositions[NumWorldPositions] = CrossedWorldPoints.Last().StrokeWorldPosition;
+        NumWorldPositions++;
+    }
+    else
+    {
+        StrokeWorldPositions[NumWorldPositions] = PathTransform.TransformPosition( LastVertex->GetPosition() );
+
+        if( GetDepthWorldPosition( View, StrokeWorldPositions[NumWorldPositions], WorldPositions[NumWorldPositions] ) )
+        {
+            NumWorldPositions++;
+        }
+    }
+
+    if( NumWorldPositions >= 1 )
+    {
+        FVector RePlaneNormal = FVector::ZeroVector;
+
+        if( NumWorldPositions == 2 )
+        {
+            FVector V0V1 = WorldPositions[1] - WorldPositions[0];
+            // ViewDirection x V0V1 is the normal of the plane through V0V1 seen edge-on (the worst one).
+            // V0V1 x that normal turns it by 90° around V0V1: the plane through both points that faces the camera the most
+            RePlaneNormal = FVector::CrossProduct( V0V1, FVector::CrossProduct( ViewDirection, V0V1 ) ).GetSafeNormal();
+            // same thing: the view direction minus its component along V0V1
+            // RePlaneNormal = ( ViewDirection - ( V0V1.GetSafeNormal() * FVector::DotProduct( ViewDirection, V0V1.GetSafeNormal() ) ) ).GetSafeNormal();
+        }
+
+        // a null normal: a single point, or both points under the same pixel (or the same point)
+        FPlane RePlane = RePlaneNormal.IsNearlyZero() ? FPlane( WorldPositions[0], ViewDirection )
+                                                      : FPlane( WorldPositions[0], RePlaneNormal );
+
+        Reproject( View, FirstVertex, FirstSegment, LastVertex, RePlane
+                 , GetRadiusScale( View, StrokeWorldPositions[0], WorldPositions[0] ) );
     }
 }
 
@@ -820,8 +998,6 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
                                        , const FArianePointerState& PointerState )
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
-    FVector ViewLocation = ViewportClient->GetViewLocation();
-    FVector ViewDirection = View->GetViewDirection();
 
     if( iKey == EKeys::LeftMouseButton )
     {
@@ -858,62 +1034,13 @@ UArianeEditorPathDrawingTool::OnMouseUp( FEditorViewportClient* ViewportClient
                 {
                     case EArianeEditorPathDrawingToolStrokeMode::FirstPoint :
                     {
-                        TArray<FIntersection> CrossedWorldPoints;
-
-                        GetCrossedWorldPoints( ViewportClient
-                                             , View
-                                             , EditedPath->GetChains()[0].LeadingVertex //FromVertex
-                                             , EditedPath->GetChains()[0].Segments[0] //FromSegment
-                                             , LastVertex//ToVertex
-                                             , CrossedWorldPoints );
-
-                        if( CrossedWorldPoints.Num() )
-                        {
-                            // the depth of the crossed path, not of the stroke
-                            FPlane RePlane = FPlane( CrossedWorldPoints[0].CrossedWorldPosition, ViewDirection );
-
-                            Reproject( View
-                                     , EditedPath->GetChains()[0].LeadingVertex
-                                     , EditedPath->GetChains()[0].Segments[0]
-                                     , LastVertex
-                                     , RePlane );
-                        }
+                        ReprojectFirstPoint( ViewportClient, View, LastVertex );
                     }
                     break;
 
                     case EArianeEditorPathDrawingToolStrokeMode::EndPoints :
                     {
-                        TArray<FIntersection> CrossedWorldPoints;
-
-                        GetCrossedWorldPoints( ViewportClient
-                                             , View
-                                             , EditedPath->GetChains()[0].LeadingVertex //FromVertex
-                                             , EditedPath->GetChains()[0].Segments[0] //FromSegment
-                                             , LastVertex//ToVertex
-                                             , CrossedWorldPoints );
-
-                        if( CrossedWorldPoints.Num() )
-                        {
-                            // the depths of the crossed paths, not of the stroke
-                            const FVector& WorldIntersectAt0 = CrossedWorldPoints[0].CrossedWorldPosition;
-                            const FVector& WorldIntersectAt1 = CrossedWorldPoints.Last().CrossedWorldPosition;
-
-                            FVector V0V1 = WorldIntersectAt1 - WorldIntersectAt0;
-                            // ViewDirection x V0V1 is the normal of the plane through V0V1 seen edge-on (the worst one).
-                            // V0V1 x that normal turns it by 90° around V0V1: the plane through both crossed points that faces the camera the most
-                            FVector RePlaneNormal = FVector::CrossProduct( V0V1, FVector::CrossProduct( ViewDirection, V0V1 ) ).GetSafeNormal();
-                            // same thing: the view direction minus its component along V0V1
-                            // FVector RePlaneNormal = ( ViewDirection - ( V0V1.GetSafeNormal() * FVector::DotProduct( ViewDirection, V0V1.GetSafeNormal() ) ) ).GetSafeNormal();
-                            // a null normal: both crossed points are under the same pixel (or are the same point)
-                            FPlane RePlane = ( ( CrossedWorldPoints.Num() == 1 ) || RePlaneNormal.IsNearlyZero() ) ? FPlane( WorldIntersectAt0, ViewDirection )
-                                                                                                                   : FPlane( WorldIntersectAt0, RePlaneNormal );
-
-                            Reproject( View
-                                     , EditedPath->GetChains()[0].LeadingVertex
-                                     , EditedPath->GetChains()[0].Segments[0]
-                                     , LastVertex
-                                     , RePlane );
-                        }
+                        ReprojectEndPoints( ViewportClient, View, LastVertex );
                     }
                     break;
 
