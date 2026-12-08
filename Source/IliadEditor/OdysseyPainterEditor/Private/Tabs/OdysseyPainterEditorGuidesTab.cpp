@@ -14,7 +14,7 @@ const FName& FOdysseyPainterEditorGuidesTab::StaticId()
 }
 
 FOdysseyPainterEditorGuidesTab::FOdysseyPainterEditorGuidesTab(FOdysseyPainterEditor* iEditor)
-    : FOdysseyEditorTab(LOCTEXT("guides-tab.name", "Guides"), FSlateIcon("OdysseyStyle", "PainterEditor.DetailsTab"))
+    : FOdysseyEditorTab(LOCTEXT("guides-tab.name", "Guides"), FSlateIcon("OdysseyStyle", "PainterEditor.Guides16"))
     , mEditor(iEditor)
 {
 }
