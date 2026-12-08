@@ -36,6 +36,29 @@ UInteractiveStoryboardSubsystemTestListener::HandleSceneExit( UInteractiveStoryb
     SceneExits.Add( MakeExit( Scene, OutputValue, /* bIsOutputValueValid */ true ) );
 }
 
+FInteractiveStoryboardBoardExitedEvent
+UInteractiveStoryboardSubsystemTestListener::MakeBoardEvent()
+{
+    FInteractiveStoryboardBoardExitedEvent Event;
+    Event.BindDynamic( this, &UInteractiveStoryboardSubsystemTestListener::HandleBoardExit );
+    return Event;
+}
+
+void
+UInteractiveStoryboardSubsystemTestListener::HandleBoardExit( UInteractiveStoryboardBoard* Board, FName OutputValue, bool bIsOutputValueValid )
+{
+    FBoardExit& Exit = BoardExits.AddDefaulted_GetRef();
+    Exit.Board = Board;
+    Exit.OutputValue = OutputValue;
+    Exit.bIsOutputValueValid = bIsOutputValueValid;
+    Exit.CurrentScene = Subsystem ? Subsystem->GetCurrentScene() : nullptr;
+
+    if( !PlayBoardAgainFrom.IsNone() && bIsOutputValueValid && Subsystem )
+    {
+        Subsystem->PlayBoard( Board, PlayBoardAgainFrom, MakeBoardEvent() );
+    }
+}
+
 UInteractiveStoryboardSubsystemTestListener::FExit
 UInteractiveStoryboardSubsystemTestListener::MakeExit( UInteractiveStoryboardScene* Scene, FName OutputValue, bool bIsOutputValueValid ) const
 {
