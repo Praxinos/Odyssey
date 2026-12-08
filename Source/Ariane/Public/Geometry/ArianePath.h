@@ -283,9 +283,10 @@ public:
     virtual void PostReset() override;
     // Adds the normals (r.Ariane.ShowNormals)
     virtual void UpdateRenderItem( FArianeMeshRenderItem& RenderItem ) override;
+    // Rebuilds the chains. Called by the update; public for the tools that walk the chains right after a topology change
+    void FindChains();
 
 protected:
-    void FindChains();
     virtual FArianeObject* CopyShape( const FCopyArgs& CopyArgs ) override;
     virtual void CopySettings( FArianeObject* DestinationObject, const FCopyArgs& CopyArgs, bool bInvalidate ) override;
 

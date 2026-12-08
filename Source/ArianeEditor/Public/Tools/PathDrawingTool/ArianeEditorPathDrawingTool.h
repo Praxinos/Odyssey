@@ -54,9 +54,20 @@ class ARIANEEDITOR_API UArianeEditorPathDrawingTool : public UArianeEditorTool
 {
 GENERATED_BODY()
 
-    struct FIntersection
+    // a point of the stroke: one of its vertices, or a crossing with another path
+    struct FWayPoint
     {
-        FIntersection( FArianeSegment* InSegment, double InSegmentT, double InCumulT, const FVector& InCrossedWorldPosition, const FVector& InStrokeWorldPosition )
+        // a vertex of the stroke
+        FWayPoint( FArianeVertex* InOriginalVertex, FArianeSegment* InSegment, double InSegmentT, double InCumulT )
+            : OriginalVertex ( InOriginalVertex )
+            , Segment ( InSegment )
+            , SegmentT ( InSegmentT )
+            , CumulT ( InCumulT )
+        {
+        }
+
+        // a crossing with another path
+        FWayPoint( FArianeSegment* InSegment, double InSegmentT, double InCumulT, const FVector& InCrossedWorldPosition, const FVector& InStrokeWorldPosition )
             : Segment ( InSegment )
             , SegmentT ( InSegmentT )
             , CumulT ( InCumulT )
@@ -65,12 +76,18 @@ GENERATED_BODY()
         {
         }
 
+        // the vertex of the stroke this waypoint is at, nullptr for a crossing
+        FArianeVertex* OriginalVertex = nullptr;
+        // the vertex of the rebuilt stroke: OriginalVertex, or the vertex created at the crossing (AllPoints)
+        FArianeVertex* AssignedVertex = nullptr;
+        // the segment of the original stroke this waypoint is on, and where on it
         FArianeSegment* Segment;
         double SegmentT;
+        // position along the stroke: segment index + SegmentT
         double CumulT;
-        // where the stroke crosses the other segment, on that segment: the depth to reproject at
+        // crossings only: where the stroke crosses the other segment, on that segment: the depth to reproject at
         FVector CrossedWorldPosition;
-        // the same crossing on the stroke, under the same pixel: the depth the stroke was drawn at
+        // crossings only: the same crossing on the stroke, under the same pixel: the depth the stroke was drawn at
         FVector StrokeWorldPosition;
     };
 
@@ -165,12 +182,26 @@ protected:
                               , const FLinearColor& Color
                               , float Thickness ) override;
 
-    void GetCrossedWorldPoints( FEditorViewportClient* ViewportClient
-                              , FSceneView* View
-                              , FArianeVertex* FromVertex
-                              , FArianeSegment* FromSegment
-                              , FArianeVertex* ToVertex
-                              , TArray<FIntersection>& OutCrossedWorldPoints );
+    /**
+     * Gets the points of the stroke: its vertices and its crossings with the other paths, sorted along the stroke.
+     * In AllPoints mode, also cuts the stroke at each crossing
+     * @param ViewportClient            viewport the stroke was drawn in
+     * @param View                      view the stroke was drawn in
+     * @param FromVertex                first vertex of the stroke
+     * @param FromSegment               first segment of the stroke, attached to FromVertex
+     * @param ToVertex                  last vertex of the stroke
+     * @param bRebuildTopology          true to add a vertex at each crossing, the segments being cut there
+     * @param OutWayPoints              the vertices and crossings, sorted along the stroke
+     * @param OutIntersectionIndices    indices of the crossings in OutWayPoints
+     */
+    void GetWayPoints( FEditorViewportClient* ViewportClient
+                     , FSceneView* View
+                     , FArianeVertex* FromVertex
+                     , FArianeSegment* FromSegment
+                     , FArianeVertex* ToVertex
+                     , bool bRebuildTopology
+                     , TArray<FWayPoint>& OutWayPoints
+                     , TArray<int32>& OutIntersectionIndices );
     /**
      * Finds where a stroke crosses a segment.
      * @param View                  view in which the crossing is tested
@@ -207,6 +238,33 @@ protected:
                               , const FTransform& Transform
                               , FArianePoint* Point
                               , const FPlane& Plane );
+
+    /**
+     * Moves a vertex onto a plane along its line of sight, and sets its normal and radius
+     * @param View          view giving the lines of sight
+     * @param Transform     transform of the vertex owner
+     * @param Vertex        vertex to move
+     * @param Plane         destination plane, world space
+     * @param WorldNormal   normal to give to the vertex, world space
+     * @param RadiusScale   factor applied to the vertex radius
+     */
+    static void ReprojectVertex( FSceneView* View
+                               , const FTransform& Transform
+                               , FArianeVertex* Vertex
+                               , const FPlane& Plane
+                               , const FVector& WorldNormal
+                               , double RadiusScale );
+
+    /**
+     * Gets the plane through two points that faces the camera the most.
+     * The plane facing the camera through WorldPosition0 when both points are under the same pixel
+     * @param ViewDirection     direction of the view
+     * @param WorldPosition0    first point, world space
+     * @param WorldPosition1    second point, world space
+     */
+    static FPlane GetRePlane( const FVector& ViewDirection
+                            , const FVector& WorldPosition0
+                            , const FVector& WorldPosition1 );
 
     /**
      * Moves the vertices and handles of a chain onto a plane, without changing their screen positions.
@@ -250,24 +308,42 @@ protected:
     /**
      * FirstPoint stroke mode: moves the edited path onto the plane facing the camera through the first crossed path.
      * Without any 3D crossing, the path drawn under the first vertex is used
-     * @param ViewportClient    viewport the stroke was drawn in
-     * @param View              view the stroke was drawn in
-     * @param LastVertex        last vertex of the edited path
+     * @param View                  view the stroke was drawn in
+     * @param LastVertex            last vertex of the edited path
+     * @param WayPoints             the points of the stroke, from GetWayPoints
+     * @param IntersectionIndices   indices of the crossings in WayPoints
      */
-    void ReprojectFirstPoint( FEditorViewportClient* ViewportClient
-                            , FSceneView* View
-                            , FArianeVertex* LastVertex );
+    void ReprojectFirstPoint( FSceneView* View
+                            , FArianeVertex* LastVertex
+                            , const TArray<FWayPoint>& WayPoints
+                            , const TArray<int32>& IntersectionIndices );
 
     /**
      * EndPoints stroke mode: moves the edited path onto the plane through the first and last crossed paths, facing the camera the most.
      * The depth buffer replaces the missing crossings: under the last vertex with 1 crossing, under both end vertices with none
-     * @param ViewportClient    viewport the stroke was drawn in
-     * @param View              view the stroke was drawn in
-     * @param LastVertex        last vertex of the edited path
+     * @param View                  view the stroke was drawn in
+     * @param LastVertex            last vertex of the edited path
+     * @param WayPoints             the points of the stroke, from GetWayPoints
+     * @param IntersectionIndices   indices of the crossings in WayPoints
      */
-    void ReprojectEndPoints( FEditorViewportClient* ViewportClient
-                           , FSceneView* View
-                           , FArianeVertex* LastVertex );
+    void ReprojectEndPoints( FSceneView* View
+                           , FArianeVertex* LastVertex
+                           , const TArray<FWayPoint>& WayPoints
+                           , const TArray<int32>& IntersectionIndices );
+
+    /**
+     * AllPoints stroke mode: each portion of the edited path between two consecutive crossings is moved onto
+     * the plane through them that faces the camera the most. The head goes with the first portion, the tail with the last.
+     * With less than 2 crossings, EndPoints is used. The stroke must have been cut at the crossings by GetWayPoints
+     * @param View                  view the stroke was drawn in
+     * @param LastVertex            last vertex of the edited path
+     * @param WayPoints             the points of the stroke, from GetWayPoints
+     * @param IntersectionIndices   indices of the crossings in WayPoints
+     */
+    void ReprojectAllPoints( FSceneView* View
+                           , FArianeVertex* LastVertex
+                           , const TArray<FWayPoint>& WayPoints
+                           , const TArray<int32>& IntersectionIndices );
 
 public:
     UPROPERTY( EditAnywhere
