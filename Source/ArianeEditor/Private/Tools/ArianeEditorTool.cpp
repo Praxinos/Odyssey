@@ -693,6 +693,12 @@ void UArianeEditorTool::OnTick(float DeltaTime)
 {
     if (bIsRecordingStylus)
         ReadStylusInput(eStylusEventFence::kStylusUp);
+
+    // SLevelViewport re-enables the selection flags on selection changes (game view, undo included): re-hide them
+    if( bHideSelectionOutline && IsSelectionDisplayVisible() )
+    {
+        SetSelectionDisplayVisible( false );
+    }
 }
 
 void UArianeEditorTool::OnPacket( const UE::StylusInput::FStylusInputPacket& iPacket,
@@ -948,6 +954,20 @@ UArianeEditorTool::SetSelectionDisplayVisible( bool bVisible )
     }
 
     GEditor->RedrawAllViewports();
+}
+
+bool
+UArianeEditorTool::IsSelectionDisplayVisible() const
+{
+    for( FLevelEditorViewportClient* LevelViewportClient : GEditor->GetLevelViewportClients() )
+    {
+        if( LevelViewportClient->EngineShowFlags.Selection || LevelViewportClient->EngineShowFlags.SelectionOutline )
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 FEditorViewportClient*

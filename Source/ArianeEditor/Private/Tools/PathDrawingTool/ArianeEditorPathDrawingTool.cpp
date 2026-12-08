@@ -1346,8 +1346,8 @@ UArianeEditorPathDrawingTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRender
     FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
                                        , ViewportClient->GetCachedMouseY() );
 
-     // picking circle
-    if( bShowSizeIndicator )
+     // picking circle, hidden while drawing: it would hide the end of the stroke
+    if( bShowSizeIndicator && ( EditedPath == nullptr ) )
     {
         DrawCircleHUD( Canvas
                      , ViewportClient

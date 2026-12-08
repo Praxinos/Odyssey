@@ -292,6 +292,11 @@ protected:
     void SetSelectionDisplayVisible( bool bVisible );
 
     /**
+     * @brief Tells whether any level viewport shows the selection display
+     */
+    bool IsSelectionDisplayVisible() const;
+
+    /**
      * @brief Draw the drawing grid
      * @param RenderAPI
      * @param VectorLayer
