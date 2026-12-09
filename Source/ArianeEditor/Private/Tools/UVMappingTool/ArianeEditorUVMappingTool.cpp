@@ -138,7 +138,7 @@ UArianeEditorUVMappingTool::OnMouseUp( FEditorViewportClient* ViewportClient
                                      , const FKey& iKey
                                      , const FArianePointerState& PointerState )
 {
-    bool Ret;
+    bool Ret = false;
 
     if( iKey == EKeys::LeftMouseButton )
     {

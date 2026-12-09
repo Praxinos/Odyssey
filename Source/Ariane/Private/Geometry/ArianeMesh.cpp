@@ -8,6 +8,7 @@
 #include "ArianeMeshRenderItem.h"
 // Unreal headers
 #include "Engine/World.h"
+#include "RenderingThread.h"
 
 //--------------------- Geometry3D
 

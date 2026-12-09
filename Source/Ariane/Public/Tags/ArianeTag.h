@@ -46,7 +46,7 @@ public:
     EArianeAllocationModel GetAllocationModel();
 
 protected:
-    UPROPERTY( EditAnywhere, meta = (IgnoreForMemberInitializationTest) )
+    UPROPERTY( EditAnywhere, Category = "Default", meta = (IgnoreForMemberInitializationTest) )
     FGuid Guid;
 
     UPROPERTY()

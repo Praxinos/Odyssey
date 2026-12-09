@@ -7,6 +7,7 @@
 // Unreal headers
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include "Components/MeshComponent.h"
 // Ariane headers
 #include "ArianeLayerInvalidationFlags.h"
 

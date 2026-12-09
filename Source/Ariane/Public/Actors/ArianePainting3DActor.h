@@ -6,6 +6,7 @@
 
 // Unreal headers
 #include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
 
 #include "ArianePainting3DActor.generated.h"
 

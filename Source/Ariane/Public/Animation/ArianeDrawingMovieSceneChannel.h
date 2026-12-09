@@ -50,8 +50,8 @@ struct ARIANE_API FArianeDrawingMovieSceneChannel : public FMovieSceneChannel
     virtual void DeleteKeys(TArrayView<const FKeyHandle> InHandles) override;
     // Implements FMovieSceneChannel::DeleteKeysFrom
     virtual void DeleteKeysFrom(FFrameNumber InTime, bool bDeleteKeysBefore) override;
-    // Implements FMovieSceneChannel::ChangeFrameResolution
-    virtual void ChangeFrameResolution(FFrameRate SourceRate, FFrameRate DestinationRate) override;
+    // Implements FMovieSceneChannel::RemapTimes
+    virtual void RemapTimes(const UE::MovieScene::IRetimingInterface& Retimer) override;
     // Implements FMovieSceneChannel::ComputeEffectiveRange
     virtual TRange<FFrameNumber> ComputeEffectiveRange() const override;
     // Implements FMovieSceneChannel::GetNumKeys

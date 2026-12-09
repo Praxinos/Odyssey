@@ -182,16 +182,16 @@ protected:
     bool bRenderItemsNeedRebuild;
 
 public:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FInstancedStruct> InstancedObjects;
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     mutable FArianeObjectID RootGroupID;
 
     // Only the displayed drawing knows its layer (UArianeLayerVector::SetDrawing).
     // NonTransactional: an undo would restore the layer of a drawing that isn't displayed anymore (previous sequencer key)
-    UPROPERTY( EditAnywhere, NonTransactional )
+    UPROPERTY( EditAnywhere, Category = "Default", NonTransactional )
     TWeakObjectPtr<UArianeLayerVector> VectorLayer;
 
     // counter to determine how many times the material is used (i.e by how many objects)

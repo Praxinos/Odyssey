@@ -7,6 +7,8 @@
 #include "ArianePath.h"
 #include "ArianeVertex.h"
 #include "ArianeSegment.h"
+// Unreal headers
+#include "Async/ParallelFor.h"
 
 // Some explanations are needed here, as this is by far the most complex process
 // of Odyssey's vector features. The principles is to find cycles chordless determined by

@@ -5,6 +5,10 @@
 
 // Unreal headers
 #include "CoreMinimal.h"
+#include "DynamicMeshBuilder.h"
+#include "LocalVertexFactory.h"
+#include "RawIndexBuffer.h"
+#include "StaticMeshResources.h"
 // Ariane Headers
 #include "ArianeObject.h"
 
@@ -89,10 +93,10 @@ protected:
     void HideRenderItem();
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FColor Color;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     UMaterialInterface* Material;
 
 protected:

@@ -19,6 +19,7 @@
 #include "RenderResource.h"
 #include "MeshBatch.h"
 #include "RawIndexBuffer.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialRenderProxy.h"
 
 bool

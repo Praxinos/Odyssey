@@ -34,7 +34,7 @@ public:
     UArianeDrawing* Drawing = nullptr;
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FInstancedStruct> InstancedKeyedObjects;
 
     // Cache: Guid -> index in InstancedKeyedObjects. Not serialized, rebuilt on first use by GetKeyedObject()

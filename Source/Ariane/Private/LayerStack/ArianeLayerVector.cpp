@@ -19,6 +19,8 @@
 #include "UObject/UObjectIterator.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialRenderProxy.h"
+#include "Materials/MaterialRelevance.h"
+#include "Engine/Engine.h"
 
 //--------------------------------------------------------------------------------------------------
 // Rendering of the vector layer: the render items
@@ -282,7 +284,7 @@ FArianeGeometryProxy::DrawMeshItem( const FArianeMeshRenderItem& Item
             if( View->IsPerspectiveProjection() )
             {
                 const FVector C = View->ViewMatrices.GetViewOrigin();
-                const float DepthEpsilon = 1e-4;
+                const float DepthEpsilon = 1e-4f;
                 const float s = 1.f + DepthEpsilon;
                 // note: the scaling is centered on the camera.
                 ItemWorldMatrix.SetAxis( 0, ItemWorldMatrix.GetScaledAxis( EAxis::X ) * s );

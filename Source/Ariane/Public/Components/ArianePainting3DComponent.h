@@ -110,7 +110,7 @@ private:
     virtual FBoxSphereBounds CalcBounds( const FTransform& LocalToWorld ) const override;
 
 protected:
-    UPROPERTY(BlueprintReadOnly, Instanced, meta = (AllowPrivateAccess = "true"))
+    UPROPERTY(BlueprintReadOnly, Category = "Default", Instanced, meta = (AllowPrivateAccess = "true"))
     UArianeLayerStack* LayerStack;
 
     UPROPERTY()
@@ -123,7 +123,7 @@ protected:
     UPROPERTY(Transient)
     UArianePainting3DStaticMeshComponent* StaticMeshComponent;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (AllowPrivateAccess = "true"))
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Lighting", meta = (AllowPrivateAccess = "true"))
     bool bCastShadows;
 
     UPROPERTY()

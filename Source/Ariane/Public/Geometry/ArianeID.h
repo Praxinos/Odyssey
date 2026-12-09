@@ -31,10 +31,10 @@ struct ARIANE_API FArianeObjectID
         FGuid GetGuid() const;
 
     protected:
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FGuid Guid;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         EArianeAllocationModel AllocationModel;
 
     protected:
@@ -55,13 +55,13 @@ struct ARIANE_API FArianeVertexID
         FArianeVertex* GetVertex( UArianeDrawing* Drawing );
 
     protected:
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FArianeObjectID OwnerID;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FGuid Guid;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         EArianeAllocationModel AllocationModel;
 
     protected:
@@ -83,13 +83,13 @@ struct ARIANE_API FArianeSegmentID
         FArianeSegment* GetSegment( UArianeDrawing* Drawing );
 
     public:
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FArianeObjectID OwnerID;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FGuid Guid;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         EArianeAllocationModel AllocationModel;
 
     protected:
@@ -110,13 +110,13 @@ struct ARIANE_API FArianeTagID
         FArianeTag* GetTag( UArianeDrawing* Drawing );
 
     public:
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FArianeObjectID OwnerID;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FGuid Guid;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         EArianeAllocationModel AllocationModel;
 
     protected:

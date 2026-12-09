@@ -3,6 +3,9 @@
 
 #pragma once
 
+// Unreal headers
+#include "CoreMinimal.h"
+// ULIS
 #include <ULIS>
 
 namespace FArianeCore

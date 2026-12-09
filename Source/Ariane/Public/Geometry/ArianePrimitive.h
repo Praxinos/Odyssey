@@ -53,7 +53,7 @@ public:
     virtual FArianePrimitiveInvalidationFlags& GetInvalidationFlags() override;
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     double StrokeWidth;
 
 protected:

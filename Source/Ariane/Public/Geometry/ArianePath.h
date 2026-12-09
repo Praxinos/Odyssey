@@ -299,13 +299,13 @@ private:
 protected:
 
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FInstancedStruct> InstancedVertices;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FInstancedStruct> InstancedSegments;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     EArianePathLineType LineType;
 
 protected:

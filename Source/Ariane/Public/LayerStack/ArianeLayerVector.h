@@ -8,6 +8,9 @@
 #include "CoreMinimal.h"
 #include "HAL/IConsoleManager.h"
 #include "StructUtils/InstancedStruct.h"
+#include "PrimitiveSceneProxy.h"
+#include "SceneManagement.h"
+#include "SceneView.h"
 // Ariane Headers
 #include "ArianeID.h"
 #include "ArianeLayer.h"
@@ -161,7 +164,7 @@ protected:
                                 , const FName& iCategory ) override;
 
 protected:
-    UPROPERTY( EditAnywhere, Instanced )
+    UPROPERTY( EditAnywhere, Category = "Default", Instanced )
     UArianeDrawing* Drawing;
 
     UPROPERTY( EditAnywhere, Category = VectorLayerOptions )

@@ -158,17 +158,17 @@ protected:
 protected:
     //UPROPERTY( EditAnywhere )
     //TArray<FVector> Vertices;
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<int32> EarcutIndices;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FArianePoint> Points;
 
     // number of points of each contour in Points: the outer contour first, then the holes
     UPROPERTY()
     TArray<int32> ContourPointCounts;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FVector2f> UVs;
 
     UPROPERTY()
