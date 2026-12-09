@@ -5,6 +5,7 @@
 #include "Widgets/SArianeEditorToolOptions.h"
 #include "ArianeEditor.h"
 // Unreal headers
+#include "Modules/ModuleManager.h"
 #include "ObjectEditorUtils.h"
 #include "PropertyEditorModule.h"
 #include "ISinglePropertyView.h"

@@ -5,6 +5,7 @@
 
 // Unreal
 #include "CoreMinimal.h"
+#include "EditorViewportClient.h"
 #include "Framework/MultiBox/MultiBoxExtender.h"
 #include "InteractiveTool.h"
 #include "BaseBehaviors/BehaviorTargetInterfaces.h"

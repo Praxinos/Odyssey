@@ -19,6 +19,7 @@
 // ULIS Headers
 #include <ULIS>
 
+class UToolMenu;
 class UArianeEditorTool;
 class FArianeEditorViewportToolkit;
 class FArianeEditorTab;

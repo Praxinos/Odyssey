@@ -4,9 +4,11 @@
 #pragma once
 
 #include "Toolkits/BaseToolkit.h"
+#include "Subsystems/AssetEditorSubsystem.h"
 #include "ArianeEditor.h"
 #include "ArianeEditorViewportEdMode.h"
 
+struct FToolMenuSection;
 class FArianeViewportDrawingEditor;
 class FArianeViewportDrawingEditorExtension;
 class FEdMode;

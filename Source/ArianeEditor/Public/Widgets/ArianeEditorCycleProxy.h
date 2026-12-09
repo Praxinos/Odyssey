@@ -12,6 +12,7 @@
 
 #include "ArianeEditorCycleProxy.generated.h"
 
+class UMaterialInterface;
 struct FArianeCycle;
 
 UCLASS( HideCategories = "Hidden" )

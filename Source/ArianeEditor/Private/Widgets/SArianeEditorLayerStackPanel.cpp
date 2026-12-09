@@ -11,6 +11,10 @@
 #include "ArianeLayer.h"
 #include "ArianeLayerFolder.h"
 // Unreal Headers
+#include "Editor.h"
+#include "Modules/ModuleManager.h"
+#include "PropertyEditorModule.h"
+#include "Widgets/Input/SButton.h"
 #include "IStructureDetailsView.h"
 #include "Styling/AppStyle.h"
 #include "IDetailCustomization.h"

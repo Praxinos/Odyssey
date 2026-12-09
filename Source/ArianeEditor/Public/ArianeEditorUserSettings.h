@@ -11,6 +11,8 @@
 #include "ArianeEditorUserSettings.generated.h"
 
 
+class UMaterial;
+
 /**
  * Implements the Editor's user settings: per user, saved locally, not in the project's shared config.
  * Settings shared by the whole team go to UArianeEditorProjectSettings.

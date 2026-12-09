@@ -14,6 +14,10 @@
 #include "ArianePainting3DActor.h"
 
 // Unreal headers
+#include "Editor.h"
+#include "ToolMenus.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
 #include "LevelEditor.h"
 #include "Widgets/SNullWidget.h"
 #include "Toolkits/BaseToolkit.h"

@@ -2,6 +2,8 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "ArianeEditorUserSettings.h"
+// Unreal headers
+#include "Materials/Material.h"
 // Ariane headers
 #include "ArianePainting3DComponent.h"
 

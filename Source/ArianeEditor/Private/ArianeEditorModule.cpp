@@ -29,6 +29,7 @@
 #include "ArianeDrawingMovieSceneSection.h"
 
 // Unreal headers
+#include "Editor.h"
 #include "AssetToolsModule.h"
 #include "CoreMinimal.h"
 #include "ISettingsModule.h"

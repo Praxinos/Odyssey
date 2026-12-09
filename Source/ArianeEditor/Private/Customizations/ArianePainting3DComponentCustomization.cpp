@@ -8,6 +8,7 @@
 #include "ArianeEditorModule.h"
 #include "ArianeEditorViewportEdMode.h"
 // Unreal Editor headers
+#include "Widgets/Input/SButton.h"
 #include "DetailWidgetRow.h"
 #include "EditorModeManager.h"
 

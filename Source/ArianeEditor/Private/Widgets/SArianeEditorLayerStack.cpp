@@ -16,6 +16,7 @@
 #include "ArianeLayerStack.h"
 
 // Unreal headers
+#include "Editor.h"
 #include "Framework/Commands/GenericCommands.h"
 #include "Selection.h"
 #include "PropertyEditorModule.h"

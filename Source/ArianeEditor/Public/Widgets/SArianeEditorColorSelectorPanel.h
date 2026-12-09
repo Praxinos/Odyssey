@@ -4,6 +4,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Styling/SlateTypes.h"
 // Odyssey Headers
 #include "OdysseyPainterEditorColorType.h"
 #include "OdysseyEventState.h"

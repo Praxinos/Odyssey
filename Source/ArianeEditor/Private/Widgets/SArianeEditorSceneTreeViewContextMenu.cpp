@@ -14,6 +14,7 @@
 #include "ArianeDrawing.h"
 #include "ArianeLayerVector.h"
 // Unreal headers
+#include "Editor.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Dialogs/Dialogs.h"
 // OdysseyVector

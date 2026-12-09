@@ -3,6 +3,9 @@
 
 #pragma once
 
+// Unreal headers
+#include "Framework/Commands/Commands.h"
+
 class FArianeEditorCommands : public TCommands<FArianeEditorCommands>
 {
 public:

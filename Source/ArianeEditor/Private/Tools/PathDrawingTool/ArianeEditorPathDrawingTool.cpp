@@ -19,6 +19,7 @@
 #include "ArianeSegmentCubic.h"
 
 // Unreal headers
+#include "Editor.h"
 #include "Subsystems/EditorActorSubsystem.h"
 #include "SceneView.h"
 #include "Math/UnrealMathUtility.h"

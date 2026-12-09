@@ -16,6 +16,7 @@
 #include "ArianePainting3DComponent.h"
 
 // Unreal headers
+#include "Editor.h"
 #include "Widgets/Text/SInlineEditableTextBlock.h"
 #include "Dialogs/Dialogs.h"
 

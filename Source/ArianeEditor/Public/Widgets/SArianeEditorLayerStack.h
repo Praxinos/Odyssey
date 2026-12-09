@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Framework/Commands/UICommandList.h"
 #include "Widgets/Views/ITableRow.h"
 #include "SArianeEditorLayerRow.h"
 

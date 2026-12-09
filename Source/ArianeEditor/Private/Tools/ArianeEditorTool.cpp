@@ -23,6 +23,8 @@
 #include "IOdysseyStylusInputModule.h"
 #include "OdysseyStylusInputSettings.h"
 // Unreal
+#include "Editor.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "BaseBehaviors/MouseHoverBehavior.h"
 #include "BaseBehaviors/ClickDragBehavior.h"
 #include "CanvasTypes.h"
