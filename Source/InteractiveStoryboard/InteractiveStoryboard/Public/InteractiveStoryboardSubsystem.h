@@ -99,6 +99,18 @@ class INTERACTIVESTORYBOARD_API UInteractiveStoryboardSubsystem
     GENERATED_BODY()
 
 public:
+    /**
+     * Report an output value of a board which the Play Board node does
+     * not know.
+     *
+     * Called by the Play Board node, when the board it played exits
+     * with an output value the node has no pin for: the board changed
+     * since the Blueprint of the node was compiled. The node then fires
+     * Interrupted.
+     */
+    UFUNCTION( BlueprintCallable, Category = "Interactive Storyboard|Subsystem", meta = ( BlueprintInternalUseOnly = "true" ) )
+    static void ReportUnknownBoardOutputValue( const UInteractiveStoryboardBoard* Board, FName OutputValue );
+
     //~ Begin USubsystem
     virtual void Initialize( FSubsystemCollectionBase& Collection ) override;
     virtual void Deinitialize() override;

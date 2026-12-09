@@ -12,11 +12,8 @@
 #include "K2Node_CallFunction.h"
 #include "K2Node_CustomEvent.h"
 #include "Kismet2/BlueprintEditorUtils.h"
-#include "Kismet2/KismetDebugUtilities.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
-#include "UObject/Script.h"
-#include "UObject/Stack.h"
 
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardNodeTestUtils.h"
@@ -90,50 +87,6 @@ struct FCallerBlueprint
 
     UBlueprint* Blueprint = nullptr;
     UK2Node_CallFunction* CallNode = nullptr;
-};
-
-/** Blueprint runtime errors raised while it listens. */
-struct FScriptErrorListener
-{
-    /** A Blueprint runtime error. */
-    struct FError
-    {
-        /** The node the error is attributed to. */
-        UEdGraphNode* Node = nullptr;
-
-        /** The kind of the error. */
-        EBlueprintExceptionType::Type Type = EBlueprintExceptionType::Breakpoint;
-
-        /** The message of the error. */
-        FString Message;
-    };
-
-    FScriptErrorListener()
-    {
-        Handle = FBlueprintCoreDelegates::OnScriptException.AddLambda( [ this ]( const UObject* ActiveObject, const FFrame& Frame, const FBlueprintExceptionInfo& Info )
-        {
-            // The debugger also raises its tracepoints and breakpoints through this delegate
-            const EBlueprintExceptionType::Type Type = Info.GetType();
-            if( Type == EBlueprintExceptionType::Breakpoint || Type == EBlueprintExceptionType::Tracepoint || Type == EBlueprintExceptionType::WireTracepoint )
-                return;
-
-            FError& Error = Errors.AddDefaulted_GetRef();
-            Error.Type = Type;
-            Error.Message = Info.GetDescription().ToString();
-
-            // Offset of the current opcode, like the Blueprint debugger
-            const int32 CodeOffset = Frame.Code - Frame.Node->Script.GetData() - 1;
-            Error.Node = FKismetDebugUtilities::FindSourceNodeForCodeLocation( ActiveObject, Frame.Node, CodeOffset, /* bAllowImpreciseHit */ true );
-        } );
-    }
-
-    ~FScriptErrorListener()
-    {
-        FBlueprintCoreDelegates::OnScriptException.Remove( Handle );
-    }
-
-    TArray<FError> Errors;
-    FDelegateHandle Handle;
 };
 
 } // namespace Tests

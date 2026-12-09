@@ -5,6 +5,7 @@
 
 #include "AssetToolsModule.h"
 #include "Blueprint/UserWidget.h"
+#include "EdGraphUtilities.h"
 #include "Editor.h"
 #include "IAssetTools.h"
 #include "Misc/CoreDelegates.h"
@@ -14,6 +15,8 @@
 #include "WidgetBlueprintEditor.h"
 
 #include "InteractiveStoryboardBoardAssetTypeActions.h"
+#include "InteractiveStoryboardBoardNodeRefresher.h"
+#include "InteractiveStoryboardPinFactory.h"
 #include "InteractiveStoryboardScene.h"
 #include "InteractiveStoryboardSceneDetails.h"
 
@@ -30,6 +33,12 @@ FInteractiveStoryboardEditorModule::StartupModule()
     PropertyEditorModule.NotifyCustomizationModuleChanged();
 
     RegisterAssetTypeActions();
+
+    PinFactory = MakeShared<FInteractiveStoryboardPinFactory>();
+    FEdGraphUtilities::RegisterVisualPinFactory( PinFactory );
+
+    BoardNodeRefresher = MakeShared<FInteractiveStoryboardBoardNodeRefresher>();
+    BoardNodeRefresher->Register();
 
     // The module starts before the editor exists (Default loading phase)
     if( GEditor )
@@ -53,6 +62,14 @@ FInteractiveStoryboardEditorModule::ShutdownModule()
         AssetEditorSubsystem->OnAssetEditorOpened().Remove( AssetEditorOpenedHandle );
     }
     AssetEditorOpenedHandle.Reset();
+
+    BoardNodeRefresher.Reset();
+
+    if( PinFactory.IsValid() )
+    {
+        FEdGraphUtilities::UnregisterVisualPinFactory( PinFactory );
+        PinFactory.Reset();
+    }
 
     UnregisterAssetTypeActions();
 
