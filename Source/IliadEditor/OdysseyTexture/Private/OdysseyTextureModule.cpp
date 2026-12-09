@@ -3,16 +3,30 @@
 
 #include "OdysseyTextureModule.h"
 
+#include "Misc/CoreDelegates.h"
+
+#include "OdysseyTextureImportLayerStackResetter.h"
+
 #define LOCTEXT_NAMESPACE "TextureEditor"
 
 void
 FOdysseyTextureModule::StartupModule()
 {
+    // GEditor, needed by the resetter, does not exist yet at this loading phase
+    FCoreDelegates::GetOnPostEngineInit().AddRaw(this, &FOdysseyTextureModule::CreateImportLayerStackResetter);
 }
 
 void
 FOdysseyTextureModule::ShutdownModule()
 {
+    FCoreDelegates::GetOnPostEngineInit().RemoveAll(this);
+    mImportLayerStackResetter.Reset();
+}
+
+void
+FOdysseyTextureModule::CreateImportLayerStackResetter()
+{
+    mImportLayerStackResetter = MakeUnique<FOdysseyTextureImportLayerStackResetter>();
 }
 
 IMPLEMENT_MODULE( FOdysseyTextureModule, OdysseyTexture );

@@ -39,6 +39,13 @@ public:
      * @return UOdysseyTextureLayerStack*
      */
     UOdysseyTextureLayerStack* GetLayerStack();
+
+    /**
+     * @brief Replace the Layer Stack by a single raster layer built from the texture source, keeping palettes and tool collections
+     * Use it when the texture source was replaced outside of the layer stack, e.g. by an import.
+     */
+    void ResetLayerStack();
+
     UTexture2D* GetTexture();
 
 private:

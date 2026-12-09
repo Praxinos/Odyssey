@@ -3,6 +3,9 @@
 #pragma once
 
 #include "Modules/ModuleManager.h"
+#include "Templates/UniquePtr.h"
+
+class FOdysseyTextureImportLayerStackResetter;
 
 class FOdysseyTextureModule
     : public IModuleInterface
@@ -11,4 +14,11 @@ public:
     // IModuleInterface interface
     virtual void StartupModule() override;
     virtual void ShutdownModule() override;
+
+private:
+    void CreateImportLayerStackResetter();
+
+private:
+    /** Resets layer stacks of imported textures; created after engine init, destroyed on module shutdown. */
+    TUniquePtr<FOdysseyTextureImportLayerStackResetter> mImportLayerStackResetter;
 };

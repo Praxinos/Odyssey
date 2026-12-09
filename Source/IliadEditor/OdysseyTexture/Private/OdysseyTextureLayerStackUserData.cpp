@@ -68,6 +68,24 @@ UOdysseyTextureLayerStackUserData::GetLayerStack()
     return LayerStack;
 }
 
+void
+UOdysseyTextureLayerStackUserData::ResetLayerStack()
+{
+    if (!LayerStack)
+    {
+        return;
+    }
+
+    // Creation reuses the fixed name "LayerStack": move the old stack aside so the next one is a new object
+    UPackage* transientPackage = GetTransientPackage();
+    LayerStack->Rename(nullptr, transientPackage, REN_DontCreateRedirectors | REN_NonTransactional);
+
+    // Assign only once built: creation broadcasts OnCurrentLayerChanged, and a listener calling GetLayerStack() on a null LayerStack would start a second creation
+    UOdysseyTextureLayerStack* newLayerStack = UOdysseyTextureLayerStack::CreateFromTexture(GetTexture(), this);
+    LayerStack = newLayerStack;
+    MarkPackageDirty();
+}
+
 UTexture2D*
 UOdysseyTextureLayerStackUserData::GetTexture()
 {
