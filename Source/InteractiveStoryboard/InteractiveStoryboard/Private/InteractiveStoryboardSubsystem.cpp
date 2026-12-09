@@ -43,6 +43,12 @@ struct FEnteredPanelValue
 } // namespace
 
 void
+UInteractiveStoryboardSubsystem::ReportUnknownBoardOutputValue( const UInteractiveStoryboardBoard* Board, FName OutputValue ) //static
+{
+    ReportError( FString::Printf( TEXT( "Play Board: board '%s' exits with '%s', an output value the node does not know: refresh the node" ), *GetNameSafe( Board ), *OutputValue.ToString() ), { Board } );
+}
+
+void
 UInteractiveStoryboardSubsystem::Initialize( FSubsystemCollectionBase& Collection )
 {
     Super::Initialize( Collection );

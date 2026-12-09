@@ -7,11 +7,14 @@
 #include "Modules/ModuleManager.h"
 
 class IAssetTypeActions;
+struct FGraphPanelPinFactory;
 
 namespace Odyssey
 {
 namespace InteractiveStoryboard
 {
+
+class FInteractiveStoryboardBoardNodeRefresher;
 
 /**
  * Editor module of the Interactive Storyboard feature.
@@ -22,6 +25,12 @@ namespace InteractiveStoryboard
  * When a scene opens in the Widget Blueprint editor, its root (the scene
  * itself) is selected, so the Details panel displays the scene settings
  * (output values, background) right away.
+ *
+ * For the Play Board nodes:
+ * - their Input Value pin is edited with the list of the input values
+ *   of their board (see FInteractiveStoryboardPinFactory)
+ * - they are refreshed when their board changes (see
+ *   FInteractiveStoryboardBoardNodeRefresher)
  */
 class FInteractiveStoryboardEditorModule
     : public IModuleInterface
@@ -54,6 +63,12 @@ private:
 
     /** Asset type actions of the boards. */
     TSharedPtr<IAssetTypeActions> BoardAssetTypeActions;
+
+    /** Factory of the widgets of the Name pins edited with a list of values. */
+    TSharedPtr<FGraphPanelPinFactory> PinFactory;
+
+    /** Refresher of the Play Board nodes when their board changes. */
+    TSharedPtr<FInteractiveStoryboardBoardNodeRefresher> BoardNodeRefresher;
 };
 
 } // namespace InteractiveStoryboard

@@ -204,6 +204,27 @@ BoardValue( const TCHAR* Value )
 }
 
 /**
+ * Emulate an edition of a property of a board in the Details panel.
+ *
+ * Call PreEditChange(), apply the edition, then call
+ * PostEditChangeProperty(). Return false if the property is not found.
+ */
+inline bool
+EditBoardProperty( UInteractiveStoryboardBoard& Board, const TCHAR* PropertyName, EPropertyChangeType::Type ChangeType, TFunctionRef<void()> Edit )
+{
+    FProperty* Property = FindFProperty<FProperty>( UInteractiveStoryboardBoard::StaticClass(), PropertyName );
+    if( !Property )
+        return false;
+
+    Board.PreEditChange( Property );
+    Edit();
+    FPropertyChangedEvent PropertyChangedEvent( Property, ChangeType );
+    Board.PostEditChangeProperty( PropertyChangedEvent );
+
+    return true;
+}
+
+/**
  * Valid storyboard, without validation errors nor warnings:
  *
  *   Board 'Chapter' (inputs: Start, Retry / outputs: Win, Lose)
