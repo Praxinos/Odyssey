@@ -9,9 +9,12 @@
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardBoardTypes.h"
+#include "InteractiveStoryboardErrors.h"
 #include "InteractiveStoryboardModule.h"
 #include "InteractiveStoryboardScene.h"
 #include "InteractiveStoryboardScenePanel.h"
+
+using Odyssey::InteractiveStoryboard::ReportError;
 
 namespace
 {
@@ -61,7 +64,7 @@ UInteractiveStoryboardSubsystem::PlayScene( UInteractiveStoryboardScene* Scene, 
 {
     if( !Scene )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "PlayScene: no scene to play" ) );
+        ReportError( TEXT( "PlayScene: no scene to play" ) );
         return;
     }
 
@@ -94,7 +97,7 @@ UInteractiveStoryboardSubsystem::PlayBoard( UInteractiveStoryboardBoard* Board, 
 {
     if( !Board )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "PlayBoard: no board to play" ) );
+        ReportError( TEXT( "PlayBoard: no board to play" ) );
         return;
     }
 
@@ -131,7 +134,7 @@ UInteractiveStoryboardSubsystem::ExitBoard( FName OutputValue )
 {
     if( BoardFrames.IsEmpty() )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "ExitBoard: no board is played, '%s' is ignored" ), *OutputValue.ToString() );
+        ReportError( FString::Printf( TEXT( "ExitBoard: no board is played, '%s' is ignored" ), *OutputValue.ToString() ) );
         return false;
     }
 
@@ -139,7 +142,7 @@ UInteractiveStoryboardSubsystem::ExitBoard( FName OutputValue )
     UInteractiveStoryboardBoard* Board = BoardFrames[0].Board;
     if( !Board->IsOutputValue( OutputValue ) )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "ExitBoard: board '%s' cannot exit with '%s': this value is not one of its output values" ), *Board->GetName(), *OutputValue.ToString() );
+        ReportError( FString::Printf( TEXT( "ExitBoard: board '%s' cannot exit with '%s': this value is not one of its output values" ), *Board->GetName(), *OutputValue.ToString() ), { Board } );
         return false;
     }
 
@@ -164,14 +167,14 @@ UInteractiveStoryboardSubsystem::ExitScene( FName OutputValue )
     UInteractiveStoryboardScene* Scene = CurrentScene.Get();
     if( !Scene )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "ExitScene: no scene is played, '%s' is ignored" ), *OutputValue.ToString() );
+        ReportError( FString::Printf( TEXT( "ExitScene: no scene is played, '%s' is ignored" ), *OutputValue.ToString() ) );
         return false;
     }
 
     // Checked first, so an invalid value leaves the scene displayed
     if( !Scene->IsOutputValue( OutputValue ) )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "ExitScene: scene '%s' cannot exit with '%s': this value is not one of its output values" ), *Scene->GetName(), *OutputValue.ToString() );
+        ReportError( FString::Printf( TEXT( "ExitScene: scene '%s' cannot exit with '%s': this value is not one of its output values" ), *Scene->GetName(), *OutputValue.ToString() ), { Scene->GetClass() } );
         return false;
     }
 
@@ -237,8 +240,8 @@ UInteractiveStoryboardSubsystem::AdvanceBoard( FInteractiveStoryboardStep Step )
 
         if( Step.Kind == EInteractiveStoryboardStepKind::None )
         {
-            // The board already logged why
-            UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "PlayBoard: board '%s' stops, it has no next step" ), *Board->GetName() );
+            // The board already reported why
+            UE_LOG( LogInteractiveStoryboard, Log, TEXT( "PlayBoard: board '%s' stops, it has no next step" ), *Board->GetName() );
             EndBoard( NAME_None, /* bIsOutputValueValid */ false );
             return;
         }
@@ -263,7 +266,7 @@ UInteractiveStoryboardSubsystem::AdvanceBoard( FInteractiveStoryboardStep Step )
         // Not expected: the links of a board only lead to the input values of its panels, so to an existing panel with content
         if( !Panel )
         {
-            UE_LOG( LogInteractiveStoryboard, Error, TEXT( "PlayBoard: board '%s' stops, panel '%s' cannot be played" ), *Board->GetName(), *PanelName.ToString() );
+            ReportError( FString::Printf( TEXT( "PlayBoard: board '%s' stops, panel '%s' cannot be played" ), *Board->GetName(), *PanelName.ToString() ), { Board } );
             EndBoard( NAME_None, /* bIsOutputValueValid */ false );
             return;
         }
@@ -277,7 +280,7 @@ UInteractiveStoryboardSubsystem::AdvanceBoard( FInteractiveStoryboardStep Step )
         Entered.Value = Step.Value;
         if( EnteredPanelValues.Contains( Entered ) )
         {
-            UE_LOG( LogInteractiveStoryboard, Error, TEXT( "PlayBoard: board '%s' stops, its links loop through '%s' of panel '%s' without playing a scene" ), *Board->GetName(), *Step.Value.ToString(), *PanelName.ToString() );
+            ReportError( FString::Printf( TEXT( "PlayBoard: board '%s' stops, its links loop through '%s' of panel '%s' without playing a scene" ), *Board->GetName(), *Step.Value.ToString(), *PanelName.ToString() ), { Board } );
             EndBoard( NAME_None, /* bIsOutputValueValid */ false );
             return;
         }
@@ -310,7 +313,7 @@ UInteractiveStoryboardSubsystem::AdvanceBoard( FInteractiveStoryboardStep Step )
             const bool bIsAlreadyPlayed = BoardFrames.ContainsByPredicate( [SubBoard]( const FInteractiveStoryboardBoardFrame& Frame ) { return Frame.Board == SubBoard; } );
             if( bIsAlreadyPlayed )
             {
-                UE_LOG( LogInteractiveStoryboard, Error, TEXT( "PlayBoard: board '%s' stops, its board panel '%s' plays board '%s', which contains it" ), *Board->GetName(), *PanelName.ToString(), *SubBoard->GetName() );
+                ReportError( FString::Printf( TEXT( "PlayBoard: board '%s' stops, its board panel '%s' plays board '%s', which contains it" ), *Board->GetName(), *PanelName.ToString(), *SubBoard->GetName() ), { Board, SubBoard } );
                 EndBoard( NAME_None, /* bIsOutputValueValid */ false );
                 return;
             }
@@ -323,7 +326,7 @@ UInteractiveStoryboardSubsystem::AdvanceBoard( FInteractiveStoryboardStep Step )
             continue;
         }
 
-        UE_LOG( LogInteractiveStoryboard, Error, TEXT( "PlayBoard: board '%s' stops, panel '%s' cannot be played" ), *Board->GetName(), *PanelName.ToString() );
+        ReportError( FString::Printf( TEXT( "PlayBoard: board '%s' stops, panel '%s' cannot be played" ), *Board->GetName(), *PanelName.ToString() ), { Board } );
         EndBoard( NAME_None, /* bIsOutputValueValid */ false );
         return;
     }

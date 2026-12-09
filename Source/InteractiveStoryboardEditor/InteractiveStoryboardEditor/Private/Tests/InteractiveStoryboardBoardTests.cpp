@@ -160,16 +160,16 @@ FInteractiveStoryboardBoardResolveLinkDeadEndsTest::RunTest( const FString& Para
 
     UInteractiveStoryboardBoard* Board = Storyboard.ChapterBoard;
 
-    AddExpectedMessagePlain( TEXT( "is not an input value of the board, nor an output value of one of its panels" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 3 );
+    AddExpectedMessagePlain( TEXT( "is not an input value of the board, nor an output value of one of its panels" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 3 );
     TestFalse( TEXT( "An unknown board input leads nowhere" ), Board->ResolveLink( BoardValue( TEXT( "Unknown" ) ) ).IsValid() );
     TestFalse( TEXT( "An output value of another panel leads nowhere" ), Board->ResolveLink( PanelValue( Storyboard.Intro, TEXT( "Done" ) ) ).IsValid() );
     TestFalse( TEXT( "An input value of a panel is not a source" ), Board->ResolveLink( PanelValue( Storyboard.Intro, TEXT( "Enter" ) ) ).IsValid() );
 
-    AddExpectedMessagePlain( TEXT( "has no link" ), ELogVerbosity::Warning );
+    AddExpectedMessagePlain( TEXT( "has no link" ), ELogVerbosity::Error );
     Board->RemoveLinks( PanelValue( Storyboard.End, TEXT( "Again" ) ) );
     TestFalse( TEXT( "An output value without link leads nowhere" ), Board->ResolveLink( PanelValue( Storyboard.End, TEXT( "Again" ) ) ).IsValid() );
 
-    AddExpectedMessagePlain( TEXT( "which is not an input value of one of its panels" ), ELogVerbosity::Warning );
+    AddExpectedMessagePlain( TEXT( "which is not an input value of one of its panels" ), ELogVerbosity::Error );
     Board->RemovePanel( Storyboard.End );
     TestFalse( TEXT( "A link to a removed panel leads nowhere" ), Board->ResolveLink( PanelValue( Storyboard.Combat, TEXT( "Won" ) ) ).IsValid() );
 
@@ -210,10 +210,10 @@ FInteractiveStoryboardBoardStepsTest::RunTest( const FString& Parameters )
     TestNull( TEXT( "Next step to the board output: no panel" ), ExitStep.Panel.Get() );
     TestEqual( TEXT( "Next step to the board output: the output of the board" ), ExitStep.Value, FName( TEXT( "Lose" ) ) );
 
-    AddExpectedMessagePlain( TEXT( "is not an input value of the board" ), ELogVerbosity::Warning );
+    AddExpectedMessagePlain( TEXT( "is not an input value of the board" ), ELogVerbosity::Error );
     TestEqual( TEXT( "An unknown entry has no step" ), Board->GetEntryStep( TEXT( "Unknown" ) ).Kind, EInteractiveStoryboardStepKind::None );
 
-    AddExpectedMessagePlain( TEXT( "is not a panel of the board" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 2 );
+    AddExpectedMessagePlain( TEXT( "is not a panel of the board" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 2 );
     TestEqual( TEXT( "A panel of another board has no next step" ), Board->GetNextStep( Storyboard.Fight, TEXT( "Won" ) ).Kind, EInteractiveStoryboardStepKind::None );
     TestEqual( TEXT( "A null panel has no next step" ), Board->GetNextStep( nullptr, TEXT( "Won" ) ).Kind, EInteractiveStoryboardStepKind::None );
 
