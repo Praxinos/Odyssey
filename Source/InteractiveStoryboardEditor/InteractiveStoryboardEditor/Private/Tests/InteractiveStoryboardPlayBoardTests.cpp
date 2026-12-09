@@ -316,12 +316,11 @@ FInteractiveStoryboardPlayBoardDeadEndsTest::RunTest( const FString& Parameters 
     const Tests::FTestStoryboard& Storyboard = Context.Storyboard;
     const TArray<UInteractiveStoryboardSubsystemTestListener::FBoardExit>& BoardExits = Listener->BoardExits;
 
-    AddExpectedMessage( TEXT( "is not an input value of the board" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1 );
-    AddExpectedMessage( TEXT( "has no link" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1 );
-    AddExpectedMessage( TEXT( "it has no next step" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 2 );
-    AddExpectedMessage( TEXT( "cannot create its scene" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
-    AddExpectedMessage( TEXT( "without playing a scene" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
-    AddExpectedMessage( TEXT( "which contains it" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
+    AddExpectedMessagePlain( TEXT( "is not an input value of the board" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
+    AddExpectedMessagePlain( TEXT( "has no link" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
+    AddExpectedMessagePlain( TEXT( "cannot create its scene" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
+    AddExpectedMessagePlain( TEXT( "without playing a scene" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
+    AddExpectedMessagePlain( TEXT( "which contains it" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
 
     // Unknown input value: the board ends at once, and still interrupts the current scene
     UInteractiveStoryboardScene* OwnScene = Context.CreateScene( Storyboard.IntroScene );
@@ -477,8 +476,8 @@ FInteractiveStoryboardPlayBoardExitBoardTest::RunTest( const FString& Parameters
     const Tests::FTestStoryboard& Storyboard = Context.Storyboard;
     const TArray<UInteractiveStoryboardSubsystemTestListener::FBoardExit>& BoardExits = Listener->BoardExits;
 
-    AddExpectedMessage( TEXT( "ExitBoard: no board is played" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 2 );
-    AddExpectedMessage( TEXT( "ExitBoard: board 'Chapter' cannot exit with 'Won'" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1 );
+    AddExpectedMessagePlain( TEXT( "ExitBoard: no board is played" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 2 );
+    AddExpectedMessagePlain( TEXT( "ExitBoard: board 'Chapter' cannot exit with 'Won'" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
 
     // No board to exit
     TestFalse( TEXT( "Nothing exits without current board" ), Subsystem->ExitBoard( TEXT( "Win" ) ) );

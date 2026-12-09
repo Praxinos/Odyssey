@@ -324,7 +324,7 @@ FInteractiveStoryboardSceneRuntimeTest::RunTest( const FString& Parameters )
         } );
 
     // Invalid values are refused
-    AddExpectedMessage( TEXT( "is not one of its output values" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 2 );
+    AddExpectedMessage( TEXT( "is not one of its output values" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 2 );
     TestFalse( TEXT( "An unknown output value is refused" ), Scene->ExitScene( TEXT( "Up" ) ) );
     TestFalse( TEXT( "None is refused" ), Scene->ExitScene( NAME_None ) );
     TestEqual( TEXT( "Nothing is broadcast for refused values" ), AnyExitCount, 0 );

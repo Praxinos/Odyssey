@@ -13,7 +13,10 @@
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SOverlay.h"
 
+#include "InteractiveStoryboardErrors.h"
 #include "InteractiveStoryboardModule.h"
+
+using Odyssey::InteractiveStoryboard::ReportError;
 
 UInteractiveStoryboardScene::UInteractiveStoryboardScene( const FObjectInitializer& ObjectInitializer )
     : Super( ObjectInitializer )
@@ -40,7 +43,7 @@ UInteractiveStoryboardScene::ExitScene( FName OutputValue )
 {
     if( !IsOutputValue( OutputValue ) )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "Scene '%s' cannot exit with '%s': this value is not one of its output values" ), *GetName(), *OutputValue.ToString() );
+        ReportError( FString::Printf( TEXT( "Scene '%s' cannot exit with '%s': this value is not one of its output values" ), *GetName(), *OutputValue.ToString() ), { GetClass() } );
         return false;
     }
 

@@ -8,8 +8,11 @@
 #endif
 
 #include "InteractiveStoryboardBoardPanel.h"
+#include "InteractiveStoryboardErrors.h"
 #include "InteractiveStoryboardModule.h"
 #include "InteractiveStoryboardPanel.h"
+
+using Odyssey::InteractiveStoryboard::ReportError;
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoard"
 
@@ -116,20 +119,20 @@ UInteractiveStoryboardBoard::ResolveLink( const FInteractiveStoryboardEndpoint& 
 {
     if( CheckEndpoint( Source, /* bIsSource */ true ) != EEndpointError::None )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "Board '%s': %s is not an input value of the board, nor an output value of one of its panels" ), *GetName(), *DescribeEndpoint( Source ).ToString() );
+        ReportError( FString::Printf( TEXT( "Board '%s': %s is not an input value of the board, nor an output value of one of its panels" ), *GetName(), *DescribeEndpoint( Source ).ToString() ), { this } );
         return FInteractiveStoryboardEndpoint();
     }
 
     const FInteractiveStoryboardLink* Link = FindLink( Source );
     if( !Link )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "Board '%s': %s has no link" ), *GetName(), *DescribeEndpoint( Source ).ToString() );
+        ReportError( FString::Printf( TEXT( "Board '%s': %s has no link" ), *GetName(), *DescribeEndpoint( Source ).ToString() ), { this } );
         return FInteractiveStoryboardEndpoint();
     }
 
     if( CheckEndpoint( Link->Target, /* bIsSource */ false ) != EEndpointError::None )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "Board '%s': %s leads to %s, which is not an input value of one of its panels, nor an output value of the board" ), *GetName(), *DescribeEndpoint( Source ).ToString(), *DescribeEndpoint( Link->Target ).ToString() );
+        ReportError( FString::Printf( TEXT( "Board '%s': %s leads to %s, which is not an input value of one of its panels, nor an output value of the board" ), *GetName(), *DescribeEndpoint( Source ).ToString(), *DescribeEndpoint( Link->Target ).ToString() ), { this } );
         return FInteractiveStoryboardEndpoint();
     }
 
@@ -147,7 +150,7 @@ UInteractiveStoryboardBoard::GetNextStep( UInteractiveStoryboardPanel* Panel, FN
 {
     if( !Panel || !Panels.Contains( Panel ) )
     {
-        UE_LOG( LogInteractiveStoryboard, Warning, TEXT( "Board '%s': panel '%s' is not a panel of the board" ), *GetName(), Panel ? *Panel->GetDisplayName().ToString() : TEXT( "None" ) );
+        ReportError( FString::Printf( TEXT( "Board '%s': panel '%s' is not a panel of the board" ), *GetName(), Panel ? *Panel->GetDisplayName().ToString() : TEXT( "None" ) ), { this } );
         return FInteractiveStoryboardStep();
     }
 

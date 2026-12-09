@@ -6,8 +6,12 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "GameFramework/PlayerController.h"
 
+#include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardErrors.h"
 #include "InteractiveStoryboardModule.h"
 #include "InteractiveStoryboardScene.h"
+
+using Odyssey::InteractiveStoryboard::ReportError;
 
 UInteractiveStoryboardScenePanel::UInteractiveStoryboardScenePanel( const FObjectInitializer& ObjectInitializer )
     : Super( ObjectInitializer )
@@ -40,7 +44,7 @@ UInteractiveStoryboardScenePanel::CreateScene( UObject* WorldContextObject, APla
     UClass* Class = SceneClass.Get();
     if( !Class || Class->HasAnyClassFlags( CLASS_Abstract ) )
     {
-        UE_LOG( LogInteractiveStoryboard, Error, TEXT( "Scene panel '%s' cannot create its scene: it has no scene class, or an abstract one" ), *GetDisplayName().ToString() );
+        ReportError( FString::Printf( TEXT( "Scene panel '%s' cannot create its scene: it has no scene class, or an abstract one" ), *GetDisplayName().ToString() ), { GetTypedOuter<UInteractiveStoryboardBoard>(), Class } );
         return nullptr;
     }
 
