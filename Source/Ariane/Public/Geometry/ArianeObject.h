@@ -336,32 +336,32 @@ protected:
 
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FName Name;
 
-    UPROPERTY( EditAnywhere, meta = (IgnoreForMemberInitializationTest) )
+    UPROPERTY( EditAnywhere, Category = "Default", meta = (IgnoreForMemberInitializationTest) )
     FGuid Guid;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FArianeObjectID ParentID;
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     bool bVisible;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     bool bExpanded;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FArianeTagID> Tags;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FInstancedStruct> InstancedTags;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     EArianeAllocationModel AllocationModel;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FTransform LocalTransform;
 
     // Position among the parent's children. Children is not serialized: it is rebuilt in allocation order at load

@@ -53,10 +53,10 @@ protected:
     virtual FArianeObject* CopyShape( const FCopyArgs& CopyArgs ) override;
 
 protected :
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     double Width;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     double Height;
 };
 

@@ -77,7 +77,7 @@ protected:
     virtual void SetPosition_Private( const FVector& InPosition );
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FVector Position;
 };
 

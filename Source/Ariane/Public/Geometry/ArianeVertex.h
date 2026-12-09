@@ -150,19 +150,19 @@ protected:
     virtual void SetPosition_Private( const FVector& InPosition );
 
 public:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FGuid Guid;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FArianeObjectID OwnerID;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     double Radius;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FVector Normal;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     bool bHandleAligned;
 
     UPROPERTY()

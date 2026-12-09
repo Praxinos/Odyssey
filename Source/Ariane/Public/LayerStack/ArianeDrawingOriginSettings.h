@@ -24,33 +24,33 @@ struct ARIANE_API FArianeDrawingOriginSettings
         return *Distances[(uint8)DrawingOrientation];
     }
 
-    UPROPERTY( EditAnywhere
+    UPROPERTY( EditAnywhere, Category = "Default"
              , meta = ( ToolTip = "Drawing Orientation" ) )
     EArianeDrawingOrientation DrawingOrientation = EArianeDrawingOrientation::View;
 
-    UPROPERTY( EditAnywhere
+    UPROPERTY( EditAnywhere, Category = "Default"
              , meta = ( ToolTip = "Drawing Coordinate System" ) )
     EArianeDrawingCoordinateSystem DrawingCoordinateSystem = EArianeDrawingCoordinateSystem::Layer;
 
-    UPROPERTY( EditAnywhere
+    UPROPERTY( EditAnywhere, Category = "Default"
              , meta = ( DisplayName = "Drawing Distance To Plane", ToolTip = "Drawing distance to plane"
                       , EditCondition = "DrawingOrientation == EArianeDrawingOrientation::XY"
                       , EditConditionHides ) )
     float DistanceToPlaneXY = 0.0f;
 
-    UPROPERTY( EditAnywhere
+    UPROPERTY( EditAnywhere, Category = "Default"
              , meta = ( DisplayName = "Drawing Distance To Plane", ToolTip = "Drawing distance to plane"
                       , EditCondition = "DrawingOrientation == EArianeDrawingOrientation::YZ"
                       , EditConditionHides ) )
     float DistanceToPlaneYZ = 0.0f;
 
-    UPROPERTY( EditAnywhere
+    UPROPERTY( EditAnywhere, Category = "Default"
              , meta = ( DisplayName = "Drawing Distance To Plane", ToolTip = "Drawing distance to plane"
                       , EditCondition = "DrawingOrientation == EArianeDrawingOrientation::ZX"
                       , EditConditionHides ) )
     float DistanceToPlaneZX = 0.0f;
 
-    UPROPERTY( EditAnywhere
+    UPROPERTY( EditAnywhere, Category = "Default"
              , meta = ( DisplayName = "Drawing Distance To Plane", ToolTip = "Drawing distance to plane"
                       , EditCondition = "DrawingOrientation == EArianeDrawingOrientation::View"
                       , EditConditionHides ) )

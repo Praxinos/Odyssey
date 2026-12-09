@@ -121,10 +121,10 @@ protected:
     bool HasPressureVariation( const FSubPoint& From, const FSubPoint& To, double Tolerance );
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FArianeHandleSegment Handle0;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FArianeHandleSegment Handle1;
 };
 

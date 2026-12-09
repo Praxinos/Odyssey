@@ -56,10 +56,10 @@ protected:
     virtual FArianeObject* CopyShape( const FCopyArgs& CopyArgs ) override;
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     uint32 CornerCount;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     double Radius;
 };
 

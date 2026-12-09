@@ -245,13 +245,13 @@ struct ARIANE_API FArianeSegment
         void Init();
 
     public:
-        UPROPERTY( EditAnywhere, meta = (IgnoreForMemberInitializationTest) )
+        UPROPERTY( EditAnywhere, Category = "Default", meta = (IgnoreForMemberInitializationTest) )
         FGuid Guid;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FArianeObjectID OwnerID;
 
-        UPROPERTY( EditAnywhere )
+        UPROPERTY( EditAnywhere, Category = "Default" )
         FArianeVertexID Vertices[2];
 
         UPROPERTY()

@@ -36,16 +36,16 @@ protected:
     void BuildSegmentLookup();
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FArianeKeyedVertex> KeyedVertices;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FArianeKeyedSegment> KeyedLinearSegments;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     TArray<FArianeKeyedSegmentCubic> KeyedCubicSegments;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FColor KeyedColor;
 
     // Caches: Guid -> index. Not serialized, rebuilt on first use by GetKeyedVertex() and GetKeyedSegment()

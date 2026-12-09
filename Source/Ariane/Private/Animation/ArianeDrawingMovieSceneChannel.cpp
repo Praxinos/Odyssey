@@ -63,9 +63,9 @@ void FArianeDrawingMovieSceneChannel::DeleteKeysFrom(FFrameNumber InTime, bool b
     GetData().DeleteKeysFrom(InTime, bDeleteKeysBefore);
 }
 
-void FArianeDrawingMovieSceneChannel::ChangeFrameResolution(FFrameRate SourceRate, FFrameRate DestinationRate)
+void FArianeDrawingMovieSceneChannel::RemapTimes(const UE::MovieScene::IRetimingInterface& Retimer)
 {
-    GetData().ChangeFrameResolution(SourceRate, DestinationRate);
+    GetData().RemapTimes(Retimer);
 }
 
 TRange<FFrameNumber> FArianeDrawingMovieSceneChannel::ComputeEffectiveRange() const

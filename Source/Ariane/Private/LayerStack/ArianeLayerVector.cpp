@@ -282,7 +282,7 @@ FArianeGeometryProxy::DrawMeshItem( const FArianeMeshRenderItem& Item
             if( View->IsPerspectiveProjection() )
             {
                 const FVector C = View->ViewMatrices.GetViewOrigin();
-                const float DepthEpsilon = 1e-4;
+                const float DepthEpsilon = 1e-4f;
                 const float s = 1.f + DepthEpsilon;
                 // note: the scaling is centered on the camera.
                 ItemWorldMatrix.SetAxis( 0, ItemWorldMatrix.GetScaledAxis( EAxis::X ) * s );

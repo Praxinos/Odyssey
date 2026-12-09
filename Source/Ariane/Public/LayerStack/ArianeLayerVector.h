@@ -161,7 +161,7 @@ protected:
                                 , const FName& iCategory ) override;
 
 protected:
-    UPROPERTY( EditAnywhere, Instanced )
+    UPROPERTY( EditAnywhere, Category = "Default", Instanced )
     UArianeDrawing* Drawing;
 
     UPROPERTY( EditAnywhere, Category = VectorLayerOptions )

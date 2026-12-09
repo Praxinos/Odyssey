@@ -89,10 +89,10 @@ protected:
     void HideRenderItem();
 
 protected:
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FColor Color;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     UMaterialInterface* Material;
 
 protected:

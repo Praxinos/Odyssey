@@ -69,10 +69,10 @@ protected:
     virtual FArianeObject* CopyShape( const FCopyArgs& CopyArgs ) override;
 
 protected :
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FVector StartPoint;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FVector EndPoint;
 };
 

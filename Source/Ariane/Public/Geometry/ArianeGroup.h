@@ -82,10 +82,10 @@ public:
 
 protected:
 #if WITH_EDITORONLY_DATA
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     FColor HUDForegroundColor;
 
-    UPROPERTY( EditAnywhere )
+    UPROPERTY( EditAnywhere, Category = "Default" )
     bool bUseEditorHUDForegroundColor;
 #endif
 };
