@@ -123,7 +123,7 @@ protected:
     UPROPERTY(Transient)
     UArianePainting3DStaticMeshComponent* StaticMeshComponent;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Default", meta = (AllowPrivateAccess = "true"))
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Lighting", meta = (AllowPrivateAccess = "true"))
     bool bCastShadows;
 
     UPROPERTY()
