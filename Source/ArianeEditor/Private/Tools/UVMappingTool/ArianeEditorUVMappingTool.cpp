@@ -260,36 +260,39 @@ UArianeEditorUVMappingTool::DrawMappingRectHUD( FCanvas* Canvas
                                               , const FLinearColor& Color )
 {
     FIntRect UVMappingRect = GetMappingRect();
+    // the rectangle is in screen pixels, the HUD is drawn with DPI scaling
+    FVector2D HUDMin = ScreenToHUD( ViewportClient, FVector2D( UVMappingRect.Min.X, UVMappingRect.Min.Y ) );
+    FVector2D HUDMax = ScreenToHUD( ViewportClient, FVector2D( UVMappingRect.Max.X, UVMappingRect.Max.Y ) );
 
     DrawLineHUD( Canvas
                , ViewportClient
                , View
-               , FVector2D( UVMappingRect.Min.X, UVMappingRect.Min.Y )
-               , FVector2D( UVMappingRect.Max.X, UVMappingRect.Min.Y )
+               , FVector2D( HUDMin.X, HUDMin.Y )
+               , FVector2D( HUDMax.X, HUDMin.Y )
                , Color
                , 1.0f );
 
     DrawLineHUD( Canvas
                , ViewportClient
                , View
-               , FVector2D( UVMappingRect.Max.X, UVMappingRect.Min.Y )
-               , FVector2D( UVMappingRect.Max.X, UVMappingRect.Max.Y )
+               , FVector2D( HUDMax.X, HUDMin.Y )
+               , FVector2D( HUDMax.X, HUDMax.Y )
                , Color
                , 1.0f );
 
     DrawLineHUD( Canvas
                , ViewportClient
                , View
-               , FVector2D( UVMappingRect.Max.X, UVMappingRect.Max.Y )
-               , FVector2D( UVMappingRect.Min.X, UVMappingRect.Max.Y )
+               , FVector2D( HUDMax.X, HUDMax.Y )
+               , FVector2D( HUDMin.X, HUDMax.Y )
                , Color
                , 1.0f );
 
     DrawLineHUD( Canvas
                , ViewportClient
                , View
-               , FVector2D( UVMappingRect.Min.X, UVMappingRect.Max.Y )
-               , FVector2D( UVMappingRect.Min.X, UVMappingRect.Min.Y )
+               , FVector2D( HUDMin.X, HUDMax.Y )
+               , FVector2D( HUDMin.X, HUDMin.Y )
                , Color
                , 1.0f );
 }
