@@ -1608,4 +1608,23 @@ UArianeEditorPathEditTool::GetTooltip() const
     return FText( LOCTEXT("ariane-path-edit-tool.tooltip","Path Edit Tool") );
 }
 
+bool
+UArianeEditorPathEditTool::HasRadius() const
+{
+    return true;
+}
+
+double
+UArianeEditorPathEditTool::GetRadius() const
+{
+    return PickingRadius;
+}
+
+void
+UArianeEditorPathEditTool::SetRadius( double Radius )
+{
+    // Clamp before the cast: a negative double cast to uint32 is undefined
+    PickingRadius = static_cast<uint32>( FMath::Max( 0, FMath::RoundToInt( Radius ) ) );
+}
+
 #undef LOCTEXT_NAMESPACE

@@ -6,6 +6,7 @@
 #include "ArianeEditorToolInputProcessor.h"
 #include "ArianeEditor.h"
 #include "ArianeEditorUserSettings.h"
+#include "ArianeEditorCommands.h"
 // Ariane Headers
 #include "ArianeCore.h"
 #include "ArianePainting3DComponent.h"
@@ -53,6 +54,9 @@ UArianeEditorTool::UArianeEditorTool()
     , PointQuadTree ( nullptr )
     , SegmentQuadTree ( nullptr )
     , bHideSelectionOutline ( true )
+    , bIsAdjustingRadius ( false )
+    , RadiusAtDown ( 0.0 )
+    , MousePositionAtDown ( FVector2D::ZeroVector )
     , VertexTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Vertex_Full") ) )
     , VertexContourTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Vertex_Contour") ) )
     , HandleTexture( LoadObject<UTexture>( nullptr, TEXT("/Odyssey/HUD/T_HUD_Vector_Handle_Full") ) )
@@ -102,6 +106,12 @@ FArianeEditor*
 UArianeEditorTool::GetEditor() const
 {
     return Editor;
+}
+
+bool
+UArianeEditorTool::IsAdjustingRadius() const
+{
+    return bIsAdjustingRadius;
 }
 
 void
@@ -306,6 +316,76 @@ UArianeEditorTool::AreAllGlobalPressedKeysModifierKeys()
     }
 
     return false;
+}
+
+bool
+UArianeEditorTool::IsCommandHeld( const TSharedPtr<FUICommandInfo>& Command ) const
+{
+    // Active chords follow the user's bindings from the Editor Preferences
+    for( uint8 ChordIndex = 0; ChordIndex < static_cast<uint8>( EMultipleKeyBindingIndex::NumChords ); ++ChordIndex )
+    {
+        if( GlobalPressedKeys.Contains( Command->GetActiveChord( static_cast<EMultipleKeyBindingIndex>( ChordIndex ) )->Key ) )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void
+UArianeEditorTool::HandleMouseDown( FEditorViewportClient* ViewportClient
+                                  , FSceneView* View
+                                  , const FKey& Key
+                                  , const FArianePointerState& State )
+{
+    // The radius shortcut takes over the whole drag: the tool receives neither its down, drag nor up
+    if( ( HasRadius() ) && ( IsCommandHeld( FArianeEditorCommands::Get().SetToolRadius ) ) )
+    {
+        bIsAdjustingRadius = true;
+        RadiusAtDown = GetRadius();
+        MousePositionAtDown = FVector2D( State.ViewportX, State.ViewportY );
+    }
+    else
+    {
+        OnMouseDown( ViewportClient, View, Key, State );
+    }
+}
+
+void
+UArianeEditorTool::HandleMouseDrag( FEditorViewportClient* ViewportClient
+                                  , FSceneView* View
+                                  , const FKey& Key
+                                  , const FArianePointerState& State )
+{
+    if( bIsAdjustingRadius )
+    {
+        // Signed horizontal delta, as in OdysseyPainterEditorTool: right grows, left shrinks
+        SetRadius( RadiusAtDown + ( State.ViewportX - MousePositionAtDown.X ) / 2.0 );
+    }
+    else
+    {
+        OnMouseDrag( ViewportClient, View, Key, State );
+    }
+}
+
+void
+UArianeEditorTool::HandleMouseUp( FEditorViewportClient* ViewportClient
+                                , FSceneView* View
+                                , const FKey& Key
+                                , const FArianePointerState& State )
+{
+    if( bIsAdjustingRadius )
+    {
+        bIsAdjustingRadius = false;
+        // Through the viewport rather than FSlateApplication::SetCursorPos(): it also updates the viewport's cached
+        // mouse position, which the tools' HUD reads until the next real mouse move
+        ViewportClient->Viewport->SetMouse( FMath::RoundToInt( MousePositionAtDown.X ), FMath::RoundToInt( MousePositionAtDown.Y ) );
+    }
+    else
+    {
+        OnMouseUp( ViewportClient, View, Key, State );
+    }
 }
 
 void
@@ -661,7 +741,15 @@ UArianeEditorTool::DrawHUD ( FCanvas* Canvas, IToolsContextRenderAPI* RenderAPI 
     // The HUD would lag behind the animated drawing
     if( Editor->IsSequencerPlaying() == false )
     {
-        DrawToolHUD( Canvas, RenderAPI );
+        // The tool's HUD follows the cursor, which moves while adjusting: show the adjustment circle instead
+        if( bIsAdjustingRadius )
+        {
+            DrawRadiusAdjustmentHUD( Canvas );
+        }
+        else
+        {
+            DrawToolHUD( Canvas, RenderAPI );
+        }
     }
 }
 
@@ -842,7 +930,7 @@ UArianeEditorTool::ReadStylusInput( eStylusEventFence iUntilEventType )
         {
             //MouseDown
             bIsStylusDown = true;
-            OnMouseDown(ViewportClient, View, PressedKey, arianePointerState);
+            HandleMouseDown(ViewportClient, View, PressedKey, arianePointerState);
             mEventsConsumedSinceLastUp++;
 
             if (iUntilEventType == eStylusEventFence::kStylusDown)
@@ -851,7 +939,7 @@ UArianeEditorTool::ReadStylusInput( eStylusEventFence iUntilEventType )
         else if (packet.Type == UE::StylusInput::EPacketType::StylusUp && CanDraw())
         {
             //MouseUp
-            OnMouseUp(ViewportClient, View, PressedKey, arianePointerState);
+            HandleMouseUp(ViewportClient, View, PressedKey, arianePointerState);
             bIsStylusDown = false;
             mEventsConsumedSinceLastUp = 0;
             StopStylusInputRecord();
@@ -861,7 +949,7 @@ UArianeEditorTool::ReadStylusInput( eStylusEventFence iUntilEventType )
         }
         else if (bIsStylusDown && CanDraw())
         {
-            OnMouseDrag(ViewportClient, View, PressedKey, arianePointerState);
+            HandleMouseDrag(ViewportClient, View, PressedKey, arianePointerState);
             mEventsConsumedSinceLastUp++;
         }
     }
@@ -1204,10 +1292,10 @@ UArianeEditorTool::OnClickPress( const FInputDeviceRay& PressPos )
                                                               , PressPos.ScreenPosition.Y );
 
         if (CanDraw())
-            OnMouseDown( ViewportClient
-                       , View
-                       , PressedKey
-                       , Pointerstate);
+            HandleMouseDown( ViewportClient
+                           , View
+                           , PressedKey
+                           , Pointerstate);
     }
 }
 
@@ -1231,10 +1319,10 @@ UArianeEditorTool::OnClickDrag( const FInputDeviceRay& DragPos )
                                                               , DragPos.ScreenPosition.Y);
 
         if (CanDraw())
-            OnMouseDrag( ViewportClient
-                       , View
-                       , PressedKey
-                       , Pointerstate );
+            HandleMouseDrag( ViewportClient
+                           , View
+                           , PressedKey
+                           , Pointerstate );
     }
 }
 
@@ -1258,10 +1346,10 @@ UArianeEditorTool::OnClickRelease(const FInputDeviceRay& ReleasePos)
                                                               , ReleasePos.ScreenPosition.Y );
 
         if (CanDraw())
-            OnMouseUp( ViewportClient
-                     , View
-                     , PressedKey
-                     , Pointerstate);
+            HandleMouseUp( ViewportClient
+                         , View
+                         , PressedKey
+                         , Pointerstate);
     }
 }
 
@@ -2084,6 +2172,33 @@ UArianeEditorTool::DrawCircleHUD( FCanvas* Canvas
 
         Point0Angle = Point1Angle;
     }
+}
+
+double
+UArianeEditorTool::GetRadiusHUD( FEditorViewportClient* ViewportClient
+                               , FSceneView* View
+                               , const FVector2D& CenterViewportPosition )
+{
+    return GetRadius();
+}
+
+void
+UArianeEditorTool::DrawRadiusAdjustmentHUD( FCanvas* Canvas )
+{
+    FEditorViewportClient* ViewportClient = GetActiveViewportClient();
+    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                            , ViewportClient->GetScene()
+                                                                            , ViewportClient->EngineShowFlags ) );
+    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+    const FLinearColor HcColor = GetHighlightColor();
+    const FVector2D Center = ScreenToHUD( ViewportClient, MousePositionAtDown );
+    const double Radius = GetRadiusHUD( ViewportClient, View, MousePositionAtDown );
+
+    // Not the virtual call: PathDrawingTool's override ignores the center and draws under the cursor
+    UArianeEditorTool::DrawCircleHUD( Canvas, ViewportClient, View, Center, Radius, HcColor, 1.0f );
+    DrawLineHUD( Canvas, ViewportClient, View, Center - FVector2D( Radius, 0.0 ), Center + FVector2D( Radius, 0.0 ), FLinearColor::Gray, 1.0f );
+    DrawLineHUD( Canvas, ViewportClient, View, Center - FVector2D( 0.0, Radius ), Center + FVector2D( 0.0, Radius ), FLinearColor::Gray, 1.0f );
 }
 
 void

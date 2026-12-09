@@ -21,4 +21,5 @@ public:
     TSharedPtr<FUICommandInfo> ActivatePathEditTool;
     TSharedPtr<FUICommandInfo> ActivateEraserTool;
     TSharedPtr<FUICommandInfo> ActivatePaintBucketTool;
+    TSharedPtr<FUICommandInfo> SetToolRadius;
 };

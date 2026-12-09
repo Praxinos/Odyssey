@@ -135,6 +135,17 @@ public:
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;
 
+    /** @brief UArianeEditorTool radius override: true */
+    virtual bool HasRadius() const override;
+    /** @brief UArianeEditorTool radius override: half of Size, which is a diameter in world units */
+    virtual double GetRadius() const override;
+    /** @brief UArianeEditorTool radius override: sets Size to the diameter, with the property's minimum */
+    virtual void SetRadius( double Radius ) override;
+    /** @brief UArianeEditorTool override: the world radius projected on screen, on the drawing plane under the given position */
+    virtual double GetRadiusHUD( FEditorViewportClient* ViewportClient
+                               , FSceneView* View
+                               , const FVector2D& CenterViewportPosition ) override;
+
     /**
      * @brief Rebuilds the segment quad tree from the root group of the current vector layer, in the active viewport.
      * The tree is only used by the stroke modes: it is freed when StrokeMode is None or the current layer is not a vector layer.

@@ -1449,6 +1449,13 @@ FArianeEditor::GetCursor( EMouseCursor::Type& OutCursor )
 
     if( CurrentTool )
     {
+        // Hidden while the radius is dragged, the cursor is put back where the drag started on release
+        if( CurrentTool->IsAdjustingRadius() )
+        {
+            OutCursor = EMouseCursor::None;
+            return true;
+        }
+
         return CurrentTool->GetCursor( OutCursor );
     }
 

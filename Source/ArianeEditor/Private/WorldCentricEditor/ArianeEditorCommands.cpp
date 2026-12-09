@@ -83,6 +83,13 @@ FArianeEditorCommands::RegisterCommands()
                      , "Activate the Paint Bucket tool"
                      , EUserInterfaceActionType::Button
                      , FInputChord( EKeys::G ) );
+
+    UI_BUNDLE_COMMAND( SetToolRadius
+                     , ToolsShortcuts
+                     , "Set Tool Radius"
+                     , "Hold and drag to set the radius of the current tool"
+                     , EUserInterfaceActionType::Button
+                     , FInputChord( EKeys::Z ) );
 }
 
 #undef LOCTEXT_NAMESPACE

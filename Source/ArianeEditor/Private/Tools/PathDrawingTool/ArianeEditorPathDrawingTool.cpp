@@ -1434,4 +1434,53 @@ UArianeEditorPathDrawingTool::GetTooltip() const
     return FText( LOCTEXT("ariane-path-drawing-tool.tooltip","Path Drawing Tool") );
 }
 
+bool
+UArianeEditorPathDrawingTool::HasRadius() const
+{
+    return true;
+}
+
+double
+UArianeEditorPathDrawingTool::GetRadius() const
+{
+    return Size * 0.5;
+}
+
+void
+UArianeEditorPathDrawingTool::SetRadius( double Radius )
+{
+    // Same minimum as the property's ClampMin
+    Size = FMath::Max( 0.01, Radius * 2.0 );
+}
+
+double
+UArianeEditorPathDrawingTool::GetRadiusHUD( FEditorViewportClient* ViewportClient
+                                          , FSceneView* View
+                                          , const FVector2D& CenterViewportPosition )
+{
+    // Size is in world units on the drawing plane: measure its projection under the given position
+    FPlane DrawingPlane = GetDrawingPlane( ViewportClient, nullptr );
+    FVector RayOrigin;
+    FVector RayDirection;
+    FVector CenterWorld;
+    double RadiusHUD = 0.0;
+
+    DeprojectViewportPosition( View, CenterViewportPosition, RayOrigin, RayDirection );
+
+    if( FArianeCore::IntersectPlane( DrawingPlane, RayOrigin, RayDirection, CenterWorld ) )
+    {
+        FVector2D CenterHUD;
+        FVector2D EdgeHUD;
+
+        // Along the camera's right axis: the on-screen radius, whatever the plane's orientation
+        if( ( WorldToHUD( ViewportClient, View, CenterWorld, CenterHUD ) )
+         && ( WorldToHUD( ViewportClient, View, CenterWorld + ( Size * 0.5 ) * View->GetViewRight(), EdgeHUD ) ) )
+        {
+            RadiusHUD = FVector2D::Distance( CenterHUD, EdgeHUD );
+        }
+    }
+
+    return RadiusHUD;
+}
+
 #undef LOCTEXT_NAMESPACE

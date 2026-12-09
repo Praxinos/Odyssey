@@ -198,6 +198,13 @@ public:
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;
 
+    /** @brief UArianeEditorTool radius override: true */
+    virtual bool HasRadius() const override;
+    /** @brief UArianeEditorTool radius override: half of Size, which is a diameter in HUD pixels */
+    virtual double GetRadius() const override;
+    /** @brief UArianeEditorTool radius override: sets Size to the diameter, at least 1 pixel, and rebuilds the brush */
+    virtual void SetRadius( double Radius ) override;
+
     bool ErasePaths( FEditorViewportClient* ViewportClient
                    , FSceneView* View
                    , UArianePainting3DComponent* Painting3DComponent );

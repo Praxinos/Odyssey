@@ -1326,4 +1326,30 @@ UArianeEditorEraserTool::GetTooltip() const
     return FText( LOCTEXT("ariane-eraser-tool.tooltip","Eraser Tool") );
 }
 
+bool
+UArianeEditorEraserTool::HasRadius() const
+{
+    return true;
+}
+
+double
+UArianeEditorEraserTool::GetRadius() const
+{
+    return Size * 0.5;
+}
+
+void
+UArianeEditorEraserTool::SetRadius( double Radius )
+{
+    // At least 1 pixel: the brush texture is Size x Size
+    const int NewSize = FMath::Max( 1, FMath::RoundToInt( Radius * 2.0 ) );
+
+    // The int rounding gives the same Size on many drag events: rebuild the brush only when it changes
+    if( NewSize != Size )
+    {
+        Size = NewSize;
+        UpdateBrush();
+    }
+}
+
 #undef LOCTEXT_NAMESPACE

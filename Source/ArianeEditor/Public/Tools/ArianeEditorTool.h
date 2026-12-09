@@ -34,6 +34,7 @@ struct FSlateBrush;
 class UArianeLayer;
 class UArianeLayerVector;
 class FArianeEditorToolInputProcessor;
+class FUICommandInfo;
 
 UCLASS(Abstract)
 class ARIANEEDITOR_API UArianeEditorTool : public UInteractiveTool
@@ -267,6 +268,48 @@ private:
     void ReadStylusInput(eStylusEventFence iUntilEventType = eStylusEventFence::kNone);
     FArianePointerState StylusPacketToArianePointerState(const UE::StylusInput::FStylusInputPacket& iPacket);
 
+    /**
+     * @brief Called instead of OnMouseDown by the mouse and stylus paths: starts the radius mode when the SetToolRadius shortcut is held, otherwise forwards to the tool
+     * @param ViewportClient
+     * @param View
+     * @param Key the pressed mouse button
+     * @param State the pointer state
+     */
+    void HandleMouseDown( FEditorViewportClient* ViewportClient
+                        , FSceneView* View
+                        , const FKey& Key
+                        , const FArianePointerState& State );
+
+    /**
+     * @brief Called instead of OnMouseDrag by the mouse and stylus paths: sets the radius in radius mode, otherwise forwards to the tool
+     * @param ViewportClient
+     * @param View
+     * @param Key the pressed mouse button
+     * @param State the pointer state
+     */
+    void HandleMouseDrag( FEditorViewportClient* ViewportClient
+                        , FSceneView* View
+                        , const FKey& Key
+                        , const FArianePointerState& State );
+
+    /**
+     * @brief Called instead of OnMouseUp by the mouse and stylus paths: ends the radius mode and restores the cursor, otherwise forwards to the tool
+     * @param ViewportClient
+     * @param View
+     * @param Key the released mouse button
+     * @param State the pointer state
+     */
+    void HandleMouseUp( FEditorViewportClient* ViewportClient
+                      , FSceneView* View
+                      , const FKey& Key
+                      , const FArianePointerState& State );
+
+    /**
+     * @brief Draws the radius being adjusted: a circle with a cross, centered where the drag started
+     * @param Canvas
+     */
+    void DrawRadiusAdjustmentHUD( FCanvas* Canvas );
+
 protected:
     void PopupContextMenu();
     TSharedPtr<SWidget> CreateContextMenu();
@@ -347,6 +390,31 @@ protected:
                           , const FVector& WorldPosition
                           , FVector2D& OutHUDPosition );
     bool AreAllGlobalPressedKeysModifierKeys();
+
+    /**
+     * @brief Tells whether the key of one of the command's active chords (primary or secondary) is held right now, modifiers ignored
+     * @param Command the command, e.g. FArianeEditorCommands::Get().SetToolRadius
+     * @return true if the key is held
+     */
+    bool IsCommandHeld( const TSharedPtr<FUICommandInfo>& Command ) const;
+
+    /**
+     * @brief Tells whether the tool has a radius, set by dragging while the SetToolRadius shortcut is held
+     * @return false by default
+     */
+    virtual bool HasRadius() const { return false; }
+
+    /**
+     * @brief Get the tool's radius
+     * @return the radius, in the tool's own unit
+     */
+    virtual double GetRadius() const { return 0.0; }
+
+    /**
+     * @brief Set the tool's radius, the tool clamps it
+     * @param Radius the radius, in the tool's own unit
+     */
+    virtual void SetRadius( double Radius ) {}
 
 /* Gary
 
@@ -510,12 +578,30 @@ protected:
                               , double Radius
                               , const FLinearColor& Color
                               , float Thickness );
+
+    /**
+     * @brief Get the radius drawn while it is adjusted, in HUD pixels
+     * @param ViewportClient
+     * @param View
+     * @param CenterViewportPosition the circle center, in viewport pixels
+     * @return GetRadius() by default, for tools whose radius is already in HUD pixels
+     */
+    virtual double GetRadiusHUD( FEditorViewportClient* ViewportClient
+                               , FSceneView* View
+                               , const FVector2D& CenterViewportPosition );
+
     FLinearColor GetForegroundColor();
     FLinearColor GetBackgroundColor();
     FLinearColor GetHighlightColor();
 
 public:
     FArianeEditor* GetEditor() const;
+
+    /**
+     * @brief Tells whether a radius drag is in progress
+     * @return true between the down and the up of a drag started with the SetToolRadius shortcut held
+     */
+    bool IsAdjustingRadius() const;
 
 protected:
     /** Patch (kinda): Stylus state and time of last event, so that we can have a little control for differentiating mouse and stylus events */
@@ -538,6 +624,13 @@ protected:
     FSegmentQuadTree* SegmentQuadTree;
     // The selection display gets in the way of drawing: hidden while a tool is active, unless the tool sets this to false
     bool bHideSelectionOutline;
+
+private:
+    // Radius mode: a drag started while the SetToolRadius shortcut is held sets the radius instead of using the tool
+    bool bIsAdjustingRadius;
+    double RadiusAtDown;
+    // Viewport pixels
+    FVector2D MousePositionAtDown;
 
 // HUD Tiles
 protected:

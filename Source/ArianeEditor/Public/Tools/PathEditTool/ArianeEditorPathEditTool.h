@@ -113,6 +113,13 @@ public:
 protected:
     virtual void ExtendContextMenu( FMenuBuilder& menu ) override;
 
+    /** @brief UArianeEditorTool radius override: true */
+    virtual bool HasRadius() const override;
+    /** @brief UArianeEditorTool radius override: PickingRadius, in HUD pixels */
+    virtual double GetRadius() const override;
+    /** @brief UArianeEditorTool radius override: sets PickingRadius, at least 0 */
+    virtual void SetRadius( double Radius ) override;
+
     /**
      * @brief Add a new vertex to the current Path. Create a segment between this vertex and the previously created one.
      * @param ViewportClient
