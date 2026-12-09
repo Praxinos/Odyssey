@@ -12,6 +12,8 @@
 #define MAXRECURSE 7
 #define MAXSUBLINE ( 1 << MAXRECURSE )
 #define MAXSUBPOINTS ( MAXSUBLINE + 1 )
+// pressure gap allowed, as a fraction of the segment's largest radius
+#define PRESSURETOLERANCE 0.1
 
 FArianeSegmentCubic::FSubPoint::~FSubPoint()
 {
@@ -122,10 +124,7 @@ FArianeSegmentCubic::Update()
 {
     if( bAutoFractioned )
     {
-        // at least one step per interval of the profile, within the SubPoints buffer
-        uint32 MinRecurse = FMath::Min( FMath::CeilLogTwo( (uint32) PressureProfile.Num() + 1 ), (uint32) MAXRECURSE );
-
-        BuildVariable( FMath::Max( MinRecurse, (uint32) MINRECURSE ), MAXRECURSE );
+        BuildVariable( MINRECURSE, MAXRECURSE );
     }
 
     UpdateBoundingBox();
@@ -133,8 +132,31 @@ FArianeSegmentCubic::Update()
     bInvalidated = false;
 }
 
-// static
-// De Casteljau algorithm. Stopping condition : dot product
+bool
+FArianeSegmentCubic::HasPressureVariation( const FSubPoint& From, const FSubPoint& To, double Tolerance )
+{
+    int32 Count = PressureProfile.Num();
+    // radius k of the profile is at T = ( k + 1 ) / ( Count + 1 ): the ones strictly inside ] From.T, To.T [
+    int32 FirstIndex = FMath::FloorToInt( From.T * ( Count + 1 ) );
+    int32 LastIndex = FMath::CeilToInt( To.T * ( Count + 1 ) ) - 2;
+    double InvCount = 1.0 / ( Count + 1 );
+    double Slope = ( To.Radius - From.Radius ) / ( To.T - From.T );
+
+    for( int32 k = FirstIndex; k <= LastIndex; k++ )
+    {
+        double T = ( k + 1 ) * InvCount;
+        double LinearRadius = From.Radius + Slope * ( T - From.T );
+
+        if( FMath::Abs( PressureProfile[k] - LinearRadius ) > Tolerance )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// De Casteljau algorithm. Stopping conditions : dot product, pressure variation
 void
 FArianeSegmentCubic::BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
                                           , int32 FromSubPointIndex
@@ -143,6 +165,7 @@ FArianeSegmentCubic::BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
                                           , uint32 RecurseDepth
                                           , uint32 MinRecurse
                                           , uint32 MaxRecurse
+                                          , double PressureTolerance
                                           , uint32& InOutPointCount )
 {
     FSubPoint& FromSubPoint = SubPoints[FromSubPointIndex];
@@ -169,15 +192,20 @@ FArianeSegmentCubic::BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
         Dot[0] = StraightVectors[0].Dot(  MidVectors[0] );
         Dot[1] = StraightVectors[1].Dot(  MidVectors[1] );
 
+        // the radius must follow the pressure profile as well as the curve
+        bool bPressureSubDiv = ( RecurseDepth < MaxRecurse )
+                            && HasPressureVariation( FromSubPoint, ToSubPoint, PressureTolerance );
         bool SubDiv0 = ( ( RecurseDepth < MinRecurse ) // <--- minimum recurse level
-                    || ( ( Dot[0] < DotLimit ) && ( RecurseDepth < MaxRecurse ) ) );
+                    || ( ( Dot[0] < DotLimit ) && ( RecurseDepth < MaxRecurse ) )
+                    || bPressureSubDiv );
         bool SubDiv1 = ( ( RecurseDepth < MinRecurse ) // <--- minimum recurse level
-                    || ( ( Dot[1] < DotLimit ) && ( RecurseDepth < MaxRecurse ) ) );
+                    || ( ( Dot[1] < DotLimit ) && ( RecurseDepth < MaxRecurse ) )
+                    || bPressureSubDiv );
 
         if( SubDiv0 ||SubDiv1 )
         {
-            double RadiusAt = ( FromSubPoint.Radius + ToSubPoint.Radius ) * 0.5f;
-            double SplitsAt = ( FromSubPoint.T      + ToSubPoint.T      ) * 0.5f;
+            double SplitsAt = ( FromSubPoint.T + ToSubPoint.T ) * 0.5f;
+            double RadiusAt = GetRadiusAt( SplitsAt, true );
             int32 SplitSubPointIndex = FromSubPointIndex + ( ( ToSubPointIndex - FromSubPointIndex ) >> 1 );
 
             SubPoints[SplitSubPointIndex] = FSubPoint( MidPoint, SplitsAt, RadiusAt, SplitSubPointIndex );
@@ -205,6 +233,7 @@ FArianeSegmentCubic::BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
                                      , RecurseDepth + 1
                                      , MinRecurse
                                      , MaxRecurse
+                                     , PressureTolerance
                                      , InOutPointCount );
             }
 
@@ -228,6 +257,7 @@ FArianeSegmentCubic::BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
                                      , RecurseDepth + 1
                                      , MinRecurse
                                      , MaxRecurse
+                                     , PressureTolerance
                                      , InOutPointCount );
            }
         }
@@ -263,6 +293,8 @@ FArianeSegmentCubic::BuildVariable( uint32 MinRecurse
     {
         double SegmentStartRadius = Vertex0->GetRadius();
         double SegmentEndRadius = Vertex1->GetRadius();
+        // the tolerance follows the stroke's size: a fraction of its largest radius
+        double MaxRadius = FMath::Max( SegmentStartRadius, SegmentEndRadius );
         uint32 Point0Index = 0;
         uint32 Point1Index = MAXSUBPOINTS - 1;
         //double startU = 0.0f;
@@ -277,6 +309,11 @@ FArianeSegmentCubic::BuildVariable( uint32 MinRecurse
         SubPoints[Point0Index] = FSubPoint( Vertex0, 0.0f, SegmentStartRadius, Point0Index );
         SubPoints[Point1Index] = FSubPoint( Vertex1, 1.0f, SegmentEndRadius  , Point1Index );
 
+        for( float Radius : PressureProfile )
+        {
+            MaxRadius = FMath::Max( MaxRadius, (double) Radius );
+        }
+
         BuildVariableAdaptive ( SubPoints
                               , Point0Index
                               , Point1Index
@@ -284,6 +321,7 @@ FArianeSegmentCubic::BuildVariable( uint32 MinRecurse
                               , 0
                               , MinRecurse
                               , MaxRecurse
+                              , MaxRadius * PRESSURETOLERANCE
                               , PointCount );
 
         FractionSteps.Reserve ( PointCount );
@@ -299,7 +337,7 @@ FArianeSegmentCubic::BuildVariable( uint32 MinRecurse
                                                      : &FractionPoints.Emplace_GetRef( SubPoint.Position );
                 const FVector& Position = Point->GetPosition();
 
-                FractionSteps.Emplace( Point, SubPoint.T, GetRadiusAt( SubPoint.T, true ) );
+                FractionSteps.Emplace( Point, SubPoint.T, SubPoint.Radius );
 
                 // ------ bounding -------//
                 //if( Position.X < Min.X ) Min.X = Position.X;

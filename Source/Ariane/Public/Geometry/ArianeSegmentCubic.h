@@ -101,14 +101,24 @@ protected:
     void BuildVariable( uint32 MinRecurse
                       , uint32 MaxRecurse );
 
-    static void BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
-                                       , int32 FromSubPointIndex
-                                       , int32 ToSubPointIndex
-                                       , FVector Bezier[4]
-                                       , uint32 RecurseDepth
-                                       , uint32 MinRecurse
-                                       , uint32 MaxRecurse
-                                       , uint32& InOutPointCount );
+    void BuildVariableAdaptive( TArray<FSubPoint>& SubPoints
+                              , int32 FromSubPointIndex
+                              , int32 ToSubPointIndex
+                              , FVector Bezier[4]
+                              , uint32 RecurseDepth
+                              , uint32 MinRecurse
+                              , uint32 MaxRecurse
+                              , double PressureTolerance
+                              , uint32& InOutPointCount );
+
+    /**
+     * @brief Tell if the pressure profile strays from the line between two sub points
+     * @param From the sub point at the start of the interval
+     * @param To the sub point at the end of the interval
+     * @param Tolerance the radius gap allowed
+     * @return true if a radius of the profile inside the interval is further than Tolerance from the line
+     */
+    bool HasPressureVariation( const FSubPoint& From, const FSubPoint& To, double Tolerance );
 
 protected:
     UPROPERTY( EditAnywhere )
