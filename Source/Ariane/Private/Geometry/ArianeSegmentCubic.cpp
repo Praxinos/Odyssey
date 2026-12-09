@@ -122,7 +122,10 @@ FArianeSegmentCubic::Update()
 {
     if( bAutoFractioned )
     {
-        BuildVariable( MINRECURSE, MAXRECURSE );
+        // at least one step per interval of the profile, within the SubPoints buffer
+        uint32 MinRecurse = FMath::Min( FMath::CeilLogTwo( (uint32) PressureProfile.Num() + 1 ), (uint32) MAXRECURSE );
+
+        BuildVariable( FMath::Max( MinRecurse, (uint32) MINRECURSE ), MAXRECURSE );
     }
 
     UpdateBoundingBox();
@@ -296,7 +299,7 @@ FArianeSegmentCubic::BuildVariable( uint32 MinRecurse
                                                      : &FractionPoints.Emplace_GetRef( SubPoint.Position );
                 const FVector& Position = Point->GetPosition();
 
-                FractionSteps.Emplace( Point, SubPoint.T, SubPoint.Radius );
+                FractionSteps.Emplace( Point, SubPoint.T, GetRadiusAt( SubPoint.T, true ) );
 
                 // ------ bounding -------//
                 //if( Position.X < Min.X ) Min.X = Position.X;
@@ -344,7 +347,6 @@ FArianeSegmentCubic::Extract( FArianeObject* NewSegmentOwner
     FArianeVertex* Vertex0 = Vertices[0].GetVertex( Drawing );
     FArianeVertex* Vertex1 = Vertices[1].GetVertex( Drawing );
     FVector DeltaNormal = Vertex1->GetNormal() - Vertex0->GetNormal();
-    double DeltaRadius = Vertex1->GetRadius() - Vertex0->GetRadius();
     FVector Bezier[4] = { Vertex0->GetPosition()
                         , Handle0.GetPosition()
                         , Handle1.GetPosition()
@@ -358,7 +360,7 @@ FArianeSegmentCubic::Extract( FArianeObject* NewSegmentOwner
 
     NewSegmentVertex1->SetPosition( Bezier[3] );
     NewSegmentVertex1->SetNormal( Vertex0->GetNormal() + DeltaNormal * T1 );
-    NewSegmentVertex1->SetRadius( Vertex0->GetRadius() + DeltaRadius * T1 );
+    NewSegmentVertex1->SetRadius( GetRadiusAt( T1, true ) );
 
     ::ULIS::CubicBezierInverseSplitAtParameter( &Bezier[0]
                                               , &Bezier[1]
@@ -368,13 +370,17 @@ FArianeSegmentCubic::Extract( FArianeObject* NewSegmentOwner
 
     NewSegmentVertex0->SetPosition( Bezier[0] );
     NewSegmentVertex0->SetNormal( Vertex0->GetNormal() + DeltaNormal * T0 );
-    NewSegmentVertex0->SetRadius( Vertex0->GetRadius() + DeltaRadius * T0 );
+    NewSegmentVertex0->SetRadius( GetRadiusAt( T0, true ) );
 
-    return static_cast<FArianePath*>(NewSegmentOwner)->AllocCubicSegment( NewSegmentVertex0
-                                                                        , Bezier[1]
-                                                                        , Bezier[2]
-                                                                        , NewSegmentVertex1
-                                                                        , InAllocationModel );
+    FArianeSegmentCubic* NewSegment = static_cast<FArianePath*>(NewSegmentOwner)->AllocCubicSegment( NewSegmentVertex0
+                                                                                                   , Bezier[1]
+                                                                                                   , Bezier[2]
+                                                                                                   , NewSegmentVertex1
+                                                                                                   , InAllocationModel );
+
+    ExtractPressureProfile( T0, T1, NewSegment );
+
+    return NewSegment;
 }
 
 FVector

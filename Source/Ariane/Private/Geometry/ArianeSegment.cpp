@@ -287,6 +287,71 @@ FArianeSegment::SetFractions( const TArray<FArianePoint>& InFractionPoints
     Invalidate();
 }
 
+void
+FArianeSegment::SetPressureProfile( const TArray<float>& InPressureProfile )
+{
+    PressureProfile = InPressureProfile;
+
+    Invalidate();
+}
+
+void
+FArianeSegment::ScalePressureProfile( double Ratio )
+{
+    for( float& Radius : PressureProfile )
+    {
+        Radius *= Ratio;
+    }
+
+    Invalidate();
+}
+
+double
+FArianeSegment::GetRadiusAt( double T, bool bReadPressureProfile )
+{
+    double Radius0 = Vertices[0].GetVertex( Drawing )->GetRadius();
+    double Radius1 = Vertices[1].GetVertex( Drawing )->GetRadius();
+    int32 Count = PressureProfile.Num();
+
+    // without a profile to read, the radius is linear between the vertices
+    if( ( bReadPressureProfile == false ) || ( Count == 0 ) )
+    {
+        return Radius0 + ( Radius1 - Radius0 ) * T;
+    }
+    else
+    {
+        // the sequence R0, profile, R1 has Count + 1 intervals
+        double X = T * ( Count + 1 );
+        // T == 1 must read the last interval, not overflow
+        int32 Index = FMath::Min( (int32) X, Count );
+        double Frac = X - Index;
+        // the ends of the sequence are the vertices' radii
+        double RadiusFrom = ( Index == 0 ) ? Radius0 : PressureProfile[Index - 1];
+        double RadiusTo = ( Index == Count ) ? Radius1 : PressureProfile[Index];
+
+        return RadiusFrom + ( RadiusTo - RadiusFrom ) * Frac;
+    }
+}
+
+void
+FArianeSegment::ExtractPressureProfile( float T0, float T1, FArianeSegment* NewSegment )
+{
+    // inner radii covered by the cut ; 0 makes a linear segment
+    int32 Count = FMath::RoundToInt( ( T1 - T0 ) * PressureProfile.Num() );
+    // Count inner radii make Count + 1 intervals
+    double TStep = ( T1 - T0 ) / ( Count + 1 );
+    TArray<float> NewPressureProfile;
+
+    NewPressureProfile.SetNum( Count );
+
+    for( int32 i = 0; i < Count; i++ )
+    {
+        NewPressureProfile[i] = GetRadiusAt( T0 + TStep * ( i + 1 ), true );
+    }
+
+    NewSegment->SetPressureProfile( NewPressureProfile );
+}
+
 bool
 FArianeSegment::IsInvalidated()
 {
@@ -369,23 +434,25 @@ FArianeSegment::Extract( FArianeObject* NewSegmentOwner
 {
     FVector DeltaPosition = GetVertex(1)->GetPosition() - GetVertex(0)->GetPosition();
     FVector DeltaNormal = GetVertex(1)->GetNormal() - GetVertex(0)->GetNormal();
-    double DeltaRadius = GetVertex(1)->GetRadius() - GetVertex(0)->GetRadius();
 
     NewSegmentVertex0->SetPosition( GetVertex(0)->GetPosition() + DeltaPosition * T0 );
     NewSegmentVertex0->SetNormal( GetVertex(0)->GetNormal() + DeltaNormal * T0 );
-    NewSegmentVertex0->SetRadius( GetVertex(0)->GetRadius() + DeltaRadius * T0 );
+    NewSegmentVertex0->SetRadius( GetRadiusAt( T0, true ) );
 
     NewSegmentVertex1->SetPosition( GetVertex(0)->GetPosition() + DeltaPosition * T1 );
     NewSegmentVertex1->SetNormal( GetVertex(0)->GetNormal() + DeltaNormal * T1 );
-    NewSegmentVertex1->SetRadius( GetVertex(0)->GetRadius() + DeltaRadius * T1 );
+    NewSegmentVertex1->SetRadius( GetRadiusAt( T1, true ) );
 
     if( NewSegmentOwner->GetClass() == FArianePath::StaticClass() )
     {
         FArianePath* Path = static_cast<FArianePath*>( NewSegmentOwner );
+        FArianeSegment* NewSegment = Path->AllocSegment( NewSegmentVertex0
+                                                       , NewSegmentVertex1
+                                                       , InAllocationModel );
 
-        return Path->AllocSegment( NewSegmentVertex0
-                                 , NewSegmentVertex1
-                                 , InAllocationModel );
+        ExtractPressureProfile( T0, T1, NewSegment );
+
+        return NewSegment;
     }
 
     return nullptr;

@@ -24,6 +24,7 @@ FArianeEditorPathTracer::FArianeEditorPathTracer()
     //, mDotLimit ( 0.7071f ) // cos 45deg
     , SampleDistance( 3.0f )
     , TracingWidth( 6.0f )
+    , bRecordPressureProfile( true )
     , CubicPath(nullptr)
 {
     PointBuffer.Reserve(100);
@@ -35,6 +36,12 @@ void
 FArianeEditorPathTracer::SetTracingWidth( double InTracingWidth )
 {
     TracingWidth = InTracingWidth;
+}
+
+void
+FArianeEditorPathTracer::SetRecordPressureProfile( bool bInRecordPressureProfile )
+{
+    bRecordPressureProfile = bInRecordPressureProfile;
 }
 
 void
@@ -299,10 +306,28 @@ FArianeEditorPathTracer::ExportBestBezier( FArianeSegmentCubic* CubicSegment )
 void
 FArianeEditorPathTracer::CommitBestBezier( FArianeSegmentCubic* CubicSegment )
 {
+    int32 FirstRecordIndex = BestBezier.FirstRecordIndex;
+    int32 LastRecordIndex = BestBezier.LastRecordIndex;
+    TArray<float> PressureProfile;
+
     ExportBestBezier( CubicSegment );
 
     // the ending vertex was created at the start of the segment, its radius must match where it ends
-    CubicSegment->GetVertex( 1 )->SetRadius( BestBezier.LastRecord.Radius );
+    CubicSegment->GetVertex( 1 )->SetRadius( RecordBuffer[LastRecordIndex].Radius );
+
+    // the first and last records are the vertices' ones: the profile holds the records in between.
+    // Without recording, the profile stays empty: the radius is linear between the vertices
+    if( bRecordPressureProfile )
+    {
+        PressureProfile.Reserve( FMath::Max( LastRecordIndex - FirstRecordIndex - 1, 0 ) );
+
+        for( int32 i = FirstRecordIndex + 1; i < LastRecordIndex; i++ )
+        {
+            PressureProfile.Add( RecordBuffer[i].Radius );
+        }
+    }
+
+    CubicSegment->SetPressureProfile( PressureProfile );
 
     // very important. there is no best bezier anymore.
     BestBezier.bInited = false;
@@ -377,7 +402,6 @@ FArianeEditorPathTracer::Trace( FSceneView *View
 
             if( PreviousEdge && FirstEdge )
             {
-                FTracerRecord* FirstRecord = &RecordBuffer[0];
                 FVector CandidateBezier[4];
                 bool bBezierFits = TestBezier( View
                                              , PreviousSegment
@@ -400,8 +424,9 @@ FArianeEditorPathTracer::Trace( FSceneView *View
                 {
                     BestBezier.bInited = true;
 
-                    BestBezier.FirstRecord = *FirstRecord;
-                    BestBezier.LastRecord = *PreviousRecord;
+                    // the fit runs from the first record to PreviousRecord, the last record so far
+                    BestBezier.FirstRecordIndex = 0;
+                    BestBezier.LastRecordIndex = RecordBuffer.Num() - 1;
 
                     // that will allow the function Segment->GetTangentVectorAt(...) to work properly, or else
                     // the handles position would match the position at mouse down and stay in place during
@@ -434,7 +459,7 @@ FArianeEditorPathTracer::Trace( FSceneView *View
                 {
                     FTracerRecord NewRecordCopy = *NewRecord;
                     FTracerEdge NewEdgeCopy = *NewEdge;
-                    FTracerRecord BestBezierLastRecord = BestBezier.LastRecord;
+                    FTracerRecord BestBezierLastRecord = RecordBuffer[BestBezier.LastRecordIndex];
 
                     CommitBestBezier( CurrentCubicSegment );
 
@@ -536,9 +561,10 @@ FArianeEditorPathTracer::Flush( FSceneView* View
                       , CandidateBezier );
 
             memcpy( BestBezier.Points, CandidateBezier, sizeof( CandidateBezier ) );
-            // CandidateBezier only holds positions: the record it ends on, whose radius
-            // CommitBestBezier applies to the ending vertex, must be updated as well
-            BestBezier.LastRecord = RecordBuffer.Last();
+            // CandidateBezier only holds positions: the records it is fitted on, whose radii
+            // CommitBestBezier applies to the segment, must be updated as well
+            BestBezier.FirstRecordIndex = 0;
+            BestBezier.LastRecordIndex = RecordBuffer.Num() - 1;
 
             CommitBestBezier( CurrentCubicSegment );
 

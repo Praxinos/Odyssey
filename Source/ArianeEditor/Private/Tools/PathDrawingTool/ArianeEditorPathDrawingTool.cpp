@@ -37,6 +37,7 @@ UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
     : Size( 10.0 )
     , bShowSizeIndicator ( true )
     , bPressureSensitivity( true )
+    , bRecordPressureProfile( true )
     , LineType ( EArianePathLineType::Flat )
     , SegmentType ( EArianeEditorPathDrawingToolSegmentType::CubicBezier )
     , TracingFidelityPercent( 90.0f )
@@ -47,6 +48,7 @@ UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
     Icon = FArianeEditorStyle::Get().GetBrush( "ArianeEditor.ToolsTab.PathDrawing64");
 
     PathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
+    PathTracer.SetRecordPressureProfile( bRecordPressureProfile );
 
     bHasContextMenu = true;
 }
@@ -781,6 +783,9 @@ UArianeEditorPathDrawingTool::Reproject( FSceneView* View
     {
         FArianeVertex* NextVertex = ChainSegment->GetOtherVertex( ChainVertex );
 
+        // the profile's radii are absolute: same factor as the vertices
+        ChainSegment->ScalePressureProfile( RadiusScale );
+
         // the handles shape the curve between the vertices: they must land on the plane as well
         if( ChainSegment->GetClass() == FArianeSegmentCubic::StaticClass() )
         {
@@ -957,6 +962,9 @@ UArianeEditorPathDrawingTool::ReprojectAllPoints( FSceneView* View
         while( ChainVertex != LastVertex )
         {
             FArianeVertex* NextVertex = ChainSegment->GetOtherVertex( ChainVertex );
+
+            // the profile's radii are absolute: same factor as the vertices
+            ChainSegment->ScalePressureProfile( RadiusScale );
 
             // the handles shape the curve of the segment: they go onto the plane of its portion
             if( ChainSegment->GetClass() == FArianeSegmentCubic::StaticClass() )
@@ -1378,6 +1386,11 @@ UArianeEditorPathDrawingTool::PostEditChangeProperty( FPropertyChangedEvent& Pro
     if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, TracingFidelityPercent) )
     {
         PathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
+    }
+
+    if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, bRecordPressureProfile) )
+    {
+        PathTracer.SetRecordPressureProfile( bRecordPressureProfile );
     }
 
     if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, MaterialInterface) )

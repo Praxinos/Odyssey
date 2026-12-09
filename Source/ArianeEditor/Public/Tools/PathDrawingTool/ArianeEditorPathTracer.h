@@ -71,13 +71,16 @@ public:
     struct FTracerBezier
     {
         bool bInited;
-        FTracerRecord FirstRecord;
-        FTracerRecord LastRecord;
+        // the bezier was fitted on RecordBuffer[FirstRecordIndex .. LastRecordIndex]
+        int32 FirstRecordIndex;
+        int32 LastRecordIndex;
         FVector Points[4];
 
         FTracerBezier()
         {
             bInited = false;
+            FirstRecordIndex = 0;
+            LastRecordIndex = 0;
         }
     };
 
@@ -124,6 +127,7 @@ public:
     double GetEdgeChainLength( FTracerEdge* FirstEdge, FTracerEdge* LastEdge );
     void SetDotLimit( double DotLimit );
     void SetTracingWidth( double TracingWidth );
+    void SetRecordPressureProfile( bool bInRecordPressureProfile );
     //::ULIS::FRectD GetRedrawRect();
     void ExportBestBezier( FArianeSegmentCubic* CubicSegment );
 
@@ -131,6 +135,7 @@ private:
     double DotLimit;
     double SampleDistance;
     double TracingWidth;
+    bool bRecordPressureProfile;
     TArray<FTracerPoint> PointBuffer;
     TArray<FTracerRecord> RecordBuffer;
     TArray<FTracerEdge> EdgeBuffer;

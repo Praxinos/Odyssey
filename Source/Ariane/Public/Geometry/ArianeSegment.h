@@ -209,9 +209,37 @@ struct ARIANE_API FArianeSegment
         void SetDrawing( UArianeDrawing* InDrawing );
         UArianeDrawing* GetDrawing();
 
+        /**
+         * @brief Set the radii between the vertices, evenly spread along T
+         * @param InPressureProfile the radii, the vertices' ones excluded
+         */
+        void SetPressureProfile( const TArray<float>& InPressureProfile );
+
+        /**
+         * @brief Multiply the pressure profile, to follow a scaling of the vertices' radii
+         * @param Ratio the scaling factor
+         */
+        void ScalePressureProfile( double Ratio );
+
+        /**
+         * @brief Get the radius at parameter T
+         * @param T must be on interval 0.0 - 1.0
+         * @param bReadPressureProfile read the pressure profile, or interpolate linearly between the vertices
+         * @return the radius at T
+         */
+        double GetRadiusAt( double T, bool bReadPressureProfile );
+
     protected:
         /** Update the segment's bounds */
         void UpdateBoundingBox();
+
+        /**
+         * @brief Give the part [T0, T1] of the pressure profile to an extracted segment
+         * @param T0 parametric value of the new segment's vertex 0
+         * @param T1 parametric value of the new segment's vertex 1, greater than T0
+         * @param NewSegment the extracted segment
+         */
+        void ExtractPressureProfile( float T0, float T1, FArianeSegment* NewSegment );
 
         /** Update the segment */
         void Init();
@@ -228,6 +256,10 @@ struct ARIANE_API FArianeSegment
 
         UPROPERTY()
         EArianeAllocationModel AllocationModel;
+
+        // radii between the vertices, evenly spread along T ; empty: linear between the vertices
+        UPROPERTY()
+        TArray<float> PressureProfile;
 
     protected:
         // Needed to resolve the fake-pointers FArianeXXXXID

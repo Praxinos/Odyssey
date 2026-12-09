@@ -688,6 +688,12 @@ FArianePath::AlterRadius( double RatioRadius )
     {
         Vertex->SetRadius( Vertex->GetRadius() * RatioRadius );
     }
+
+    // the profile's radii are absolute: they follow the vertices' ones
+    for( FArianeSegment* Segment : Segments )
+    {
+        Segment->ScalePressureProfile( RatioRadius );
+    }
 }
 
 void
@@ -1435,9 +1441,6 @@ FArianePathGeometry3D::BuildSegmentAsFlat( FArianeSegment* Segment
     FArianePath* Path = GetPath();
     FArianeVertex* SegmentVertices[2] = { Segment->GetVertex(0)
                                         , Segment->GetVertex(1) };
-    double Radius0 = SegmentVertices[0]->GetRadius();
-    double Radius1 = SegmentVertices[1]->GetRadius();
-    double DeltaRadius = Radius1 - Radius0;
     FVector Normal0 = SegmentVertices[0]->GetNormal();
     FVector Normal1 = SegmentVertices[1]->GetNormal();
     FVector DeltaNormal = Normal1 - Normal0;
@@ -1460,7 +1463,8 @@ FArianePathGeometry3D::BuildSegmentAsFlat( FArianeSegment* Segment
         const FArianeSegment::FFraction* CurrFraction = ( FractionStepIndex == Fractions.Num() ) ? nullptr
                                                                                                  : &Fractions[FractionStepIndex];
         uint32 ModelVertexOffset = FractionStepIndex * 2;
-        double PointRadius = Radius0 + ( DeltaRadius * Step.T );
+        // the step's radius already holds the pressure profile
+        double PointRadius = Step.Radius;
         FVector PerpendicularVector = Normal0 + ( DeltaNormal * Step.T );
         FVector TangentVector = Segment->IsAutoFractioned() ? GetTangentVectorAt( Segment
                                                                                 , Step
@@ -1567,9 +1571,6 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
                                         , Segment->GetVertex(1) };
     FVector SegmentVector = SegmentVertices[1]->GetPosition()
                           - SegmentVertices[0]->GetPosition();
-    double SegmentRadius0 = SegmentVertices[0]->GetRadius();
-    double SegmentRadius1 = SegmentVertices[1]->GetRadius();
-    double SegmentDeltaRadius = SegmentRadius1 - SegmentRadius0;
     double SegmentDeltaT = SegmentT1 - SegmentT0;
     constexpr uint32 QuadDivisions = 12;
     constexpr uint32 VertexDivisions = QuadDivisions + 1;
@@ -1623,7 +1624,8 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
         const FArianeSegment::FFraction* CurrFraction = ( FractionStepIndex == Fractions.Num() ) ? nullptr
                                                                                                  : &Fractions[FractionStepIndex];
         uint32 ModelVertexOffset = FractionStepIndex * VertexDivisions;
-        double PointRadius = SegmentRadius0 + ( SegmentDeltaRadius * Step.T );
+        // the step's radius already holds the pressure profile
+        double PointRadius = Step.Radius;
         FVector TangentVector = Segment->IsAutoFractioned() ? GetTangentVectorAt( Segment
                                                                                 , Step
                                                                                 , true )

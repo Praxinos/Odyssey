@@ -370,6 +370,14 @@ public:
     bool bPressureSensitivity;
 
     UPROPERTY( EditAnywhere
+             , Category = PathDrawingTool
+             , meta=( DisplayName = "Record pressure profile"
+                    , ToolTip = "Keep the pressure between the vertices, or interpolate the radius linearly between them"
+                    , EditCondition = "bPressureSensitivity"
+                    , EditConditionHides ) )
+    bool bRecordPressureProfile;
+
+    UPROPERTY( EditAnywhere
              , Category = PathDrawingTool )
     EArianePathLineType LineType;
 
