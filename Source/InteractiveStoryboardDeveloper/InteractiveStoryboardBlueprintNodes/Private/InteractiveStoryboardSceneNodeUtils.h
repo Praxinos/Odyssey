@@ -157,14 +157,16 @@ bool CheckScenePin( FKismetCompilerContext& CompilerContext, const UK2Node& Node
 UK2Node_AssignmentStatement* SpawnAssignment( FKismetCompilerContext& CompilerContext, UK2Node& Node, UEdGraph* SourceGraph, UEdGraphPin& VariablePin, bool& bIsErrorFree );
 
 /**
- * Spawn the event receiving the exits of a scene, bound to a delegate pin.
+ * Spawn the event receiving the exits of a scene or of a board, bound
+ * to a delegate pin.
  *
- * The event gets the parameters of Signature, which must include Scene
- * and OutputValue. DelegateInputPin receives the delegate of the event.
+ * The event gets the parameters of Signature. DelegateInputPin receives
+ * the delegate of the event. The event is named from EventNamePrefix
+ * and the node.
  *
  * Return the event node.
  */
-UK2Node_CustomEvent* SpawnSceneExitEvent( FKismetCompilerContext& CompilerContext, UK2Node& Node, UEdGraph* SourceGraph, UFunction* Signature, UEdGraphPin& DelegateInputPin, bool& bIsErrorFree );
+UK2Node_CustomEvent* SpawnExitEvent( FKismetCompilerContext& CompilerContext, UK2Node& Node, UEdGraph* SourceGraph, UFunction* Signature, UEdGraphPin& DelegateInputPin, const TCHAR* EventNamePrefix, bool& bIsErrorFree );
 
 /**
  * Assign the Scene parameter of the exit event, cast to the scene class,

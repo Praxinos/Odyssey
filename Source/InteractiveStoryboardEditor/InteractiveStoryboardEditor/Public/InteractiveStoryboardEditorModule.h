@@ -6,20 +6,31 @@
 #include "CoreMinimal.h"
 #include "Modules/ModuleManager.h"
 
+class IAssetTypeActions;
+struct FGraphPanelPinFactory;
+
 namespace Odyssey
 {
 namespace InteractiveStoryboard
 {
 
+class FInteractiveStoryboardBoardNodeRefresher;
+
 /**
  * Editor module of the Interactive Storyboard feature.
  *
- * Hold the editor tools of the feature, like the factory creating
- * scene Widget Blueprints from the Content Browser.
+ * Hold the editor tools of the feature, like the factories creating
+ * scene Widget Blueprints and boards from the Content Browser.
  *
  * When a scene opens in the Widget Blueprint editor, its root (the scene
  * itself) is selected, so the Details panel displays the scene settings
  * (output values, background) right away.
+ *
+ * For the Play Board nodes:
+ * - their Input Value pin is edited with the list of the input values
+ *   of their board (see FInteractiveStoryboardPinFactory)
+ * - they are refreshed when their board changes (see
+ *   FInteractiveStoryboardBoardNodeRefresher)
  */
 class FInteractiveStoryboardEditorModule
     : public IModuleInterface
@@ -31,6 +42,12 @@ public:
     //~ End IModuleInterface
 
 private:
+    /** Register the asset type actions of the boards. */
+    void RegisterAssetTypeActions();
+
+    /** Unregister the asset type actions of the boards. */
+    void UnregisterAssetTypeActions();
+
     /** Listen to the asset editors opening, once the editor exists. */
     void RegisterAssetEditorOpened();
 
@@ -43,6 +60,15 @@ private:
 
     /** Handle of the registration to the asset editors opening. */
     FDelegateHandle AssetEditorOpenedHandle;
+
+    /** Asset type actions of the boards. */
+    TSharedPtr<IAssetTypeActions> BoardAssetTypeActions;
+
+    /** Factory of the widgets of the Name pins edited with a list of values. */
+    TSharedPtr<FGraphPanelPinFactory> PinFactory;
+
+    /** Refresher of the Play Board nodes when their board changes. */
+    TSharedPtr<FInteractiveStoryboardBoardNodeRefresher> BoardNodeRefresher;
 };
 
 } // namespace InteractiveStoryboard

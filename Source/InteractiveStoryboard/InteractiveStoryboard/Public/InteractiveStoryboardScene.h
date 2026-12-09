@@ -63,6 +63,11 @@ DECLARE_MULTICAST_DELEGATE_TwoParams( FOnAnySceneExited, UInteractiveStoryboardS
  * change this size, so the scale of the scene stays the same.
  *
  * A scene ends by calling ExitScene() with one of its OutputValues.
+ * It can also be interrupted without exit, by the subsystem playing
+ * the scenes (another scene or board, a level change, ExitBoard()):
+ * then OnSceneExited is not broadcast. To clean up what the scene
+ * created (actors, variables, ...) however it ends, use Event Destruct
+ * (NativeDestruct()), called when the scene is removed.
  *
  * @note UHT does not support reflected types inside C++ namespaces, so
  *       this class stays in the global namespace.
@@ -169,6 +174,10 @@ public:
      * Event called when the scene exits.
      *
      * Receive the scene and the output value it exits with.
+     *
+     * Not called when the scene is interrupted without exit (replaced
+     * by the subsystem, level change, ExitBoard()): clean up in Event
+     * Destruct instead, called whenever the scene is removed.
      */
     UPROPERTY( BlueprintAssignable, Category = "Interactive Storyboard|Scene" )
     FInteractiveStoryboardSceneExitedSignature OnSceneExited;

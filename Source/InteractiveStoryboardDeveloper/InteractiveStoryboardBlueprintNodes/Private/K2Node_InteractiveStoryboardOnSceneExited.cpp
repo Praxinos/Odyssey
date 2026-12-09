@@ -178,7 +178,7 @@ UK2Node_InteractiveStoryboardOnSceneExited::ExpandNode( FKismetCompilerContext& 
     bIsErrorFree &= CompilerContext.MovePinLinksToIntermediate( *GetThenPin(), *AddDelegateNode->FindPinChecked( UEdGraphSchema_K2::PN_Then ) ).CanSafeConnect();
 
     // Event receiving the exits -> Scene variable = exiting scene -> Switch on the output value -> output pins
-    UK2Node_CustomEvent* EventNode = SceneNodeUtils::SpawnSceneExitEvent( CompilerContext, *this, SourceGraph, DelegateProperty->SignatureFunction, *AddDelegateNode->GetDelegatePin(), bIsErrorFree );
+    UK2Node_CustomEvent* EventNode = SceneNodeUtils::SpawnExitEvent( CompilerContext, *this, SourceGraph, DelegateProperty->SignatureFunction, *AddDelegateNode->GetDelegatePin(), TEXT( "OnSceneExited" ), bIsErrorFree );
     if( UEdGraphPin* AfterAssignPin = SceneNodeUtils::AssignEventScene( CompilerContext, *this, SourceGraph, *EventNode, *SceneVariablePin, SceneClass, bIsErrorFree ) )
     {
         SceneNodeUtils::ExpandSwitchOnOutputValue( CompilerContext, *this, SourceGraph, *AfterAssignPin, *EventNode, SceneClass, bIsErrorFree );

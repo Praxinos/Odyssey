@@ -46,12 +46,13 @@ public class InteractiveStoryboardEditor : ModuleRules
                 // [EDITOR]
                 "AssetTools",
                 "BlueprintGraph", // Tests of the Blueprint nodes
+                "GraphEditor", // SGraphPinNameList
                 "PropertyEditor", // FInteractiveStoryboardSceneDetails
                 "UMGEditor", // FWidgetBlueprintOperationUtils, FWidgetBlueprintEditor
                 "UnrealEd",
                 // [RUNTIME] custom plugin dependencies
                 "InteractiveStoryboard",
-                "InteractiveStoryboardBlueprintNodes", // Tests of the Blueprint nodes
+                "InteractiveStoryboardBlueprintNodes", // Play Board node, tests of the Blueprint nodes
             }
             );
     }

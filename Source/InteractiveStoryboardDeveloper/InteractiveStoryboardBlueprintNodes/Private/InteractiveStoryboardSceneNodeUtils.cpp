@@ -263,13 +263,13 @@ SpawnAssignment( FKismetCompilerContext& CompilerContext, UK2Node& Node, UEdGrap
 }
 
 UK2Node_CustomEvent*
-SpawnSceneExitEvent( FKismetCompilerContext& CompilerContext, UK2Node& Node, UEdGraph* SourceGraph, UFunction* Signature, UEdGraphPin& DelegateInputPin, bool& bIsErrorFree )
+SpawnExitEvent( FKismetCompilerContext& CompilerContext, UK2Node& Node, UEdGraph* SourceGraph, UFunction* Signature, UEdGraphPin& DelegateInputPin, const TCHAR* EventNamePrefix, bool& bIsErrorFree )
 {
     const UEdGraphSchema_K2* Schema = CompilerContext.GetSchema();
 
     // Event with the parameters of the signature
     UK2Node_CustomEvent* EventNode = CompilerContext.SpawnIntermediateNode<UK2Node_CustomEvent>( &Node, SourceGraph );
-    EventNode->CustomFunctionName = FName( *FString::Printf( TEXT( "OnSceneExited_%s" ), *CompilerContext.GetGuid( &Node ) ) );
+    EventNode->CustomFunctionName = FName( *FString::Printf( TEXT( "%s_%s" ), EventNamePrefix, *CompilerContext.GetGuid( &Node ) ) );
     EventNode->AllocateDefaultPins();
     if( Signature )
     {
