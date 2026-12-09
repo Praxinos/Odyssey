@@ -36,6 +36,29 @@ UInteractiveStoryboardSubsystemTestListener::HandleSceneExit( UInteractiveStoryb
     SceneExits.Add( MakeExit( Scene, OutputValue, /* bIsOutputValueValid */ true ) );
 }
 
+FInteractiveStoryboardBoardExitedEvent
+UInteractiveStoryboardSubsystemTestListener::MakeBoardEvent()
+{
+    FInteractiveStoryboardBoardExitedEvent Event;
+    Event.BindDynamic( this, &UInteractiveStoryboardSubsystemTestListener::HandleBoardExit );
+    return Event;
+}
+
+void
+UInteractiveStoryboardSubsystemTestListener::HandleBoardExit( UInteractiveStoryboardBoard* Board, FName OutputValue, bool bIsOutputValueValid )
+{
+    FBoardExit& Exit = BoardExits.AddDefaulted_GetRef();
+    Exit.Board = Board;
+    Exit.OutputValue = OutputValue;
+    Exit.bIsOutputValueValid = bIsOutputValueValid;
+    Exit.CurrentScene = Subsystem ? Subsystem->GetCurrentScene() : nullptr;
+
+    if( !PlayBoardAgainFrom.IsNone() && bIsOutputValueValid && Subsystem )
+    {
+        Subsystem->PlayBoard( Board, PlayBoardAgainFrom, MakeBoardEvent() );
+    }
+}
+
 UInteractiveStoryboardSubsystemTestListener::FExit
 UInteractiveStoryboardSubsystemTestListener::MakeExit( UInteractiveStoryboardScene* Scene, FName OutputValue, bool bIsOutputValueValid ) const
 {
@@ -180,7 +203,7 @@ FInteractiveStoryboardSubsystemPlaySceneTest::RunTest( const FString& Parameters
         }
 
         // No scene to play
-        AddExpectedMessage( TEXT( "PlayScene: no scene to play" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1 );
+        AddExpectedMessage( TEXT( "PlayScene: no scene to play" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
         Subsystem->PlayScene( nullptr, Context.Listener->MakeSubsystemEvent() );
         TestTrue( TEXT( "Playing no scene keeps the current scene" ), Subsystem->GetCurrentScene() == OtherScene && OtherScene->IsInViewport() );
         TestEqual( TEXT( "Playing no scene interrupts nothing" ), Exits.Num(), 2 );
@@ -220,12 +243,12 @@ FInteractiveStoryboardSubsystemExitSceneTest::RunTest( const FString& Parameters
         Scene->OnSceneExited.AddDynamic( Listener, &UInteractiveStoryboardSubsystemTestListener::HandleSceneExit );
 
         // No scene to exit
-        AddExpectedMessage( TEXT( "ExitScene: no scene is played" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1 );
+        AddExpectedMessage( TEXT( "ExitScene: no scene is played" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
         TestFalse( TEXT( "Nothing exits without current scene" ), Subsystem->ExitScene( Tests::ToOutside ) );
 
         // Invalid output value: the scene stays displayed
         Subsystem->PlayScene( Scene, Listener->MakeSubsystemEvent() );
-        AddExpectedMessage( TEXT( "is not one of its output values" ), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1 );
+        AddExpectedMessage( TEXT( "is not one of its output values" ), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1 );
         TestFalse( TEXT( "The scene does not exit with an invalid value" ), Subsystem->ExitScene( TEXT( "ToNowhere" ) ) );
         TestTrue( TEXT( "After an invalid value, the scene stays current and displayed" ), Subsystem->GetCurrentScene() == Scene && Scene->IsInViewport() );
         TestEqual( TEXT( "After an invalid value, nothing is notified" ), Listener->SubsystemExits.Num() + Listener->SceneExits.Num(), 0 );

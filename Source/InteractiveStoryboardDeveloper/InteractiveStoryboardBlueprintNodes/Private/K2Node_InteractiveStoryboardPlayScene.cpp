@@ -233,7 +233,7 @@ UK2Node_InteractiveStoryboardPlayScene::ExpandNode( FKismetCompilerContext& Comp
     bIsErrorFree &= CompilerContext.MovePinLinksToIntermediate( *GetThenPin(), *AssignSceneVariable->FindPinChecked( UEdGraphSchema_K2::PN_Then ) ).CanSafeConnect();
 
     // Event receiving the end of the scene -> Scene variable = ending scene
-    UK2Node_CustomEvent* EventNode = PlaySceneEventPin ? SceneNodeUtils::SpawnSceneExitEvent( CompilerContext, *this, SourceGraph, EventParameter->SignatureFunction, *PlaySceneEventPin, bIsErrorFree ) : nullptr;
+    UK2Node_CustomEvent* EventNode = PlaySceneEventPin ? SceneNodeUtils::SpawnExitEvent( CompilerContext, *this, SourceGraph, EventParameter->SignatureFunction, *PlaySceneEventPin, TEXT( "OnSceneExited" ), bIsErrorFree ) : nullptr;
     UEdGraphPin* AfterAssignPin = EventNode ? SceneNodeUtils::AssignEventScene( CompilerContext, *this, SourceGraph, *EventNode, *SceneVariablePin, SceneClass, bIsErrorFree ) : nullptr;
     UEdGraphPin* EventValidPin = EventNode ? EventNode->FindPin( TEXT( "bIsOutputValueValid" ), EGPD_Output ) : nullptr;
     if( AfterAssignPin && EventValidPin )
