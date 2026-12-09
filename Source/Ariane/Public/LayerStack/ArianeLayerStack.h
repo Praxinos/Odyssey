@@ -7,6 +7,7 @@
 // Unreal headers
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include "Components/SceneComponent.h"
 
 #include "ArianeLayerStack.generated.h"
 

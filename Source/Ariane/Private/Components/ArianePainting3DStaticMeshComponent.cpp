@@ -21,6 +21,9 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSetMaterialAttributes.h"
 #include "Materials/MaterialAttributeDefinitionMap.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSourceData.h"
+#include "UObject/Package.h"
 
 #define CYCLE_PDO 0.1f
 #define PDO_PARAMETER_NAME TEXT("PixelDepthOffset")

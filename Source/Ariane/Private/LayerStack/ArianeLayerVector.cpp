@@ -19,6 +19,8 @@
 #include "UObject/UObjectIterator.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialRenderProxy.h"
+#include "Materials/MaterialRelevance.h"
+#include "Engine/Engine.h"
 
 //--------------------------------------------------------------------------------------------------
 // Rendering of the vector layer: the render items

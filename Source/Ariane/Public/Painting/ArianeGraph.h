@@ -6,6 +6,7 @@
 // Unreal
 #include "CoreMinimal.h"
 #include "Math/Vector2D.h"
+#include "UObject/ObjectMacros.h"
 // Ariane
 // Blend2D
 #include <blend2d.h>

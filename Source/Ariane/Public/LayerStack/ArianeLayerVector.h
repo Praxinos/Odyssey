@@ -8,6 +8,9 @@
 #include "CoreMinimal.h"
 #include "HAL/IConsoleManager.h"
 #include "StructUtils/InstancedStruct.h"
+#include "PrimitiveSceneProxy.h"
+#include "SceneManagement.h"
+#include "SceneView.h"
 // Ariane Headers
 #include "ArianeID.h"
 #include "ArianeLayer.h"

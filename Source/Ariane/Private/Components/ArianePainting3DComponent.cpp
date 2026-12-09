@@ -21,6 +21,7 @@
 #include "MeshBatch.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "RawIndexBuffer.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialRenderProxy.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"

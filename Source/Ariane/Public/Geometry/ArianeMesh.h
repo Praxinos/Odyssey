@@ -5,6 +5,10 @@
 
 // Unreal headers
 #include "CoreMinimal.h"
+#include "DynamicMeshBuilder.h"
+#include "LocalVertexFactory.h"
+#include "RawIndexBuffer.h"
+#include "StaticMeshResources.h"
 // Ariane Headers
 #include "ArianeObject.h"
 
