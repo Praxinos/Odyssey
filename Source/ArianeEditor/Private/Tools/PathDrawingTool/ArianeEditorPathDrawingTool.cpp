@@ -48,7 +48,7 @@ UArianeEditorPathDrawingTool::UArianeEditorPathDrawingTool()
     Icon = FArianeEditorStyle::Get().GetBrush( "ArianeEditor.ToolsTab.PathDrawing64");
 
     PathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
-    PathTracer.SetRecordPressureProfile( bRecordPressureProfile );
+    PathTracer.SetRecordPressureProfile( bPressureSensitivity && bRecordPressureProfile );
 
     bHasContextMenu = true;
 }
@@ -1388,9 +1388,11 @@ UArianeEditorPathDrawingTool::PostEditChangeProperty( FPropertyChangedEvent& Pro
         PathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
     }
 
-    if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, bRecordPressureProfile) )
+    if( ( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, bPressureSensitivity) )
+     || ( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, bRecordPressureProfile) ) )
     {
-        PathTracer.SetRecordPressureProfile( bRecordPressureProfile );
+        // without pressure all the records have the same radius: a profile would be flat
+        PathTracer.SetRecordPressureProfile( bPressureSensitivity && bRecordPressureProfile );
     }
 
     if( PropertyName == GET_MEMBER_NAME_CHECKED(UArianeEditorPathDrawingTool, MaterialInterface) )
