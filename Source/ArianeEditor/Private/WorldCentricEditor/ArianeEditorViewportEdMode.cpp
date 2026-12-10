@@ -759,7 +759,8 @@ FArianeEditorViewportEdMode::DrawHUD ( FEditorViewportClient* ViewportClient
 
         const FVector2D BoxSize( PaddingX * 2.0f + textSizeX, PaddingY * 2.0f + textSizeY);
 
-        const FVector2D ViewportSize( Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y );
+        // Viewport size is in screen pixels, the canvas draws in HUD space (pixels / DPI scale)
+        const FVector2D ViewportSize = FVector2D( Viewport->GetSizeXY() ) / Canvas->GetDPIScale();
 
         const FVector2D BoxPosition( (ViewportSize.X - BoxSize.X) * 0.5f, 60.0f );
 
