@@ -71,6 +71,14 @@ void SOdysseyPainterEditorGuidesPanel::Construct(const FArguments& Args)
                     MakeAddMenu()
                 ]
             ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
+            [
+                SNew(SComboButton)
+                .IsEnabled_Lambda([this]() { return mEditor != nullptr; })
+                .ToolTipText(LOCTEXT("guide-snapping-tooltip", "How brush and eraser strokes follow the visible guides"))
+                .ButtonContent()[ SNew(STextBlock).Text(this, &SOdysseyPainterEditorGuidesPanel::GetSnappingButtonText) ]
+                .OnGetMenuContent(this, &SOdysseyPainterEditorGuidesPanel::MakeSnappingMenu)
+            ]
             + SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right)
             [
                 SNew(SButton)
@@ -172,6 +180,61 @@ TSharedRef<SWidget> SOdysseyPainterEditorGuidesPanel::MakeAddMenu()
     MenuBuilder.AddMenuEntry(LOCTEXT("add-line-guide", "Line"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorLineGuide::StaticClass())));
     MenuBuilder.AddMenuEntry(LOCTEXT("add-ellipse-guide", "Ellipse"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorEllipseGuide::StaticClass())));
     return MenuBuilder.MakeWidget();
+}
+
+TSharedRef<SWidget> SOdysseyPainterEditorGuidesPanel::MakeSnappingMenu()
+{
+    FMenuBuilder MenuBuilder(true, nullptr);
+    const EOdysseyPainterEditorGuideSnapping Modes[] = { EOdysseyPainterEditorGuideSnapping::Off, EOdysseyPainterEditorGuideSnapping::Absolute };
+    const FText Tooltips[] = {
+        LOCTEXT("guide-snapping-off-tooltip", "Strokes are drawn freely."),
+        LOCTEXT("guide-snapping-absolute-tooltip", "Strokes follow the exact shape of the visible guide closest to where they start.")
+    };
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Modes); ++Index)
+    {
+        MenuBuilder.AddMenuEntry(
+            GetSnappingName(Modes[Index]),
+            Tooltips[Index],
+            FSlateIcon(),
+            FUIAction(
+                FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::SetGuideSnapping, Modes[Index]),
+                FCanExecuteAction(),
+                FIsActionChecked::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::IsGuideSnapping, Modes[Index])),
+            NAME_None,
+            EUserInterfaceActionType::RadioButton);
+    }
+    return MenuBuilder.MakeWidget();
+}
+
+FText SOdysseyPainterEditorGuidesPanel::GetSnappingButtonText() const
+{
+    EOdysseyPainterEditorGuideSnapping GuideSnapping = EOdysseyPainterEditorGuideSnapping::Off;
+    if (mEditor)
+        GuideSnapping = mEditor->GetGuideSnapping();
+    return FText::Format(LOCTEXT("guide-snapping-button", "Snapping: {0}"), GetSnappingName(GuideSnapping));
+}
+
+bool SOdysseyPainterEditorGuidesPanel::IsGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping) const
+{
+    return mEditor && mEditor->GetGuideSnapping() == InGuideSnapping;
+}
+
+void SOdysseyPainterEditorGuidesPanel::SetGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping)
+{
+    if (mEditor)
+        mEditor->SetGuideSnapping(InGuideSnapping);
+}
+
+FText SOdysseyPainterEditorGuidesPanel::GetSnappingName(EOdysseyPainterEditorGuideSnapping InGuideSnapping)
+{
+    switch (InGuideSnapping)
+    {
+        case EOdysseyPainterEditorGuideSnapping::Off:
+            return LOCTEXT("guide-snapping-off", "Off");
+        case EOdysseyPainterEditorGuideSnapping::Absolute:
+            return LOCTEXT("guide-snapping-absolute", "Absolute");
+    }
+    return FText::GetEmpty();
 }
 
 void SOdysseyPainterEditorGuidesPanel::AddGuide(UClass* GuideClass)

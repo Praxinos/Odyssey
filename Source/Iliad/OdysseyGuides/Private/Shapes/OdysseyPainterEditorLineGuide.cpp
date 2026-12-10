@@ -73,4 +73,11 @@ void UOdysseyPainterEditorLineGuide::SetStateAt(int32 InFrame, const FStructOnSc
     FindOrAddStateAt(InFrame) = ReadState<FOdysseyPainterEditorLineGuideState>(InState);
 }
 
+void UOdysseyPainterEditorLineGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
+{
+    const FOdysseyPainterEditorLineGuideState LineState = Evaluate(InFrame);
+    const FVector2D Points[] = { LineState.Start * InTextureSize, LineState.End * InTextureSize };
+    OutPaths.Emplace(Points, EOdysseyPainterEditorGuidePathClosure::Open);
+}
+
 #undef LOCTEXT_NAMESPACE

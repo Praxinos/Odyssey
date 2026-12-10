@@ -15,6 +15,7 @@
 #include "OdysseyBrushContext.h"
 #include "OdysseyPainterEditorRasterDrawingToolWorker.h"
 #include "OdysseyInterpolationTypes.h"
+#include "OdysseyPainterEditorStrokeSnapping.h"
 
 #include "OdysseyPainterEditorRasterDrawingTool.generated.h"
 
@@ -285,6 +286,8 @@ protected:
     TArray<FOdysseyBrushContext*>*       mBrushContexts;
     FOdysseyPainterEditorRasterDrawingToolWorker     mWorker;
     TSharedPtr<IOdysseyInterpolation>   mInterpolator;
+    /** Moves the shape's points onto the guides before interpolation, when guide snapping is on. */
+    FOdysseyPainterEditorStrokeSnapping mSnapping;
     float mBaseSize; //Size on which the tool is based to compute its size from a percentage
 
     //---

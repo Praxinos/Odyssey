@@ -577,6 +577,7 @@ void
 UOdysseyPainterEditorRasterEraserTool::OnShapeBegin()
 {
     mTransaction = MakeShared<FScopedTransaction>(LOCTEXT("raster-eraser-tool.transaction.paint-stroke", "Eraser Stroke"));
+    mSnapping.Begin(*GetEditor());
 }
 
 void
@@ -585,7 +586,9 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeInteractive(const TArray<FOdysseyP
     if ( !Shapes.GetActiveShape()->IsProgressive() )
         return;
 
-    for ( const FOdysseyPoint& point : iPoints )
+    TArray<FOdysseyPoint> snappedPoints;
+    mSnapping.Apply(iPoints, snappedPoints);
+    for ( const FOdysseyPoint& point : snappedPoints )
     {
         TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
         for ( const FOdysseyPoint& interpolatedPoint : interpolatedPoints )
@@ -608,7 +611,11 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeCommit(const TArray<FOdysseyPoint>
         ResetInterpolation();
         mPaintEngine.Abort();
 
-        for ( const FOdysseyPoint& point : iPoints )
+        //Snap the whole stroke again, from its first point
+        mSnapping.Begin(*GetEditor());
+        TArray<FOdysseyPoint> snappedPoints;
+        mSnapping.Apply(iPoints, snappedPoints);
+        for ( const FOdysseyPoint& point : snappedPoints )
         {
             TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
             for ( const FOdysseyPoint& interpolatedPoint : interpolatedPoints )
@@ -626,12 +633,14 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeCommit(const TArray<FOdysseyPoint>
     mTransaction = nullptr; //Finish the undo transaction
 
     ResetInterpolation();
+    mSnapping.End();
 }
 
 void
 UOdysseyPainterEditorRasterEraserTool::OnShapeAbort()
 {
     ResetInterpolation();
+    mSnapping.End();
     mPaintEngine.Abort();
     mPaintEngine.Update(mBlendParameters);
     if(mTransaction)

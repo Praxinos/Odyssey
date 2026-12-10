@@ -1538,6 +1538,18 @@ FOdysseyPainterEditor::GetDisplayedFrame() const
     return player->GetDisplayedFrame().FrameNumber.Value;
 }
 
+EOdysseyPainterEditorGuideSnapping
+FOdysseyPainterEditor::GetGuideSnapping() const
+{
+    return mGuideSnapping;
+}
+
+void
+FOdysseyPainterEditor::SetGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping)
+{
+    mGuideSnapping = InGuideSnapping;
+}
+
 //--------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------ Setters
 

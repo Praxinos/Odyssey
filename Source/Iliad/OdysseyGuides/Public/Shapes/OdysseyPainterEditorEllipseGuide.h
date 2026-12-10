@@ -29,6 +29,9 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
 
     /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
     static FOdysseyPainterEditorEllipseGuideState Interpolate(const FOdysseyPainterEditorEllipseGuideState& InA, const FOdysseyPainterEditorEllipseGuideState& InB, double InAlpha);
+
+    /** Unit directions of the ellipse's X and Y radii, rotated by Angle. */
+    void GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const;
 };
 
 /** Ellipse geometry at a given animation frame. */
@@ -73,6 +76,7 @@ public:
     virtual const UScriptStruct* GetStateStruct() const override;
     virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const override;
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
+    virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
 
     /** Returns the ellipse geometry at InFrame. */
     FOdysseyPainterEditorEllipseGuideState Evaluate(int32 InFrame) const;
@@ -86,4 +90,10 @@ public:
     /** Animated ellipse geometry, sorted by frame, one key per frame. When not empty, it overrides State. Edited from the timeline. */
     UPROPERTY()
     TArray<FOdysseyPainterEditorEllipseGuideKey> Keys;
+
+private:
+    /** Largest gap in pixels between the sampled path and the true ellipse. */
+    static constexpr double PathTolerance = 0.1;
+    static constexpr int32 MinPathSegmentCount = 16;
+    static constexpr int32 MaxPathSegmentCount = 4096;
 };

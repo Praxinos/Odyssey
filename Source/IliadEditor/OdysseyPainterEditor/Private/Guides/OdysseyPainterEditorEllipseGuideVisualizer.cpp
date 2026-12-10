@@ -28,7 +28,7 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::GetHandlePositions(const UOdys
     const FOdysseyPainterEditorEllipseGuideState State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->Evaluate(InFrame);
     FVector2D AxisX;
     FVector2D AxisY;
-    ComputeAxes(State.Angle, AxisX, AxisY);
+    State.GetAxes(AxisX, AxisY);
 
     const FVector2D Center = State.Center * InTextureSize;
     OutPositions.Add(Center);
@@ -50,17 +50,10 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::SetHandlePosition(UOdysseyPain
     // the rotation stays correct on non-square textures).
     FVector2D AxisX;
     FVector2D AxisY;
-    ComputeAxes(State.Angle, AxisX, AxisY);
+    State.GetAxes(AxisX, AxisY);
     const FVector2D DeltaPixels = (Position - State.Center) * InTextureSize;
     if (InHandleIndex == 1)
         State.Radius.X = FMath::Clamp(FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisX)) / InTextureSize.X, 0.0, 1.0);
     else
         State.Radius.Y = FMath::Clamp(FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisY)) / InTextureSize.Y, 0.0, 1.0);
-}
-
-void FOdysseyPainterEditorEllipseGuideVisualizer::ComputeAxes(float InAngleDegrees, FVector2D& OutAxisX, FVector2D& OutAxisY)
-{
-    const double AngleRadians = FMath::DegreesToRadians(InAngleDegrees);
-    OutAxisX = FVector2D(FMath::Cos(AngleRadians), FMath::Sin(AngleRadians));
-    OutAxisY = FVector2D(-OutAxisX.Y, OutAxisX.X);
 }

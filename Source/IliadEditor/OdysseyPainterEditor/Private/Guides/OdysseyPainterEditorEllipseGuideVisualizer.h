@@ -13,8 +13,4 @@ public:
     virtual void UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const override;
     virtual void GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const override;
     virtual void SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const override;
-
-private:
-    /** Unit vectors of the ellipse's X and Y axes for a rotation in degrees. */
-    static void ComputeAxes(float InAngleDegrees, FVector2D& OutAxisX, FVector2D& OutAxisY);
 };
