@@ -44,6 +44,7 @@
 #include "UObject/Object.h"
 #include "EdMode.h"
 #include "LevelEditor.h"
+#include "LevelEditorViewport.h"
 #include "FileHelpers.h"
 #include "Subsystems/EditorActorSubsystem.h"
 #include "Selection.h"
@@ -1300,8 +1301,8 @@ FArianeEditor::ActivateToolFromShortcut( FString ToolType )
 bool
 FArianeEditor::CanActivateToolFromShortcut( FString ToolType )
 {
-    // Same condition as the tool selector's visibility
-    return GetTool( ToolType )->IsActivable();
+    // Same conditions as the tool selector: visible and enabled
+    return GetTool( ToolType )->IsActivable() && ( IsSequencerPlaying() == false );
 }
 
 UInteractiveToolManager*
@@ -1509,16 +1510,23 @@ AArianePainting3DActor*
 FArianeEditor::AddPainting3DActor()
 {
     const UArianeEditorUserSettings* Settings = GetDefault<UArianeEditorUserSettings>();
-    FEditorViewportClient* ViewportClient = static_cast<FEditorViewportClient*>(GEditor->GetActiveViewport()->GetClient());
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    // Create the actor at some distance away from the camera
-    FVector Location = View ? View->ViewLocation + ( View->GetViewDirection() * Settings->GetDistanceToNewActor() )
-                            : FVector();
+    // The last used level viewport, even if its tab is hidden (GetActiveViewport() would be null, or the PIE game viewport).
+    // Null when every level viewport is closed: the actor is created at the origin
+    FLevelEditorViewportClient* ViewportClient = GCurrentLevelEditingViewportClient;
+    FVector Location = FVector::ZeroVector;
     ULevel* CurrentLevel = GetWorld()->GetCurrentLevel();
+
+    if( ViewportClient )
+    {
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+
+        // Create the actor at some distance away from the camera
+        Location = View->ViewLocation + ( View->GetViewDirection() * Settings->GetDistanceToNewActor() );
+    }
 
     GEditor->BeginTransaction(LOCTEXT("ariane-editor-.new-actor","New Painting3D Actor"));
 
@@ -1526,7 +1534,6 @@ FArianeEditor::AddPainting3DActor()
 
     AArianePainting3DActor* Painting3DActor = Cast<AArianePainting3DActor>( GetWorld()->SpawnActor( AArianePainting3DActor::StaticClass()
                                                                                                   , &Location ) );
-    UArianePainting3DComponent* Painting3DComponent = Painting3DActor->GetPainting3DComponent();
 
     GEditor->EndTransaction();
 

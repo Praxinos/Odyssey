@@ -479,6 +479,35 @@ UArianeLayerVector::PostLoad()
 }
 
 void
+UArianeLayerVector::PostDuplicate( bool bDuplicateForPIE )
+{
+    Super::PostDuplicate( bDuplicateForPIE );
+
+    OwnDrawing();
+}
+
+#if WITH_EDITOR
+void
+UArianeLayerVector::PostEditImport()
+{
+    Super::PostEditImport();
+
+    OwnDrawing();
+}
+#endif
+
+// While the Sequencer displays a key, Drawing is the key's one (outer: the section), which a duplication doesn't copy.
+// The copy would share it with the original: SetDrawing on one would detach it from the other
+void
+UArianeLayerVector::OwnDrawing()
+{
+    if( Drawing->GetOuter() != this )
+    {
+        Drawing = DuplicateObject<UArianeDrawing>( Drawing, this );
+    }
+}
+
+void
 UArianeLayerVector::OnRegister()
 {
     UArianeDrawing* DefaultDrawing = Drawing;
@@ -551,12 +580,13 @@ UArianeLayerVector::RebuildAllRenderItems()
     // The detached drawings are rebuilt when attached (SetDrawing)
     for( TObjectIterator<UArianeLayerVector> It; It; ++It )
     {
-        UArianeDrawing* LayerDrawing = It->GetDrawing();
+        UArianeLayerVector* VectorLayer = *It;
 
-        // Null for the CDO and the layers never registered
-        if( LayerDrawing )
+        // Excludes the CDO, the clipboard copies and the destroyed layers (DestroyComponent unregisters):
+        // they display nothing, they are rebuilt when registered again (OnRegister, SetDrawing)
+        if( VectorLayer->IsRegistered() )
         {
-            LayerDrawing->RebuildRenderItems();
+            VectorLayer->GetDrawing()->RebuildRenderItems();
         }
     }
 }

@@ -26,48 +26,55 @@ namespace Sequencer
     {
         UArianeDrawingMovieSceneTrack* Track = Cast<UArianeDrawingMovieSceneTrack>(InSectionToKey->GetOuter());
         UArianeLayerVector* VectorLayer = Track->GetVectorLayer( InSequencer );
+        FKeyHandle KeyHandle = FKeyHandle::Invalid();
 
-        // 1. Direct access to the channel's key arrays
-        TMovieSceneChannelData<FArianeDrawingKeyData> ChannelData = InChannel->GetData();
-
-        // 2. Search: does a key already exist at this exact frame?
-        int32 ExistingIndex = Algo::BinarySearch(ChannelData.GetTimes(), InTime);
-
-        // If the key already exists, we update it completely
-        if ( ExistingIndex != INDEX_NONE )
+        // Null on an unresolved binding (layer or actor deleted, sequence opened in another level...): no drawing to record
+        if( VectorLayer )
         {
-            FArianeDrawingKeyData* CurrentKeyData = nullptr;
+            // 1. Direct access to the channel's key arrays
+            TMovieSceneChannelData<FArianeDrawingKeyData> ChannelData = InChannel->GetData();
 
-            CurrentKeyData = &ChannelData.GetValues()[ExistingIndex];
+            // 2. Search: does a key already exist at this exact frame?
+            int32 ExistingIndex = Algo::BinarySearch(ChannelData.GetTimes(), InTime);
 
-            // note: VectorLayer->GetDrawing() holds the current key's image
-            CurrentKeyData->Drawing = DuplicateObject(VectorLayer->GetDrawing(), InSectionToKey);
-            CurrentKeyData->RecordGeometry( CurrentKeyData->Drawing );
+            // If the key already exists, we update it completely
+            if ( ExistingIndex != INDEX_NONE )
+            {
+                FArianeDrawingKeyData* CurrentKeyData = nullptr;
 
-            CurrentKeyData->Drawing->GetRootGroup()->UpdateTransform();
-            // Note: will also update GUI via delegates if any is registered
-            VectorLayer->Update( false );
+                CurrentKeyData = &ChannelData.GetValues()[ExistingIndex];
 
-            return ChannelData.GetHandle(ExistingIndex);
+                // note: VectorLayer->GetDrawing() holds the current key's image
+                CurrentKeyData->Drawing = DuplicateObject(VectorLayer->GetDrawing(), InSectionToKey);
+                CurrentKeyData->RecordGeometry( CurrentKeyData->Drawing );
+
+                CurrentKeyData->Drawing->GetRootGroup()->UpdateTransform();
+                // Note: will also update GUI via delegates if any is registered
+                VectorLayer->Update( false );
+
+                KeyHandle = ChannelData.GetHandle(ExistingIndex);
+            }
+            else // or else create a new key
+            {
+                int32 NewKeyIndex = ChannelData.AddKey( InTime, FArianeDrawingKeyData() );
+                // we work on the pointer in order not to copy member variable, especially arrays of instanced struct
+                FArianeDrawingKeyData* CurrentKeyData = &ChannelData.GetValues()[NewKeyIndex];
+
+                // By duplicating the image, we also retrieve the same IDs for objects, vertices, segments etc...
+                // this will allow any interpolated object to find its counter part in the other key by searching by Guid
+                CurrentKeyData->Drawing = DuplicateObject( VectorLayer->GetDrawing(), InSectionToKey);
+
+                CurrentKeyData->RecordGeometry( CurrentKeyData->Drawing );
+
+                CurrentKeyData->Drawing->GetRootGroup()->UpdateTransform();
+                // Note: will also update GUI via delegates if any is registered
+                VectorLayer->Update( false );
+
+                KeyHandle = ChannelData.GetHandle(NewKeyIndex);
+            }
         }
-        else // or else create a new key
-        {
-            int32 NewKeyIndex = ChannelData.AddKey( InTime, FArianeDrawingKeyData() );
-            // we work on the pointer in order not to copy member variable, especially arrays of instanced struct
-            FArianeDrawingKeyData* CurrentKeyData = &ChannelData.GetValues()[NewKeyIndex];
 
-            // By duplicating the image, we also retrieve the same IDs for objects, vertices, segments etc...
-            // this will allow any interpolated object to find its counter part in the other key by searching by Guid
-            CurrentKeyData->Drawing = DuplicateObject( VectorLayer->GetDrawing(), InSectionToKey);
-
-            CurrentKeyData->RecordGeometry( CurrentKeyData->Drawing );
-
-            CurrentKeyData->Drawing->GetRootGroup()->UpdateTransform();
-            // Note: will also update GUI via delegates if any is registered
-            VectorLayer->Update( false );
-
-            return ChannelData.GetHandle(NewKeyIndex);
-        }
+        return KeyHandle;
     }
 }
 #endif // WITH_EDITOR

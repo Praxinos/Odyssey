@@ -76,6 +76,9 @@ private:
     UPROPERTY(meta = (KeyValues))
     TArray<FArianeDrawingKeyData> Values;
 
+    // UPROPERTY so that it is recorded in the editor transactions (undo restores it with Times and Values),
+    // Transient so that it is not saved in the asset
+    UPROPERTY(Transient)
     FMovieSceneKeyHandleMap KeyHandles;
 
 private:

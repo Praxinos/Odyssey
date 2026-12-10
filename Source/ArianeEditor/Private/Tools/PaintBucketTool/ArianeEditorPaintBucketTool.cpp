@@ -121,18 +121,59 @@ UArianeEditorPaintBucketTool::OnPostUpdate( bool bInteractive )
 }
 
 void
+UArianeEditorPaintBucketTool::BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
+{
+    //Painting3DComponent->OnPreUpdateDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPreUpdate );
+    Painting3DComponent->OnPostUpdateDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPostUpdate );
+    Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::RequestImport );
+    Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::RequestImport );
+}
+
+void
+UArianeEditorPaintBucketTool::UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
+{
+    //Painting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
+    Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
+    Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().RemoveAll( this );
+    Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().RemoveAll( this );
+}
+
+void
+UArianeEditorPaintBucketTool::OnPre3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        UnbindComponentDelegates( Painting3DComponent );
+    }
+}
+
+void
+UArianeEditorPaintBucketTool::OnPost3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        BindComponentDelegates( Painting3DComponent );
+    }
+
+    // The graph must follow the new component
+    RequestImport();
+}
+
+void
 UArianeEditorPaintBucketTool::BindDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
-    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::RequestImport );
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPre3DPaintingComponentSelectionChanged );
+    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPost3DPaintingComponentSelectionChanged );
 
     if( Painting3DComponent )
     {
-        //Painting3DComponent->OnPreUpdateDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPreUpdate );
-        Painting3DComponent->OnPostUpdateDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPostUpdate );
-        Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::RequestImport );
-        Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::RequestImport );
+        BindComponentDelegates( Painting3DComponent );
     }
 
     FEditorDelegates::OnEditorCameraMoved.AddUObject( this, &UArianeEditorPaintBucketTool::OnCameraMoved );
@@ -143,14 +184,12 @@ UArianeEditorPaintBucketTool::UnbindDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
 
     if( Painting3DComponent )
     {
-        //Painting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
-        Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
-        Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().RemoveAll( this );
-        Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().RemoveAll( this );
+        UnbindComponentDelegates( Painting3DComponent );
     }
 
     FEditorDelegates::OnEditorCameraMoved.RemoveAll( this );
@@ -224,32 +263,38 @@ UArianeEditorPaintBucketTool::RequestSolve()
     }
 
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    // the tools context camera state is stale until the user interacts with the viewport, the scene view is not
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
 
-    // game thread, worker idle: the only step that reads the drawing
-    if( bGeometryNeedsImport )
+    // Null when every level viewport is closed: no view to project the graph. bGraphNeedsUpdate stays true,
+    // the next camera move or drawing change relaunches the solve
+    if( ViewportClient )
     {
-        TArray<FArianeObject*> GraphedObjects;
+        // the tools context camera state is stale until the user interacts with the viewport, the scene view is not
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
 
-        GatherGraphedObjects( GraphedObjects );
+        // game thread, worker idle: the only step that reads the drawing
+        if( bGeometryNeedsImport )
+        {
+            TArray<FArianeObject*> GraphedObjects;
 
-        Graph->ImportGeometry( GraphedObjects, GapTolerance, SegmentExtensionScheme );
+            GatherGraphedObjects( GraphedObjects );
 
-        bGeometryNeedsImport = false;
+            Graph->ImportGeometry( GraphedObjects, GapTolerance, SegmentExtensionScheme );
+
+            bGeometryNeedsImport = false;
+        }
+
+        // points into the cycles the worker is about to delete
+        PickedCycle = nullptr;
+        SolvedGeneration = Generation;
+
+        Worker.Launch( View->ViewMatrices.GetViewOrigin(), GetDrawingPlane( ViewportClient, nullptr ) );
+
+        StartSolveTicker();
     }
-
-    // points into the cycles the worker is about to delete
-    PickedCycle = nullptr;
-    SolvedGeneration = Generation;
-
-    Worker.Launch( View->ViewMatrices.GetViewOrigin(), GetDrawingPlane( ViewportClient, nullptr ) );
-
-    StartSolveTicker();
 }
 
 void
@@ -269,7 +314,13 @@ UArianeEditorPaintBucketTool::StartSolveTicker()
                 // the viewport is not realtime, force a redraw so the progress bar animates
                 if( bIsActive )
                 {
-                    GetActiveViewportClient()->Invalidate();
+                    FEditorViewportClient* ViewportClient = GetActiveViewportClient();
+
+                    // Null when every level viewport is closed: nothing to redraw
+                    if( ViewportClient )
+                    {
+                        ViewportClient->Invalidate();
+                    }
                 }
 
                 return true;
@@ -303,7 +354,13 @@ UArianeEditorPaintBucketTool::OnSolveFinished()
         // the cursor may not move: pick at its last position on next DrawToolHUD
         bNeedsPick = true;
 
-        GetActiveViewportClient()->Invalidate();
+        FEditorViewportClient* ViewportClient = GetActiveViewportClient();
+
+        // Null when every level viewport is closed: nothing to redraw
+        if( ViewportClient )
+        {
+            ViewportClient->Invalidate();
+        }
     }
     else if( CameraMoveHandle.IsValid() == false )
     {

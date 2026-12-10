@@ -65,6 +65,9 @@ SArianeEditorToolSelector::Construct(const FArguments& InArgs, FArianeEditor* In
     [
         verticalBox
     ];
+
+    // No tool change while the Sequencer plays, like the scene tree
+    SetEnabled( TAttribute<bool>::CreateSP( this, &SArianeEditorToolSelector::IsEditable ) );
 }
 
 void
@@ -92,4 +95,10 @@ FText
 SArianeEditorToolSelector::ToolTooltip(UArianeEditorTool* iTool) const
 {
     return iTool->GetTooltip();
+}
+
+bool
+SArianeEditorToolSelector::IsEditable() const
+{
+    return Editor->IsSequencerPlaying() == false;
 }

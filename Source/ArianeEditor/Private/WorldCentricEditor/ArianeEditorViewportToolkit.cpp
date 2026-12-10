@@ -156,8 +156,9 @@ FArianeEditorViewportToolkit::Init( const TSharedPtr<IToolkitHost>& iInitToolkit
 
     //InlineContent = SNew(SArianeEditorMasterPanel, const_cast<FArianeEditor*>( Editor.Get()) );
 
-    // Owned by the toolkit: removed by UnregisterOwner( Toolkit.Get() ) in FArianeEditorViewportEdMode::Exit()
-    FToolMenuOwnerScoped OwnerScoped( this );
+    // Owned by the toolkit name, like the secondary toolbar section registered by the engine:
+    // both removed by UnregisterOwnerByName in FArianeEditorViewportEdMode::Exit()
+    FToolMenuOwnerScoped OwnerScoped( GetToolkitFName() );
 
     UToolMenu* addMenu = UToolMenus::Get()->ExtendMenu("LevelEditor.LevelEditorToolbar.AddQuickMenu");
     FToolMenuSection& ArianeSection = addMenu->FindOrAddSection("Ariane 3D Painting");

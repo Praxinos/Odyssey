@@ -655,7 +655,9 @@ void FArianeEditorViewportEdMode::Exit()
     // This ensures all delegates used by the widgets in their destructors are released as well.
     if (Toolkit.IsValid())
     {
-        UToolMenus::Get()->UnregisterOwner( Toolkit.Get() );
+        // Removes the Add menu entry and the secondary toolbar section ("ToolParameters"). The engine removes the latter
+        // when the hosting finishes, which doesn't happen when a layout is reloaded (the level editor is destroyed first)
+        UToolMenus::Get()->UnregisterOwnerByName( Toolkit->GetToolkitFName() );
         FToolkitManager::Get().CloseToolkit(Toolkit.ToSharedRef());
         Toolkit.Reset();
     }

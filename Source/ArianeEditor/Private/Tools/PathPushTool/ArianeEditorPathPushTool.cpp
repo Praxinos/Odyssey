@@ -171,6 +171,31 @@ UArianeEditorPathPushTool::OnPostDrawingChanged( UArianeLayerVector* VectorLayer
 }
 
 void
+UArianeEditorPathPushTool::OnPre3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        UnbindComponentDelegates( Painting3DComponent );
+    }
+}
+
+void
+UArianeEditorPathPushTool::OnPost3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        BindComponentDelegates( Painting3DComponent );
+    }
+
+    // The HUD trees and the quad tree must follow the new component
+    Reset();
+}
+
+void
 UArianeEditorPathPushTool::OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
 {
     UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
@@ -291,7 +316,8 @@ UArianeEditorPathPushTool::BindEditorDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
-    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathPushTool::Reset );
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathPushTool::OnPre3DPaintingComponentSelectionChanged );
+    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathPushTool::OnPost3DPaintingComponentSelectionChanged );
     FEditorDelegates::OnEditorCameraMoved.AddUObject( this, &UArianeEditorPathPushTool::OnCameraMoved );
 
     if( Painting3DComponent )
@@ -305,6 +331,7 @@ UArianeEditorPathPushTool::UnbindEditorDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     FEditorDelegates::OnEditorCameraMoved.RemoveAll( this );
 
@@ -588,12 +615,8 @@ void
 UArianeEditorPathPushTool::RebuildQuadTree( FEditorViewportClient* ViewportClient
                                           , FSceneView* View )
 {
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        MakeSegmentQuadTree( ViewportClient, View, SelectedTrees, true );
-    }
+    // SelectedTrees is empty when the current layer is not a vector layer (see Reset)
+    MakeSegmentQuadTree( ViewportClient, View, SelectedTrees, true );
 }
 
 bool
@@ -606,24 +629,31 @@ UArianeEditorPathPushTool::OnMouseUp( FEditorViewportClient* ViewportClient
 
     bMouseButtonDown = false;
 
-    if ( Painting3DComponent )
+    if( Painting3DComponent )
     {
-        for( FVertexDisplacement& InfluencedVertexDisplacement : InfluencedVertexDisplacements )
+        UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
+        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+        // Same conditions as OnMouseDown, which opened the transaction
+        if( ( iKey == EKeys::LeftMouseButton ) && VectorLayer )
         {
-            FArianeVertex* InfluencedVertex = static_cast<FArianeVertex*>(InfluencedVertexDisplacement.Point);
-
-            if( InfluencedVertexDisplacement.bHandleAligned )
+            for( FVertexDisplacement& InfluencedVertexDisplacement : InfluencedVertexDisplacements )
             {
-                InfluencedVertex->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::TangentVector );
+                FArianeVertex* InfluencedVertex = static_cast<FArianeVertex*>(InfluencedVertexDisplacement.Point);
+
+                if( InfluencedVertexDisplacement.bHandleAligned )
+                {
+                    InfluencedVertex->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::TangentVector );
+                }
             }
+
+            Painting3DComponent->Update( false );
+
+            InfluencedVertexDisplacements.Empty();
+            InfluencedHandleDisplacements.Empty();
+
+            GetToolManager()->EndUndoTransaction();
         }
-
-        Painting3DComponent->Update( false );
-
-        InfluencedVertexDisplacements.Empty();
-        InfluencedHandleDisplacements.Empty();
-
-        GetToolManager()->EndUndoTransaction();
     }
 
     return false;

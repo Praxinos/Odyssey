@@ -122,6 +122,10 @@ protected:
     virtual void RenderHUD(IToolsContextRenderAPI* RenderAPI) override;
     void UnbindDelegates();
     void BindDelegates();
+    void BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
+    void UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
+    void OnPre3DPaintingComponentSelectionChanged();
+    void OnPost3DPaintingComponentSelectionChanged();
     void OnPreUpdate( bool bInteractive );
     void OnPostUpdate( bool bInteractive );
 

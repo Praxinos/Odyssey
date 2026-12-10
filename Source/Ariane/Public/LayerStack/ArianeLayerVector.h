@@ -142,6 +142,10 @@ public:
     virtual void Serialize(FArchive& Ar ) override;
     virtual void PreSave(FObjectPreSaveContext Context) override;
     virtual void PostLoad() override;
+    virtual void PostDuplicate( bool bDuplicateForPIE ) override;
+#if WITH_EDITOR
+    virtual void PostEditImport() override;
+#endif
     bool GetOverrideDrawingSettings() const;
     void SetOverrideDrawingSettings(bool bInOverrideDrawingSettings);
     void SetDrawingDistanceToPlane( float InDrawingDistanceToPlane );
@@ -157,6 +161,7 @@ protected:
     void BindDelegates();
     void UnbindDelegates();
     void OnRootObjectInvalidated();
+    void OwnDrawing();
     // The settings of the current DrawingOrigin, nullptr for Surface (no plane)
     FArianeDrawingOriginSettings* GetCurrentDrawingOriginSettings();
     virtual void PropertyChanged( const FName& iPropertyName

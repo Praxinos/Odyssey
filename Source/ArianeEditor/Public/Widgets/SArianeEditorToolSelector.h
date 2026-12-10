@@ -30,6 +30,7 @@ class ARIANEEDITOR_API SArianeEditorToolSelector
         EVisibility ToolVisibility(UArianeEditorTool* iTool) const;
         ECheckBoxState IsToolChecked(UArianeEditorTool* iTool) const;
         FText ToolTooltip(UArianeEditorTool* iTool) const;
+        bool IsEditable() const;
 
 
     protected:

@@ -169,6 +169,31 @@ UArianeEditorPathEditTool::OnPostDrawingChanged( UArianeLayerVector* VectorLayer
 }
 
 void
+UArianeEditorPathEditTool::OnPre3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        UnbindComponentDelegates( Painting3DComponent );
+    }
+}
+
+void
+UArianeEditorPathEditTool::OnPost3DPaintingComponentSelectionChanged()
+{
+    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    if( Painting3DComponent )
+    {
+        BindComponentDelegates( Painting3DComponent );
+    }
+
+    // The HUD trees and the quad tree must follow the new component
+    Reset();
+}
+
+void
 UArianeEditorPathEditTool::OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
 {
     UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
@@ -287,7 +312,8 @@ UArianeEditorPathEditTool::BindEditorDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
-    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::Reset );
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPre3DPaintingComponentSelectionChanged );
+    Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPost3DPaintingComponentSelectionChanged );
 
     if( Painting3DComponent )
     {
@@ -300,6 +326,7 @@ UArianeEditorPathEditTool::UnbindEditorDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
+    Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
 
     if( Painting3DComponent )
@@ -1141,13 +1168,9 @@ void
 UArianeEditorPathEditTool::RebuildQuadTree( FEditorViewportClient* ViewportClient
                                           , FSceneView* View )
 {
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        MakePointQuadTree( ViewportClient, View, SelectedTrees, true );
-        MakeSegmentQuadTree( ViewportClient, View, SelectedTrees, true );
-    }
+    // SelectedTrees is empty when the current layer is not a vector layer (see Reset)
+    MakePointQuadTree( ViewportClient, View, SelectedTrees, true );
+    MakeSegmentQuadTree( ViewportClient, View, SelectedTrees, true );
 }
 
 bool
@@ -1164,80 +1187,87 @@ UArianeEditorPathEditTool::OnMouseUp( FEditorViewportClient* ViewportClient
 
         if( Painting3DComponent )
         {
-            switch( EditionMode )
+            UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
+            UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
+
+            // Same condition as OnMouseDown, which opened the transaction
+            if( VectorLayer )
             {
-                case EArianePathEditToolEditionMode::Vertex :
-                case EArianePathEditToolEditionMode::VertexHandle :
-                    GetToolManager()->EndUndoTransaction();
-                break;
+                switch( EditionMode )
+                {
+                    case EArianePathEditToolEditionMode::Vertex :
+                    case EArianePathEditToolEditionMode::VertexHandle :
+                        GetToolManager()->EndUndoTransaction();
+                    break;
 
-                case EArianePathEditToolEditionMode::SegmentHandle :
-                    // Link or Unlink segment handles. Only in this mode: in the others, the release ends
-                    // a vertex move or a width change
-                    if( ( PickedVertices.Num() == 1 ) && ( PickedHandles.Num() == 0 ) )
-                    {
-                        FArianeVertex* Vertex = PickedVertices[0];
-
-                        if( Vertex->IsHandleAligned() )
+                    case EArianePathEditToolEditionMode::SegmentHandle :
+                        // Link or Unlink segment handles. Only in this mode: in the others, the release ends
+                        // a vertex move or a width change
+                        if( ( PickedVertices.Num() == 1 ) && ( PickedHandles.Num() == 0 ) )
                         {
-                            Vertex->DisableHandleAlignment();
+                            FArianeVertex* Vertex = PickedVertices[0];
+
+                            if( Vertex->IsHandleAligned() )
+                            {
+                                Vertex->DisableHandleAlignment();
+                            }
+                            else
+                            {
+                                Vertex->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::TangentVector );
+                            }
+                        }
+
+                        GetToolManager()->EndUndoTransaction();
+                    break;
+
+                    case EArianePathEditToolEditionMode::Alter :
+                    {
+                        if( HoveredPoints.Num() )
+                        {
+                            OnMouseUpDeletePoint( HoveredPoints );
                         }
                         else
                         {
-                            Vertex->EnableHandleAlignment( FArianeVertex::EHandleAlignmentPolicy::TangentVector );
+                            if( HoveredSegments.Num() )
+                            {
+                                FVector2D ScreenMousePosition = FVector2D( PointerState.ViewportX, PointerState.ViewportY );
+
+                                OnMouseUpAddPoint( ViewportClient, View, ScreenMousePosition, HoveredSegments );
+                            }
+                            else
+                            {
+                                FVector2D ScreenMin = FVector2D( FMath::Min( ScreenMousePositionAtDown.X, ScreenMousePositionAtDrag.X )
+                                                               , FMath::Min( ScreenMousePositionAtDown.Y, ScreenMousePositionAtDrag.Y ) );
+                                FVector2D ScreenMax = FVector2D( FMath::Max( ScreenMousePositionAtDown.X, ScreenMousePositionAtDrag.X )
+                                                               , FMath::Max( ScreenMousePositionAtDown.Y, ScreenMousePositionAtDrag.Y ) );
+                                TArray<FArianeSegment*> SegmentsInRect;
+                                FBox2D AreaRect = FBox2D( ScreenMin, ScreenMax );
+
+                                SegmentQuadTree->PickSegmentsInRect( View, AreaRect, SegmentsInRect );
+
+                                OnMouseUpSliceSegments( ViewportClient
+                                                      , View
+                                                      , ScreenMousePositionAtDown
+                                                      , ScreenMousePositionAtDrag
+                                                      , SegmentsInRect );
+                            }
                         }
                     }
+                    break;
 
-                    GetToolManager()->EndUndoTransaction();
-                break;
-
-                case EArianePathEditToolEditionMode::Alter :
-                {
-                    if( HoveredPoints.Num() )
+                    default:
                     {
-                        OnMouseUpDeletePoint( HoveredPoints );
-                    }
-                    else
-                    {
-                        if( HoveredSegments.Num() )
+                        // If nothing was selected, we pick an object
+                        if( ( PickedVertices.Num() == 0 ) && ( PickedHandles.Num() == 0 ) )
                         {
-                            FVector2D ScreenMousePosition = FVector2D( PointerState.ViewportX, PointerState.ViewportY );
-
-                            OnMouseUpAddPoint( ViewportClient, View, ScreenMousePosition, HoveredSegments );
-                        }
-                        else
-                        {
-                            FVector2D ScreenMin = FVector2D( FMath::Min( ScreenMousePositionAtDown.X, ScreenMousePositionAtDrag.X )
-                                                           , FMath::Min( ScreenMousePositionAtDown.Y, ScreenMousePositionAtDrag.Y ) );
-                            FVector2D ScreenMax = FVector2D( FMath::Max( ScreenMousePositionAtDown.X, ScreenMousePositionAtDrag.X )
-                                                           , FMath::Max( ScreenMousePositionAtDown.Y, ScreenMousePositionAtDrag.Y ) );
-                            TArray<FArianeSegment*> SegmentsInRect;
-                            FBox2D AreaRect = FBox2D( ScreenMin, ScreenMax );
-
-                            SegmentQuadTree->PickSegmentsInRect( View, AreaRect, SegmentsInRect );
-
-                            OnMouseUpSliceSegments( ViewportClient
-                                                  , View
-                                                  , ScreenMousePositionAtDown
-                                                  , ScreenMousePositionAtDrag
-                                                  , SegmentsInRect );
+                            ////PickObjects( iScene, iPointInTexture.x, iPointInTexture.y );
                         }
                     }
+                    break;
                 }
-                break;
 
-                default:
-                {
-                    // If nothing was selected, we pick an object
-                    if( ( PickedVertices.Num() == 0 ) && ( PickedHandles.Num() == 0 ) )
-                    {
-                        ////PickObjects( iScene, iPointInTexture.x, iPointInTexture.y );
-                    }
-                }
-                break;
+                Painting3DComponent->Update( false );
             }
-
-            Painting3DComponent->Update( false );
         }
 
         return true;

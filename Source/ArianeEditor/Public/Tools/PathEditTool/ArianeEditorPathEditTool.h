@@ -186,6 +186,8 @@ protected:
     void OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
     void OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
     void OnPostDrawingChanged( UArianeLayerVector* VectorLayer );
+    void OnPre3DPaintingComponentSelectionChanged();
+    void OnPost3DPaintingComponentSelectionChanged();
     void BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
     void UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
     void BindLayerStackDelegates( UArianeLayerStack* LayerStack );

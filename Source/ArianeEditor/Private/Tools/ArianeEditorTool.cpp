@@ -48,6 +48,11 @@ UArianeEditorTool::~UArianeEditorTool()
     {
         delete PointQuadTree;
     }
+
+    if( SegmentQuadTree )
+    {
+        delete SegmentQuadTree;
+    }
 }
 
 UArianeEditorTool::UArianeEditorTool()
@@ -1064,10 +1069,9 @@ UArianeEditorTool::IsSelectionDisplayVisible() const
 FEditorViewportClient*
 UArianeEditorTool::GetActiveViewportClient()
 {
-    FViewport* ActiveViewport = GEditor->GetActiveViewport();
-
-    // ActiveViewport can be nullptr when closing the editor
-    return ActiveViewport ? static_cast<FEditorViewportClient*>(ActiveViewport->GetClient()) : nullptr;
+    // The level viewport the editor considers active (SLevelEditor::GetActiveViewport). Not GEditor->GetActiveViewport():
+    // during a PIE in the viewport, its client is the game one. Null when every level viewport is closed (editor closing)
+    return GCurrentLevelEditingViewportClient;
 }
 
 // IHoverBehaviorTarget interface override
@@ -1076,7 +1080,8 @@ UArianeEditorTool::BeginHoverSequenceHitTest(const FInputDeviceRay& PressPos)
 {
     FInputRayHit DummyHit;
 
-    DummyHit.bHit = true;
+    // No hover while the Sequencer plays: it swaps the drawings
+    DummyHit.bHit = ( Editor->IsSequencerPlaying() == false );
     DummyHit.HitDepth = 1000000.0f;
 
     return DummyHit;
@@ -1093,21 +1098,27 @@ UArianeEditorTool::OnBeginHover( const FInputDeviceRay& DevicePos )
 bool
 UArianeEditorTool::OnUpdateHover( const FInputDeviceRay& DevicePos )
 {
-    bIsFocused = true;
+    // The Sequencer swaps the drawings while it plays: stop hovering them
+    bool bContinueHover = ( Editor->IsSequencerPlaying() == false );
 
-    FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+    if( bContinueHover )
+    {
+        bIsFocused = true;
 
-    OnMouseHover( ViewportClient
-                , View
-                , FArianePointerState( DevicePos.ScreenPosition.X
-                                     , DevicePos.ScreenPosition.Y ) );
+        FEditorViewportClient* ViewportClient = GetActiveViewportClient();
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
 
-    return true;
+        OnMouseHover( ViewportClient
+                    , View
+                    , FArianePointerState( DevicePos.ScreenPosition.X
+                                         , DevicePos.ScreenPosition.Y ) );
+    }
+
+    return bContinueHover;
 }
 
 // IHoverBehaviorTarget interface override
@@ -1123,7 +1134,8 @@ UArianeEditorTool::CanBeginClickDragSequence(const FInputDeviceRay& PressPos)
 {
     FInputRayHit DummyHit;
 
-    DummyHit.bHit = true;
+    // No drag while the Sequencer plays: it swaps the drawings
+    DummyHit.bHit = ( Editor->IsSequencerPlaying() == false );
     DummyHit.HitDepth = 1000000.0f;
 
     // On mémorise quel bouton commence le drag
@@ -1796,14 +1808,15 @@ UArianeEditorTool::MakeSegmentQuadTree( FEditorViewportClient* ViewportClient
                 return FArianeObject::ETraversalReturnValue::Continue;
             }
         } );
-
-        if( SegmentQuadTree )
-        {
-            delete SegmentQuadTree;
-        }
-
-        SegmentQuadTree = new FSegmentQuadTree( ScreenRect, 100, SegmentQuadTreeEntries, 0, 8 );
     }
+
+    // Built even with no tree: an empty tree never keeps the previous segments
+    if( SegmentQuadTree )
+    {
+        delete SegmentQuadTree;
+    }
+
+    SegmentQuadTree = new FSegmentQuadTree( ScreenRect, 100, SegmentQuadTreeEntries, 0, 8 );
 }
 
 // Point Picking
@@ -1969,14 +1982,15 @@ UArianeEditorTool::MakePointQuadTree( FEditorViewportClient* ViewportClient
                 return FArianeObject::ETraversalReturnValue::Continue;
             }
         } );
-
-        if( PointQuadTree )
-        {
-            delete PointQuadTree;
-        }
-
-        PointQuadTree = new FPointQuadTree( ScreenRect, 100, PointQuadTreeEntries, 0, 8 );
     }
+
+    // Built even with no tree: an empty tree never keeps the previous points
+    if( PointQuadTree )
+    {
+        delete PointQuadTree;
+    }
+
+    PointQuadTree = new FPointQuadTree( ScreenRect, 100, PointQuadTreeEntries, 0, 8 );
 }
 
 bool

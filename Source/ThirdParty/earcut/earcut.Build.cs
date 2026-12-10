@@ -55,7 +55,6 @@ public class earcut : ModuleRules
         Type = ModuleType.External;
 
         string includePath  = Path.GetFullPath( Path.Combine( ModuleDirectory, "include" ) );
-        string baseName = "earcut";
 
         PublicSystemIncludePaths.Add( includePath );
     }
