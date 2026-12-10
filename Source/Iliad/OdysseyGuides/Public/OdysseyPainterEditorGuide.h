@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Algo/BinarySearch.h"
 #include "UObject/StructOnScope.h"
+#include "OdysseyPainterEditorGuidePath.h"
 #include "OdysseyPainterEditorGuide.generated.h"
 
 /** Identifies a guide shape that can be stored in an Odyssey guide collection. */
@@ -72,6 +73,9 @@ public:
      * Without keys, this sets the static geometry; otherwise it sets the key at InFrame, created if missing.
      */
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState);
+
+    /** Appends the guide's shape at InFrame as paths in texture pixels, for strokes to follow. A guide without shape appends nothing. */
+    virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const;
 
     /** User-editable name shown in the Guides panel. */
     UPROPERTY(EditAnywhere, Category="Guide")

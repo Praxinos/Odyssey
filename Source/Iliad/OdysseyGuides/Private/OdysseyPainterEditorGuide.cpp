@@ -43,3 +43,7 @@ void UOdysseyPainterEditorGuide::CopyStateAt(int32 InFrame, FStructOnScope& OutS
 void UOdysseyPainterEditorGuide::SetStateAt(int32 InFrame, const FStructOnScope& InState)
 {
 }
+
+void UOdysseyPainterEditorGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
+{
+}

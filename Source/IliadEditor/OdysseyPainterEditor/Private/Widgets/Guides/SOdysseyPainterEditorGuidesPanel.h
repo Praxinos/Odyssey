@@ -7,6 +7,7 @@
 #include "EditorUndoClient.h"
 #include "Input/DragAndDrop.h"
 #include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorGuideSnapping.h"
 #include "Templates/SharedPointer.h"
 
 class FOdysseyPainterEditor;
@@ -59,6 +60,12 @@ private:
     /** Whether the Details view can edit the selected guide: false without a selection or when the guide is locked. */
     bool IsSelectedGuideEditable() const;
     TSharedRef<SWidget> MakeAddMenu();
+    TSharedRef<SWidget> MakeSnappingMenu();
+    FText GetSnappingButtonText() const;
+    bool IsGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping) const;
+    void SetGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping);
+    /** Name of a snapping mode, as shown in the snapping menu. */
+    static FText GetSnappingName(EOdysseyPainterEditorGuideSnapping InGuideSnapping);
     TSharedRef<ITableRow> MakeGuideRow(TWeakObjectPtr<UOdysseyPainterEditorGuide> Guide, const TSharedRef<STableViewBase>& OwnerTable);
     TOptional<EItemDropZone> CanDropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuide);
     FReply DropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuide);

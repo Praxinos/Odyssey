@@ -14,6 +14,13 @@ FOdysseyPainterEditorEllipseGuideState FOdysseyPainterEditorEllipseGuideState::I
     return Result;
 }
 
+void FOdysseyPainterEditorEllipseGuideState::GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const
+{
+    const double AngleRadians = FMath::DegreesToRadians(Angle);
+    OutAxisX = FVector2D(FMath::Cos(AngleRadians), FMath::Sin(AngleRadians));
+    OutAxisY = FVector2D(-OutAxisX.Y, OutAxisX.X);
+}
+
 UOdysseyPainterEditorEllipseGuide::UOdysseyPainterEditorEllipseGuide()
 {
     Name = LOCTEXT("ellipse-guide-name", "Ellipse");
@@ -72,6 +79,34 @@ void UOdysseyPainterEditorEllipseGuide::CopyStateAt(int32 InFrame, FStructOnScop
 void UOdysseyPainterEditorEllipseGuide::SetStateAt(int32 InFrame, const FStructOnScope& InState)
 {
     FindOrAddStateAt(InFrame) = ReadState<FOdysseyPainterEditorEllipseGuideState>(InState);
+}
+
+void UOdysseyPainterEditorEllipseGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
+{
+    const FOdysseyPainterEditorEllipseGuideState EllipseState = Evaluate(InFrame);
+    FVector2D AxisX;
+    FVector2D AxisY;
+    EllipseState.GetAxes(AxisX, AxisY);
+    const FVector2D Center = EllipseState.Center * InTextureSize;
+    const FVector2D Radius = EllipseState.Radius * InTextureSize;
+
+    // Enough segments for the chords to stay within PathTolerance of the curve at its widest radius.
+    const double MaxRadius = FMath::Max(Radius.X, Radius.Y);
+    int32 SegmentCount = MinPathSegmentCount;
+    if (MaxRadius > PathTolerance)
+    {
+        const double SegmentAngle = 2.0 * FMath::Acos(1.0 - PathTolerance / MaxRadius);
+        SegmentCount = FMath::Clamp(FMath::CeilToInt32(UE_DOUBLE_TWO_PI / SegmentAngle), MinPathSegmentCount, MaxPathSegmentCount);
+    }
+
+    TArray<FVector2D> Points;
+    Points.Reserve(SegmentCount);
+    for (int32 Index = 0; Index < SegmentCount; ++Index)
+    {
+        const double Angle = UE_DOUBLE_TWO_PI * Index / SegmentCount;
+        Points.Add(Center + AxisX * (Radius.X * FMath::Cos(Angle)) + AxisY * (Radius.Y * FMath::Sin(Angle)));
+    }
+    OutPaths.Emplace(Points, EOdysseyPainterEditorGuidePathClosure::Closed);
 }
 
 #undef LOCTEXT_NAMESPACE

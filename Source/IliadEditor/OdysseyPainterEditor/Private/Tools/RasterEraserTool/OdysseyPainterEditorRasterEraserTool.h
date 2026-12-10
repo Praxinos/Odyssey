@@ -11,6 +11,7 @@
 #include "OdysseyPaintEngine.h"
 #include "OdysseyInterpolationTypes.h"
 #include "OdysseyPainterEditorRasterDrawingToolWorker.h"
+#include "OdysseyPainterEditorStrokeSnapping.h"
 #include "OdysseyPainterEditorRasterEraserTool.generated.h"
 
 class FOdysseyPaintEngine;
@@ -186,6 +187,8 @@ protected:
     TSharedPtr<::ULIS::FBlock>          mStampBlockMask;
     FOdysseyBlendParameters             mBlendParameters;
     TSharedPtr<IOdysseyInterpolation>   mInterpolator;
+    /** Moves the shape's points onto the guides before interpolation, when guide snapping is on. */
+    FOdysseyPainterEditorStrokeSnapping mSnapping;
     FOdysseyPoint mLastPoint;
     FOdysseyPainterEditorRasterDrawingToolWorker mWorker;
     //---

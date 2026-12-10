@@ -69,6 +69,7 @@ public:
     virtual const UScriptStruct* GetStateStruct() const override;
     virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const override;
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
+    virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
 
     /** Returns the line geometry at InFrame. */
     FOdysseyPainterEditorLineGuideState Evaluate(int32 InFrame) const;
