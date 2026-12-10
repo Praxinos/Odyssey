@@ -7,7 +7,6 @@
 #include "EditorUndoClient.h"
 #include "Input/DragAndDrop.h"
 #include "OdysseyPainterEditorGuideCollection.h"
-#include "OdysseyPainterEditorGuideSnapping.h"
 #include "Templates/SharedPointer.h"
 
 class FOdysseyPainterEditor;
@@ -60,12 +59,8 @@ private:
     /** Whether the Details view can edit the selected guide: false without a selection or when the guide is locked. */
     bool IsSelectedGuideEditable() const;
     TSharedRef<SWidget> MakeAddMenu();
-    TSharedRef<SWidget> MakeSnappingMenu();
-    FText GetSnappingButtonText() const;
-    bool IsGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping) const;
-    void SetGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping);
-    /** Name of a snapping mode, as shown in the snapping menu. */
-    static FText GetSnappingName(EOdysseyPainterEditorGuideSnapping InGuideSnapping);
+    ECheckBoxState GetGuideSnappingState() const;
+    void SetGuideSnappingState(ECheckBoxState InState);
     TSharedRef<ITableRow> MakeGuideRow(TWeakObjectPtr<UOdysseyPainterEditorGuide> Guide, const TSharedRef<STableViewBase>& OwnerTable);
     TOptional<EItemDropZone> CanDropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuide);
     FReply DropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuide);
@@ -74,6 +69,8 @@ private:
     void SelectGuide(TWeakObjectPtr<UOdysseyPainterEditorGuide> Guide, ESelectInfo::Type SelectInfo);
     FReply ToggleVisibility(UOdysseyPainterEditorGuide* Guide);
     FReply ToggleLock(UOdysseyPainterEditorGuide* Guide);
+    /** Switches the guide to its next supported snapping mode: Off, Absolute, then Relative. */
+    FReply CycleSnapping(UOdysseyPainterEditorGuide* Guide);
     FReply DeleteGuide(UOdysseyPainterEditorGuide* Guide);
     FReply ToggleViewportEditing();
     FText GetGuideName(UOdysseyPainterEditorGuide* Guide) const;
@@ -81,6 +78,12 @@ private:
     const FSlateBrush* GetLockBrush(UOdysseyPainterEditorGuide* Guide) const;
     FText GetVisibilityTooltip(UOdysseyPainterEditorGuide* Guide) const;
     FText GetLockTooltip(UOdysseyPainterEditorGuide* Guide) const;
+    const FSlateBrush* GetSnappingBrush(UOdysseyPainterEditorGuide* Guide) const;
+    FText GetSnappingTooltip(UOdysseyPainterEditorGuide* Guide) const;
+    /** Dims the guides' snapping icons while snapping is disabled in the editor. */
+    FSlateColor GetSnappingColor() const;
+    /** Mode following InSnapping in the cycle Off, Absolute, Relative. */
+    static EOdysseyPainterEditorGuideSnapping GetNextSnapping(EOdysseyPainterEditorGuideSnapping InSnapping);
     const FSlateBrush* GetTypeBrush(UOdysseyPainterEditorGuide* Guide) const;
     void RenameGuide(const FText& NewName, ETextCommit::Type CommitType, UOdysseyPainterEditorGuide* Guide);
     FText GetEditButtonText() const;

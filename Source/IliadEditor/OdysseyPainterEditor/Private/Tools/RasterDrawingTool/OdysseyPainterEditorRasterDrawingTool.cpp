@@ -921,24 +921,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeInteractive(const TArray<FOdyssey
 
     TArray<FOdysseyPoint> snappedPoints;
     mSnapping.Apply(iPoints, snappedPoints);
-    for (const FOdysseyPoint& point : snappedPoints)
-    {
-        TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
-
-        if (interpolatedPoints.IsEmpty())
-            continue;
-
-        if (mIsFirstPoint)
-        {
-            BeginStroke();
-            mIsFirstPoint = false;
-        }
-
-        if (interpolatedPoints.IsEmpty())
-            continue;
-
-        StrokeTo(interpolatedPoints);
-    }
+    StrokeToSnappedPoints(snappedPoints);
 }
 
 void
@@ -965,25 +948,13 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeCommit(const TArray<FOdysseyPoint
         mSnapping.Begin(*GetEditor());
         TArray<FOdysseyPoint> snappedPoints;
         mSnapping.Apply(iPoints, snappedPoints);
-        for (const FOdysseyPoint& point : snappedPoints)
-        {
-            TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
-
-            if ( interpolatedPoints.IsEmpty() )
-                continue;
-
-            if ( mIsFirstPoint )
-            {
-                BeginStroke();
-                mIsFirstPoint = false;
-            }
-
-            if ( interpolatedPoints.IsEmpty() )
-                continue;
-
-            StrokeTo(interpolatedPoints);
-        }
+        StrokeToSnappedPoints(snappedPoints);
     }
+
+    //Draw the points snapping still holds back, if the stroke ended before leaving the dead zone
+    TArray<FOdysseyPoint> heldPoints;
+    mSnapping.Flush(heldPoints);
+    StrokeToSnappedPoints(heldPoints);
 
     StrokeEnd();
 
@@ -994,6 +965,26 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeCommit(const TArray<FOdysseyPoint
     mIsFirstPoint = true;
     ResetInterpolation();
     mSnapping.End();
+}
+
+void
+UOdysseyPainterEditorRasterDrawingTool::StrokeToSnappedPoints(const TArray<FOdysseyPoint>& iPoints)
+{
+    for (const FOdysseyPoint& point : iPoints)
+    {
+        TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
+
+        if (interpolatedPoints.IsEmpty())
+            continue;
+
+        if (mIsFirstPoint)
+        {
+            BeginStroke();
+            mIsFirstPoint = false;
+        }
+
+        StrokeTo(interpolatedPoints);
+    }
 }
 
 void

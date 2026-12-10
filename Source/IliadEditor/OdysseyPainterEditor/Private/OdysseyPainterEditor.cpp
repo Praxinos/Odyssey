@@ -1538,16 +1538,16 @@ FOdysseyPainterEditor::GetDisplayedFrame() const
     return player->GetDisplayedFrame().FrameNumber.Value;
 }
 
-EOdysseyPainterEditorGuideSnapping
-FOdysseyPainterEditor::GetGuideSnapping() const
+bool
+FOdysseyPainterEditor::IsGuideSnappingEnabled() const
 {
-    return mGuideSnapping;
+    return mGuideSnappingEnabled;
 }
 
 void
-FOdysseyPainterEditor::SetGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping)
+FOdysseyPainterEditor::SetGuideSnappingEnabled(bool InEnabled)
 {
-    mGuideSnapping = InGuideSnapping;
+    mGuideSnappingEnabled = InEnabled;
 }
 
 //--------------------------------------------------------------------------------------

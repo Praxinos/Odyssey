@@ -588,7 +588,15 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeInteractive(const TArray<FOdysseyP
 
     TArray<FOdysseyPoint> snappedPoints;
     mSnapping.Apply(iPoints, snappedPoints);
-    for ( const FOdysseyPoint& point : snappedPoints )
+    PushSnappedPoints(snappedPoints);
+
+    Flush();
+}
+
+void
+UOdysseyPainterEditorRasterEraserTool::PushSnappedPoints(const TArray<FOdysseyPoint>& iPoints)
+{
+    for ( const FOdysseyPoint& point : iPoints )
     {
         TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
         for ( const FOdysseyPoint& interpolatedPoint : interpolatedPoints )
@@ -599,8 +607,6 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeInteractive(const TArray<FOdysseyP
                 });
         }
     }
-
-    Flush();
 }
 
 void
@@ -624,6 +630,11 @@ UOdysseyPainterEditorRasterEraserTool::OnShapeCommit(const TArray<FOdysseyPoint>
             }
         }
     }
+
+    //Erase the points snapping still holds back, if the stroke ended before leaving the dead zone
+    TArray<FOdysseyPoint> heldPoints;
+    mSnapping.Flush(heldPoints);
+    PushSnappedPoints(heldPoints);
 
     mPaintEngine.Update(mBlendParameters);
 

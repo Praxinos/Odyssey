@@ -87,11 +87,39 @@ void UOdysseyPainterEditorEllipseGuide::GetPaths(int32 InFrame, const FVector2D&
     FVector2D AxisX;
     FVector2D AxisY;
     EllipseState.GetAxes(AxisX, AxisY);
-    const FVector2D Center = EllipseState.Center * InTextureSize;
-    const FVector2D Radius = EllipseState.Radius * InTextureSize;
+    AddEllipsePath(EllipseState.Center * InTextureSize, AxisX, AxisY, EllipseState.Radius * InTextureSize, OutPaths);
+}
 
+void UOdysseyPainterEditorEllipseGuide::GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
+{
+    const FOdysseyPainterEditorEllipseGuideState EllipseState = Evaluate(InFrame);
+    const FVector2D Radius = EllipseState.Radius * InTextureSize;
+    if (Radius.X <= UE_DOUBLE_KINDA_SMALL_NUMBER || Radius.Y <= UE_DOUBLE_KINDA_SMALL_NUMBER)
+        return;
+
+    FVector2D AxisX;
+    FVector2D AxisY;
+    EllipseState.GetAxes(AxisX, AxisY);
+    const FVector2D Center = EllipseState.Center * InTextureSize;
+
+    // The concentric ellipse keeps the guide's center, rotation and aspect ratio, scaled so that it passes through InStart.
+    const FVector2D Offset = InStart - Center;
+    const double Scale = FVector2D(Offset.Dot(AxisX) / Radius.X, Offset.Dot(AxisY) / Radius.Y).Size();
+    if (Scale <= UE_DOUBLE_KINDA_SMALL_NUMBER)
+        return;
+
+    AddEllipsePath(Center, AxisX, AxisY, Radius * Scale, OutPaths);
+}
+
+bool UOdysseyPainterEditorEllipseGuide::SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const
+{
+    return true;
+}
+
+void UOdysseyPainterEditorEllipseGuide::AddEllipsePath(const FVector2D& InCenter, const FVector2D& InAxisX, const FVector2D& InAxisY, const FVector2D& InRadius, TArray<FOdysseyPainterEditorGuidePath>& OutPaths)
+{
     // Enough segments for the chords to stay within PathTolerance of the curve at its widest radius.
-    const double MaxRadius = FMath::Max(Radius.X, Radius.Y);
+    const double MaxRadius = FMath::Max(InRadius.X, InRadius.Y);
     int32 SegmentCount = MinPathSegmentCount;
     if (MaxRadius > PathTolerance)
     {
@@ -104,7 +132,7 @@ void UOdysseyPainterEditorEllipseGuide::GetPaths(int32 InFrame, const FVector2D&
     for (int32 Index = 0; Index < SegmentCount; ++Index)
     {
         const double Angle = UE_DOUBLE_TWO_PI * Index / SegmentCount;
-        Points.Add(Center + AxisX * (Radius.X * FMath::Cos(Angle)) + AxisY * (Radius.Y * FMath::Sin(Angle)));
+        Points.Add(InCenter + InAxisX * (InRadius.X * FMath::Cos(Angle)) + InAxisY * (InRadius.Y * FMath::Sin(Angle)));
     }
     OutPaths.Emplace(Points, EOdysseyPainterEditorGuidePathClosure::Closed);
 }

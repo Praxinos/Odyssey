@@ -40,6 +40,9 @@ public:
     /** Returns the position at InDistance along the path: clamped to the ends on an open path, wrapped on a closed one. */
     FVector2D GetPositionAt(double InDistance) const;
 
+    /** Returns the unit direction of the path at InDistance, or zero where the path has no length. */
+    FVector2D GetDirectionAt(double InDistance) const;
+
     /**
      * Walks from InFromDistance to InToDistance, and appends every vertex passed then the end position to OutSteps.
      * On a closed path, the walk takes the shorter way round. Returns the length walked.
@@ -48,6 +51,8 @@ public:
 
 private:
     double WrapDistance(double InDistance) const;
+    /** Returns the segment holding InWrappedDistance, a distance already wrapped or clamped to the path. */
+    int32 FindSegmentIndex(double InWrappedDistance) const;
 
 private:
     /** Path vertices; a closed path repeats its first point at the end, so segment i always joins points i and i + 1. */

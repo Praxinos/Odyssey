@@ -31,6 +31,18 @@ enum class EOdysseyPainterEditorGuideKeyInterpolation : uint8
     Linear
 };
 
+/** How drawing strokes follow a guide when snapping is enabled in the editor. */
+UENUM()
+enum class EOdysseyPainterEditorGuideSnapping : uint8
+{
+    /** Strokes ignore the guide. */
+    Off,
+    /** Strokes follow the exact shape of the guide. */
+    Absolute,
+    /** Strokes follow a shape derived from the guide, such as a parallel to a line. */
+    Relative
+};
+
 /** Timing of one guide key, without its geometry. */
 struct FOdysseyPainterEditorGuideKeyTime
 {
@@ -76,6 +88,10 @@ public:
 
     /** Appends the guide's shape at InFrame as paths in texture pixels, for strokes to follow. A guide without shape appends nothing. */
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const;
+    /** Appends the paths in texture pixels that a stroke starting at InStart can follow in Relative snapping. The base appends nothing. */
+    virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const;
+    /** Whether the guide type supports InSnapping. Off and Absolute are always supported; Relative only by the types overriding GetRelativePaths. */
+    virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const;
 
     /** User-editable name shown in the Guides panel. */
     UPROPERTY(EditAnywhere, Category="Guide")
@@ -88,6 +104,10 @@ public:
     /** Whether the guide is protected from edits: geometry, keys and Details properties. Toggled from the Guides panel list only. */
     UPROPERTY()
     bool bLocked = false;
+
+    /** How strokes follow this guide. Locked guides still snap: the lock only protects them from edits. Toggled from the Guides panel list only. */
+    UPROPERTY()
+    EOdysseyPainterEditorGuideSnapping Snapping = EOdysseyPainterEditorGuideSnapping::Absolute;
 
     /** Guide stroke color. */
     UPROPERTY(EditAnywhere, Category="Guide")
