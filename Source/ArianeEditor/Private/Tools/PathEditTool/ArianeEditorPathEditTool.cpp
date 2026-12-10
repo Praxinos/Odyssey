@@ -1538,7 +1538,12 @@ UArianeEditorPathEditTool::CreateModifierSegmentControl()
            ]
            // ALT
            + SSegmentedControl<EArianePathEditToolEditionMode>::Slot( EArianePathEditToolEditionMode::Alter )
-           .ToolTip( LOCTEXT("ariane-path-edit-tool.edition-mode.alt.name", "Add/Remove Vertex (ALT)") )
+#if PLATFORM_WINDOWS
+           .ToolTip( LOCTEXT("ariane-path-edit-tool.edition-mode.alt.name", "Add/Remove Vertex (SHIT+CTRL)") )
+#endif
+#if PLATFORM_MAC
+           .ToolTip( LOCTEXT("ariane-path-edit-tool.edition-mode.alt.name", "Add/Remove Vertex (SHIT+CMD)") )
+#endif
            [
                SNew(SBorder)
                .BorderImage_UObject( this, &UArianeEditorPathEditTool::GetBackgroundBrush, EArianePathEditToolEditionMode::Alter  )

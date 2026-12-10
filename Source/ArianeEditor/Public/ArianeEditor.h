@@ -262,7 +262,7 @@ protected:
     UArianeLayer* DuplicateLayerTree( UArianeLayer* SourceLayer, UObject* Outer );
 
     /** Pastes a copy of a clipboard layer tree into FosterFolder, attaching and registering each level */
-    void PasteLayerTree( UArianeLayerStack* LayerStack, UArianeLayerFolder* FosterFolder, UArianeLayer* ClipboardLayer );
+    UArianeLayer* PasteLayerTree( UArianeLayerStack* LayerStack, UArianeLayerFolder* FosterFolder, UArianeLayer* ClipboardLayer );
 
     /**
      * @brief Remove a tab

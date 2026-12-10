@@ -134,8 +134,10 @@ FArianeGroup::CopySettings( FArianeObject* DestinationObject, const FCopyArgs& C
 
     Super::CopySettings( DestinationObject, CopyArgs, false );
 
+#if WITH_EDITORONLY_DATA
     DestinationGroup->HUDForegroundColor = HUDForegroundColor;
     DestinationGroup->bUseEditorHUDForegroundColor = bUseEditorHUDForegroundColor;
+#endif
 
     if( bInvalidate )
     {
@@ -244,7 +246,7 @@ FArianeGroup::UseEditorHUDForegroundColor( bool bInUseEditorHUDForegroundColor )
 FColor
 FArianeGroup::GetHUDForegroundColor()
 {
-    return bUseEditorHUDForegroundColor ? GetVectorLayer()->GetLayerStack()->GetPainting3DComponent()->GetHUDForegroundColor()
+    return bUseEditorHUDForegroundColor ? UArianePainting3DComponent::GetHUDForegroundColor()
                                         : HUDForegroundColor;
 }
 

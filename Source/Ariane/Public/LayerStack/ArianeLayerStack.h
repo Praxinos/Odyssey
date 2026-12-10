@@ -101,7 +101,7 @@ public:
     */
     UArianePainting3DComponent* GetPainting3DComponent();
 
-    void AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, bool bTriggerEvent );
+    void AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, bool bTriggerEvent, FAttachmentTransformRules TransformRules = FAttachmentTransformRules::KeepWorldTransform );
 
     void AppendSelectedTrees( TArray<UArianeLayer*>& SelectedTrees );
     void GetSelectedTrees( TArray<UArianeLayer*>& SelectedTrees );
@@ -113,7 +113,7 @@ public:
     FOnSelectionChanged& OnPostSelectionChangedDelegate();
 
     virtual void Serialize( FArchive& Ar ) override;
-    void AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, bool bTriggerEvent );
+    void AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, bool bTriggerEvent, FAttachmentTransformRules TransformRules = FAttachmentTransformRules::KeepWorldTransform );
     uint32 GetVectorLayerCount();
     uint32 GetFolderLayerCount();
     void Init();

@@ -85,6 +85,10 @@ SArianeEditorSceneTreeView::Construct( const FArguments& InArgs, FArianeEditor* 
         .HeaderRow(headerRow)
     );
 
+    // Not rebuilt while the Sequencer plays (saves CPU): the drawing can be swapped without notification,
+    // the rows may then show a drawing without layer. Rebuilt when the playback stops (evaluated in Stopped)
+    SetEnabled( TAttribute<bool>::CreateSP( this, &SArianeEditorSceneTreeView::IsEditable ) );
+
     BindDelegates();
 
     // First update. Following updates will be triggered by delegates
@@ -214,6 +218,12 @@ SArianeEditorSceneTreeView::ExpandTree( const TSharedPtr<FSceneTreeViewItem> InI
     }
 }
 
+bool
+SArianeEditorSceneTreeView::IsEditable() const
+{
+    return Editor->IsSequencerPlaying() == false;
+}
+
 FArianeGroup*
 SArianeEditorSceneTreeView::GetRootGroup()
 {
@@ -235,6 +245,9 @@ SArianeEditorSceneTreeView::GetRootGroup()
 void
 SArianeEditorSceneTreeView::Update()
 {
+    // The old root may be destroyed (deleted layer, undo, drawing swapped by the Sequencer):
+    // forget it before ClearSelection, whose OnSelectionChanged reads RootItem
+    RootItem.Reset();
     ItemsSource.Empty();
     ClearSelection();
 
@@ -253,7 +266,10 @@ SArianeEditorSceneTreeView::Update()
         ExpandTree( RootItem );
     }
 
-    RequestTreeRefresh();
+    // Removes the rows now, not at the next Tick: until then they would still read their object,
+    // possibly destroyed. Same sequence as SListView::SetItemsSource
+    ClearWidgets();
+    RebuildList();
 }
 
 void

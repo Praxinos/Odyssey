@@ -1164,7 +1164,7 @@ FArianeObject::GetHUDForegroundColor()
                                              , true );
 
     return Group ? Group->GetHUDForegroundColor()
-                 : GetVectorLayer()->GetLayerStack()->GetPainting3DComponent()->GetHUDForegroundColor();
+                 : UArianePainting3DComponent::GetHUDForegroundColor();
 }
 #endif
 

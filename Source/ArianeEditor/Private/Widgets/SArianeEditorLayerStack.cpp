@@ -349,7 +349,10 @@ SArianeEditorLayerStack::Update()
 
     ItemsSource.Empty();
     SelectedItems.Empty();
-    RequestTreeRefresh();
+    // Removes the rows now, not at the next Tick: until then they would still read their layer,
+    // possibly destroyed (deleted actor...). Same sequence as SListView::SetItemsSource
+    ClearWidgets();
+    RebuildList();
 
     if( Painting3DComponent )
     {

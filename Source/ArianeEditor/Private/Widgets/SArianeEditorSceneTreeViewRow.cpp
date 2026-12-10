@@ -150,10 +150,7 @@ SArianeEditorSceneTreeViewRow::GenerateWidgetForColumn ( const FName& InColumnNa
                    SNew( SColorBlock )
                   .Color_Lambda( [this]
                                  {
-                                     FLinearColor LinearHUDColor = Item->GetObject()->GetDrawing()->GetVectorLayer().Get() ? FLinearColor( Item->GetObject()->GetHUDForegroundColor() )
-                                                                                                                          : FLinearColor() ;
-
-                                     return LinearHUDColor;
+                                     return FLinearColor( Item->GetObject()->GetHUDForegroundColor() );
                                  } )
                ];
     }

@@ -135,7 +135,9 @@ FArianeGeometryProxy::FArianeGeometryProxy( ERHIFeatureLevel::Type InFeatureLeve
         }
     }
 
+#if WITH_EDITOR
     SetUsedMaterialForVerification( MaterialInterfaces );
+#endif
 }
 
 void

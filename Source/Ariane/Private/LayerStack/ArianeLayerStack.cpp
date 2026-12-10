@@ -266,7 +266,7 @@ UArianeLayerStack::OnComponentDestroyed( bool bDestroyingHierarchy )
 }
 
 void
-UArianeLayerStack::AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, bool bTriggerEvent )
+UArianeLayerStack::AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, bool bTriggerEvent, FAttachmentTransformRules TransformRules )
 {
     if( bTriggerEvent )
         OnPreHierarchyChanged.Broadcast();
@@ -275,7 +275,7 @@ UArianeLayerStack::AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLa
 
     for( UArianeLayer* OrphanLayer : OrphanLayers )
     {
-        FosterFolder->AppendChild( OrphanLayer, FAttachmentTransformRules::KeepWorldTransform );
+        FosterFolder->AppendChild( OrphanLayer, TransformRules );
 
         Layers.Add( OrphanLayer );
     }
@@ -296,9 +296,9 @@ UArianeLayerStack::Update( bool bInteractive )
 }
 
 void
-UArianeLayerStack::AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, bool bTriggerEvent )
+UArianeLayerStack::AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, bool bTriggerEvent, FAttachmentTransformRules TransformRules )
 {
-    AddLayers( FosterFolder, { OrphanLayer}, bTriggerEvent );
+    AddLayers( FosterFolder, { OrphanLayer}, bTriggerEvent, TransformRules );
 }
 
 void

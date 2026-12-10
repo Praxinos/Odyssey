@@ -12,6 +12,25 @@
 class UArianeLayer;
 struct FArianeObject;
 
+/**
+ * A copied layer tree, waiting to be pasted.
+ */
+USTRUCT()
+struct ARIANEEDITOR_API FArianeCopiedLayer
+{
+    GENERATED_BODY()
+
+public:
+    // UPROPERTY so that the garbage collector keeps the copy alive until it is pasted
+    UPROPERTY()
+    TObjectPtr<UArianeLayer> Layer;
+
+    // The copy has no attach parent (reset by DuplicateLayerTree): its own world transform is meaningless.
+    // The source's one, applied on paste
+    UPROPERTY()
+    FTransform WorldTransform;
+};
+
 USTRUCT()
 struct ARIANEEDITOR_API FArianeClipboard
 {
@@ -21,9 +40,8 @@ public:
     // Not a UPROPERTY: FArianeObject is not a UObject
     TArray<FArianeObject*> CopiedObjects;
 
-    // UPROPERTY so that the garbage collector keeps the copies alive until they are pasted
     UPROPERTY()
-    TArray<TObjectPtr<UArianeLayer>> CopiedLayers;
+    TArray<FArianeCopiedLayer> CopiedLayers;
 };
 
 /**

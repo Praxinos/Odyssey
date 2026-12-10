@@ -93,6 +93,7 @@ class ARIANEEDITOR_API SArianeEditorSceneTreeView
         void OnPrePainting3DComponentUpdate( bool bInteractive );
         void OnPostPainting3DComponentUpdate( bool bInteractive );
         FArianeGroup* GetRootGroup();
+        bool IsEditable() const;
 
         void OnPostLayerStackHierarchyChanged();
         void OnPreLayerStackHierarchyChanged();

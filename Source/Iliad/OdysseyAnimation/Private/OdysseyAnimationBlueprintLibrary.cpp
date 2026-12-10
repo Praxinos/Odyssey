@@ -5,9 +5,11 @@
 
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationUtils.h"
+#if WITH_EDITOR
 #include "OdysseyRasterBlock.h"
 #include "OdysseyRasterBlockMutator.h"
 #include "ULISLoaderModule.h"
+#endif
 
 //static
 UOdysseyAnimation*
@@ -36,6 +38,8 @@ UOdysseyAnimationBlueprintLibrary::GetCellAnimation(UOdysseyLayerCell* Cell)
 void
 UOdysseyAnimationBlueprintLibrary::Fill( UOdysseyAnimationCellImageRaster* iCell, const FLinearColor& iColor )
 {
+    // The raster block exists only in the editor (OdysseyImaging is an editor module)
+#if WITH_EDITOR
     //FScopedTransaction ScopedTransaction( LOCTEXT( "animation-cell-raster.fill", "Fill" ) );
 
     TSharedPtr<FOdysseyRasterBlock> rasterBlock = iCell->GetRasterBlock();
@@ -52,4 +56,5 @@ UOdysseyAnimationBlueprintLibrary::Fill( UOdysseyAnimationCellImageRaster* iCell
         }
     );
     mutator.Commit();
+#endif
 }

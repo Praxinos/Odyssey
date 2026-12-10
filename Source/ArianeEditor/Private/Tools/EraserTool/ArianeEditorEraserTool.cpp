@@ -32,6 +32,10 @@
 
 #define LOCTEXT_NAMESPACE "ArianeEditor"
 
+// Limits of Size: the brush texture is Size x Size, at least 1 pixel, at most a 4K viewport
+static constexpr int EraserMinSize = 1;
+static constexpr int EraserMaxSize = 4096;
+
 UArianeEditorEraserTool::~UArianeEditorEraserTool()
 {
 }
@@ -1311,6 +1315,7 @@ UArianeEditorEraserTool::PostEditChangeProperty( FPropertyChangedEvent& Property
 
     if( PropertyName == GET_MEMBER_NAME_CHECKED( UArianeEditorEraserTool, Size ) )
     {
+        Size = FMath::Clamp( Size, EraserMinSize, EraserMaxSize );
         UpdateBrush();
     }
 /*
@@ -1344,8 +1349,8 @@ UArianeEditorEraserTool::GetRadius() const
 void
 UArianeEditorEraserTool::SetRadius( double Radius )
 {
-    // At least 1 pixel: the brush texture is Size x Size
-    const int NewSize = FMath::Max( 1, FMath::RoundToInt( Radius * 2.0 ) );
+    // The brush texture is Size x Size: same limits as in the tool options
+    const int NewSize = FMath::Clamp( FMath::RoundToInt( Radius * 2.0 ), EraserMinSize, EraserMaxSize );
 
     // The int rounding gives the same Size on many drag events: rebuild the brush only when it changes
     if( NewSize != Size )

@@ -389,6 +389,7 @@ UArianePainting3DComponent::SetCurrentPaletteColorEntry( UOdysseyPaletteEntryCol
 {
 }
 
+// static
 FColor
 UArianePainting3DComponent::GetHUDForegroundColor()
 {

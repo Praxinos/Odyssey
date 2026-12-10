@@ -272,11 +272,12 @@ protected:
                              , TArray<FArianePath*>& RemovedPaths );
 
 public:
+    // At least 1 pixel. The maximum is applied by PostEditChangeProperty and SetRadius
     UPROPERTY( EditAnywhere
              , Category = EraserTool
              , meta = ( ToolTip = "Size"
-                      , ClampMin = "0.0"
-                      , UIMin = "0.0" ) )
+                      , ClampMin = "1"
+                      , UIMin = "1" ) )
     int Size;
 
     UPROPERTY( EditAnywhere

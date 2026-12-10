@@ -92,7 +92,7 @@ SetCompletionMode(EMovieSceneCompletionMode::RestoreState);
 #if WITH_EDITOR
     ProxyData.Add(DrawingChannel, ChannelMetaData);
 #else
-    ProxyData.AddChannel(&DrawingEventChannel);
+    ProxyData.Add(DrawingChannel);
 #endif
 
     // 4. Override the section's default proxy by injecting our structure

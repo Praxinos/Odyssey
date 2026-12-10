@@ -2075,6 +2075,10 @@ FArianeEditor::DuplicateLayerTree( UArianeLayer* SourceLayer, UObject* Outer )
     UArianeLayer* LayerCopy = DuplicateObject<UArianeLayer>( SourceLayer, Outer );
     UArianeLayerFolder* SourceFolder = Cast<UArianeLayerFolder>(SourceLayer);
 
+    // The duplicated AttachParent still points to the source's folder: it would keep the level alive
+    // (fatal "World Memory Leaks" on map change). The pasted copy is attached by AddLayer
+    LayerCopy->SetupAttachment( nullptr );
+
     if( SourceFolder )
     {
         UArianeLayerFolder* FolderCopy = Cast<UArianeLayerFolder>(LayerCopy);
@@ -2092,7 +2096,7 @@ FArianeEditor::DuplicateLayerTree( UArianeLayer* SourceLayer, UObject* Outer )
 }
 
 // Each level of the clipboard tree is duplicated, then attached and registered in the stack by AddLayer
-void
+UArianeLayer*
 FArianeEditor::PasteLayerTree( UArianeLayerStack* LayerStack, UArianeLayerFolder* FosterFolder, UArianeLayer* ClipboardLayer )
 {
     // Same outer as the layers created by the layer stack.
@@ -2103,7 +2107,8 @@ FArianeEditor::PasteLayerTree( UArianeLayerStack* LayerStack, UArianeLayerFolder
 
     LayerCopy->RegisterComponent();
 
-    LayerStack->AddLayer( FosterFolder, LayerCopy, false );
+    // The copy has no attach parent: its world transform is meaningless, it keeps its offset relative to its folder
+    LayerStack->AddLayer( FosterFolder, LayerCopy, false, FAttachmentTransformRules::KeepRelativeTransform );
 
     if( FolderCopy )
     {
@@ -2115,6 +2120,8 @@ FArianeEditor::PasteLayerTree( UArianeLayerStack* LayerStack, UArianeLayerFolder
             PasteLayerTree( LayerStack, FolderCopy, ClipboardChild );
         }
     }
+
+    return LayerCopy;
 }
 
 void
@@ -2134,9 +2141,12 @@ FArianeEditor::CopySelectedLayers()
 
         for( UArianeLayer* Layer : SelectedTrees )
         {
-            UArianeLayer* LayerCopy = DuplicateLayerTree( Layer, GetTransientPackage() );
+            FArianeCopiedLayer CopiedLayer;
 
-            Clipboard.CopiedLayers.Add( LayerCopy );
+            CopiedLayer.Layer = DuplicateLayerTree( Layer, GetTransientPackage() );
+            CopiedLayer.WorldTransform = Layer->GetComponentTransform();
+
+            Clipboard.CopiedLayers.Add( CopiedLayer );
         }
 
         //Painting3DComponent.Get()->CopySelectedLayers();
@@ -2173,9 +2183,12 @@ FArianeEditor::PasteLayers()
         // A single hierarchy event for the whole paste (AddLayer is called with bTriggerEvent = false)
         LayerStack->OnPreHierarchyChangedDelegate().Broadcast();
 
-        for( UArianeLayer* Layer : Clipboard.CopiedLayers )
+        for( const FArianeCopiedLayer& CopiedLayer : Clipboard.CopiedLayers )
         {
-            PasteLayerTree( LayerStack, ReceiverFolder, Layer );
+            UArianeLayer* PastedLayer = PasteLayerTree( LayerStack, ReceiverFolder, CopiedLayer.Layer );
+
+            // Same world placement as the source (its children follow, attached relative to it)
+            PastedLayer->SetWorldTransform( CopiedLayer.WorldTransform );
         }
 
         LayerStack->OnPostHierarchyChangedDelegate().Broadcast();

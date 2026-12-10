@@ -89,7 +89,7 @@ public:
     FOnUpdateDelegate& OnPreUpdateDelegate();
     FOnUpdateDelegate& OnPostUpdateDelegate();
     void Update( bool bInteractive );
-    FColor GetHUDForegroundColor();
+    static FColor GetHUDForegroundColor();
     /** Pushed by the ArianeEditor module from its settings: the runtime module cannot read them. */
     static void SetHUDForegroundColor( const FColor& InHUDForegroundColor );
 #if WITH_EDITOR
