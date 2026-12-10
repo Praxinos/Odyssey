@@ -214,7 +214,11 @@ SArianeEditorLayerStack::RenameSelectedItem()
         TSharedPtr<ITableRow> tableRow = WidgetFromItem( selectedItems[0] );
         TSharedPtr<SArianeEditorLayerRow> itemWidget = StaticCastSharedPtr<SArianeEditorLayerRow>(tableRow);
 
-        itemWidget->Rename();
+        // Rows are virtualized: no row for a layer in a collapsed folder or scrolled out of view
+        if( itemWidget.IsValid() )
+        {
+            itemWidget->Rename();
+        }
     }
 }
 
@@ -531,7 +535,11 @@ SArianeEditorLayerStack::CopySelectedLayers()
 void
 SArianeEditorLayerStack::PasteLayers()
 {
+    GEditor->BeginTransaction( LOCTEXT("ariane-layer-stack.paste-layers", "Paste Layers") );
+
     Editor->PasteLayers();
+
+    GEditor->EndTransaction();
 }
 
 void

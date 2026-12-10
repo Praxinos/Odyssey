@@ -107,11 +107,17 @@ UArianeDrawing::Reset()
         Object->SortChildren();
     }
 
-    //if( bCallUpdate )
+    // Rebuilds what is not serialized (primitive geometry, segment fractions, default materials), here so that
+    // every path refilling the objects gets it: load, undo, T3D import, template copy
+    for (FInstancedStruct& InstancedStruct : InstancedObjects)
     {
-        RootGroupID.GetObject( this )->UpdateTransform();
-        RootGroupID.GetObject( this )->Update( FArianeObject::EUpdateFlags::None, true );
+        FArianeObject* Object = InstancedStruct.GetMutablePtr<FArianeObject>();
+
+        Object->PostLoad();
     }
+
+    RootGroupID.GetObject( this )->UpdateTransform();
+    Update( false );
 }
 
 void
@@ -182,24 +188,6 @@ UArianeDrawing::PostEditImport()
 
     Reset();
 
-    //BindDelegates();
-
-    // Empty the map before reloading. Each path will populate or increment the attached value.
-    UsedMaterials.Empty();
-    // Empty the selection
-    SelectedObjects.Empty();
-
-    for( FInstancedStruct& InstancedStruct : InstancedObjects )
-    {
-        FArianeObject* Object = InstancedStruct.GetMutablePtr<FArianeObject>();
-
-        Object->PostLoad();
-    }
-
-    GetRootGroup()->UpdateTransform();
-
-    Update( false );
-
     // Not all Drawings have drawing layers, especially those stored in a Level Sequence
     if( VectorLayerPtr )
     {
@@ -224,24 +212,6 @@ UArianeDrawing::PostLoad()
 
     Reset();
 
-    //BindDelegates();
-
-    // Empty the map before reloading. Each path will populate or increment the attached value.
-    UsedMaterials.Empty();
-    // Empty the selection
-    SelectedObjects.Empty();
-
-    for( FInstancedStruct& InstancedStruct : InstancedObjects )
-    {
-        FArianeObject* Object = InstancedStruct.GetMutablePtr<FArianeObject>();
-
-        Object->PostLoad();
-    }
-
-    GetRootGroup()->UpdateTransform();
-
-    Update( false );
-
     // Not all Drawings have drawing layers, especially those stored in a Level Sequence
     if( VectorLayerPtr )
     {
@@ -265,19 +235,6 @@ UArianeDrawing::PostEditUndo()
     Super::PostEditUndo();
 
     Reset();
-
-    //BindDelegates();
-
-    for( FInstancedStruct& InstancedStruct : InstancedObjects )
-    {
-        FArianeObject* Object = InstancedStruct.GetMutablePtr<FArianeObject>();
-
-        Object->PostEditUndo();
-    }
-
-    GetRootGroup()->UpdateTransform();
-
-    Update( false );
 
     // Not all Drawings have drawing layers, especially those stored in a Level Sequence
     if( VectorLayerPtr )

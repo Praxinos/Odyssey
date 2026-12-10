@@ -147,7 +147,11 @@ SArianeEditorSceneTreeView::RenameSelectedItem()
         TSharedPtr<ITableRow> tableRow = WidgetFromItem( LayerSelectedItems[0] );
         TSharedPtr<SArianeEditorSceneTreeViewRow> ItemWidget = StaticCastSharedPtr<SArianeEditorSceneTreeViewRow>(tableRow);
 
-        ItemWidget->Rename();
+        // Rows are virtualized: no row for an item in a collapsed group or scrolled out of view
+        if( ItemWidget.IsValid() )
+        {
+            ItemWidget->Rename();
+        }
     }
 }
 

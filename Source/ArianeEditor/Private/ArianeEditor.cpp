@@ -2190,6 +2190,9 @@ FArianeEditor::PasteLayers()
         // A single hierarchy event for the whole paste (AddLayer is called with bTriggerEvent = false)
         LayerStack->OnPreHierarchyChangedDelegate().Broadcast();
 
+        LayerStack->Modify();
+        ReceiverFolder->Modify();
+
         for( const FArianeCopiedLayer& CopiedLayer : Clipboard.CopiedLayers )
         {
             UArianeLayer* PastedLayer = PasteLayerTree( LayerStack, ReceiverFolder, CopiedLayer.Layer );
