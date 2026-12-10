@@ -80,4 +80,22 @@ void UOdysseyPainterEditorLineGuide::GetPaths(int32 InFrame, const FVector2D& In
     OutPaths.Emplace(Points, EOdysseyPainterEditorGuidePathClosure::Open);
 }
 
+void UOdysseyPainterEditorLineGuide::GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
+{
+    const FOdysseyPainterEditorLineGuideState LineState = Evaluate(InFrame);
+    const FVector2D Direction = ((LineState.End - LineState.Start) * InTextureSize).GetSafeNormal();
+    if (Direction.IsZero())
+        return;
+
+    // Long enough on both sides to cross the whole texture from any start point on it.
+    const double HalfLength = InTextureSize.Size();
+    const FVector2D Points[] = { InStart - Direction * HalfLength, InStart + Direction * HalfLength };
+    OutPaths.Emplace(Points, EOdysseyPainterEditorGuidePathClosure::Open);
+}
+
+bool UOdysseyPainterEditorLineGuide::SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const
+{
+    return true;
+}
+
 #undef LOCTEXT_NAMESPACE

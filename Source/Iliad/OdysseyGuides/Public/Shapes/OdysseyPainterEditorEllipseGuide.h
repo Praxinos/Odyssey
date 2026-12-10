@@ -77,6 +77,9 @@ public:
     virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const override;
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
+    /** Adds the ellipse concentric to the guide, with the same rotation and aspect ratio, that passes through InStart. Adds nothing for a flat ellipse or a start on its center. */
+    virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
+    virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const override;
 
     /** Returns the ellipse geometry at InFrame. */
     FOdysseyPainterEditorEllipseGuideState Evaluate(int32 InFrame) const;
@@ -92,6 +95,9 @@ public:
     TArray<FOdysseyPainterEditorEllipseGuideKey> Keys;
 
 private:
+    /** Adds a closed path sampling the ellipse of InCenter and InRadius along InAxisX and InAxisY, all in texture pixels. */
+    static void AddEllipsePath(const FVector2D& InCenter, const FVector2D& InAxisX, const FVector2D& InAxisY, const FVector2D& InRadius, TArray<FOdysseyPainterEditorGuidePath>& OutPaths);
+
     /** Largest gap in pixels between the sampled path and the true ellipse. */
     static constexpr double PathTolerance = 0.1;
     static constexpr int32 MinPathSegmentCount = 16;

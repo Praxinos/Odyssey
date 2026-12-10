@@ -288,6 +288,9 @@ FOdysseyStyleDefault::SetupClassIconsAndThumbnails()
     Set( "PainterEditor.Mesh16", new IMAGE_BRUSH_SVG( "PainterEditor/mesh_selector", mIcon16x16 ) );
     Set( "PainterEditor.ToolCollection16", new IMAGE_BRUSH_SVG("PainterEditor/tool_collection_tab", mIcon16x16));
     Set( "PainterEditor.Guides16", new IMAGE_BRUSH_SVG("PainterEditor/guides_tab", mIcon16x16));
+    Set( "PainterEditor.Guides.SnappingOff16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/snapping_off", mIcon16x16));
+    Set( "PainterEditor.Guides.SnappingAbsolute16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/snapping_absolute", mIcon16x16));
+    Set( "PainterEditor.Guides.SnappingRelative16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/snapping_relative", mIcon16x16));
 
     Set("PainterEditor.FlipVertical32", new IMAGE_BRUSH_SVG("PainterEditor/flip_vertical", mIcon32x32));        // In OdysseyPainterEditorRasterTransformTool.cpp
     Set("PainterEditor.FlipHorizontal32", new IMAGE_BRUSH_SVG("PainterEditor/flip_horizontal", mIcon32x32));

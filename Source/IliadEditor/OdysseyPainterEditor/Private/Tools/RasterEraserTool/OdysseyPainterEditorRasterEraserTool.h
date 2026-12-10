@@ -87,6 +87,8 @@ private:
     void OnShapeBegin();
     void OnShapeInteractive(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeCommit(const TArray<FOdysseyPoint>& iPoints, bool iReset);
+    /** Queues the stamps along iPoints, already snapped, on the worker. */
+    void PushSnappedPoints(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeAbort();
 
     void OnRasterSelectionChanged();

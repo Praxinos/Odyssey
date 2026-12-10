@@ -57,13 +57,21 @@ FVector2D FOdysseyPainterEditorGuidePath::GetPositionAt(double InDistance) const
         return mPoints[0];
 
     const double Distance = WrapDistance(InDistance);
-    // Segment whose start is the last vertex at or before Distance.
-    const int32 SegmentIndex = FMath::Clamp(Algo::UpperBound(mDistances, Distance) - 1, 0, mPoints.Num() - 2);
+    const int32 SegmentIndex = FindSegmentIndex(Distance);
     const double SegmentLength = mDistances[SegmentIndex + 1] - mDistances[SegmentIndex];
     double Alpha = 0.0;
     if (SegmentLength > UE_SMALL_NUMBER)
         Alpha = (Distance - mDistances[SegmentIndex]) / SegmentLength;
     return FMath::Lerp(mPoints[SegmentIndex], mPoints[SegmentIndex + 1], Alpha);
+}
+
+FVector2D FOdysseyPainterEditorGuidePath::GetDirectionAt(double InDistance) const
+{
+    if (mPoints.Num() == 1)
+        return FVector2D::ZeroVector;
+
+    const int32 SegmentIndex = FindSegmentIndex(WrapDistance(InDistance));
+    return (mPoints[SegmentIndex + 1] - mPoints[SegmentIndex]).GetSafeNormal();
 }
 
 double FOdysseyPainterEditorGuidePath::Walk(double InFromDistance, double InToDistance, TArray<FOdysseyPainterEditorGuidePathStep>& OutSteps) const
@@ -139,4 +147,10 @@ double FOdysseyPainterEditorGuidePath::WrapDistance(double InDistance) const
 
     const double Wrapped = FMath::Fmod(InDistance, Length);
     return Wrapped < 0.0 ? Wrapped + Length : Wrapped;
+}
+
+int32 FOdysseyPainterEditorGuidePath::FindSegmentIndex(double InWrappedDistance) const
+{
+    // Segment whose start is the last vertex at or before the distance.
+    return FMath::Clamp(Algo::UpperBound(mDistances, InWrappedDistance) - 1, 0, mPoints.Num() - 2);
 }

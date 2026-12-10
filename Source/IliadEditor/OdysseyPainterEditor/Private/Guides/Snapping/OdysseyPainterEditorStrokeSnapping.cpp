@@ -4,18 +4,12 @@
 #include "OdysseyPainterEditorStrokeSnapping.h"
 
 #include "OdysseyPainterEditor.h"
-#include "OdysseyPainterEditorAbsoluteGuideSnapper.h"
 #include "OdysseyPainterEditorGuide.h"
 #include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorSettings.h"
 #include "OdysseyPainterEditorSource.h"
-
-FOdysseyPainterEditorStrokeSnapping::FOdysseyPainterEditorStrokeSnapping()
-{
-}
-
-FOdysseyPainterEditorStrokeSnapping::~FOdysseyPainterEditorStrokeSnapping()
-{
-}
+#include "OdysseyPainterEditorViewportTab.h"
+#include "SOdysseyViewport.h"
 
 void FOdysseyPainterEditorStrokeSnapping::Begin(const FOdysseyPainterEditor& InEditor)
 {
@@ -24,65 +18,171 @@ void FOdysseyPainterEditorStrokeSnapping::Begin(const FOdysseyPainterEditor& InE
     const UOdysseyPainterEditorGuideCollection* Collection = InEditor.GetGuideCollection();
     const TSharedPtr<FOdysseyPainterEditorSource> Source = InEditor.GetSource();
     const int32 Frame = InEditor.GetDisplayedFrame();
-    if (InEditor.GetGuideSnapping() == EOdysseyPainterEditorGuideSnapping::Off || !Collection || !Source.IsValid() || Frame == INDEX_NONE)
+    const double Zoom = GetViewportZoom(InEditor);
+    if (!InEditor.IsGuideSnappingEnabled() || !Collection || !Source.IsValid() || Frame == INDEX_NONE || Zoom <= UE_SMALL_NUMBER)
         return;
 
-    const FVector2D TextureSize(Source->Width(), Source->Height());
+    const UOdysseyPainterEditorSettings* Settings = GetDefault<UOdysseyPainterEditorSettings>();
+    mFrame = Frame;
+    mTextureSize = FVector2D(Source->Width(), Source->Height());
+    mSnappingDistance = Settings->GuideSnappingDistance / Zoom;
+    mDeadZone = Settings->GuideSnappingDeadZone / Zoom;
     for (const UOdysseyPainterEditorGuide* Guide : Collection->Guides)
     {
-        // Snapping only follows what the user sees. Locked guides still snap: the lock only protects them from edits.
-        if (Guide && Guide->bVisible)
-            Guide->GetPaths(Frame, TextureSize, mPaths);
+        // Snapping only follows what the user sees.
+        if (!Guide || !Guide->bVisible)
+            continue;
+
+        switch (Guide->Snapping)
+        {
+            case EOdysseyPainterEditorGuideSnapping::Absolute:
+                Guide->GetPaths(mFrame, mTextureSize, mAbsolutePaths);
+                break;
+            case EOdysseyPainterEditorGuideSnapping::Relative:
+                mRelativeGuides.Add(Guide);
+                break;
+            case EOdysseyPainterEditorGuideSnapping::Off:
+                break;
+        }
     }
-    mMode = InEditor.GetGuideSnapping();
+
+    if (!mAbsolutePaths.IsEmpty() || !mRelativeGuides.IsEmpty())
+        mState = EStrokeState::Choosing;
 }
 
 void FOdysseyPainterEditorStrokeSnapping::Apply(TConstArrayView<FOdysseyPoint> InPoints, TArray<FOdysseyPoint>& OutPoints)
 {
-    if (mMode == EOdysseyPainterEditorGuideSnapping::Off || mPaths.IsEmpty())
-    {
-        OutPoints.Append(InPoints.GetData(), InPoints.Num());
-        return;
-    }
-
     for (const FOdysseyPoint& Point : InPoints)
     {
-        if (!mSnapper.IsValid())
-            mSnapper = CreateSnapper(Point);
-        mSnapper->SnapTo(Point, OutPoints);
+        if (mState != EStrokeState::Choosing)
+        {
+            AddPoint(Point, OutPoints);
+            continue;
+        }
+
+        mHeldPoints.Add(Point);
+        ChoosePath();
+        if (mState != EStrokeState::Choosing)
+            ReleaseHeldPoints(OutPoints);
     }
+}
+
+void FOdysseyPainterEditorStrokeSnapping::Flush(TArray<FOdysseyPoint>& OutPoints)
+{
+    if (mState != EStrokeState::Choosing)
+        return;
+
+    mState = EStrokeState::Free;
+    ReleaseHeldPoints(OutPoints);
 }
 
 void FOdysseyPainterEditorStrokeSnapping::End()
 {
-    mMode = EOdysseyPainterEditorGuideSnapping::Off;
-    mPaths.Reset();
+    mState = EStrokeState::Free;
+    mFrame = INDEX_NONE;
+    mAbsolutePaths.Reset();
+    mRelativeGuides.Reset();
+    mHeldPoints.Reset();
     mSnapper.Reset();
 }
 
-TUniquePtr<FOdysseyPainterEditorGuideSnapper> FOdysseyPainterEditorStrokeSnapping::CreateSnapper(const FOdysseyPoint& InFirstPoint) const
+void FOdysseyPainterEditorStrokeSnapping::ChoosePath()
 {
-    int32 ClosestPathIndex = 0;
-    double ClosestSquaredDistance = TNumericLimits<double>::Max();
-    for (int32 PathIndex = 0; PathIndex < mPaths.Num(); ++PathIndex)
+    const FVector2D Start(mHeldPoints[0]);
+    if (mHeldPoints.Num() == 1)
     {
-        double SquaredDistance = 0.0;
-        mPaths[PathIndex].FindClosestDistance(FVector2D(InFirstPoint), SquaredDistance);
-        if (SquaredDistance < ClosestSquaredDistance)
+        // A guide in Absolute snapping is chosen from the first point alone, without waiting for the dead zone.
+        if (const FOdysseyPainterEditorGuidePath* AbsolutePath = FindAbsolutePath(Start))
         {
-            ClosestSquaredDistance = SquaredDistance;
-            ClosestPathIndex = PathIndex;
+            Follow(*AbsolutePath);
+            return;
+        }
+        if (mRelativeGuides.IsEmpty())
+        {
+            mState = EStrokeState::Free;
+            return;
         }
     }
 
-    // Each mode creates its snapper here. A relative mode will ask the closest guide's type for its own snapper.
-    switch (mMode)
+    const FVector2D Offset = FVector2D(mHeldPoints.Last()) - Start;
+    if (Offset.SizeSquared() < FMath::Square(mDeadZone))
+        return;
+
+    const TOptional<FOdysseyPainterEditorGuidePath> RelativePath = FindRelativePath(Start, Offset.GetSafeNormal());
+    if (RelativePath.IsSet())
+        Follow(RelativePath.GetValue());
+    else
+        mState = EStrokeState::Free;
+}
+
+const FOdysseyPainterEditorGuidePath* FOdysseyPainterEditorStrokeSnapping::FindAbsolutePath(const FVector2D& InStart) const
+{
+    const FOdysseyPainterEditorGuidePath* ClosestPath = nullptr;
+    double ClosestSquaredDistance = FMath::Square(mSnappingDistance);
+    for (const FOdysseyPainterEditorGuidePath& Path : mAbsolutePaths)
     {
-        case EOdysseyPainterEditorGuideSnapping::Absolute:
-            return MakeUnique<FOdysseyPainterEditorAbsoluteGuideSnapper>(mPaths[ClosestPathIndex]);
-        case EOdysseyPainterEditorGuideSnapping::Off:
-            break;
+        double SquaredDistance = 0.0;
+        Path.FindClosestDistance(InStart, SquaredDistance);
+        if (SquaredDistance <= ClosestSquaredDistance)
+        {
+            ClosestSquaredDistance = SquaredDistance;
+            ClosestPath = &Path;
+        }
     }
-    checkNoEntry();
-    return nullptr;
+    return ClosestPath;
+}
+
+TOptional<FOdysseyPainterEditorGuidePath> FOdysseyPainterEditorStrokeSnapping::FindRelativePath(const FVector2D& InStart, const FVector2D& InDirection) const
+{
+    TArray<FOdysseyPainterEditorGuidePath> Paths;
+    for (const UOdysseyPainterEditorGuide* Guide : mRelativeGuides)
+        Guide->GetRelativePaths(mFrame, mTextureSize, InStart, Paths);
+
+    int32 BestIndex = INDEX_NONE;
+    double BestAlignment = -1.0;
+    for (int32 Index = 0; Index < Paths.Num(); ++Index)
+    {
+        double SquaredDistance = 0.0;
+        const double Distance = Paths[Index].FindClosestDistance(InStart, SquaredDistance);
+        // A path can be followed both ways: only the angle between the directions counts.
+        const double Alignment = FMath::Abs(FVector2D::DotProduct(Paths[Index].GetDirectionAt(Distance), InDirection));
+        if (Alignment > BestAlignment)
+        {
+            BestAlignment = Alignment;
+            BestIndex = Index;
+        }
+    }
+
+    if (BestIndex == INDEX_NONE)
+        return TOptional<FOdysseyPainterEditorGuidePath>();
+    return Paths[BestIndex];
+}
+
+void FOdysseyPainterEditorStrokeSnapping::Follow(const FOdysseyPainterEditorGuidePath& InPath)
+{
+    mSnapper.Emplace(InPath);
+    mState = EStrokeState::Following;
+}
+
+void FOdysseyPainterEditorStrokeSnapping::AddPoint(const FOdysseyPoint& InPoint, TArray<FOdysseyPoint>& OutPoints)
+{
+    if (mState == EStrokeState::Following)
+        mSnapper->SnapTo(InPoint, OutPoints);
+    else
+        OutPoints.Add(InPoint);
+}
+
+void FOdysseyPainterEditorStrokeSnapping::ReleaseHeldPoints(TArray<FOdysseyPoint>& OutPoints)
+{
+    for (const FOdysseyPoint& Point : mHeldPoints)
+        AddPoint(Point, OutPoints);
+    mHeldPoints.Reset();
+}
+
+double FOdysseyPainterEditorStrokeSnapping::GetViewportZoom(const FOdysseyPainterEditor& InEditor)
+{
+    const TSharedPtr<FOdysseyPainterEditorViewportTab> ViewportTab = InEditor.FindTab<FOdysseyPainterEditorViewportTab>();
+    if (!ViewportTab.IsValid() || !ViewportTab->GetViewport().IsValid())
+        return 0.0;
+    return ViewportTab->GetViewport()->GetZoom();
 }

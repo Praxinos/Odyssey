@@ -15,7 +15,6 @@
 #include "Proxies/OdysseyBrushColor.h"
 #include "OdysseyPainterEditorAnimationTimelinePosition.h"
 #include "OdysseyPainterEditorColorType.h"
-#include "OdysseyPainterEditorGuideSnapping.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyRenderingAbility.h"
 #include <ULIS>
@@ -261,9 +260,9 @@ public:
     int GetCurrentFrame() const;
     /** Frame shown in the viewport. Unlike GetCurrentFrame, it follows playback and scrubbing. Equals GetCurrentFrame without an animation player. */
     int GetDisplayedFrame() const;
-    /** How drawing strokes follow the guides. Kept for the editor's lifetime, not saved. */
-    EOdysseyPainterEditorGuideSnapping GetGuideSnapping() const;
-    void SetGuideSnapping(EOdysseyPainterEditorGuideSnapping InGuideSnapping);
+    /** Whether drawing strokes snap to the guides, each with its own snapping mode. Kept for the editor's lifetime, not saved. */
+    bool IsGuideSnappingEnabled() const;
+    void SetGuideSnappingEnabled(bool InEnabled);
 
     const TArray<UOdysseyPaletteSet*> GetPaletteSets() const;
     //const FOdysseyPainterEditorPaletteEntryColor& GetPaletteCurrentColorEntry() const;
@@ -469,7 +468,7 @@ protected:
     TObjectPtr<UOdysseyPainterEditorAnimationOutOfPegsTool> mOutOfPegsTool;
     TObjectPtr<UOdysseyPainterEditorColorPickerTool> mTemporaryColorPickerTool;
     TObjectPtr<UOdysseyPainterEditorGuideEditTool> mGuideEditTool;
-    EOdysseyPainterEditorGuideSnapping mGuideSnapping = EOdysseyPainterEditorGuideSnapping::Off;
+    bool mGuideSnappingEnabled = false;
 
     TMap<UClass*, UOdysseyPainterEditorTool*> mCurrentMainToolPerLayerClass;
 

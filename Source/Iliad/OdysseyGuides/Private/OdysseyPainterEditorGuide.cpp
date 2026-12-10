@@ -47,3 +47,12 @@ void UOdysseyPainterEditorGuide::SetStateAt(int32 InFrame, const FStructOnScope&
 void UOdysseyPainterEditorGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
 }
+
+void UOdysseyPainterEditorGuide::GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
+{
+}
+
+bool UOdysseyPainterEditorGuide::SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const
+{
+    return InSnapping != EOdysseyPainterEditorGuideSnapping::Relative;
+}

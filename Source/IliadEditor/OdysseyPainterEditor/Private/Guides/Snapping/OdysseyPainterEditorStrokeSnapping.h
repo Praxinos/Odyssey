@@ -6,36 +6,66 @@
 #include "CoreMinimal.h"
 #include "Input/OdysseyPoint.h"
 #include "OdysseyPainterEditorGuidePath.h"
-#include "OdysseyPainterEditorGuideSnapping.h"
+#include "OdysseyPainterEditorPathSnapper.h"
 
 class FOdysseyPainterEditor;
-class FOdysseyPainterEditorGuideSnapper;
+class UOdysseyPainterEditorGuide;
 
 /**
  * Applies the editor's guide snapping to a drawing tool's strokes, one stroke at a time.
- * Each stroke snaps to the visible guide closest to its first point, and stays on it until the stroke ends.
+ * A stroke starting within the snapping distance of a guide in Absolute snapping follows the closest one at once.
+ * Otherwise, once the stroke leaves the dead zone around its first point, it follows the Relative snapping path
+ * closest to its direction; the points received meanwhile are held back, then snapped.
+ * The stroke keeps its path until it ends. Distances come from the editor settings in screen pixels.
  */
 class FOdysseyPainterEditorStrokeSnapping
 {
 public:
-    FOdysseyPainterEditorStrokeSnapping();
-    ~FOdysseyPainterEditorStrokeSnapping();
-
-    /** Starts a stroke with the editor's snapping mode and its visible guides at the displayed frame. Drops any stroke in progress. */
+    /** Starts a stroke with the editor's visible snapping guides at the displayed frame, if snapping is enabled. Drops any stroke in progress. */
     void Begin(const FOdysseyPainterEditor& InEditor);
-    /** Appends InPoints to OutPoints: snapped while a snapped stroke is in progress, unchanged otherwise. */
+    /** Appends to OutPoints the points of InPoints that are no longer held back: snapped once a path is followed, unchanged without one. */
     void Apply(TConstArrayView<FOdysseyPoint> InPoints, TArray<FOdysseyPoint>& OutPoints);
+    /** Appends the points still held back, unchanged: the stroke ended before leaving the dead zone. */
+    void Flush(TArray<FOdysseyPoint>& OutPoints);
     /** Ends the stroke. Points are left unchanged until the next Begin. */
     void End();
 
 private:
-    /** Creates the snapper of the stroke starting at InFirstPoint, which follows the guide path closest to it. */
-    TUniquePtr<FOdysseyPainterEditorGuideSnapper> CreateSnapper(const FOdysseyPoint& InFirstPoint) const;
+    enum class EStrokeState : uint8
+    {
+        /** Points pass unchanged. */
+        Free,
+        /** Points are held back until the path to follow is chosen. */
+        Choosing,
+        /** Points are snapped to the chosen path. */
+        Following
+    };
+
+    /** Chooses the path to follow from the held points once they allow it, or frees the stroke if none fits. */
+    void ChoosePath();
+    /** Returns the closest Absolute snapping path within the snapping distance of InStart, or null. */
+    const FOdysseyPainterEditorGuidePath* FindAbsolutePath(const FVector2D& InStart) const;
+    /** Returns the Relative snapping path through InStart whose direction is closest to InDirection, if any. */
+    TOptional<FOdysseyPainterEditorGuidePath> FindRelativePath(const FVector2D& InStart, const FVector2D& InDirection) const;
+    void Follow(const FOdysseyPainterEditorGuidePath& InPath);
+    /** Appends InPoint to OutPoints, snapped while a path is followed. */
+    void AddPoint(const FOdysseyPoint& InPoint, TArray<FOdysseyPoint>& OutPoints);
+    void ReleaseHeldPoints(TArray<FOdysseyPoint>& OutPoints);
+    /** Screen pixels per texture pixel in the editor's viewport, or zero without a viewport. */
+    static double GetViewportZoom(const FOdysseyPainterEditor& InEditor);
 
 private:
-    EOdysseyPainterEditorGuideSnapping mMode = EOdysseyPainterEditorGuideSnapping::Off;
-    /** Paths of the visible guides, taken when the stroke begins. */
-    TArray<FOdysseyPainterEditorGuidePath> mPaths;
-    /** Snapper of the stroke in progress, created at its first point. */
-    TUniquePtr<FOdysseyPainterEditorGuideSnapper> mSnapper;
+    EStrokeState mState = EStrokeState::Free;
+    int32 mFrame = INDEX_NONE;
+    FVector2D mTextureSize = FVector2D::ZeroVector;
+    /** Snapping distance and dead zone in texture pixels, converted from screen pixels with the zoom when the stroke begins. */
+    double mSnappingDistance = 0.0;
+    double mDeadZone = 0.0;
+    /** Paths of the visible guides in Absolute snapping. */
+    TArray<FOdysseyPainterEditorGuidePath> mAbsolutePaths;
+    /** Visible guides in Relative snapping: their paths depend on the stroke's first point. Guides are not deleted during a stroke. */
+    TArray<const UOdysseyPainterEditorGuide*> mRelativeGuides;
+    /** Points received while choosing the path. */
+    TArray<FOdysseyPoint> mHeldPoints;
+    TOptional<FOdysseyPainterEditorPathSnapper> mSnapper;
 };

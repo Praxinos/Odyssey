@@ -175,6 +175,8 @@ private:
     void OnShapeBegin();
     void OnShapeInteractive(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeCommit(const TArray<FOdysseyPoint>& iPoints, bool iReset);
+    /** Strokes through iPoints, already snapped, starting the brush stroke at the first point drawn. */
+    void StrokeToSnappedPoints(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeAbort();
 
     void OnPaintEngineBlockChanged();

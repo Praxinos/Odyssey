@@ -1,14 +1,14 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyPainterEditorAbsoluteGuideSnapper.h"
+#include "OdysseyPainterEditorPathSnapper.h"
 
-FOdysseyPainterEditorAbsoluteGuideSnapper::FOdysseyPainterEditorAbsoluteGuideSnapper(const FOdysseyPainterEditorGuidePath& InPath)
+FOdysseyPainterEditorPathSnapper::FOdysseyPainterEditorPathSnapper(const FOdysseyPainterEditorGuidePath& InPath)
     : mPath(InPath)
 {
 }
 
-void FOdysseyPainterEditorAbsoluteGuideSnapper::SnapTo(const FOdysseyPoint& InPoint, TArray<FOdysseyPoint>& OutPoints)
+void FOdysseyPainterEditorPathSnapper::SnapTo(const FOdysseyPoint& InPoint, TArray<FOdysseyPoint>& OutPoints)
 {
     double SquaredDistance = 0.0;
     const double Distance = mPath.FindClosestDistance(FVector2D(InPoint), SquaredDistance);
