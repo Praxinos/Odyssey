@@ -8,6 +8,7 @@
 #include "ArianeEditorStyle.h"
 
 // Unreal
+#include "Widgets/Input/SCheckBox.h"
 #include "Widgets/SBoxPanel.h"
 
 

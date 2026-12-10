@@ -4,6 +4,9 @@
 #pragma once
 
 #include "ArianeEditorTab.h"
+// Unreal headers
+#include "Framework/Commands/UICommandList.h"
+#include "Framework/MultiBox/MultiBoxExtender.h"
 
 class FArianeEditor;
 class UArianeLayerStack;

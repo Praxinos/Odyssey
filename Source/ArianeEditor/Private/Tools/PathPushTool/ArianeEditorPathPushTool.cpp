@@ -19,6 +19,8 @@
 // Odyssey Widgets
 #include "SOdysseySinglePropertyView.h"
 // Unreal headers
+#include "ToolMenus.h"
+#include "Widgets/Layout/SBox.h"
 #include "Editor.h"
 #include "Subsystems/EditorActorSubsystem.h"
 #include "SceneView.h"

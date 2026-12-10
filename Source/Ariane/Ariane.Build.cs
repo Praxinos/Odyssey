@@ -15,9 +15,10 @@ public class Ariane : ModuleRules
         //Inactivate Code Optimization in Debug configurations
         //Because Engine modules and Engine Plugin Modules are always optimized by default
         //and we don't want that
-        if (Target.Configuration == UnrealTargetConfiguration.Debug)
+        if (Target.Configuration == UnrealTargetConfiguration.Debug || Target.Configuration == UnrealTargetConfiguration.DebugGame)
         {
             bMergeUnityFiles = false;
+            PCHUsage = ModuleRules.PCHUsageMode.NoPCHs;
             bUseUnity = false;
             OptimizeCode = CodeOptimization.Never;
         }

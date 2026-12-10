@@ -3,6 +3,8 @@
 
 // Ariane Editor Headers
 #include "PathDrawingTool/ArianeEditorPathTracer.h"
+// Unreal headers
+#include "SceneView.h"
 // Ariane Headers
 #include "ArianeCore.h"
 #include "ArianePath.h"

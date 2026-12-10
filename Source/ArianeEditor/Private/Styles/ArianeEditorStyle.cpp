@@ -2,6 +2,9 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "Styles/ArianeEditorStyle.h"
+// Unreal headers
+#include "Styling/AppStyle.h"
+#include "Styling/SlateTypes.h"
 
 #include "Brushes/SlateBorderBrush.h"
 #include "Brushes/SlateBoxBrush.h"

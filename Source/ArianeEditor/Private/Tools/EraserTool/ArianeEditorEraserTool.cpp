@@ -17,6 +17,9 @@
 #include "ArianeSegmentCubic.h"
 
 // Unreal headers
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "TextureResource.h"
 #include "Subsystems/EditorActorSubsystem.h"
 #include "SceneView.h"
 #include "Math/UnrealMathUtility.h"

@@ -15,6 +15,7 @@
 // Odyssey
 #include "IOdysseyStylusInputModule.h"
 // Unreal
+#include "ToolMenus.h"
 #include "Editor.h"
 #include "CanvasTypes.h"
 #include "CanvasItem.h"

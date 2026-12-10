@@ -5,6 +5,8 @@
 
 // Unreal
 #include "CoreMinimal.h"
+#include "UObject/GCObject.h"
+#include "Types/SlateEnums.h"
 // Ariane Headers
 #include "ArianeLayerVectorEnums.h"
 #include "ArianeDrawingOriginSettings.h"

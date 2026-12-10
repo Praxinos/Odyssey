@@ -38,6 +38,7 @@
 #include "ArianeLayerFolder.h"
 #include "ArianePainting3DActor.h"
 // Unreal
+#include "ToolMenus.h"
 #include "Editor.h"
 #include "Toolkits/BaseToolkit.h"
 #include "UObject/Object.h"

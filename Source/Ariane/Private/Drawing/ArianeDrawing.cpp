@@ -3,6 +3,8 @@
 
 // Ariane headers
 #include "ArianeDrawing.h"
+// Unreal headers
+#include "Materials/MaterialInstanceDynamic.h"
 #include "ArianeLayerVector.h"
 #include "ArianeLayerStack.h"
 #include "ArianeMesh.h"

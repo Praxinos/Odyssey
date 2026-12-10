@@ -5,6 +5,9 @@
 
 // Unreal
 #include "CoreMinimal.h"
+#include "Framework/Docking/WorkspaceItem.h"
+#include "Framework/MultiBox/MultiBoxExtender.h"
+#include "Widgets/Docking/SDockTab.h"
 #include "Textures/SlateIcon.h"
 
 class FBaseToolkit;

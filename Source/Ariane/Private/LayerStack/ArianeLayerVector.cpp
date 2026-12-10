@@ -15,6 +15,8 @@
 #include "ArianeLine.h"
 #include "ArianePolygon.h"
 // Unreal headers
+#include "MaterialDomain.h"
+#include "SceneInterface.h"
 #include "UObject/ObjectSaveContext.h"
 #include "UObject/UObjectIterator.h"
 #include "Materials/Material.h"

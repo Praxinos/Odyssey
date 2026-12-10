@@ -14,6 +14,7 @@
 #include "ArianePainting3DActor.h"
 
 // Unreal headers
+#include "Serialization/JsonSerializer.h"
 #include "Editor.h"
 #include "ToolMenus.h"
 #include "Dom/JsonObject.h"

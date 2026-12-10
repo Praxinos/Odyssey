@@ -3,6 +3,8 @@
 
 // Ariane headers
 #include "ArianeEditorLayerStackTab.h"
+// Unreal headers
+#include "Toolkits/BaseToolkit.h"
 #include "SArianeEditorLayerStackPanel.h"
 #include "ArianeEditor.h"
 #include "ArianeEditorCommands.h"

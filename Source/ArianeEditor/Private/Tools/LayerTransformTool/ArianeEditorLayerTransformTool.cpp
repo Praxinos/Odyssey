@@ -12,6 +12,7 @@
 #include "ArianeLayerFolder.h"
 
 // Unreal headers
+#include "Widgets/Images/SImage.h"
 #include "Subsystems/EditorActorSubsystem.h"
 #include "SceneView.h"
 #include "IStylusState.h"

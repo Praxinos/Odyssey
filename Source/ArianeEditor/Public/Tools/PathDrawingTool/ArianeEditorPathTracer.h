@@ -6,6 +6,7 @@
 // Unreal
 #include "CoreMinimal.h"
 
+class FSceneView;
 struct FArianeObject;
 struct FArianeSegment;
 struct FArianeSegmentCubic;

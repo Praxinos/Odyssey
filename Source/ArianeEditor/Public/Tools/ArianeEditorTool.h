@@ -20,6 +20,7 @@
 
 #include "ArianeEditorTool.generated.h"
 
+class UToolMenu;
 class FArianeEditor;
 struct FArianeVertex;
 struct FArianeSegment;

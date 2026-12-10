@@ -19,6 +19,7 @@
 
 // Unreal headers
 #include "Editor.h"
+#include "Materials/Material.h"
 #include "Subsystems/EditorActorSubsystem.h"
 #include "SceneView.h"
 #include "Math/UnrealMathUtility.h"

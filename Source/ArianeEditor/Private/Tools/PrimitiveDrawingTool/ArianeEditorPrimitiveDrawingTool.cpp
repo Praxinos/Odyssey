@@ -19,6 +19,7 @@
 //Unreal Headers
 #include "InteractiveToolManager.h"
 #include "Editor.h"
+#include "Materials/Material.h"
 #include "ToolMenu.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Layout/SBox.h"

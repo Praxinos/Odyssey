@@ -2,6 +2,8 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "ArianeEditorColorSelectorTab.h"
+// Unreal headers
+#include "Toolkits/BaseToolkit.h"
 #include "Widgets/Input/SButton.h"
 #include "ArianeEditor.h"
 #include "SArianeEditorColorSelectorPanel.h"
