@@ -69,6 +69,25 @@ image. `FOdysseyAnimationCooker` then compresses each image to the block format 
 
 A cook commandlet loads the saved file: adoption makes every run of a saved animation reuse its image.
 
+## Playback off screen
+
+A `UOdysseyAnimationPlayer` renders into a render target and does not know what shows it. The objects that show it
+tell it whether they are on screen (`UOdysseyAnimationPlayer::SetViewerState()`, `FOdysseyAnimationViewers`):
+
+- While viewers are recorded and none is on screen, the player keeps its time, its frame and its events, but renders
+  no image. In a cooked game it reads no image block and sends none to the GPU.
+- It renders the frame it is on as soon as a viewer is on screen. Removing its last viewer renders nothing at once,
+  since a viewer often leaves because it is destroyed with its player: the next update of the player renders.
+- A player with no recorded viewer always renders: a Blueprint, a widget or a tool may show its render target.
+- An offline render, such as Movie Render Queue, always renders, and so does a render target that shows no image yet.
+
+`UOdysseyAnimationComponent` is the viewer of its player as long as it is registered. In a game world it reports at
+each tick, also while the game is paused, whether a view drew it on screen during the last half second or the last
+three frames (`UPrimitiveComponent::GetLastRenderTimeOnScreen()`). A component that cannot tell reports that it is on
+screen, so that it never lets another viewer suspend the player it shows: a component in an editor world, a component
+whose tick is disabled, and a component whose **Off Screen Behaviour** property is Update. Update keeps the player
+rendering, for a render target that something else also shows.
+
 ## Content the animation does not see change
 
 A palette or a brush texture edited while the animation is not loaded changes what its vector cells render, and

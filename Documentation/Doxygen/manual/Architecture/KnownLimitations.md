@@ -48,6 +48,15 @@ even to write a small area (paste, clear of a selection, import).
 - The save renders the changed images synchronously, on the game thread.
 - Each `UOdysseyAnimationPlayer` owns a canvas-sized `RGBA16F` render target with mips (about 171 MB at 4096 x 4096),
   one per animation component and per painter editor source.
+- An animation component that comes back on screen shows the image it showed when it left for a few frames: the
+  engine tells a component it was drawn one frame late or more, and later still while its occlusion is unknown. A
+  component spawned in view starts on its first image for the same reason.
+- A player suspended off screen keeps its render target and the images its stream holds.
+- A render target taken from the player of a component and shown elsewhere (widget, other material) is not updated
+  while the component is off screen, unless the Off Screen Behaviour of the component is Update.
+- An animation component only seen through a scene capture that keeps no view state (`bCaptureEveryFrame` and
+  `bAlwaysPersistRenderingState` both off) is never told it is on screen, and its player stays suspended: set its Off
+  Screen Behaviour to Update.
 
 ## Behaviors to know
 

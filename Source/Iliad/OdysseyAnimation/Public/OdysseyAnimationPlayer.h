@@ -15,6 +15,8 @@
 
 #include "OdysseyAnimationImageStream.h"
 #include "OdysseyAnimationLateImageBehaviour.h"
+#include "OdysseyAnimationViewers.h"
+#include "OdysseyAnimationViewerState.h"
 #include "OdysseyInvalidTileMap.h"
 #include "OdysseyRenderingAbility.h"
 
@@ -253,6 +255,25 @@ public:
     void SetLODGroup(enum TextureGroup iTextureGroup);
     enum TextureGroup GetLODGroup() const;
 
+    /**
+     * @brief Records whether an object that shows the render target is on screen
+     *
+     * While viewers are recorded and none is on screen, the player keeps its time, its frame and its events, but
+     * renders no image: its render target keeps the image it shows. It renders its frame again as soon as a viewer
+     * is on screen. A player with no recorded viewer always renders, and so does an offline render, such as Movie
+     * Render Queue, and a render target that shows no image yet. Must be called on the game thread.
+     *
+     * @param Viewer The object showing the render target; recorded until RemoveViewer() or its destruction
+     * @param State Whether the viewer is on screen
+     */
+    void SetViewerState(TNotNull<const UObject*> Viewer, EOdysseyAnimationViewerState State);
+
+    /**
+     * Forgets a viewer recorded by SetViewerState(); does nothing for another object. When this ends a suspension,
+     * the player renders its current frame at its next update, not during this call. Must be called on the game thread.
+     */
+    void RemoveViewer(TNotNull<const UObject*> Viewer);
+
 #if WITH_EDITOR
     void SetRenderType(TAttribute<uint64> iRenderType);
     uint64 GetRenderType() const;
@@ -294,6 +315,12 @@ private:
 
     /** Returns the frames of the animation the player shows, both bounds included. */
     FInt32Range GetReadRange() const;
+
+    /** Returns whether the engine renders offline, e.g. for Movie Render Queue. */
+    static bool IsOfflineRender();
+
+    /** Returns whether the player renders no image for now, as SetViewerState() describes. */
+    bool IsRenderSuspended() const;
 
     void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
     void OnRenderPreviewInvalidated(const TArray<FIntRect>& Rects);
@@ -438,6 +465,9 @@ private:
 
     /** Whether the render target shows a cooked image of the animation, which the player can keep when the next one is late. */
     bool bShowsCookedImage = false;
+
+    /** The objects that told the player whether they show its render target on screen. */
+    FOdysseyAnimationViewers Viewers;
 
     EOdysseyAnimationPlayerStatus Status = EOdysseyAnimationPlayerStatus::Stopped;
 

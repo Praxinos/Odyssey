@@ -5,6 +5,13 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/TextureDefines.h"
+#include "Misc/NotNull.h"
+#include "UObject/WeakObjectPtr.h"
+#include "UObject/WeakObjectPtrTemplates.h"
+
+#include "OdysseyAnimationOffScreenBehaviour.h"
+#include "OdysseyAnimationViewerState.h"
+
 #include "OdysseyAnimationComponent.generated.h"
 
 class UOdysseyAnimation;
@@ -123,6 +130,14 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Odyssey|AnimationComponent")
     void SetForceAnimationRatioParameters(FOdysseyAnimationComponentForceRatio Parameters);
 
+    /** Set what the component does with its player while it is not on screen, in a game. */
+    UFUNCTION(BlueprintCallable, Category = "Odyssey|AnimationComponent")
+    void SetOffScreenBehaviour(EOdysseyAnimationOffScreenBehaviour InOffScreenBehaviour);
+
+    /** Return what the component does with its player while it is not on screen, in a game. */
+    UFUNCTION(BlueprintPure, Category = "Odyssey|AnimationComponent")
+    EOdysseyAnimationOffScreenBehaviour GetOffScreenBehaviour() const;
+
 public:
     virtual void PostLoad() override;
 
@@ -133,8 +148,18 @@ public:
 
     virtual void PropertyChanged(const FName& iPropertyName, bool iIsInteractive);
 #endif
+    /** Tells the player whether the component is on screen. */
     virtual void OnRegister() override;
+
+    /** Tells the player whether the component is on screen. */
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+    /** A component whose tick is disabled counts as on screen for its player: it no longer tells whether it is. */
+    virtual void SetComponentTickEnabled(bool bEnabled) override;
 protected:
+    /** Stops telling the player whether the component is on screen. */
+    virtual void OnUnregister() override;
+
     //Property changed methods
     void ModeChanged();
     void AnimationChanged();
@@ -150,6 +175,15 @@ private:
     virtual TStructOnScope<FActorComponentInstanceData> GetComponentInstanceData() const override;
     void ApplyComponentInstanceData(struct FOdysseyAnimationComponentInstanceData* ComponentInstanceData);
     void UpdateMaterialInstance( bool iForceRecreate = false );
+
+    /**
+     * Tells the player the registered component shows whether the component is on screen, and removes the component
+     * from the viewers of the player it told before.
+     */
+    void ReportViewerState();
+
+    /** Returns whether a view of World drew the component on screen lately. */
+    EOdysseyAnimationViewerState ComputeViewerState(TNotNull<const UWorld*> World) const;
 
 protected:
     /**
@@ -206,6 +240,13 @@ protected:
 private:
     UPROPERTY(Instanced)
     TObjectPtr<UOdysseyAnimationPlayer> DefaultPlayer;
+
+    /** What the component does with its player while it is not on screen, in a game. */
+    UPROPERTY(EditAnywhere, Category="Animation")
+    EOdysseyAnimationOffScreenBehaviour OffScreenBehaviour = EOdysseyAnimationOffScreenBehaviour::Suspend;
+
+    /** The player the component told its state to with ReportViewerState(); null when it told none. */
+    TWeakObjectPtr<UOdysseyAnimationPlayer> ViewedPlayer;
 
 private:
     friend struct FOdysseyAnimationComponentInstanceData;

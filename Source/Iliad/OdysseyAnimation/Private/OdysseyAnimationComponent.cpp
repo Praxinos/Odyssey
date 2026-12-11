@@ -10,6 +10,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "MaterialShared.h"
 #include "Rendering/ColorVertexBuffer.h"
 #include "Materials/MaterialInstanceConstant.h"
@@ -23,6 +24,15 @@ namespace UE::OdysseyAnimation::Private
 {
 /** The mesh animations are displayed on, a 1x1 plane. */
 const TCHAR* const DefaultMeshPath = TEXT("/Odyssey/Meshes/S_1_Unit_Plane.S_1_Unit_Plane");
+
+/**
+ * The time, in seconds, a component still counts as on screen after a view drew it: the time of the last draw is
+ * known a few frames late.
+ */
+constexpr float OnScreenToleranceSeconds = 0.5f;
+
+/** OnScreenToleranceSeconds in frames, for frames so long that it covers fewer than the render thread trails by. */
+constexpr float OnScreenToleranceFrames = 3.0f;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -133,6 +143,10 @@ UOdysseyAnimationComponent::UOdysseyAnimationComponent(const FObjectInitializer&
     bCastStaticShadow = false;
     bCastDynamicShadow = true;
     bSelectable = true;
+
+    // To tell its player whether it is on screen, also when a paused game shows it.
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bTickEvenWhenPaused = true;
 
     // Loaded once, by the class default object: components are also constructed on the loading thread, where loading would recurse.
     struct FDefaultAssets
@@ -269,6 +283,7 @@ void
 UOdysseyAnimationComponent::ModeChanged()
 {
     UpdateMaterialInstance();
+    ReportViewerState();
 }
 
 void
@@ -338,6 +353,7 @@ UOdysseyAnimationComponent::PlayerChanged()
         RescaleToMatchAnimation(Player->GetAnimation());
     }
     UpdateMaterialInstance();
+    ReportViewerState();
 }
 
 bool
@@ -503,6 +519,95 @@ UOdysseyAnimationComponent::OnRegister()
 {
     Super::OnRegister();
     UpdateMaterialInstance();
+    ReportViewerState();
+}
+
+void
+UOdysseyAnimationComponent::OnUnregister()
+{
+    UOdysseyAnimationPlayer* const FormerPlayer = ViewedPlayer.Get();
+    if (FormerPlayer != nullptr)
+    {
+        FormerPlayer->RemoveViewer(this);
+    }
+    ViewedPlayer = nullptr;
+    Super::OnUnregister();
+}
+
+void
+UOdysseyAnimationComponent::TickComponent(const float DeltaTime, const ELevelTick TickType, FActorComponentTickFunction* const ThisTickFunction)
+{
+    Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+    ReportViewerState();
+}
+
+void
+UOdysseyAnimationComponent::SetComponentTickEnabled(const bool bEnabled)
+{
+    Super::SetComponentTickEnabled(bEnabled);
+    ReportViewerState();
+}
+
+void
+UOdysseyAnimationComponent::SetOffScreenBehaviour(const EOdysseyAnimationOffScreenBehaviour InOffScreenBehaviour)
+{
+    OffScreenBehaviour = InOffScreenBehaviour;
+    ReportViewerState();
+}
+
+EOdysseyAnimationOffScreenBehaviour
+UOdysseyAnimationComponent::GetOffScreenBehaviour() const
+{
+    return OffScreenBehaviour;
+}
+
+void
+UOdysseyAnimationComponent::ReportViewerState()
+{
+    UOdysseyAnimationPlayer* const FormerPlayer = ViewedPlayer.Get();
+    UOdysseyAnimationPlayer* NewPlayer = nullptr;
+    if (IsRegistered())
+    {
+        NewPlayer = GetPlayer();
+    }
+
+    if (FormerPlayer != nullptr && FormerPlayer != NewPlayer)
+    {
+        FormerPlayer->RemoveViewer(this);
+    }
+    ViewedPlayer = NewPlayer;
+    if (NewPlayer == nullptr)
+    {
+        return;
+    }
+
+    // On screen by default: an off-screen viewer of the same player must not suspend what this component shows.
+    EOdysseyAnimationViewerState State = EOdysseyAnimationViewerState::OnScreen;
+    const UWorld* const World = GetWorld();
+    // The viewports of the editor do not all draw at the time of their world: there, the time of the last draw tells nothing.
+    const bool bIsInGame = World != nullptr && World->IsGameWorld();
+    // Without tick, the state would never be told again.
+    const bool bIsTickEnabled = IsComponentTickEnabled();
+    if (bIsInGame && bIsTickEnabled && OffScreenBehaviour == EOdysseyAnimationOffScreenBehaviour::Suspend)
+    {
+        State = ComputeViewerState(World);
+    }
+    NewPlayer->SetViewerState(this, State);
+}
+
+EOdysseyAnimationViewerState
+UOdysseyAnimationComponent::ComputeViewerState(const TNotNull<const UWorld*> World) const
+{
+    // On screen: a component only drawn into a shadow shows no image.
+    const float LastDrawSeconds = GetLastRenderTimeOnScreen();
+    const double ElapsedSeconds = World->TimeSince(LastDrawSeconds);
+    const float TrailSeconds = UE::OdysseyAnimation::Private::OnScreenToleranceFrames * World->GetDeltaSeconds();
+    const float ToleranceSeconds = FMath::Max(UE::OdysseyAnimation::Private::OnScreenToleranceSeconds, TrailSeconds);
+    if (ElapsedSeconds <= ToleranceSeconds)
+    {
+        return EOdysseyAnimationViewerState::OnScreen;
+    }
+    return EOdysseyAnimationViewerState::OffScreen;
 }
 
 /*

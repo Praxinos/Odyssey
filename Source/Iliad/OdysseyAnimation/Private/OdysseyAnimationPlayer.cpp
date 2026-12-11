@@ -541,6 +541,12 @@ UOdysseyAnimationPlayer::UpdateTexture()
     if( !RenderTarget->GameThread_GetRenderTargetResource() )
         return;
 
+    if (IsRenderSuspended())
+    {
+        // The record of the image shown is kept: the first update that is not suspended renders the frame.
+        return;
+    }
+
     FFrameTime frame = mDisplayedFrame;
     uint64 renderType = mRenderType.Get();
     const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = Animation->GetRenderingComposition(renderType, frame.GetFrame().Value);
@@ -636,7 +642,7 @@ UOdysseyAnimationPlayer::AcquireCookedImage(FOdysseyRenderContext& InOutRenderCo
 
     // An offline render shows each frame with its own image, and a target that shows no image has none to keep.
     EOdysseyAnimationLateImageBehaviour Behaviour = LateImageBehaviour;
-    const bool bIsOfflineRender = FApp::UseFixedTimeStep() || FApp::IsBenchmarking();
+    const bool bIsOfflineRender = IsOfflineRender();
     if (bIsOfflineRender || !bShowsCookedImage)
     {
         Behaviour = EOdysseyAnimationLateImageBehaviour::Wait;
@@ -837,6 +843,53 @@ EOdysseyAnimationPlayerPlayRange
 UOdysseyAnimationPlayer::GetPlayRange() const
 {
     return PlayRange;
+}
+
+void
+UOdysseyAnimationPlayer::SetViewerState(const TNotNull<const UObject*> Viewer, const EOdysseyAnimationViewerState State)
+{
+    check(IsInGameThread());
+
+    const bool bWasSuspended = IsRenderSuspended();
+    Viewers.SetState(Viewer, State);
+    const bool bIsSuspended = IsRenderSuspended();
+    if (bWasSuspended && !bIsSuspended)
+    {
+        UpdateTexture();
+    }
+}
+
+void
+UOdysseyAnimationPlayer::RemoveViewer(const TNotNull<const UObject*> Viewer)
+{
+    check(IsInGameThread());
+
+    // No image is rendered here: a viewer often leaves because it is destroyed, with its player.
+    Viewers.Remove(Viewer);
+}
+
+bool
+UOdysseyAnimationPlayer::IsOfflineRender()
+{
+    const bool bUsesFixedTimeStep = FApp::UseFixedTimeStep();
+    const bool bIsBenchmarking = FApp::IsBenchmarking();
+    return bUsesFixedTimeStep || bIsBenchmarking;
+}
+
+bool
+UOdysseyAnimationPlayer::IsRenderSuspended() const
+{
+    // A render target that shows no image is rendered once: a viewer coming back on screen never shows it empty.
+    if (mImageRenderingComposition.IsEmpty())
+    {
+        return false;
+    }
+
+    if (IsOfflineRender())
+    {
+        return false;
+    }
+    return Viewers.AreAllOffScreen();
 }
 
 void
