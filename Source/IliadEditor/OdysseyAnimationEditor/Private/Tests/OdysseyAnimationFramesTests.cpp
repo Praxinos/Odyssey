@@ -777,8 +777,8 @@ bool FOdysseyAnimationFramesLoadExposureTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveRenderTest, "Odyssey.Animation.Frames.Save.AutosaveRendersNothing", Odyssey::AnimationEditorTests::Flags)
-/** An autosave of an edited animation renders no image. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveRenderTest, "Odyssey.Animation.Frames.Save.AutosaveRendersEditedImage", Odyssey::AnimationEditorTests::Flags)
+/** An autosave of an animation with one edited cell renders the image of that cell, and no other. */
 bool FOdysseyAnimationFramesAutosaveRenderTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
@@ -795,23 +795,18 @@ bool FOdysseyAnimationFramesAutosaveRenderTest::RunTest(const FString& Parameter
     UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
     Fill(EditedCell, EditSeed);
     const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
-    // The first save renders: an autosave that renders nothing is not a save that cannot render.
-    if (!TestEqual(TEXT("Images rendered by the first save"), NumRenderedBefore, 2))
-    {
-        return false;
-    }
-
     const FSavePackageArgs AutosaveArgs = MakeTestAutosaveArgs();
     const bool bAutosaved = Animation.Save(AutosaveArgs);
     TestTrue(TEXT("Autosave"), bAutosaved);
     const int32 NumRenderedByAutosave = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
-    TestEqual(TEXT("Images rendered by the autosave"), NumRenderedByAutosave, 0);
+    TestEqual(TEXT("Images rendered by the autosave"), NumRenderedByAutosave, 1);
+    CheckImagePixels(*this, SavedAnimation, TEXT("After the autosave"));
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveStaleTest, "Odyssey.Animation.Frames.Save.AutosaveWritesStaleImage", Odyssey::AnimationEditorTests::Flags)
-/** An autosave writes the image of an edited cell stale, and the image of the other cell current. */
-bool FOdysseyAnimationFramesAutosaveStaleTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveCurrentTest, "Odyssey.Animation.Frames.Save.AutosaveWritesCurrentImages", Odyssey::AnimationEditorTests::Flags)
+/** An autosave writes the image of an edited cell current, as it writes the image of the other cell. */
+bool FOdysseyAnimationFramesAutosaveCurrentTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
@@ -856,14 +851,14 @@ bool FOdysseyAnimationFramesAutosaveStaleTest::RunTest(const FString& Parameters
         return false;
     }
 
-    TestTrue(TEXT("The image of the edited run is stale"), EditedImage->GetState() == EOdysseyAnimationImageState::Stale);
+    TestTrue(TEXT("The image of the edited run is current"), EditedImage->GetState() == EOdysseyAnimationImageState::Current);
     TestTrue(TEXT("The image of the other run is current"), OtherImage->GetState() == EOdysseyAnimationImageState::Current);
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesStaleRenderedTest, "Odyssey.Animation.Frames.Save.StaleImageIsRendered", Odyssey::AnimationEditorTests::Flags)
-/** The save that follows an autosave renders the image the autosave left stale, and no other. */
-bool FOdysseyAnimationFramesStaleRenderedTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAfterAutosaveTest, "Odyssey.Animation.Frames.Save.SaveAfterAutosaveRendersNothing", Odyssey::AnimationEditorTests::Flags)
+/** The save that follows an autosave renders nothing: the autosave rendered the edited image. */
+bool FOdysseyAnimationFramesAfterAutosaveTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
@@ -878,6 +873,7 @@ bool FOdysseyAnimationFramesStaleRenderedTest::RunTest(const FString& Parameters
 
     UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
     Fill(EditedCell, EditSeed);
+    const int32 NumRenderedBeforeAutosave = SavedAnimation->GetNumRenderedImages();
     const FSavePackageArgs AutosaveArgs = MakeTestAutosaveArgs();
     const bool bAutosaved = Animation.Save(AutosaveArgs);
     if (!TestTrue(TEXT("Autosave"), bAutosaved))
@@ -886,10 +882,16 @@ bool FOdysseyAnimationFramesStaleRenderedTest::RunTest(const FString& Parameters
     }
 
     const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
+    // The autosave renders: a save that renders nothing after it is not a save that cannot render.
+    if (!TestEqual(TEXT("Images rendered by the autosave"), NumRenderedBefore - NumRenderedBeforeAutosave, 1))
+    {
+        return false;
+    }
+
     const bool bSavedAgain = Animation.Save();
     TestTrue(TEXT("Save after the autosave"), bSavedAgain);
     const int32 NumRenderedBySave = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
-    TestEqual(TEXT("Images rendered by the save after the autosave"), NumRenderedBySave, 1);
+    TestEqual(TEXT("Images rendered by the save after the autosave"), NumRenderedBySave, 0);
     CheckImagePixels(*this, SavedAnimation, TEXT("After the autosave"));
     return true;
 }

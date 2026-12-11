@@ -552,8 +552,8 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
 
     const FOdysseyAnimationRunChanges Changes = Images.FindChangedRuns(*this, RunTable);
 
-    // An autosave has to be short, and a procedural save or a commandlet may run without a GPU.
-    const bool bCanRender = FApp::CanEverRender() && !SaveContext.IsFromAutoSave() && !SaveContext.IsProceduralSave();
+    // A procedural save writes no file the user opens, and a commandlet may run without a GPU.
+    const bool bCanRender = FApp::CanEverRender() && !SaveContext.IsProceduralSave();
     TArray<FSharedBuffer> RenderedPixels;
     RenderedPixels.SetNum(Changes.Runs.Num());
     if (bCanRender)

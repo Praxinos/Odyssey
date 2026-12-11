@@ -525,48 +525,6 @@ bool FOdysseyAnimationCookUnsavedEditTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookStaleImageTest, "Odyssey.Animation.Cook.StaleImageIsAnError", Odyssey::AnimationEditorTests::Flags)
-/** An animation whose last save, an autosave, left an image stale is an error, and cooks no image. */
-bool FOdysseyAnimationCookStaleImageTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::AnimationCookTests;
-    FScopedDisableValidateOnSave DisableValidation;
-    const ITargetPlatform* const Windows = FindWindowsPlatform(*this);
-    if (Windows == nullptr)
-    {
-        return false;
-    }
-
-    const FScopedTestMountPoint MountPoint(MountName);
-    const FSavedAnimation Animation(MountPoint);
-    UOdysseyAnimation* const SavedAnimation = Animation.Get();
-    const bool bSaved = Animation.Save();
-    if (!TestTrue(TEXT("Save animation"), bSaved))
-    {
-        return false;
-    }
-
-    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
-    Fill(EditedCell, EditSeed);
-    const FSavePackageArgs AutosaveArgs = MakeTestAutosaveArgs();
-    const bool bAutosaved = Animation.Save(AutosaveArgs);
-    if (!TestTrue(TEXT("Autosave animation"), bAutosaved))
-    {
-        return false;
-    }
-
-    AddExpectedError(TEXT("its saved images do not show its content"), EAutomationExpectedErrorFlags::Contains, 1);
-
-    SavedAnimation->BeginCacheForCookedPlatformData(Windows);
-    ON_SCOPE_EXIT
-    {
-        SavedAnimation->ClearAllCachedCookedPlatformData();
-    };
-    const int32 NumCookedImages = CountCookedImages(SavedAnimation, Windows);
-    TestEqual(TEXT("The cook holds no image for the platform"), NumCookedImages, 0);
-    return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookUnsavedExposureTest, "Odyssey.Animation.Cook.UnsavedExposureEditIsAnError", Odyssey::AnimationEditorTests::Flags)
 /** An animation whose cell changed exposure since its last save is an error, and cooks no image: its saved runs are those of before. */
 bool FOdysseyAnimationCookUnsavedExposureTest::RunTest(const FString& Parameters)

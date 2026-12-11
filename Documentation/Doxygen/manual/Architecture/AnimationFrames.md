@@ -39,8 +39,8 @@ moment as a reference of its image. This is valid because the content is then th
 
 | Save | Changed run |
 |---|---|
-| Editor save with a GPU | Rendered; its image is current |
-| Autosave, procedural save, save without a GPU, failed readback | Keeps its previous pixels; its image is stale |
+| Editor save or autosave with a GPU | Rendered; its image is current |
+| Procedural save, save without a GPU, failed readback | Keeps its previous pixels; its image is stale |
 | Any save of an animation without editable content | Images and runs are left as they are |
 
 An image two runs share is stale for both. A save of an unchanged animation renders nothing, including the first

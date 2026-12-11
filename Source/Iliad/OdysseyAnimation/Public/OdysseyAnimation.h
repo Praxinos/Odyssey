@@ -175,7 +175,8 @@ public:
     /**
      * Renders the images of the runs whose content changed since they were rendered or loaded, and writes the runs.
      *
-     * An autosave, a procedural save and a save without a GPU render nothing: the image of a changed run is saved stale.
+     * An autosave renders as any save does. A procedural save and a save without a GPU render nothing: the image of a
+     * changed run is saved stale.
      */
     virtual void PreSave(FObjectPreSaveContext SaveContext) override;
 
