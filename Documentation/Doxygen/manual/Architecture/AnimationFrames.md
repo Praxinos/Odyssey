@@ -59,7 +59,7 @@ A cook commandlet loads the saved file: adoption makes every run of a saved anim
 
 A palette or a brush texture edited while the animation is not loaded changes what its vector cells render, and
 adoption then trusts images that are wrong. The **Force Animation Baking** entry in the Asset Actions sub-menu of
-the animation assets, and the `Odyssey.Animation.RerenderImages` console command, make every image stale for the
+the animation assets, and the `Odyssey.Animation.ForceBaking` console command, make every image stale for the
 next save to render it again (`UOdysseyAnimation::MarkImagesToRender()`).
 
 A palette refreshed while the animation is loaded redraws the vector cells before it saves the animation.

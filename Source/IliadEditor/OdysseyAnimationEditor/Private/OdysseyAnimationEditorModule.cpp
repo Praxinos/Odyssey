@@ -49,7 +49,7 @@ FOdysseyAnimationEditorModule::StartupModule()
 
     mLegacyEditorDataLoadedHandle = UOdysseyAnimation::OnLegacyEditorDataLoaded().AddStatic(&FOdysseyAnimationEditorModule::OnLegacyEditorDataLoaded);
 
-    RerenderImagesAction.Start();
+    ForceBakingAction.Start();
 }
 
 void
@@ -67,7 +67,7 @@ FOdysseyAnimationEditorModule::OnLegacyEditorDataLoaded(UOdysseyAnimation* iAnim
 void
 FOdysseyAnimationEditorModule::ShutdownModule()
 {
-    RerenderImagesAction.Stop();
+    ForceBakingAction.Stop();
 
     OdysseyAnimationCellsSelection::Shutdown();
     FOdysseyAnimationLayerStackEditorCommands::Unregister();

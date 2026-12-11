@@ -5,7 +5,7 @@
 #include "Modules/ModuleManager.h"
 #include "IAssetTypeActions.h"
 
-#include "OdysseyAnimationRerenderImagesAction.h"
+#include "OdysseyAnimationForceBakingAction.h"
 
 class FOdysseyAnimationEditorModule
     : public IModuleInterface
@@ -40,5 +40,5 @@ private:
     FDelegateHandle mLegacyEditorDataLoadedHandle;
 
     /** The action that asks animations to render their images again at their next save, offered while the module is loaded. */
-    FOdysseyAnimationRerenderImagesAction RerenderImagesAction;
+    FOdysseyAnimationForceBakingAction ForceBakingAction;
 };

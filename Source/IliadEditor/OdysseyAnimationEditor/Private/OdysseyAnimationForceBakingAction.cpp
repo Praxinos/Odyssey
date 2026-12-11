@@ -1,7 +1,7 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyAnimationRerenderImagesAction.h"
+#include "OdysseyAnimationForceBakingAction.h"
 
 #include "ContentBrowserMenuContexts.h"
 #include "ToolMenus.h"
@@ -11,35 +11,35 @@
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
 
-DEFINE_LOG_CATEGORY_STATIC(LogOdysseyAnimationRerenderImages, Log, All);
+DEFINE_LOG_CATEGORY_STATIC(LogOdysseyAnimationForceBaking, Log, All);
 
 void
-FOdysseyAnimationRerenderImagesAction::Start()
+FOdysseyAnimationForceBakingAction::Start()
 {
-    const FSimpleMulticastDelegate::FDelegate MenuCallback = FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseyAnimationRerenderImagesAction::RegisterMenu);
+    const FSimpleMulticastDelegate::FDelegate MenuCallback = FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseyAnimationForceBakingAction::RegisterMenu);
     UToolMenus::RegisterStartupCallback(MenuCallback);
 }
 
 void
-FOdysseyAnimationRerenderImagesAction::Stop()
+FOdysseyAnimationForceBakingAction::Stop()
 {
     UToolMenus::UnRegisterStartupCallback(this);
     UToolMenus::UnregisterOwner(this);
 }
 
 void
-FOdysseyAnimationRerenderImagesAction::RegisterMenu()
+FOdysseyAnimationForceBakingAction::RegisterMenu()
 {
     FToolMenuOwnerScoped OwnerScoped(this);
     UToolMenus* const ToolMenus = UToolMenus::Get();
     UToolMenu* const Menu = ToolMenus->ExtendMenu("ContentBrowser.AssetContextMenu.AssetActionsSubMenu");
     FToolMenuSection& Section = Menu->FindOrAddSection("AssetActionsSection");
-    const FNewToolMenuSectionDelegate AddEntry = FNewToolMenuSectionDelegate::CreateStatic(&FOdysseyAnimationRerenderImagesAction::AddMenuEntry);
-    Section.AddDynamicEntry("OdysseyAnimationRerenderImages", AddEntry);
+    const FNewToolMenuSectionDelegate AddEntry = FNewToolMenuSectionDelegate::CreateStatic(&FOdysseyAnimationForceBakingAction::AddMenuEntry);
+    Section.AddDynamicEntry("OdysseyAnimationForceBaking", AddEntry);
 }
 
 void
-FOdysseyAnimationRerenderImagesAction::AddMenuEntry(FToolMenuSection& Section)
+FOdysseyAnimationForceBakingAction::AddMenuEntry(FToolMenuSection& Section)
 {
     // The sub-menu is shared by every asset class: the entry shows only when the whole selection is animations.
     const UContentBrowserAssetContextMenuContext* const AssetContext = Section.FindContext<UContentBrowserAssetContextMenuContext>();
@@ -61,9 +61,9 @@ FOdysseyAnimationRerenderImagesAction::AddMenuEntry(FToolMenuSection& Section)
     }
 
     FToolUIAction Action;
-    Action.ExecuteAction = FToolMenuExecuteAction::CreateStatic(&FOdysseyAnimationRerenderImagesAction::MarkSelectedAnimations);
+    Action.ExecuteAction = FToolMenuExecuteAction::CreateStatic(&FOdysseyAnimationForceBakingAction::MarkSelectedAnimations);
     Section.AddMenuEntry(
-        "OdysseyAnimationRerenderImages",
+        "OdysseyAnimationForceBaking",
         LOCTEXT("asset-action.force-baking.name", "Force Animation Baking"),
         LOCTEXT("asset-action.force-baking.tooltip", "Bakes every image of the animation again at its next save. An animation is normally baked automatically when it is saved: use this only when its baked images look wrong."),
         FSlateIcon(),
@@ -71,7 +71,7 @@ FOdysseyAnimationRerenderImagesAction::AddMenuEntry(FToolMenuSection& Section)
 }
 
 void
-FOdysseyAnimationRerenderImagesAction::MarkSelectedAnimations(const FToolMenuContext& Context)
+FOdysseyAnimationForceBakingAction::MarkSelectedAnimations(const FToolMenuContext& Context)
 {
     const UContentBrowserAssetContextMenuContext* const AssetContext = UContentBrowserAssetContextMenuContext::FindContextWithAssets(Context);
     if (!AssetContext)
@@ -87,7 +87,7 @@ FOdysseyAnimationRerenderImagesAction::MarkSelectedAnimations(const FToolMenuCon
 }
 
 void
-FOdysseyAnimationRerenderImagesAction::MarkNamedAnimations(const TArray<FString>& ObjectPaths)
+FOdysseyAnimationForceBakingAction::MarkNamedAnimations(const TArray<FString>& ObjectPaths)
 {
     if (ObjectPaths.IsEmpty())
     {
@@ -103,7 +103,7 @@ FOdysseyAnimationRerenderImagesAction::MarkNamedAnimations(const TArray<FString>
             NumAnimations++;
         }
 
-        UE_LOGF(LogOdysseyAnimationRerenderImages, Display, "%d loaded animations render their images again at their next save.", NumAnimations);
+        UE_LOGF(LogOdysseyAnimationForceBaking, Display, "%d loaded animations render their images again at their next save.", NumAnimations);
         return;
     }
 
@@ -112,12 +112,12 @@ FOdysseyAnimationRerenderImagesAction::MarkNamedAnimations(const TArray<FString>
         UOdysseyAnimation* const Animation = LoadObject<UOdysseyAnimation>(nullptr, *ObjectPath);
         if (!Animation)
         {
-            UE_LOGF(LogOdysseyAnimationRerenderImages, Error, "%ls is not an animation: its images are not rendered again.", *ObjectPath);
+            UE_LOGF(LogOdysseyAnimationForceBaking, Error, "%ls is not an animation: its images are not rendered again.", *ObjectPath);
             continue;
         }
 
         Animation->MarkImagesToRender();
-        UE_LOGF(LogOdysseyAnimationRerenderImages, Display, "%ls renders its images again at its next save.", *ObjectPath);
+        UE_LOGF(LogOdysseyAnimationForceBaking, Display, "%ls renders its images again at its next save.", *ObjectPath);
     }
 }
 

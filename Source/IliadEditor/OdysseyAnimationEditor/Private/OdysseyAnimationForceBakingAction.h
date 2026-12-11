@@ -9,8 +9,8 @@
 struct FToolMenuContext;
 struct FToolMenuSection;
 
-/** Lets the user ask for the images of animations to be rendered again at their next save. */
-class FOdysseyAnimationRerenderImagesAction
+/** Lets the user force the baking of animations: every image is rendered again at the next save. */
+class FOdysseyAnimationForceBakingAction
 {
 public:
     /** Adds the action to the Asset Actions sub-menu of the animation assets, once the menus exist. */
@@ -38,7 +38,7 @@ private:
 
     /** The console command of the action. */
     FAutoConsoleCommand Command = FAutoConsoleCommand(
-        TEXT("Odyssey.Animation.RerenderImages"),
-        TEXT("Makes the next save of animations render every image again. Arguments: the object paths of the animations; none for every loaded animation."),
-        FConsoleCommandWithArgsDelegate::CreateStatic(&FOdysseyAnimationRerenderImagesAction::MarkNamedAnimations));
+        TEXT("Odyssey.Animation.ForceBaking"),
+        TEXT("Forces the baking of animations: their next save renders every image again. Arguments: the object paths of the animations; none for every loaded animation."),
+        FConsoleCommandWithArgsDelegate::CreateStatic(&FOdysseyAnimationForceBakingAction::MarkNamedAnimations));
 };

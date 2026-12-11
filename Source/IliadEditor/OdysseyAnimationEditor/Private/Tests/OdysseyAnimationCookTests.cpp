@@ -560,9 +560,9 @@ bool FOdysseyAnimationCookUnsavedExposureTest::RunTest(const FString& Parameters
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookRerenderRequestTest, "Odyssey.Animation.Cook.RerenderRequestIsAnError", Odyssey::AnimationEditorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookForceBakingRequestTest, "Odyssey.Animation.Cook.ForceBakingRequestIsAnError", Odyssey::AnimationEditorTests::Flags)
 /** An animation asked to render its images again, and not saved since, is an error, and cooks no image. */
-bool FOdysseyAnimationCookRerenderRequestTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationCookForceBakingRequestTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationCookTests;
     FScopedDisableValidateOnSave DisableValidation;

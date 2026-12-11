@@ -896,9 +896,9 @@ bool FOdysseyAnimationFramesAfterAutosaveTest::RunTest(const FString& Parameters
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesRerenderTest, "Odyssey.Animation.Frames.Rerender.RendersEveryImage", Odyssey::AnimationEditorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesForceBakingTest, "Odyssey.Animation.Frames.ForceBaking.RendersEveryImage", Odyssey::AnimationEditorTests::Flags)
 /** Asking an unchanged animation to render its images again makes the next save render each of them. */
-bool FOdysseyAnimationFramesRerenderTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationFramesForceBakingTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
@@ -971,9 +971,9 @@ bool FOdysseyAnimationFramesDuplicateRenderTest::RunTest(const FString& Paramete
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesRerenderDirtyTest, "Odyssey.Animation.Frames.Rerender.DirtiesPackage", Odyssey::AnimationEditorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesForceBakingDirtyTest, "Odyssey.Animation.Frames.ForceBaking.DirtiesPackage", Odyssey::AnimationEditorTests::Flags)
 /** Asking a saved animation to render its images again leaves its package to save. */
-bool FOdysseyAnimationFramesRerenderDirtyTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationFramesForceBakingDirtyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
