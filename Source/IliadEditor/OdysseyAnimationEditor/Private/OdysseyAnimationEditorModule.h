@@ -5,6 +5,8 @@
 #include "Modules/ModuleManager.h"
 #include "IAssetTypeActions.h"
 
+#include "OdysseyAnimationRerenderImagesAction.h"
+
 class FOdysseyAnimationEditorModule
     : public IModuleInterface
 {
@@ -36,4 +38,7 @@ private:
 
     /** Handle of the legacy animation editor data migration */
     FDelegateHandle mLegacyEditorDataLoadedHandle;
+
+    /** The action that asks animations to render their images again at their next save, offered while the module is loaded. */
+    FOdysseyAnimationRerenderImagesAction RerenderImagesAction;
 };

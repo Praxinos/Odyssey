@@ -1,0 +1,65 @@
+# Animation frames {#architecture-animation-frames}
+
+A cooked animation plays images, not layers. `UOdysseyAnimation` keeps these images beside its editable content:
+the editor saves keep them up to date, the cook compresses them, and a reader of a cooked animation streams them.
+
+## Images and runs
+
+- A **run** is a series of consecutive frames showing one image (`FOdysseyAnimationRun`, `FOdysseyAnimationRunTable`).
+- An **image** holds the BGRA8 sRGB pixels of one distinct render, once (`FOdysseyAnimationImage`). Runs that render
+  the same pixels share one image (`FOdysseyAnimationImageSet`).
+- An image is **current** when its pixels are those its content renders, and **stale** when they may differ
+  (`EOdysseyAnimationImageState`). The state is saved with the image.
+- The pixels are editor-only bulk data loaded on demand: the editor keeps no frame texture.
+
+## How the editor knows an image is up to date
+
+Each node of the editable content has a session-only id and a revision, which grows with each change of what it
+renders (`IOdysseyRenderingAbility`). The list of nodes a frame is rendered from, with their revisions, is its
+rendering composition.
+
+- Each image records, for the session, the compositions known to render it: its **references**.
+- A run whose composition equals a reference of a current image of the right size reuses this image. Any other run
+  is to be rendered.
+- `FOdysseyAnimationImageSet::FindChangedRuns()` is the only place that compares. It reports each run with a status
+  (`EOdysseyAnimationRunImageStatus`), and the save and the cook each apply their own policy to it.
+
+Ids and revisions are not saved. When an animation is loaded, `UOdysseyAnimation::PostLoad()` therefore **adopts**
+the loaded images (`FOdysseyAnimationImageSet::Adopt()`): each run records the composition its frames have at that
+moment as a reference of its image. This is valid because the content is then the one the images were saved with.
+
+- Adoption runs after the `PostLoad` of every object of the content: vector cells redraw, and so revise, in theirs.
+- Stale images, runs whose frames do not share one composition, and runs saved for another frame range are not adopted.
+- Images saved by another renderer (`FOdysseyFrameRendererVersion`) load stale.
+
+## Save
+
+`UOdysseyAnimation::PreSave()` renders the runs that reuse no image (`FOdysseyAnimationImageRenderer`), then
+`FOdysseyAnimationImageSet::UpdateRuns()` gives each run its image and writes the runs.
+
+| Save | Changed run |
+|---|---|
+| Editor save with a GPU | Rendered; its image is current |
+| Autosave, procedural save, save without a GPU, failed readback | Keeps its previous pixels; its image is stale |
+| Any save of an animation without editable content | Images and runs are left as they are |
+
+An image two runs share is stale for both. A save of an unchanged animation renders nothing, including the first
+save after a load.
+
+## Cook
+
+`UOdysseyAnimation::BeginCacheForCookedPlatformData()` never renders. It runs the same comparison, and an animation
+whose content changed since its images were saved, or that has a stale or a missing image, logs an error and cooks no
+image. `FOdysseyAnimationCooker` then compresses each image to the block format of the platform
+(`FOdysseyAnimationCookFormatResolver`, `FOdysseyAnimationCookedImages`).
+
+A cook commandlet loads the saved file: adoption makes every run of a saved animation reuse its image.
+
+## Content the animation does not see change
+
+A palette or a brush texture edited while the animation is not loaded changes what its vector cells render, and
+adoption then trusts images that are wrong. The **Re-render Images** action of the animation assets, and the
+`Odyssey.Animation.RerenderImages` console command, make every image stale for the next save to render it again
+(`UOdysseyAnimation::MarkImagesToRender()`).
+
+A palette refreshed while the animation is loaded redraws the vector cells before it saves the animation.

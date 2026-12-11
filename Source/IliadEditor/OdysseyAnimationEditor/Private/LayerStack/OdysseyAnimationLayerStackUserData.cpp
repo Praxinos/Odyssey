@@ -50,17 +50,8 @@ UOdysseyAnimationLayerStackUserData::OnRefreshReferencedPalette(UOdysseyPalette*
     if (!animation || !LayerStack)
         return;
 
-    //Save the animation before applying the palette, because all these refresh only affect the "on disk" version of the asset, not the dirty "on memory" one.
-    //Therefore, if the palette is freshly added to the (then dirtied) animation, the refresh won't apply to it
-    UPackage* package = animation->GetOutermost();
-    FSavePackageArgs saveArgs;
-    saveArgs.TopLevelFlags = RF_Standalone;
-    saveArgs.Error = GWarn;
-    saveArgs.SaveFlags = SAVE_NoError;
-    FString packageFilename = FPackageName::LongPackageNameToFilename(package->GetName(), FPackageName::GetAssetPackageExtension());
-    UPackage::SavePackage(package, animation, *packageFilename, saveArgs);
-    FlushAsyncLoading();
-
+    // The cells are redrawn before the save: the save renders the images of the content it finds changed, and
+    // would otherwise write those drawn with the previous palette.
     TArray<UOdysseyLayer*> layers = LayerStack->GetLayers();
     for (UOdysseyLayer* layer : layers)
     {
@@ -77,6 +68,15 @@ UOdysseyAnimationLayerStackUserData::OnRefreshReferencedPalette(UOdysseyPalette*
             vectorCell->OnRefreshReferencedPalette(iPalette);
         }
     }
+
+    UPackage* package = animation->GetOutermost();
+    FSavePackageArgs saveArgs;
+    saveArgs.TopLevelFlags = RF_Standalone;
+    saveArgs.Error = GWarn;
+    saveArgs.SaveFlags = SAVE_NoError;
+    FString packageFilename = FPackageName::LongPackageNameToFilename(package->GetName(), FPackageName::GetAssetPackageExtension());
+    UPackage::SavePackage(package, animation, *packageFilename, saveArgs);
+    FlushAsyncLoading();
 }
 
 void

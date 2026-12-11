@@ -13,6 +13,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationCompression.h"
 #include "OdysseyAnimationCookSettings.h"
 #include "OdysseyAnimationCookedImageDesc.h"
@@ -450,4 +451,188 @@ bool FOdysseyAnimationLegacyFrameTest::RunTest(const FString& Parameters)
     return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookLoadedTest, "Odyssey.Animation.Cook.LoadedAnimationCooks", Odyssey::AnimationEditorTests::Flags)
+/** A loaded animation nothing edited cooks one image per saved image. */
+bool FOdysseyAnimationCookLoadedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const ITargetPlatform* const Windows = FindWindowsPlatform(*this);
+    if (Windows == nullptr)
+    {
+        return false;
+    }
+
+    const FScopedTestMountPoint MountPoint(MountName);
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    Loaded->BeginCacheForCookedPlatformData(Windows);
+    ON_SCOPE_EXIT
+    {
+        Loaded->ClearAllCachedCookedPlatformData();
+    };
+    const int32 NumCookedImages = CountCookedImages(Loaded, Windows);
+    TestEqual(TEXT("The cook holds one image per saved image"), NumCookedImages, 2);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookUnsavedEditTest, "Odyssey.Animation.Cook.UnsavedEditIsAnError", Odyssey::AnimationEditorTests::Flags)
+/** An animation edited since its last save is an error, and cooks no image: its saved images show the content of before the edit. */
+bool FOdysseyAnimationCookUnsavedEditTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const ITargetPlatform* const Windows = FindWindowsPlatform(*this);
+    if (Windows == nullptr)
+    {
+        return false;
+    }
+
+    const FScopedTestMountPoint MountPoint(MountName);
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, EditSeed);
+    AddExpectedError(TEXT("its content changed since its images were saved"), EAutomationExpectedErrorFlags::Contains, 1);
+
+    SavedAnimation->BeginCacheForCookedPlatformData(Windows);
+    ON_SCOPE_EXIT
+    {
+        SavedAnimation->ClearAllCachedCookedPlatformData();
+    };
+    const int32 NumCookedImages = CountCookedImages(SavedAnimation, Windows);
+    TestEqual(TEXT("The cook holds no image for the platform"), NumCookedImages, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookStaleImageTest, "Odyssey.Animation.Cook.StaleImageIsAnError", Odyssey::AnimationEditorTests::Flags)
+/** An animation whose last save, an autosave, left an image stale is an error, and cooks no image. */
+bool FOdysseyAnimationCookStaleImageTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const ITargetPlatform* const Windows = FindWindowsPlatform(*this);
+    if (Windows == nullptr)
+    {
+        return false;
+    }
+
+    const FScopedTestMountPoint MountPoint(MountName);
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, EditSeed);
+    const FSavePackageArgs AutosaveArgs = MakeTestAutosaveArgs();
+    const bool bAutosaved = Animation.Save(AutosaveArgs);
+    if (!TestTrue(TEXT("Autosave animation"), bAutosaved))
+    {
+        return false;
+    }
+
+    AddExpectedError(TEXT("its saved images do not show its content"), EAutomationExpectedErrorFlags::Contains, 1);
+
+    SavedAnimation->BeginCacheForCookedPlatformData(Windows);
+    ON_SCOPE_EXIT
+    {
+        SavedAnimation->ClearAllCachedCookedPlatformData();
+    };
+    const int32 NumCookedImages = CountCookedImages(SavedAnimation, Windows);
+    TestEqual(TEXT("The cook holds no image for the platform"), NumCookedImages, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookUnsavedExposureTest, "Odyssey.Animation.Cook.UnsavedExposureEditIsAnError", Odyssey::AnimationEditorTests::Flags)
+/** An animation whose cell changed exposure since its last save is an error, and cooks no image: its saved runs are those of before. */
+bool FOdysseyAnimationCookUnsavedExposureTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const ITargetPlatform* const Windows = FindWindowsPlatform(*this);
+    if (Windows == nullptr)
+    {
+        return false;
+    }
+
+    const FScopedTestMountPoint MountPoint(MountName);
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const FirstCell = Cell(SavedAnimation, 0);
+    FirstCell->SetExposure(4);
+    AddExpectedError(TEXT("its content changed since its images were saved"), EAutomationExpectedErrorFlags::Contains, 1);
+
+    SavedAnimation->BeginCacheForCookedPlatformData(Windows);
+    ON_SCOPE_EXIT
+    {
+        SavedAnimation->ClearAllCachedCookedPlatformData();
+    };
+    const int32 NumCookedImages = CountCookedImages(SavedAnimation, Windows);
+    TestEqual(TEXT("The cook holds no image for the platform"), NumCookedImages, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookRerenderRequestTest, "Odyssey.Animation.Cook.RerenderRequestIsAnError", Odyssey::AnimationEditorTests::Flags)
+/** An animation asked to render its images again, and not saved since, is an error, and cooks no image. */
+bool FOdysseyAnimationCookRerenderRequestTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const ITargetPlatform* const Windows = FindWindowsPlatform(*this);
+    if (Windows == nullptr)
+    {
+        return false;
+    }
+
+    const FScopedTestMountPoint MountPoint(MountName);
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    SavedAnimation->MarkImagesToRender();
+    AddExpectedError(TEXT("its saved images do not show its content"), EAutomationExpectedErrorFlags::Contains, 1);
+
+    SavedAnimation->BeginCacheForCookedPlatformData(Windows);
+    ON_SCOPE_EXIT
+    {
+        SavedAnimation->ClearAllCachedCookedPlatformData();
+    };
+    const int32 NumCookedImages = CountCookedImages(SavedAnimation, Windows);
+    TestEqual(TEXT("The cook holds no image for the platform"), NumCookedImages, 0);
+    return true;
+}
 #endif

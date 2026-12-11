@@ -26,6 +26,7 @@
 #include "OdysseyAnimationLayerImageVector.h"
 #include "OdysseyAnimationLayerStackUserData.h"
 #include "OdysseyAnimationPlayer.h"
+#include "OdysseyPaletteReferencer.h"
 #include "OdysseyRasterContentBlocks.h"
 #include "OdysseyRenderingType.h"
 #include "OdysseyTiledImage.h"
@@ -598,4 +599,87 @@ bool FOdysseyAnimationVectorDisplayOptionsPlayerTest::RunTest(const FString& Par
     return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorLoadTrustTest, "Odyssey.Animation.Vector.LoadedCellStaysTrusted", Odyssey::AnimationVectorTests::Flags)
+/** Saving a loaded animation of a vector cell nothing edited renders no image, although loading the cell redraws it. */
+bool FOdysseyAnimationVectorLoadTrustTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    using Odyssey::AnimationEditorTests::FReloadedAnimation;
+    using Odyssey::AnimationEditorTests::FSavedAnimation;
+    using Odyssey::AnimationEditorTests::FScopedTestMountPoint;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationVectorTest/"));
+    const FSavedAnimation Animation(MountPoint, [](UPackage* Package) -> UOdysseyAnimation*
+    {
+        return MakeVectorAnimation(Package, EOdysseyAnimationFormat::BGRA8, Fill);
+    });
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    // The save of the original renders: a save that renders nothing after the load is not one that cannot render.
+    if (!TestEqual(TEXT("Images rendered by the save of the original"), SavedAnimation->GetNumRenderedImages(), 1))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    const UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    const FString& Filename = Animation.GetFilename();
+    const bool bSavedAgain = Reloaded.Save(Filename);
+    TestTrue(TEXT("Save the loaded animation"), bSavedAgain);
+    TestEqual(TEXT("Images rendered by the save of the loaded animation"), Loaded->GetNumRenderedImages(), 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorPaletteRefreshTest, "Odyssey.Animation.Vector.PaletteRefreshSavesRedrawnImage", Odyssey::AnimationVectorTests::Flags)
+/** Refreshing a palette saves the animation with the image of its redrawn vector cell rendered again, and leaves its package saved. */
+bool FOdysseyAnimationVectorPaletteRefreshTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    using Odyssey::AnimationEditorTests::FSavedAnimation;
+    using Odyssey::AnimationEditorTests::FScopedTestMountPoint;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationVectorTest/"));
+    const FSavedAnimation Animation(MountPoint, [](UPackage* Package) -> UOdysseyAnimation*
+    {
+        return MakeVectorAnimation(Package, EOdysseyAnimationFormat::BGRA8, Fill);
+    });
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    // The refresh saves the animation as the asset it is in a project: standalone.
+    SavedAnimation->SetFlags(RF_Standalone);
+    ON_SCOPE_EXIT
+    {
+        SavedAnimation->ClearFlags(RF_Standalone);
+    };
+    const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
+    IOdysseyPaletteReferencer* const Referencer = Cast<IOdysseyPaletteReferencer>(SavedAnimation);
+    if (!TestNotNull(TEXT("The animation references palettes"), Referencer))
+    {
+        return false;
+    }
+
+    // The cells redraw whichever palette is refreshed.
+    Referencer->OnRefreshReferencedPalette(nullptr);
+    const int32 NumRenderedByRefresh = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
+    const UPackage* const Package = SavedAnimation->GetPackage();
+    TestEqual(TEXT("Images rendered by the save of the refresh"), NumRenderedByRefresh, 1);
+    TestFalse(TEXT("The refresh leaves the package saved"), Package->IsDirty());
+    return true;
+}
 #endif

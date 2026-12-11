@@ -87,6 +87,7 @@ namespace UnrealBuildTool.Rules
                 {
                     "AssetTools",
                     "AppFramework",
+                    "ContentBrowser", // Context menu of the animation assets.
                     "Core",
                     "CoreUObject",
                     "DesktopPlatform",

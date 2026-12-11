@@ -113,6 +113,12 @@ FOdysseyAnimationImage::IsRenderedFrom(const TConstArrayView<FOdysseyRenderingCo
     });
 }
 
+bool
+FOdysseyAnimationImage::HasReference() const
+{
+    return !References.IsEmpty();
+}
+
 void
 FOdysseyAnimationImage::AddReference(const TConstArrayView<FOdysseyRenderingCompositionEntry> Composition)
 {
@@ -123,6 +129,13 @@ FOdysseyAnimationImage::AddReference(const TConstArrayView<FOdysseyRenderingComp
 void
 FOdysseyAnimationImage::DropReferences()
 {
+    References.Reset();
+}
+
+void
+FOdysseyAnimationImage::MarkStale()
+{
+    State = EOdysseyAnimationImageState::Stale;
     References.Reset();
 }
 

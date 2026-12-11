@@ -7,6 +7,7 @@ Each page covers one subsystem and stays short: the details live in the comments
 - @subpage architecture-raster-editing : how tools edit raster content, and how an edit is shown before it is committed.
 - @subpage architecture-rendering : how a layer stack or an animation is rendered, and how a request overrides parts of it.
 - @subpage architecture-color-management : which colors are stored, which are blended, and how they are converted.
+- @subpage architecture-animation-frames : how an animation keeps the images it plays up to date, and how they are cooked.
 - @subpage architecture-known-limitations : known limitations and the work planned to remove them.
 
 ## Overview
@@ -27,11 +28,9 @@ Each page covers one subsystem and stays short: the details live in the comments
 ```
 
 - The layer stacks are editor data. At runtime, an animation plays the images stored in `UOdysseyAnimation`: each editor save
-  renders the distinct images that changed (`FOdysseyAnimationImageRenderer`), keeps their pixels once each as editor-only data
-  (`FOdysseyAnimationImageSet`, `FOdysseyAnimationImage`) and writes the runs of frames showing them
-  (`FOdysseyAnimationRunTable`). The cook compresses each image to the
-  block format of its platform (`FOdysseyAnimationCooker`, `FOdysseyAnimationCookedImages`), and a reader of a cooked
-  animation streams the images it shows to GPU textures (`FOdysseyAnimationImageStream`).
+  renders the images of the frames whose content changed, the cook compresses each image to the block format of its
+  platform, and a reader of a cooked animation streams the images it shows to GPU textures. See
+  @ref architecture-animation-frames.
 - In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationRenderingOverride` found on its asset user data
   (`UOdysseyAnimationLayerStackUserData`). A texture renders its `UOdysseyTextureLayerStack` into its source.
 - Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderPipeline()` and an `FOdysseyRenderContext`

@@ -37,13 +37,55 @@ FOdysseyAnimationImageSet::Empty()
 }
 
 #if WITH_EDITOR
+void
+FOdysseyAnimationImageSet::Adopt(const IOdysseyRenderingAbility& Source, const FOdysseyAnimationRunTable& Runs)
+{
+    // Runs saved for other frames than those of the source were not saved with this content.
+    const FInt32Range SourceRange = Source.GetFrameRange();
+    const FInt32Range SavedRange = Runs.GetFrameRange();
+    const int32 FirstFrame = SavedRange.GetLowerBoundValue();
+    const int32 LastFrame = SavedRange.GetUpperBoundValue();
+    const int32 SourceFirstFrame = SourceRange.GetLowerBoundValue();
+    const int32 SourceLastFrame = SourceRange.GetUpperBoundValue();
+    if (SourceFirstFrame != FirstFrame || SourceLastFrame != LastFrame)
+    {
+        return;
+    }
+
+    // One reference per run, not per image: runs of different contents share an image when they render the same pixels.
+    int32 RunFirstFrame = FirstFrame;
+    const TConstArrayView<FOdysseyAnimationRun> SavedRuns = Runs.GetRuns();
+    for (const FOdysseyAnimationRun& Run : SavedRuns)
+    {
+        const int32 AdoptedFirstFrame = RunFirstFrame;
+        RunFirstFrame += Run.Exposure;
+        if (Run.Exposure <= 0 || !Images.IsValidIndex(Run.ImageIndex))
+        {
+            continue;
+        }
+
+        FOdysseyAnimationImage& Image = Images[Run.ImageIndex];
+        if (Image.GetState() != EOdysseyAnimationImageState::Current)
+        {
+            continue;
+        }
+
+        const TOptional<TArray<FOdysseyRenderingCompositionEntry>> Composition = FindSharedComposition(Source, AdoptedFirstFrame, Run.Exposure);
+        if (Composition.IsSet())
+        {
+            Image.AddReference(*Composition);
+        }
+    }
+}
+
 FOdysseyAnimationRunChanges
-FOdysseyAnimationImageSet::FindChangedRuns(const IOdysseyRenderingAbility& Source) const
+FOdysseyAnimationImageSet::FindChangedRuns(const IOdysseyRenderingAbility& Source, const FOdysseyAnimationRunTable& PreviousRuns) const
 {
     const FIntRect RenderRect = Source.GetDefaultRenderRect();
     const FInt32Range Range = Source.GetFrameRange();
     const int32 FirstFrame = Range.GetLowerBoundValue();
     const int32 LastFrame = Range.GetUpperBoundValue();
+    const TConstArrayView<FOdysseyAnimationRun> PreviousRunsView = PreviousRuns.GetRuns();
 
     FOdysseyAnimationRunChanges Changes;
     Changes.FirstFrame = FirstFrame;
@@ -65,6 +107,13 @@ FOdysseyAnimationImageSet::FindChangedRuns(const IOdysseyRenderingAbility& Sourc
 
         FOdysseyAnimationRunChanges::FRun& Run = Changes.Runs.AddDefaulted_GetRef();
         Run.ReusedImageIndex = FindImageRenderedFrom(Composition, Changes.ImageSize);
+        const int32 PreviousRunIndex = PreviousRuns.FindRun(Frame);
+        if (PreviousRunIndex != INDEX_NONE)
+        {
+            Run.PreviousImageIndex = PreviousRunsView[PreviousRunIndex].ImageIndex;
+        }
+
+        Run.Status = FindRunStatus(Run.ReusedImageIndex, Run.PreviousImageIndex, Changes.ImageSize);
         Run.Composition = MoveTemp(Composition);
         Run.FirstFrame = Frame;
         Run.Exposure = 1;
@@ -78,25 +127,46 @@ FOdysseyAnimationImageSet::UpdateRuns(const TNotNull<UObject*> Owner, const FOdy
     check(RenderedPixels.Num() == Changes.Runs.Num());
 
     // The references are those of the runs of this update: a composition no run has anymore is forgotten.
-    for (FOdysseyAnimationImage& Image : Images)
-    {
-        Image.DropReferences();
-    }
+    DropReferences();
 
     TArray<FOdysseyAnimationRun> Runs;
     Runs.Reserve(Changes.Runs.Num());
+    TArray<int32> UnrenderedImageIndexes;
+    UnrenderedImageIndexes.Reserve(Images.Num());
     for (int32 RunIndex = 0; RunIndex < Changes.Runs.Num(); RunIndex++)
     {
         const FOdysseyAnimationRunChanges::FRun& Run = Changes.Runs[RunIndex];
-        const int32 ImageIndex = SetRunImage(Owner, Run, Changes.ImageSize, RenderedPixels[RunIndex]);
+        int32 ImageIndex = SetRunImage(Owner, Run, Changes.ImageSize, RenderedPixels[RunIndex]);
+        if (ImageIndex == INDEX_NONE && Images.IsValidIndex(Run.PreviousImageIndex))
+        {
+            // Old pixels are kept rather than dropped: they are what the frames last showed.
+            ImageIndex = Run.PreviousImageIndex;
+            UnrenderedImageIndexes.AddUnique(ImageIndex);
+        }
+
         Runs.Emplace(ImageIndex, Run.Exposure);
+    }
+
+    // After every run took its image: the state is the one of the image, whichever run reused it meanwhile.
+    for (const int32 UnrenderedImageIndex : UnrenderedImageIndexes)
+    {
+        Images[UnrenderedImageIndex].MarkStale();
     }
 
     KeepImagesOf(Runs);
 
-    // Every kept image was rendered by this update, or has the pixels this update rendered.
+    // Every current image was rendered by this update, has the pixels this update rendered, or was reused by it.
     RendererVersion = FOdysseyFrameRendererVersion::GetCurrent();
     return FOdysseyAnimationRunTable(Changes.FirstFrame, MoveTemp(Runs));
+}
+
+void
+FOdysseyAnimationImageSet::MarkImagesStale()
+{
+    for (FOdysseyAnimationImage& Image : Images)
+    {
+        Image.MarkStale();
+    }
 }
 #endif
 
@@ -124,9 +194,42 @@ FOdysseyAnimationImageSet::Serialize(FArchive& Ar, UObject* Owner)
     {
         Image.Serialize(Ar, Owner);
     }
+
+    // Another renderer may draw the same content differently.
+    if (Ar.IsLoading() && RendererVersion != FOdysseyFrameRendererVersion::GetCurrent())
+    {
+        for (FOdysseyAnimationImage& Image : Images)
+        {
+            Image.MarkStale();
+        }
+    }
 }
 
 #if WITH_EDITOR
+void
+FOdysseyAnimationImageSet::DropReferences()
+{
+    for (FOdysseyAnimationImage& Image : Images)
+    {
+        Image.DropReferences();
+    }
+}
+
+TOptional<TArray<FOdysseyRenderingCompositionEntry>>
+FOdysseyAnimationImageSet::FindSharedComposition(const IOdysseyRenderingAbility& Source, const int32 FirstFrame, const int32 Exposure)
+{
+    TArray<FOdysseyRenderingCompositionEntry> Composition = Source.GetRenderingComposition(EOdysseyRenderingType::Render, FirstFrame);
+    for (int32 Frame = FirstFrame + 1; Frame < FirstFrame + Exposure; Frame++)
+    {
+        const TArray<FOdysseyRenderingCompositionEntry> FrameComposition = Source.GetRenderingComposition(EOdysseyRenderingType::Render, Frame);
+        if (FrameComposition != Composition)
+        {
+            return {};
+        }
+    }
+    return Composition;
+}
+
 int32
 FOdysseyAnimationImageSet::FindImageRenderedFrom(const TConstArrayView<FOdysseyRenderingCompositionEntry> Composition, const FIntPoint Size) const
 {
@@ -135,6 +238,33 @@ FOdysseyAnimationImageSet::FindImageRenderedFrom(const TConstArrayView<FOdysseyR
         const FIntPoint ImageSize = Image.GetSize();
         return ImageSize == Size && Image.IsRenderedFrom(Composition);
     });
+}
+
+EOdysseyAnimationRunImageStatus
+FOdysseyAnimationImageSet::FindRunStatus(const int32 ReusedImageIndex, const int32 PreviousImageIndex, const FIntPoint Size) const
+{
+    if (ReusedImageIndex != INDEX_NONE)
+    {
+        return EOdysseyAnimationRunImageStatus::Matched;
+    }
+
+    if (!Images.IsValidIndex(PreviousImageIndex))
+    {
+        return EOdysseyAnimationRunImageStatus::NoImage;
+    }
+
+    const FOdysseyAnimationImage& PreviousImage = Images[PreviousImageIndex];
+    if (PreviousImage.GetState() != EOdysseyAnimationImageState::Current)
+    {
+        return EOdysseyAnimationRunImageStatus::Stale;
+    }
+
+    const FIntPoint PreviousSize = PreviousImage.GetSize();
+    if (PreviousSize != Size || PreviousImage.HasReference())
+    {
+        return EOdysseyAnimationRunImageStatus::ReferenceDiffers;
+    }
+    return EOdysseyAnimationRunImageStatus::NoReference;
 }
 
 int32

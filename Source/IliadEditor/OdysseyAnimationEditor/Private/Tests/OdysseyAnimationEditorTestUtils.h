@@ -13,6 +13,7 @@
 #include "Editor/TransBuffer.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "HAL/FileManager.h"
 #include "Interfaces/ITargetPlatformManagerModule.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/NotNull.h"
@@ -20,6 +21,7 @@
 #include "Misc/Paths.h"
 #include "RenderingThread.h"
 #include "TextureResource.h"
+#include "UObject/LinkerLoad.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "UObject/StrongObjectPtr.h"
@@ -52,6 +54,9 @@ inline constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContex
 /** The seeds of the patterns MakeAnimation() fills its two cells with. */
 inline constexpr uint8 FirstSeed = 47;
 inline constexpr uint8 SecondSeed = 191;
+
+/** A seed no cell of MakeAnimation() is filled with: filling a cell with it changes its pixels. */
+inline constexpr uint8 EditSeed = 113;
 
 /**
  * Returns the render texture an asset saved before the tiled image storage holds, read through its legacy property;
@@ -500,6 +505,142 @@ inline FSavePackageArgs MakeTestSaveArgs()
     Args.SaveFlags = SAVE_NoError;
     return Args;
 }
+/** Returns the arguments the tests save a package with as an autosave does. */
+inline FSavePackageArgs MakeTestAutosaveArgs()
+{
+    FSavePackageArgs Args = MakeTestSaveArgs();
+    Args.SaveFlags |= SAVE_FromAutosave;
+    return Args;
+}
+
+/** An animation in a package of its own, which the test saves to a file deleted afterwards. */
+class FSavedAnimation
+{
+public:
+    /** Creates an animation of MakeAnimation() in a new package of a test content root. */
+    explicit FSavedAnimation(const FScopedTestMountPoint& MountPoint)
+        : FSavedAnimation(MountPoint, [](UPackage* InPackage) -> UOdysseyAnimation*
+        {
+            return MakeAnimation(InPackage, EOdysseyAnimationFormat::BGRA8);
+        })
+    {
+    }
+
+    /** Creates, in a new package of a test content root, the animation a function makes in the package it is given. */
+    explicit FSavedAnimation(const FScopedTestMountPoint& MountPoint, TFunctionRef<UOdysseyAnimation*(UPackage*)> MakeAnimationIn)
+        : Id(FGuid::NewGuid().ToString(EGuidFormats::Digits))
+        , Filename(MountPoint.Directory / (Id + TEXT(".uasset")))
+        , Package(CreatePackage(*(MountPoint.Mount + Id)))
+        , Animation(MakeAnimationIn(Package))
+    {
+        IFileManager::Get().MakeDirectory(*MountPoint.Directory, true);
+    }
+
+    /** Deletes the saved file. */
+    ~FSavedAnimation()
+    {
+        IFileManager::Get().Delete(*Filename);
+    }
+
+    /** Not copyable: the destructor deletes the saved file. */
+    FSavedAnimation(const FSavedAnimation&) = delete;
+
+    /** Not assignable: the destructor deletes the saved file. */
+    FSavedAnimation& operator=(const FSavedAnimation&) = delete;
+
+    /** Returns the animation. */
+    UOdysseyAnimation* Get() const
+    {
+        return Animation.Get();
+    }
+
+    /** Returns the file the package is saved to. */
+    const FString& GetFilename() const
+    {
+        return Filename;
+    }
+
+    /** Saves the package, which renders the changed images of the animation; false when the save fails. */
+    bool Save() const
+    {
+        const FSavePackageArgs Args = MakeTestSaveArgs();
+        return Save(Args);
+    }
+
+    /** Saves the package with the given arguments; false when the save fails. */
+    bool Save(const FSavePackageArgs& Args) const
+    {
+        return UPackage::SavePackage(Package, Animation.Get(), *Filename, Args);
+    }
+
+private:
+    /** The name of the package. */
+    const FString Id;
+
+    /** Value of GetFilename(). */
+    const FString Filename;
+
+    /** The package of the animation, kept alive by the animation. */
+    UPackage* const Package;
+
+    /** The animation under test, kept alive for the lifetime of this object. */
+    const TStrongObjectPtr<UOdysseyAnimation> Animation;
+};
+
+/** A saved animation loaded again from its file, beside the original. */
+class FReloadedAnimation
+{
+public:
+    /** Loads the saved package of an animation again, after moving the original package out of its name. */
+    explicit FReloadedAnimation(const TNotNull<UOdysseyAnimation*> Original)
+    {
+        UPackage* const Package = Original->GetPackage();
+        const FString PackageName = Package->GetName();
+        const FString AssetName = Original->GetName();
+        const FString MovedName = PackageName + TEXT("_Original");
+        Package->Rename(*MovedName, nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
+        LoadedPackage = LoadPackage(nullptr, *PackageName, LOAD_None);
+        if (LoadedPackage)
+        {
+            Loaded = FindObject<UOdysseyAnimation>(LoadedPackage, *AssetName);
+        }
+    }
+
+    /** Releases the file of the loaded package, which the test deletes. */
+    ~FReloadedAnimation()
+    {
+        if (LoadedPackage)
+        {
+            ResetLoaders(LoadedPackage);
+        }
+    }
+
+    /** Not copyable: the destructor releases the file. */
+    FReloadedAnimation(const FReloadedAnimation&) = delete;
+
+    /** Not assignable: the destructor releases the file. */
+    FReloadedAnimation& operator=(const FReloadedAnimation&) = delete;
+
+    /** Returns the loaded animation, or nullptr when it could not be loaded. */
+    UOdysseyAnimation* Get() const
+    {
+        return Loaded;
+    }
+
+    /** Saves the loaded package to a file; false when the save fails. Requires a loaded animation. */
+    bool Save(const FString& Filename) const
+    {
+        const FSavePackageArgs Args = MakeTestSaveArgs();
+        return UPackage::SavePackage(LoadedPackage, Loaded, *Filename, Args);
+    }
+
+private:
+    /** The package loaded from the saved file; nullptr when the load failed. */
+    UPackage* LoadedPackage = nullptr;
+
+    /** Value of Get(). */
+    UOdysseyAnimation* Loaded = nullptr;
+};
 }
 
 #endif

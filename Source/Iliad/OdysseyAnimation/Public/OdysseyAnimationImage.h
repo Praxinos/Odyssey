@@ -65,11 +65,17 @@ public:
     /** Returns whether this image is current and was rendered, in this editor session, from the given rendering composition. */
     bool IsRenderedFrom(TConstArrayView<FOdysseyRenderingCompositionEntry> Composition) const;
 
+    /** Returns whether a rendering composition is recorded as rendering this image. */
+    bool HasReference() const;
+
     /** Records that the given rendering composition renders this image, and that the image is current. */
     void AddReference(TConstArrayView<FOdysseyRenderingCompositionEntry> Composition);
 
     /** Forgets every rendering composition recorded by AddReference(). */
     void DropReferences();
+
+    /** Makes the image stale, with no recorded rendering composition. */
+    void MarkStale();
 
     /** Serializes the image; with an Owner, the pixels load on demand instead of with the package. A loaded image has no recorded rendering composition. */
     void Serialize(FArchive& Ar, UObject* Owner);

@@ -128,8 +128,20 @@ public:
      */
     TArray<FSoftObjectPath> TakeLegacyToolCollections();
 
-    /** Returns the distinct images rendered at the last editor save; the runs of GetRunTable() index them. */
+    /** Returns the distinct images the editor saves write, each current or stale; the runs of GetRunTable() index them. */
     TConstArrayView<FOdysseyAnimationImage> GetImages() const;
+#endif
+
+#if WITH_EDITOR
+    /** Returns the number of images the saves rendered from the content since this animation was created or loaded. */
+    int32 GetNumRenderedImages() const;
+
+    /**
+     * Makes every image stale, for the next save to render it again, and marks the package dirty.
+     *
+     * For a content that changed without this animation knowing, such as a palette edited while it was not loaded.
+     */
+    void MarkImagesToRender();
 #endif
 
     /** Returns the runs of frames a cooked runtime plays, as the last editor save left them. */
@@ -160,12 +172,22 @@ public:
     /** Sets whether the layers are blended with linear colors, and renders the animation again. */
     void SetLinearCompositing(bool bValue);
 #endif
+    /**
+     * Renders the images of the runs whose content changed since they were rendered or loaded, and writes the runs.
+     *
+     * An autosave, a procedural save and a save without a GPU render nothing: the image of a changed run is saved stale.
+     */
     virtual void PreSave(FObjectPreSaveContext SaveContext) override;
 
     /** Empties the runs of a duplicate, which has no image to show: its first save renders them. */
     virtual void PostDuplicate(bool bDuplicateForPIE) override;
 
-    /** Builds the cooked images of TargetPlatform from the saved images, once; an animation that cannot be cooked logs an error and gets none. */
+    /**
+     * Builds the cooked images of TargetPlatform from the saved images, once.
+     *
+     * A cook renders nothing: an animation whose content changed since its images were saved, or that cannot be
+     * cooked for another reason, logs an error and gets no image.
+     */
     virtual void BeginCacheForCookedPlatformData(const ITargetPlatform* TargetPlatform) override;
 
     /** Discards the cooked images of TargetPlatform. */
@@ -303,6 +325,14 @@ private:
     void SerializeImages(FArchive& Ar);
 #endif
 
+#if WITH_EDITOR
+    /** Trusts the loaded images to show the loaded content, once every object of the content is ready to render. */
+    void AdoptLoadedImages();
+
+    /** Returns whether the saved runs are those of the content, none of them known to show another content than its image was rendered from. */
+    bool AreImagesOfContent() const;
+#endif
+
     /**
      * Serializes the cooked images in the archive of a package file without editor-only data; no other archive carries them.
      *
@@ -395,6 +425,9 @@ private:
 #if WITH_EDITORONLY_DATA
     /** The images of GetImages(); updated at each editor save and serialized by Serialize(). */
     FOdysseyAnimationImageSet Images;
+
+    /** Value of GetNumRenderedImages(). */
+    int32 NumRenderedImages = 0;
 
     /**
      * The texture compression the images are cooked with on the platforms that are not in a list: neither in

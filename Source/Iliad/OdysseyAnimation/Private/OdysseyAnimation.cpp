@@ -3,6 +3,7 @@
 
 #include "OdysseyAnimation.h"
 
+#include "Algo/Count.h"
 #include "CanvasTypes.h"
 #include "Engine/AssetUserData.h"
 #include "Engine/Texture2D.h"
@@ -15,6 +16,7 @@
 #include "UObject/DevObjectVersion.h"
 #include "UObject/ObjectSaveContext.h"
 #include "UObject/SavePackage.h"
+#include "UObject/UObjectHash.h"
 
 #if WITH_EDITOR
 #include "AssetToolsModule.h"
@@ -542,11 +544,27 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
     if ( SaveContext.IsCooking() )
         return;
 
-    if( !FApp::CanEverRender() ) //Returns false while packaging a Game, in which case any rendering is forbidden and Render_GameThread would fail
+    // Without the editable content, nothing tells what the frames show: the saved images and runs stay.
+    if (GetRenderingOverride() == nullptr)
+    {
         return;
+    }
 
-    const FOdysseyAnimationRunChanges Changes = Images.FindChangedRuns(*this);
-    const TArray<FSharedBuffer> RenderedPixels = FOdysseyAnimationImageRenderer::Update(this, *this, Changes);
+    const FOdysseyAnimationRunChanges Changes = Images.FindChangedRuns(*this, RunTable);
+
+    // An autosave has to be short, and a procedural save or a commandlet may run without a GPU.
+    const bool bCanRender = FApp::CanEverRender() && !SaveContext.IsFromAutoSave() && !SaveContext.IsProceduralSave();
+    TArray<FSharedBuffer> RenderedPixels;
+    RenderedPixels.SetNum(Changes.Runs.Num());
+    if (bCanRender)
+    {
+        RenderedPixels = FOdysseyAnimationImageRenderer::Update(this, *this, Changes);
+    }
+
+    NumRenderedImages += Algo::CountIf(RenderedPixels, [](const FSharedBuffer& Pixels) -> bool
+    {
+        return !Pixels.IsNull();
+    });
     RunTable = Images.UpdateRuns(this, Changes, RenderedPixels);
 
     // Images a cook-on-the-side built from the previous pixels must not outlive them.
@@ -587,6 +605,14 @@ UOdysseyAnimation::BeginCacheForCookedPlatformData(const ITargetPlatform* Target
     if (bShowsImages && SavedImages.IsEmpty() && GetFrameCount() > 0)
     {
         UE_LOGF(LogOdysseyAnimation, Error, "%ls has no image and would play nothing once cooked: open and save it in the editor.", *OwnerName);
+        TUniquePtr<FOdysseyAnimationCookedImages> NoImages = MakeUnique<FOdysseyAnimationCookedImages>();
+        CookCache.Cache(TargetPlatform, MoveTemp(NoImages));
+        return;
+    }
+
+    if (bShowsImages && !AreImagesOfContent())
+    {
+        UE_LOGF(LogOdysseyAnimation, Error, "%ls cannot be cooked: its content changed since its images were saved. Save it in the editor.", *OwnerName);
         TUniquePtr<FOdysseyAnimationCookedImages> NoImages = MakeUnique<FOdysseyAnimationCookedImages>();
         CookCache.Cache(TargetPlatform, MoveTemp(NoImages));
         return;
@@ -683,6 +709,80 @@ UOdysseyAnimation::OnLegacyEditorDataLoaded()
 #endif
 
 #if WITH_EDITOR
+int32
+UOdysseyAnimation::GetNumRenderedImages() const
+{
+    return NumRenderedImages;
+}
+
+void
+UOdysseyAnimation::MarkImagesToRender()
+{
+    Images.MarkImagesStale();
+    MarkPackageDirty();
+}
+
+void
+UOdysseyAnimation::AdoptLoadedImages()
+{
+    // An object of the content may revise what it renders in its own PostLoad, and nothing orders it before this one.
+    TArray<UObject*> ContentObjects;
+    GetObjectsWithOuter(this, ContentObjects, EGetObjectsFlags::IncludeNestedObjects);
+    for (UObject* const ContentObject : ContentObjects)
+    {
+        ContentObject->ConditionalPostLoad();
+    }
+
+    if (GetRenderingOverride() == nullptr)
+    {
+        return;
+    }
+
+    Images.Adopt(*this, RunTable);
+}
+
+bool
+UOdysseyAnimation::AreImagesOfContent() const
+{
+    // Without the editable content, the states of the saved images are all there is to check, and the cooker checks them.
+    if (GetRenderingOverride() == nullptr)
+    {
+        return true;
+    }
+
+    const FOdysseyAnimationRunChanges Changes = Images.FindChangedRuns(*this, RunTable);
+    const TConstArrayView<FOdysseyAnimationRun> SavedRuns = RunTable.GetRuns();
+    const FInt32Range SavedRange = RunTable.GetFrameRange();
+    const int32 SavedFirstFrame = SavedRange.GetLowerBoundValue();
+    if (Changes.Runs.Num() != SavedRuns.Num() || Changes.FirstFrame != SavedFirstFrame)
+    {
+        return false;
+    }
+
+    const UPackage* const Package = GetPackage();
+    const bool bIsEdited = Package->IsDirty();
+    for (int32 RunIndex = 0; RunIndex < SavedRuns.Num(); RunIndex++)
+    {
+        const FOdysseyAnimationRunChanges::FRun& Run = Changes.Runs[RunIndex];
+        const FOdysseyAnimationRun& SavedRun = SavedRuns[RunIndex];
+        if (Run.Exposure != SavedRun.Exposure)
+        {
+            return false;
+        }
+
+        const bool bIsMatched = Run.Status == EOdysseyAnimationRunImageStatus::Matched && Run.ReusedImageIndex == SavedRun.ImageIndex;
+        // An image nothing vouches for is the one saved with the content as long as the package was not edited.
+        const bool bIsTrusted = Run.Status == EOdysseyAnimationRunImageStatus::NoReference && !bIsEdited;
+        // The cooker reports the stale and the missing images.
+        const bool bIsLeftToCooker = Run.Status == EOdysseyAnimationRunImageStatus::Stale || Run.Status == EOdysseyAnimationRunImageStatus::NoImage;
+        if (!bIsMatched && !bIsTrusted && !bIsLeftToCooker)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 const IOdysseyTextureRenderingAbility*
 UOdysseyAnimation::GetRenderingOverride() const
 {
@@ -937,6 +1037,9 @@ UOdysseyAnimation::PostLoad()
 #if WITH_EDITOR
     if (HasLegacyEditorData())
         OnLegacyEditorDataLoaded().Broadcast(this);
+
+    // Last: the legacy editor data, once moved, is content like any other.
+    AdoptLoadedImages();
 #endif
 }
 

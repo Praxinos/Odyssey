@@ -1,0 +1,450 @@
+// IDDN.FR.001.060015.015.S.X.2019.000.00000
+// ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#include "Memory/SharedBuffer.h"
+#include "Misc/AutomationTest.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+#include "UObject/Package.h"
+
+#include "OdysseyAnimationImage.h"
+#include "OdysseyAnimationImageSet.h"
+#include "OdysseyAnimationImageState.h"
+#include "OdysseyAnimationRunChanges.h"
+#include "OdysseyAnimationRunImageStatus.h"
+#include "OdysseyAnimationRunTable.h"
+#include "OdysseyRenderingAbility.h"
+#include "OdysseyRenderingCompositionEntry.h"
+
+#include "OdysseyAnimationTestUtils.h"
+
+/** An image set tells which runs of frames still show their saved image, trusts loaded images, and keeps stale the images it cannot render. */
+namespace Odyssey::AnimationImageSetTests
+{
+/** The width and the height of the images of the tests, in pixels. */
+inline constexpr int32 ImageWidth = 2;
+inline constexpr int32 ImageHeight = 2;
+
+/** A source of cells shown one after the other, each rendered from one node the test revises. */
+class FCellSource : public IOdysseyRenderingAbility
+{
+public:
+    /** Creates a source of one cell per exposure, starting at frame 0. */
+    explicit FCellSource(const TConstArrayView<int32> InExposures)
+        : Exposures(InExposures)
+    {
+        CellIds.Reserve(Exposures.Num());
+        Revisions.Reserve(Exposures.Num());
+        for (int32 CellIndex = 0; CellIndex < Exposures.Num(); CellIndex++)
+        {
+            const FGuid CellId = FGuid::NewGuid();
+            CellIds.Add(CellId);
+            Revisions.Add(1);
+        }
+    }
+
+    /** Gives a cell a revision it never had, as an edit of its content does. */
+    void Revise(const int32 CellIndex)
+    {
+        Revisions[CellIndex]++;
+    }
+
+    /** Changes the number of frames showing a cell. */
+    void SetExposure(const int32 CellIndex, const int32 Exposure)
+    {
+        Exposures[CellIndex] = Exposure;
+    }
+
+    /** Returns the entry of the cell shown at a frame; nothing outside the frames. */
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override
+    {
+        int32 CellEnd = 0;
+        for (int32 CellIndex = 0; CellIndex < Exposures.Num(); CellIndex++)
+        {
+            CellEnd += Exposures[CellIndex];
+            if (iFrameIndex < CellEnd)
+            {
+                const FOdysseyRenderingCompositionEntry Entry(CellIds[CellIndex], Revisions[CellIndex]);
+                return {Entry};
+            }
+        }
+        return {};
+    }
+
+    /** Returns the rect of an image of ImageWidth x ImageHeight. */
+    virtual FIntRect GetDefaultRenderRect() const override
+    {
+        return FIntRect(0, 0, ImageWidth, ImageHeight);
+    }
+
+    /** Returns the frames of the cells, from 0. */
+    virtual FInt32Range GetFrameRange() const override
+    {
+        int32 NumFrames = 0;
+        for (const int32 Exposure : Exposures)
+        {
+            NumFrames += Exposure;
+        }
+        return FInt32Range::Inclusive(0, NumFrames - 1);
+    }
+
+private:
+    /** The number of frames showing each cell. */
+    TArray<int32> Exposures;
+
+    /** The node each cell is rendered from. */
+    TArray<FGuid> CellIds;
+
+    /** The revision of the node of each cell. */
+    TArray<uint64> Revisions;
+};
+
+/** Returns the pixels of an image of ImageWidth x ImageHeight, all of one color named by a seed. */
+FSharedBuffer MakePixels(const uint8 Seed)
+{
+    TArray<FColor> Pixels;
+    Pixels.Init(FColor(Seed, 20, 30, 255), ImageWidth * ImageHeight);
+    const FMemoryView PixelsView = MakeMemoryView(Pixels);
+    return FSharedBuffer::Clone(PixelsView);
+}
+
+/**
+ * Updates the runs of a set as a save does, rendering each run that reuses no image.
+ *
+ * @param Set The images
+ * @param Source The source the runs come from
+ * @param PreviousRuns The runs that index the images of Set
+ * @param Seeds For each run, the seed of the pixels to render when it reuses no image; 0 for a run left unrendered
+ * @return The runs after the update
+ */
+FOdysseyAnimationRunTable UpdateRuns(FOdysseyAnimationImageSet& Set, const FCellSource& Source, const FOdysseyAnimationRunTable& PreviousRuns, const TConstArrayView<uint8> Seeds)
+{
+    const FOdysseyAnimationRunChanges Changes = Set.FindChangedRuns(Source, PreviousRuns);
+    check(Changes.Runs.Num() == Seeds.Num());
+
+    TArray<FSharedBuffer> RenderedPixels;
+    RenderedPixels.SetNum(Seeds.Num());
+    for (int32 RunIndex = 0; RunIndex < Seeds.Num(); RunIndex++)
+    {
+        const bool bIsReused = Changes.Runs[RunIndex].ReusedImageIndex != INDEX_NONE;
+        if (!bIsReused && Seeds[RunIndex] != 0)
+        {
+            RenderedPixels[RunIndex] = MakePixels(Seeds[RunIndex]);
+        }
+    }
+
+    UPackage* const Owner = GetTransientPackage();
+    return Set.UpdateRuns(Owner, Changes, RenderedPixels);
+}
+
+/** Checks the status a set gives each run of a source. */
+void TestStatuses(FAutomationTestBase& Test, const FOdysseyAnimationImageSet& Set, const FCellSource& Source, const FOdysseyAnimationRunTable& PreviousRuns, const TConstArrayView<EOdysseyAnimationRunImageStatus> Expected)
+{
+    const FOdysseyAnimationRunChanges Changes = Set.FindChangedRuns(Source, PreviousRuns);
+    if (!Test.TestEqual(TEXT("Run count"), Changes.Runs.Num(), Expected.Num()))
+    {
+        return;
+    }
+
+    for (int32 RunIndex = 0; RunIndex < Expected.Num(); RunIndex++)
+    {
+        const FString Label = FString::Printf(TEXT("Status of run %d"), RunIndex);
+        const int32 Status = static_cast<int32>(Changes.Runs[RunIndex].Status);
+        const int32 ExpectedStatus = static_cast<int32>(Expected[RunIndex]);
+        Test.TestEqual(Label, Status, ExpectedStatus);
+    }
+}
+
+/** Returns the bytes Serialize() writes for a set. */
+TArray<uint8> SaveSet(FOdysseyAnimationImageSet& Set)
+{
+    TArray<uint8> Bytes;
+    FMemoryWriter Writer(Bytes, true);
+    Set.Serialize(Writer, nullptr);
+    return Bytes;
+}
+
+/** Returns the set Serialize() reads from bytes. */
+FOdysseyAnimationImageSet LoadSet(const TConstArrayView<uint8> Bytes)
+{
+    FOdysseyAnimationImageSet Set;
+    FMemoryReaderView Reader(Bytes, true);
+    Set.Serialize(Reader, nullptr);
+    return Set;
+}
+
+/** Returns a set as a save then a load leave it: with its images, and without what tells which content renders them. */
+FOdysseyAnimationImageSet Reload(FOdysseyAnimationImageSet& Set)
+{
+    const TArray<uint8> Bytes = SaveSet(Set);
+    return LoadSet(Bytes);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetChangesNoImageTest, "Odyssey.Animation.ImageSet.Changes.NewRunHasNoImage", Odyssey::AnimationTests::EditorFlags)
+/** The runs of a source no image was saved for are reported without an image. */
+bool FOdysseyAnimationImageSetChangesNoImageTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2, 3});
+    const FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    TestStatuses(*this, Set, Source, NoRun, {EOdysseyAnimationRunImageStatus::NoImage, EOdysseyAnimationRunImageStatus::NoImage});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetChangesRevisedTest, "Odyssey.Animation.ImageSet.Changes.RevisedRunDiffers", Odyssey::AnimationTests::EditorFlags)
+/** A run whose content was revised since its image was rendered is reported as differing; the other run still matches. */
+bool FOdysseyAnimationImageSetChangesRevisedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    Source.Revise(0);
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::ReferenceDiffers, EOdysseyAnimationRunImageStatus::Matched});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetChangesNoReferenceTest, "Odyssey.Animation.ImageSet.Changes.LoadedImageHasNoReference", Odyssey::AnimationTests::EditorFlags)
+/** Every run of a loaded set is reported with a current image nothing vouches for. */
+bool FOdysseyAnimationImageSetChangesNoReferenceTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    Set = Reload(Set);
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::NoReference, EOdysseyAnimationRunImageStatus::NoReference});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptTest, "Odyssey.Animation.ImageSet.Adopt.TrustsEachRun", Odyssey::AnimationTests::EditorFlags)
+/** Adopting makes every run of the unchanged source match its image again. */
+bool FOdysseyAnimationImageSetAdoptTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    Set = Reload(Set);
+    Set.Adopt(Source, Runs);
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::Matched});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptSharedTest, "Odyssey.Animation.ImageSet.Adopt.SharedImageMatchesEachRun", Odyssey::AnimationTests::EditorFlags)
+/** Two runs of different contents sharing one image, for they render the same pixels, both match it once adopted. */
+bool FOdysseyAnimationImageSetAdoptSharedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 40});
+    const TConstArrayView<FOdysseyAnimationImage> Images = Set.GetImages();
+    if (!TestEqual(TEXT("Shared image count"), Images.Num(), 1))
+    {
+        return false;
+    }
+
+    Set = Reload(Set);
+    Set.Adopt(Source, Runs);
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::Matched});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptRangeTest, "Odyssey.Animation.ImageSet.Adopt.SkipsOtherFrameRange", Odyssey::AnimationTests::EditorFlags)
+/** Runs saved for fewer frames than the source has are not adopted: no run matches. */
+bool FOdysseyAnimationImageSetAdoptRangeTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    Set = Reload(Set);
+    Source.SetExposure(1, 4);
+    Set.Adopt(Source, Runs);
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::NoReference, EOdysseyAnimationRunImageStatus::NoReference});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptMixedRunTest, "Odyssey.Animation.ImageSet.Adopt.SkipsRunOfSeveralContents", Odyssey::AnimationTests::EditorFlags)
+/** A saved run whose frames no longer show one content is not adopted, while the run that still does is. */
+bool FOdysseyAnimationImageSetAdoptMixedRunTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FCellSource Source({2, 3, 1});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80, 120});
+    Set = Reload(Set);
+
+    // The same six frames, the third now showing the first cell: the saved second run spans two contents.
+    Source.SetExposure(0, 3);
+    Source.SetExposure(1, 2);
+    Set.Adopt(Source, Runs);
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::NoReference, EOdysseyAnimationRunImageStatus::Matched});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateStaleTest, "Odyssey.Animation.ImageSet.Update.UnrenderedRunKeepsStaleImage", Odyssey::AnimationTests::EditorFlags)
+/** A revised run left unrendered keeps its previous pixels, in an image that is stale. */
+bool FOdysseyAnimationImageSetUpdateStaleTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    const TConstArrayView<FOdysseyAnimationImage> InitialImages = Set.GetImages();
+    const FIoHash FirstHash = InitialImages[0].GetPixelsHash();
+    Source.Revise(0);
+    const FOdysseyAnimationRunTable UpdatedRuns = UpdateRuns(Set, Source, Runs, {0, 0});
+    const TConstArrayView<FOdysseyAnimationRun> UpdatedRunsView = UpdatedRuns.GetRuns();
+    const TConstArrayView<FOdysseyAnimationImage> Images = Set.GetImages();
+    const bool bHasRuns = TestEqual(TEXT("Run count"), UpdatedRunsView.Num(), 2);
+    const bool bHasImages = TestEqual(TEXT("Image count"), Images.Num(), 2);
+    if (!bHasRuns || !bHasImages)
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationImage& FirstImage = Images[UpdatedRunsView[0].ImageIndex];
+    const FOdysseyAnimationImage& SecondImage = Images[UpdatedRunsView[1].ImageIndex];
+    TestTrue(TEXT("The unrendered run keeps its previous pixels"), FirstImage.GetPixelsHash() == FirstHash);
+    TestTrue(TEXT("The image of the unrendered run is stale"), FirstImage.GetState() == EOdysseyAnimationImageState::Stale);
+    TestTrue(TEXT("The image of the unchanged run is current"), SecondImage.GetState() == EOdysseyAnimationImageState::Current);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateStaleStatusTest, "Odyssey.Animation.ImageSet.Update.StaleImageIsReportedStale", Odyssey::AnimationTests::EditorFlags)
+/** The run of a stale image is reported stale, so that it is rendered when rendering is possible again. */
+bool FOdysseyAnimationImageSetUpdateStaleStatusTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    Source.Revise(0);
+    const FOdysseyAnimationRunTable UpdatedRuns = UpdateRuns(Set, Source, Runs, {0, 0});
+    TestStatuses(*this, Set, Source, UpdatedRuns, {EOdysseyAnimationRunImageStatus::Stale, EOdysseyAnimationRunImageStatus::Matched});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateSharedStaleTest, "Odyssey.Animation.ImageSet.Update.SharedImageGoesStaleForEachRun", Odyssey::AnimationTests::EditorFlags)
+/** An image two runs share goes stale for both when one of them is revised and left unrendered. */
+bool FOdysseyAnimationImageSetUpdateSharedStaleTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 40});
+    Source.Revise(0);
+    const FOdysseyAnimationRunTable UpdatedRuns = UpdateRuns(Set, Source, Runs, {0, 0});
+    const TConstArrayView<FOdysseyAnimationImage> Images = Set.GetImages();
+    if (!TestEqual(TEXT("Shared image count"), Images.Num(), 1))
+    {
+        return false;
+    }
+
+    TestStatuses(*this, Set, Source, UpdatedRuns, {EOdysseyAnimationRunImageStatus::Stale, EOdysseyAnimationRunImageStatus::Stale});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateRenderedTest, "Odyssey.Animation.ImageSet.Update.RenderedStaleImageIsCurrent", Odyssey::AnimationTests::EditorFlags)
+/** Rendering the run of a stale image replaces it by a current image of the rendered pixels. */
+bool FOdysseyAnimationImageSetUpdateRenderedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    Source.Revise(0);
+    const FOdysseyAnimationRunTable StaleRuns = UpdateRuns(Set, Source, Runs, {0, 0});
+    const FOdysseyAnimationRunTable RenderedRuns = UpdateRuns(Set, Source, StaleRuns, {120, 0});
+    TestStatuses(*this, Set, Source, RenderedRuns, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::Matched});
+    const TConstArrayView<FOdysseyAnimationImage> Images = Set.GetImages();
+    if (!TestEqual(TEXT("Image count"), Images.Num(), 2))
+    {
+        return false;
+    }
+
+    const FSharedBuffer ExpectedPixels = MakePixels(120);
+    const FSharedBuffer RenderedPixels = Images[0].GetPixels();
+    const FMemoryView ExpectedView = ExpectedPixels.GetView();
+    const FMemoryView RenderedView = RenderedPixels.GetView();
+    const bool bHasRenderedPixels = RenderedView.EqualBytes(ExpectedView);
+    TestTrue(TEXT("The first image holds the rendered pixels"), bHasRenderedPixels);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetSerializeCurrentTest, "Odyssey.Animation.ImageSet.Serialize.KeepsCurrentImages", Odyssey::AnimationTests::EditorFlags)
+/** Images saved by this renderer load current. */
+bool FOdysseyAnimationImageSetSerializeCurrentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    UpdateRuns(Set, Source, NoRun, {40, 80});
+    const TArray<uint8> Bytes = SaveSet(Set);
+    const FOdysseyAnimationImageSet Loaded = LoadSet(Bytes);
+    const TConstArrayView<FOdysseyAnimationImage> Images = Loaded.GetImages();
+    if (!TestEqual(TEXT("Loaded image count"), Images.Num(), 2))
+    {
+        return false;
+    }
+
+    TestTrue(TEXT("The first loaded image is current"), Images[0].GetState() == EOdysseyAnimationImageState::Current);
+    TestTrue(TEXT("The second loaded image is current"), Images[1].GetState() == EOdysseyAnimationImageState::Current);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetSerializeRendererTest, "Odyssey.Animation.ImageSet.Serialize.OtherRendererMakesImagesStale", Odyssey::AnimationTests::EditorFlags)
+/** Images saved with the revision of another renderer load stale. */
+bool FOdysseyAnimationImageSetSerializeRendererTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    UpdateRuns(Set, Source, NoRun, {40, 80});
+    TArray<uint8> Bytes = SaveSet(Set);
+
+    // The save starts with the revision of the renderer: any other value names another renderer.
+    Bytes[0] ^= 0xFF;
+    const FOdysseyAnimationImageSet Loaded = LoadSet(Bytes);
+    const TConstArrayView<FOdysseyAnimationImage> Images = Loaded.GetImages();
+    if (!TestEqual(TEXT("Loaded image count"), Images.Num(), 2))
+    {
+        return false;
+    }
+
+    TestTrue(TEXT("The first loaded image is stale"), Images[0].GetState() == EOdysseyAnimationImageState::Stale);
+    TestTrue(TEXT("The second loaded image is stale"), Images[1].GetState() == EOdysseyAnimationImageState::Stale);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetMarkStaleTest, "Odyssey.Animation.ImageSet.MarkStale.EveryRunIsReportedStale", Odyssey::AnimationTests::EditorFlags)
+/** Once every image is made stale, every run of the unchanged source is reported stale. */
+bool FOdysseyAnimationImageSetMarkStaleTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2, 3});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
+    Set.MarkImagesStale();
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Stale, EOdysseyAnimationRunImageStatus::Stale});
+    return true;
+}
+#endif

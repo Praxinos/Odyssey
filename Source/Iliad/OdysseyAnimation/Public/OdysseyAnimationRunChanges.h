@@ -6,9 +6,10 @@
 #include "CoreMinimal.h"
 
 #if WITH_EDITOR
+#include "OdysseyAnimationRunImageStatus.h"
 #include "OdysseyRenderingCompositionEntry.h"
 
-/** Describes, for each run of consecutive frames of an animation showing one image, the saved image it reuses or that its image is to be rendered. */
+/** Describes, for each run of consecutive frames of an animation showing one image, the saved image it reuses or why its image is to be rendered. */
 struct FOdysseyAnimationRunChanges
 {
     /** Consecutive frames sharing one rendering composition, and where their image comes from. */
@@ -23,8 +24,14 @@ struct FOdysseyAnimationRunChanges
         /** The number of frames. */
         int32 Exposure = 0;
 
-        /** The index of the saved image showing the frames; INDEX_NONE when the image is to be rendered. */
+        /** Whether a saved image shows the frames; every status but Matched asks for the image to be rendered. */
+        EOdysseyAnimationRunImageStatus Status = EOdysseyAnimationRunImageStatus::NoImage;
+
+        /** The index of the saved image showing the frames; INDEX_NONE unless Status is Matched. */
         int32 ReusedImageIndex = INDEX_NONE;
+
+        /** The index of the saved image the first frame showed before; INDEX_NONE when it showed none. */
+        int32 PreviousImageIndex = INDEX_NONE;
     };
 
     /** The first frame of the animation. */

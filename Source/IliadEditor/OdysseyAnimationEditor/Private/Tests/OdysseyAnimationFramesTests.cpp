@@ -28,110 +28,6 @@ namespace Odyssey::AnimationFramesTests
 {
 using namespace Odyssey::AnimationEditorTests;
 
-/** A seed no cell of MakeAnimation() is filled with. */
-inline constexpr uint8 EditSeed = 113;
-
-/** An animation of MakeAnimation() in a package of its own, which the test saves to a file deleted afterwards. */
-class FSavedAnimation
-{
-public:
-    /** Creates the animation in a new package of a test content root. */
-    explicit FSavedAnimation(const FScopedTestMountPoint& MountPoint)
-        : Id(FGuid::NewGuid().ToString(EGuidFormats::Digits))
-        , Filename(MountPoint.Directory / (Id + TEXT(".uasset")))
-        , Package(CreatePackage(*(MountPoint.Mount + Id)))
-        , Animation(MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8))
-    {
-        IFileManager::Get().MakeDirectory(*MountPoint.Directory, true);
-    }
-
-    /** Deletes the saved file. */
-    ~FSavedAnimation()
-    {
-        IFileManager::Get().Delete(*Filename);
-    }
-
-    /** Not copyable: the destructor deletes the saved file. */
-    FSavedAnimation(const FSavedAnimation&) = delete;
-
-    /** Not assignable: the destructor deletes the saved file. */
-    FSavedAnimation& operator=(const FSavedAnimation&) = delete;
-
-    /** Returns the animation. */
-    UOdysseyAnimation* Get() const
-    {
-        return Animation.Get();
-    }
-
-    /** Saves the package, which renders the changed images of the animation; false when the save fails. */
-    bool Save() const
-    {
-        const FSavePackageArgs Args = MakeTestSaveArgs();
-        return UPackage::SavePackage(Package, Animation.Get(), *Filename, Args);
-    }
-
-private:
-    /** The name of the package. */
-    const FString Id;
-
-    /** The file the package is saved to. */
-    const FString Filename;
-
-    /** The package of the animation, kept alive by the animation. */
-    UPackage* const Package;
-
-    /** The animation under test, kept alive for the lifetime of this object. */
-    const TStrongObjectPtr<UOdysseyAnimation> Animation;
-};
-
-/** A saved animation loaded again from its file, beside the original. */
-class FReloadedAnimation
-{
-public:
-    /** Loads the saved package of an animation again, after moving the original package out of its name. */
-    explicit FReloadedAnimation(const TNotNull<UOdysseyAnimation*> Original)
-    {
-        UPackage* const Package = Original->GetPackage();
-        const FString PackageName = Package->GetName();
-        const FString AssetName = Original->GetName();
-        const FString MovedName = PackageName + TEXT("_Original");
-        Package->Rename(*MovedName, nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
-        LoadedPackage = LoadPackage(nullptr, *PackageName, LOAD_None);
-        if (LoadedPackage)
-        {
-            Loaded = FindObject<UOdysseyAnimation>(LoadedPackage, *AssetName);
-        }
-    }
-
-    /** Releases the file of the loaded package, which the test deletes. */
-    ~FReloadedAnimation()
-    {
-        if (LoadedPackage)
-        {
-            ResetLoaders(LoadedPackage);
-        }
-    }
-
-    /** Not copyable: the destructor releases the file. */
-    FReloadedAnimation(const FReloadedAnimation&) = delete;
-
-    /** Not assignable: the destructor releases the file. */
-    FReloadedAnimation& operator=(const FReloadedAnimation&) = delete;
-
-    /** Returns the loaded animation, or nullptr when it could not be loaded. */
-    const UOdysseyAnimation* Get() const
-    {
-        return Loaded;
-    }
-
-private:
-    /** The package loaded from the saved file; nullptr when the load failed. */
-    UPackage* LoadedPackage = nullptr;
-
-    /** Value of Get(). */
-    const UOdysseyAnimation* Loaded = nullptr;
-};
-
 /** How a save is expected to get the image of a run. */
 enum class EExpectedImage : uint8
 {
@@ -727,6 +623,375 @@ bool FOdysseyAnimationFramesDuplicateRunsTest::RunTest(const FString& Parameters
     const FOdysseyAnimationRunTable& DuplicateRunTable = NewDuplicate->GetRunTable();
     const TConstArrayView<FOdysseyAnimationRun> DuplicateRuns = DuplicateRunTable.GetRuns();
     TestEqual(TEXT("Run count of the duplicate"), DuplicateRuns.Num(), 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadTrustTest, "Odyssey.Animation.Frames.Load.TrustsSavedImages", Odyssey::AnimationEditorTests::Flags)
+/** Saving a loaded animation nothing edited renders no image. */
+bool FOdysseyAnimationFramesLoadTrustTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    // The save of the original renders: a save that renders nothing after the load is not one that cannot render.
+    if (!TestEqual(TEXT("Images rendered by the save of the original"), SavedAnimation->GetNumRenderedImages(), 2))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    const UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    const FString& Filename = Animation.GetFilename();
+    const bool bSavedAgain = Reloaded.Save(Filename);
+    TestTrue(TEXT("Save the loaded animation"), bSavedAgain);
+    TestEqual(TEXT("Images rendered by the save of the loaded animation"), Loaded->GetNumRenderedImages(), 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadSharedTest, "Odyssey.Animation.Frames.Load.SharedImageStaysTrusted", Odyssey::AnimationEditorTests::Flags)
+/** Saving a loaded animation whose two cells share one image, for they hold the same pixels, renders no image. */
+bool FOdysseyAnimationFramesLoadSharedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const SecondCell = Cell(SavedAnimation, 1);
+    Fill(SecondCell, FirstSeed);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    // The save of the original renders each of the two runs, which then share one image: a save that renders nothing
+    // after the load is not one that cannot render.
+    if (!TestEqual(TEXT("Images rendered by the save of the original"), SavedAnimation->GetNumRenderedImages(), 2))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    const UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    const TConstArrayView<FOdysseyAnimationImage> LoadedImages = Loaded->GetImages();
+    if (!TestEqual(TEXT("Loaded image count"), LoadedImages.Num(), 1))
+    {
+        return false;
+    }
+
+    const FString& Filename = Animation.GetFilename();
+    const bool bSavedAgain = Reloaded.Save(Filename);
+    TestTrue(TEXT("Save the loaded animation"), bSavedAgain);
+    TestEqual(TEXT("Images rendered by the save of the loaded animation"), Loaded->GetNumRenderedImages(), 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadEditTest, "Odyssey.Animation.Frames.Load.EditedCellIsRendered", Odyssey::AnimationEditorTests::Flags)
+/** Painting a cell of a loaded animation renders, at the next save, the image of the frames showing it and no other. */
+bool FOdysseyAnimationFramesLoadEditTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(Loaded, 0);
+    Fill(EditedCell, EditSeed);
+    const FString& Filename = Animation.GetFilename();
+    const bool bSavedAgain = Reloaded.Save(Filename);
+    TestTrue(TEXT("Save the loaded animation"), bSavedAgain);
+    TestEqual(TEXT("Images rendered by the save of the loaded animation"), Loaded->GetNumRenderedImages(), 1);
+    CheckImagePixels(*this, Loaded, TEXT("Edited after load"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadExposureTest, "Odyssey.Animation.Frames.Load.ExposureEditIsSaved", Odyssey::AnimationEditorTests::Flags)
+/** Changing the exposure of a cell of a loaded animation gives, at the next save, runs of the new exposures showing what their frames render. */
+bool FOdysseyAnimationFramesLoadExposureTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const FirstCell = Cell(Loaded, 0);
+    FirstCell->SetExposure(4);
+    const FString& Filename = Animation.GetFilename();
+    const bool bSavedAgain = Reloaded.Save(Filename);
+    TestTrue(TEXT("Save the loaded animation"), bSavedAgain);
+    const FOdysseyAnimationRunTable& RunTable = Loaded->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    if (!TestEqual(TEXT("Run count"), Runs.Num(), 2))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("Exposure of the first run"), Runs[0].Exposure, 4);
+    TestEqual(TEXT("Exposure of the second run"), Runs[1].Exposure, 3);
+    CheckImagePixels(*this, Loaded, TEXT("Exposure edited after load"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveRenderTest, "Odyssey.Animation.Frames.Save.AutosaveRendersNothing", Odyssey::AnimationEditorTests::Flags)
+/** An autosave of an edited animation renders no image. */
+bool FOdysseyAnimationFramesAutosaveRenderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, EditSeed);
+    const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
+    // The first save renders: an autosave that renders nothing is not a save that cannot render.
+    if (!TestEqual(TEXT("Images rendered by the first save"), NumRenderedBefore, 2))
+    {
+        return false;
+    }
+
+    const FSavePackageArgs AutosaveArgs = MakeTestAutosaveArgs();
+    const bool bAutosaved = Animation.Save(AutosaveArgs);
+    TestTrue(TEXT("Autosave"), bAutosaved);
+    const int32 NumRenderedByAutosave = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
+    TestEqual(TEXT("Images rendered by the autosave"), NumRenderedByAutosave, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveStaleTest, "Odyssey.Animation.Frames.Save.AutosaveWritesStaleImage", Odyssey::AnimationEditorTests::Flags)
+/** An autosave writes the image of an edited cell stale, and the image of the other cell current. */
+bool FOdysseyAnimationFramesAutosaveStaleTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, EditSeed);
+    const FSavePackageArgs AutosaveArgs = MakeTestAutosaveArgs();
+    const bool bAutosaved = Animation.Save(AutosaveArgs);
+    if (!TestTrue(TEXT("Autosave"), bAutosaved))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    const UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the autosaved animation"), Loaded))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationRunTable& RunTable = Loaded->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    if (!TestEqual(TEXT("Loaded run count"), Runs.Num(), 2))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationImage* const EditedImage = RunImage(Loaded, 0);
+    const FOdysseyAnimationImage* const OtherImage = RunImage(Loaded, 1);
+    const bool bHasEditedImage = TestNotNull(TEXT("Image of the edited run"), EditedImage);
+    const bool bHasOtherImage = TestNotNull(TEXT("Image of the other run"), OtherImage);
+    if (!bHasEditedImage || !bHasOtherImage)
+    {
+        return false;
+    }
+
+    TestTrue(TEXT("The image of the edited run is stale"), EditedImage->GetState() == EOdysseyAnimationImageState::Stale);
+    TestTrue(TEXT("The image of the other run is current"), OtherImage->GetState() == EOdysseyAnimationImageState::Current);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesStaleRenderedTest, "Odyssey.Animation.Frames.Save.StaleImageIsRendered", Odyssey::AnimationEditorTests::Flags)
+/** The save that follows an autosave renders the image the autosave left stale, and no other. */
+bool FOdysseyAnimationFramesStaleRenderedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, EditSeed);
+    const FSavePackageArgs AutosaveArgs = MakeTestAutosaveArgs();
+    const bool bAutosaved = Animation.Save(AutosaveArgs);
+    if (!TestTrue(TEXT("Autosave"), bAutosaved))
+    {
+        return false;
+    }
+
+    const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
+    const bool bSavedAgain = Animation.Save();
+    TestTrue(TEXT("Save after the autosave"), bSavedAgain);
+    const int32 NumRenderedBySave = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
+    TestEqual(TEXT("Images rendered by the save after the autosave"), NumRenderedBySave, 1);
+    CheckImagePixels(*this, SavedAnimation, TEXT("After the autosave"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesRerenderTest, "Odyssey.Animation.Frames.Rerender.RendersEveryImage", Odyssey::AnimationEditorTests::Flags)
+/** Asking an unchanged animation to render its images again makes the next save render each of them. */
+bool FOdysseyAnimationFramesRerenderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    SavedAnimation->MarkImagesToRender();
+    const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
+    const bool bSavedAgain = Animation.Save();
+    TestTrue(TEXT("Second save"), bSavedAgain);
+    const int32 NumRenderedBySave = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
+    TestEqual(TEXT("Images rendered by the second save"), NumRenderedBySave, 2);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesUnchangedRenderTest, "Odyssey.Animation.Frames.Save.UnchangedRendersNothing", Odyssey::AnimationEditorTests::Flags)
+/** A second save with no change in between renders no image. */
+bool FOdysseyAnimationFramesUnchangedRenderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    const int32 NumRenderedByFirstSave = SavedAnimation->GetNumRenderedImages();
+    const bool bSavedAgain = Animation.Save();
+    TestTrue(TEXT("Second save"), bSavedAgain);
+    const int32 NumRenderedBySecondSave = SavedAnimation->GetNumRenderedImages() - NumRenderedByFirstSave;
+    TestEqual(TEXT("Images rendered by the first save"), NumRenderedByFirstSave, 2);
+    TestEqual(TEXT("Images rendered by the second save"), NumRenderedBySecondSave, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesDuplicateRenderTest, "Odyssey.Animation.Frames.Duplicate.RendersAtFirstSave", Odyssey::AnimationEditorTests::Flags)
+/** The first save of a duplicated animation renders each of its images. */
+bool FOdysseyAnimationFramesDuplicateRenderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save the original"), bSaved))
+    {
+        return false;
+    }
+
+    const FSavedAnimation Duplicate(MountPoint, [SavedAnimation](UPackage* DuplicatePackage) -> UOdysseyAnimation*
+    {
+        return DuplicateObject<UOdysseyAnimation>(SavedAnimation, DuplicatePackage);
+    });
+    UOdysseyAnimation* const DuplicateAnimation = Duplicate.Get();
+    const bool bDuplicateSaved = Duplicate.Save();
+    TestTrue(TEXT("Save the duplicate"), bDuplicateSaved);
+    TestEqual(TEXT("Images rendered by the save of the duplicate"), DuplicateAnimation->GetNumRenderedImages(), 2);
+    CheckImagePixels(*this, DuplicateAnimation, TEXT("Duplicate"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesRerenderDirtyTest, "Odyssey.Animation.Frames.Rerender.DirtiesPackage", Odyssey::AnimationEditorTests::Flags)
+/** Asking a saved animation to render its images again leaves its package to save. */
+bool FOdysseyAnimationFramesRerenderDirtyTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    const UPackage* const Package = SavedAnimation->GetPackage();
+    if (!TestFalse(TEXT("The saved package is not dirty"), Package->IsDirty()))
+    {
+        return false;
+    }
+
+    SavedAnimation->MarkImagesToRender();
+    TestTrue(TEXT("The package is dirty after the request"), Package->IsDirty());
     return true;
 }
 #endif
