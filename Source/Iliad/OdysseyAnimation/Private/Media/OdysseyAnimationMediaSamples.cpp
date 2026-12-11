@@ -385,7 +385,11 @@ FOdysseyAnimationMediaSamples::AcquireCookedImage(FOdysseyRenderContext& InOutRe
     const int32 Capacity = ImageStream->GetCapacity();
     const FOdysseyAnimationRunTable& RunTable = mAnimation->GetRunTable();
     const TArray<int32> UpcomingImages = RunTable.FindUpcomingImages(mCurrentFrameIndex, Direction, ReadRange, Capacity);
-    ImageStream->Request(UpcomingImages);
+    // A sample past the last frame shows no image: the stream keeps those it holds for the samples that follow.
+    if (!UpcomingImages.IsEmpty())
+    {
+        ImageStream->Request(UpcomingImages);
+    }
 
     const int32 ImageIndex = mAnimation->GetFrameIndexAtFrame(mCurrentFrameIndex);
     if (ImageIndex < 0 || ImageIndex >= NumCookedImages)

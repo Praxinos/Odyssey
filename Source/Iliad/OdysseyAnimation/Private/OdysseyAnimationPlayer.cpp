@@ -672,7 +672,8 @@ UOdysseyAnimationPlayer::GetReadRange() const
 
     // Past the frames of the animation, the pre and post behaviours pick the frame shown among all of them.
     const FInt32Range CustomRange = FInt32Range::Inclusive(CustomPlayRangeStartFrame.Value, CustomPlayRangeEndFrame.Value);
-    if (!FrameRange.Contains(CustomRange))
+    const bool bIsInverted = CustomPlayRangeStartFrame > CustomPlayRangeEndFrame;
+    if (bIsInverted || !FrameRange.Contains(CustomRange))
     {
         return FrameRange;
     }

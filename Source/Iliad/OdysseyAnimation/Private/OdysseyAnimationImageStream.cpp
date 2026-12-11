@@ -59,6 +59,12 @@ FOdysseyAnimationImageStream::Request(const TConstArrayView<int32> ImageIndices)
         const bool bIsHeld = Slot.ImageIndex != INDEX_NONE;
         if (bIsHeld && !KeptIndices.Contains(Slot.ImageIndex))
         {
+            // A read that ended without its block failed, though no acquisition saw it.
+            const bool bHasEndedRead = Slot.Read.IsValid() && !Slot.Read->IsPending();
+            if (bHasEndedRead && !Slot.Read->IsLoaded())
+            {
+                RecordReadFailure(Slot.ImageIndex);
+            }
             ReleaseSlot(Slot);
         }
     }
