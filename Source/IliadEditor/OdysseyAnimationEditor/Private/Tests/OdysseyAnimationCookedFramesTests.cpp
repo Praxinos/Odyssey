@@ -39,6 +39,23 @@ TArray<uint8> SourceBytes(const TNotNull<UTexture2D*> Texture)
     return Bytes;
 }
 
+/** Returns the linear colors of the BGRA8 sRGB encoded source of a texture; empty when the source cannot be read. */
+TArray<FLinearColor> SourcePixels(const TNotNull<UTexture2D*> Texture)
+{
+    const TArray<uint8> Bytes = SourceBytes(Texture);
+    const FColor* ColorData = reinterpret_cast<const FColor*>(Bytes.GetData());
+    const int32 NumColors = static_cast<int32>(Bytes.Num() / sizeof(FColor));
+    const TConstArrayView<FColor> Colors(ColorData, NumColors);
+    TArray<FLinearColor> LinearColors;
+    LinearColors.Reserve(Colors.Num());
+    for (const FColor Color : Colors)
+    {
+        const FLinearColor LinearColor = FLinearColor::FromSRGBColor(Color);
+        LinearColors.Add(LinearColor);
+    }
+    return LinearColors;
+}
+
 /** Returns the bytes of the pixels of an image of an animation. */
 TArray<uint8> PixelBytes(const FOdysseyAnimationImage& Image)
 {
@@ -124,6 +141,79 @@ bool FOdysseyAnimationCookedFramesLifetimeTest::RunTest(const FString& Parameter
     {
         TestTrue(TEXT("Discarded texture leaves the animation"), Frame.Texture->GetOuter() == TransientPackage);
         TestTrue(TEXT("Discarded texture is never saved"), Frame.Texture->HasAnyFlags(RF_Transient) && !Frame.Texture->HasAnyFlags(RF_Public));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookedFramesFirstFrameTest, "Odyssey.Animation.Frames.Range.FirstFrameSurvivesCook", Odyssey::AnimationEditorTests::Flags)
+/** Once cooked, each frame of an animation that does not start at frame 0 finds the texture of the cell it shows. */
+bool FOdysseyAnimationCookedFramesFirstFrameTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookedFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FGuid Guid = FGuid::NewGuid();
+    const FString Id = Guid.ToString(EGuidFormats::Digits);
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationCookedFramesTest/"));
+    const FString PackageName = MountPoint.Mount + Id;
+    UPackage* const Package = CreatePackage(*PackageName);
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8);
+    const TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    // Frames 1 to 3 of the cells exposed on frames 0-1 and 2-4.
+    NewAnimation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Manual);
+    NewAnimation->SetRightBoundMode(EOdysseyAnimationBoundMode::Manual);
+    NewAnimation->SetLeftBoundValue(1);
+    NewAnimation->SetRightBoundValue(3);
+    const FString Filename = MountPoint.Directory / (Id + TEXT(".uasset"));
+    IFileManager& FileManager = IFileManager::Get();
+    FileManager.MakeDirectory(*MountPoint.Directory, true);
+    ON_SCOPE_EXIT
+    {
+        FileManager.Delete(*Filename);
+    };
+    const FSavePackageArgs Args = MakeTestSaveArgs();
+    const bool bSaved = UPackage::SavePackage(Package, NewAnimation, *Filename, Args);
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    const TConstArrayView<ITargetPlatform*> Platforms = TargetPlatforms();
+    if (!TestFalse(TEXT("The editor has a target platform"), Platforms.IsEmpty()))
+    {
+        return false;
+    }
+
+    const ITargetPlatform* const Platform = Platforms[0];
+    NewAnimation->BeginCacheForCookedPlatformData(Platform);
+    ON_SCOPE_EXIT
+    {
+        NewAnimation->ClearCachedCookedPlatformData(Platform);
+    };
+    const TConstArrayView<FOdysseyAnimationFrame> CookedFrames = RuntimeFrames(NewAnimation);
+    const int32 FrameBeforeIndex = NewAnimation->GetFrameIndexAtFrame(0);
+    const int32 FrameAfterIndex = NewAnimation->GetFrameIndexAtFrame(4);
+    TestEqual(TEXT("Frame 0 is before the animation"), FrameBeforeIndex, static_cast<int32>(INDEX_NONE));
+    TestEqual(TEXT("Frame 4 is after the animation"), FrameAfterIndex, static_cast<int32>(INDEX_NONE));
+
+    const uint8 ExpectedSeeds[] = {FirstSeed, SecondSeed, SecondSeed};
+    for (int32 Frame = 1; Frame <= 3; ++Frame)
+    {
+        const FString Label = FString::Printf(TEXT("Cooked texture of frame %d"), Frame);
+        const int32 FrameIndex = NewAnimation->GetFrameIndexAtFrame(Frame);
+        if (!TestTrue(Label, CookedFrames.IsValidIndex(FrameIndex)))
+        {
+            continue;
+        }
+
+        UTexture2D* const Texture = CookedFrames[FrameIndex].Texture;
+        if (!TestNotNull(Label, Texture))
+        {
+            continue;
+        }
+
+        const TArray<FLinearColor> Expected = ExpectedFillPixels(ExpectedSeeds[Frame - 1]);
+        const TArray<FLinearColor> Cooked = SourcePixels(Texture);
+        ComparePixels(*this, *Label, Expected, Cooked, 0.01f);
     }
     return true;
 }
