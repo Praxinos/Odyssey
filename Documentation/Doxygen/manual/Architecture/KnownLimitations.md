@@ -41,7 +41,7 @@ even to write a small area (paste, clear of a selection, import).
 ## Animation memory (inherited from odyssey-dev-5.8)
 
 - A palette or a brush texture edited while an animation is not loaded leaves the saved images of its vector cells
-  wrong, and nothing detects it: the Re-render Images action of the asset renders them again at the next save
+  wrong, and nothing detects it: the Force Animation Baking action of the asset renders them again at the next save
   (see @ref architecture-animation-frames).
 - Picking a color of a palette, or switching the vector edit mode, redraws vector cells that did not change: the next
   save renders their images again.

@@ -13,17 +13,17 @@ struct FToolMenuSection;
 class FOdysseyAnimationRerenderImagesAction
 {
 public:
-    /** Adds the action to the context menu of the animation assets, once the menus exist. */
+    /** Adds the action to the Asset Actions sub-menu of the animation assets, once the menus exist. */
     void Start();
 
-    /** Removes the action from the context menu. */
+    /** Removes the action from the sub-menu. */
     void Stop();
 
 private:
-    /** Extends the context menu of the animation assets with the entry of the action. */
+    /** Extends the Asset Actions sub-menu of the content browser with the entry of the action. */
     void RegisterMenu();
 
-    /** Adds the entry of the action to a section of a context menu showing animation assets. */
+    /** Adds the entry of the action to a section of the sub-menu when every selected asset is an animation. */
     static void AddMenuEntry(FToolMenuSection& Section);
 
     /** Asks the animations selected in the content browser to render their images again, loading them. */

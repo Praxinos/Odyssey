@@ -31,9 +31,9 @@ void
 FOdysseyAnimationRerenderImagesAction::RegisterMenu()
 {
     FToolMenuOwnerScoped OwnerScoped(this);
-    UClass* const AnimationClass = UOdysseyAnimation::StaticClass();
-    UToolMenu* const Menu = UE::ContentBrowser::ExtendToolMenu_AssetContextMenu(AnimationClass);
-    FToolMenuSection& Section = Menu->FindOrAddSection("GetAssetActions");
+    UToolMenus* const ToolMenus = UToolMenus::Get();
+    UToolMenu* const Menu = ToolMenus->ExtendMenu("ContentBrowser.AssetContextMenu.AssetActionsSubMenu");
+    FToolMenuSection& Section = Menu->FindOrAddSection("AssetActionsSection");
     const FNewToolMenuSectionDelegate AddEntry = FNewToolMenuSectionDelegate::CreateStatic(&FOdysseyAnimationRerenderImagesAction::AddMenuEntry);
     Section.AddDynamicEntry("OdysseyAnimationRerenderImages", AddEntry);
 }
@@ -41,12 +41,31 @@ FOdysseyAnimationRerenderImagesAction::RegisterMenu()
 void
 FOdysseyAnimationRerenderImagesAction::AddMenuEntry(FToolMenuSection& Section)
 {
+    // The sub-menu is shared by every asset class: the entry shows only when the whole selection is animations.
+    const UContentBrowserAssetContextMenuContext* const AssetContext = Section.FindContext<UContentBrowserAssetContextMenuContext>();
+    if (!AssetContext)
+    {
+        return;
+    }
+
+    const UClass* const CommonClass = AssetContext->CommonClass;
+    if (!CommonClass)
+    {
+        return;
+    }
+
+    const UClass* const AnimationClass = UOdysseyAnimation::StaticClass();
+    if (!CommonClass->IsChildOf(AnimationClass))
+    {
+        return;
+    }
+
     FToolUIAction Action;
     Action.ExecuteAction = FToolMenuExecuteAction::CreateStatic(&FOdysseyAnimationRerenderImagesAction::MarkSelectedAnimations);
     Section.AddMenuEntry(
         "OdysseyAnimationRerenderImages",
-        LOCTEXT("asset-action.rerender-images.name", "Re-render Images"),
-        LOCTEXT("asset-action.rerender-images.tooltip", "Makes the next save render every image of the animation again. Use it after editing a palette or a brush texture while the animation was not loaded."),
+        LOCTEXT("asset-action.force-baking.name", "Force Animation Baking"),
+        LOCTEXT("asset-action.force-baking.tooltip", "Bakes every image of the animation again at its next save. An animation is normally baked automatically when it is saved: use this only when its baked images look wrong."),
         FSlateIcon(),
         Action);
 }
