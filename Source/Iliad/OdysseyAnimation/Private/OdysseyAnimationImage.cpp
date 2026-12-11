@@ -20,8 +20,7 @@ FOdysseyAnimationImage::Create(const TNotNull<UObject*> Owner, const FIntPoint S
     FOdysseyAnimationImage Image;
     Image.Size = Size;
     Image.State = State;
-    // The compressor is named: ECompressionOptions::Default leaves the payload uncompressed in the package file.
-    Image.Pixels.SetCompressionOptions(ECompressedBufferCompressor::Mermaid, ECompressedBufferCompressionLevel::VeryFast);
+    Image.CompressPixelsAtSave();
     Image.Pixels.UpdatePayload(MoveTemp(Pixels), Owner);
     return Image;
 }
@@ -162,5 +161,17 @@ FOdysseyAnimationImage::Serialize(FArchive& Ar, UObject* Owner)
     }
 
     Pixels.Serialize(Ar, Owner);
+    if (Ar.IsLoading())
+    {
+        // The payload loads the compression flag of its file, which a save would otherwise write again.
+        CompressPixelsAtSave();
+    }
+}
+
+void
+FOdysseyAnimationImage::CompressPixelsAtSave()
+{
+    // The compressor is named: ECompressionOptions::Default leaves the payload uncompressed in the package file.
+    Pixels.SetCompressionOptions(ECompressedBufferCompressor::Mermaid, ECompressedBufferCompressionLevel::VeryFast);
 }
 #endif

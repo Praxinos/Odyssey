@@ -81,6 +81,9 @@ public:
     void Serialize(FArchive& Ar, UObject* Owner);
 
 private:
+    /** Makes the saves of the image compress its pixels, whatever compression the file they were loaded from had. */
+    void CompressPixelsAtSave();
+
     /** Value of GetSize(). */
     FIntPoint Size = FIntPoint::ZeroValue;
 
