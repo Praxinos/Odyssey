@@ -157,11 +157,22 @@ private:
 
     void CompressTexture();
     void UncompressTexture();
-    void FastUpdateTexture(const TArray<FIntRect>& iRects, bool bWithPreview = true);
+    /**
+     * Renders Rects of the layers into the fast-updated texture.
+     *
+     * @param RenderType EOdysseyRenderingType::Editor for the displayed pixels, which show the view preview and the editor
+     *                   display options such as "display only current layer"; EOdysseyRenderingType::Render for the pixels
+     *                   the texture source, which is saved, holds.
+     */
+    void FastUpdateTexture(const TArray<FIntRect>& Rects, uint64 RenderType);
     void OnRenderPreviewInvalidated(const TArray<FIntRect>& Rects);
     bool HasPreviewOverrides() const;
-    /** Renders the whole texture without the preview, before its source is written. */
-    void RenderWithoutPreview();
+    /** Returns true when the displayed pixels may differ from the pixels the texture source holds. */
+    bool DoesDisplayDifferFromSource() const;
+    /** Renders the whole texture with the pixels its source holds (EOdysseyRenderingType::Render). See also RestoreDisplayedPixels. */
+    void RenderSourcePixels();
+    /** Invalidates the whole texture so that its next update renders the displayed pixels again. */
+    void RestoreDisplayedPixels();
     void UpdateTextureSource();
 
     //React to Texture property changes, updating texture source if we are in fast update
