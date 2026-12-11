@@ -61,7 +61,7 @@ IOdysseyRenderingAbility::IOdysseyRenderingAbility()
 void
 IOdysseyRenderingAbility::Revise(EOdysseyRenderingChangeFlags iFlags)
 {
-    if (EnumHasAnyFlags(iFlags, EOdysseyRenderingChangeFlags::EditorOnly))
+    if (EnumHasAnyFlags(iFlags, EOdysseyRenderingChangeFlags::EditorOnly | EOdysseyRenderingChangeFlags::OwnPixelsUnchanged))
     {
         return;
     }

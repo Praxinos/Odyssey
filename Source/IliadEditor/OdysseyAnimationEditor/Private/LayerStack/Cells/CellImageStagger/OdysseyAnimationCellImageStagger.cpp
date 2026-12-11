@@ -156,7 +156,11 @@ UOdysseyAnimationCellImageStagger::SetReach(int Value, bool IsInteractive)
 {
     Modify();
     Reach = Value;
-    const EOdysseyRenderingChangeFlags ChangeFlags = UE::OdysseyRendering::MakeInteractiveChangeFlags(IsInteractive);
+    EOdysseyRenderingChangeFlags ChangeFlags = EOdysseyRenderingChangeFlags::None;
+    if (IsInteractive)
+    {
+        ChangeFlags = EOdysseyRenderingChangeFlags::Interactive;
+    }
     RenderingCompositionChanged(ChangeFlags);
 }
 

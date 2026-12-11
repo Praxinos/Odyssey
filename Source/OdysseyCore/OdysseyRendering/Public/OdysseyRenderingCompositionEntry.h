@@ -10,8 +10,10 @@
  *
  * Two equal compositions of a plain EOdysseyRenderingType::Render render give the same image; other render types also
  * show display state, whose changes are editor-only and keep the revision. A revision counts the RenderingChanged()
- * and RenderingCompositionChanged() calls of its node that are not editor-only: it only grows, so a node never takes a
- * revision it had before, and the id tells nodes apart. It lasts one session, like the id: it is never saved.
+ * and RenderingCompositionChanged() calls of its node that change what the node itself draws in a plain render: it
+ * only grows, so a node never takes a revision it had before, and the id tells nodes apart. A change of which nodes
+ * a frame shows keeps the revisions: the nodes listed for the frame tell it. It lasts one session, like the id: it is
+ * never saved.
  * Revision 0 is never a live revision; it stands for a composition read from disk, whose image is unknown.
  */
 struct ODYSSEYRENDERING_API FOdysseyRenderingCompositionEntry

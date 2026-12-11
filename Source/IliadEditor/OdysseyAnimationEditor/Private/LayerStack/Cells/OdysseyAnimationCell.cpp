@@ -151,13 +151,14 @@ UOdysseyAnimationCell::SetExposure(int Value)
 {
     Modify();
     Exposure = Value;
-    ExposureChanged(false);
+    // An exposure changes which frames show the cell, which each frame lists, and not what the cell draws.
+    ExposureChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
 }
 
 void
-UOdysseyAnimationCell::ExposureChanged(bool iIsInteractive)
+UOdysseyAnimationCell::ExposureChanged(EOdysseyRenderingChangeFlags iChangeFlags)
 {
-    if( !iIsInteractive )
+    if( !EnumHasAnyFlags(iChangeFlags, EOdysseyRenderingChangeFlags::Interactive) )
     {
         TArray<int> indexes;
         Marks.GetKeys( indexes );
@@ -171,8 +172,7 @@ UOdysseyAnimationCell::ExposureChanged(bool iIsInteractive)
     if (GetLayer())
         GetLayer()->InvalidateCellsFrameRanges();
 
-    const EOdysseyRenderingChangeFlags changeFlags = UE::OdysseyRendering::MakeInteractiveChangeFlags(iIsInteractive);
-    RenderingCompositionChanged(changeFlags);
+    RenderingCompositionChanged(iChangeFlags);
 }
 
 void
@@ -180,7 +180,7 @@ UOdysseyAnimationCell::SetExposureInteractive(int Value)
 {
     Modify();
     Exposure = Value;
-    ExposureChanged(true);
+    ExposureChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged | EOdysseyRenderingChangeFlags::Interactive);
 }
 
 void
@@ -221,12 +221,13 @@ UOdysseyAnimationCell::PostTransacted(const FTransactionObjectEvent& iTransactio
     const TArray<FName>& changedPropertyNames = iTransactionEvent.GetChangedProperties();
     if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationCell, Exposure)))
     {
-        ExposureChanged(false);
+        // The undo may also restore what the cell draws: the cell is revised.
+        ExposureChanged(EOdysseyRenderingChangeFlags::None);
     }
 
     if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationCell, OutOfPegs)))
     {
-        OutOfPegsChanged(false);
+        OutOfPegsChanged(EOdysseyRenderingChangeFlags::EditorOnly);
     }
 }
 
@@ -277,23 +278,22 @@ void
 UOdysseyAnimationCell::SetOutOfPegs(FOdysseyAnimationCellOutOfPegs Value)
 {
     OutOfPegs = Value;
-    OutOfPegsChanged(false);
+    OutOfPegsChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 }
 
 void
 UOdysseyAnimationCell::SetOutOfPegsInteractive(FOdysseyAnimationCellOutOfPegs Value)
 {
     OutOfPegs = Value;
-    OutOfPegsChanged(true);
+    OutOfPegsChanged(EOdysseyRenderingChangeFlags::EditorOnly | EOdysseyRenderingChangeFlags::Interactive);
 }
 
 void
-UOdysseyAnimationCell::OutOfPegsChanged(bool iIsInteractive)
+UOdysseyAnimationCell::OutOfPegsChanged(EOdysseyRenderingChangeFlags iChangeFlags)
 {
-    mOnOutOfPegsChanged.Broadcast(iIsInteractive);
-    // The out of pegs transform is applied by the renders asking for it only, which editor views do.
-    const EOdysseyRenderingChangeFlags interactiveFlags = UE::OdysseyRendering::MakeInteractiveChangeFlags(iIsInteractive);
-    RenderingChanged(interactiveFlags | EOdysseyRenderingChangeFlags::EditorOnly);
+    const bool bIsInteractive = EnumHasAnyFlags(iChangeFlags, EOdysseyRenderingChangeFlags::Interactive);
+    mOnOutOfPegsChanged.Broadcast(bIsInteractive);
+    RenderingChanged(iChangeFlags);
 }
 
 FMatrix

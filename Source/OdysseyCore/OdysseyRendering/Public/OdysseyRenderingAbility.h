@@ -62,11 +62,11 @@ public:
 public:
     /**
      * Announces a change of what this ability renders, after giving this ability a new revision unless the change is
-     * editor-only. Every change of what this ability renders calls one of these, on this ability or on a node whose
-     * GetRenderingComposition() always lists it.
+     * editor-only or leaves what this ability itself draws unchanged. Every change of what this ability renders calls
+     * one of these, on this ability or on a node whose GetRenderingComposition() always lists it.
      *
-     * @param iFlags What kind of change it is. Listeners receive an editor-only change like any other, and read its kind
-     *        from the event.
+     * @param iFlags What kind of change it is. Listeners receive a change that keeps the revision like any other, and
+     *        read its kind from the event.
      */
     void RenderingChanged(EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None); //Changes the whole rect
     void RenderingChanged(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None);
@@ -99,7 +99,7 @@ public:
     virtual FInt32Range GetFrameRange() const = 0;
 
 private:
-    /** Gives this ability a revision it never had before, unless the change is editor-only. */
+    /** Gives this ability a revision it never had before, unless the change is editor-only or leaves what it draws unchanged. */
     void Revise(EOdysseyRenderingChangeFlags iFlags);
 
     /** Tells the listeners, the early ones first, that areas of the image of this ability changed. */

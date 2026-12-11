@@ -233,7 +233,13 @@ UOdysseyAnimationLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) 
             frame = GetPostBehaviourFrame(PostBehaviour, iFrame);
         }
 
-        UOdysseyAnimationCell* cell = GetCellAtFrame(frame);
+        // As in BuildRenderPipeline(): a frame of INDEX_NONE draws no cell, so it lists none.
+        UOdysseyAnimationCell* cell = nullptr;
+        if (frame != INDEX_NONE)
+        {
+            cell = GetCellAtFrame(frame);
+        }
+
         if ( cell )
         {
             int cellFrame = frame - cell->GetFrameRange().GetLowerBoundValue();
@@ -527,7 +533,8 @@ UOdysseyAnimationLayer::CellsChanged()
     UpdateCellsIndexInLayer();
     InvalidateCellsFrameRanges();
     OnCellsChanged().Broadcast(this, false);
-    RenderingCompositionChanged();
+    // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
 }
 
 void
@@ -536,7 +543,8 @@ UOdysseyAnimationLayer::CellsChangedInteractive()
     UpdateCellsIndexInLayer();
     InvalidateCellsFrameRanges();
     OnCellsChanged().Broadcast(this, true);
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::Interactive);
+    // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged | EOdysseyRenderingChangeFlags::Interactive);
 }
 
 int
@@ -1139,7 +1147,8 @@ UOdysseyAnimationLayer::SetCellsOffset(int Value)
 
     CellsOffset = Value;
     InvalidateCellsFrameRanges();
-    RenderingCompositionChanged();
+    // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
 }
 
 void
@@ -1151,7 +1160,8 @@ UOdysseyAnimationLayer::SetPreBehaviour(EOdysseyLayerImagePostBehaviour Value)
     Modify();
 
     PreBehaviour = Value;
-    RenderingCompositionChanged();
+    // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
 }
 
 void
@@ -1163,7 +1173,8 @@ UOdysseyAnimationLayer::SetPostBehaviour(EOdysseyLayerImagePostBehaviour Value)
     Modify();
 
     PostBehaviour = Value;
-    RenderingCompositionChanged();
+    // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
 }
 
 void
@@ -1183,7 +1194,8 @@ UOdysseyAnimationLayer::SetCellsOffsetInteractive(float Value)
 
     CellsOffset = Value;
     InvalidateCellsFrameRanges();
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::Interactive);
+    // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged | EOdysseyRenderingChangeFlags::Interactive);
 }
 
 TArray<FName>
@@ -1304,7 +1316,8 @@ UOdysseyAnimationLayer::PostTransacted(const FTransactionObjectEvent& iTransacti
         || changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayer, PreBehaviour))
         || changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayer, PostBehaviour)))
     {
-        RenderingCompositionChanged();
+        // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
+        RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
     }
     if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayer, Lighttable)))
     {

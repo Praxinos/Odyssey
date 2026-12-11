@@ -311,9 +311,15 @@ UOdysseyLayer::SetInheritsAlpha(bool InheritsAlpha)
         return;
 
     Modify();
+    EOdysseyRenderingChangeFlags ChangeFlags = EOdysseyRenderingChangeFlags::None;
+    if (bInheritsAlpha == InheritsAlpha)
+    {
+        // The value is the one the layer has.
+        ChangeFlags = EOdysseyRenderingChangeFlags::OwnPixelsUnchanged;
+    }
     bInheritsAlpha = InheritsAlpha;
 
-    RenderingChanged();
+    RenderingChanged(ChangeFlags);
 }
 
 void
@@ -358,7 +364,13 @@ UOdysseyLayer::AddChildren(TArray<UOdysseyLayer*> Layers, int IndexInParent)
         layer->Parent = this;
     }
 
-    RenderingCompositionChanged();
+    EOdysseyRenderingChangeFlags ChangeFlags = EOdysseyRenderingChangeFlags::None;
+    if (Layers.IsEmpty())
+    {
+        // Adding no layer changes nothing.
+        ChangeFlags = EOdysseyRenderingChangeFlags::OwnPixelsUnchanged;
+    }
+    RenderingCompositionChanged(ChangeFlags);
 
     UOdysseyLayerStack* layerStack = GetLayerStack();
     if ( !layerStack )
@@ -425,8 +437,9 @@ UOdysseyLayer::SetIsActivated(bool Value)
     Modify();
 
     bIsActivated = Value;
+    // The parent draws its active children, which each frame lists: what the parent itself draws is unchanged.
     if (Parent)
-        Parent->RenderingCompositionChanged();
+        Parent->RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
 }
 
 void
@@ -491,8 +504,14 @@ UOdysseyLayer::SetBlendMode(EOdysseyBlendMode Value)
 
     Modify();
 
+    EOdysseyRenderingChangeFlags ChangeFlags = EOdysseyRenderingChangeFlags::None;
+    if (LayerBlendMode == Value)
+    {
+        // The value is the one the layer has.
+        ChangeFlags = EOdysseyRenderingChangeFlags::OwnPixelsUnchanged;
+    }
     LayerBlendMode = Value;
-    RenderingChanged();
+    RenderingChanged(ChangeFlags);
 }
 
 void
@@ -503,8 +522,15 @@ UOdysseyLayer::SetOpacity(float iValue)
 
     Modify();
 
+    const float PreviousOpacity = Opacity;
     Opacity = FMath::Clamp( iValue, 0.f, 1.f );
-    RenderingChanged();
+    EOdysseyRenderingChangeFlags ChangeFlags = EOdysseyRenderingChangeFlags::None;
+    if (Opacity == PreviousOpacity)
+    {
+        // The value is the one the layer has.
+        ChangeFlags = EOdysseyRenderingChangeFlags::OwnPixelsUnchanged;
+    }
+    RenderingChanged(ChangeFlags);
 }
 
 void
@@ -693,7 +719,7 @@ UOdysseyLayer::PostTransacted(const FTransactionObjectEvent& iTransactionEvent)
     if ( changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyLayer, bIsActivated) ) )
     {
         if (Parent)
-            Parent->RenderingCompositionChanged();
+            Parent->RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
     }
 
     if ( changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyLayer, Children)))

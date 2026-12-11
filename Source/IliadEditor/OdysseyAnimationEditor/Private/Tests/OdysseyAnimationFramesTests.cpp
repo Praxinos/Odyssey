@@ -128,17 +128,74 @@ UOdysseyAnimationCellImageRaster* AddSecondLayerCell(const TNotNull<UOdysseyAnim
     return LayerCell;
 }
 
-/** Adds, after the cells of MakeAnimation(), a raster cell exposed on one frame and filled with a seed. */
-UOdysseyAnimationCellImageRaster* AddThirdCell(const TNotNull<UOdysseyAnimation*> Animation, const uint8 Seed)
+/** Adds, after the cells of a layer, a raster cell exposed on one frame and filled with a seed. */
+UOdysseyAnimationCellImageRaster* AddOneFrameCell(const TNotNull<UOdysseyAnimationLayer*> Layer, const uint8 Seed)
 {
-    UOdysseyAnimationCellImageRaster* const First = Cell(Animation, 0);
-    UOdysseyAnimationLayer* const Layer = First->GetLayer();
     UClass* const RasterCellClass = UOdysseyAnimationCellImageRaster::StaticClass();
     UOdysseyAnimationCell* const AddedCell = Layer->AddCell(RasterCellClass);
     UOdysseyAnimationCellImageRaster* const Third = CastChecked<UOdysseyAnimationCellImageRaster>(AddedCell);
     Third->SetExposure(1);
     Fill(Third, Seed);
     return Third;
+}
+
+/** Adds, after the cells of MakeAnimation(), a raster cell exposed on one frame and filled with a seed. */
+UOdysseyAnimationCellImageRaster* AddThirdCell(const TNotNull<UOdysseyAnimation*> Animation, const uint8 Seed)
+{
+    UOdysseyAnimationCellImageRaster* const First = Cell(Animation, 0);
+    UOdysseyAnimationLayer* const Layer = First->GetLayer();
+    return AddOneFrameCell(Layer, Seed);
+}
+
+/** The seeds of the patterns AddSecondLayerCells() fills its two cells with. */
+constexpr uint8 UpperFirstSeed = 23;
+constexpr uint8 UpperSecondSeed = 229;
+
+/**
+ * Adds, over the layer of MakeAnimation(), a half transparent raster layer of two cells: the first exposed on frames
+ * 0 to 2, the second on frames 3 to 6. The animation is bound to frames 0 to 6, which show four combinations of cells:
+ * frames 0-1, 2, 3-4 and 5-6.
+ */
+UOdysseyAnimationLayer* AddSecondLayerCells(const TNotNull<UOdysseyAnimation*> Animation)
+{
+    UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
+    UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
+    UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(RasterLayerClass);
+    UOdysseyAnimationLayer* const Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);
+    UClass* const RasterCellClass = UOdysseyAnimationCellImageRaster::StaticClass();
+    UOdysseyAnimationCell* const FirstAdded = Layer->AddCell(RasterCellClass);
+    UOdysseyAnimationCellImageRaster* const First = CastChecked<UOdysseyAnimationCellImageRaster>(FirstAdded);
+    First->SetExposure(3);
+    Fill(First, UpperFirstSeed);
+    UOdysseyAnimationCell* const SecondAdded = Layer->AddCell(RasterCellClass);
+    UOdysseyAnimationCellImageRaster* const Second = CastChecked<UOdysseyAnimationCellImageRaster>(SecondAdded);
+    Second->SetExposure(4);
+    Fill(Second, UpperSecondSeed);
+    // The cells are opaque: the lower layer shows through a half transparent upper layer only.
+    Layer->SetOpacity(0.5f);
+    Animation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Manual);
+    Animation->SetRightBoundMode(EOdysseyAnimationBoundMode::Manual);
+    Animation->SetLeftBoundValue(0);
+    Animation->SetRightBoundValue(6);
+    return Layer;
+}
+
+/** Saves an animation and returns how many images the save rendered. */
+int32 SaveAndCountRenderedImages(FAutomationTestBase& Test, const FSavedAnimation& Animation, const TCHAR* What)
+{
+    const UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
+    const bool bSaved = Animation.Save();
+    Test.TestTrue(FString(What) + TEXT(": save"), bSaved);
+    return SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
+}
+
+/** Returns how many runs of frames an animation is saved with. */
+int32 NumRuns(const TNotNull<const UOdysseyAnimation*> Animation)
+{
+    const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    return Runs.Num();
 }
 }
 
@@ -256,6 +313,115 @@ bool FOdysseyAnimationFramesSaveInactiveLayerTest::RunTest(const FString& Parame
     Layer->SetIsActivated(true);
     SaveAndCheckReuse(*this, Animation, TEXT("Inactive layer"), {EExpectedImage::Rendered, EExpectedImage::Rendered});
     CheckImagePixels(*this, SavedAnimation, TEXT("Inactive layer"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveReactivatedLayerTest, "Odyssey.Animation.Frames.Save.ReactivatedLayerRendersNothing", Odyssey::AnimationEditorTests::Flags)
+/** A layer hidden then shown again, unchanged, leaves every frame as saved: no image is rendered. */
+bool FOdysseyAnimationFramesSaveReactivatedLayerTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const LayerCell = AddSecondLayerCell(SavedAnimation, FirstSeed);
+    UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    Layer->SetIsActivated(false);
+    Layer->SetIsActivated(true);
+    SaveAndCheckReuse(*this, Animation, TEXT("Reactivated layer"), {EExpectedImage::Reused, EExpectedImage::Reused});
+    CheckImagePixels(*this, SavedAnimation, TEXT("Reactivated layer"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveLongerCellTest, "Odyssey.Animation.Frames.Save.LongerCellRendersOnlyNewCombination", Odyssey::AnimationEditorTests::Flags)
+/** A cell exposed on more frames moves the cells after it: only the frames showing cells no saved frame showed together are rendered. */
+bool FOdysseyAnimationFramesSaveLongerCellTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const LongerCell = Cell(SavedAnimation, 0);
+    AddSecondLayerCells(SavedAnimation);
+    const int32 NumRenderedByFirstSave = SaveAndCountRenderedImages(*this, Animation, TEXT("First save"));
+    if (!TestEqual(TEXT("Images rendered by the first save"), NumRenderedByFirstSave, 4))
+    {
+        return false;
+    }
+
+    // The first cell goes from frames 0-1 to frames 0-3, the second from frames 2-4 to frames 4-6: frame 3 alone shows
+    // the first cell of each layer together, which no saved frame did.
+    LongerCell->SetExposure(4);
+    const int32 NumRendered = SaveAndCountRenderedImages(*this, Animation, TEXT("Longer cell"));
+    TestEqual(TEXT("Images rendered after the exposure change"), NumRendered, 1);
+    const int32 NumSavedRuns = NumRuns(SavedAnimation);
+    TestEqual(TEXT("Runs after the exposure change"), NumSavedRuns, 3);
+    CheckImagePixels(*this, SavedAnimation, TEXT("Longer cell"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveAddedCellTest, "Odyssey.Animation.Frames.Save.AddedCellRendersOnlyItsFrames", Odyssey::AnimationEditorTests::Flags)
+/** A cell added after the cells of a layer renders the frames showing it, and no other. */
+bool FOdysseyAnimationFramesSaveAddedCellTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const LowerCell = Cell(SavedAnimation, 0);
+    UOdysseyAnimationLayer* const LowerLayer = LowerCell->GetLayer();
+    AddSecondLayerCells(SavedAnimation);
+    const int32 NumRenderedByFirstSave = SaveAndCountRenderedImages(*this, Animation, TEXT("First save"));
+    if (!TestEqual(TEXT("Images rendered by the first save"), NumRenderedByFirstSave, 4))
+    {
+        return false;
+    }
+
+    // The added cell is shown on frame 5, which splits the frames 5-6 of the first save.
+    AddOneFrameCell(LowerLayer, EditSeed);
+    const int32 NumRendered = SaveAndCountRenderedImages(*this, Animation, TEXT("Added cell"));
+    TestEqual(TEXT("Images rendered after the cell is added"), NumRendered, 1);
+    const int32 NumSavedRuns = NumRuns(SavedAnimation);
+    TestEqual(TEXT("Runs after the cell is added"), NumSavedRuns, 5);
+    CheckImagePixels(*this, SavedAnimation, TEXT("Added cell"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveMovedCellsTest, "Odyssey.Animation.Frames.Save.MovedCellsRenderOnlyNewCombination", Odyssey::AnimationEditorTests::Flags)
+/** The cells of a layer moved by one frame render the frames showing cells no saved frame showed together, and no other. */
+bool FOdysseyAnimationFramesSaveMovedCellsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const LowerCell = Cell(SavedAnimation, 0);
+    UOdysseyAnimationLayer* const LowerLayer = LowerCell->GetLayer();
+    AddSecondLayerCells(SavedAnimation);
+    const int32 NumRenderedByFirstSave = SaveAndCountRenderedImages(*this, Animation, TEXT("First save"));
+    if (!TestEqual(TEXT("Images rendered by the first save"), NumRenderedByFirstSave, 4))
+    {
+        return false;
+    }
+
+    // The lower cells go from frames 0-1 and 2-4 to frames 1-2 and 3-5. Frame 0 shows the first upper cell alone,
+    // which no saved frame did; frames 1-2, 3-5 and 6 show saved combinations.
+    LowerLayer->SetCellsOffset(1);
+    const int32 NumRendered = SaveAndCountRenderedImages(*this, Animation, TEXT("Moved cells"));
+    TestEqual(TEXT("Images rendered after the cells are moved"), NumRendered, 1);
+    const int32 NumSavedRuns = NumRuns(SavedAnimation);
+    TestEqual(TEXT("Runs after the cells are moved"), NumSavedRuns, 4);
+    CheckImagePixels(*this, SavedAnimation, TEXT("Moved cells"));
     return true;
 }
 

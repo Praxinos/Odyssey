@@ -91,6 +91,26 @@ bool FOdysseyRenderingAbilityEditorOnlyChangeTest::RunTest(const FString& Parame
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityOwnPixelsUnchangedTest, "Odyssey.Rendering.Ability.OwnPixelsUnchangedChangeKeepsRevision", Odyssey::AnimationEditorTests::Flags)
+/** A change of the composition of a node that leaves what the node draws is announced and keeps its revision. */
+bool FOdysseyRenderingAbilityOwnPixelsUnchangedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationDisplayStateTests;
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
+    UOdysseyAnimation* const AnimationObject = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
+    const FOdysseyRenderingCompositionEntry Before = Node->GetRenderingCompositionEntry();
+    const FGuid NodeId = Node->GetRenderingId();
+    const FRenderingChangeCounter Changes(NodeId);
+
+    Node->RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+
+    const FOdysseyRenderingCompositionEntry After = Node->GetRenderingCompositionEntry();
+    TestTrue(TEXT("The revision is kept"), After == Before);
+    TestEqual(TEXT("Announced changes of the composition"), Changes.GetNumCompositionChanges(), 1);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityEditorOnlyCompositionChangeTest, "Odyssey.Rendering.Ability.EditorOnlyCompositionChangeKeepsRevision", Odyssey::AnimationEditorTests::Flags)
 /** An editor-only change of the composition of a node is announced as a change of its composition and keeps its revision. */
 bool FOdysseyRenderingAbilityEditorOnlyCompositionChangeTest::RunTest(const FString& Parameters)
@@ -332,8 +352,8 @@ bool FOdysseyAnimationContentBlendModeTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationContentExposureTest, "Odyssey.Animation.Content.ExposureRevisesFinalComposition", Odyssey::AnimationEditorTests::Flags)
-/** The exposure of a cell decides the frames showing it: setting it gives the composition of those frames a new revision. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationContentExposureTest, "Odyssey.Animation.Content.ExposureKeepsFinalCompositionOfShownCell", Odyssey::AnimationEditorTests::Flags)
+/** The exposure of a cell decides the frames showing it, not what it draws: a frame still showing the cell keeps its composition. */
 bool FOdysseyAnimationContentExposureTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationDisplayStateTests;
@@ -345,7 +365,7 @@ bool FOdysseyAnimationContentExposureTest::RunTest(const FString& Parameters)
     ExposedCell->SetExposure(4);
 
     const TArray<FOdysseyRenderingCompositionEntry> After = FinalComposition(AnimationObject);
-    TestFalse(TEXT("The composition of the final render is revised"), After == Before);
+    TestTrue(TEXT("The composition of the final render is kept"), After == Before);
     return true;
 }
 #endif

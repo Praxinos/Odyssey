@@ -242,9 +242,14 @@ public:
 #endif
 
 private:
-    void ExposureChanged(bool iIsInteractive);
+    /** Follows a change of the exposure, announced with the given flags: an interactive change keeps the marks past the exposure. */
+    void ExposureChanged(EOdysseyRenderingChangeFlags iChangeFlags);
 #if WITH_EDITOR
-    void OutOfPegsChanged(bool iIsInteractive);
+    /**
+     * Announces a change of the out of pegs transform with the given flags. The transform is applied by the renders
+     * asking for it only, which editor views do: the flags hold EOdysseyRenderingChangeFlags::EditorOnly.
+     */
+    void OutOfPegsChanged(EOdysseyRenderingChangeFlags iChangeFlags);
 #endif
 
 protected:
