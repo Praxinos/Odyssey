@@ -11,6 +11,9 @@ the editor saves keep them up to date, the cook compresses them, and a reader of
 - An image is **current** when its pixels are those its content renders, and **stale** when they may differ
   (`EOdysseyAnimationImageState`). The state is saved with the image.
 - The pixels are editor-only bulk data loaded on demand: the editor keeps no frame texture.
+- An image tells whether one of its pixels is not opaque (`FOdysseyAnimationImage::HasAlpha()`). This is found once,
+  when the image is created from its pixels by a save or by the migration of a frame texture, and saved with the
+  image: reading it loads no pixels.
 
 ## How the editor knows an image is up to date
 
@@ -66,6 +69,10 @@ save after a load.
 whose content changed since its images were saved, or that has a stale or a missing image, logs an error and cooks no
 image. `FOdysseyAnimationCooker` then compresses each image to the block format of the platform
 (`FOdysseyAnimationCookFormatResolver`, `FOdysseyAnimationCookedImages`).
+
+Every image of an animation is compressed to one format: with alpha when an image has alpha, without otherwise.
+`FOdysseyAnimationCooker::FindAlpha()` reads the saved alpha of each image, so choosing the format loads no pixels.
+The pixels of an image are loaded only to compress it, when the derived data cache does not have its block.
 
 A cook commandlet loads the saved file: adoption makes every run of a saved animation reuse its image.
 

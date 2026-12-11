@@ -5,6 +5,8 @@
 #include "Memory/SharedBuffer.h"
 #include "Misc/AutomationTest.h"
 #include "PixelFormat.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
 #include "UObject/Package.h"
 
 #include "OdysseyAnimationCookedImageDesc.h"
@@ -234,6 +236,45 @@ bool FOdysseyAnimationCookerAlphaSharedTest::RunTest(const FString& Parameters)
     const FString FormatName = GetPixelFormatString(OpaqueDesc.PixelFormat);
     const FString ExpectedFormatName(TEXT("PF_DXT5"));
     TestEqual(TEXT("Pixel format of the opaque image"), FormatName, ExpectedFormatName);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookerSavedAlphaTest, "Odyssey.Animation.Cook.Images.AlphaComesFromTheSavedImage", Odyssey::AnimationTests::EditorFlags)
+/** The alpha of a cook is the one saved with each image, not one found by reading pixels: an image saved as having alpha keeps it though its pixels are opaque. */
+bool FOdysseyAnimationCookerSavedAlphaTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookerTests;
+
+    const FIntPoint Size(4, 4);
+    const TArray<FColor> OpaquePixels = MakePixels(0, Size, 255);
+    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::Current);
+    TArray<uint8> Bytes;
+    FMemoryWriter Writer(Bytes, true);
+    OpaqueImage.Serialize(Writer, nullptr);
+
+    // A saved image starts with its size, of two int32, and its state, of one byte; whether it has alpha follows.
+    const int32 AlphaOffset = 2 * sizeof(int32) + sizeof(uint8);
+    if (!TestTrue(TEXT("The saved image is longer than its header"), Bytes.Num() > AlphaOffset))
+    {
+        return false;
+    }
+
+    const int32 SavedAlpha = Bytes[AlphaOffset];
+    if (!TestEqual(TEXT("An opaque image is saved without alpha"), SavedAlpha, 0))
+    {
+        return false;
+    }
+
+    Bytes[AlphaOffset] = 1;
+    TArray<FOdysseyAnimationImage> Images;
+    FOdysseyAnimationImage& LoadedImage = Images.AddDefaulted_GetRef();
+    FMemoryReader Reader(Bytes, true);
+    LoadedImage.Serialize(Reader, nullptr);
+    const FIntPoint LoadedSize = LoadedImage.GetSize();
+    TestEqual(TEXT("The changed byte is not one of the size"), LoadedSize, Size);
+
+    const EOdysseyAnimationCookAlpha Alpha = FOdysseyAnimationCooker::FindAlpha(Images);
+    TestTrue(TEXT("The cook keeps the alpha the image was saved with"), Alpha == EOdysseyAnimationCookAlpha::Kept);
     return true;
 }
 

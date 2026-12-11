@@ -868,8 +868,8 @@ struct FOdysseyAnimationObjectVersion
         // Layers are blended with sRGB encoded colors unless bLinearCompositing is set
         EncodedCompositingByDefault,
 
-        // Editor saves store each distinct image once, as editor-only pixels, with the runs of frames showing them,
-        // instead of one texture per frame
+        // Editor saves store each distinct image once, as editor-only pixels with whether they have alpha, with the
+        // runs of frames showing them, instead of one texture per frame
         FramesStoredAsImagesAndRuns,
 
         // -----<new versions can be added above this line>-------------------------------------------------

@@ -59,6 +59,9 @@ public:
     /** Returns the hash of the pixels, without loading them. */
     FIoHash GetPixelsHash() const;
 
+    /** Returns whether a pixel of the image is not opaque, without loading the pixels. */
+    bool HasAlpha() const;
+
     /** Returns whether both images have the same size and the same pixels, without loading them. */
     bool HasSamePixelsAs(const FOdysseyAnimationImage& Other) const;
 
@@ -81,6 +84,9 @@ public:
     void Serialize(FArchive& Ar, UObject* Owner);
 
 private:
+    /** Returns whether one of the given BGRA8 pixels is not opaque. */
+    static bool HasTransparentPixel(FMemoryView Pixels);
+
     /** Makes the saves of the image compress its pixels, whatever compression the file they were loaded from had. */
     void CompressPixelsAtSave();
 
@@ -89,6 +95,9 @@ private:
 
     /** Value of GetState(). */
     EOdysseyAnimationImageState State = EOdysseyAnimationImageState::Stale;
+
+    /** Value of HasAlpha(); found when the image is created, for the pixels never change afterwards. */
+    bool bHasAlpha = false;
 
     /** The rendering compositions known, in this editor session, to render this image; never saved. */
     TArray<TArray<FOdysseyRenderingCompositionEntry>> References;

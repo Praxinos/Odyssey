@@ -37,14 +37,8 @@ FOdysseyAnimationCooker::Cook(
         return MakeUnique<FOdysseyAnimationCookedImages>();
     }
 
-    const TOptional<EOdysseyAnimationCookAlpha> Alpha = FindAlpha(Images);
-    if (!Alpha.IsSet())
-    {
-        UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked: the pixels of an image cannot be loaded.", OwnerName.Len(), OwnerName.GetData());
-        return MakeUnique<FOdysseyAnimationCookedImages>();
-    }
-
-    if (*Alpha == EOdysseyAnimationCookAlpha::Kept)
+    const EOdysseyAnimationCookAlpha Alpha = FindAlpha(Images);
+    if (Alpha == EOdysseyAnimationCookAlpha::Kept)
     {
         Format = FormatResolver.Resolve(OwnerName, Platform, EOdysseyAnimationCookAlpha::Kept);
         if (!Format.IsSet())
@@ -61,26 +55,14 @@ FOdysseyAnimationCooker::Cook(
     return CookedImages;
 }
 
-TOptional<EOdysseyAnimationCookAlpha>
+EOdysseyAnimationCookAlpha
 FOdysseyAnimationCooker::FindAlpha(const TConstArrayView<FOdysseyAnimationImage> Images)
 {
     for (const FOdysseyAnimationImage& Image : Images)
     {
-        const FSharedBuffer Pixels = Image.GetPixels();
-        if (Pixels.IsNull())
+        if (Image.HasAlpha())
         {
-            return {};
-        }
-
-        const FColor* const Colors = static_cast<const FColor*>(Pixels.GetData());
-        const int32 NumColors = static_cast<int32>(Pixels.GetSize() / sizeof(FColor));
-        const TConstArrayView<FColor> ColorsView(Colors, NumColors);
-        for (const FColor Color : ColorsView)
-        {
-            if (Color.A != 255)
-            {
-                return EOdysseyAnimationCookAlpha::Kept;
-            }
+            return EOdysseyAnimationCookAlpha::Kept;
         }
     }
     return EOdysseyAnimationCookAlpha::Dropped;

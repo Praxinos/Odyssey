@@ -20,6 +20,7 @@
 #include "OdysseyAnimationCookedImages.h"
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageState.h"
+#include "OdysseyRasterContentBlocks.h"
 #include "OdysseyTextureHelper.h"
 
 #include "OdysseyAnimationEditorTestUtils.h"
@@ -451,6 +452,80 @@ bool FOdysseyAnimationLegacyFrameTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLegacyFrameAlphaTest, "Odyssey.Animation.Frames.Legacy.TransparentTextureGivesImageWithAlpha", Odyssey::AnimationEditorTests::Flags)
+/** A frame saved as a texture with one transparent pixel becomes an image that tells it has alpha. */
+bool FOdysseyAnimationLegacyFrameAlphaTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    UPackage* const AnimationPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = NewObject<UOdysseyAnimation>(AnimationPackage);
+    const TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    TArray<FColor> Colors;
+    Colors.Init(FColor(40, 20, 30, 255), 4 * 4);
+    Colors[5].A = 128;
+    const uint8* ColorBytes = reinterpret_cast<const uint8*>(Colors.GetData());
+    UTexture2D* Texture = NewObject<UTexture2D>(NewAnimation);
+    Texture->Source.Init(4, 4, 1, 1, TSF_BGRA8, ColorBytes);
+
+    FOdysseyAnimationFrame LegacyFrame;
+    LegacyFrame.Texture = Texture;
+    LegacyFrame.Exposure = 1;
+    const TOptional<FOdysseyAnimationImage> Image = FOdysseyAnimationImage::CreateFromLegacyFrame(NewAnimation, LegacyFrame);
+    if (!TestTrue(TEXT("A BGRA8 legacy frame converts"), Image.IsSet()))
+    {
+        return false;
+    }
+
+    const bool bHasAlpha = Image->HasAlpha();
+    TestTrue(TEXT("The legacy image has alpha"), bHasAlpha);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationSavedAlphaTest, "Odyssey.Animation.Frames.Save.AlphaOfEachImageSurvivesReload", Odyssey::AnimationEditorTests::Flags)
+/** An animation saved with an opaque cell then a cell with a transparent pixel loads with an opaque image then an image with alpha. */
+bool FOdysseyAnimationSavedAlphaTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(MountName);
+    const FSavedAnimation Animation(MountPoint, [](UPackage* InPackage) -> UOdysseyAnimation*
+    {
+        UOdysseyAnimation* const NewAnimation = MakeAnimation(InPackage, EOdysseyAnimationFormat::BGRA8);
+        UOdysseyAnimationCellImageRaster* const SecondCell = Cell(NewAnimation, 1);
+        FOdysseyRasterContent& RasterContent = SecondCell->GetRasterContent();
+        Odyssey::RasterContentBlocks::EditBlock(RasterContent, [](ULIS::FBlock& Block) -> void
+        {
+            const ULIS::FColor Transparent(ULIS::Format_RGBA8, {0, 0, 0, 0});
+            Block.SetPixel(3, 2, Transparent);
+        });
+        return NewAnimation;
+    });
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    const UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    const TConstArrayView<FOdysseyAnimationImage> LoadedImages = Loaded->GetImages();
+    if (!TestEqual(TEXT("Loaded image count"), LoadedImages.Num(), 2))
+    {
+        return false;
+    }
+
+    const bool bFirstHasAlpha = LoadedImages[0].HasAlpha();
+    const bool bSecondHasAlpha = LoadedImages[1].HasAlpha();
+    TestFalse(TEXT("The image of the opaque cell has alpha"), bFirstHasAlpha);
+    TestTrue(TEXT("The image of the cell with a transparent pixel has alpha"), bSecondHasAlpha);
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookLoadedTest, "Odyssey.Animation.Cook.LoadedAnimationCooks", Odyssey::AnimationEditorTests::Flags)
 /** A loaded animation nothing edited cooks one image per saved image. */

@@ -50,11 +50,12 @@ public:
     /**
      * @brief Tells whether the blocks of an animation keep alpha
      *
+     * Loads no pixels: each image tells whether it has alpha.
+     *
      * @param Images The images of the animation
-     * @return Kept when a pixel of an image is not opaque; an unset optional, with an error logged by the image, when
-     *         the pixels of an image cannot be loaded
+     * @return Kept when a pixel of an image is not opaque
      */
-    [[nodiscard]] static TOptional<EOdysseyAnimationCookAlpha> FindAlpha(TConstArrayView<FOdysseyAnimationImage> Images);
+    [[nodiscard]] static EOdysseyAnimationCookAlpha FindAlpha(TConstArrayView<FOdysseyAnimationImage> Images);
 
     /**
      * @brief Compresses every image to a format

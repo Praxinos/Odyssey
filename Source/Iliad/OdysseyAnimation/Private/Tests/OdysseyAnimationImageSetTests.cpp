@@ -156,6 +156,18 @@ void TestStatuses(FAutomationTestBase& Test, const FOdysseyAnimationImageSet& Se
     }
 }
 
+/** Returns an image of ImageWidth x ImageHeight whose pixels are those of MakePixels(), but the last, which has the given alpha. */
+FOdysseyAnimationImage MakeImage(const uint8 Seed, const uint8 LastAlpha)
+{
+    TArray<FColor> Pixels;
+    Pixels.Init(FColor(Seed, 20, 30, 255), ImageWidth * ImageHeight);
+    Pixels.Last().A = LastAlpha;
+    const FMemoryView PixelsView = MakeMemoryView(Pixels);
+    const FSharedBuffer PixelsBuffer = FSharedBuffer::Clone(PixelsView);
+    UPackage* const Owner = GetTransientPackage();
+    return FOdysseyAnimationImage::Create(Owner, FIntPoint(ImageWidth, ImageHeight), PixelsBuffer, EOdysseyAnimationImageState::Current);
+}
+
 /** Returns the bytes Serialize() writes for a set. */
 TArray<uint8> SaveSet(FOdysseyAnimationImageSet& Set)
 {
@@ -431,6 +443,79 @@ bool FOdysseyAnimationImageSetSerializeRendererTest::RunTest(const FString& Para
 
     TestTrue(TEXT("The first loaded image is stale"), Images[0].GetState() == EOdysseyAnimationImageState::Stale);
     TestTrue(TEXT("The second loaded image is stale"), Images[1].GetState() == EOdysseyAnimationImageState::Stale);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageOpaqueTest, "Odyssey.Animation.Image.Alpha.OpaquePixelsHaveNoAlpha", Odyssey::AnimationTests::EditorFlags)
+/** An image created from pixels that are all opaque tells it has no alpha. */
+bool FOdysseyAnimationImageOpaqueTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FOdysseyAnimationImage Image = MakeImage(40, 255);
+    const bool bHasAlpha = Image.HasAlpha();
+    TestFalse(TEXT("An opaque image has alpha"), bHasAlpha);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageTransparentTest, "Odyssey.Animation.Image.Alpha.OneTransparentPixelHasAlpha", Odyssey::AnimationTests::EditorFlags)
+/** An image created from pixels whose last one alone is not opaque tells it has alpha. */
+bool FOdysseyAnimationImageTransparentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FOdysseyAnimationImage Image = MakeImage(40, 254);
+    const bool bHasAlpha = Image.HasAlpha();
+    TestTrue(TEXT("An image with a transparent pixel has alpha"), bHasAlpha);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateAlphaTest, "Odyssey.Animation.ImageSet.Update.RenderedImageTellsItsAlpha", Odyssey::AnimationTests::EditorFlags)
+/** The image an update makes from rendered pixels with a transparent pixel tells it has alpha. */
+bool FOdysseyAnimationImageSetUpdateAlphaTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FCellSource Source({2});
+    FOdysseyAnimationImageSet Set;
+    const FOdysseyAnimationRunTable NoRun;
+    const FOdysseyAnimationRunChanges Changes = Set.FindChangedRuns(Source, NoRun);
+    TArray<FColor> Pixels;
+    Pixels.Init(FColor(40, 20, 30, 255), ImageWidth * ImageHeight);
+    Pixels[0].A = 0;
+    const FMemoryView PixelsView = MakeMemoryView(Pixels);
+    const FSharedBuffer RenderedPixels = FSharedBuffer::Clone(PixelsView);
+    UPackage* const Owner = GetTransientPackage();
+    Set.UpdateRuns(Owner, Changes, {RenderedPixels});
+    const TConstArrayView<FOdysseyAnimationImage> Images = Set.GetImages();
+    if (!TestEqual(TEXT("Image count"), Images.Num(), 1))
+    {
+        return false;
+    }
+
+    const bool bHasAlpha = Images[0].HasAlpha();
+    TestTrue(TEXT("The rendered image has alpha"), bHasAlpha);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetSerializeAlphaTest, "Odyssey.Animation.ImageSet.Serialize.KeepsAlphaOfEachImage", Odyssey::AnimationTests::EditorFlags)
+/** An opaque image and an image with alpha, saved in this order, load as an opaque image and an image with alpha. */
+bool FOdysseyAnimationImageSetSerializeAlphaTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    FOdysseyAnimationImageSet Set;
+    FOdysseyAnimationImage OpaqueImage = MakeImage(40, 255);
+    FOdysseyAnimationImage TransparentImage = MakeImage(80, 0);
+    Set.AddImage(MoveTemp(OpaqueImage));
+    Set.AddImage(MoveTemp(TransparentImage));
+    const FOdysseyAnimationImageSet Loaded = Reload(Set);
+    const TConstArrayView<FOdysseyAnimationImage> Images = Loaded.GetImages();
+    if (!TestEqual(TEXT("Loaded image count"), Images.Num(), 2))
+    {
+        return false;
+    }
+
+    const bool bFirstHasAlpha = Images[0].HasAlpha();
+    const bool bSecondHasAlpha = Images[1].HasAlpha();
+    TestFalse(TEXT("The loaded opaque image has alpha"), bFirstHasAlpha);
+    TestTrue(TEXT("The loaded transparent image has alpha"), bSecondHasAlpha);
     return true;
 }
 

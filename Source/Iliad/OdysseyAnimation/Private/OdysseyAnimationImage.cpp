@@ -20,6 +20,8 @@ FOdysseyAnimationImage::Create(const TNotNull<UObject*> Owner, const FIntPoint S
     FOdysseyAnimationImage Image;
     Image.Size = Size;
     Image.State = State;
+    const FMemoryView PixelsView = Pixels.GetView();
+    Image.bHasAlpha = HasTransparentPixel(PixelsView);
     Image.CompressPixelsAtSave();
     Image.Pixels.UpdatePayload(MoveTemp(Pixels), Owner);
     return Image;
@@ -93,6 +95,12 @@ FOdysseyAnimationImage::GetPixelsHash() const
 }
 
 bool
+FOdysseyAnimationImage::HasAlpha() const
+{
+    return bHasAlpha;
+}
+
+bool
 FOdysseyAnimationImage::HasSamePixelsAs(const FOdysseyAnimationImage& Other) const
 {
     // The payload id is the hash of the pixels.
@@ -160,12 +168,36 @@ FOdysseyAnimationImage::Serialize(FArchive& Ar, UObject* Owner)
         References.Reset();
     }
 
+    // Saved rather than found again from the pixels: a cook reads it without loading them.
+    uint8 SavedHasAlpha = bHasAlpha ? 1 : 0;
+    Ar << SavedHasAlpha;
+    if (Ar.IsLoading())
+    {
+        bHasAlpha = SavedHasAlpha != 0;
+    }
+
     Pixels.Serialize(Ar, Owner);
     if (Ar.IsLoading())
     {
         // The payload loads the compression flag of its file, which a save would otherwise write again.
         CompressPixelsAtSave();
     }
+}
+
+bool
+FOdysseyAnimationImage::HasTransparentPixel(const FMemoryView Pixels)
+{
+    const FColor* const Colors = static_cast<const FColor*>(Pixels.GetData());
+    const int32 NumColors = static_cast<int32>(Pixels.GetSize() / sizeof(FColor));
+    const TConstArrayView<FColor> ColorsView(Colors, NumColors);
+    for (const FColor Color : ColorsView)
+    {
+        if (Color.A != 255)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void
