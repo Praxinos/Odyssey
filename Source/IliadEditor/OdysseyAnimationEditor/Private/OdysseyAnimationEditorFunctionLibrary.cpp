@@ -6,6 +6,7 @@
 #include "AssetToolsModule.h"
 
 #include "OdysseyAnimationCellImageRaster.h"
+#include "OdysseyAnimationEditorData.h"
 #include "OdysseyAnimationFactory.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
@@ -51,6 +52,18 @@ UOdysseyAnimationEditorFunctionLibrary::CreateAnimationAsset(FString AssetName, 
     );
 
     return animation;
+}
+
+UOdysseyAnimationLayerStack*
+UOdysseyAnimationEditorFunctionLibrary::GetLayerStack(const UOdysseyAnimation* Animation)
+{
+    if (!IsValid(Animation))
+    {
+        UE_LOGF(LogOdysseyAnimationEditorFunctionLibrary, Warning, "GetLayerStack: invalid animation %ls", *GetNameSafe(Animation));
+        return nullptr;
+    }
+
+    return OdysseyAnimationEditor::GetLayerStack(Animation);
 }
 
 UOdysseyAnimation*

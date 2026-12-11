@@ -10,6 +10,7 @@
 #include "OdysseyAnimationLayer.h"
 #include "OdysseyAnimationEditorFunctionLibrary.generated.h"
 
+class UOdysseyAnimationLayerStack;
 class UOdysseyLayerStack;
 class UOdysseyLayer;
 class UOdysseyAnimationCell;
@@ -30,6 +31,15 @@ public:
      */
     UFUNCTION(BlueprintCallable, Category="Odyssey|Animation")
     static UOdysseyAnimation* CreateAnimationAsset(FString AssetName="Animation", FString PackagePath="/Game/", int Width=1920, int Height=1080, EOdysseyAnimationFormat Format=EOdysseyAnimationFormat::BGRA8, float FramesPerSecond=24.f, TSubclassOf<UOdysseyAnimationLayer> DefaultLayerClass=nullptr);
+
+    /**
+     * @brief Returns the layer stack of an Animation 2D, creating an empty one if needed
+     *
+     * @param Animation The animation owning the layer stack
+     * @return The layer stack of the animation, or nullptr if Animation is null or invalid
+     */
+    UFUNCTION(BlueprintPure, Category = "Odyssey|Animation", meta=(DisplayName="Get Layer Stack"))
+    static UOdysseyAnimationLayerStack* GetLayerStack(const UOdysseyAnimation* Animation);
 
     /** Return the Animation 2D that owns the given layer stack. */
     UFUNCTION(BlueprintPure, Category = "Odyssey|LayerStack", meta=(DisplayName="Get Animation", HidePin="Layerstack", DefaultToSelf="Layerstack"))
