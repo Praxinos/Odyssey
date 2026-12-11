@@ -54,9 +54,9 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     const EShaderPlatform shaderPlatform = Canvas->GetShaderPlatform();
     const ERHIFeatureLevel::Type featureLevel = Canvas->GetFeatureLevel();
 
+    // An empty cell builds no pipeline; its thumbnail is still cleared below.
     IOdysseyTextureRenderingAbility::FRenderFunction childRenderFunction;
-    if (!cell->BuildRenderPipeline(childRenderFunction))
-        return;
+    cell->BuildRenderPipeline(childRenderFunction);
 
     // Thumbnails show encoded colors, as the cells blended with encoded colors render them.
     if (cell->GetContentColorConversion(nullptr) == EOdysseyColorConversion::None)
@@ -77,6 +77,12 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
             );
 
             AddClearRenderTargetPass( graphBuilder, destinationTexture, FLinearColor::Transparent );
+            // An empty cell shows only the cleared target over the thumbnail canvas.
+            if (!childRenderFunction)
+            {
+                graphBuilder.Execute();
+                return;
+            }
 
             FRDGTextureRef renderTexture = graphBuilder.CreateTexture(renderTextureDesc, TEXT("UOdysseyLayer::renderTexture"));
 
