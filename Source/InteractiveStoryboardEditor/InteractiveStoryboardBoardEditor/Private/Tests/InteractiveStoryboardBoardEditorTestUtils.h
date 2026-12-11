@@ -11,6 +11,8 @@
 #include "UObject/Package.h"
 
 #include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardBoardPanel.h"
+#include "InteractiveStoryboardBoardTypes.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -56,6 +58,82 @@ DestroyTestBoard( UInteractiveStoryboardBoard* Board )
 
     Board->MarkAsGarbage();
 }
+
+/** Return the endpoint of a value of a panel. */
+inline FInteractiveStoryboardEndpoint
+PanelValue( const UInteractiveStoryboardPanel* Panel, const TCHAR* Value )
+{
+    return FInteractiveStoryboardEndpoint( Panel ? Panel->GetId() : FGuid(), FName( Value ) );
+}
+
+/** Return the endpoint of a value of the board itself. */
+inline FInteractiveStoryboardEndpoint
+BoardValue( const TCHAR* Value )
+{
+    return FInteractiveStoryboardEndpoint( FGuid(), FName( Value ) );
+}
+
+/**
+ * Valid boards, without scenes:
+ *
+ *   Board 'Root' (inputs: Start / outputs: End)
+ *   - Start     -> A.In
+ *   - A.OutA    -> B.In
+ *   - A.OutB    -> End
+ *   - B.OutA    -> End
+ *   (B.OutB has no link)
+ *
+ *   Board 'Sub' (inputs: In / outputs: OutA, OutB), without panels
+ *
+ * A and B are board panels playing Sub.
+ */
+struct FTestBoards
+{
+    /** Create the boards. */
+    void Create()
+    {
+        Sub = CreateTestBoard();
+        Sub->SetInputValues( { TEXT( "In" ) } );
+        Sub->SetOutputValues( { TEXT( "OutA" ), TEXT( "OutB" ) } );
+
+        Root = CreateTestBoard();
+        Root->SetInputValues( { TEXT( "Start" ) } );
+        Root->SetOutputValues( { TEXT( "End" ) } );
+
+        A = NewObject<UInteractiveStoryboardBoardPanel>( Root );
+        A->SetBoard( Sub );
+        Root->AddPanel( A );
+        B = NewObject<UInteractiveStoryboardBoardPanel>( Root );
+        B->SetBoard( Sub );
+        Root->AddPanel( B );
+
+        Root->AddLink( BoardValue( TEXT( "Start" ) ), PanelValue( A, TEXT( "In" ) ) );
+        Root->AddLink( PanelValue( A, TEXT( "OutA" ) ), PanelValue( B, TEXT( "In" ) ) );
+        Root->AddLink( PanelValue( A, TEXT( "OutB" ) ), BoardValue( TEXT( "End" ) ) );
+        Root->AddLink( PanelValue( B, TEXT( "OutA" ) ), BoardValue( TEXT( "End" ) ) );
+    }
+
+    /** Destroy the boards. */
+    void Destroy()
+    {
+        DestroyTestBoard( Root );
+        DestroyTestBoard( Sub );
+        Root = nullptr;
+        Sub = nullptr;
+    }
+
+    /** Return true if a link of the root board goes from a source to a target. */
+    bool HasLink( const FInteractiveStoryboardEndpoint& Source, const FInteractiveStoryboardEndpoint& Target ) const
+    {
+        return Root->GetLinks().ContainsByPredicate( [&Source, &Target]( const FInteractiveStoryboardLink& Link ) { return Link.Source == Source && Link.Target == Target; } );
+    }
+
+    UInteractiveStoryboardBoard* Root = nullptr;
+    UInteractiveStoryboardBoard* Sub = nullptr;
+
+    UInteractiveStoryboardBoardPanel* A = nullptr;
+    UInteractiveStoryboardBoardPanel* B = nullptr;
+};
 
 } // namespace BoardEditorTests
 } // namespace InteractiveStoryboard
