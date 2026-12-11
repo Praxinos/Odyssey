@@ -260,3 +260,9 @@ UOdysseyAnimationCellImageStagger::BuildRenderPipelineInternal(
     ReferencedCellContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(staggerFrame);
     return cell->BuildRenderPipeline(oRenderFunction, iParents, &ReferencedCellContext);
 }
+
+EOdysseyColorConversion
+UOdysseyAnimationCellImageStagger::GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const
+{
+    return EOdysseyColorConversion::None;
+}
