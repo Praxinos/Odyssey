@@ -13,6 +13,8 @@
 #include "TickableEditorObject.h"
 #endif
 
+#include "OdysseyAnimationImageStream.h"
+#include "OdysseyAnimationLateImageBehaviour.h"
 #include "OdysseyInvalidTileMap.h"
 #include "OdysseyRenderingAbility.h"
 
@@ -20,6 +22,7 @@
 
 class FOdysseyRenderPreview;
 class UOdysseyAnimation;
+struct FOdysseyRenderContext;
 
 UENUM()
 enum class EOdysseyAnimationPlayerStatus
@@ -221,6 +224,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "Odyssey|AnimationPlayer")
     void GetCustomPlayRange(FFrameNumber& StartFrame, FFrameNumber& EndFrame);
 
+    /** Set what the player does when the image of its frame is not loaded yet. */
+    UFUNCTION(BlueprintCallable, Category = "Odyssey|AnimationPlayer")
+    void SetLateImageBehaviour(EOdysseyAnimationLateImageBehaviour InLateImageBehaviour);
+
+    /** Return what the player does when the image of its frame is not loaded yet. */
+    UFUNCTION(BlueprintPure, Category = "Odyssey|AnimationPlayer")
+    EOdysseyAnimationLateImageBehaviour GetLateImageBehaviour() const;
+
     UE_DEPRECATED( 5.8, "Function has been deprecated, Please use SetStopBehaviour" )
     /** Deprecated: use SetStopBehaviour instead. */
     UFUNCTION(BlueprintCallable, Category = "Odyssey|AnimationPlayer", meta=(DeprecatedFunction, DeprecationMessage="Function has been deprecated, Please use SetStopBehaviour"))
@@ -268,6 +279,22 @@ private:
     FFrameTime ApplyPreBehaviour(FFrameTime iFrame) const;
     FFrameTime ApplyPostBehaviour(FFrameTime iFrame) const;
     void UpdateTexture();
+
+    /**
+     * @brief Gives a render request the cooked image its frame shows, read ahead with the next images of the play range
+     *
+     * @param InOutRenderContext The request, which names its frame; it receives the texture of the image
+     * @return False when the image is late or cannot be read: the request is not to be rendered, and the render
+     *         target keeps the image it shows. True otherwise, also for a frame that shows no cooked image
+     */
+    bool AcquireCookedImage(FOdysseyRenderContext& InOutRenderContext);
+
+    /** Returns the stream of the cooked images of the animation, created at the first call and when the animation changed. */
+    FOdysseyAnimationImageStream& FindOrCreateImageStream();
+
+    /** Returns the frames of the animation the player shows, both bounds included. */
+    FInt32Range GetReadRange() const;
+
     void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
     void OnRenderPreviewInvalidated(const TArray<FIntRect>& Rects);
 
@@ -341,6 +368,14 @@ private:
     UPROPERTY( EditAnywhere, Category="Animation" )
     EOdysseyAnimationPlayerStopBehaviour StopBehaviour = EOdysseyAnimationPlayerStopBehaviour::SeekToStart;
 
+    /**
+     * What the player does, in a packaged game, when the image of its frame is not loaded yet.
+     *
+     * Offline renders, such as Movie Render Queue, always wait.
+     */
+    UPROPERTY( EditAnywhere, Category="Animation" )
+    EOdysseyAnimationLateImageBehaviour LateImageBehaviour = EOdysseyAnimationLateImageBehaviour::Wait;
+
 public:
     /**
      * Defines the speed of the animation in percentage of the animation framerate
@@ -394,6 +429,15 @@ private:
 
     /** The binding of OnRenderingChanged() to IOdysseyRenderingAbility::OnRenderingChangedDelegate(); valid between StartUpdating() and StopUpdating(). */
     FDelegateHandle RenderingChangedHandle;
+
+    /** The stream of the cooked images of ImageStreamAnimation; null until the player shows a cooked image. */
+    TUniquePtr<FOdysseyAnimationImageStream> ImageStream;
+
+    /** The animation whose cooked images ImageStream reads. */
+    TWeakObjectPtr<const UOdysseyAnimation> ImageStreamAnimation;
+
+    /** Whether the render target shows a cooked image of the animation, which the player can keep when the next one is late. */
+    bool bShowsCookedImage = false;
 
     EOdysseyAnimationPlayerStatus Status = EOdysseyAnimationPlayerStatus::Stopped;
 

@@ -421,7 +421,6 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Saved layer stack overrides the animation rendering"), Loaded->GetRenderingOverride() == LoadedEditorData->LayerStack.Get());
     if (!TestNotNull(TEXT("Editor animation retains its layer stack"), LoadedEditorData->LayerStack.Get())) { return false; }
     TestEqual(TEXT("Saved layer stack keeps its layers"), LoadedEditorData->LayerStack->GetRootLayers().Num(), 1);
-    TestTrue(TEXT("The editor loads no runtime frame"), Odyssey::AnimationEditorTests::RuntimeFrames(Loaded).IsEmpty());
     const int32 NumSavedTextures = Odyssey::AnimationEditorTests::CountTextures(LoadedPackage);
     TestEqual(TEXT("No frame texture is saved with the animation"), NumSavedTextures, 0);
     const TConstArrayView<FOdysseyAnimationImage> SavedImages = Loaded->GetImages();

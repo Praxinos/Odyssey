@@ -11,19 +11,21 @@
 #include "Misc/PackageName.h"
 #include "Misc/TransactionObjectEvent.h"
 #include "RenderGraphBuilder.h"
-#include "ScreenPass.h"
-#include "TextureResource.h"
+#include "RenderGraphUtils.h"
 #include "UObject/DevObjectVersion.h"
 #include "UObject/ObjectSaveContext.h"
-#include "UObject/ObjectSaveOverride.h"
 #include "UObject/SavePackage.h"
 
 #if WITH_EDITOR
 #include "AssetToolsModule.h"
 #include "IAssetTools.h"
+#include "Interfaces/ITargetPlatform.h"
 #endif
 
+#include "OdysseyAnimationCookFormatResolver.h"
+#include "OdysseyAnimationCooker.h"
 #include "OdysseyAnimationImageRenderer.h"
+#include "OdysseyAnimationImageTexture.h"
 #include "OdysseyAnimationLog.h"
 #include "OdysseyAnimationRenderingOverride.h"
 #include "OdysseyAnimationRenderContext.h"
@@ -144,6 +146,20 @@ UOdysseyAnimation::GetRunTable() const
     return RunTable;
 }
 
+const FOdysseyAnimationCookedImages&
+UOdysseyAnimation::GetCookedImages() const
+{
+    return CookedImages;
+}
+
+#if WITH_EDITOR
+const FOdysseyAnimationCookedImages*
+UOdysseyAnimation::FindCookedImages(const ITargetPlatform* TargetPlatform) const
+{
+    return CookCache.Find(TargetPlatform);
+}
+#endif
+
 TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyAnimation::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
 {
@@ -152,21 +168,25 @@ UOdysseyAnimation::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) 
 
 #if WITH_EDITOR
     const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
-    if ( !renderingOverride )
+    if (renderingOverride)
+    {
+        idComposition.Append(renderingOverride->GetRenderingComposition(iRenderType, iFrameIndex));
         return idComposition;
+    }
+#endif
 
-    idComposition.Append(renderingOverride->GetRenderingComposition(iRenderType, iFrameIndex));
-#else
-    int frameIndex = GetFrameIndexAtFrame(iFrameIndex);
-    if (!Frames.IsValidIndex(frameIndex))
+    const int32 ImageIndex = GetFrameIndexAtFrame(iFrameIndex);
+    const int32 NumCookedImages = CookedImages.Num();
+    if (ImageIndex < 0 || ImageIndex >= NumCookedImages)
     {
         return idComposition;
     }
 
-    const TArray<FOdysseyRenderingCompositionEntry> frameComposition = UE::OdysseyRendering::MakeUnrevisedComposition(Frames[frameIndex].RenderingComposition);
-    idComposition.Append(frameComposition);
-#endif
-
+    // The same id at each load: a reader only compares it with the ids of the other images of the animation.
+    const FGuid ImageId = FGuid::NewDeterministicGuid(TEXTVIEW("OdysseyAnimationImage"), ImageIndex);
+    const TArray<FGuid> ImageIds = { ImageId };
+    const TArray<FOdysseyRenderingCompositionEntry> ImageComposition = UE::OdysseyRendering::MakeUnrevisedComposition(ImageIds);
+    idComposition.Append(ImageComposition);
     return idComposition;
 }
 
@@ -186,49 +206,47 @@ UOdysseyAnimation::BuildRenderPipelineInternal(
     const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
 #if WITH_EDITOR
     const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
-    if ( !renderingOverride )
-        return false;
-
-    return renderingOverride->BuildRenderPipeline(oRenderFunction, iParents, RenderContext);
-#else
-    UTexture2D* srcTexture2D = nullptr;
-    int frameIndex = GetFrameIndexAtFrame(Frame.Value);
-    if (Frames.IsValidIndex(frameIndex))
+    if (renderingOverride)
     {
-        if (Frames[frameIndex].Texture)
-            srcTexture2D = Frames[frameIndex].Texture;
+        return renderingOverride->BuildRenderPipeline(oRenderFunction, iParents, RenderContext);
+    }
+#endif
+
+    // Without editable content, the animation plays its cooked images.
+    const int32 ImageIndex = GetFrameIndexAtFrame(Frame.Value);
+    const int32 NumCookedImages = CookedImages.Num();
+    if (ImageIndex < 0 || ImageIndex >= NumCookedImages)
+    {
+        return false;
     }
 
-    if (!srcTexture2D)
-        return false;
+    TSharedPtr<const FOdysseyAnimationImageTexture> CookedImage;
+    if (AnimationContext)
+    {
+        CookedImage = AnimationContext->CookedImage;
+    }
 
-    oRenderFunction = [srcTexture2D](
+    if (!CookedImage.IsValid())
+    {
+        // The reads of the images belong to the readers: nothing is read here on their behalf.
+        UE_LOGF(LogOdysseyAnimation, Warning, "%ls: frame %d is rendered without its cooked image, which the reader has to acquire from its image stream.", *GetPathName(), Frame.Value);
+        return false;
+    }
+
+    oRenderFunction = [CookedImage](
         FRDGBuilder& iGraphBuilder,
         EShaderPlatform iShaderPlatform,
         FRDGTextureRef iDestinationTexture,
         const FIntRect& iSrcRect,
         const FIntRect& iDstRect,
         const FMatrix& iSrcTransform
-        )
+        ) -> void
     {
         AddClearRenderTargetPass(iGraphBuilder, iDestinationTexture, FLinearColor::Transparent, iDstRect);
-
-        FRDGTextureRef sourceTexture = iGraphBuilder.RegisterExternalTexture(CreateRenderTarget(srcTexture2D->GetResource()->TextureRHI, TEXT("UOdysseyAnimation::sourceTexture")));
-
-        AddDrawTexturePass(
-            iGraphBuilder,
-            FScreenPassViewInfo(),
-            sourceTexture,
-            iDestinationTexture,
-            iSrcRect.Min,
-            iSrcRect.Size(),
-            iDstRect.Min,
-            iDstRect.Size()
-        );
+        CookedImage->AddDrawPass(iGraphBuilder, iDestinationTexture, iSrcRect, iDstRect);
     };
 
     return true;
-#endif
 }
 
 UTextureRenderTarget2D*
@@ -530,8 +548,8 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
     const TArray<FSharedBuffer> RenderedPixels = FOdysseyAnimationImageRenderer::Update(this, *this, Changes);
     RunTable = Images.UpdateRuns(this, Changes, RenderedPixels);
 
-    // Frames a cook-on-the-side built from the previous pixels must not outlive them.
-    CookedFrames.ReleaseAll(Frames);
+    // Images a cook-on-the-side built from the previous pixels must not outlive them.
+    CookCache.ReleaseAll();
 }
 
 void
@@ -543,43 +561,47 @@ UOdysseyAnimation::PostDuplicate(bool bDuplicateForPIE)
 }
 
 void
-UOdysseyAnimation::CollectSaveOverrides(FObjectCollectSaveOverridesContext SaveContext)
-{
-    Super::CollectSaveOverrides(SaveContext);
-
-    if (SaveContext.IsCooking())
-    {
-        return;
-    }
-
-    // Only cooked packages hold frames: an editor save during a cook-on-the-side must not write them.
-    FObjectSaveOverride ObjectOverride;
-    FPropertySaveOverride& FramesOverride = ObjectOverride.PropOverrides.AddDefaulted_GetRef();
-    UClass* AnimationClass = StaticClass();
-    FProperty* FramesProperty = FindFProperty<FProperty>(AnimationClass, GET_MEMBER_NAME_CHECKED(UOdysseyAnimation, Frames));
-    FramesOverride.PropertyPath = FFieldPath(FramesProperty);
-    FramesOverride.bMarkTransient = true;
-    SaveContext.AddSaveOverride(this, MoveTemp(ObjectOverride));
-}
-
-void
 UOdysseyAnimation::BeginCacheForCookedPlatformData(const ITargetPlatform* TargetPlatform)
 {
     Super::BeginCacheForCookedPlatformData(TargetPlatform);
 
-    const TConstArrayView<FOdysseyAnimationImage> SavedImages = Images.GetImages();
-    if (SavedImages.IsEmpty() && GetFrameCount() > 0)
+    if (TargetPlatform == nullptr)
     {
-        UE_LOGF(LogOdysseyAnimation, Error, "%ls has no image and would play nothing once cooked: open and save it in the editor.", *GetPathName());
+        return;
     }
 
-    CookedFrames.Acquire(TargetPlatform, this, SavedImages, Frames);
+    // A platform that keeps editor-only data is saved with the images themselves. The cooker calls this again until
+    // the data is cached: it is built once.
+    const bool bKeepsImages = TargetPlatform->HasEditorOnlyData();
+    const bool bIsCached = CookCache.Find(TargetPlatform) != nullptr;
+    if (bKeepsImages || bIsCached)
+    {
+        return;
+    }
+
+    const FString OwnerName = GetPathName();
+    const TConstArrayView<FOdysseyAnimationImage> SavedImages = Images.GetImages();
+    // A server shows no image: any animation cooks for it.
+    const bool bShowsImages = TargetPlatform->AllowAudioVisualData();
+    if (bShowsImages && SavedImages.IsEmpty() && GetFrameCount() > 0)
+    {
+        UE_LOGF(LogOdysseyAnimation, Error, "%ls has no image and would play nothing once cooked: open and save it in the editor.", *OwnerName);
+        TUniquePtr<FOdysseyAnimationCookedImages> NoImages = MakeUnique<FOdysseyAnimationCookedImages>();
+        CookCache.Cache(TargetPlatform, MoveTemp(NoImages));
+        return;
+    }
+
+    // The project has no compression entry yet.
+    const TMap<FName, FOdysseyAnimationCompression> ProjectPlatformCompression;
+    const FOdysseyAnimationCookFormatResolver FormatResolver(Compression, PlatformCompression, ProjectPlatformCompression);
+    TUniquePtr<FOdysseyAnimationCookedImages> PlatformImages = FOdysseyAnimationCooker::Cook(OwnerName, SavedImages, RunTable, FormatResolver, TargetPlatform);
+    CookCache.Cache(TargetPlatform, MoveTemp(PlatformImages));
 }
 
 void
 UOdysseyAnimation::ClearCachedCookedPlatformData(const ITargetPlatform* TargetPlatform)
 {
-    CookedFrames.Release(TargetPlatform, Frames);
+    CookCache.Release(TargetPlatform);
 
     Super::ClearCachedCookedPlatformData(TargetPlatform);
 }
@@ -587,7 +609,7 @@ UOdysseyAnimation::ClearCachedCookedPlatformData(const ITargetPlatform* TargetPl
 void
 UOdysseyAnimation::ClearAllCachedCookedPlatformData()
 {
-    CookedFrames.ReleaseAll(Frames);
+    CookCache.ReleaseAll();
 
     Super::ClearAllCachedCookedPlatformData();
 }
@@ -740,7 +762,7 @@ struct FOdysseyAnimationObjectVersion
         EncodedCompositingByDefault,
 
         // Editor saves store each distinct image once, as editor-only pixels, with the runs of frames showing them,
-        // instead of frame textures, which only cooks build
+        // instead of one texture per frame
         FramesStoredAsImagesAndRuns,
 
         // -----<new versions can be added above this line>-------------------------------------------------
@@ -781,6 +803,48 @@ UOdysseyAnimation::Serialize(FArchive& Ar)
 #if WITH_EDITORONLY_DATA
     SerializeImages(Ar);
 #endif
+    SerializeCookedImages(Ar);
+}
+
+void
+UOdysseyAnimation::SerializeCookedImages(FArchive& Ar)
+{
+    // The archives SerializeImages() skips among those of package files.
+    if (!Ar.IsPersistent() || !Ar.IsFilterEditorOnly())
+    {
+        return;
+    }
+
+    if (Ar.IsLoading())
+    {
+        CookedImages.Serialize(Ar, this);
+        return;
+    }
+
+    if (!Ar.IsSaving())
+    {
+        return;
+    }
+
+#if WITH_EDITOR
+    const ITargetPlatform* const TargetPlatform = Ar.CookingTarget();
+    FOdysseyAnimationCookedImages* const PlatformImages = CookCache.Find(TargetPlatform);
+    if (PlatformImages != nullptr)
+    {
+        PlatformImages->Serialize(Ar, this);
+        return;
+    }
+
+    // Only the archive that writes the file has a linker: the one that collects the references of the package says nothing.
+    if (TargetPlatform != nullptr && Ar.GetLinker() != nullptr)
+    {
+        UE_LOGF(LogOdysseyAnimation, Error, "%ls is saved for %ls without its cooked images, which BeginCacheForCookedPlatformData() builds: it plays nothing there.", *GetPathName(), *TargetPlatform->PlatformName());
+    }
+#endif
+
+    // Always written, for a load to find them: a save that built no image writes none.
+    FOdysseyAnimationCookedImages NoImages;
+    NoImages.Serialize(Ar, this);
 }
 
 #if WITH_EDITORONLY_DATA

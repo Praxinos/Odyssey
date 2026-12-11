@@ -10,7 +10,8 @@
 #include "UObject/SoftObjectPath.h"
 
 #include "OdysseyAnimationCompression.h"
-#include "OdysseyAnimationCookedFrames.h"
+#include "OdysseyAnimationCookCache.h"
+#include "OdysseyAnimationCookedImages.h"
 #include "OdysseyAnimationImageSet.h"
 #include "OdysseyAnimationRunTable.h"
 #include "OdysseyPaletteReferencer.h"
@@ -134,6 +135,14 @@ public:
     /** Returns the runs of frames a cooked runtime plays, as the last editor save left them. */
     const FOdysseyAnimationRunTable& GetRunTable() const;
 
+    /** Returns the images a cooked animation plays, indexed by the runs of GetRunTable(); none in an animation that was not loaded cooked. */
+    const FOdysseyAnimationCookedImages& GetCookedImages() const;
+
+#if WITH_EDITOR
+    /** Returns the images a cook in progress built for a platform, or null when it built none. */
+    const FOdysseyAnimationCookedImages* FindCookedImages(const ITargetPlatform* TargetPlatform) const;
+#endif
+
 public:
     virtual void PostLoad() override;
     virtual void Serialize(FArchive& Ar) override;
@@ -155,16 +164,14 @@ public:
 
     /** Empties the runs of a duplicate, which has no image to show: its first save renders them. */
     virtual void PostDuplicate(bool bDuplicateForPIE) override;
-    /** Keeps Frames out of the saves that are not cooks. */
-    virtual void CollectSaveOverrides(FObjectCollectSaveOverridesContext SaveContext) override;
 
-    /** Builds the cooked frames for TargetPlatform from the images; logs an error when there is no image. */
+    /** Builds the cooked images of TargetPlatform from the saved images, once; an animation that cannot be cooked logs an error and gets none. */
     virtual void BeginCacheForCookedPlatformData(const ITargetPlatform* TargetPlatform) override;
 
-    /** Ends the use of the cooked frames by TargetPlatform; the last platform discards them. */
+    /** Discards the cooked images of TargetPlatform. */
     virtual void ClearCachedCookedPlatformData(const ITargetPlatform* TargetPlatform) override;
 
-    /** Discards the cooked frames. */
+    /** Discards the cooked images of every platform. */
     virtual void ClearAllCachedCookedPlatformData() override;
 
     virtual void GetAssetRegistryTagMetadata( TMap<FName, FAssetRegistryTagMetadata>& OutMetadata ) const override;
@@ -296,6 +303,13 @@ private:
     void SerializeImages(FArchive& Ar);
 #endif
 
+    /**
+     * Serializes the cooked images in the archive of a package file without editor-only data; no other archive carries them.
+     *
+     * A cook writes the images built for the platform of the archive, and a load reads them into CookedImages.
+     */
+    void SerializeCookedImages(FArchive& Ar);
+
 public:
     /** The framerate of the animation, in frames per second. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Odyssey|Animation", meta=(ClampMin=1, UIMin=1))
@@ -315,13 +329,6 @@ protected:
     EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
 
     /**
-     * The texture of each distinct image a cooked runtime plays, indexed by the runs of RunTable; their exposure is unused.
-     * Empty in the editor outside a cook: CookedFrames fills and empties it.
-     */
-    UPROPERTY()
-    TArray<FOdysseyAnimationFrame> Frames;
-
-    /**
      * Asset user data attached to this animation, among which its editor-only editable content.
      * Not editable from the details panel: removing the editor content there would silently lose the drawing.
      */
@@ -329,6 +336,10 @@ protected:
     TArray<TObjectPtr<UAssetUserData>> AssetUserData;
 
 #if WITH_EDITORONLY_DATA
+    /** The frames saved as textures before images were saved as pixels; turned into images on load, and empty since. */
+    UPROPERTY()
+    TArray<FOdysseyAnimationFrame> Frames;
+
     /** Legacy layer stack, moved to the layer stack user data on load */
     UPROPERTY()
     TObjectPtr<UObject> mLayerStack_DEPRECATED;
@@ -402,8 +413,11 @@ private:
     TMap<FName, FOdysseyAnimationCompression> PlatformCompression;
 #endif
 
+    /** Value of GetCookedImages(); serialized by Serialize(). */
+    FOdysseyAnimationCookedImages CookedImages;
+
 #if WITH_EDITOR
-    /** The lifetime of the frames a cook builds from Images. */
-    FOdysseyAnimationCookedFrames CookedFrames;
+    /** The images a cook in progress built from Images, for each of its platforms. */
+    FOdysseyAnimationCookCache CookCache;
 #endif
 };

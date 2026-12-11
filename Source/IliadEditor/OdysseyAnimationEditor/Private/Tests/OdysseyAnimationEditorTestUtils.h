@@ -344,17 +344,6 @@ private:
     }
 };
 
-/** Returns the frames a cooked runtime plays; empty in an editor session outside a cook. */
-inline TConstArrayView<FOdysseyAnimationFrame> RuntimeFrames(TNotNull<const UOdysseyAnimation*> Animation)
-{
-    // No accessor exposes Frames: read it through reflection.
-    const UClass* AnimationClass = UOdysseyAnimation::StaticClass();
-    const FArrayProperty* Property = FindFProperty<FArrayProperty>(AnimationClass, TEXT("Frames"));
-    check(Property);
-    const UOdysseyAnimation* Container = Animation;
-    return *Property->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Container);
-}
-
 /** Returns the image the frames of a run of an animation show, or nullptr when the run has none. */
 inline const FOdysseyAnimationImage* RunImage(TNotNull<const UOdysseyAnimation*> Animation, const int32 RunIndex)
 {
@@ -386,11 +375,28 @@ inline TArray<FLinearColor> DecodedPixels(const FOdysseyAnimationImage& Image)
     return LinearColors;
 }
 
-/** Returns the target platforms of the editor, which the cook hooks of an animation are called with. */
-inline TConstArrayView<ITargetPlatform*> TargetPlatforms()
+/** Returns the Windows target platform, which every editor that runs these tests can cook for; null, with a test error, without it. */
+inline const ITargetPlatform* FindWindowsPlatform(FAutomationTestBase& Test)
 {
     ITargetPlatformManagerModule& PlatformManager = GetTargetPlatformManagerRef();
-    return PlatformManager.GetTargetPlatforms();
+    const ITargetPlatform* const Platform = PlatformManager.FindTargetPlatform(TEXTVIEW("Windows"));
+    Test.TestNotNull(TEXT("Windows target platform"), Platform);
+    return Platform;
+}
+
+/** Returns a target platform an editor may not have, or null, with a warning that the test is skipped, when it does not. */
+inline const ITargetPlatform* FindOptionalPlatform(FAutomationTestBase& Test, const FStringView PlatformName)
+{
+    ITargetPlatformManagerModule& PlatformManager = GetTargetPlatformManagerRef();
+    const ITargetPlatform* const Platform = PlatformManager.FindTargetPlatform(PlatformName);
+    if (Platform == nullptr)
+    {
+        TStringBuilder<128> Message;
+        Message << TEXT("SKIPPED: the target platform ") << PlatformName << TEXT(" is not installed.");
+        const FString MessageString = Message.ToString();
+        Test.AddWarning(MessageString);
+    }
+    return Platform;
 }
 
 /** Returns the number of textures in a package. */

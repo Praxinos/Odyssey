@@ -41,6 +41,53 @@ FOdysseyAnimationRunTable::FindRun(const int32 Frame) const
     return RunIndex;
 }
 
+TArray<int32>
+FOdysseyAnimationRunTable::FindUpcomingImages(const int32 Frame, const EOdysseyAnimationReadDirection Direction, const FInt32Range ReadRange, const int32 MaxNumImages) const
+{
+    TArray<int32> ImageIndices;
+    int32 RunIndex = FindRun(Frame);
+    if (RunIndex == INDEX_NONE || MaxNumImages <= 0)
+    {
+        return ImageIndices;
+    }
+
+    const FInt32Range FrameRange = GetFrameRange();
+    const int32 FirstFrameOfTable = FrameRange.GetLowerBoundValue();
+    const int32 LastFrameOfTable = FrameRange.GetUpperBoundValue();
+    const int32 FirstFrameOfRange = ReadRange.GetLowerBoundValue();
+    const int32 LastFrameOfRange = ReadRange.GetUpperBoundValue();
+    const int32 FirstReadFrame = FMath::Max(FirstFrameOfRange, FirstFrameOfTable);
+    const int32 LastReadFrame = FMath::Min(LastFrameOfRange, LastFrameOfTable);
+    int32 FirstRunIndex = FindRun(FirstReadFrame);
+    int32 LastRunIndex = FindRun(LastReadFrame);
+    if (FirstRunIndex == INDEX_NONE || LastRunIndex == INDEX_NONE || FirstRunIndex > LastRunIndex)
+    {
+        // The reader plays no frame of the table: it stays on the run of its frame.
+        FirstRunIndex = RunIndex;
+        LastRunIndex = RunIndex;
+    }
+
+    ImageIndices.Reserve(MaxNumImages);
+    // As many visits as the table has runs at most: a range with fewer images than asked ends the search.
+    const int32 NumRuns = Runs.Num();
+    for (int32 NumVisitedRuns = 0; NumVisitedRuns < NumRuns; NumVisitedRuns++)
+    {
+        const int32 ImageIndex = Runs[RunIndex].ImageIndex;
+        if (ImageIndex != INDEX_NONE)
+        {
+            ImageIndices.AddUnique(ImageIndex);
+        }
+
+        if (ImageIndices.Num() == MaxNumImages)
+        {
+            break;
+        }
+
+        RunIndex = FindNextRun(RunIndex, Direction, FirstRunIndex, LastRunIndex);
+    }
+    return ImageIndices;
+}
+
 TConstArrayView<FOdysseyAnimationRun>
 FOdysseyAnimationRunTable::GetRuns() const
 {
@@ -54,6 +101,26 @@ FOdysseyAnimationRunTable::PostSerialize(const FArchive& Ar)
     {
         RebuildRunEnds();
     }
+}
+
+int32
+FOdysseyAnimationRunTable::FindNextRun(const int32 RunIndex, const EOdysseyAnimationReadDirection Direction, const int32 FirstRunIndex, const int32 LastRunIndex) const
+{
+    // A run outside the range, shown by a reader that left its range, leads back into it.
+    if (Direction == EOdysseyAnimationReadDirection::Forward)
+    {
+        if (RunIndex < FirstRunIndex || RunIndex >= LastRunIndex)
+        {
+            return FirstRunIndex;
+        }
+        return RunIndex + 1;
+    }
+
+    if (RunIndex > LastRunIndex || RunIndex <= FirstRunIndex)
+    {
+        return LastRunIndex;
+    }
+    return RunIndex - 1;
 }
 
 void

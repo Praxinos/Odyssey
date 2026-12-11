@@ -47,7 +47,7 @@ FOdysseyAnimationImageStream::Request(const TConstArrayView<int32> ImageIndices)
             break;
         }
 
-        if (IsImageIndex(ImageIndex))
+        if (IsImageIndex(ImageIndex) && !FailedImages.Contains(ImageIndex))
         {
             KeptIndices.AddUnique(ImageIndex);
         }
@@ -107,7 +107,7 @@ FOdysseyAnimationImageStream::Acquire(const int32 ImageIndex, const EOdysseyAnim
 {
     check(IsInGameThread());
 
-    if (!IsImageIndex(ImageIndex))
+    if (!IsImageIndex(ImageIndex) || FailedImages.Contains(ImageIndex))
     {
         return nullptr;
     }
@@ -137,8 +137,7 @@ FOdysseyAnimationImageStream::Acquire(const int32 ImageIndex, const EOdysseyAnim
 
     if (!Read.IsLoaded())
     {
-        LogReadFailure(ImageIndex);
-        // Freed, so that the next request or acquisition of the image reads it again.
+        RecordReadFailure(ImageIndex);
         ReleaseSlot(*Slot);
         return nullptr;
     }
@@ -245,13 +244,9 @@ FOdysseyAnimationImageStream::StartUnrequestedRead(const int32 ImageIndex)
 }
 
 void
-FOdysseyAnimationImageStream::LogReadFailure(const int32 ImageIndex)
+FOdysseyAnimationImageStream::RecordReadFailure(const int32 ImageIndex)
 {
-    if (LoggedFailures.Contains(ImageIndex))
-    {
-        return;
-    }
-
-    LoggedFailures.Add(ImageIndex);
+    // A reader asks for the image of its frame at each tick: reading it again would block each of them.
+    FailedImages.Add(ImageIndex);
     UE_LOGF(LogOdysseyAnimation, Error, "The cooked image %d of an animation cannot be read.", ImageIndex);
 }

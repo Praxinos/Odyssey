@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "IO/IoBuffer.h"
+#include "RenderGraphFwd.h"
 #include "RHIResources.h"
 #include "Templates/SharedPointer.h"
 
@@ -30,6 +31,18 @@ public:
      * An upload can replace the texture: the pointer is to be asked again by each render command.
      */
     FRHITexture* GetTexture_RenderThread() const;
+
+    /**
+     * @brief Adds to a render graph the pass that draws a part of the image
+     *
+     * Must be called on the render thread. Draws nothing before the first upload.
+     *
+     * @param GraphBuilder The render graph the pass is added to
+     * @param Destination The texture drawn to
+     * @param SourceRect The part of the image to draw, in pixels of the image
+     * @param DestinationRect The part of Destination the image is drawn to
+     */
+    void AddDrawPass(FRDGBuilder& GraphBuilder, FRDGTextureRef Destination, const FIntRect& SourceRect, const FIntRect& DestinationRect) const;
 
 private:
     /** The stream is the one that creates and fills the holders. */

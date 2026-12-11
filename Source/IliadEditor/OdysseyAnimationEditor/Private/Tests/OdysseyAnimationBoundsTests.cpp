@@ -12,6 +12,7 @@
 #include "UObject/UnrealType.h"
 
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationCookedImages.h"
 
 #include "OdysseyAnimationEditorTestUtils.h"
 
@@ -66,7 +67,6 @@ bool FOdysseyAnimationBoundsTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    TestTrue(TEXT("An editor save keeps no runtime frame"), RuntimeFrames(Animation.Get()).IsEmpty());
     const TConstArrayView<FOdysseyAnimationImage> Images = Animation->GetImages();
     const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
     const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
@@ -79,18 +79,19 @@ bool FOdysseyAnimationBoundsTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("First exposure is trimmed by the left bound"), Runs[0].Exposure, 1);
     TestEqual(TEXT("Second exposure is trimmed by the right bound"), Runs[1].Exposure, 2);
 
-    const TConstArrayView<ITargetPlatform*> Platforms = TargetPlatforms();
-    if (!TestFalse(TEXT("The editor has a target platform"), Platforms.IsEmpty()))
+    const ITargetPlatform* const Platform = FindWindowsPlatform(*this);
+    if (Platform == nullptr)
     {
         return false;
     }
 
-    const ITargetPlatform* Platform = Platforms[0];
     Animation->BeginCacheForCookedPlatformData(Platform);
-    const TConstArrayView<FOdysseyAnimationFrame> CookedFrames = RuntimeFrames(Animation.Get());
-    TestEqual(TEXT("A cook builds a frame per image"), CookedFrames.Num(), 2);
+    const FOdysseyAnimationCookedImages* const CookedImages = Animation->FindCookedImages(Platform);
+    if (TestNotNull(TEXT("A cook builds the images of the trimmed animation"), CookedImages))
+    {
+        TestEqual(TEXT("A cook builds a cooked image per image"), CookedImages->Num(), 2);
+    }
     Animation->ClearCachedCookedPlatformData(Platform);
-    TestTrue(TEXT("Releasing the cook empties the runtime frames"), RuntimeFrames(Animation.Get()).IsEmpty());
     Animation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Automatic);
     Animation->SetRightBoundMode(EOdysseyAnimationBoundMode::Automatic);
     TestTrue(TEXT("Automatic bounds restore the complete animation"), Animation->GetFrameRange() == FInt32Range::Inclusive(0, 4));

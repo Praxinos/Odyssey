@@ -21,8 +21,9 @@ class FOdysseyAnimationImageTexture;
  * A stream holds at most GetCapacity() images: it reads the block of an image when the image is requested, and
  * sends the block to a texture when the image is acquired. It belongs to one reader: two readers showing different
  * frames of an animation each have their stream. Every function must be called on the game thread. An index that is
- * not in the cooked images names no image: it takes no place, is never loaded and has no texture. Dropping an image
- * whose read is running waits for the read to stop.
+ * not in the cooked images names no image: it takes no place, is never loaded and has no texture. So does, from then
+ * on, an image whose read failed: it is not read again. Dropping an image whose read is running waits for the read to
+ * stop.
  */
 class ODYSSEYANIMATION_API FOdysseyAnimationImageStream
 {
@@ -66,7 +67,7 @@ public:
      * @param Behaviour What to do while the block of the image is being read
      * @return The texture, which keeps showing the image until a later call returns the same texture for another
      *         image; or null when ImageIndex names no image, when the read is running and Behaviour is Nearest, or
-     *         when the read failed: an error is logged once per image, and the next call reads the image again
+     *         when the read failed, which is logged as an error
      */
     [[nodiscard]] TSharedPtr<const FOdysseyAnimationImageTexture> Acquire(int32 ImageIndex, EOdysseyAnimationLateImageBehaviour Behaviour);
 
@@ -111,8 +112,8 @@ private:
     /** Gives a slot to an image that was not requested, shown before every image the stream holds. */
     FSlot& StartUnrequestedRead(int32 ImageIndex);
 
-    /** Logs that the block of an image cannot be read, the first time it happens for that image. */
-    void LogReadFailure(int32 ImageIndex);
+    /** Records that the block of an image cannot be read, with an error in the log. */
+    void RecordReadFailure(int32 ImageIndex);
 
     /** The number of images a stream holds: the image shown and two ahead. */
     static constexpr int32 Capacity = 3;
@@ -123,6 +124,6 @@ private:
     /** The places of the stream. */
     TStaticArray<FSlot, Capacity> Slots;
 
-    /** The indices of the images whose read failure was logged. */
-    TSet<int32> LoggedFailures;
+    /** The indices of the images whose read failed. */
+    TSet<int32> FailedImages;
 };

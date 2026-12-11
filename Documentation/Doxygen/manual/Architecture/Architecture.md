@@ -29,7 +29,9 @@ Each page covers one subsystem and stays short: the details live in the comments
 - The layer stacks are editor data. At runtime, an animation plays the images stored in `UOdysseyAnimation`: each editor save
   renders the distinct images that changed (`FOdysseyAnimationImageRenderer`), keeps their pixels once each as editor-only data
   (`FOdysseyAnimationImageSet`, `FOdysseyAnimationImage`) and writes the runs of frames showing them
-  (`FOdysseyAnimationRunTable`). The cook builds one texture per image (`FOdysseyAnimationCookedFrames`).
+  (`FOdysseyAnimationRunTable`). The cook compresses each image to the
+  block format of its platform (`FOdysseyAnimationCooker`, `FOdysseyAnimationCookedImages`), and a reader of a cooked
+  animation streams the images it shows to GPU textures (`FOdysseyAnimationImageStream`).
 - In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationRenderingOverride` found on its asset user data
   (`UOdysseyAnimationLayerStackUserData`). A texture renders its `UOdysseyTextureLayerStack` into its source.
 - Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderPipeline()` and an `FOdysseyRenderContext`

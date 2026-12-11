@@ -21,5 +21,6 @@ TUniquePtr<IOdysseyRenderContextExtension> FOdysseyAnimationRenderContext::Clone
 {
     TUniquePtr<FOdysseyAnimationRenderContext> Copy = MakeUnique<FOdysseyAnimationRenderContext>();
     Copy->Frame = Frame;
+    Copy->CookedImage = CookedImage;
     return Copy;
 }

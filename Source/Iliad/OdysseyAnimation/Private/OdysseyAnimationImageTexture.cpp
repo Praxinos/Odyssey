@@ -4,9 +4,12 @@
 #include "OdysseyAnimationImageTexture.h"
 
 #include "PixelFormat.h"
+#include "RenderGraphBuilder.h"
+#include "RenderGraphUtils.h"
 #include "RenderingThread.h"
 #include "RHICommandList.h"
 #include "RHIResources.h"
+#include "ScreenPass.h"
 
 FOdysseyAnimationImageTexture::~FOdysseyAnimationImageTexture() = default;
 
@@ -31,6 +34,23 @@ FOdysseyAnimationImageTexture::GetTexture_RenderThread() const
 {
     check(IsInRenderingThread());
     return Texture.GetReference();
+}
+
+void
+FOdysseyAnimationImageTexture::AddDrawPass(FRDGBuilder& GraphBuilder, const FRDGTextureRef Destination, const FIntRect& SourceRect, const FIntRect& DestinationRect) const
+{
+    check(IsInRenderingThread());
+
+    if (!Texture.IsValid())
+    {
+        return;
+    }
+
+    const TRefCountPtr<IPooledRenderTarget> PooledTexture = CreateRenderTarget(Texture, TEXT("OdysseyAnimationImage"));
+    const FRDGTextureRef Source = GraphBuilder.RegisterExternalTexture(PooledTexture);
+    const FIntPoint SourceSize = SourceRect.Size();
+    const FIntPoint DestinationSize = DestinationRect.Size();
+    AddDrawTexturePass(GraphBuilder, FScreenPassViewInfo(), Source, Destination, SourceRect.Min, SourceSize, DestinationRect.Min, DestinationSize);
 }
 
 void

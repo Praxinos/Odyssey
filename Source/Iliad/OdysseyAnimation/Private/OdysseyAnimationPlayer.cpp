@@ -5,6 +5,7 @@
 
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Misc/App.h"
 #include "Misc/TransactionObjectEvent.h"
 #include "RenderCommandFence.h"
 #include "RHITypes.h"
@@ -12,7 +13,11 @@
 #include "UObject/DevObjectVersion.h"
 
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationCookedImages.h"
+#include "OdysseyAnimationImageTexture.h"
+#include "OdysseyAnimationReadDirection.h"
 #include "OdysseyAnimationRenderContext.h"
+#include "OdysseyAnimationRunTable.h"
 
 FSimpleMulticastDelegate&
 UOdysseyAnimationPlayer::OnAnimationChanged()
@@ -284,6 +289,7 @@ UOdysseyAnimationPlayer::InitializeRenderTarget()
     }
 
     mImageRenderingComposition.Empty();
+    bShowsCookedImage = false;
 
     if (!RenderTarget->GetResource())
     {
@@ -542,12 +548,18 @@ UOdysseyAnimationPlayer::UpdateTexture()
     // e.g. the editor display options are shown when stopped, not while playing.
     if ( imageRenderingComposition != mImageRenderingComposition || renderType != mRenderedType )
     {
+        FOdysseyRenderContext RenderContext = mRenderPreview ? mRenderPreview->GetContext() : FOdysseyRenderContext();
+        RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
+        if (!AcquireCookedImage(RenderContext))
+        {
+            // The composition is not recorded: the next tick finds the frame still to render.
+            return;
+        }
+
         mImageRenderingComposition = imageRenderingComposition;
         mRenderedType = renderType;
 
         RenderTarget->WaitForPendingInitOrStreaming();
-        FOdysseyRenderContext RenderContext = mRenderPreview ? mRenderPreview->GetContext() : FOdysseyRenderContext();
-        RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
         Animation->Render_GameThread(RenderTarget, renderType, &RenderContext);
         RenderTarget->UpdateResourceImmediate(false); //Update MipMaps
 
@@ -557,19 +569,114 @@ UOdysseyAnimationPlayer::UpdateTexture()
 
     if (!mInvalidTileMap.InvalidTiles().IsEmpty())
     {
+        FOdysseyRenderContext RenderContext = mRenderPreview ? mRenderPreview->GetContext() : FOdysseyRenderContext();
+        RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
+        if (!AcquireCookedImage(RenderContext))
+        {
+            // The tiles stay invalid: the next tick renders them.
+            return;
+        }
+
         RenderTarget->WaitForPendingInitOrStreaming();
 
         TArray<FIntRect> invalidTiles = mInvalidTileMap.InvalidRects();
         for (const FIntRect& rect : invalidTiles)
         {
-            FOdysseyRenderContext RenderContext = mRenderPreview ? mRenderPreview->GetContext() : FOdysseyRenderContext();
-            RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
             Animation->Render_GameThread(RenderTarget, renderType, rect, &RenderContext);
         }
         RenderTarget->UpdateResourceImmediate(false); //Update MipMaps
 
         mInvalidTileMap.Clear();
     }
+}
+
+bool
+UOdysseyAnimationPlayer::AcquireCookedImage(FOdysseyRenderContext& InOutRenderContext)
+{
+    FOdysseyAnimationRenderContext& AnimationContext = InOutRenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>();
+    const FFrameNumber FrameNumber = AnimationContext.Frame.Get(FFrameNumber(0));
+    const int32 Frame = FrameNumber.Value;
+    const FOdysseyAnimationCookedImages& CookedImages = Animation->GetCookedImages();
+    const int32 NumCookedImages = CookedImages.Num();
+    if (NumCookedImages == 0)
+    {
+        // The animation renders its editable content.
+        return true;
+    }
+
+    FOdysseyAnimationImageStream& Stream = FindOrCreateImageStream();
+    // A negative rate plays the other way.
+    const bool bHasNegativeRate = PlayRate < 0.f;
+    EOdysseyAnimationReadDirection Direction = EOdysseyAnimationReadDirection::Forward;
+    if (mIsBackward != bHasNegativeRate)
+    {
+        Direction = EOdysseyAnimationReadDirection::Backward;
+    }
+    const FInt32Range ReadRange = GetReadRange();
+    const int32 Capacity = Stream.GetCapacity();
+    const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
+    const TArray<int32> UpcomingImages = RunTable.FindUpcomingImages(Frame, Direction, ReadRange, Capacity);
+    Stream.Request(UpcomingImages);
+
+    const int32 ImageIndex = Animation->GetFrameIndexAtFrame(Frame);
+    if (ImageIndex < 0 || ImageIndex >= NumCookedImages)
+    {
+        // The frame is rendered empty: the target has no image left for a late one to keep.
+        bShowsCookedImage = false;
+        return true;
+    }
+
+    // An offline render shows each frame with its own image, and a target that shows no image has none to keep.
+    EOdysseyAnimationLateImageBehaviour Behaviour = LateImageBehaviour;
+    const bool bIsOfflineRender = FApp::UseFixedTimeStep() || FApp::IsBenchmarking();
+    if (bIsOfflineRender || !bShowsCookedImage)
+    {
+        Behaviour = EOdysseyAnimationLateImageBehaviour::Wait;
+    }
+
+    const TSharedPtr<const FOdysseyAnimationImageTexture> CookedImage = Stream.Acquire(ImageIndex, Behaviour);
+    if (!CookedImage.IsValid())
+    {
+        return false;
+    }
+
+    AnimationContext.CookedImage = CookedImage;
+    bShowsCookedImage = true;
+    return true;
+}
+
+FOdysseyAnimationImageStream&
+UOdysseyAnimationPlayer::FindOrCreateImageStream()
+{
+    // Compared at each call: the animation also changes through an undo or the details panel.
+    const UOdysseyAnimation* const StreamAnimation = ImageStreamAnimation.Get();
+    if (!ImageStream.IsValid() || StreamAnimation != Animation)
+    {
+        ImageStream.Reset();
+        const FOdysseyAnimationCookedImages& CookedImages = Animation->GetCookedImages();
+        ImageStream = MakeUnique<FOdysseyAnimationImageStream>(CookedImages);
+        ImageStreamAnimation = Animation;
+        bShowsCookedImage = false;
+    }
+    return *ImageStream;
+}
+
+FInt32Range
+UOdysseyAnimationPlayer::GetReadRange() const
+{
+    const FInt32Range FrameRange = Animation->GetFrameRange();
+    if (PlayRange != EOdysseyAnimationPlayerPlayRange::Custom)
+    {
+        return FrameRange;
+    }
+
+    // Past the frames of the animation, the pre and post behaviours pick the frame shown among all of them.
+    const FInt32Range CustomRange = FInt32Range::Inclusive(CustomPlayRangeStartFrame.Value, CustomPlayRangeEndFrame.Value);
+    if (!FrameRange.Contains(CustomRange))
+    {
+        return FrameRange;
+    }
+    return CustomRange;
 }
 
 void
@@ -641,6 +748,9 @@ UOdysseyAnimationPlayer::OnRenderingChanged(const FOdysseyRenderingChangedEvent&
 void
 UOdysseyAnimationPlayer::AnimationChanged()
 {
+    // The stream reads the images of the previous animation.
+    ImageStream.Reset();
+
     if (RenderTarget)
     {
         //Reinitialize the RenderTArget if it already exists
@@ -666,6 +776,7 @@ UOdysseyAnimationPlayer::LODGroupChanged()
 
     mInvalidTileMap.Clear();
     mImageRenderingComposition.Empty();
+    bShowsCookedImage = false;
     UpdateTexture();
 }
 
@@ -717,6 +828,18 @@ EOdysseyAnimationPlayerPlayRange
 UOdysseyAnimationPlayer::GetPlayRange() const
 {
     return PlayRange;
+}
+
+void
+UOdysseyAnimationPlayer::SetLateImageBehaviour(const EOdysseyAnimationLateImageBehaviour InLateImageBehaviour)
+{
+    LateImageBehaviour = InLateImageBehaviour;
+}
+
+EOdysseyAnimationLateImageBehaviour
+UOdysseyAnimationPlayer::GetLateImageBehaviour() const
+{
+    return LateImageBehaviour;
 }
 
 void
@@ -953,6 +1076,8 @@ void
 UOdysseyAnimationPlayer::BeginDestroy()
 {
     StopUpdating();
+    // Here, on the game thread, where its reads are stopped; not in the destructor.
+    ImageStream.Reset();
     Super::BeginDestroy();
 }
 

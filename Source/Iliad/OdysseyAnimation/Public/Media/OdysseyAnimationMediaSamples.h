@@ -12,6 +12,7 @@
 #include "TickableEditorObject.h"
 #endif
 
+#include "OdysseyAnimationImageStream.h"
 #include "OdysseyRenderingAbility.h"
 #include "OdysseyInvalidTileMap.h"
 
@@ -19,6 +20,7 @@ class FOdysseyAnimationMediaPlayer;
 class FOdysseyAnimationMediaControls;
 class UOdysseyAnimation;
 class UTextureRenderTarget2D;
+struct FOdysseyRenderContext;
 
 #if WITH_EDITOR
     /*
@@ -73,6 +75,17 @@ private:
     void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
     int GetFrameIndexAtTime(FTimespan iTime) const;
 
+    /**
+     * @brief Gives a render request the cooked image its frame shows, read ahead with the next images of the animation
+     *
+     * Waits for the image: a sample shows the image of its time.
+     *
+     * @param InOutRenderContext The request, which names its frame; it receives the texture of the image
+     * @return False when the image cannot be read: the request is not to be rendered, and the render target keeps
+     *         the image it shows. True otherwise, also for a frame that shows no cooked image
+     */
+    bool AcquireCookedImage(FOdysseyRenderContext& InOutRenderContext);
+
 private:
     UOdysseyAnimation* mAnimation;
     TWeakPtr<FOdysseyAnimationMediaPlayer> mPlayer;
@@ -83,4 +96,7 @@ private:
     TStrongObjectPtr<UTextureRenderTarget2D> mRenderTarget; //PATCH: Needs to be in this class, otherwise gets destriyed on the wrong thread
     FOdysseyInvalidTileMap mInvalidTileMap;
     uint64 mRenderType = EOdysseyRenderingType::Render;
+
+    /** The stream of the cooked images of the animation; valid between OnOpen() and OnClose(). */
+    TUniquePtr<FOdysseyAnimationImageStream> ImageStream;
 };

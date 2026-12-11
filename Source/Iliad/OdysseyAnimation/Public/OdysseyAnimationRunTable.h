@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 
+#include "OdysseyAnimationReadDirection.h"
 #include "OdysseyAnimationRun.h"
 
 #include "OdysseyAnimationRunTable.generated.h"
@@ -33,6 +34,21 @@ public:
     /** Returns the index of the run holding a frame, or INDEX_NONE when the frame is outside GetFrameRange(). */
     int32 FindRun(int32 Frame) const;
 
+    /**
+     * @brief Finds the images a reader showing a frame shows next
+     *
+     * The reader goes from run to run in its direction and, past the last run of its range, starts again from the
+     * other end of the range.
+     *
+     * @param Frame The frame the reader shows
+     * @param Direction The way the reader goes through the frames
+     * @param ReadRange The frames the reader plays, between two closed bounds; the frames outside GetFrameRange() are ignored
+     * @param MaxNumImages The greatest number of images to return
+     * @return The indices of the distinct images, the image of Frame first; empty when Frame is outside GetFrameRange().
+     *         The runs that have no image give none
+     */
+    [[nodiscard]] TArray<int32> FindUpcomingImages(int32 Frame, EOdysseyAnimationReadDirection Direction, FInt32Range ReadRange, int32 MaxNumImages) const;
+
     /** Returns the runs, in frame order. */
     TConstArrayView<FOdysseyAnimationRun> GetRuns() const;
 
@@ -42,6 +58,9 @@ public:
 private:
     /** Computes RunEnds from Runs. */
     void RebuildRunEnds();
+
+    /** Returns the run a reader shows after the run at RunIndex, in a range of runs it starts again from the other end of. */
+    int32 FindNextRun(int32 RunIndex, EOdysseyAnimationReadDirection Direction, int32 FirstRunIndex, int32 LastRunIndex) const;
 
     /** The frame the first run starts at. */
     UPROPERTY()

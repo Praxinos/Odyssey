@@ -8,7 +8,12 @@
 
 #include "Media/OdysseyAnimationMediaPlayer.h"
 #include "Media/OdysseyAnimationMediaTextureSample.h"
+#include "OdysseyAnimation.h"
+#include "OdysseyAnimationCookedImages.h"
+#include "OdysseyAnimationImageTexture.h"
+#include "OdysseyAnimationReadDirection.h"
 #include "OdysseyAnimationRenderContext.h"
+#include "OdysseyAnimationRunTable.h"
 
 FOdysseyAnimationMediaSamples::FOdysseyAnimationMediaSamples()
     : mAnimation(nullptr)
@@ -39,6 +44,9 @@ FOdysseyAnimationMediaSamples::OnOpen(UOdysseyAnimation* iAnimation)
     mImageRenderingComposition.Empty();
 
     mInvalidTileMap = FOdysseyInvalidTileMap(64, mAnimation->GetWidth(), mAnimation->GetHeight());
+
+    const FOdysseyAnimationCookedImages& CookedImages = mAnimation->GetCookedImages();
+    ImageStream = MakeUnique<FOdysseyAnimationImageStream>(CookedImages);
 }
 
 uint64
@@ -73,6 +81,8 @@ FOdysseyAnimationMediaSamples::OnClose()
 
     mInvalidTileMap.Clear();
 
+    // Here, on the game thread, where its reads are stopped; not in the destructor.
+    ImageStream.Reset();
     mAnimation = nullptr;
     mSample = nullptr;
     mRenderTarget = nullptr;
@@ -343,10 +353,55 @@ FOdysseyAnimationMediaSamples::Update(int iFrameIndex, int64 iSequenceIndex, int
     if ( imageRenderingComposition == mImageRenderingComposition )
         return;
 
-    mImageRenderingComposition = imageRenderingComposition;
-
     FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(mCurrentFrameIndex));
+    if (!AcquireCookedImage(RenderContext))
+    {
+        // The composition is not recorded: the next sample finds the frame still to render.
+        return;
+    }
+
+    mImageRenderingComposition = imageRenderingComposition;
     mAnimation->Render_GameThread(mRenderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
+}
+
+bool
+FOdysseyAnimationMediaSamples::AcquireCookedImage(FOdysseyRenderContext& InOutRenderContext)
+{
+    const FOdysseyAnimationCookedImages& CookedImages = mAnimation->GetCookedImages();
+    const int32 NumCookedImages = CookedImages.Num();
+    if (!ImageStream.IsValid() || NumCookedImages == 0)
+    {
+        // The animation renders its editable content.
+        return true;
+    }
+
+    EOdysseyAnimationReadDirection Direction = EOdysseyAnimationReadDirection::Forward;
+    const TSharedPtr<FOdysseyAnimationMediaControls> Controls = mControls.Pin();
+    if (Controls.IsValid() && Controls->GetRate() < 0.f)
+    {
+        Direction = EOdysseyAnimationReadDirection::Backward;
+    }
+    const FInt32Range ReadRange = mAnimation->GetFrameRange();
+    const int32 Capacity = ImageStream->GetCapacity();
+    const FOdysseyAnimationRunTable& RunTable = mAnimation->GetRunTable();
+    const TArray<int32> UpcomingImages = RunTable.FindUpcomingImages(mCurrentFrameIndex, Direction, ReadRange, Capacity);
+    ImageStream->Request(UpcomingImages);
+
+    const int32 ImageIndex = mAnimation->GetFrameIndexAtFrame(mCurrentFrameIndex);
+    if (ImageIndex < 0 || ImageIndex >= NumCookedImages)
+    {
+        return true;
+    }
+
+    const TSharedPtr<const FOdysseyAnimationImageTexture> CookedImage = ImageStream->Acquire(ImageIndex, EOdysseyAnimationLateImageBehaviour::Wait);
+    if (!CookedImage.IsValid())
+    {
+        return false;
+    }
+
+    FOdysseyAnimationRenderContext& AnimationContext = InOutRenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>();
+    AnimationContext.CookedImage = CookedImage;
+    return true;
 }
 
 void
@@ -390,9 +445,15 @@ FOdysseyAnimationMediaSamples::Render()
     if ( mInvalidTileMap.InvalidTiles().IsEmpty() )
         return;
 
+    FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(mCurrentFrameIndex));
+    if (!AcquireCookedImage(RenderContext))
+    {
+        // The tiles stay invalid: the next tick renders them.
+        return;
+    }
+
     for (const FIntRect& rect : mInvalidTileMap.InvalidRects())
     {
-        FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(mCurrentFrameIndex));
         mAnimation->Render_GameThread(mRenderTarget.Get(), EOdysseyRenderingType::Render, rect, &RenderContext);
     }
 
