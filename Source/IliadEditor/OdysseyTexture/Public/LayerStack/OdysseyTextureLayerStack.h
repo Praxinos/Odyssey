@@ -31,9 +31,10 @@ enum class EOdysseyTextureLayerStackTextureUpdateMode
 /**
  * The layers of a texture, edited in the painter editor.
  *
- * Owned by the UOdysseyTextureLayerStackUserData of the texture (asset user data). The stack renders its layers on the GPU
- * into its RenderTarget (transient, in the compositing format), then writes the render into the source of the texture:
- * UpdateTexture() reads it back to the CPU (TODO(GPU-tools): FastUpdateTexture() while editing).
+ * Owned by the UOdysseyTextureLayerStackUserData of the texture (asset user data). The stack renders its layers into the texture:
+ * - The source of the texture, which is saved, holds the final render (EOdysseyRenderingType::Render).
+ * - While the texture is edited, the texture displays the edited render (EOdysseyRenderingType::Editor), which shows
+ *   the view preview and the editor display options of the layers.
  * Layers are blended with encoded colors unless UOdysseyTextureLayerStackUserData::bLinearCompositing is set; the raster
  * layers store linear colors (see Documentation/Doxygen/manual/Architecture/ColorManagement.md).
  */
@@ -157,23 +158,19 @@ private:
 
     void CompressTexture();
     void UncompressTexture();
-    /**
-     * Renders Rects of the layers into the fast-updated texture.
-     *
-     * @param RenderType EOdysseyRenderingType::Editor for the displayed pixels, which show the view preview and the editor
-     *                   display options such as "display only current layer"; EOdysseyRenderingType::Render for the pixels
-     *                   the texture source, which is saved, holds.
-     */
-    void FastUpdateTexture(const TArray<FIntRect>& Rects, uint64 RenderType);
+    /** Renders Rects of the edited render (EOdysseyRenderingType::Editor) into the fast-updated texture, which displays it. */
+    void FastUpdateTexture(const TArray<FIntRect>& Rects);
     void OnRenderPreviewInvalidated(const TArray<FIntRect>& Rects);
     bool HasPreviewOverrides() const;
-    /** Returns true when the displayed pixels may differ from the pixels the texture source holds. */
-    bool DoesDisplayDifferFromSource() const;
-    /** Renders the whole texture with the pixels its source holds (EOdysseyRenderingType::Render). See also RestoreDisplayedPixels. */
-    void RenderSourcePixels();
-    /** Invalidates the whole texture so that its next update renders the displayed pixels again. */
-    void RestoreDisplayedPixels();
+    /** Renders Rects of the final render (EOdysseyRenderingType::Render) into the same areas of OutDestination. */
+    void RenderFinalPixels(TConstArrayView<FIntRect> Rects, ::ULIS::FBlock& OutDestination);
+    /** Writes the final render of the whole texture into its source; the displayed pixels are kept. */
     void UpdateTextureSource();
+    /**
+     * Uploads the edited render the surface holds into the texture resource, without rendering it again.
+     * Called once the texture resource was rebuilt from the source, which holds the final render.
+     */
+    void UploadDisplayedPixels();
 
     //React to Texture property changes, updating texture source if we are in fast update
     void OnPreGlobalObjectPropertyChanged(UObject* iObject, const FEditPropertyChain& iEditPropertyChain);
@@ -193,6 +190,8 @@ private:
     FOdysseyInvalidTileMap mInvalidTileMap;
     TSharedPtr<FOdysseyRenderPreview> mRenderPreview;
     FDelegateHandle mRenderPreviewInvalidatedHandle;
+    /** True when a property change rebuilds the texture resource from the source: the next tick uploads the displayed pixels. */
+    bool bUploadDisplayedPixels = false;
 
 public:
     UPROPERTY(Transient)

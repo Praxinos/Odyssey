@@ -32,6 +32,8 @@
 #include "OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyRenderingAbility.h"
+#include "OdysseyRenderingType.h"
+#include "OdysseySurfaceTexture2DEditable.h"
 #include "OdysseyTextureLayerImageVector.h"
 #include "OdysseyTextureLayerStack.h"
 #include "OdysseyTextureLayerStackUserData.h"
@@ -151,6 +153,12 @@ TArray<FLinearColor> ReadNode(const IOdysseyTextureRenderingAbility* Node, FIntP
     TextureTests::EEditSessionDisplay SessionDisplay = TextureTests::EEditSessionDisplay::Shown)
 {
     return TextureTests::ReadRenderPipeline(Node, Size, SessionDisplay);
+}
+
+/** Renders the pipeline of a node of the default size as an editor view does: with the display options of the vector layers. */
+TArray<FLinearColor> ReadEditorNode(const IOdysseyTextureRenderingAbility* Node)
+{
+    return TextureTests::ReadRenderPipeline(Node, FIntPoint(Width, Height), TextureTests::EEditSessionDisplay::Shown, EOdysseyRenderingType::Editor);
 }
 
 /** Checks the color of a pixel of a render of the default size. */
@@ -346,8 +354,9 @@ bool FOdysseyTextureVectorStackRenderTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureVectorDrawingFlagsTest, "Odyssey.Texture.Vector.DrawingFlags", Odyssey::TextureLayerVectorTests::Flags)
 
 /**
- * The rendered tiles are kept until the scene asks for a redraw. Toggling the colors or the wireframe of the layer renders the whole canvas again:
- * the scene is changed without telling the layer, so only a new render of the whole canvas shows the change.
+ * The rendered tiles are kept until the scene asks for a redraw. The scene is changed without telling the layer, so only a new render
+ * of the whole canvas shows the change: toggling a display option renders the whole canvas of the editor render, while the final render,
+ * which editor renders show without display options, is kept.
  */
 bool FOdysseyTextureVectorDrawingFlagsTest::RunTest(const FString& Parameters)
 {
@@ -370,19 +379,22 @@ bool FOdysseyTextureVectorDrawingFlagsTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Without a redraw request, no tile is written"), Writes.Count, 0);
 
     Layer->SetIsColored(false);
-    CheckUniform(*this, TEXT("An uncolored scene is drawn with its monochrome color"), ReadNode(Layer), Linear(Monochrome, false), Precision);
+    const TArray<FLinearColor> Uncolored = ReadEditorNode(Layer);
+    const FLinearColor ExpectedMonochrome = Linear(Monochrome, false);
+    CheckUniform(*this, TEXT("An uncolored scene is drawn with its monochrome color on the whole canvas"), Uncolored, ExpectedMonochrome, Precision);
     Layer->SetIsColored(true);
-    CheckUniform(*this, TEXT("Colors are rendered again on the whole canvas"), ReadNode(Layer), Linear(OtherFill, false), Precision);
+    const TArray<FLinearColor> Colored = ReadEditorNode(Layer);
+    const FLinearColor ExpectedFill = Linear(Fill, false);
+    CheckUniform(*this, TEXT("Without display options, editor renders show the kept tiles of the final render"), Colored, ExpectedFill, Precision);
 
-    SetSceneColor(Layer, Fill, false);
-    const int32 WritesBeforeWireframe = Writes.Count;
     Layer->SetIsWireframe(true);
     // The scene has no path: the wireframe draws nothing over the background.
-    CheckUniform(*this, TEXT("The wireframe toggle renders the whole canvas again"), ReadNode(Layer), Linear(Fill, false), Precision);
-    TestEqual(TEXT("The wireframe toggle writes the tiles once"), Writes.Count, WritesBeforeWireframe + 1);
-    SetSceneColor(Layer, OtherFill, false);
+    const TArray<FLinearColor> Wireframe = ReadEditorNode(Layer);
+    const FLinearColor ExpectedOtherFill = Linear(OtherFill, false);
+    CheckUniform(*this, TEXT("The wireframe toggle renders the editor render on the whole canvas"), Wireframe, ExpectedOtherFill, Precision);
     Layer->SetIsWireframe(false);
-    CheckUniform(*this, TEXT("Turning the wireframe off renders the whole canvas again"), ReadNode(Layer), Linear(OtherFill, false), Precision);
+    const TArray<FLinearColor> WithoutWireframe = ReadEditorNode(Layer);
+    CheckUniform(*this, TEXT("Turning the wireframe off shows the kept tiles of the final render again"), WithoutWireframe, ExpectedFill, Precision);
 
     // The flags are display options: toggling them within a transaction records nothing to undo.
     const int32 QueueLength = GEditor->Trans->GetQueueLength();
@@ -394,6 +406,50 @@ bool FOdysseyTextureVectorDrawingFlagsTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Toggling the display options adds nothing to the undo history"), GEditor->Trans->GetQueueLength(), QueueLength);
     TestTrue(TEXT("The wireframe is kept"), Layer->IsWireframe());
     TestFalse(TEXT("The colors are kept off"), Layer->IsColored());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureVectorDisplayOptionsFinalRenderTest, "Odyssey.Texture.Vector.DisplayOptionsKeepFinalRender", Odyssey::TextureLayerVectorTests::Flags)
+
+/**
+ * The display options change the editor renders only: while they are toggled and the editor renders are drawn,
+ * the final render keeps showing the scene in its colors and none of its tiles is written.
+ */
+bool FOdysseyTextureVectorDisplayOptionsFinalRenderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TextureLayerVectorTests;
+    const float Precision = Tolerance(false);
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const NewTexture = MakeTexture(TransientPackage, false);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
+    SetSceneColor(Layer, Fill);
+    const TArray<FLinearColor> Final = ReadNode(Layer);
+    const FLinearColor ExpectedFill = Linear(Fill, false);
+    CheckUniform(*this, TEXT("The final render shows the scene in its colors"), Final, ExpectedFill, Precision);
+    FOdysseyVectorContent& Content = Layer->GetVectorContent();
+    UOdysseyTiledImage* const Image = Content.GetTiledImage();
+    if (!TestNotNull(TEXT("The final render is held by a tiled image"), Image))
+    {
+        return false;
+    }
+    FModifyCounter Writes(Image);
+
+    Layer->SetIsColored(false);
+    const TArray<FLinearColor> Uncolored = ReadEditorNode(Layer);
+    const FLinearColor ExpectedMonochrome = Linear(Monochrome, false);
+    CheckUniform(*this, TEXT("The editor render shows the scene without its colors"), Uncolored, ExpectedMonochrome, Precision);
+    Layer->SetIsWireframe(true);
+    const TArray<FLinearColor> Wireframe = ReadEditorNode(Layer);
+    CheckUniform(*this, TEXT("The editor render shows the wireframe of the uncolored scene"), Wireframe, ExpectedMonochrome, Precision);
+    const TArray<FLinearColor> FinalWithOptions = ReadNode(Layer);
+    CheckUniform(*this, TEXT("The final render still shows the scene in its colors"), FinalWithOptions, ExpectedFill, Precision);
+    Layer->SetIsColored(true);
+    Layer->SetIsWireframe(false);
+    const TArray<FLinearColor> EditorWithoutOptions = ReadEditorNode(Layer);
+    CheckUniform(*this, TEXT("Without display options, the editor render shows the scene in its colors"), EditorWithoutOptions, ExpectedFill, Precision);
+    TestEqual(TEXT("Toggling the display options writes no tile of the final render"), Writes.Count, 0);
     return true;
 }
 
@@ -730,8 +786,7 @@ bool FOdysseyTextureVectorReloadBytesTest::RunTest(const FString& Parameters)
         TStrongObjectPtr<UTexture2D> Texture(NewTexture);
         UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
         UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
-        // Without colors, the scene is drawn as an opaque fill of its monochrome color.
-        Layer->SetIsColored(false);
+        SetSceneColor(Layer, Fill);
         const FString AssetName = Texture->GetName();
         const bool bSaved = File.Save(Package, Texture.Get());
         if (!TestTrue(Encoding + TEXT(": save the texture"), bSaved))
@@ -759,8 +814,86 @@ bool FOdysseyTextureVectorReloadBytesTest::RunTest(const FString& Parameters)
         }
 
         const TArray<FColor> LoadedBytes = ReadTextureBytes(LoadedTexture);
-        CheckUniformBytes(*this, Encoding + TEXT(": a reloaded vector layer writes the bytes of its render"), LoadedBytes, Monochrome);
+        CheckUniformBytes(*this, Encoding + TEXT(": a reloaded vector layer writes the bytes of its render"), LoadedBytes, Fill);
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureVectorDisplayOptionsSourceTest, "Odyssey.Texture.Vector.DisplayOptionsStayOutOfSource", Odyssey::TextureLayerVectorTests::Flags)
+
+/**
+ * While the texture is edited with the colors of a vector layer off, its displayed pixels show the scene in its monochrome color,
+ * whereas its source, written when it is saved, shows the scene in its colors; the save keeps the displayed pixels.
+ */
+bool FOdysseyTextureVectorDisplayOptionsSourceTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TextureLayerVectorTests;
+    // This temporary fixture tests the saved source, not project asset validation.
+    FScopedDisableValidateOnSave DisableValidation;
+    TextureTests::FTemporaryPackageFile File(TEXT("/OdysseyTextureVectorTests/"));
+    UPackage* const Package = File.CreatePackage();
+    UTexture2D* const NewTexture = MakeTexture(Package, false);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
+    UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
+    Stack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Instantaneous);
+    Stack->ActivateTextureFastUpdate();
+    ON_SCOPE_EXIT { Stack->InactivateTextureFastUpdate(); };
+    // Edited once the edition started: only the save writes the scene into the source.
+    SetSceneColor(Layer, Fill);
+    Layer->SetIsColored(false);
+
+    // The vector layer, opaque on the whole canvas, hides the pattern of the texture.
+    Stack->UpdateTexture(true);
+    const TSharedPtr<FOdysseySurfaceTexture2DEditable> Surface = Stack->GetSurface();
+    if (!TestTrue(TEXT("The edited texture has a surface"), Surface.IsValid()))
+    {
+        return false;
+    }
+    const TSharedPtr<::ULIS::FBlock> Block = Surface->Block();
+    auto ReadDisplayedBytes = [&Block]() -> TArray<FColor>
+    {
+        TArray<FColor> Displayed;
+        Displayed.Reserve(Width * Height);
+        for (int32 PixelY = 0; PixelY < Height; ++PixelY)
+        {
+            for (int32 PixelX = 0; PixelX < Width; ++PixelX)
+            {
+                // The surface of a BGRA8 texture holds its bytes.
+                const uint8* const Pixel = Block->PixelBits(static_cast<uint16>(PixelX), static_cast<uint16>(PixelY));
+                Displayed.Add(FColor(Pixel[2], Pixel[1], Pixel[0], Pixel[3]));
+            }
+        }
+        return Displayed;
+    };
+    const TArray<FColor> Displayed = ReadDisplayedBytes();
+    CheckUniformBytes(*this, TEXT("The displayed texture shows the scene without its colors"), Displayed, Monochrome);
+
+    FImage EditedSource;
+    const bool bReadEdited = Texture->Source.GetMipImage(EditedSource, 0);
+    if (!TestTrue(TEXT("Read the source of the edited texture"), bReadEdited))
+    {
+        return false;
+    }
+    const TArrayView64<FColor> EditedBytes = EditedSource.AsBGRA8();
+    TestNotEqual(TEXT("Before the save, the source does not hold the scene"), EditedBytes[0], Fill);
+
+    const bool bSaved = File.Save(Package, Texture.Get());
+    if (!TestTrue(TEXT("Save the texture"), bSaved))
+    {
+        return false;
+    }
+    FImage Image;
+    const bool bRead = Texture->Source.GetMipImage(Image, 0);
+    if (!TestTrue(TEXT("Read the source of the texture"), bRead))
+    {
+        return false;
+    }
+    const TArrayView64<FColor> SourceBytes = Image.AsBGRA8();
+    const TArray<FColor> Bytes(SourceBytes.GetData(), SourceBytes.Num());
+    CheckUniformBytes(*this, TEXT("A save writes the scene in its colors into the texture source"), Bytes, Fill);
+    const TArray<FColor> DisplayedAfterSave = ReadDisplayedBytes();
+    CheckUniformBytes(*this, TEXT("The displayed texture still shows the scene without its colors after the save"), DisplayedAfterSave, Monochrome);
     return true;
 }
 

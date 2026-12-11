@@ -539,9 +539,11 @@ UOdysseyAnimationPlayer::UpdateTexture()
     uint64 renderType = mRenderType.Get();
     const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = Animation->GetRenderingComposition(renderType, frame.GetFrame().Value);
     TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
-    if ( imageRenderingComposition != mImageRenderingComposition )
+    // e.g. the editor display options are shown when stopped, not while playing.
+    if ( imageRenderingComposition != mImageRenderingComposition || renderType != mRenderedType )
     {
         mImageRenderingComposition = imageRenderingComposition;
+        mRenderedType = renderType;
 
         RenderTarget->WaitForPendingInitOrStreaming();
         FOdysseyRenderContext RenderContext = mRenderPreview ? mRenderPreview->GetContext() : FOdysseyRenderContext();

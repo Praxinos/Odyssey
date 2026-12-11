@@ -22,10 +22,10 @@ struct FOdysseyVectorContentRasterizer;
 /**
  * Vector content shared by vector texture layers and vector animation cells: the render of their vector scene.
  *
- * The scene is the persisted data; its render is a cache, held as linear colors by a tiled image that is never saved.
- * This class creates the image, keeps it up to date with the scene and keeps it from being garbage collected.
- * The image is in the transient package: as its outer, the owner would be kept alive by this reference.
+ * The scene is the persisted data; its renders are caches, held as linear colors by tiled images that are never saved.
  *
+ * - The drawing flags are editor display options: editor renders (EOdysseyRenderingType::Editor) show the scene drawn with them;
+ *   other renders show it drawn without them.
  * - Interactive redraws of the scene are rendered into an edit session, which the views show in place of the tiles.
  * - Other redraws only mark the area to render: the tiles are rendered when the content is displayed, see EnsureRendered().
  * - The scene is rendered by blend2d in 8-bit, by a rasterizer shared by every content of the same size.
@@ -51,7 +51,7 @@ public:
 
     using FGetDescription = TFunction<FDescription()>;
 
-    /** Returns the flags the scene is drawn with, e.g. FOdysseyVectorEngine::DRAWING_WIREFRAME. */
+    /** Returns the display flags the scene is drawn with in editor renders, e.g. FOdysseyVectorEngine::DRAWING_WIREFRAME. */
     using FGetDrawingFlags = TFunction<uint64()>;
 
     /**
@@ -80,16 +80,20 @@ public:
     /** Returns the vector cell whose scene is rendered. */
     const TSharedPtr<FOdysseyVectorCell>& GetCell() const;
 
-    /** Returns the existing image without creating it. */
+    /** Returns the existing image of the renders drawn without display flags, without creating it. */
     UOdysseyTiledImage* GetTiledImage() const;
 
     /**
      * Builds the function rendering the tiles, once brought up to date. Uncommitted edits are shown by the views through the edit session.
      * @param OutRenderFunction The render function.
      * @param ContentTransform Applied to the content before the transform given to the render function.
+     * @param RenderType The EOdysseyRenderingType flags of the render, which select the drawing flags (see the class comment).
      * @return False when there is nothing to render.
      */
-    bool BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform);
+    bool BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform, uint64 RenderType);
+
+    /** Called by the owner when the display flags changed: notifies the owner that the editor renders change; the final render is kept. */
+    void OnDrawingFlagsChanged();
 
 public:
     // FGCObject
@@ -97,12 +101,35 @@ public:
     virtual FString GetReferencerName() const override;
 
 private:
+    /** A render of the scene, kept up to date by areas. */
+    struct FCachedRender
+    {
+        /** The render; created when first rendered. */
+        TObjectPtr<UOdysseyTiledImage> Image;
+        /** The description of the last render; unset when the tiles were never rendered. */
+        TOptional<FDescription> RenderedDescription;
+        /** The drawing flags of the last render. */
+        uint64 RenderedDrawingFlags = 0;
+        /** The bounds of the areas to render into the tiles; unset when the tiles are up to date. */
+        TOptional<FIntRect> PendingRect;
+    };
+
+private:
+    /** Returns the flags the scene is drawn with in a render of the given EOdysseyRenderingType flags. */
+    uint64 GetDrawingFlagsForRenderType(uint64 RenderType) const;
+
+    /** Returns the render drawn with DrawingFlags: the final render without flags, the editor render otherwise. */
+    FCachedRender& SelectRender(uint64 DrawingFlags);
+
     /**
-     * Brings the tiles up to date with the scene: creates the image when missing and renders the areas changed since the last render,
-     * or the whole canvas when the description or the drawing flags changed. Never notifies the owner.
+     * Brings the tiles of a render up to date with the scene: creates the image when missing and renders the areas changed since
+     * the last render, or the whole canvas when the description or the drawing flags changed. Never notifies the owner.
      * @return False when the owner cannot hold content or the rendering is unavailable.
      */
-    bool EnsureRendered();
+    bool EnsureRendered(FCachedRender& InOutRender, uint64 DrawingFlags);
+
+    /** Releases the editor render, ending the edit session started from it. */
+    void ReleaseEditorRender();
 
     void OnRequestRedraw(FOdysseyVectorGroupPaint* Scene, uint64 RedrawFlags);
 
@@ -122,26 +149,25 @@ private:
     /** Returns the area of the canvas the cell asks to redraw; the whole canvas when it does not tell. */
     FIntRect GetRedrawRect(FIntPoint Size) const;
 
+    /** Marks an area to render again in every render. */
     void AddPending(const FIntRect& Rect);
 
 private:
     FGuid RenderingId;
-    /** The render of the scene; created when first rendered. */
-    TObjectPtr<UOdysseyTiledImage> Image;
     TSharedPtr<FOdysseyVectorCell> Cell;
     FGetDescription GetDescription;
     FGetDrawingFlags GetDrawingFlags;
     FOnChanged OnChanged;
 
-    /** The description of the last render; unset when the tiles were never rendered. */
-    TOptional<FDescription> RenderedDescription;
-    /** The drawing flags of the last render. */
-    uint64 RenderedDrawingFlags = 0;
-    /** The bounds of the areas to render into the tiles; unset when the tiles are up to date. */
-    TOptional<FIntRect> PendingRect;
+    /** The render drawn without display flags. */
+    FCachedRender FinalRender;
+    /** The render drawn with the display flags, for editor renders; released while no display flag is set. */
+    FCachedRender EditorRender;
 
     /** The edit session showing interactive redraws, while they are not rendered into the tiles. */
     TSharedPtr<FOdysseyRasterEditSession> Session;
+    /** The render the session started from; null without a session. */
+    FCachedRender* SessionRender = nullptr;
     /** The bounds of the areas rendered into the session. */
     TOptional<FIntRect> SessionBounds;
 

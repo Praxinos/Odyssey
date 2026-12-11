@@ -5,6 +5,7 @@
 #include "OdysseyRenderContext.h"
 
 #include "OdysseyTextureLayerStack.h"
+#include "OdysseyRenderingType.h"
 #include "OdysseyMediaVector.h"
 #include "OdysseyTextureLayerImageVectorImport.h"
 #include "OdysseyTextureLayerImageVectorExport.h"
@@ -161,7 +162,14 @@ UOdysseyTextureLayerImageVector::BuildRenderPipelineInternal(
     const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
 ) const
 {
-    return GetVectorContent().BuildRenderFunction(oRenderFunction, FMatrix::Identity);
+    uint64 RenderType = EOdysseyRenderingType::Render;
+    if (RenderContext)
+    {
+        RenderType = RenderContext->Type;
+    }
+
+    FOdysseyVectorContent& Content = GetVectorContent();
+    return Content.BuildRenderFunction(oRenderFunction, FMatrix::Identity, RenderType);
 }
 
 void
@@ -283,8 +291,8 @@ UOdysseyTextureLayerImageVector::SetIsWireframe(bool Value)
         return;
 
     bIsWireframe = Value;
-    mVectorCell->GetLayer()->RequestRedraw( mVectorCell.Get(), 0 );
-    //RenderingChanged();
+    FOdysseyVectorContent& Content = GetVectorContent();
+    Content.OnDrawingFlagsChanged();
 
     MarkPackageDirty();
 }
@@ -296,8 +304,8 @@ UOdysseyTextureLayerImageVector::SetIsColored(bool Value)
         return;
 
     bIsColored = Value;
-    mVectorCell->GetLayer()->RequestRedraw( mVectorCell.Get(), 0 );
-    //RenderingChanged();
+    FOdysseyVectorContent& Content = GetVectorContent();
+    Content.OnDrawingFlagsChanged();
 
     MarkPackageDirty();
 }

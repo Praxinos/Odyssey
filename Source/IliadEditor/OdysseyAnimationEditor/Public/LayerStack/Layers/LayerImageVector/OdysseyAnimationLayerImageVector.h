@@ -74,7 +74,8 @@ protected:
     virtual void CellsChanged() override;
     void MakeBreakdownTargetMap( std::list<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList );
     void CheckBreakdownTargetMap();
-    void RequestRedrawAllVectorCells();
+    /** Tells the contents of the vector cells that the display flags changed. */
+    void DrawingFlagsChanged();
 
 public:
     virtual TArray<FName> GetRows() const override;

@@ -223,8 +223,18 @@ UOdysseyTextureLayerStack::OnObjectPropertyChanged(UObject* Object, FPropertyCha
 
     // The sRGB setting changes how the layers interpret the bytes of the texture.
     // Changes without property name are ignored: texture compilations send them, while no texture may be compiled.
-    if (PropertyChangedEvent.GetPropertyName() == GET_MEMBER_NAME_CHECKED(UTexture, SRGB))
+    const FName PropertyName = PropertyChangedEvent.GetPropertyName();
+    if (PropertyName == GET_MEMBER_NAME_CHECKED(UTexture, SRGB))
+    {
         ColorSettingsChanged();
+    }
+
+    // Broadcast before the texture rebuilds its resource from the source, which holds the final render.
+    const bool bRebuildsResource = !PropertyName.IsNone() && PropertyChangedEvent.ChangeType != EPropertyChangeType::Interactive;
+    if (bRebuildsResource && mTextureFastUpdateSurface.IsValid())
+    {
+        bUploadDisplayedPixels = true;
+    }
 }
 
 void
@@ -334,7 +344,6 @@ UOdysseyTextureLayerStack::InactivateTextureFastUpdate()
     FCoreUObjectDelegates::OnPreObjectPropertyChanged.RemoveAll(this);
     UPackage::PreSavePackageWithContextEvent.RemoveAll(this);
     UPackage::PackageSavedWithContextEvent.RemoveAll(this);
-    RenderSourcePixels();
     if (mRenderPreview)
     {
         mRenderPreview->OnInvalidated().Remove(mRenderPreviewInvalidatedHandle);
@@ -429,38 +438,6 @@ UOdysseyTextureLayerStack::SetRenderPreview(TSharedPtr<FOdysseyRenderPreview> Pr
     }
 }
 
-void
-UOdysseyTextureLayerStack::RenderSourcePixels()
-{
-    if (!DoesDisplayDifferFromSource() || !mTextureFastUpdateSurface.IsValid())
-    {
-        return;
-    }
-
-    if (!RenderTarget)
-        CreateRenderTarget();
-
-    UpdateRenderTargetFormat();
-    const FIntRect RenderRect = GetDefaultRenderRect();
-    FastUpdateTexture({ RenderRect }, EOdysseyRenderingType::Render);
-}
-
-void
-UOdysseyTextureLayerStack::RestoreDisplayedPixels()
-{
-    if (DoesDisplayDifferFromSource())
-    {
-        OnRenderPreviewInvalidated({});
-    }
-}
-
-bool
-UOdysseyTextureLayerStack::DoesDisplayDifferFromSource() const
-{
-    // "Display only current layer" dims the other layers in Editor renders only.
-    return HasPreviewOverrides() || GetDisplayOnlyCurrentLayer();
-}
-
 bool
 UOdysseyTextureLayerStack::HasPreviewOverrides() const
 {
@@ -495,24 +472,22 @@ UOdysseyTextureLayerStack::OnRenderPreviewInvalidated(const TArray<FIntRect>& Re
 }
 
 void
-UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& Rects, uint64 RenderType)
+UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& Rects)
 {
     UTexture2D* texture = GetTexture();
     if ( !texture )
         return;
 
     FTextureCompilingManager::Get().FinishCompilation({ texture });
-    ETextureSourceFormat textureSourceFormat = texture->Source.GetFormat();
 
-    // The view preview is part of the editor display only.
     const FOdysseyRenderContext* RenderContext = nullptr;
-    if ((RenderType & EOdysseyRenderingType::Editor) && mRenderPreview)
+    if (mRenderPreview)
     {
         RenderContext = &mRenderPreview->GetContext();
     }
     for (const FIntRect& Rect : Rects)
     {
-        Render_GameThread(RenderTarget, RenderType, Rect, RenderContext);
+        Render_GameThread(RenderTarget, EOdysseyRenderingType::Editor, Rect, RenderContext);
     }
 
     //Fence ?
@@ -531,13 +506,51 @@ UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& Rects, uint
 }
 
 void
+UOdysseyTextureLayerStack::RenderFinalPixels(const TConstArrayView<FIntRect> Rects, ::ULIS::FBlock& OutDestination)
+{
+    if (!RenderTarget)
+    {
+        CreateRenderTarget();
+    }
+
+    UpdateRenderTargetFormat();
+    for (const FIntRect& Rect : Rects)
+    {
+        Render_GameThread(RenderTarget, EOdysseyRenderingType::Render, Rect);
+    }
+
+    for (const FIntRect& Rect : Rects)
+    {
+        ReadBackRect(RenderTarget, Rect, OutDestination);
+    }
+}
+
+void
 UOdysseyTextureLayerStack::UpdateTextureSource()
 {
     UTexture2D* texture = GetTexture();
     if ( !texture )
         return;
 
-    CopyBlockDataIntoUTexture(mTextureFastUpdateSurface->Block().Get(), texture);
+    // Rendered apart from the displayed pixels, which may show the view preview and the editor display options.
+    const ETextureSourceFormat SourceFormat = texture->Source.GetFormat();
+    const ::ULIS::eFormat Format = ULISFormatForTextureSourceFormat(SourceFormat);
+    const FIntRect RenderRect = GetDefaultRenderRect();
+    ::ULIS::FBlock SourceBlock(RenderRect.Width(), RenderRect.Height(), Format);
+    RenderFinalPixels({ RenderRect }, SourceBlock);
+    CopyBlockDataIntoUTexture(&SourceBlock, texture);
+}
+
+void
+UOdysseyTextureLayerStack::UploadDisplayedPixels()
+{
+    bUploadDisplayedPixels = false;
+    if (!mTextureFastUpdateSurface.IsValid())
+    {
+        return;
+    }
+
+    mTextureFastUpdateSurface->Invalidate();
 }
 
 void
@@ -550,9 +563,7 @@ UOdysseyTextureLayerStack::OnPreGlobalObjectPropertyChanged(UObject* iObject, co
     if ( texture != Cast<UTexture2D>(iObject) )
         return;
 
-    RenderSourcePixels();
     UpdateTextureSource();
-    RestoreDisplayedPixels();
 }
 
 void
@@ -566,7 +577,6 @@ UOdysseyTextureLayerStack::OnPackagePreSave(UPackage* iPackage, FObjectPreSaveCo
     if ( package != iPackage )
         return;
 
-    RenderSourcePixels();
     CompressTexture();
 }
 
@@ -582,7 +592,7 @@ UOdysseyTextureLayerStack::OnPackageSaved(const FString& iPackageFilename, UPack
         return;
 
     UncompressTexture();
-    RestoreDisplayedPixels();
+    UploadDisplayedPixels();
 }
 
 void
@@ -620,26 +630,15 @@ UOdysseyTextureLayerStack::UpdateTexture(bool iForceRefresh)
     if ( mTextureFastUpdateSurface.IsValid() )
     {
         const TArray<FIntRect> InvalidRects = mInvalidTileMap.InvalidRects();
-        FastUpdateTexture(InvalidRects, EOdysseyRenderingType::Editor);
+        FastUpdateTexture(InvalidRects);
     }
     else
     {
-        TArray<FIntRect> invalidRects = mInvalidTileMap.InvalidRects();
-
-        for (const FIntRect& rect : invalidRects)
-        {
-            Render_GameThread(RenderTarget, EOdysseyRenderingType::Render, rect);
-        }
-
+        // Not edited: the texture shows its source.
+        const TArray<FIntRect> InvalidRects = mInvalidTileMap.InvalidRects();
         ::ULIS::eFormat format = ULISFormatForTextureSourceFormat(texture->Source.GetFormat());
         TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> dst = MakeShareable(NewBlockFromUTextureData(texture, format));
-
-        //Fence ?
-        for (const FIntRect& rect : invalidRects)
-        {
-            ReadBackRect(RenderTarget, rect, *dst);
-        }
-
+        RenderFinalPixels(InvalidRects, *dst);
         CopyBlockDataIntoUTexture(dst.Get(), texture);
 
         texture->UpdateResource();
@@ -651,6 +650,11 @@ UOdysseyTextureLayerStack::UpdateTexture(bool iForceRefresh)
 void
 UOdysseyTextureLayerStack::Tick(float DeltaTime)
 {
+    if (bUploadDisplayedPixels)
+    {
+        UploadDisplayedPixels();
+    }
+
     if (mTextureUpdateMode != EOdysseyTextureLayerStackTextureUpdateMode::OnTick)
         return;
 

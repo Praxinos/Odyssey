@@ -170,19 +170,15 @@ UOdysseyAnimationLayerImageVector::Serialize(FArchive& Ar)
 }
 
 void
-UOdysseyAnimationLayerImageVector::RequestRedrawAllVectorCells()
+UOdysseyAnimationLayerImageVector::DrawingFlagsChanged()
 {
     for (UOdysseyAnimationCell* cell : Cells)
     {
         // note: a cell can be nullptr
-        if ( cell && cell->IsA<UOdysseyAnimationCellImageVector>() )
+        if (UOdysseyAnimationCellImageVector* VectorCell = Cast<UOdysseyAnimationCellImageVector>(cell))
         {
-            UOdysseyAnimationCellImageVector* cellVector = Cast<UOdysseyAnimationCellImageVector>(cell);
-
-            if( cellVector )
-            {
-                mVectorLayer->RequestRedraw( cellVector->GetVectorCell(), 0 );
-            }
+            FOdysseyVectorContent& Content = VectorCell->GetVectorContent();
+            Content.OnDrawingFlagsChanged();
         }
     }
 }
@@ -195,7 +191,7 @@ UOdysseyAnimationLayerImageVector::SetIsWireframe(bool Value)
 
     bIsWireframe = Value;
 
-    RequestRedrawAllVectorCells();
+    DrawingFlagsChanged();
 
     RenderingChanged();
 
@@ -210,7 +206,7 @@ UOdysseyAnimationLayerImageVector::SetIsColored(bool Value)
 
     bIsColored = Value;
 
-    RequestRedrawAllVectorCells();
+    DrawingFlagsChanged();
 
     RenderingChanged();
 

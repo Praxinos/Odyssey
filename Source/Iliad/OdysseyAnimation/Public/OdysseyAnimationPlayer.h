@@ -386,6 +386,8 @@ private:
     FFrameTime mCurrentFrame; //Current frame when stopped (also the frame currently edited by the editor)
     FFrameTime mDisplayedFrame; //Displayed frame when playing / Scrubbing / Paused (always in animation bounds)
     TArray<FGuid>   mImageRenderingComposition;
+    /** The EOdysseyRenderingType flags of the render the render target holds: a render of other flags renders the whole frame again. */
+    uint64 mRenderedType = EOdysseyRenderingType::Render;
     FOdysseyInvalidTileMap mInvalidTileMap;
     TSharedPtr<FOdysseyRenderPreview> mRenderPreview;
     FDelegateHandle mRenderPreviewInvalidatedHandle;

@@ -19,12 +19,14 @@
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationBakedFrame.h"
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationCellImageVector.h"
 #include "OdysseyAnimationEditorData.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerImageVector.h"
 #include "OdysseyAnimationLayerStackUserData.h"
+#include "OdysseyAnimationPlayer.h"
 #include "OdysseyRasterContentBlocks.h"
 #include "OdysseyRenderingType.h"
 #include "OdysseyTiledImage.h"
@@ -47,6 +49,9 @@ using Odyssey::AnimationEditorTests::CheckUniform;
 /** The colors the scene fills the canvas with; asymmetric, so that swapped channels are detected. */
 const FColor Fill(200, 40, 120, 255);
 const FColor OtherFill(30, 180, 90, 255);
+
+/** The color a scene is drawn with when its layer shows no colors: the default monochrome color of FOdysseyVectorGroupPaint. */
+const FColor Monochrome(160, 160, 160, 255);
 
 /** Creates an animation with one layer of the given class, holding one cell of the given class exposed on two frames. */
 UOdysseyAnimation* MakeAnimation(UObject* Outer, EOdysseyAnimationFormat Format, UClass* LayerClass, UClass* CellClass)
@@ -420,6 +425,110 @@ bool FOdysseyAnimationVectorPersistenceTest::RunTest(const FString& Parameters)
     }
     TestNull(TEXT("The former render texture is not saved again"), FindObject<UTexture2D>(FirstVectorCell(Reloaded), TEXT("Texture")));
     CheckUniform(*this, TEXT("The resaved cell renders its scene"), Render(Reloaded, 0, EOdysseyRenderingType::Render), Linear(Fill, Format), Precision);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorDisplayOptionsBakeTest, "Odyssey.Animation.Vector.DisplayOptionsStayOutOfBake", Odyssey::AnimationVectorTests::Flags)
+
+/**
+ * The colors off and the wireframe of a vector layer are display options: the editor shows the scene drawn with them,
+ * whereas the frames baked when the animation is saved, and so cooked, show the scene in its colors.
+ */
+bool FOdysseyAnimationVectorDisplayOptionsBakeTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
+    const float Precision = Tolerance(Format);
+    const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    const Odyssey::AnimationEditorTests::FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationVectorTest/"));
+    const FString PackageName = MountPoint.Mount + Id;
+    const FString Filename = MountPoint.Directory / (Id + TEXT(".uasset"));
+    IFileManager& FileManager = IFileManager::Get();
+    FileManager.MakeDirectory(*MountPoint.Directory, true);
+    ON_SCOPE_EXIT { FileManager.Delete(*Filename); };
+
+    UPackage* Package = CreatePackage(*PackageName);
+    UOdysseyAnimation* const NewAnimation = MakeVectorAnimation(Package, Format, Fill);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation.Get());
+    UOdysseyAnimationLayer* const CellLayer = Cell->GetLayer();
+    UOdysseyAnimationLayerImageVector* Layer = CastChecked<UOdysseyAnimationLayerImageVector>(CellLayer);
+    Layer->SetIsColored(false);
+    // The scene has no path: the wireframe draws nothing over the monochrome background.
+    Layer->SetIsWireframe(true);
+    const FLinearColor ExpectedMonochrome = Linear(Monochrome, Format);
+    const TArray<FLinearColor> EditorPixels = Render(Animation.Get(), 0, EOdysseyRenderingType::Editor);
+    CheckUniform(*this, TEXT("The editor shows the scene without its colors"), EditorPixels, ExpectedMonochrome, Precision);
+
+    // The frames are baked in UOdysseyAnimation::PreSave(), which any save calls.
+    const FSavePackageArgs Args = Odyssey::AnimationEditorTests::MakeTestSaveArgs();
+    const bool bSaved = UPackage::SavePackage(Package, Animation.Get(), *Filename, Args);
+    if (!TestTrue(TEXT("Save the animation"), bSaved))
+    {
+        return false;
+    }
+    const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames = Animation->GetBakedFrames();
+    if (!TestEqual(TEXT("The cell shown on two frames is baked once"), BakedFrames.Num(), 1))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> Baked = Odyssey::AnimationEditorTests::DecodedPixels(BakedFrames[0]);
+    const FLinearColor ExpectedFill = Linear(Fill, Format);
+    CheckUniform(*this, TEXT("The baked frame shows the scene in its colors"), Baked, ExpectedFill, Precision);
+    const TArray<FLinearColor> EditorPixelsAfterSave = Render(Animation.Get(), 0, EOdysseyRenderingType::Editor);
+    CheckUniform(*this, TEXT("The editor still shows the scene without its colors"), EditorPixelsAfterSave, ExpectedMonochrome, Precision);
+    return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorDisplayOptionsPlayerTest, "Odyssey.Animation.Vector.DisplayOptionsFollowPlayerRenderType", Odyssey::AnimationVectorTests::Flags)
+
+/**
+ * A player shows the display options of a vector layer while it renders for the editor, not while it renders the final frames,
+ * e.g. when playing: switching back to editor renders shows them again.
+ */
+bool FOdysseyAnimationVectorDisplayOptionsPlayerTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    const EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
+    const float Precision = Tolerance(Format);
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeVectorAnimation(TransientPackage, Format, Fill);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation.Get());
+    UOdysseyAnimationLayer* const CellLayer = Cell->GetLayer();
+    UOdysseyAnimationLayerImageVector* Layer = CastChecked<UOdysseyAnimationLayerImageVector>(CellLayer);
+    Layer->SetIsColored(false);
+
+    UOdysseyAnimationPlayer* const NewPlayer = NewObject<UOdysseyAnimationPlayer>();
+    TStrongObjectPtr<UOdysseyAnimationPlayer> Player(NewPlayer);
+    Player->SetRenderType(EOdysseyRenderingType::Editor);
+    Player->SetAnimation(Animation.Get());
+    // The player updates its render target when it ticks, as in the editor.
+    FTickableEditorObject* const Tickable = Player.Get();
+    auto ReadPlayer = [&Player, Tickable]() -> TArray<FLinearColor>
+    {
+        UTextureRenderTarget2D* const Target = Player->GetRenderTarget();
+        Tickable->Tick(0.0f);
+        if (!Target)
+        {
+            UE_LOGF(LogTemp, Error, "The player of %ls has no render target.", *GetNameSafe(Player->GetAnimation()));
+            return {};
+        }
+        return Odyssey::AnimationEditorTests::ReadPixels(Target);
+    };
+
+    const FLinearColor ExpectedMonochrome = Linear(Monochrome, Format);
+    const FLinearColor ExpectedFill = Linear(Fill, Format);
+    const TArray<FLinearColor> Editor = ReadPlayer();
+    CheckUniform(*this, TEXT("Editor renders show the scene without its colors"), Editor, ExpectedMonochrome, Precision);
+    Player->SetRenderType(EOdysseyRenderingType::Render);
+    const TArray<FLinearColor> Final = ReadPlayer();
+    CheckUniform(*this, TEXT("Final renders show the scene in its colors"), Final, ExpectedFill, Precision);
+    Player->SetRenderType(EOdysseyRenderingType::Editor);
+    const TArray<FLinearColor> EditorAgain = ReadPlayer();
+    CheckUniform(*this, TEXT("Back to editor renders, the scene is shown without its colors again"), EditorAgain, ExpectedMonochrome, Precision);
     return true;
 }
 

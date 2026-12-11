@@ -11,6 +11,7 @@
 #include "UObject/Package.h"
 
 #include "OdysseyRasterEditSession.h"
+#include "OdysseyRenderingType.h"
 #include "OdysseyTiledImageRendering.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
@@ -124,11 +125,33 @@ FOdysseyVectorContent::GetCell() const
 UOdysseyTiledImage*
 FOdysseyVectorContent::GetTiledImage() const
 {
-    return Image;
+    return FinalRender.Image;
+}
+
+uint64
+FOdysseyVectorContent::GetDrawingFlagsForRenderType(const uint64 RenderType) const
+{
+    if (!(RenderType & EOdysseyRenderingType::Editor) || !GetDrawingFlags)
+    {
+        return 0;
+    }
+
+    return GetDrawingFlags();
+}
+
+FOdysseyVectorContent::FCachedRender&
+FOdysseyVectorContent::SelectRender(const uint64 DrawingFlags)
+{
+    if (DrawingFlags == 0)
+    {
+        return FinalRender;
+    }
+
+    return EditorRender;
 }
 
 bool
-FOdysseyVectorContent::EnsureRendered()
+FOdysseyVectorContent::EnsureRendered(FCachedRender& InOutRender, const uint64 DrawingFlags)
 {
     check(IsInGameThread());
     // The tiles are created and written on the GPU.
@@ -143,67 +166,114 @@ FOdysseyVectorContent::EnsureRendered()
     }
 
     const EOdysseyTiledImageFormat Format = TileFormat(Description);
-    const uint64 DrawingFlags = GetDrawingFlags ? GetDrawingFlags() : 0;
-    if (!Image)
+    if (!InOutRender.Image)
     {
         // The render is rebuilt from the scene: the image is never saved, and writing its tiles never dirties a package.
         // Not transactional: the undo of a vector edit redraws the scene.
-        Image = NewObject<UOdysseyTiledImage>(GetTransientPackage(), NAME_None, RF_Transient);
-        Image->Initialize(UOdysseyTiledImage::DefaultTileSize, Format);
-        RenderedDescription.Reset();
+        // In the transient package: as its outer, the owner would be kept alive by AddReferencedObjects().
+        UPackage* const TransientPackage = GetTransientPackage();
+        InOutRender.Image = NewObject<UOdysseyTiledImage>(TransientPackage, NAME_None, RF_Transient);
+        InOutRender.Image->Initialize(UOdysseyTiledImage::DefaultTileSize, Format);
+        InOutRender.RenderedDescription.Reset();
     }
 
     const FIntRect Canvas(FIntPoint::ZeroValue, Description.Size);
     TOptional<FIntRect> Rect;
-    if (!RenderedDescription.IsSet() || !(RenderedDescription.GetValue() == Description) || Image->GetFormat() != Format)
+    const bool bDescriptionChanged = !InOutRender.RenderedDescription.IsSet() || !(InOutRender.RenderedDescription.GetValue() == Description);
+    if (bDescriptionChanged || InOutRender.Image->GetFormat() != Format)
     {
         // The session holds a render of the previous description.
         EndSession();
-        Image->Initialize(UOdysseyTiledImage::DefaultTileSize, Format);
+        InOutRender.Image->Initialize(UOdysseyTiledImage::DefaultTileSize, Format);
         Rect = Canvas;
     }
-    else if (DrawingFlags != RenderedDrawingFlags)
+    else if (DrawingFlags != InOutRender.RenderedDrawingFlags)
     {
         Rect = Canvas;
     }
-    else if (PendingRect.IsSet())
+    else if (InOutRender.PendingRect.IsSet())
     {
-        Rect = PendingRect.GetValue();
+        Rect = InOutRender.PendingRect.GetValue();
         Rect->Clip(Canvas);
     }
-    RenderedDescription = Description;
-    RenderedDrawingFlags = DrawingFlags;
-    PendingRect.Reset();
+    InOutRender.RenderedDescription = Description;
+    InOutRender.RenderedDrawingFlags = DrawingFlags;
+    InOutRender.PendingRect.Reset();
 
     if (Rect.IsSet() && Rect->Width() > 0 && Rect->Height() > 0)
     {
-        const bool bRendered = RenderScene(Rect.GetValue(), Description.Size, DrawingFlags, [this, &Rect, &Description](const ::ULIS::FBlock& Block)
+        UOdysseyTiledImage& Tiles = *InOutRender.Image;
+        const FIntRect RenderRect = Rect.GetValue();
+        const bool bRendered = RenderScene(RenderRect, Description.Size, DrawingFlags, [&Tiles, RenderRect, &Description](const ::ULIS::FBlock& Block) -> void
         {
-            Odyssey::TiledImage::CopyFromBlock(*Image, Block, TArray<FIntRect>{ Rect.GetValue() }, Description.bSRGB);
+            Odyssey::TiledImage::CopyFromBlock(Tiles, Block, TArray<FIntRect>{ RenderRect }, Description.bSRGB);
         });
         if (!bRendered)
         {
             // e.g. the cell is not in a layer yet: rendered later.
-            PendingRect = Rect;
+            InOutRender.PendingRect = RenderRect;
         }
     }
     return true;
 }
 
-bool
-FOdysseyVectorContent::BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform)
+void
+FOdysseyVectorContent::ReleaseEditorRender()
 {
+    if (SessionRender == &EditorRender)
+    {
+        EndSession();
+    }
+    EditorRender = FCachedRender();
+}
+
+bool
+FOdysseyVectorContent::BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform, const uint64 RenderType)
+{
+    const uint64 DrawingFlags = GetDrawingFlagsForRenderType(RenderType);
+    FCachedRender& Render = SelectRender(DrawingFlags);
     // Tiles are written on the game thread only: other threads render them as they are.
     if (IsInGameThread())
     {
-        EnsureRendered();
+        const bool bEditorRenderUnused = (RenderType & EOdysseyRenderingType::Editor) && DrawingFlags == 0;
+        if (bEditorRenderUnused && EditorRender.Image)
+        {
+            // The flags were cleared without OnDrawingFlagsChanged(), e.g. by an undo.
+            ReleaseEditorRender();
+        }
+        EnsureRendered(Render, DrawingFlags);
     }
-    if (!Image || !FApp::CanEverRender())
+
+    if (!Render.Image || !FApp::CanEverRender())
     {
         return false;
     }
     // Uncommitted edits are shown by the views, through the content replacement of the edit session.
-    return Odyssey::TiledImageRendering::BuildTiledImageRenderFunction(*Image, GetDescription().Size, ContentTransform, OutRenderFunction);
+    const FDescription Description = GetDescription();
+    return Odyssey::TiledImageRendering::BuildTiledImageRenderFunction(*Render.Image, Description.Size, ContentTransform, OutRenderFunction);
+}
+
+void
+FOdysseyVectorContent::OnDrawingFlagsChanged()
+{
+    // The session shows the scene drawn with the former flags.
+    EndSession();
+    const uint64 DisplayFlags = GetDrawingFlagsForRenderType(EOdysseyRenderingType::Editor);
+    if (DisplayFlags == 0)
+    {
+        // Editor renders show the final render again.
+        ReleaseEditorRender();
+    }
+
+    const FDescription Description = GetDescription();
+    if (!Description.IsValid())
+    {
+        return;
+    }
+
+    // The editor render is drawn again when displayed, as its drawing flags differ.
+    const FIntRect Canvas(FIntPoint::ZeroValue, Description.Size);
+    OnChanged({ Canvas });
 }
 
 void
@@ -248,24 +318,34 @@ FOdysseyVectorContent::RenderInteractive(const FIntRect& Rect, const FDescriptio
         // Ended by someone else: the areas it showed go to the tiles.
         EndSession();
     }
-    // The session starts from the tiles: bring them up to date first.
-    if (!EnsureRendered())
+    // The session starts from the tiles the editor views show: bring them up to date first.
+    const uint64 DrawingFlags = GetDrawingFlagsForRenderType(EOdysseyRenderingType::Editor);
+    FCachedRender& Render = SelectRender(DrawingFlags);
+    if (!EnsureRendered(Render, DrawingFlags))
     {
         return;
     }
+
+    if (Session && SessionRender != &Render)
+    {
+        // Started from the tiles of other drawing flags.
+        EndSession();
+    }
+
     if (!Session)
     {
-        Session = FOdysseyRasterEditSession::Begin(RenderingId, *Image, Description.Size);
+        Session = FOdysseyRasterEditSession::Begin(RenderingId, *Render.Image, Description.Size);
         SessionBounds.Reset();
         if (!Session)
         {
             return;
         }
+        SessionRender = &Render;
     }
 
     UTextureRenderTarget2D* Target = Session->GetTarget();
-    const EOdysseyTiledImageFormat Format = Image->GetFormat();
-    const bool bRendered = RenderScene(Rect, Description.Size, RenderedDrawingFlags, [Target, Format, &Rect, &Description](const ::ULIS::FBlock& Block)
+    const EOdysseyTiledImageFormat Format = Render.Image->GetFormat();
+    const bool bRendered = RenderScene(Rect, Description.Size, DrawingFlags, [Target, Format, &Rect, &Description](const ::ULIS::FBlock& Block) -> void
     {
         Odyssey::TiledImage::CopyBlockToRenderTarget(*Target, Format, Block, { Rect }, Description.bSRGB);
     });
@@ -292,6 +372,7 @@ FOdysseyVectorContent::EndSession()
         Ended->End();
     }
     Session.Reset();
+    SessionRender = nullptr;
     return Bounds;
 }
 
@@ -357,13 +438,15 @@ FOdysseyVectorContent::GetRedrawRect(FIntPoint Size) const
 void
 FOdysseyVectorContent::AddPending(const FIntRect& Rect)
 {
-    AddToBounds(PendingRect, Rect);
+    AddToBounds(FinalRender.PendingRect, Rect);
+    AddToBounds(EditorRender.PendingRect, Rect);
 }
 
 void
 FOdysseyVectorContent::AddReferencedObjects(FReferenceCollector& Collector)
 {
-    Collector.AddReferencedObject(Image);
+    Collector.AddReferencedObject(FinalRender.Image);
+    Collector.AddReferencedObject(EditorRender.Image);
 }
 
 FString

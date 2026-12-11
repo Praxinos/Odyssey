@@ -7,6 +7,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Editor.h"
+#include "Editor/EditorEngine.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
@@ -31,6 +33,7 @@
 
 #include "OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
+#include "OdysseyRenderingType.h"
 #include "OdysseyTextureLayerImageRaster.h"
 #include "OdysseyTextureLayerStack.h"
 #include "OdysseyTextureLayerStackUserData.h"
@@ -154,12 +157,14 @@ enum class EEditSessionDisplay : uint8
 /**
  * Renders the pipeline of a node into a new float render target cleared to transparent, and reads it back.
  * @param SessionDisplay Shown to render as a view does, showing the active edit sessions.
+ * @param RenderType The EOdysseyRenderingType flags of the render context.
  * @return The pixels, or an empty array, after logging a warning, when the node builds no render pipeline.
  */
 inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbility* Renderer, FIntPoint Size, EEditSessionDisplay SessionDisplay,
-    FIntRect SourceRect, FIntRect DestinationRect, const FMatrix& Transform)
+    FIntRect SourceRect, FIntRect DestinationRect, const FMatrix& Transform, uint64 RenderType = EOdysseyRenderingType::Render)
 {
     FOdysseyRenderContext Context;
+    Context.Type = RenderType;
     if (SessionDisplay == EEditSessionDisplay::Shown)
     {
         FOdysseyRasterEditSession::AddOverrides(Context);
@@ -188,10 +193,10 @@ inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbi
 
 /** Renders the whole canvas of a node, of the given size, without transform. */
 inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbility* Renderer, FIntPoint Size,
-    EEditSessionDisplay SessionDisplay = EEditSessionDisplay::Shown)
+    EEditSessionDisplay SessionDisplay = EEditSessionDisplay::Shown, uint64 RenderType = EOdysseyRenderingType::Render)
 {
     const FIntRect Rect(FIntPoint::ZeroValue, Size);
-    return ReadRenderPipeline(Renderer, Size, SessionDisplay, Rect, Rect, FMatrix::Identity);
+    return ReadRenderPipeline(Renderer, Size, SessionDisplay, Rect, Rect, FMatrix::Identity, RenderType);
 }
 
 /** Reads the tiles of an image directly, without the render path of its owner. */
@@ -323,13 +328,16 @@ public:
         return ::CreatePackage(*PackageName);
     }
 
-    /** Saves a package holding an asset into the file; returns false when the save fails. */
+    /**
+     * Saves a package holding an asset into the file through the editor, which broadcasts the pre-save event; needs GEditor.
+     * @return False when the save fails.
+     */
     bool Save(TNotNull<UPackage*> Package, TNotNull<UObject*> Asset) const
     {
         FSavePackageArgs Args;
         Args.TopLevelFlags = RF_Public;
         Args.SaveFlags = SAVE_NoError;
-        return UPackage::SavePackage(Package, Asset, *Filename, Args);
+        return GEditor->SavePackage(Package, Asset, *Filename, Args);
     }
 
     /**

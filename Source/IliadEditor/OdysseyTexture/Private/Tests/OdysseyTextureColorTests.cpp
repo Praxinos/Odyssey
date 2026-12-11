@@ -22,7 +22,10 @@
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
 #include "OdysseyRasterContentBlocks.h"
+#include "OdysseyVectorCell.h"
 #include "OdysseyVectorContent.h"
+#include "OdysseyVectorGroupPaint.h"
+#include "OdysseyVectorLayer.h"
 #include "OdysseyTextureTestUtils.h"
 
 namespace Odyssey::TextureColorTests
@@ -374,18 +377,29 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureColorVectorLayerBytesTest, "Odys
 bool FOdysseyTextureColorVectorLayerBytesTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureColorTests;
-    // Without colors, the scene is drawn as an opaque fill of its monochrome color.
-    static const FColor Monochrome(160, 160, 160, 255);
+    // The background of the scene fills the canvas.
+    static const FColor SceneColor(200, 40, 120, 255);
     for (const bool bSRGB : { true, false })
     {
         TStrongObjectPtr<UTexture2D> Texture(MakeTexture(bSRGB));
         UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
         UOdysseyTextureLayerStack* Stack = UserData->LayerStack;
         UOdysseyTextureLayerImageVector* Layer = CastChecked<UOdysseyTextureLayerImageVector>(Stack->AddLayer(UOdysseyTextureLayerImageVector::StaticClass()));
-        Layer->SetIsColored(false);
+        const TSharedPtr<FOdysseyVectorCell>& VectorCell = Layer->GetVectorCell();
+        FOdysseyVectorCell* Cell = VectorCell.Get();
+        FOdysseyVectorGroupPaint* Scene = Cell->GetScene();
+        FOdysseyVectorBucket& Background = Scene->GetBackgroundBucket();
+        Background.SetSolidColor(SceneColor.R, SceneColor.G, SceneColor.B, SceneColor.A);
+        Cell->InvalidateRect();
+        FOdysseyVectorLayer* VectorLayer = Cell->GetLayer();
+        VectorLayer->RequestRedraw(Cell, 0);
         const TCHAR* Encoding = bSRGB ? TEXT("sRGB texture") : TEXT("linear texture");
+        const TArray<FColor> Bytes = ReadTextureBytes(Texture.Get(), Stack);
         CompareBytes(*this, *FString::Printf(TEXT("A new vector layer of a %s writes the bytes of its render"), Encoding),
-            [](int32 X, int32 Y) { return Monochrome; }, ReadTextureBytes(Texture.Get(), Stack), 1);
+            [](int32, int32) -> FColor
+            {
+                return SceneColor;
+            }, Bytes, 1);
     }
     return true;
 }

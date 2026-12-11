@@ -12,6 +12,7 @@
 #include "OdysseyAnimationLayerImageVector.h"
 #include "OdysseyVector.h"
 #include "OdysseyMediaVector.h"
+#include "OdysseyRenderingType.h"
 // from module OdysseyFile
 #include "OdysseyFile.h"
 #include "OdysseyVectorEngine.h"
@@ -61,7 +62,15 @@ UOdysseyAnimationCellImageVector::BuildRenderPipelineInternal(
     const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
 ) const
 {
-    return GetVectorContent().BuildRenderFunction(oRenderFunction, GetContentTransform(RenderContext));
+    uint64 RenderType = EOdysseyRenderingType::Render;
+    if (RenderContext)
+    {
+        RenderType = RenderContext->Type;
+    }
+
+    const FMatrix ContentTransform = GetContentTransform(RenderContext);
+    FOdysseyVectorContent& Content = GetVectorContent();
+    return Content.BuildRenderFunction(oRenderFunction, ContentTransform, RenderType);
 }
 
 uint64
