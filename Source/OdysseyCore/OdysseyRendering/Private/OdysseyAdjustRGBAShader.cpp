@@ -105,9 +105,11 @@ FOdysseyAdjustRGBAShader::InitTextureFromCurves(
 
 
     FTextureRenderTargetResource* RTResource = iRenderTarget->GameThread_GetRenderTargetResource();
+    if( !RTResource )
+        return;
 
     TArray<FLinearColor> PixelData;
-    PixelData.Reserve(1024);
+    PixelData.AddUninitialized( 1024 );
     for (int i = 0; i < 1024; i++)
     {
         float pos = i/1024.f;
@@ -124,8 +126,12 @@ FOdysseyAdjustRGBAShader::InitTextureFromCurves(
     ENQUEUE_RENDER_COMMAND(UpdateRTCommand)(
         [RTResource, PixelData, Region](FRHICommandListImmediate& RHICmdList)
         {
+            FRHITexture* Texture = RTResource->GetRenderTargetTexture();
+            if( !Texture )
+                return;
+
             RHICmdList.UpdateTexture2D(
-                RTResource->GetRenderTargetTexture(),
+                Texture,
                 0,
                 Region,
                 Region.Width * sizeof(FLinearColor),

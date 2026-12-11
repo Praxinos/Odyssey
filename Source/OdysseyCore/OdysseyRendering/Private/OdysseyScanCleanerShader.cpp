@@ -106,6 +106,8 @@ FOdysseyScanCleanerShader::InitTextureFromCurves(
 
 
     FTextureRenderTargetResource* RTResource = iRenderTarget->GameThread_GetRenderTargetResource();
+    if( !RTResource )
+        return;
 
     TArray<float> PixelData;
     PixelData.AddUninitialized(1024);
@@ -122,8 +124,12 @@ FOdysseyScanCleanerShader::InitTextureFromCurves(
     ENQUEUE_RENDER_COMMAND(UpdateRTCommand)(
         [RTResource, PixelData, Region](FRHICommandListImmediate& RHICmdList)
         {
+            FRHITexture* Texture = RTResource->GetRenderTargetTexture();
+            if( !Texture )
+                return;
+
             RHICmdList.UpdateTexture2D(
-                RTResource->GetRenderTargetTexture(),
+                Texture,
                 0,
                 Region,
                 Region.Width * sizeof(FLinearColor),
