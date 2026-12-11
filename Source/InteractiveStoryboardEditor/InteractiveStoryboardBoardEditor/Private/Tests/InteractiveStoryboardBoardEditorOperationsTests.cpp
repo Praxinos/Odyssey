@@ -110,7 +110,7 @@ FInteractiveStoryboardBoardEditorOperationsAddBoardValueTest::RunTest( const FSt
 
     TestTrue( TEXT( "A new input value is added" ), FInteractiveStoryboardBoardEditorOperations::AddInputValue( Board, TEXT( "Retry" ), FIntPoint( -300, 80 ) ) );
     TestTrue( TEXT( "The input values keep their order, the new one last" ), Board.GetInputValues() == TArray<FName> { TEXT( "Start" ), TEXT( "Retry" ) } );
-    TestTrue( TEXT( "The node of the new input value is at the requested position" ), Board.GetBoardValueNodePosition( TEXT( "Retry" ), /* bIsInput */ true ) == TOptional<FIntPoint>( FIntPoint( -300, 80 ) ) );
+    TestTrue( TEXT( "The node of the new input value is at the requested position" ), Board.GetInputValueNodePosition( TEXT( "Retry" ) ) == TOptional<FIntPoint>( FIntPoint( -300, 80 ) ) );
     TestTrue( TEXT( "The output values are untouched" ), Board.GetOutputValues() == TArray<FName> { TEXT( "End" ) } );
 
     // An output value can have the name of an input value: they are different lists
@@ -167,12 +167,12 @@ FInteractiveStoryboardBoardEditorOperationsRenameBoardValueTest::RunTest( const 
     FTestBoards Boards;
     Boards.Create();
     UInteractiveStoryboardBoard& Board = *Boards.Root;
-    Board.SetBoardValueNodePosition( TEXT( "Start" ), /* bIsInput */ true, FIntPoint( -300, 0 ) );
+    Board.SetInputValueNodePosition( TEXT( "Start" ), FIntPoint( -300, 0 ) );
 
     TestTrue( TEXT( "An input value is renamed" ), FInteractiveStoryboardBoardEditorOperations::RenameInputValue( Board, TEXT( "Start" ), TEXT( "Begin" ) ) );
     TestTrue( TEXT( "The input values hold the new name" ), Board.GetInputValues() == TArray<FName> { TEXT( "Begin" ) } );
     TestTrue( TEXT( "The link of the renamed input follows the new name" ), Boards.HasLink( BoardValue( TEXT( "Begin" ) ), PanelValue( Boards.A, TEXT( "In" ) ) ) );
-    TestTrue( TEXT( "The node of the renamed input stays at its position" ), Board.GetBoardValueNodePosition( TEXT( "Begin" ), /* bIsInput */ true ) == TOptional<FIntPoint>( FIntPoint( -300, 0 ) ) );
+    TestTrue( TEXT( "The node of the renamed input stays at its position" ), Board.GetInputValueNodePosition( TEXT( "Begin" ) ) == TOptional<FIntPoint>( FIntPoint( -300, 0 ) ) );
 
     TestTrue( TEXT( "An output value is renamed" ), FInteractiveStoryboardBoardEditorOperations::RenameOutputValue( Board, TEXT( "End" ), TEXT( "Finish" ) ) );
     TestTrue( TEXT( "A link to the renamed output follows the new name" ), Boards.HasLink( PanelValue( Boards.A, TEXT( "OutB" ) ), BoardValue( TEXT( "Finish" ) ) ) );
@@ -356,11 +356,11 @@ FInteractiveStoryboardBoardEditorOperationsNodePositionTest::RunTest( const FStr
     TestFalse( TEXT( "A refused placement gives no position to the panel" ), Boards.B->GetEditorNodePosition().IsSet() );
 
     TestTrue( TEXT( "The node of an output value of the board is placed" ), FInteractiveStoryboardBoardEditorOperations::SetOutputValueNodePosition( Board, TEXT( "End" ), FIntPoint( 640, -32 ) ) );
-    TestTrue( TEXT( "The output value is at its new position" ), Board.GetBoardValueNodePosition( TEXT( "End" ), /* bIsInput */ false ) == TOptional<FIntPoint>( FIntPoint( 640, -32 ) ) );
+    TestTrue( TEXT( "The output value is at its new position" ), Board.GetOutputValueNodePosition( TEXT( "End" ) ) == TOptional<FIntPoint>( FIntPoint( 640, -32 ) ) );
 
     // End is an output value, not an input value
     TestFalse( TEXT( "The node of a value the board does not have is not placed" ), FInteractiveStoryboardBoardEditorOperations::SetInputValueNodePosition( Board, TEXT( "End" ), FIntPoint( 1, 1 ) ) );
-    TestFalse( TEXT( "A refused placement stores no position" ), Board.GetBoardValueNodePosition( TEXT( "End" ), /* bIsInput */ true ).IsSet() );
+    TestFalse( TEXT( "A refused placement stores no position" ), Board.GetInputValueNodePosition( TEXT( "End" ) ).IsSet() );
 
     Boards.Destroy();
     return true;

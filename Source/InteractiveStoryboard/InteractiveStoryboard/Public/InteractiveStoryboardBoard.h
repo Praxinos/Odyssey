@@ -161,18 +161,33 @@ public:
 #if WITH_EDITOR
     /**
      * Return the position, in the board editor, of the node of an input
-     * value (bIsInput) or of an output value of the board.
+     * value of the board.
      *
      * Return an unset value if the node was never placed: the board
      * editor then chooses a position.
      */
-    TOptional<FIntPoint> GetBoardValueNodePosition( FName Value, bool bIsInput ) const;
+    TOptional<FIntPoint> GetInputValueNodePosition( FName Value ) const;
 
     /**
      * Set the position, in the board editor, of the node of an input
-     * value (bIsInput) or of an output value of the board.
+     * value of the board.
      */
-    void SetBoardValueNodePosition( FName Value, bool bIsInput, const FIntPoint& Position );
+    void SetInputValueNodePosition( FName Value, const FIntPoint& Position );
+
+    /**
+     * Return the position, in the board editor, of the node of an output
+     * value of the board.
+     *
+     * Return an unset value if the node was never placed: the board
+     * editor then chooses a position.
+     */
+    TOptional<FIntPoint> GetOutputValueNodePosition( FName Value ) const;
+
+    /**
+     * Set the position, in the board editor, of the node of an output
+     * value of the board.
+     */
+    void SetOutputValueNodePosition( FName Value, const FIntPoint& Position );
 
     //~ Begin UObject
     virtual EDataValidationResult IsDataValid( FDataValidationContext& Context ) const override;
