@@ -4,18 +4,24 @@ Keep this page up to date when a limitation is removed or found.
 
 ## Transitional CPU editing
 
-The raster tools still edit CPU blocks (`FOdysseyRasterBlockEdit`, `Odyssey::RasterContentBlocks`). Each code site to
-replace by an edit of the session render target on the GPU is marked with `TODO(GPU-tools)`:
+The Paint Bucket, Liquify and Transform tools, the selection mask, the clear of a selection, the imports and the
+creation of an animation still edit CPU blocks (`FOdysseyRasterBlockEdit`, `Odyssey::RasterContentBlocks`). The Drawing,
+Eraser and Primitive Drawing tools compose their stroke on the GPU (`FOdysseyStrokeEdit`), but their brush still draws
+into a CPU paint block. Each code site to replace by an edit of the session render target on the GPU is marked with
+`TODO(GPU-tools)`, except the CPU paint block of the stroke edit:
 
 ```
 git grep -n "TODO(GPU-tools)" -- Source
 ```
 
 Consequences until then:
-- each stroke, fill or transform reads the whole content back from the GPU and holds two canvas-sized CPU blocks, plus
-  the canvas-sized paint block of the tool: RAM use and a short wait at the start of a stroke on very large canvases;
+- each fill, liquify stroke or transform reads the whole content back from the GPU and holds two canvas-sized CPU
+  blocks, plus the canvas-sized paint block of the tool for Paint Bucket and Transform: RAM use and a short wait at its
+  beginning on very large canvases;
+- the Drawing, Eraser and Primitive Drawing tools hold a canvas-sized CPU paint block; the stroke, and the selection
+  mask when there is one, are uploaded to the GPU for each tile composed;
 - the selection mask is kept twice: in a tiled image (undo) and in a canvas-sized CPU block read by the tools;
-- each tick of a stroke uploads the changed tiles of the working block and waits for the GPU
+- each change of a block edit uploads the changed tiles of the working block and waits for the GPU
   (`FlushRenderingCommands()` in `CopyBlockToRenderTarget()`);
 - the final texture of a texture layer stack is read back to the CPU at each update (`FastUpdateTexture`). Its texture
   source is only written at some moments (property change, save, deactivation): an `UpdateResource()` called meanwhile
@@ -23,8 +29,10 @@ Consequences until then:
 
 ## Raster content writes
 
-`FOdysseyRasterContent::Write()` and `Odyssey::RasterContentBlocks::WriteBlock()` begin a canvas-sized edit session,
-even to write a small area (paste, clear of a selection, import).
+`FOdysseyRasterContent::Write()`, `Odyssey::RasterContentBlocks::WriteBlock()` and each stroke
+(`FOdysseyStrokeEdit::Begin()`) begin a canvas-sized edit session, even to write a small area (paste, clear of a
+selection, import, short stroke): the session renders the whole content into a canvas-sized render target and waits for
+the GPU.
 
 ## Tile manager
 

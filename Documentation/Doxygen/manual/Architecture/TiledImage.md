@@ -77,3 +77,7 @@ Each component documents its threads and its lock; the facade, `OdysseyTileManag
 
 `Odyssey::TiledImage::CopyFromBlock()`, `CopyToBlock()` and `CopyBlockToRenderTarget()` (`OdysseyTiledImageBlock.h`)
 convert between `ULIS::FBlock` and tiles. They exist while tools edit CPU blocks, see @ref architecture-raster-editing.
+
+The stroke edit sends the tiles of its stroke and mask blocks to the GPU with `FOdysseyBlockTileUpload`, and reads the
+committed tiles it composes over with `UOdysseyTiledImage::BuildAtlasRenderFunction()`. The upload exists while the brush
+draws into a CPU paint block.
