@@ -550,22 +550,29 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
         return;
     }
 
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimation::UpdateImagesAtSave);
+    const double StartSeconds = FPlatformTime::Seconds();
     const FOdysseyAnimationRunChanges Changes = Images.FindChangedRuns(*this, RunTable);
 
     // A procedural save writes no file the user opens, and a commandlet may run without a GPU.
     const bool bCanRender = FApp::CanEverRender() && !SaveContext.IsProceduralSave();
+    const int32 NumRuns = Changes.Runs.Num();
     TArray<FSharedBuffer> RenderedPixels;
-    RenderedPixels.SetNum(Changes.Runs.Num());
+    RenderedPixels.SetNum(NumRuns);
     if (bCanRender)
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimation::RenderChangedImages);
         RenderedPixels = FOdysseyAnimationImageRenderer::Update(this, *this, Changes);
     }
 
-    NumRenderedImages += Algo::CountIf(RenderedPixels, [](const FSharedBuffer& Pixels) -> bool
+    const int32 NumRenderedAtSave = Algo::CountIf(RenderedPixels, [](const FSharedBuffer& Pixels) -> bool
     {
         return !Pixels.IsNull();
     });
+    NumRenderedImages += NumRenderedAtSave;
     RunTable = Images.UpdateRuns(this, Changes, RenderedPixels);
+    const double ElapsedSeconds = FPlatformTime::Seconds() - StartSeconds;
+    UE_LOGF(LogOdysseyAnimation, Log, "%ls: the save rendered %d images for %d runs in %.2f s.", *GetPathName(), NumRenderedAtSave, NumRuns, ElapsedSeconds);
 
     // Images a cook-on-the-side built from the previous pixels must not outlive them.
     CookCache.ReleaseAll();
