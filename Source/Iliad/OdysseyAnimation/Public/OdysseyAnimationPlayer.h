@@ -96,6 +96,7 @@ protected:
     virtual void PostLoad() override;
     virtual void PostDuplicate(EDuplicateMode::Type iDuplicateMode) override;
     virtual void Serialize(FArchive& Ar) override;
+    /** Stops ticking and listening to rendering changes. */
     virtual void BeginDestroy() override;
 
 #if WITH_EDITOR
@@ -255,8 +256,8 @@ protected:
 
 private:
     /**
-     * Starts ticking, in cooked builds, and listening to rendering changes; does nothing for templates.
-     * Called on the game thread once construction is complete: players are also constructed on the loading thread.
+     * Starts ticking, in builds without the editor, and listening to rendering changes; does nothing for templates.
+     * Must be called on the game thread, once construction is complete.
      */
     void StartUpdating();
 
@@ -389,8 +390,9 @@ private:
     TSharedPtr<FOdysseyRenderPreview> mRenderPreview;
     FDelegateHandle mRenderPreviewInvalidatedHandle;
 
-    /** The binding of OnRenderingChanged() to IOdysseyRenderingAbility::OnRenderingChangedDelegate(); invalid before StartUpdating(). */
+    /** The binding of OnRenderingChanged() to IOdysseyRenderingAbility::OnRenderingChangedDelegate(); valid between StartUpdating() and StopUpdating(). */
     FDelegateHandle RenderingChangedHandle;
+
     EOdysseyAnimationPlayerStatus Status = EOdysseyAnimationPlayerStatus::Stopped;
 
 private:

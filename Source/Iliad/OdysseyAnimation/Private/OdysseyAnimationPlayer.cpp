@@ -50,9 +50,9 @@ UOdysseyAnimationPlayer::OnStatusChanged()
     return mOnStatusChanged;
 }
 
-namespace
+namespace UE::OdysseyAnimation::Private
 {
-/** Returns whether an object or one of its outers still has to be loaded, which calls PostLoad() on the game thread. */
+/** Returns whether an object or one of its outers still has to be loaded. */
 bool IsAwaitingLoad(const TNotNull<const UObject*> Object)
 {
     for (const UObject* Current = Object; Current; Current = Current->GetOuter())
@@ -77,6 +77,7 @@ UOdysseyAnimationPlayer::UOdysseyAnimationPlayer()
 void
 UOdysseyAnimationPlayer::StartUpdating()
 {
+    // Calling it again has no additional effect: Play() and GetRenderTarget() call it for players never started after construction, e.g. a subobject without saved data.
     check(IsInGameThread());
     if (IsTemplate())
     {
@@ -85,7 +86,8 @@ UOdysseyAnimationPlayer::StartUpdating()
 
     if (!RenderingChangedHandle.IsValid())
     {
-        RenderingChangedHandle = IOdysseyRenderingAbility::OnRenderingChangedDelegate().AddUObject(this, &UOdysseyAnimationPlayer::OnRenderingChanged);
+        IOdysseyRenderingAbility::FOnChanged& RenderingChanged = IOdysseyRenderingAbility::OnRenderingChangedDelegate();
+        RenderingChangedHandle = RenderingChanged.AddUObject(this, &UOdysseyAnimationPlayer::OnRenderingChanged);
     }
 
 #if !WITH_EDITOR
@@ -101,7 +103,8 @@ UOdysseyAnimationPlayer::StopUpdating()
         return;
     }
 
-    IOdysseyRenderingAbility::OnRenderingChangedDelegate().Remove(RenderingChangedHandle);
+    IOdysseyRenderingAbility::FOnChanged& RenderingChanged = IOdysseyRenderingAbility::OnRenderingChangedDelegate();
+    RenderingChanged.Remove(RenderingChangedHandle);
     RenderingChangedHandle.Reset();
 #if !WITH_EDITOR
     SetTickableTickType(ETickableTickType::Never);
@@ -134,7 +137,6 @@ UOdysseyAnimationPlayer::ClampFrameToPlayRange(FFrameTime InFrame) const
 void
 UOdysseyAnimationPlayer::Play(bool iBackward)
 {
-    // Covers players that were not started after their construction, e.g. a subobject without saved data.
     StartUpdating();
 
     if (!Animation)
@@ -297,7 +299,7 @@ UOdysseyAnimationPlayer::GetRenderTarget()
 {
     if (!RenderTarget)
     {
-        // Covers players that were not started after their construction: the render target is updated on rendering changes.
+        // The render target is updated on rendering changes.
         StartUpdating();
         InitializeRenderTarget();
         UpdateTexture();
@@ -879,8 +881,8 @@ UOdysseyAnimationPlayer::PostInitProperties()
         return;
     }
 
-    // A player being loaded, or constructed on the loading thread, is started by PostLoad() instead.
-    if (IsInGameThread() && !IsAwaitingLoad(this))
+    // A player still awaiting load is started by PostLoad() instead.
+    if (IsInGameThread() && !UE::OdysseyAnimation::Private::IsAwaitingLoad(this))
     {
         StartUpdating();
     }
