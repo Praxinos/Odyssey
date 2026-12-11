@@ -5,7 +5,7 @@
 
 #include "CoreMinimal.h"
 
-#include "Export/ExportSettings.h"
+#include "Export/ExportGlobalSettings.h"
 
 #include "Export/ExportStruct.h"
 

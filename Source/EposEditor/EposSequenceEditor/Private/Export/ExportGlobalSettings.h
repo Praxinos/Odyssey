@@ -7,7 +7,7 @@
 
 #include "MovieSceneSequenceID.h"
 
-#include "ExportSettings.generated.h"
+#include "ExportGlobalSettings.generated.h"
 
 //---
 

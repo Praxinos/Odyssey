@@ -6,7 +6,7 @@
 #include "CoreMinimal.h"
 
 #include "Engine/EngineBaseTypes.h"
-#include "Export/ExportSettings.h"
+#include "Export/ExportGlobalSettings.h"
 #include "IImageWrapper.h"
 #include "PatternKeywordList.h"
 

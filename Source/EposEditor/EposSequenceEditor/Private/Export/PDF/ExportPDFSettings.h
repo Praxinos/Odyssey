@@ -7,7 +7,7 @@
 
 #include "IImageWrapper.h"
 
-#include "Export/ExportSettings.h"
+#include "Export/ExportGlobalSettings.h"
 
 #include "ExportPDFSettings.generated.h"
 
