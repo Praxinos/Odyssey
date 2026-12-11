@@ -92,7 +92,10 @@ public:
      */
     bool BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform, uint64 RenderType);
 
-    /** Called by the owner when the display flags changed: notifies the owner that the editor renders change; the final render is kept. */
+    /**
+     * Called by the owner when the display flags changed: the editor renders are drawn again when displayed and the final
+     * render is kept. The caller announces the change with IOdysseyRenderingAbility::RenderingChanged(), as an editor-only change.
+     */
     void OnDrawingFlagsChanged();
 
 public:

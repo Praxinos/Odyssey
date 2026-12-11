@@ -536,7 +536,7 @@ UOdysseyAnimationLayer::CellsChangedInteractive()
     UpdateCellsIndexInLayer();
     InvalidateCellsFrameRanges();
     OnCellsChanged().Broadcast(this, true);
-    RenderingCompositionChanged(true);
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::Interactive);
 }
 
 int
@@ -1183,7 +1183,7 @@ UOdysseyAnimationLayer::SetCellsOffsetInteractive(float Value)
 
     CellsOffset = Value;
     InvalidateCellsFrameRanges();
-    RenderingCompositionChanged(true);
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::Interactive);
 }
 
 TArray<FName>
@@ -1259,8 +1259,9 @@ UOdysseyAnimationLayer::SetLighttable(FOdysseyLighttable Value)
         return;
 
     Lighttable = Value;
-    RenderingCompositionChanged(); //Composition could change if lighttable or a key is activated/inactivated
-    RenderingChanged(); //ImageRendering changes without a composition change when any other param is changed
+    // The lighttable is shown by editor renders only.
+    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::EditorOnly); //Composition could change if lighttable or a key is activated/inactivated
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly); //ImageRendering changes without a composition change when any other param is changed
     mOnLighttableChanged.Broadcast();
 }
 
@@ -1271,8 +1272,10 @@ UOdysseyAnimationLayer::SetLighttableInteractive(FOdysseyLighttable Value)
         return;
 
     Lighttable = Value;
-    RenderingCompositionChanged(true); //Composition could change if lighttable or a key is activated/inactivated
-    RenderingChanged(true); //ImageRendering changes without a composition change when any other param is changed
+    // The lighttable is shown by editor renders only.
+    const EOdysseyRenderingChangeFlags changeFlags = EOdysseyRenderingChangeFlags::Interactive | EOdysseyRenderingChangeFlags::EditorOnly;
+    RenderingCompositionChanged(changeFlags); //Composition could change if lighttable or a key is activated/inactivated
+    RenderingChanged(changeFlags); //ImageRendering changes without a composition change when any other param is changed
     mOnLighttableChanged.Broadcast();
 }
 
@@ -1305,8 +1308,9 @@ UOdysseyAnimationLayer::PostTransacted(const FTransactionObjectEvent& iTransacti
     }
     if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayer, Lighttable)))
     {
-        RenderingCompositionChanged(); //Composition could change if lighttable or a key is activated/inactivated
-        RenderingChanged(); //ImageRendering changes without a composition change when any other param is changed
+        // The lighttable is shown by editor renders only.
+        RenderingCompositionChanged(EOdysseyRenderingChangeFlags::EditorOnly); //Composition could change if lighttable or a key is activated/inactivated
+        RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly); //ImageRendering changes without a composition change when any other param is changed
         mOnLighttableChanged.Broadcast();
     }
 }

@@ -264,16 +264,6 @@ FOdysseyVectorContent::OnDrawingFlagsChanged()
         // Editor renders show the final render again.
         ReleaseEditorRender();
     }
-
-    const FDescription Description = GetDescription();
-    if (!Description.IsValid())
-    {
-        return;
-    }
-
-    // The editor render is drawn again when displayed, as its drawing flags differ.
-    const FIntRect Canvas(FIntPoint::ZeroValue, Description.Size);
-    OnChanged({ Canvas });
 }
 
 void

@@ -114,7 +114,7 @@ UOdysseyTextureLayerImageVector::GetVectorContent() const
             },
             [MutableThis](const TArray<FIntRect>& Rects)
             {
-                MutableThis->RenderingChanged(Rects, false);
+                MutableThis->RenderingChanged(Rects);
             });
     }
     return *VectorContent;
@@ -293,6 +293,7 @@ UOdysseyTextureLayerImageVector::SetIsWireframe(bool Value)
     bIsWireframe = Value;
     FOdysseyVectorContent& Content = GetVectorContent();
     Content.OnDrawingFlagsChanged();
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }
@@ -306,6 +307,7 @@ UOdysseyTextureLayerImageVector::SetIsColored(bool Value)
     bIsColored = Value;
     FOdysseyVectorContent& Content = GetVectorContent();
     Content.OnDrawingFlagsChanged();
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }

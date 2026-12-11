@@ -482,6 +482,73 @@ bool FOdysseyAnimationVectorDisplayOptionsBakeTest::RunTest(const FString& Param
 }
 
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorColorsOffCompositionTest, "Odyssey.Animation.Vector.ColorsOffKeepFinalComposition", Odyssey::AnimationVectorTests::Flags)
+
+/** Hiding the colors of a vector layer refreshes the views and keeps the composition of the final render, which shows the colors. */
+bool FOdysseyAnimationVectorColorsOffCompositionTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    const EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeVectorAnimation(TransientPackage, Format, Fill);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationCellImageVector* const Cell = FirstVectorCell(NewAnimation);
+    UOdysseyAnimationLayer* const CellLayer = Cell->GetLayer();
+    UOdysseyAnimationLayerImageVector* const Layer = CastChecked<UOdysseyAnimationLayerImageVector>(CellLayer);
+    // The scene is drawn when first rendered: render it before reading the composition.
+    Render(NewAnimation, 0, EOdysseyRenderingType::Render);
+    Render(NewAnimation, 0, EOdysseyRenderingType::Editor);
+    const TArray<FOdysseyRenderingCompositionEntry> Before = Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
+    const FGuid CellId = Cell->GetRenderingId();
+    const Odyssey::AnimationEditorTests::FRenderingChangeCounter Changes(CellId);
+
+    Layer->SetIsColored(false);
+    // The editor render is drawn again with the display option when displayed.
+    const TArray<FLinearColor> EditorPixels = Render(NewAnimation, 0, EOdysseyRenderingType::Editor);
+
+    const FLinearColor ExpectedMonochrome = Linear(Monochrome, Format);
+    const float Precision = Tolerance(Format);
+    CheckUniform(*this, TEXT("The editor shows the scene without its colors"), EditorPixels, ExpectedMonochrome, Precision);
+    const TArray<FOdysseyRenderingCompositionEntry> After = Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
+    TestTrue(TEXT("The composition of the final render is kept"), After == Before);
+    TestEqual(TEXT("Announced changes of the image of the cell"), Changes.GetNumValueChanges(), 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorWireframeCompositionTest, "Odyssey.Animation.Vector.WireframeKeepsFinalComposition", Odyssey::AnimationVectorTests::Flags)
+
+/** Showing the wireframe of a vector layer refreshes the views and keeps the composition of the final render, which ignores it. */
+bool FOdysseyAnimationVectorWireframeCompositionTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    const EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeVectorAnimation(TransientPackage, Format, Fill);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationCellImageVector* const Cell = FirstVectorCell(NewAnimation);
+    UOdysseyAnimationLayer* const CellLayer = Cell->GetLayer();
+    UOdysseyAnimationLayerImageVector* const Layer = CastChecked<UOdysseyAnimationLayerImageVector>(CellLayer);
+    // The scene is drawn when first rendered: render it before reading the composition.
+    Render(NewAnimation, 0, EOdysseyRenderingType::Render);
+    Render(NewAnimation, 0, EOdysseyRenderingType::Editor);
+    const TArray<FOdysseyRenderingCompositionEntry> Before = Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
+    const FGuid CellId = Cell->GetRenderingId();
+    const Odyssey::AnimationEditorTests::FRenderingChangeCounter Changes(CellId);
+
+    Layer->SetIsWireframe(true);
+    // The editor render is drawn again with the display option when displayed.
+    const TArray<FLinearColor> EditorPixels = Render(NewAnimation, 0, EOdysseyRenderingType::Editor);
+
+    // The scene has no path: the wireframe draws nothing over the background.
+    const FLinearColor ExpectedFill = Linear(Fill, Format);
+    const float Precision = Tolerance(Format);
+    CheckUniform(*this, TEXT("The editor shows the background of the scene"), EditorPixels, ExpectedFill, Precision);
+    const TArray<FOdysseyRenderingCompositionEntry> After = Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
+    TestTrue(TEXT("The composition of the final render is kept"), After == Before);
+    TestEqual(TEXT("Announced changes of the image of the cell"), Changes.GetNumValueChanges(), 1);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorDisplayOptionsPlayerTest, "Odyssey.Animation.Vector.DisplayOptionsFollowPlayerRenderType", Odyssey::AnimationVectorTests::Flags)
 
 /**

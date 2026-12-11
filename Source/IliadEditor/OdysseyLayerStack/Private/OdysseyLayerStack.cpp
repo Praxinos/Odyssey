@@ -642,7 +642,7 @@ UOdysseyLayerStack::PostTransacted(const FTransactionObjectEvent& iTransactionEv
     {
         OnCurrentLayerChanged().Broadcast( this );
         if( GetDisplayOnlyCurrentLayer() )
-            RenderingChanged();
+            RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
     }
 }
 
@@ -653,7 +653,7 @@ UOdysseyLayerStack::SetCurrentLayer(UOdysseyLayer* Layer)
     CurrentLayer = Layer;
     OnCurrentLayerChanged().Broadcast(this);
     if( GetDisplayOnlyCurrentLayer() )
-        RenderingChanged();
+        RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 }
 
 UOdysseyLayer*
@@ -673,7 +673,7 @@ UOdysseyLayerStack::SetDisplayOnlyCurrentLayer( bool iDisplayOnlyCurrentLayer )
 {
     bDisplayOnlyCurrentLayer = iDisplayOnlyCurrentLayer;
 
-    RenderingChanged();
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 }
 
 void
@@ -681,7 +681,7 @@ UOdysseyLayerStack::ToggleDisplayOnlyCurrentLayer()
 {
     bDisplayOnlyCurrentLayer = !bDisplayOnlyCurrentLayer;
 
-    RenderingChanged();
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 }
 
 float
@@ -701,7 +701,7 @@ UOdysseyLayerStack::SetOtherLayersOpacity( float iOtherLayersOpacity )
 {
     OtherLayersOpacity = FMath::Clamp( iOtherLayersOpacity, 0.f, 100.f );
 
-    RenderingChanged();
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 }
 
 void

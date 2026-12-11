@@ -516,7 +516,7 @@ UOdysseyLayer::SetOpacityInteractive(float iValue)
     Modify();
 
     Opacity = FMath::Clamp( iValue, 0.f, 1.f );
-    RenderingChanged(true);
+    RenderingChanged(EOdysseyRenderingChangeFlags::Interactive);
 }
 
 UTextureRenderTarget2D*

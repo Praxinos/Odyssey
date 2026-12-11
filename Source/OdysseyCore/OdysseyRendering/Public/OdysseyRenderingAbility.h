@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "OdysseyRenderingChangeFlags.h"
 #include "OdysseyRenderingCompositionEntry.h"
 #include "OdysseyRenderingType.h"
 #include "UObject/Interface.h"
@@ -59,12 +60,17 @@ public:
 
 public:
     /**
-     * Gives this ability a new revision, then announces the change. Every change of what this ability renders calls
-     * one of these, on this ability or on a node whose GetRenderingComposition() always lists it.
+     * Announces a change of what this ability renders, after giving this ability a new revision unless the change is
+     * editor-only. Every change of what this ability renders calls one of these, on this ability or on a node whose
+     * GetRenderingComposition() always lists it.
+     *
+     * @param iFlags What kind of change it is. Listeners receive the same events for an editor-only change as for any
+     *        other.
      */
-    void RenderingChanged(bool iIsInteractive = false); //Changes the whole rect
-    void RenderingChanged(const TArray<FIntRect>& iRects, bool iIsInteractive = false);
-    void RenderingCompositionChanged(bool iIsInteractive = false);
+    void RenderingChanged(EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None); //Changes the whole rect
+    void RenderingChanged(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None);
+    void RenderingCompositionChanged(EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None);
+
     /**
      * @brief Returns the nodes an image of this ability is rendered from, this one first, with their revisions
      *
@@ -92,8 +98,14 @@ public:
     virtual FInt32Range GetFrameRange() const = 0;
 
 private:
-    /** Gives this ability a revision it never had before. */
-    void Revise();
+    /** Gives this ability a revision it never had before, unless the change is editor-only. */
+    void Revise(EOdysseyRenderingChangeFlags iFlags);
+
+    /** Tells the listeners, the early ones first, that areas of the image of this ability changed. */
+    void BroadcastValueChange(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags) const;
+
+    /** Tells the listeners, the early ones first, that the nodes this ability is rendered from changed. */
+    void BroadcastCompositionChange(EOdysseyRenderingChangeFlags iFlags) const;
 
     FGuid mRenderingId;
 

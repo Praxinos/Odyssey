@@ -83,7 +83,7 @@ UOdysseyAnimationCellImageRaster::GetRasterContent() const
             },
             [MutableThis](const TArray<FIntRect>& Rects)
             {
-                MutableThis->RenderingChanged(Rects, false);
+                MutableThis->RenderingChanged(Rects);
             },
             [MutableThis]()
             {

@@ -36,6 +36,7 @@
 #include "OdysseyRasterContentBlocks.h"
 #include "OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
+#include "OdysseyRenderingAbility.h"
 #include "OdysseyRenderingType.h"
 
 /** Fixtures shared by the automation tests of the OdysseyAnimationEditor module. */
@@ -390,6 +391,69 @@ inline int32 CountTextures(TNotNull<UPackage*> Package)
     });
     return NumTextures;
 }
+
+/** Counts the rendering changes a node announces while this counter exists. */
+class FRenderingChangeCounter
+{
+public:
+    /** Starts counting the changes announced with the rendering id InId. */
+    explicit FRenderingChangeCounter(FGuid InId)
+        : Id(InId)
+    {
+        IOdysseyRenderingAbility::FOnChanged& Delegate = IOdysseyRenderingAbility::OnRenderingChangedDelegate();
+        Handle = Delegate.AddLambda([this](const FOdysseyRenderingChangedEvent& Event) -> void
+        {
+            if (Event.GetId() != Id)
+            {
+                return;
+            }
+
+            if (Event.GetType() == FOdysseyRenderingChangedEvent::kCompositionChange)
+            {
+                ++NumCompositionChanges;
+            }
+            else
+            {
+                ++NumValueChanges;
+            }
+        });
+    }
+
+    /** Stops counting. */
+    ~FRenderingChangeCounter()
+    {
+        IOdysseyRenderingAbility::FOnChanged& Delegate = IOdysseyRenderingAbility::OnRenderingChangedDelegate();
+        Delegate.Remove(Handle);
+    }
+
+    FRenderingChangeCounter(const FRenderingChangeCounter&) = delete;
+    FRenderingChangeCounter& operator=(const FRenderingChangeCounter&) = delete;
+
+    /** Returns the number of changes of the image of the node announced so far. */
+    int32 GetNumValueChanges() const
+    {
+        return NumValueChanges;
+    }
+
+    /** Returns the number of changes of the nodes the node is rendered from announced so far. */
+    int32 GetNumCompositionChanges() const
+    {
+        return NumCompositionChanges;
+    }
+
+private:
+    /** The rendering id of the node whose changes are counted. */
+    const FGuid Id;
+
+    /** The binding to IOdysseyRenderingAbility::OnRenderingChangedDelegate(). */
+    FDelegateHandle Handle;
+
+    /** The value changes counted so far. */
+    int32 NumValueChanges = 0;
+
+    /** The composition changes counted so far. */
+    int32 NumCompositionChanges = 0;
+};
 
 /** Returns the arguments the tests save their packages with. */
 inline FSavePackageArgs MakeTestSaveArgs()

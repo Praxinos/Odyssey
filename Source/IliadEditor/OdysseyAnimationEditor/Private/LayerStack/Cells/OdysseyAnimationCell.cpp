@@ -171,7 +171,8 @@ UOdysseyAnimationCell::ExposureChanged(bool iIsInteractive)
     if (GetLayer())
         GetLayer()->InvalidateCellsFrameRanges();
 
-    RenderingCompositionChanged(iIsInteractive);
+    const EOdysseyRenderingChangeFlags changeFlags = UE::OdysseyRendering::MakeInteractiveChangeFlags(iIsInteractive);
+    RenderingCompositionChanged(changeFlags);
 }
 
 void
@@ -290,7 +291,9 @@ void
 UOdysseyAnimationCell::OutOfPegsChanged(bool iIsInteractive)
 {
     mOnOutOfPegsChanged.Broadcast(iIsInteractive);
-    RenderingChanged(iIsInteractive);
+    // The out of pegs transform is applied by the renders asking for it only, which editor views do.
+    const EOdysseyRenderingChangeFlags interactiveFlags = UE::OdysseyRendering::MakeInteractiveChangeFlags(iIsInteractive);
+    RenderingChanged(interactiveFlags | EOdysseyRenderingChangeFlags::EditorOnly);
 }
 
 FMatrix

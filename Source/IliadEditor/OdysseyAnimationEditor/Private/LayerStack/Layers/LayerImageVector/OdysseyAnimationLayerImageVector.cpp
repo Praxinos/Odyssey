@@ -179,6 +179,7 @@ UOdysseyAnimationLayerImageVector::DrawingFlagsChanged()
         {
             FOdysseyVectorContent& Content = VectorCell->GetVectorContent();
             Content.OnDrawingFlagsChanged();
+            VectorCell->RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
         }
     }
 }
@@ -193,7 +194,7 @@ UOdysseyAnimationLayerImageVector::SetIsWireframe(bool Value)
 
     DrawingFlagsChanged();
 
-    RenderingChanged();
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }
@@ -208,7 +209,7 @@ UOdysseyAnimationLayerImageVector::SetIsColored(bool Value)
 
     DrawingFlagsChanged();
 
-    RenderingChanged();
+    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }

@@ -212,7 +212,7 @@ UOdysseyTextureLayerStack::ColorSettingsChanged()
         if (UOdysseyTextureLayer* textureLayer = Cast<UOdysseyTextureLayer>(layer))
             textureLayer->ColorSettingsChanged();
     }
-    RenderingCompositionChanged(false);
+    RenderingCompositionChanged();
 }
 
 void

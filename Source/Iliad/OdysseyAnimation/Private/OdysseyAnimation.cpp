@@ -477,7 +477,7 @@ UOdysseyAnimation::PropertyChanged(const FName& iPropertyName)
     if ( iPropertyName == GET_MEMBER_NAME_CHECKED(UOdysseyAnimation, bLinearCompositing) )
     {
         // Blending changes every pixel but not the composition ids, so a composition change would not refresh views.
-        RenderingChanged(false);
+        RenderingChanged();
     }
 }
 
