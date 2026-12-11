@@ -6,18 +6,14 @@
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
-#include "ObjectTools.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
-#include "ThumbnailRendering/ThumbnailManager.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 
 #include "OdysseyAnimationCellImageVector.h"
-#include "OdysseyAnimation.h"
 #include "OdysseyPainterEditorSettings.h"
-
-#define THUMBNAIL_SIZE_VECTOR 32
+#include "SOdysseyAnimationCellThumbnail.h"
 
 namespace
 {
@@ -31,8 +27,6 @@ SOdysseyAnimationCellImageVector::~SOdysseyAnimationCellImageVector()
     UOdysseyPainterEditorSettings* settings = GetMutableDefault<UOdysseyPainterEditorSettings>();
     settings->GetOnCheckerColorChanged().RemoveAll( this );
     settings->GetOnCheckerSizeChanged().RemoveAll( this );
-
-    IOdysseyRenderingAbility::OnRenderingChangedDelegate().RemoveAll(this);
 }
 
 void
@@ -43,23 +37,6 @@ SOdysseyAnimationCellImageVector::Construct(const FArguments& iArgs, UOdysseyAni
 
     if (!iCell)
         return;
-
-    mCell = iCell;
-    IOdysseyRenderingAbility::OnRenderingChangedDelegate().AddSP(this, &SOdysseyAnimationCellImageVector::OnRenderingChanged);
-
-    //---
-
-    RenderTarget = TStrongObjectPtr<UTextureRenderTarget2D>( NewObject<UTextureRenderTarget2D>() );
-    RenderTarget->RenderTargetFormat = RTF_RGBA8;
-
-    RenderTarget->InitAutoFormat( mCell->GetAnimation()->GetWidthFromHeightKeepingRatio( THUMBNAIL_SIZE_VECTOR ), THUMBNAIL_SIZE_VECTOR );
-    //RenderTarget->ResizeTarget( mCell->GetAnimation()->GetWidthFromHeightKeepingRatio( THUMBNAIL_SIZE_VECTOR ), THUMBNAIL_SIZE_VECTOR );
-    //RenderTarget->UpdateResource();
-    RenderTarget->UpdateResourceImmediate();
-
-    mCellBrush = new FSlateImageBrush( RenderTarget.Get(), FVector2D( RenderTarget->GetSurfaceWidth(), RenderTarget->GetSurfaceHeight() ) );
-
-    RefreshCellRenderTarget();
 
     //---
 
@@ -89,19 +66,10 @@ SOdysseyAnimationCellImageVector::Construct(const FArguments& iArgs, UOdysseyAni
             ]
             + SOverlay::Slot()
             [
-                SNew( SImage )
-                .Image( mCellBrush )
+                SNew( SOdysseyAnimationCellThumbnail, iCell )
             ]
         ]
     ];
-}
-
-void
-SOdysseyAnimationCellImageVector::RefreshCellRenderTarget()
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(SOdysseyAnimationCellImageVector::RefreshCellRenderTarget);
-    FTextureRenderTargetResource* RTResource = RenderTarget->GameThread_GetRenderTargetResource();
-    ThumbnailTools::RenderThumbnail( mCell, mCell->GetAnimation()->GetWidthFromHeightKeepingRatio( THUMBNAIL_SIZE_VECTOR ), THUMBNAIL_SIZE_VECTOR, ThumbnailTools::EThumbnailTextureFlushMode::NeverFlush, RTResource );
 }
 
 void
@@ -124,21 +92,6 @@ SOdysseyAnimationCellImageVector::CreateCheckerboardTexture()
         mCheckerboardBrush = new FSlateImageBrush( sVectorCheckerboardTexture.Get(), FVector2D( sVectorCheckerboardTexture->GetSurfaceWidth(), sVectorCheckerboardTexture->GetSurfaceHeight() ), FSlateColor( FLinearColor::White ), ESlateBrushTileType::Both );
 
     mCheckerboardBrush->SetResourceObject( sVectorCheckerboardTexture.Get() );
-}
-
-void
-SOdysseyAnimationCellImageVector::OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent)
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(SOdysseyAnimationCellImageVector::OnRenderingChanged);
-    if (!mCell)
-        return;
-
-    if (EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive))
-        return;
-
-    TArray<FOdysseyRenderingCompositionEntry> composition = mCell->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
-    if (UE::OdysseyRendering::ContainsRenderingId(composition, iEvent.GetId()))
-        RefreshCellRenderTarget();
 }
 
 EVisibility

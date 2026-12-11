@@ -5,12 +5,8 @@
 
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
-#include "Engine/TextureRenderTarget2D.h"
-
-#include "OdysseyRenderingAbility.h"
 
 class UOdysseyAnimationCellImageRaster;
-class UTextureRenderTarget2D;
 
 class SOdysseyAnimationCellImageRaster
     : public SCompoundWidget
@@ -27,16 +23,10 @@ public:
     void Construct(const FArguments& iArgs, UOdysseyAnimationCellImageRaster* iCell);
 
 private:
-    void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
     EVisibility GetContentVisibility() const;
-    void RefreshCellRenderTarget();
     void CreateCheckerboardTexture();
 
 private:
-    TObjectPtr<UOdysseyAnimationCellImageRaster> mCell;
-    TStrongObjectPtr<UTextureRenderTarget2D> RenderTarget;
-
-    struct FSlateImageBrush* mCellBrush;
     struct FSlateImageBrush* mCheckerboardBrush;
 
     TAttribute<bool> mShowContent;
