@@ -458,6 +458,9 @@ FArianeEditorViewportToolkit::Exit()
 {
     Editor->SetCurrentPainting3DComponent( nullptr );
     Editor->UnregisterTools();
+    // The engine can delay Exit() long after ShutdownUI (no visible level viewport): a tab reopened meanwhile
+    // from the Window menu would outlive the editor
+    Editor->CloseAllTabs();
     Editor->UnregisterTabSpawners();
 }
 

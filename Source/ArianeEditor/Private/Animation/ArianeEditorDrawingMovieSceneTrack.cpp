@@ -90,32 +90,38 @@ FArianeEditorDrawingMovieSceneTrack::UpdateLayerBindingNames()
 void
 FArianeEditorDrawingMovieSceneTrack::SyncLayerBindingNames( TSharedRef<ISequencer> InSequencer )
 {
-    UMovieScene* MovieScene = InSequencer->GetFocusedMovieSceneSequence()->GetMovieScene();
-    bool bRenamed = false;
+    UMovieSceneSequence* FocusedSequence = InSequencer->GetFocusedMovieSceneSequence();
 
-    for( int32 PossessableIndex = 0; PossessableIndex < MovieScene->GetPossessableCount(); ++PossessableIndex )
+    // Null while the Sequencer has no resolved focus
+    if( FocusedSequence )
     {
-        FMovieScenePossessable& Possessable = MovieScene->GetPossessable( PossessableIndex );
-        TArrayView<TWeakObjectPtr<>> BoundObjects = InSequencer->FindObjectsInCurrentSequence( Possessable.GetGuid() );
+        UMovieScene* MovieScene = FocusedSequence->GetMovieScene();
+        bool bRenamed = false;
 
-        // A binding to several objects has no single name to show
-        if( BoundObjects.Num() == 1 )
+        for( int32 PossessableIndex = 0; PossessableIndex < MovieScene->GetPossessableCount(); ++PossessableIndex )
         {
-            UArianeLayer* Layer = Cast<UArianeLayer>( BoundObjects[0].Get() );
+            FMovieScenePossessable& Possessable = MovieScene->GetPossessable( PossessableIndex );
+            TArrayView<TWeakObjectPtr<>> BoundObjects = InSequencer->FindObjectsInCurrentSequence( Possessable.GetGuid() );
 
-            // Only when it differs: renaming marks the sequence dirty
-            if( ( Layer ) && ( Possessable.GetName() != Layer->GetDisplayName() ) )
+            // A binding to several objects has no single name to show
+            if( BoundObjects.Num() == 1 )
             {
-                MovieScene->Modify();
-                Possessable.SetName( Layer->GetDisplayName() );
-                bRenamed = true;
+                UArianeLayer* Layer = Cast<UArianeLayer>( BoundObjects[0].Get() );
+
+                // Only when it differs: renaming marks the sequence dirty
+                if( ( Layer ) && ( Possessable.GetName() != Layer->GetDisplayName() ) )
+                {
+                    MovieScene->Modify();
+                    Possessable.SetName( Layer->GetDisplayName() );
+                    bRenamed = true;
+                }
             }
         }
-    }
 
-    if( bRenamed )
-    {
-        InSequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
+        if( bRenamed )
+        {
+            InSequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
+        }
     }
 }
 
@@ -129,7 +135,9 @@ void
 FArianeEditorDrawingMovieSceneTrack::OnObjectTransacted( UObject* InObject, const FTransactionObjectEvent& InEvent )
 {
     TSharedPtr<ISequencer> Sequencer = GetSequencer();
-    UMovieScene* MovieScene = Sequencer->GetFocusedMovieSceneSequence()->GetMovieScene();
+    UMovieSceneSequence* FocusedSequence = Sequencer->GetFocusedMovieSceneSequence();
+    // Null while the Sequencer has no resolved focus (transition after an undo): called for every transaction
+    UMovieScene* MovieScene = FocusedSequence ? FocusedSequence->GetMovieScene() : nullptr;
     bool bEndOfChange = ( InEvent.GetEventType() == ETransactionObjectEventType::Finalized ) || ( InEvent.GetEventType() == ETransactionObjectEventType::UndoRedo );
 
     // A change of the focused sequence, like "Set Track Name", or its undo

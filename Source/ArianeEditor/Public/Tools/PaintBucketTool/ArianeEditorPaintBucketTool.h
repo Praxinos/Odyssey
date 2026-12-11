@@ -162,8 +162,8 @@ protected:
     TSharedPtr<FArianeGraph> Graph;
     FArianeGraphWorker Worker;
     FArianeGraph::FCycle* PickedCycle;
-    // the graph is being solved or is stale: do not read it
-    bool bGraphNeedsUpdate;
+    // Solved for the current view and drawing, and not being solved: the only state in which the graph is read
+    bool bGraphReady;
     // incremented on each camera or drawing change, a solve with an older value is stale
     uint32 Generation;
     uint32 SolvedGeneration;

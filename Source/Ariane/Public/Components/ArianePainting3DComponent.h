@@ -33,7 +33,6 @@ class UOdysseyPalette;
 class UOdysseyPaletteSet;
 class UOdysseyPaletteEntryColor;
 class UArianePainting3DStaticMeshComponent;
-class UMaterialInstanceDynamic;
 
 
 
@@ -97,7 +96,6 @@ public:
                             , TArray<UMaterialInterface*>& OutDuplicatedPDOMaterials );
 #endif
     UArianePainting3DStaticMeshComponent* GetStaticMeshComponent();
-    UMaterialInstanceDynamic* GetDefaultMaterial();
     virtual void PostInitProperties() override;
     bool GetCastShadows() const;
     void SetCastShadows(bool bValue);
@@ -115,9 +113,6 @@ protected:
 
     UPROPERTY()
     TArray<UOdysseyPaletteSet*> PaletteSets;
-
-    UPROPERTY(Transient)
-    UMaterialInstanceDynamic* DefaultMaterial;
 
     // for conversions to static mesh
     UPROPERTY(Transient)

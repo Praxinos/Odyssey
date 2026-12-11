@@ -221,6 +221,8 @@ protected:
     TArray<FSegmentAdjustment> SegmentAdjustments;
     TArray<FArianePath*> SelectedPaths;
     EArianePathEditToolEditionMode EditionMode;
+    // Mode at mouse down: EditionMode follows the keyboard, even during the drag
+    EArianePathEditToolEditionMode GestureEditionMode;
     TArray<FArianePoint*> HoveredPoints;
     TArray<FArianeSegment*> HoveredSegments;
     TArray<FArianeObject*> SelectedTrees;

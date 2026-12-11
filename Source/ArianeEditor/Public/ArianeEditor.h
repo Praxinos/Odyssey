@@ -317,6 +317,7 @@ protected:
     void OnGridResetToDefaults();
     void ClearPainting3DComponents();
     void OnEditorSelectionChanged( UObject* NewSelection );
+    void OnLevelActorDeleted( class AActor* DeletedActor );
     void AddToolBuilder( UArianeEditorToolBuilder* ToolBuilder );
     void ActivateToolFromShortcut( FString ToolType );
     bool CanActivateToolFromShortcut( FString ToolType );

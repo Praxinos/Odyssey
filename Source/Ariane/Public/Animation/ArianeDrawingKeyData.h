@@ -15,6 +15,8 @@
 
 class UArianeDrawing;
 
+// Holds a UObject (Drawing) while the Sequencer copies key values as plain values:
+// see the Sequencer::AddOrUpdateKey / CopyKeys / PasteKeys specializations in ArianeDrawingMovieSceneSection
 USTRUCT(BlueprintType)
 struct FArianeDrawingKeyData
 {
@@ -30,11 +32,12 @@ protected:
     void BuildLookup();
 
 public:
-    UPROPERTY(EditAnywhere, Instanced, Category = "Ariane")
+    // Internal data of the key: not editable, or else the key's "Properties" menu exposes it
+    UPROPERTY(Instanced)
     UArianeDrawing* Drawing = nullptr;
 
 protected:
-    UPROPERTY( EditAnywhere, Category = "Default" )
+    UPROPERTY()
     TArray<FInstancedStruct> InstancedKeyedObjects;
 
     // Cache: Guid -> index in InstancedKeyedObjects. Not serialized, rebuilt on first use by GetKeyedObject()

@@ -347,6 +347,8 @@ UArianeEditorTool::HandleMouseDown( FEditorViewportClient* ViewportClient
                                   , const FKey& Key
                                   , const FArianePointerState& State )
 {
+    LastPointerState = State;
+
     // The radius shortcut takes over the whole drag: the tool receives neither its down, drag nor up
     if( ( HasRadius() ) && ( IsCommandHeld( FArianeEditorCommands::Get().SetToolRadius ) ) )
     {
@@ -366,6 +368,8 @@ UArianeEditorTool::HandleMouseDrag( FEditorViewportClient* ViewportClient
                                   , const FKey& Key
                                   , const FArianePointerState& State )
 {
+    LastPointerState = State;
+
     if( bIsAdjustingRadius )
     {
         // Signed horizontal delta, as in OdysseyPainterEditorTool: right grows, left shrinks
@@ -1472,6 +1476,27 @@ UArianeEditorTool::ScreenToHUD( FEditorViewportClient* ViewportClient, const FVe
 void
 UArianeEditorTool::OnTerminateDragSequence()
 {
+    // The engine calls this instead of OnClickRelease when it ends the capture itself (tool shortcut, focus loss, PIE):
+    // the gesture is ended like a release at the last known position, so that the tool closes its transaction
+    // In stylus mode, the up is only due if the stylus down was handled
+    bool bIsGestureDown = ( bIsRecordingStylus == false ) || bIsStylusDown;
+
+    if( bIsGestureDown && CanDraw() )
+    {
+        FEditorViewportClient* ViewportClient = GetActiveViewportClient();
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+
+        HandleMouseUp( ViewportClient, View, PressedKey, LastPointerState );
+    }
+
+    // After HandleMouseUp, which reads PressedKey: StopStylusInputRecord clears it
+    bIsStylusDown = false;
+    mEventsConsumedSinceLastUp = 0;
+    StopStylusInputRecord();
 }
 
 // Segment Picking
@@ -1526,33 +1551,49 @@ UArianeEditorTool::FSegmentQuadTree::Build( uint32 MaxSegmentsPerQuad
         double AvgX = ( ScreenRect.Min.X + ScreenRect.Max.X ) * 0.5f;
         double AvgY = ( ScreenRect.Min.Y + ScreenRect.Max.Y ) * 0.5f;
 
-        Children[0] = new FSegmentQuadTree( FBox2D( FVector2D( MinX, MinY )
-                                                  , FVector2D( AvgX, AvgY ) )
-                                          , MaxSegmentsPerQuad, SegmentQuadTreeEntries
-                                          , Depth + 1
-                                          , MaxDepth );
+        FBox2D ChildRects[4] = { FBox2D( FVector2D( MinX, MinY ), FVector2D( AvgX, AvgY ) )
+                               , FBox2D( FVector2D( AvgX, MinY ), FVector2D( MaxX, AvgY ) )
+                               , FBox2D( FVector2D( AvgX, AvgY ), FVector2D( MaxX, MaxY ) )
+                               , FBox2D( FVector2D( MinX, AvgY ), FVector2D( AvgX, MaxY ) ) };
 
-        Children[1] = new FSegmentQuadTree( FBox2D( FVector2D( AvgX, MinY )
-                                                  , FVector2D( MaxX, AvgY ) )
-                                          , MaxSegmentsPerQuad, SegmentQuadTreeEntries
-                                          , Depth + 1
-                                          , MaxDepth );
+        // An entry goes down only into the child that contains it entirely, otherwise it stays here:
+        // copying it into every overlapped child down to MaxDepth blows up memory for long segments
+        TArray<FSegmentQuadTreeEntry> ChildEntries[4];
+        TArray<FSegmentQuadTreeEntry> StraddlingEntries;
 
-        Children[2] = new FSegmentQuadTree( FBox2D( FVector2D( AvgX, AvgY )
-                                                  , FVector2D( MaxX, MaxY ) )
-                                          , MaxSegmentsPerQuad
-                                          , SegmentQuadTreeEntries
-                                          , Depth + 1
-                                          , MaxDepth );
+        for( const FSegmentQuadTreeEntry& Entry : SegmentQuadTreeEntries )
+        {
+            int32 ChildIndex = INDEX_NONE;
 
-        Children[3] = new FSegmentQuadTree( FBox2D( FVector2D( MinX, AvgY )
-                                                  , FVector2D( AvgX, MaxY ) )
-                                          , MaxSegmentsPerQuad
-                                          , SegmentQuadTreeEntries
-                                          , Depth + 1
-                                          , MaxDepth );
+            for( int32 It = 0; It < 4; It++ )
+            {
+                if( ChildRects[It].IsInside( Entry.ScreenRect ) )
+                {
+                    ChildIndex = It;
+                    break;
+                }
+            }
 
-        SegmentQuadTreeEntries.Empty();
+            if( ChildIndex == INDEX_NONE )
+            {
+                StraddlingEntries.Add( Entry );
+            }
+            else
+            {
+                ChildEntries[ChildIndex].Add( Entry );
+            }
+        }
+
+        for( int32 It = 0; It < 4; It++ )
+        {
+            Children[It] = new FSegmentQuadTree( ChildRects[It]
+                                               , MaxSegmentsPerQuad
+                                               , ChildEntries[It]
+                                               , Depth + 1
+                                               , MaxDepth );
+        }
+
+        SegmentQuadTreeEntries = MoveTemp( StraddlingEntries );
     }
 }
 
@@ -1568,64 +1609,62 @@ UArianeEditorTool::FSegmentQuadTree::PickSegmentsInRect( FSceneView* View
 
     if( ScreenRect.Intersect( ScreenPickingRect ) )
     {
-        if( Children[0] == nullptr )
+        for( int i = 0; i < SegmentQuadTreeEntries.Num(); i++ )
         {
-            for( int i = 0; i < SegmentQuadTreeEntries.Num(); i++ )
+            FSegmentQuadTreeEntry& SegmentQuadTreeEntry = SegmentQuadTreeEntries[i];
+            const FBox2D& SegmentScreenRect = SegmentQuadTreeEntry.ScreenRect;
+            FArianeObject* Owner = SegmentQuadTreeEntry.Segment->GetOwner();
+            const FTransform& OwnerTransform = Owner->GetTransform();
+
+            if( SegmentScreenRect.Intersect( ScreenPickingRect ) )
             {
-                FSegmentQuadTreeEntry& SegmentQuadTreeEntry = SegmentQuadTreeEntries[i];
-                const FBox2D& SegmentScreenRect = SegmentQuadTreeEntry.ScreenRect;
-                FArianeObject* Owner = SegmentQuadTreeEntry.Segment->GetOwner();
-                const FTransform& OwnerTransform = Owner->GetTransform();
-
-                if( SegmentScreenRect.Intersect( ScreenPickingRect ) )
+                for( const FArianeSegment::FFraction& Fraction : SegmentQuadTreeEntry.Segment->GetFractions() )
                 {
-                    for( const FArianeSegment::FFraction& Fraction : SegmentQuadTreeEntry.Segment->GetFractions() )
+                    FVector P0WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[0]->Point->GetPosition() );
+                    FVector P1WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[1]->Point->GetPosition() );
+                    FVector2D P0ScreenPosition;
+                    FVector2D P1ScreenPosition;
+
+                    if( WorldToScreen( View, P0WorldPoition, P0ScreenPosition )
+                     && WorldToScreen( View, P1WorldPoition, P1ScreenPosition ) )
                     {
-                        FVector P0WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[0]->Point->GetPosition() );
-                        FVector P1WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[1]->Point->GetPosition() );
-                        FVector2D P0ScreenPosition;
-                        FVector2D P1ScreenPosition;
-
-                        if( WorldToScreen( View, P0WorldPoition, P0ScreenPosition )
-                         && WorldToScreen( View, P1WorldPoition, P1ScreenPosition ) )
+                        if(  ScreenPickingRect.IsInside( P0ScreenPosition )
+                          || ScreenPickingRect.IsInside( P1ScreenPosition )
+                          || FArianeCore::IntersectSegment( ScreenPickingRectCorners[0]
+                                                          , ScreenPickingRectCorners[1]
+                                                          , P0ScreenPosition
+                                                          , P1ScreenPosition
+                                                          , nullptr
+                                                          , nullptr )
+                          || FArianeCore::IntersectSegment( ScreenPickingRectCorners[1]
+                                                          , ScreenPickingRectCorners[2]
+                                                          , P0ScreenPosition
+                                                          , P1ScreenPosition
+                                                          , nullptr
+                                                          , nullptr )
+                          || FArianeCore::IntersectSegment( ScreenPickingRectCorners[2]
+                                                          , ScreenPickingRectCorners[3]
+                                                          , P0ScreenPosition
+                                                          , P1ScreenPosition
+                                                          , nullptr
+                                                          , nullptr )
+                          || FArianeCore::IntersectSegment( ScreenPickingRectCorners[3]
+                                                          , ScreenPickingRectCorners[0]
+                                                          , P0ScreenPosition
+                                                          , P1ScreenPosition
+                                                          , nullptr
+                                                          , nullptr ) )
                         {
-                            if(  ScreenPickingRect.IsInside( P0ScreenPosition )
-                              || ScreenPickingRect.IsInside( P1ScreenPosition )
-                              || FArianeCore::IntersectSegment( ScreenPickingRectCorners[0]
-                                                              , ScreenPickingRectCorners[1]
-                                                              , P0ScreenPosition
-                                                              , P1ScreenPosition
-                                                              , nullptr
-                                                              , nullptr )
-                              || FArianeCore::IntersectSegment( ScreenPickingRectCorners[1]
-                                                              , ScreenPickingRectCorners[2]
-                                                              , P0ScreenPosition
-                                                              , P1ScreenPosition
-                                                              , nullptr
-                                                              , nullptr )
-                              || FArianeCore::IntersectSegment( ScreenPickingRectCorners[2]
-                                                              , ScreenPickingRectCorners[3]
-                                                              , P0ScreenPosition
-                                                              , P1ScreenPosition
-                                                              , nullptr
-                                                              , nullptr )
-                              || FArianeCore::IntersectSegment( ScreenPickingRectCorners[3]
-                                                              , ScreenPickingRectCorners[0]
-                                                              , P0ScreenPosition
-                                                              , P1ScreenPosition
-                                                              , nullptr
-                                                              , nullptr ) )
-                            {
-                                OutPickedSegments.AddUnique( SegmentQuadTreeEntries[i].Segment );
+                            OutPickedSegments.AddUnique( SegmentQuadTreeEntries[i].Segment );
 
-                                break;
-                            }
+                            break;
                         }
                     }
                 }
             }
         }
-        else
+
+        if( Children[0] )
         {
             for( int i = 0; i < 4; i++ )
             {
@@ -1649,47 +1688,45 @@ UArianeEditorTool::FSegmentQuadTree::PickSegments( FEditorViewportClient* Viewpo
 
     if( LargeBBox.IsInside( ScreenMousePosition ) )
     {
-        if( Children[0] == nullptr )
+        for( int i = 0; i < SegmentQuadTreeEntries.Num(); i++ )
         {
-            for( int i = 0; i < SegmentQuadTreeEntries.Num(); i++ )
+            FSegmentQuadTreeEntry& SegmentQuadTreeEntry = SegmentQuadTreeEntries[i];
+            FBox2D LargeSegmentBBox = FBox2D ( SegmentQuadTreeEntry.ScreenRect.Min - SelectionRadius
+                                             , SegmentQuadTreeEntry.ScreenRect.Max + SelectionRadius );
+            FArianeObject* Owner = SegmentQuadTreeEntry.Segment->GetOwner();
+            const FTransform& OwnerTransform = Owner->GetTransform();
+
+            if( LargeSegmentBBox.IsInside( ScreenMousePosition ) )
             {
-                FSegmentQuadTreeEntry& SegmentQuadTreeEntry = SegmentQuadTreeEntries[i];
-                FBox2D LargeSegmentBBox = FBox2D ( SegmentQuadTreeEntry.ScreenRect.Min - SelectionRadius
-                                                 , SegmentQuadTreeEntry.ScreenRect.Max + SelectionRadius );
-                FArianeObject* Owner = SegmentQuadTreeEntry.Segment->GetOwner();
-                const FTransform& OwnerTransform = Owner->GetTransform();
-
-                if( LargeSegmentBBox.IsInside( ScreenMousePosition ) )
+                for( const FArianeSegment::FFraction& Fraction : SegmentQuadTreeEntry.Segment->GetFractions() )
                 {
-                    for( const FArianeSegment::FFraction& Fraction : SegmentQuadTreeEntry.Segment->GetFractions() )
+                    FVector P0WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[0]->Point->GetPosition() );
+                    FVector P1WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[1]->Point->GetPosition() );
+                    FVector2D P0ScreenPosition;
+                    FVector2D P1ScreenPosition;
+
+                    if( WorldToScreen( View, P0WorldPoition, P0ScreenPosition )
+                     && WorldToScreen( View, P1WorldPoition, P1ScreenPosition ) )
                     {
-                        FVector P0WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[0]->Point->GetPosition() );
-                        FVector P1WorldPoition = OwnerTransform.TransformPosition( Fraction.Steps[1]->Point->GetPosition() );
-                        FVector2D P0ScreenPosition;
-                        FVector2D P1ScreenPosition;
+                        double Distance;
 
-                        if( WorldToScreen( View, P0WorldPoition, P0ScreenPosition )
-                         && WorldToScreen( View, P1WorldPoition, P1ScreenPosition ) )
+                        FArianeCore::DistanceToSegmentConstrained( ScreenMousePosition
+                                                                 , P0ScreenPosition
+                                                                 , P1ScreenPosition
+                                                                 , Distance );
+
+                        if( Distance <= SelectionRadius )
                         {
-                            double Distance;
+                            OutPickedSegments.AddUnique( SegmentQuadTreeEntries[i].Segment );
 
-                            FArianeCore::DistanceToSegmentConstrained( ScreenMousePosition
-                                                                     , P0ScreenPosition
-                                                                     , P1ScreenPosition
-                                                                     , Distance );
-
-                            if( Distance <= SelectionRadius )
-                            {
-                                OutPickedSegments.AddUnique( SegmentQuadTreeEntries[i].Segment );
-
-                                break; // break the for-loop
-                            }
+                            break; // break the for-loop
                         }
                     }
                 }
             }
         }
-        else
+
+        if( Children[0] )
         {
             for( int i = 0; i < 4; i++ )
             {
@@ -2125,6 +2162,32 @@ FLinearColor
 UArianeEditorTool::GetHighlightColor()
 {
     return FLinearColor::Red;
+}
+
+// static
+void
+UArianeEditorTool::RemovePaths( const TArray<FArianePath*>& Paths )
+{
+    TArray<FArianePath*> RemovedTrees;
+
+    // Before any removal: a removal frees a subtree, whose paths could not be read afterwards
+    for( FArianePath* Path : Paths )
+    {
+        bool bAncestorRemoved = Paths.ContainsByPredicate( [ Path ]( FArianePath* OtherPath ) -> bool
+            {
+                return Path->HasAncestor( OtherPath );
+            } );
+
+        if( bAncestorRemoved == false )
+        {
+            RemovedTrees.Add( Path );
+        }
+    }
+
+    for( FArianePath* RemovedTree : RemovedTrees )
+    {
+        RemovedTree->GetParent()->RemoveChild( RemovedTree, true );
+    }
 }
 
 void

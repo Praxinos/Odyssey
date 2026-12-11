@@ -66,6 +66,6 @@ class ARIANEEDITOR_API UArianeEditorCycleProxy : public UArianeEditorObjectProxy
 
         UPROPERTY( EditAnywhere
                  , Category=Cycle
-                 , meta = ( ToolTip = "The material to use for this cycle." ) )
+                 , meta = ( ToolTip = "The material to use for this cycle.", NoClear ) )
         UMaterialInterface* Material;
 };

@@ -388,6 +388,14 @@ SArianeEditorSceneTreeViewRow::OnVerifyTextChanged( const FText& NewText
         return false;
     }
 
+    // FName asserts beyond NAME_SIZE - 1 characters
+    if( NewText.ToString().Len() >= NAME_SIZE )
+    {
+        OutErrorMessage = FText::Format( LOCTEXT( "ariane-scene-tree-view-row.name-too-long", "An object name cannot exceed {0} characters" )
+                                       , FText::AsNumber( NAME_SIZE - 1 ) );
+        return false;
+    }
+
     return true;
 }
 

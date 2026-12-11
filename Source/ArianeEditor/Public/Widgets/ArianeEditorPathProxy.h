@@ -111,7 +111,7 @@ class ARIANEEDITOR_API UArianeEditorPathProxy : public UArianeEditorObjectProxy
 
         UPROPERTY( EditAnywhere
                  , Category=Path
-                 , meta = ( ToolTip = "The material to use along the path." ) )
+                 , meta = ( ToolTip = "The material to use along the path.", NoClear ) )
         TWeakObjectPtr<UMaterialInterface> Material;
 
         UPROPERTY( EditAnywhere

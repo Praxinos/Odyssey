@@ -39,7 +39,7 @@ public:
 
     virtual void Update( bool bInteractive );
 #if WITH_EDITOR
-    virtual void PostEditUndo() override;
+    virtual void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent ) override;
 #endif
     virtual void PostLoad() override;
     virtual void PostInitProperties() override;

@@ -514,6 +514,9 @@ protected:
 protected:
     FVector2D WorldToPlane( const FVector& WorldPosition, const FPlane& ProjectionPlane );
     static void GetVertexHandlePositions( FArianeVertex* Vertex, FVector OutVertexHandlePositions[2] );
+    // Removes the paths with their subtrees. A path with an ancestor in the list is skipped: removing the
+    // ancestor already frees it
+    static void RemovePaths( const TArray<FArianePath*>& Paths );
 
     // HUD
 protected:
@@ -633,6 +636,8 @@ private:
     double RadiusAtDown;
     // Viewport pixels
     FVector2D MousePositionAtDown;
+    // Position of the last down or drag: OnTerminateDragSequence has no position to release at
+    FArianePointerState LastPointerState;
 
 // HUD Tiles
 protected:

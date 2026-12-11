@@ -141,6 +141,7 @@ private:
 
 private:
     void OnEditorClose();
+    void OnEditorPreExit();
 
 private:
     bool bStylusInUse;

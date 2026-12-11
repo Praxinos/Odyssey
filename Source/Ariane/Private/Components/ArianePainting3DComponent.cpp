@@ -24,7 +24,6 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialRenderProxy.h"
 #include "HAL/IConsoleManager.h"
-#include "Materials/MaterialInstanceDynamic.h"
 
 // testing
 #include "Components/LineBatchComponent.h"
@@ -40,7 +39,6 @@ UArianePainting3DComponent::~UArianePainting3DComponent()
 UArianePainting3DComponent::UArianePainting3DComponent(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
     , LayerStack ( nullptr )
-    , DefaultMaterial ( nullptr )
     , bCastShadows ( true )
     , CurrentPaletteColorEntry ( nullptr )
 {
@@ -85,12 +83,6 @@ UArianePainting3DComponent::GetStaticMeshComponent()
     return StaticMeshComponent;
 }
 
-UMaterialInstanceDynamic*
-UArianePainting3DComponent::GetDefaultMaterial()
-{
-    return DefaultMaterial;
-}
-
 void
 UArianePainting3DComponent::PostInitProperties()
 {
@@ -101,9 +93,6 @@ void
 UArianePainting3DComponent::OnRegister()
 {
     AArianePainting3DActor* Painting3DActor = Cast<AArianePainting3DActor>(GetOwner());
-    UMaterial* BaseMaterial = Cast<UMaterial>( StaticLoadObject( UMaterial::StaticClass()
-                                                               , nullptr
-                                                               , TEXT("/Odyssey/Materials/ArianeDefaultMaterial.ArianeDefaultMaterial") ) );
 
     Super::OnRegister();
 
@@ -128,24 +117,12 @@ UArianePainting3DComponent::OnRegister()
 
     // commented-out : not needed for objects created with CreateDefaultSubObject
     //LayerStack->RegisterComponent();
-
-    if( DefaultMaterial == nullptr )
-    {
-        DefaultMaterial = UMaterialInstanceDynamic::Create( BaseMaterial, this );
-        // disable emission
-        //DefaultMaterial->SetVectorParameterValue(FName("EmissiveColor"), FLinearColor::Black);
-    }
 }
 
 /*
 void
 UArianePainting3DComponent::GetUsedMaterials( TArray<UMaterialInterface*>& OutMaterials, bool bGetDebugMaterials ) const
 {
-    if( DefaultMaterial )
-    {
-        OutMaterials.Add( DefaultMaterial );
-    }
-
     LayerStack->GetRootFolder()->Traverse( [ &OutMaterials ] ( UArianeLayer* Layer ) -> UArianeLayerFolder::ETraversalReturnValue
         {
             UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Layer);

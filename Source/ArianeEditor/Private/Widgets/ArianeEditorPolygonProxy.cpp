@@ -41,7 +41,7 @@ UArianeEditorPolygonProxy::ImportParam( const TArray<FArianeObject*>& ModifiedOb
 
     for( FArianeObject* ModifiedObject : ModifiedObjects )
     {
-        if( ModifiedObject->HasBaseClass( FArianePath::StaticClass() ) )
+        if( ModifiedObject->HasBaseClass( FArianePolygon::StaticClass() ) )
         {
             FArianePolygon* ModifiedPolygon = static_cast<FArianePolygon*>(ModifiedObject);
 
@@ -94,7 +94,7 @@ UArianeEditorPolygonProxy::ApplyPropertyBits( FArianeObject* Object )
 {
     Super::ApplyPropertyBits( Object );
 
-    if( Object->HasBaseClass( FArianePath::StaticClass() ) )
+    if( Object->HasBaseClass( FArianePolygon::StaticClass() ) )
     {
         FArianePolygon* Polygon = static_cast<FArianePolygon*>(Object);
 

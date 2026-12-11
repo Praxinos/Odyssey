@@ -411,11 +411,7 @@ FArianeCycle::PostEditUndo()
 
     if( Material == nullptr )
     {
-        UMaterial* DefaultMaterial = Cast<UMaterial>( StaticLoadObject( UMaterial::StaticClass()
-                                                                      , nullptr
-                                                                      , TEXT("/Odyssey/Materials/ArianeDefaultMaterial.ArianeDefaultMaterial") ) );
-
-        SetMaterial( DefaultMaterial );
+        SetMaterial( GetDefaultMaterial() );
     }
 
     Invalidate( FArianeCycleInvalidationFlags().SetPointAltered() );
@@ -428,11 +424,7 @@ FArianeCycle::PostLoad()
 
     if( Material == nullptr )
     {
-        UMaterial* DefaultMaterial = Cast<UMaterial>( StaticLoadObject( UMaterial::StaticClass()
-                                                                      , nullptr
-                                                                      , TEXT("/Odyssey/Materials/ArianeDefaultMaterial.ArianeDefaultMaterial") ) );
-
-        SetMaterial( DefaultMaterial );
+        SetMaterial( GetDefaultMaterial() );
     }
 
     Invalidate( FArianeCycleInvalidationFlags().SetPointAltered() );

@@ -874,11 +874,7 @@ FArianePath::PostEditUndo()
 
     if( Material == nullptr )
     {
-        UMaterial* DefaultMaterial = Cast<UMaterial>( StaticLoadObject( UMaterial::StaticClass()
-                                                                      , nullptr
-                                                                      , TEXT("/Odyssey/Materials/ArianeDefaultMaterial.ArianeDefaultMaterial") ) );
-
-        SetMaterial( DefaultMaterial );
+        SetMaterial( GetDefaultMaterial() );
     }
 
     Invalidate( FArianePathInvalidationFlags().SetSegmentAltered()
@@ -908,11 +904,7 @@ FArianePath::PostLoad()
 
     if( Material == nullptr )
     {
-        UMaterial* DefaultMaterial = Cast<UMaterial>( StaticLoadObject( UMaterial::StaticClass()
-                                                                      , nullptr
-                                                                      , TEXT("/Odyssey/Materials/ArianeDefaultMaterial.ArianeDefaultMaterial") ) );
-
-        SetMaterial( DefaultMaterial );
+        SetMaterial( GetDefaultMaterial() );
     }
 
     Invalidate( FArianePathInvalidationFlags().SetSegmentAltered()
@@ -1609,9 +1601,9 @@ FArianePathGeometry3D::BuildSegmentAsTube( FArianeSegment* Segment
         }
         else
         {
-            FVector RightVector = Path->GetVectorLayer()->GetLayerStack()->GetPainting3DComponent()->GetRightVector();
-
-            InOutPreviousPerpendicularVector = SegmentVector.Cross( RightVector );
+            // Nearly vertical: any other local axis gives a perpendicular. Not the component's axis: it is a world axis,
+            // and a drawing detached from its layer (Sequencer key, clipboard) has no component
+            InOutPreviousPerpendicularVector = SegmentVector.Cross( FVector::RightVector );
             InOutPreviousPerpendicularVector.Normalize();
         }
     }

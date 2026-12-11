@@ -71,7 +71,7 @@ UArianeEditorPathDrawingTool::Activate()
     Super::Activate();
 
     BindEditorDelegates();
-    ResetQuadTree();
+    Reset();
 }
 
 void
@@ -80,6 +80,12 @@ UArianeEditorPathDrawingTool::Inactivate()
     UnbindEditorDelegates();
 
     Super::Inactivate();
+}
+
+void
+UArianeEditorPathDrawingTool::Reset()
+{
+    ResetQuadTree();
 }
 
 void
@@ -136,7 +142,13 @@ UArianeEditorPathDrawingTool::OnCameraMoved( const FVector& Location, const FRot
                                                                    {
                                                                        CameraIdleTickerHandle.Reset();
 
-                                                                       ResetQuadTree();
+                                                                       // The tree is the drawing before the stroke: rebuilt during a stroke, it would hold
+                                                                       // the stroke's segments and GetWayPoints would cross the stroke with itself.
+                                                                       // The stroke's final Update( false ) rebuilds it
+                                                                       if( EditedPath == nullptr )
+                                                                       {
+                                                                           ResetQuadTree();
+                                                                       }
 
                                                                        return false;
                                                                    } )
@@ -174,7 +186,7 @@ UArianeEditorPathDrawingTool::OnPost3DPaintingComponentSelectionChanged()
         BindComponentDelegates( Painting3DComponent );
     }
 
-    ResetQuadTree();
+    Reset();
 }
 
 void
@@ -183,7 +195,7 @@ UArianeEditorPathDrawingTool::OnPostPainting3DComponentUpdate( bool bInteractive
     // interactive updates come at each drag event of a stroke: the tree is rebuilt once, at the final update
     if( bInteractive == false )
     {
-        ResetQuadTree();
+        Reset();
     }
 }
 
@@ -209,7 +221,7 @@ UArianeEditorPathDrawingTool::OnPostLayerStackSelectionChanged( UArianeLayerStac
     }
 
     // the current layer may have changed: the quad tree must follow it
-    ResetQuadTree();
+    Reset();
 }
 
 void
@@ -234,13 +246,13 @@ UArianeEditorPathDrawingTool::OnPostLayerStackHierarchyChanged( UArianeLayerStac
     }
 
     // a removed or moved layer may change the current layer or destroy the mapped segments
-    ResetQuadTree();
+    Reset();
 }
 
 void
 UArianeEditorPathDrawingTool::OnPostDrawingChanged( UArianeLayerVector* VectorLayer )
 {
-    ResetQuadTree();
+    Reset();
 }
 
 void
@@ -313,6 +325,8 @@ UArianeEditorPathDrawingTool::BindEditorDelegates()
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPre3DPaintingComponentSelectionChanged );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPost3DPaintingComponentSelectionChanged );
     FEditorDelegates::OnEditorCameraMoved.AddUObject( this, &UArianeEditorPathDrawingTool::OnCameraMoved );
+    // An undo recreates the drawing objects: no selection notification when a component is selected
+    FEditorDelegates::PostUndoRedo.AddUObject( this, &UArianeEditorPathDrawingTool::Reset );
 
     if( Painting3DComponent )
     {
@@ -328,6 +342,7 @@ UArianeEditorPathDrawingTool::UnbindEditorDelegates()
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     FEditorDelegates::OnEditorCameraMoved.RemoveAll( this );
+    FEditorDelegates::PostUndoRedo.RemoveAll( this );
 
     if( Painting3DComponent )
     {
@@ -599,7 +614,9 @@ UArianeEditorPathDrawingTool::GetWayPoints( FEditorViewportClient* ViewportClien
                                                            , CrossedWorldPosition
                                                            , StrokeWorldPosition );
 
-                    if( ( ChainSegmentT >= 0.0 ) && ( ChainSegmentT <= 1.0 ) )
+                    // At T = 0 or 1 the crossing is on a vertex of the stroke: it would cut a zero-length
+                    // segment, and its CumulT ties with that vertex, which the sort may place on the wrong side
+                    if( ( ChainSegmentT > 0.0 ) && ( ChainSegmentT < 1.0 ) )
                     {
                         OutWayPoints.Emplace( ChainSegment, ChainSegmentT, CumulT + ChainSegmentT, CrossedWorldPosition, StrokeWorldPosition );
                     }

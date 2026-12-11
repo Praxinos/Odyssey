@@ -221,6 +221,8 @@ SArianeEditorCurrentObjectDetailsView::UnbindComponentDelegates()
 
     if( Painting3DComponent )
     {
+        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
+
         Painting3DComponent->GetLayerStack()->OnPreHierarchyChangedDelegate().RemoveAll( this );
         Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().RemoveAll( this );
 
@@ -229,6 +231,11 @@ SArianeEditorCurrentObjectDetailsView::UnbindComponentDelegates()
 
         Painting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
         Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
+
+        if( VectorLayer )
+        {
+            VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
+        }
     }
 }
 
@@ -239,6 +246,8 @@ SArianeEditorCurrentObjectDetailsView::BindComponentDelegates()
 
     if( Painting3DComponent )
     {
+        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
+
         Painting3DComponent->GetLayerStack()->OnPreHierarchyChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPreLayerStackHierarchyChanged );
         Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostLayerStackHierarchyChanged );
 
@@ -247,6 +256,12 @@ SArianeEditorCurrentObjectDetailsView::BindComponentDelegates()
 
         Painting3DComponent->OnPreUpdateDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPrePainting3DComponentUpdate );
         Painting3DComponent->OnPostUpdateDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostPainting3DComponentUpdate );
+
+        // The current layer's drawing changes with the Sequencer keys, not only on a layer selection change
+        if( VectorLayer )
+        {
+            VectorLayer->OnPostDrawingChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostDrawingChanged );
+        }
     }
 }
 

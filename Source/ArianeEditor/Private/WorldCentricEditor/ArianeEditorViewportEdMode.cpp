@@ -483,6 +483,14 @@ bool FArianeEditorViewportEdMode::IsEditingEnabled() const
     return GetWorld() ? GetWorld()->GetFeatureLevel() >= ERHIFeatureLevel::SM5 : false;
 }
 
+// QUIT_EDITOR, quit_editor() or automation exit the editor without OnEditorClose: the mode would be exited
+// by the mode manager's destructor, after Slate is shut down. Queued now, it is exited by the world cleanup
+// of GEngine->PreExit, while Slate is still alive
+void FArianeEditorViewportEdMode::OnEditorPreExit()
+{
+    Owner->DeactivateMode( EM_ArianeEditorViewportEdModeId );
+}
+
 void FArianeEditorViewportEdMode::OnEditorClose()
 {
     UArianeEditorTool* EditorCurrentTool = GetArianeEditorViewportToolkit()->GetEditor().GetCurrentTool();
@@ -587,6 +595,7 @@ FArianeEditorViewportEdMode::Enter()
 
     // only while the mode is active: OnEditorClose needs the Toolkit, which only lives between Enter and Exit
     GEditor->OnEditorClose().AddRaw( this, &FArianeEditorViewportEdMode::OnEditorClose );
+    FEditorDelegates::OnEditorPreExit.AddRaw( this, &FArianeEditorViewportEdMode::OnEditorPreExit );
 
 /* Gary
     //checkf(mViewportDrawingEditorPainter != nullptr, TEXT("ViewportDrawingEditorPainter was not created"));
@@ -648,6 +657,7 @@ void FArianeEditorViewportEdMode::Exit()
     //IgnoreStylusInput();
 
     GEditor->OnEditorClose().RemoveAll( this );
+    FEditorDelegates::OnEditorPreExit.RemoveAll( this );
 
     GetArianeEditorViewportToolkit()->Exit();
 

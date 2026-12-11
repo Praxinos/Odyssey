@@ -70,6 +70,7 @@ FArianeEditor::GetClipboard()
 FArianeEditor::~FArianeEditor()
 {
     USelection::SelectionChangedEvent.RemoveAll( this );
+    GEngine->OnLevelActorDeleted().RemoveAll( this );
 }
 
 FArianeEditor::FArianeEditor( FArianeEditorViewportToolkit* iToolkit )
@@ -106,6 +107,7 @@ FArianeEditor::PostInit()
 
     // Component selection is managed by ArianeEditor in order to emulate a Pre/Post Selection event behavior
     USelection::SelectionChangedEvent.AddRaw( this, &FArianeEditor::OnEditorSelectionChanged );
+    GEngine->OnLevelActorDeleted().AddRaw( this, &FArianeEditor::OnLevelActorDeleted );
 }
 
 FArianeEditorViewportToolkit*
@@ -1604,6 +1606,23 @@ FArianeEditor::OnEditorSelectionChanged( UObject* NewSelection )
 }
 
 void
+FArianeEditor::OnLevelActorDeleted( AActor* DeletedActor )
+{
+    UArianePainting3DComponent* Painting3DComponent = GetCurrentPainting3DComponent();
+
+    // Sent before the engine unregisters and destroys the components, whereas the selection change comes after:
+    // deselect now, so that the tools and widgets unbind from a still valid component
+    if( Painting3DComponent && ( Painting3DComponent->GetOwner() == DeletedActor ) )
+    {
+        OnPre3DPaintingComponentSelectionChanged.Broadcast();
+
+        CurrentPainting3DComponent = nullptr;
+
+        OnPost3DPaintingComponentSelectionChanged.Broadcast();
+    }
+}
+
+void
 FArianeEditor::SetCurrentPainting3DComponent( UArianePainting3DComponent* InPainting3DComponent )
 {
     OnPre3DPaintingComponentSelectionChanged.Broadcast();
@@ -2079,7 +2098,14 @@ FArianeEditor::PasteObjects()
 UArianeLayer*
 FArianeEditor::DuplicateLayerTree( UArianeLayer* SourceLayer, UObject* Outer )
 {
-    UArianeLayer* LayerCopy = DuplicateObject<UArianeLayer>( SourceLayer, Outer );
+    FObjectDuplicationParameters Parameters = InitStaticDuplicateObjectParams( SourceLayer, Outer );
+
+    // The copy is only storage, like a serialization: it's loaded when pasted (PasteLayerTree duplicates it
+    // again). Its drawing's PostLoad would run while the duplicated AttachParent is still the source's
+    // folder, and register the copy there
+    Parameters.bSkipPostLoad = true;
+
+    UArianeLayer* LayerCopy = CastChecked<UArianeLayer>( StaticDuplicateObjectEx( Parameters ) );
     UArianeLayerFolder* SourceFolder = Cast<UArianeLayerFolder>(SourceLayer);
 
     // The duplicated AttachParent still points to the source's folder: it would keep the level alive

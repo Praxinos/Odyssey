@@ -4,7 +4,6 @@
 // Ariane headers
 #include "ArianeDrawing.h"
 // Unreal headers
-#include "Materials/MaterialInstanceDynamic.h"
 #include "ArianeLayerVector.h"
 #include "ArianeLayerStack.h"
 #include "ArianeMesh.h"
@@ -227,12 +226,15 @@ UArianeDrawing::PostLoad()
 }
 
 #if WITH_EDITOR
+// Also reached by an undo (UObject::PostEditUndo calls PostEditChange) and after the engine replaced a referenced
+// object behind SetMaterial (Force Delete nulls the materials, Replace References changes them): everything is
+// rebuilt, the render items included, so that none keeps the old material
 void
-UArianeDrawing::PostEditUndo()
+UArianeDrawing::PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent )
 {
     UArianeLayerVector* VectorLayerPtr = GetVectorLayer().Get();
 
-    Super::PostEditUndo();
+    Super::PostEditChangeProperty( PropertyChangedEvent );
 
     Reset();
 
@@ -346,8 +348,7 @@ UArianeDrawing::AllocCycle( UMaterialInterface* InMaterialInterface
     }
 
     NewCycle->PostLoad();
-    NewCycle->SetMaterial( InMaterialInterface ? InMaterialInterface
-                                               : LayerStack->GetPainting3DComponent()->GetDefaultMaterial() );
+    NewCycle->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -390,8 +391,7 @@ UArianeDrawing::AllocEllipse( UMaterialInterface* InMaterialInterface
     }
 
     Ellipse->PostLoad();
-    Ellipse->SetMaterial( InMaterialInterface ? InMaterialInterface
-                                              : LayerStack->GetPainting3DComponent()->GetDefaultMaterial() );
+    Ellipse->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -434,8 +434,7 @@ UArianeDrawing::AllocLine( UMaterialInterface* InMaterialInterface
     }
 
     Line->PostLoad();
-    Line->SetMaterial( InMaterialInterface ? InMaterialInterface
-                                           : LayerStack->GetPainting3DComponent()->GetDefaultMaterial() );
+    Line->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -478,8 +477,7 @@ UArianeDrawing::AllocPolygon( UMaterialInterface* InMaterialInterface
     }
 
     Polygon->PostLoad();
-    Polygon->SetMaterial( InMaterialInterface ? InMaterialInterface
-                                              : LayerStack->GetPainting3DComponent()->GetDefaultMaterial() );
+    Polygon->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -522,8 +520,7 @@ UArianeDrawing::AllocRectangle( UMaterialInterface* InMaterialInterface
     }
 
     Rectangle->PostLoad();
-    Rectangle->SetMaterial( InMaterialInterface ? InMaterialInterface
-                                                : LayerStack->GetPainting3DComponent()->GetDefaultMaterial() );
+    Rectangle->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -553,8 +550,7 @@ UArianeDrawing::AllocPath( UMaterialInterface* InMaterialInterface
     }
 
     NewPath->PostLoad();
-    NewPath->SetMaterial( InMaterialInterface ? InMaterialInterface
-                                              : LayerStack->GetPainting3DComponent()->GetDefaultMaterial() );
+    NewPath->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();

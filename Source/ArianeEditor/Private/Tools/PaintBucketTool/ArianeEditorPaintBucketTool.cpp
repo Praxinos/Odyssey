@@ -55,7 +55,7 @@ UArianeEditorPaintBucketTool::UArianeEditorPaintBucketTool()
     , Graph( MakeShared<FArianeGraph>() )
     , Worker( Graph )
     , PickedCycle( nullptr )
-    , bGraphNeedsUpdate ( true )
+    , bGraphReady ( false )
     , Generation( 0 )
     , SolvedGeneration( 0 )
     , bGeometryNeedsImport( true )
@@ -83,7 +83,7 @@ UArianeEditorPaintBucketTool::OnCameraMoved( const FVector& Location, const FRot
 {
     // the current graph, or the one being solved, no longer matches the view
     Generation++;
-    bGraphNeedsUpdate = true;
+    bGraphReady = false;
     PickedCycle = nullptr;
 
     if (CameraMoveHandle.IsValid())
@@ -246,7 +246,7 @@ UArianeEditorPaintBucketTool::RequestImport()
 {
     // the graph is only touched in RequestSolve, when the worker is idle
     Generation++;
-    bGraphNeedsUpdate = true;
+    bGraphReady = false;
     bGeometryNeedsImport = true;
     PickedCycle = nullptr;
 
@@ -264,7 +264,7 @@ UArianeEditorPaintBucketTool::RequestSolve()
 
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
 
-    // Null when every level viewport is closed: no view to project the graph. bGraphNeedsUpdate stays true,
+    // Null when every level viewport is closed: no view to project the graph. bGraphReady stays false,
     // the next camera move or drawing change relaunches the solve
     if( ViewportClient )
     {
@@ -290,6 +290,8 @@ UArianeEditorPaintBucketTool::RequestSolve()
         // points into the cycles the worker is about to delete
         PickedCycle = nullptr;
         SolvedGeneration = Generation;
+        // the worker rebuilds the graph
+        bGraphReady = false;
 
         Worker.Launch( View->ViewMatrices.GetViewOrigin(), GetDrawingPlane( ViewportClient, nullptr ) );
 
@@ -350,7 +352,7 @@ UArianeEditorPaintBucketTool::OnSolveFinished()
 {
     if( SolvedGeneration == Generation )
     {
-        bGraphNeedsUpdate = false;
+        bGraphReady = true;
         // the cursor may not move: pick at its last position on next DrawToolHUD
         bNeedsPick = true;
 
@@ -540,7 +542,7 @@ UArianeEditorPaintBucketTool::OnMouseHover( FEditorViewportClient* iViewportClie
     // used to pick when a solve finishes while the cursor does not move
     LastCursorViewportPosition = FVector2D( PointerState.ViewportX, PointerState.ViewportY );
 
-    if( bGraphNeedsUpdate == false )
+    if( bGraphReady )
     {
         View->DeprojectFVector2D( FVector2D( PointerState.ViewportX, PointerState.ViewportY )
                                 , RayOrigin
@@ -805,7 +807,7 @@ UArianeEditorPaintBucketTool::DrawToolHUD ( FCanvas* HUDCanvas, IToolsContextRen
     }
 
     // a new graph arrived: pick with the current view at the last known cursor position
-    if( bNeedsPick && ( bGraphNeedsUpdate == false ) )
+    if( bNeedsPick && bGraphReady )
     {
         FVector RayOrigin;
         FVector RayDirection;
@@ -816,7 +818,7 @@ UArianeEditorPaintBucketTool::DrawToolHUD ( FCanvas* HUDCanvas, IToolsContextRen
         bNeedsPick = false;
     }
 
-    if( CanDraw() && ( bGraphNeedsUpdate == false ) )
+    if( CanDraw() && bGraphReady )
     {
         DrawExtensionHUD( HUDCanvas, RenderAPI, ViewportClient, View, HcColor );
 

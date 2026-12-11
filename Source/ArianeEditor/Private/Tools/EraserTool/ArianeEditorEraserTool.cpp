@@ -568,16 +568,14 @@ UArianeEditorEraserTool::ErasePaths( FEditorViewportClient* ViewportClient
                 return FArianeObject::ETraversalReturnValue::Continue;
             } );
 
-            // Process outside the Traverse function because Traverse will alter the hierarchy
-            for( FArianePath* RemovedPath : RemovedPaths )
-            {
-                RemovedPath->GetParent()->RemoveChild( RemovedPath, true );
-            }
-
+            // Process outside the Traverse function because Traverse will alter the hierarchy.
+            // The new paths first: their parent may be a removed path, still alive until RemovePaths
             for( FArianePath* AddedPath : AddedPaths )
             {
                 AddedPath->GetParent()->AppendChild( AddedPath, FArianeObject::ETransformPolicy::KeepRelative );
             }
+
+            RemovePaths( RemovedPaths );
         }
     }
 

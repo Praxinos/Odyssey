@@ -76,6 +76,8 @@ public:
     void SetColor( const FColor& InColor );
     UMaterialInterface* GetMaterial();
     void SetMaterial( UMaterialInterface* InMaterialInterface );
+    // Material of a mesh given none: an asset, shared by every component
+    static UMaterialInterface* GetDefaultMaterial();
     FArianeMeshGeometry3D& GetGeometry3D();
 
 public:

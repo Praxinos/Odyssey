@@ -146,6 +146,8 @@ protected:
                                , FSceneView* View
                                , const FVector2D& CenterViewportPosition ) override;
 
+    /** @brief Resynchronizes the tool with the drawing: after a change of the component, layer, drawing, or an undo. */
+    void Reset();
     /**
      * @brief Rebuilds the segment quad tree from the root group of the current vector layer, in the active viewport.
      * The tree is only used by the stroke modes: it is freed when StrokeMode is None or the current layer is not a vector layer.
@@ -157,7 +159,7 @@ protected:
     void ClearCameraIdleTicker();
     /** @brief Unbinds the delegates of the component about to be deselected. */
     void OnPre3DPaintingComponentSelectionChanged();
-    /** @brief Binds the delegates of the newly selected component and rebuilds the quad tree. */
+    /** @brief Binds the delegates of the newly selected component and resets the tool. */
     void OnPost3DPaintingComponentSelectionChanged();
     /** @brief Rebuilds the quad tree after a non-interactive update (end of stroke, undo, edits from other tools). */
     void OnPostPainting3DComponentUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent );

@@ -264,7 +264,11 @@ FArianeObject::RemoveChild( FArianeObject* ChildToRemove, bool bRemoveFromInstan
             {
                 Drawing->UnselectObject( ObjectToDelete );
             }
+        }
 
+        // Separate loop: unselecting invalidates the parent, which must not be freed yet
+        for( FArianeObject* ObjectToDelete : ObjectsToDelete )
+        {
             Drawing->DeleteInstancedObject( ObjectToDelete );
         }
     }

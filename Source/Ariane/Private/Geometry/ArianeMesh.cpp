@@ -8,6 +8,7 @@
 #include "ArianeMeshRenderItem.h"
 // Unreal headers
 #include "Engine/World.h"
+#include "Materials/Material.h"
 #include "RenderingThread.h"
 
 //--------------------- Geometry3D
@@ -240,6 +241,15 @@ UMaterialInterface*
 FArianeMesh::GetMaterial()
 {
     return Material;
+}
+
+// static
+UMaterialInterface*
+FArianeMesh::GetDefaultMaterial()
+{
+    return Cast<UMaterial>( StaticLoadObject( UMaterial::StaticClass()
+                                            , nullptr
+                                            , TEXT("/Odyssey/Materials/ArianeDefaultMaterial.ArianeDefaultMaterial") ) );
 }
 
 void

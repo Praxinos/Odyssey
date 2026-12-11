@@ -12,6 +12,39 @@
 #include "MovieSceneTrack.h"
 #if WITH_EDITOR
 #include "ISequencer.h"
+#include "UObject/GCObject.h"
+
+// Keeps the drawings copied with the Sequencer keys alive: the Sequencer clipboard is not seen by the garbage collector.
+// Never emptied: the Sequencer keeps a history of 10 clipboards ("Paste from History") and does not say when one is dropped
+class FArianeDrawingKeyClipboard : public FGCObject
+{
+public:
+    static FArianeDrawingKeyClipboard& Get()
+    {
+        // Built on first use, once the garbage collector exists
+        static FArianeDrawingKeyClipboard Instance;
+
+        return Instance;
+    }
+
+    void Add( UArianeDrawing* Drawing )
+    {
+        Drawings.Add( Drawing );
+    }
+
+    virtual void AddReferencedObjects( FReferenceCollector& Collector ) override
+    {
+        Collector.AddReferencedObjects( Drawings );
+    }
+
+    virtual FString GetReferencerName() const override
+    {
+        return TEXT( "FArianeDrawingKeyClipboard" );
+    }
+
+private:
+    TArray<TObjectPtr<UArianeDrawing>> Drawings;
+};
 
 namespace Sequencer
 {
@@ -75,6 +108,80 @@ namespace Sequencer
         }
 
         return KeyHandle;
+    }
+
+    // Same as the generic Sequencer::CopyKeys (SequencerChannelTraits.h), except that the clipboard gets a copy
+    // of the drawing as it is at copy time
+    template<>
+    void CopyKeys(
+        FArianeDrawingMovieSceneChannel* InChannel,
+        const UMovieSceneSection* InSection,
+        FName KeyAreaName,
+        FMovieSceneClipboardBuilder& ClipboardBuilder,
+        TArrayView<const FKeyHandle> InHandles)
+    {
+        UMovieSceneTrack* Track = InSection->GetTypedOuter<UMovieSceneTrack>();
+        TMovieSceneChannelData<FArianeDrawingKeyData> ChannelData = InChannel->GetData();
+        TArrayView<const FFrameNumber> Times = ChannelData.GetTimes();
+        TArrayView<FArianeDrawingKeyData> Values = ChannelData.GetValues();
+        FMovieSceneClipboardKeyTrack* KeyTrack = nullptr;
+
+        for( FKeyHandle Handle : InHandles )
+        {
+            int32 KeyIndex = ChannelData.GetIndex( Handle );
+
+            if( KeyIndex != INDEX_NONE )
+            {
+                FArianeDrawingKeyData KeyValue = Values[KeyIndex];
+
+                KeyValue.Drawing = DuplicateObject( KeyValue.Drawing, GetTransientPackage() );
+                FArianeDrawingKeyClipboard::Get().Add( KeyValue.Drawing );
+
+                if( KeyTrack == nullptr )
+                {
+                    KeyTrack = &ClipboardBuilder.FindOrAddKeyTrack<FArianeDrawingKeyData>( KeyAreaName, *Track );
+                }
+
+                KeyTrack->AddKey( Times[KeyIndex], KeyValue );
+            }
+        }
+    }
+
+    // Same as the generic Sequencer::PasteKeys (SequencerChannelTraits.h), except that each pasted key gets
+    // its own copy of the clipboard's drawing
+    template<>
+    void PasteKeys(
+        FArianeDrawingMovieSceneChannel* InChannel,
+        UMovieSceneSection* Section,
+        const FMovieSceneClipboardKeyTrack& KeyTrack,
+        const FMovieSceneClipboardEnvironment& SrcEnvironment,
+        const FSequencerPasteEnvironment& DstEnvironment,
+        TArray<FKeyHandle>& OutPastedKeys)
+    {
+        FFrameTime PasteAt = DstEnvironment.CardinalTime;
+        TMovieSceneChannelData<FArianeDrawingKeyData> ChannelData = InChannel->GetData();
+        TRange<FFrameNumber> NewRange = Section->GetRange();
+
+        KeyTrack.IterateKeys( [ Section, PasteAt, &NewRange, &ChannelData, &OutPastedKeys, &SrcEnvironment, &DstEnvironment ]( const FMovieSceneClipboardKey& Key )
+        {
+            FFrameTime SrcTime = Key.GetTime() * SrcEnvironment.TimeTransform.Inverse();
+            FFrameTime DstTime = FFrameRate::TransformTime( SrcTime, SrcEnvironment.TickResolution, DstEnvironment.TickResolution ) * DstEnvironment.TimeTransform;
+            FFrameNumber Time = ( PasteAt + DstTime ).FloorToFrame();
+            FArianeDrawingKeyData NewKey = Key.GetValue<FArianeDrawingKeyData>();
+
+            NewRange = TRange<FFrameNumber>::Hull( NewRange, TRange<FFrameNumber>( Time ) );
+
+            // Outer = section, as in AddOrUpdateKey. The duplicate keeps the object Guids, which the interpolation uses
+            NewKey.Drawing = DuplicateObject( NewKey.Drawing, Section );
+
+            FKeyHandle KeyHandle = ChannelData.UpdateOrAddKey( Time, NewKey );
+
+            OutPastedKeys.Add( KeyHandle );
+
+            return true;
+        } );
+
+        Section->SetRange( NewRange );
     }
 }
 #endif // WITH_EDITOR

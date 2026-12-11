@@ -319,6 +319,8 @@ UArianeEditorPathPushTool::BindEditorDelegates()
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathPushTool::OnPre3DPaintingComponentSelectionChanged );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathPushTool::OnPost3DPaintingComponentSelectionChanged );
     FEditorDelegates::OnEditorCameraMoved.AddUObject( this, &UArianeEditorPathPushTool::OnCameraMoved );
+    // An undo recreates the drawing objects: no selection notification when a component is selected
+    FEditorDelegates::PostUndoRedo.AddUObject( this, &UArianeEditorPathPushTool::Reset );
 
     if( Painting3DComponent )
     {
@@ -334,6 +336,7 @@ UArianeEditorPathPushTool::UnbindEditorDelegates()
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     FEditorDelegates::OnEditorCameraMoved.RemoveAll( this );
+    FEditorDelegates::PostUndoRedo.RemoveAll( this );
 
     if( Painting3DComponent )
     {

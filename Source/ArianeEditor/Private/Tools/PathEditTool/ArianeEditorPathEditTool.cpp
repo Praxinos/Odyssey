@@ -108,6 +108,7 @@ UArianeEditorPathEditTool::UArianeEditorPathEditTool()
     , bWidenAllAlong( true )
     , bMouseButtonDown ( false )
     , EditionMode  ( EArianePathEditToolEditionMode::Vertex )
+    , GestureEditionMode ( EArianePathEditToolEditionMode::Vertex )
 {
     Icon = FArianeEditorStyle::Get().GetBrush( "ArianeEditor.ToolsTab.PathEdit64");
 
@@ -147,6 +148,9 @@ UArianeEditorPathEditTool::Reset()
     UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(GetCurrentLayer());
 
     SelectedTrees.Empty();
+    // Rebuilt at the next hover: until then, the HUD and a click would read the previous objects
+    HoveredPoints.Empty();
+    HoveredSegments.Empty();
 
     if( VectorLayer )
     {
@@ -314,6 +318,8 @@ UArianeEditorPathEditTool::BindEditorDelegates()
 
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPre3DPaintingComponentSelectionChanged );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPost3DPaintingComponentSelectionChanged );
+    // An undo recreates the drawing objects: no selection notification when a component is selected
+    FEditorDelegates::PostUndoRedo.AddUObject( this, &UArianeEditorPathEditTool::Reset );
 
     if( Painting3DComponent )
     {
@@ -328,6 +334,7 @@ UArianeEditorPathEditTool::UnbindEditorDelegates()
 
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
+    FEditorDelegates::PostUndoRedo.RemoveAll( this );
 
     if( Painting3DComponent )
     {
@@ -452,13 +459,6 @@ UArianeEditorPathEditTool::OnMouseDownPickPoint( FEditorViewportClient* Viewport
 
     View->DeprojectFVector2D( FVector2D( PointerState.ViewportX, PointerState.ViewportY ), RayOrigin, RayDirection );
 
-    SelectedPaths.Empty();
-    PickedVertices.Empty();
-    PickedVertexDisplacements.Empty();
-    PickedHandles.Empty();
-    PickedHandleDisplacements.Empty();
-    SegmentAdjustments.Empty();
-
     SelectedPaths.Reserve( 200 );
 
     if( Painting3DComponent )
@@ -505,7 +505,7 @@ UArianeEditorPathEditTool::OnMouseDownPickPoint( FEditorViewportClient* Viewport
                     } );
             }
 
-            switch( EditionMode )
+            switch( GestureEditionMode )
             {
                 case EArianePathEditToolEditionMode::VertexHandle :
                     GetToolManager()->BeginUndoTransaction(LOCTEXT("ariane-path-edit-tool.edit-vertex-handles","Edit Vertex Handles"));
@@ -595,6 +595,15 @@ UArianeEditorPathEditTool::OnMouseDown( FEditorViewportClient* ViewportClient
 
     bMouseButtonDown = true;
 
+    // The drag and the release only read what this press picked, whatever the mode or the layer
+    GestureEditionMode = EditionMode;
+    SelectedPaths.Empty();
+    PickedVertices.Empty();
+    PickedVertexDisplacements.Empty();
+    PickedHandles.Empty();
+    PickedHandleDisplacements.Empty();
+    SegmentAdjustments.Empty();
+
     if( Key == EKeys::LeftMouseButton )
     {
         UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
@@ -614,7 +623,7 @@ UArianeEditorPathEditTool::OnMouseDown( FEditorViewportClient* ViewportClient
 
                 VectorLayer->GetDrawing()->Modify();
 
-                switch( EditionMode )
+                switch( GestureEditionMode )
                 {
                     case EArianePathEditToolEditionMode::Alter :
                     // dealt with in OnMouseUpVector
@@ -738,7 +747,7 @@ UArianeEditorPathEditTool::OnMouseDrag( FEditorViewportClient* ViewportClient
 
         if( Painting3DComponent )
         {
-            if( EditionMode == EArianePathEditToolEditionMode::VertexHandle  )
+            if( GestureEditionMode == EArianePathEditToolEditionMode::VertexHandle  )
             {
                 for( int i = 0; i < PickedVertices.Num(); i++ )
                 {
@@ -755,7 +764,7 @@ UArianeEditorPathEditTool::OnMouseDrag( FEditorViewportClient* ViewportClient
                 }
             }
 
-            if( EditionMode == EArianePathEditToolEditionMode::Vertex )
+            if( GestureEditionMode == EArianePathEditToolEditionMode::Vertex )
             {
                 for( int i = 0; i < PickedVertices.Num(); i++ )
                 {
@@ -770,8 +779,8 @@ UArianeEditorPathEditTool::OnMouseDrag( FEditorViewportClient* ViewportClient
                 }
             }
 
-            if( ( EditionMode == EArianePathEditToolEditionMode::SegmentHandle )
-            ||  ( EditionMode == EArianePathEditToolEditionMode::Vertex        ) )
+            if( ( GestureEditionMode == EArianePathEditToolEditionMode::SegmentHandle )
+            ||  ( GestureEditionMode == EArianePathEditToolEditionMode::Vertex        ) )
             {
                 for( int i = 0; i < PickedHandles.Num(); i++ )
                 {
@@ -805,7 +814,7 @@ UArianeEditorPathEditTool::OnMouseDrag( FEditorViewportClient* ViewportClient
             }
 
             // adjust handle length to keep the same ratio as before the editing
-            if( EditionMode == EArianePathEditToolEditionMode::Vertex )
+            if( GestureEditionMode == EArianePathEditToolEditionMode::Vertex )
             {
                 for( FSegmentAdjustment& SegmentAdjustment : SegmentAdjustments )
                 {
@@ -1156,10 +1165,7 @@ UArianeEditorPathEditTool::OnMouseUpDeletePoint( const TArray<FArianePoint*>& Pi
         }
     }
 
-    for( FArianePath* RemovedPath : RemovedPaths )
-    {
-        RemovedPath->GetParent()->RemoveChild( RemovedPath, true );
-    }
+    RemovePaths( RemovedPaths );
 
     GetToolManager()->EndUndoTransaction();
 }
@@ -1193,7 +1199,7 @@ UArianeEditorPathEditTool::OnMouseUp( FEditorViewportClient* ViewportClient
             // Same condition as OnMouseDown, which opened the transaction
             if( VectorLayer )
             {
-                switch( EditionMode )
+                switch( GestureEditionMode )
                 {
                     case EArianePathEditToolEditionMode::Vertex :
                     case EArianePathEditToolEditionMode::VertexHandle :

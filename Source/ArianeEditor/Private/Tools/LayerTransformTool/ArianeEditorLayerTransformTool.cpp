@@ -21,6 +21,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "LevelEditor.h"
 #include "Editor/Transactor.h"
+#include "Editor.h"
 
 #define LOCTEXT_NAMESPACE "ArianeEditor"
 
@@ -170,6 +171,8 @@ UArianeEditorLayerTransformTool::Activate()
     // this must not be put in BindComponentDelegates
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorLayerTransformTool::OnPre3DPaintingComponentSelection );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().AddUObject( this, &UArianeEditorLayerTransformTool::OnPost3DPaintingComponentSelection );
+    // An undo can remove a snapshot's layer without any other notification
+    FEditorDelegates::PostUndoRedo.AddUObject( this, &UArianeEditorLayerTransformTool::ResetGizmo );
 
     CreateGizmo();
     //TransformProxy->OnTransformChanged.AddUObject( this, &UArianeEditorLayerTransformTool::OnTransformChanged )
@@ -204,6 +207,7 @@ UArianeEditorLayerTransformTool::Inactivate()
     // this must not be put in UnbindComponentDelegates
     Editor->OnPre3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
     Editor->OnPost3DPaintingComponentSelectionChangedDelegate().RemoveAll( this );
+    FEditorDelegates::PostUndoRedo.RemoveAll( this );
 
     Super::Inactivate();
 }

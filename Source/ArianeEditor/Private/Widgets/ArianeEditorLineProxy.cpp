@@ -39,7 +39,7 @@ UArianeEditorLineProxy::ImportParam( const TArray<FArianeObject*>& ModifiedObjec
 
     for( FArianeObject* ModifiedObject : ModifiedObjects )
     {
-        if( ModifiedObject->HasBaseClass( FArianePath::StaticClass() ) )
+        if( ModifiedObject->HasBaseClass( FArianeLine::StaticClass() ) )
         {
             FArianeLine* ModifiedLine = static_cast<FArianeLine*>(ModifiedObject);
 
@@ -92,7 +92,7 @@ UArianeEditorLineProxy::ApplyPropertyBits( FArianeObject* Object )
 {
     Super::ApplyPropertyBits( Object );
 
-    if( Object->HasBaseClass( FArianePath::StaticClass() ) )
+    if( Object->HasBaseClass( FArianeLine::StaticClass() ) )
     {
         FArianeLine* Line = static_cast<FArianeLine*>(Object);
 

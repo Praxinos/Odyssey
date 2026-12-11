@@ -50,5 +50,22 @@ namespace Sequencer
         ISequencer& InSequencer,
         const FGuid& InObjectBindingID,
         FTrackInstancePropertyBindings* InPropertyBindings);
+
+    template<>
+    ARIANE_API void CopyKeys(
+        FArianeDrawingMovieSceneChannel* InChannel,
+        const UMovieSceneSection* InSection,
+        FName KeyAreaName,
+        FMovieSceneClipboardBuilder& ClipboardBuilder,
+        TArrayView<const FKeyHandle> InHandles);
+
+    template<>
+    ARIANE_API void PasteKeys(
+        FArianeDrawingMovieSceneChannel* InChannel,
+        UMovieSceneSection* Section,
+        const FMovieSceneClipboardKeyTrack& KeyTrack,
+        const FMovieSceneClipboardEnvironment& SrcEnvironment,
+        const FSequencerPasteEnvironment& DstEnvironment,
+        TArray<FKeyHandle>& OutPastedKeys);
 }
 #endif
