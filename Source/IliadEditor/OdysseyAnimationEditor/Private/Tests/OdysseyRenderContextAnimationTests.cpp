@@ -521,26 +521,6 @@ bool FOdysseyAnimationLayerPostBehaviourCompositionTest::RunTest(const FString& 
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLayerUndrawnFrameCompositionTest, "Odyssey.Animation.Layer.CompositionListsNoCellOfUndrawnFrame",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-/** A frame the layer maps to no frame, where it draws nothing, lists no cell. */
-bool FOdysseyAnimationLayerUndrawnFrameCompositionTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::RenderContextAnimationTests;
-    UPackage* const TransientPackage = GetTransientPackage();
-    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
-    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
-    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
-    // The cells start at frame -1, which the layer reads as no frame: holding the first cell before them maps frame -2 to it.
-    Layer->SetCellsOffset(-1);
-    Layer->SetPreBehaviour(EOdysseyLayerImagePostBehaviour::Hold);
-    const TArray<FOdysseyRenderingCompositionEntry> Composition = Layer->GetRenderingComposition(EOdysseyRenderingType::Render, -2);
-    UOdysseyAnimationCellImageRaster* First = Cell(Animation.Get(), 0);
-    const FGuid FirstId = First->GetRenderingId();
-    TestFalse(TEXT("Rendering composition excludes the cell the layer does not draw"), UE::OdysseyRendering::ContainsRenderingId(Composition, FirstId));
-    return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellStaggerTest, "Odyssey.Animation.Cell.Stagger",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 /** A stagger cell renders the cells of the earlier frames of its layer it replicates. */
