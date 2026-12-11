@@ -185,7 +185,7 @@ inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbi
             FTextureRenderTargetResource* const Resource = Target->GetRenderTargetResource();
             FRDGTextureRef Destination = Resource->GetRenderTargetTexture(Graph);
             AddClearRenderTargetPass(Graph, Destination, FLinearColor::Transparent);
-            Draw(Graph, GMaxRHIFeatureLevel, Destination, SourceRect, DestinationRect, Transform);
+            Draw(Graph, GMaxRHIShaderPlatform, Destination, SourceRect, DestinationRect, Transform);
             Graph.Execute();
         });
     return ReadRenderTarget(Target.Get());

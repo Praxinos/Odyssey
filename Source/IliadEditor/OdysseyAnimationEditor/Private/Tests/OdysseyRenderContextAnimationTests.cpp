@@ -45,7 +45,7 @@ constexpr float ReplacementTolerance = 0.001f;
 /** Replaces the render of a node with a uniform color, in a render context. */
 void ReplaceWithColor(FOdysseyRenderContext& Context, FGuid RenderingId, FLinearColor Color)
 {
-    Context.Overrides.FindOrAdd(RenderingId).RenderReplacement = [Color](FRDGBuilder& Graph, ERHIFeatureLevel::Type, FRDGTextureRef Destination,
+    Context.Overrides.FindOrAdd(RenderingId).RenderReplacement = [Color](FRDGBuilder& Graph, EShaderPlatform, FRDGTextureRef Destination,
         const FIntRect&, const FIntRect& Rect, const FMatrix&) -> void
     {
         AddClearRenderTargetPass(Graph, Destination, Color, Rect);

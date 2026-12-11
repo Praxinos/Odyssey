@@ -277,7 +277,7 @@ FOdysseyRasterEditSession::ApplyOriginalAlpha(const TArray<FIntRect>& Rects) con
                 for (const FIntRect& Rect : Clipped)
                 {
                     // The colors of the edited pixels (background, Back color mode) with the alpha of the original ones (foreground, Top alpha mode).
-                    FOdysseyBlendShader::BlendRect(GraphBuilder, GMaxRHIFeatureLevel, Edited, OriginalTexture, Edited,
+                    FOdysseyBlendShader::BlendRect(GraphBuilder, GMaxRHIShaderPlatform, Edited, OriginalTexture, Edited,
                         Rect, Rect, FMatrix::Identity, EOdysseyColorBlendMode::Back, EOdysseyAlphaBlendMode::Top, 1.0f,
                         EOdysseyAntiAliasing::NearestNeighbor);
                 }
@@ -293,7 +293,7 @@ FOdysseyRasterEditSession::BuildRenderFunction() const
     FTextureRHIRef TargetRHI = Target.IsValid() ? Target->GameThread_GetRenderTargetResource()->GetRenderTargetTexture() : nullptr;
     FTextureRHIRef OriginalRHI = Original.IsValid() ? Original->GameThread_GetRenderTargetResource()->GetRenderTargetTexture() : nullptr;
     const FIntPoint Size = Target.IsValid() ? FIntPoint(Target->SizeX, Target->SizeY) : FIntPoint::ZeroValue;
-    return [TargetRHI = MoveTemp(TargetRHI), OriginalRHI = MoveTemp(OriginalRHI), Size](FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type FeatureLevel,
+    return [TargetRHI = MoveTemp(TargetRHI), OriginalRHI = MoveTemp(OriginalRHI), Size](FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
         FRDGTextureRef Destination, const FIntRect& SourceRect, const FIntRect& DestinationRect, const FMatrix& Transform)
     {
         RDG_EVENT_SCOPE(GraphBuilder, "Odyssey.RasterEditSession");
@@ -305,7 +305,7 @@ FOdysseyRasterEditSession::BuildRenderFunction() const
         FRDGTextureRef TargetTexture = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(TargetRHI, TEXT("Odyssey.RasterEditSession.Target")));
         if (!OriginalRHI)
         {
-            FOdysseyBlendShader::BlendRect(GraphBuilder, FeatureLevel, Destination, TargetTexture, Destination,
+            FOdysseyBlendShader::BlendRect(GraphBuilder, ShaderPlatform, Destination, TargetTexture, Destination,
                 SourceRect, DestinationRect, Transform, EOdysseyColorBlendMode::Normal,
                 EOdysseyAlphaBlendMode::Normal, 1.0f, EOdysseyAntiAliasing::Anisotropic);
             return;
@@ -323,12 +323,12 @@ FOdysseyRasterEditSession::BuildRenderFunction() const
         AddCopyTexturePass(GraphBuilder, TargetTexture, Composed, Area.Min, FIntPoint::ZeroValue, Area.Size());
         FRDGTextureRef OriginalTexture = GraphBuilder.RegisterExternalTexture(CreateRenderTarget(OriginalRHI, TEXT("Odyssey.RasterEditSession.Original")));
         // The colors of the edited pixels (background, Back color mode) with the alpha of the original ones (foreground, Top alpha mode).
-        FOdysseyBlendShader::BlendRect(GraphBuilder, FeatureLevel, Composed, OriginalTexture, Composed,
+        FOdysseyBlendShader::BlendRect(GraphBuilder, ShaderPlatform, Composed, OriginalTexture, Composed,
             Area, FIntRect(FIntPoint::ZeroValue, Area.Size()), FMatrix::Identity, EOdysseyColorBlendMode::Back,
             EOdysseyAlphaBlendMode::Top, 1.0f, EOdysseyAntiAliasing::NearestNeighbor);
         // The composed texture starts at the area origin in content space.
         const FMatrix FromArea = FTranslationMatrix(FVector(Area.Min.X, Area.Min.Y, 0.0)) * Transform;
-        FOdysseyBlendShader::BlendRect(GraphBuilder, FeatureLevel, Destination, Composed, Destination,
+        FOdysseyBlendShader::BlendRect(GraphBuilder, ShaderPlatform, Destination, Composed, Destination,
             SourceRect, DestinationRect, FromArea, EOdysseyColorBlendMode::Normal,
             EOdysseyAlphaBlendMode::Normal, 1.0f, EOdysseyAntiAliasing::Anisotropic);
     };

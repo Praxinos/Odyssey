@@ -79,7 +79,7 @@ TArray<FLinearColor> ReadReplacement(const IOdysseyTextureRenderingAbility::FRen
         {
             FRDGBuilder Graph(RHICmdList);
             FRDGTextureRef Destination = Target->GetRenderTargetResource()->GetRenderTargetTexture(Graph);
-            Draw(Graph, GMaxRHIFeatureLevel, Destination, SourceRect, DestinationRect, Transform);
+            Draw(Graph, GMaxRHIShaderPlatform, Destination, SourceRect, DestinationRect, Transform);
             Graph.Execute();
         });
     return ReadTarget(Target.Get());
@@ -94,7 +94,7 @@ TArray<FLinearColor> ReadReplacement(const IOdysseyTextureRenderingAbility::FRen
         {
             FRDGBuilder Graph(RHICmdList);
             FRDGTextureRef Destination = Target->GetRenderTargetResource()->GetRenderTargetTexture(Graph);
-            Draw(Graph, GMaxRHIFeatureLevel, Destination, FIntRect(0, 0, TestSize, TestSize), FIntRect(0, 0, TestSize, TestSize), FMatrix::Identity);
+            Draw(Graph, GMaxRHIShaderPlatform, Destination, FIntRect(0, 0, TestSize, TestSize), FIntRect(0, 0, TestSize, TestSize), FMatrix::Identity);
             Graph.Execute();
         });
     return ReadTarget(Target.Get());

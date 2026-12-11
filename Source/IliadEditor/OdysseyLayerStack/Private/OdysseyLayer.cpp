@@ -606,7 +606,7 @@ UOdysseyLayer::BuildRenderChildrenPipeline(
 
     oRenderFunction = [childrenRenderParams](
             FRDGBuilder& iGraphBuilder,
-            ERHIFeatureLevel::Type iFeatureLevel,
+            EShaderPlatform iShaderPlatform,
             FRDGTextureRef iDestinationTexture,
             const FIntRect& iSrcRect,
             const FIntRect& iDstRect,
@@ -626,11 +626,11 @@ UOdysseyLayer::BuildRenderChildrenPipeline(
 
             for ( const FChildRenderParams& childRenderParams : childrenRenderParams )
             {
-                childRenderParams.RenderFunction(iGraphBuilder, iFeatureLevel, childTexture, iSrcRect, iDstRect, iSrcTransform);
+                childRenderParams.RenderFunction(iGraphBuilder, iShaderPlatform, childTexture, iSrcRect, iDstRect, iSrcTransform);
 
                 FOdysseyBlendShader::BlendRect(
                     iGraphBuilder,
-                    iFeatureLevel,
+                    iShaderPlatform,
                     iDestinationTexture,
                     childTexture,
                     iDestinationTexture,

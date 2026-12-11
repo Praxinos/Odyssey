@@ -27,7 +27,7 @@ constexpr float Tolerance = 0.001f;
 /** A render function filling the destination area with a color. */
 IOdysseyTextureRenderingAbility::FRenderFunction Solid(FLinearColor Color)
 {
-    return [Color](FRDGBuilder& Graph, ERHIFeatureLevel::Type, FRDGTextureRef Target,
+    return [Color](FRDGBuilder& Graph, EShaderPlatform, FRDGTextureRef Target,
         const FIntRect&, const FIntRect& Destination, const FMatrix&) -> void
     {
         AddClearRenderTargetPass(Graph, Target, Color, Destination);

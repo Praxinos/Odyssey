@@ -5,7 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "RenderGraphFwd.h"
-#include "RHIFeatureLevel.h"
+#include "RHIShaderPlatform.h"
 
 #include "OdysseyColorConversion.h"
 
@@ -25,7 +25,7 @@ public:
      * Converts the area of Input into the area of Output, alpha excepted; the other pixels of Output are kept.
      * Input and Output must be different textures. Call on the render thread.
      */
-    void Add(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type FeatureLevel,
+    void Add(FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
         FRDGTextureRef Input, const FIntRect& InputRect, FRDGTextureRef Output, const FIntRect& OutputRect) const;
 
 private:

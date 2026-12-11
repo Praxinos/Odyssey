@@ -243,10 +243,10 @@ bool IOdysseyTextureRenderingAbility::BuildRenderPipeline(FRenderFunction& OutRe
             else
             {
                 OutRenderFunction = [Replacement = Override->ContentReplacement, ContentTransform](FRDGBuilder& GraphBuilder,
-                    ERHIFeatureLevel::Type FeatureLevel, FRDGTextureRef Destination, const FIntRect& SourceRect,
+                    EShaderPlatform ShaderPlatform, FRDGTextureRef Destination, const FIntRect& SourceRect,
                     const FIntRect& DestinationRect, const FMatrix& Transform)
                 {
-                    Replacement(GraphBuilder, FeatureLevel, Destination, SourceRect, DestinationRect, ContentTransform * Transform);
+                    Replacement(GraphBuilder, ShaderPlatform, Destination, SourceRect, DestinationRect, ContentTransform * Transform);
                 };
             }
         }
@@ -279,7 +279,7 @@ IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(FRenderFunction
         return RenderFunction;
     }
 
-    return [RenderFunction = MoveTemp(RenderFunction), Pass = MoveTemp(Pass)](FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type FeatureLevel,
+    return [RenderFunction = MoveTemp(RenderFunction), Pass = MoveTemp(Pass)](FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
         FRDGTextureRef Destination, const FIntRect& SourceRect, const FIntRect& DestinationRect, const FMatrix& Transform)
     {
         // Only the visible part of the destination area is converted.
@@ -298,7 +298,7 @@ IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(FRenderFunction
             PF_A32B32G32R32F, FClearValueBinding::Transparent, TexCreate_ShaderResource | TexCreate_RenderTargetable),
             TEXT("Odyssey.ColorSpace.Intermediate"));
         AddClearRenderTargetPass(GraphBuilder, Intermediate, FLinearColor::Transparent);
-        RenderFunction(GraphBuilder, FeatureLevel, Intermediate, SourceRect, IntermediateRect, Transform);
-        Pass.Add(GraphBuilder, FeatureLevel, Intermediate, Visible - DestinationRect.Min, Destination, Visible);
+        RenderFunction(GraphBuilder, ShaderPlatform, Intermediate, SourceRect, IntermediateRect, Transform);
+        Pass.Add(GraphBuilder, ShaderPlatform, Intermediate, Visible - DestinationRect.Min, Destination, Visible);
     };
 }

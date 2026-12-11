@@ -3,6 +3,7 @@
 
 #include "OdysseyColorConversionPass.h"
 
+#include "DataDrivenShaderPlatformInfo.h"
 #include "OpenColorIOColorSpace.h"
 #include "OpenColorIOConfiguration.h"
 #include "OpenColorIORendering.h"
@@ -166,7 +167,7 @@ FOdysseyColorConversionPass::IsValid() const
 }
 
 void
-FOdysseyColorConversionPass::Add(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type FeatureLevel,
+FOdysseyColorConversionPass::Add(FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
     FRDGTextureRef Input, const FIntRect& InputRect, FRDGTextureRef Output, const FIntRect& OutputRect) const
 {
     check(Input != Output);
@@ -183,6 +184,7 @@ FOdysseyColorConversionPass::Add(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Ty
     {
         return;
     }
+    const ERHIFeatureLevel::Type FeatureLevel = GetMaxSupportedFeatureLevel(ShaderPlatform);
     // A gamma of 1 applies the transform only.
     FOpenColorIORendering::AddPass_RenderThread(GraphBuilder, FScreenPassViewInfo(FeatureLevel), FeatureLevel,
         FScreenPassTexture(Input, InputViewport), FScreenPassRenderTarget(Output, OutputViewport, ERenderTargetLoadAction::ELoad),

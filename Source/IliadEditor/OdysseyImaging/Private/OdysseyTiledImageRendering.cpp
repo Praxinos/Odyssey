@@ -45,7 +45,7 @@ bool BuildTiledImageRenderFunction(const UOdysseyTiledImage& Image, FIntPoint Si
     }
 
     OutRenderFunction = [DrawTiles = MoveTemp(DrawTiles), Size, Format, ContentTransform](FRDGBuilder& GraphBuilder,
-        ERHIFeatureLevel::Type FeatureLevel, FRDGTextureRef Destination,
+        EShaderPlatform ShaderPlatform, FRDGTextureRef Destination,
         const FIntRect& SourceRect, const FIntRect& DestinationRect, const FMatrix& Transform)
     {
         RDG_EVENT_SCOPE(GraphBuilder, "Odyssey.RasterContent.Tiles");
@@ -67,7 +67,7 @@ bool BuildTiledImageRenderFunction(const UOdysseyTiledImage& Image, FIntPoint Si
         DrawTiles(GraphBuilder, Source, FIntPoint::ZeroValue - Area.Min);
         // The source starts at the area origin in content space.
         const FMatrix FromArea = FTranslationMatrix(FVector(Area.Min.X, Area.Min.Y, 0.0)) * ToSource;
-        FOdysseyBlendShader::BlendRect(GraphBuilder, FeatureLevel, Destination, Source, Destination,
+        FOdysseyBlendShader::BlendRect(GraphBuilder, ShaderPlatform, Destination, Source, Destination,
             SourceRect, DestinationRect, FromArea, EOdysseyColorBlendMode::Normal,
             EOdysseyAlphaBlendMode::Normal, 1.0f, EOdysseyAntiAliasing::Anisotropic);
     };

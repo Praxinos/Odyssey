@@ -223,7 +223,7 @@ TArray<FLinearColor> RenderShown(const FTestLayer& Test)
             FRDGBuilder Graph(RHICmdList);
             FRDGTextureRef Destination = Target->GetRenderTargetResource()->GetRenderTargetTexture(Graph);
             AddClearRenderTargetPass(Graph, Destination, FLinearColor::Transparent);
-            Draw(Graph, GMaxRHIFeatureLevel, Destination, Canvas, Canvas, FMatrix::Identity);
+            Draw(Graph, GMaxRHIShaderPlatform, Destination, Canvas, Canvas, FMatrix::Identity);
             Graph.Execute();
         });
     return ReadTarget(Target.Get());

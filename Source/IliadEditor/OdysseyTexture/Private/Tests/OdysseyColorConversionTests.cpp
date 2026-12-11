@@ -32,7 +32,7 @@ bool FOdysseyColorConversionDestinationAreaTest::RunTest(const FString& Paramete
     const FLinearColor Content(0.5f, 0.5f, 0.5f, 1.0f);
 
     // A render function filling the destination area it is given with the content color.
-    IOdysseyTextureRenderingAbility::FRenderFunction Fill = [Content](FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type,
+    IOdysseyTextureRenderingAbility::FRenderFunction Fill = [Content](FRDGBuilder& GraphBuilder, EShaderPlatform,
         FRDGTextureRef Destination, const FIntRect&, const FIntRect& DestinationRect, const FMatrix&)
     {
         AddClearRenderTargetPass(GraphBuilder, Destination, Content, DestinationRect);
@@ -50,7 +50,7 @@ bool FOdysseyColorConversionDestinationAreaTest::RunTest(const FString& Paramete
                 FRDGBuilder Graph(RHICmdList);
                 FRDGTextureRef Destination = Target->GetRenderTargetResource()->GetRenderTargetTexture(Graph);
                 AddClearRenderTargetPass(Graph, Destination, Background);
-                Converted(Graph, GMaxRHIFeatureLevel, Destination, FIntRect(FIntPoint::ZeroValue, Area.Size()), Area, FMatrix::Identity);
+                Converted(Graph, GMaxRHIShaderPlatform, Destination, FIntRect(FIntPoint::ZeroValue, Area.Size()), Area, FMatrix::Identity);
                 Graph.Execute();
             });
         FlushRenderingCommands();
