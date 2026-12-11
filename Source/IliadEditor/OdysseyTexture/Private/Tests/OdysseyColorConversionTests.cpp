@@ -69,8 +69,10 @@ bool FOdysseyColorConversionDestinationAreaTest::RunTest(const FString& Paramete
         Visible.Clip(FIntRect(0, 0, Size, Size));
         const FIntPoint Inside = (Visible.Min + Visible.Max) / 2;
         const FLinearColor& InsideColor = Pixels[Inside.Y * Size + Inside.X];
-        TestTrue(FString::Printf(TEXT("The area %s is converted, got %s"), *Area.ToString(), *InsideColor.ToString()),
-            FMath::IsNearlyEqual(InsideColor.R, Encoded, 0.01f) && FMath::IsNearlyEqual(InsideColor.A, 1.0f, 0.001f));
+        TestTrue(FString::Printf(TEXT("The color of the area %s is converted, got %s"), *Area.ToString(), *InsideColor.ToString()),
+            FMath::IsNearlyEqual(InsideColor.R, Encoded, 0.01f));
+        TestTrue(FString::Printf(TEXT("The area %s stays opaque, got %s"), *Area.ToString(), *InsideColor.ToString()),
+            FMath::IsNearlyEqual(InsideColor.A, 1.0f, 0.001f));
         TestTrue(FString::Printf(TEXT("The first pixel of the area %s is converted"), *Area.ToString()),
             FMath::IsNearlyEqual(Pixels[Visible.Min.Y * Size + Visible.Min.X].R, Encoded, 0.01f));
         const FLinearColor& Outside = Pixels[2 * Size + 2];

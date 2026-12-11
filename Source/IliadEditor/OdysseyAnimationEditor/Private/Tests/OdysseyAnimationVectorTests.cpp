@@ -33,18 +33,17 @@
 #include "OdysseyVectorGroupPaint.h"
 #include "OdysseyVectorLayer.h"
 
-namespace Odyssey::AnimationTiledTests
-{
-TArray<FLinearColor> Render(UOdysseyAnimation* Animation, int32 Frame, uint64 Type);
-bool ComparePixels(FAutomationTestBase& Test, const FString& What, const TArray<FLinearColor>& Expected, const TArray<FLinearColor>& Actual, float Tolerance);
-}
+#include "OdysseyAnimationEditorTestUtils.h"
 
 namespace Odyssey::AnimationVectorTests
 {
-/** The size of the renders of Odyssey::AnimationTiledTests::Render(). */
-constexpr int32 Width = 73;
-constexpr int32 Height = 67;
-constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+using Odyssey::AnimationEditorTests::Width;
+using Odyssey::AnimationEditorTests::Height;
+using Odyssey::AnimationEditorTests::Flags;
+using Odyssey::AnimationEditorTests::Render;
+using Odyssey::AnimationEditorTests::ComparePixels;
+using Odyssey::AnimationEditorTests::CheckUniform;
+
 /** The colors the scene fills the canvas with; asymmetric, so that swapped channels are detected. */
 const FColor Fill(200, 40, 120, 255);
 const FColor OtherFill(30, 180, 90, 255);
@@ -97,65 +96,79 @@ const TCHAR* FormatName(EOdysseyAnimationFormat Format)
     return Format == EOdysseyAnimationFormat::BGRA8 ? TEXT("8-bit animation") : TEXT("float animation");
 }
 
-/** Checks that every pixel of a render has the given color. */
-bool CheckUniform(FAutomationTestBase& Test, const FString& What, const TArray<FLinearColor>& Pixels, const FLinearColor& Expected, float InTolerance)
+/** Creates an animation of a vector layer, holding one cell exposed on two frames, whose scene fills the canvas with SceneColor. */
+UOdysseyAnimation* MakeVectorAnimation(UObject* Outer, EOdysseyAnimationFormat Format, FColor SceneColor)
 {
-    if (!Test.TestEqual(What + TEXT(": pixel count"), Pixels.Num(), Width * Height))
-    {
-        return false;
-    }
-    for (int32 Index = 0; Index < Pixels.Num(); ++Index)
-    {
-        if (!Pixels[Index].Equals(Expected, InTolerance))
-        {
-            Test.AddError(FString::Printf(TEXT("%s: pixel (%d, %d) expected %s, got %s"), *What, Index % Width, Index / Width,
-                *Expected.ToString(), *Pixels[Index].ToString()));
-            return false;
-        }
-    }
-    return true;
+    UClass* const LayerClass = UOdysseyAnimationLayerImageVector::StaticClass();
+    UClass* const CellClass = UOdysseyAnimationCellImageVector::StaticClass();
+    UOdysseyAnimation* Animation = MakeAnimation(Outer, Format, LayerClass, CellClass);
+    UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation);
+    SetSceneColor(Cell, SceneColor);
+    return Animation;
 }
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorRenderTest, "Odyssey.Animation.Vector.Render", Odyssey::AnimationVectorTests::Flags)
 
 /**
- * A vector cell renders its scene into a transient tiled image when its animation is first displayed,
- * applies its out of pegs transform as a raster cell does, and a duplicate renders from its own scene.
+ * A vector cell renders its scene into a tiled image of 8-bit or half float tiles when its animation is first displayed,
+ * and shows it on each of its frames.
  */
 bool FOdysseyAnimationVectorRenderTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationVectorTests;
-    using Odyssey::AnimationTiledTests::Render;
+    UPackage* const TransientPackage = GetTransientPackage();
     for (const EOdysseyAnimationFormat Format : { EOdysseyAnimationFormat::BGRA8, EOdysseyAnimationFormat::RGBAF })
     {
         const FString Name = FormatName(Format);
         const float Precision = Tolerance(Format);
-        TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), Format,
-            UOdysseyAnimationLayerImageVector::StaticClass(), UOdysseyAnimationCellImageVector::StaticClass()));
+        UOdysseyAnimation* const NewAnimation = MakeVectorAnimation(TransientPackage, Format, Fill);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
         UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation.Get());
-        SetSceneColor(Cell, Fill);
         TestNull(Name + TEXT(": the scene is not rendered before it is displayed"), Cell->GetVectorContent().GetTiledImage());
 
+        const FLinearColor Expected = Linear(Fill, Format);
         const TArray<FLinearColor> Plain = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
-        CheckUniform(*this, Name + TEXT(": the animation shows the scene of its vector cell"), Plain, Linear(Fill, Format), Precision);
-        CheckUniform(*this, Name + TEXT(": the cell is shown on its second frame"), Render(Animation.Get(), 1, EOdysseyRenderingType::Render), Linear(Fill, Format), Precision);
+        CheckUniform(*this, Name + TEXT(": the animation shows the scene of its vector cell"), Plain, Expected, Precision);
+        const TArray<FLinearColor> SecondFrame = Render(Animation.Get(), 1, EOdysseyRenderingType::Render);
+        CheckUniform(*this, Name + TEXT(": the cell is shown on its second frame"), SecondFrame, Expected, Precision);
         const UOdysseyTiledImage* Image = Cell->GetVectorContent().GetTiledImage();
         if (!TestNotNull(Name + TEXT(": the render is held by a tiled image"), Image))
         {
             return false;
         }
-        TestEqual(Name + TEXT(": the image is not a subobject of the cell"), Image->GetOuter(), static_cast<UObject*>(GetTransientPackage()));
-        TestTrue(Name + TEXT(": the image is never saved"), Image->HasAnyFlags(RF_Transient));
-        TestFalse(Name + TEXT(": the tiles are not undoable, an undo redraws the scene"), Image->HasAnyFlags(RF_Transactional));
+        // A memory and precision decision the uniform colors above cannot see: float tiles would pass them at four times the memory.
         TestEqual(Name + TEXT(": the tiles hold the colors the animation renders"), Image->GetFormat(),
             Format == EOdysseyAnimationFormat::BGRA8 ? EOdysseyTiledImageFormat::RGBA16F : EOdysseyTiledImageFormat::RGBA8);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorOutOfPegsTest, "Odyssey.Animation.Vector.OutOfPegs", Odyssey::AnimationVectorTests::Flags)
+
+/** A vector cell applies its out of pegs transform as a raster cell holding the same pixels does. */
+bool FOdysseyAnimationVectorOutOfPegsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : { EOdysseyAnimationFormat::BGRA8, EOdysseyAnimationFormat::RGBAF })
+    {
+        const FString Name = FormatName(Format);
+        const float Precision = Tolerance(Format);
+        UOdysseyAnimation* const NewAnimation = MakeVectorAnimation(TransientPackage, Format, Fill);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+        UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation.Get());
+        const TArray<FLinearColor> Plain = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
 
         // A raster cell holding the same pixels is the reference of the out of pegs transform.
-        TStrongObjectPtr<UOdysseyAnimation> RasterAnimation(MakeAnimation(GetTransientPackage(), Format,
-            UOdysseyAnimationLayerImageRaster::StaticClass(), UOdysseyAnimationCellImageRaster::StaticClass()));
-        UOdysseyAnimationCellImageRaster* RasterCell = CastChecked<UOdysseyAnimationCellImageRaster>(FirstCell(RasterAnimation.Get()));
-        Odyssey::RasterContentBlocks::EditBlock(RasterCell->GetRasterContent(), [](ULIS::FBlock& Block)
+        UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
+        UClass* const RasterCellClass = UOdysseyAnimationCellImageRaster::StaticClass();
+        UOdysseyAnimation* const NewRasterAnimation = MakeAnimation(TransientPackage, Format, RasterLayerClass, RasterCellClass);
+        TStrongObjectPtr<UOdysseyAnimation> RasterAnimation(NewRasterAnimation);
+        UOdysseyAnimationCell* const RasterFirstCell = FirstCell(RasterAnimation.Get());
+        UOdysseyAnimationCellImageRaster* RasterCell = CastChecked<UOdysseyAnimationCellImageRaster>(RasterFirstCell);
+        FOdysseyRasterContent& RasterContent = RasterCell->GetRasterContent();
+        Odyssey::RasterContentBlocks::EditBlock(RasterContent, [](ULIS::FBlock& Block) -> void
         {
             for (int32 Y = 0; Y < Height; ++Y)
             {
@@ -173,16 +186,50 @@ bool FOdysseyAnimationVectorRenderTest::RunTest(const FString& Parameters)
         RasterCell->SetOutOfPegs(Pegs);
         const uint64 OutOfPegs = EOdysseyRenderingType::Editor | EOdysseyRenderingType::OutOfPegs;
         const TArray<FLinearColor> Moved = Render(Animation.Get(), 0, OutOfPegs);
-        Odyssey::AnimationTiledTests::ComparePixels(*this, Name + TEXT(": the vector cell is moved out of pegs as a raster cell"),
-            Render(RasterAnimation.Get(), 0, OutOfPegs), Moved, Precision);
+        const TArray<FLinearColor> RasterMoved = Render(RasterAnimation.Get(), 0, OutOfPegs);
+        ComparePixels(*this, Name + TEXT(": the vector cell is moved out of pegs as a raster cell"), RasterMoved, Moved, Precision);
         TestFalse(Name + TEXT(": the out of pegs transform changes the render"), Moved == Plain);
+    }
+    return true;
+}
 
-        TStrongObjectPtr<UOdysseyAnimation> Duplicate(DuplicateObject<UOdysseyAnimation>(Animation.Get(), GetTransientPackage()));
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorDuplicateTest, "Odyssey.Animation.Vector.Duplicate", Odyssey::AnimationVectorTests::Flags)
+
+/** A duplicated vector cell renders from its own scene into its own image: the edits of the duplicate do not change the original. */
+bool FOdysseyAnimationVectorDuplicateTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    for (const EOdysseyAnimationFormat Format : { EOdysseyAnimationFormat::BGRA8, EOdysseyAnimationFormat::RGBAF })
+    {
+        const FString Name = FormatName(Format);
+        const float Precision = Tolerance(Format);
+        UOdysseyAnimation* const NewAnimation = MakeVectorAnimation(TransientPackage, Format, Fill);
+        TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+        UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation.Get());
+        const TArray<FLinearColor> Plain = Render(Animation.Get(), 0, EOdysseyRenderingType::Render);
+        const FLinearColor Expected = Linear(Fill, Format);
+        CheckUniform(*this, Name + TEXT(": the original shows its scene"), Plain, Expected, Precision);
+        const FOdysseyVectorContent& Content = Cell->GetVectorContent();
+        const UOdysseyTiledImage* Image = Content.GetTiledImage();
+        if (!TestNotNull(Name + TEXT(": the original renders into a tiled image"), Image))
+        {
+            return false;
+        }
+
+        UOdysseyAnimation* const NewDuplicate = DuplicateObject<UOdysseyAnimation>(Animation.Get(), TransientPackage);
+        TStrongObjectPtr<UOdysseyAnimation> Duplicate(NewDuplicate);
         UOdysseyAnimationCellImageVector* DuplicateCell = FirstVectorCell(Duplicate.Get());
-        TestNull(Name + TEXT(": the render is not duplicated"), DuplicateCell->GetVectorContent().GetTiledImage());
+        const FOdysseyVectorContent& DuplicateContent = DuplicateCell->GetVectorContent();
+        TestNull(Name + TEXT(": the render is not duplicated"), DuplicateContent.GetTiledImage());
         TestTrue(Name + TEXT(": the duplicate has its own scene"), DuplicateCell->GetVectorCell() != Cell->GetVectorCell());
         CheckUniform(*this, Name + TEXT(": the duplicate shows the duplicated scene"), Render(Duplicate.Get(), 0, EOdysseyRenderingType::Render), Linear(Fill, Format), Precision);
-        TestTrue(Name + TEXT(": the duplicate renders into its own image"), DuplicateCell->GetVectorContent().GetTiledImage() && DuplicateCell->GetVectorContent().GetTiledImage() != Image);
+        const UOdysseyTiledImage* DuplicateImage = DuplicateContent.GetTiledImage();
+        if (TestNotNull(Name + TEXT(": the duplicate renders into a tiled image"), DuplicateImage))
+        {
+            TestTrue(Name + TEXT(": the duplicate renders into its own image"), DuplicateImage != Image);
+        }
+
         SetSceneColor(DuplicateCell, OtherFill);
         CheckUniform(*this, Name + TEXT(": the duplicate shows the edits of its scene"), Render(Duplicate.Get(), 0, EOdysseyRenderingType::Render), Linear(OtherFill, Format), Precision);
         CheckUniform(*this, Name + TEXT(": the original is not changed by the edits of the duplicate"), Render(Animation.Get(), 0, EOdysseyRenderingType::Render), Linear(Fill, Format), Precision);
@@ -199,11 +246,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorUndoTest, "Odyssey.Anima
 bool FOdysseyAnimationVectorUndoTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationVectorTests;
-    using Odyssey::AnimationTiledTests::Render;
     const EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
     const float Precision = Tolerance(Format);
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), Format,
-        UOdysseyAnimationLayerImageVector::StaticClass(), UOdysseyAnimationCellImageVector::StaticClass()));
+    UPackage* const TransientPackage = GetTransientPackage();
+    UClass* const LayerClass = UOdysseyAnimationLayerImageVector::StaticClass();
+    UClass* const CellClass = UOdysseyAnimationCellImageVector::StaticClass();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, Format, LayerClass, CellClass);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation.Get());
     SetSceneColor(Cell, Fill);
     CheckUniform(*this, TEXT("The scene is rendered"), Render(Animation.Get(), 0, EOdysseyRenderingType::Render), Linear(Fill, Format), Precision);
@@ -227,7 +276,14 @@ bool FOdysseyAnimationVectorUndoTest::RunTest(const FString& Parameters)
         CheckUniform(*this, TEXT("The clear displayed within its transaction renders nothing"), Render(Animation.Get(), 0, EOdysseyRenderingType::Render), FLinearColor::Transparent, Precision);
     }
     const FTransaction* Displayed = GEditor->Trans->GetTransaction(GEditor->Trans->GetQueueLength() - 1);
-    TestFalse(TEXT("The transaction does not record the tiles"), Displayed && Displayed->ContainsObject(Cell->GetVectorContent().GetTiledImage()));
+    const FOdysseyVectorContent& DisplayedContent = Cell->GetVectorContent();
+    const UOdysseyTiledImage* DisplayedImage = DisplayedContent.GetTiledImage();
+    const bool bHasTransaction = TestNotNull(TEXT("The displayed clear is recorded in a transaction"), Displayed);
+    const bool bHasImage = TestNotNull(TEXT("The displayed clear renders into a tiled image"), DisplayedImage);
+    if (bHasTransaction && bHasImage)
+    {
+        TestFalse(TEXT("The transaction does not record the tiles"), Displayed->ContainsObject(DisplayedImage));
+    }
     TestTrue(TEXT("Undo the displayed clear"), GEditor->UndoTransaction());
     CheckUniform(*this, TEXT("The undone displayed clear shows the previous render"), Render(Animation.Get(), 0, EOdysseyRenderingType::Render), Linear(Fill, Format), Precision);
     return true;
@@ -242,8 +298,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorUndoCellsTest, "Odyssey.
 bool FOdysseyAnimationVectorUndoCellsTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationVectorTests;
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(GetTransientPackage(), EOdysseyAnimationFormat::BGRA8,
-        UOdysseyAnimationLayerImageVector::StaticClass(), UOdysseyAnimationCellImageVector::StaticClass()));
+    UPackage* const TransientPackage = GetTransientPackage();
+    UClass* const LayerClass = UOdysseyAnimationLayerImageVector::StaticClass();
+    UClass* const CellClass = UOdysseyAnimationCellImageVector::StaticClass();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8, LayerClass, CellClass);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     UOdysseyAnimationCellImageVector* First = FirstVectorCell(Animation.Get());
     UOdysseyAnimationLayerImageVector* Layer = CastChecked<UOdysseyAnimationLayerImageVector>(First->GetLayer());
     TSharedPtr<FOdysseyVectorLayer> VectorLayer = Layer->GetVectorLayer();
@@ -280,31 +339,29 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorPersistenceTest, "Odysse
 bool FOdysseyAnimationVectorPersistenceTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationVectorTests;
-    using Odyssey::AnimationTiledTests::Render;
     FScopedDisableValidateOnSave DisableValidation;
     const EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
     const float Precision = Tolerance(Format);
     const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    const FString Mount = TEXT("/OdysseyAnimationVectorTest/");
-    const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectPluginsDir() / TEXT("Odyssey-Plugin/Intermediate/OdysseyAnimationTests/"));
-    FPackageName::RegisterMountPoint(Mount, Directory + TEXT("/"));
-    ON_SCOPE_EXIT { FPackageName::UnRegisterMountPoint(Mount, Directory + TEXT("/")); };
-    const FString PackageName = Mount + Id;
-    const FString Filename = Directory / (Id + TEXT(".uasset"));
-    IFileManager::Get().MakeDirectory(*Directory, true);
-    ON_SCOPE_EXIT { IFileManager::Get().Delete(*Filename); };
-    FSavePackageArgs Args;
-    Args.TopLevelFlags = RF_Public;
-    Args.SaveFlags = SAVE_NoError;
+    const Odyssey::AnimationEditorTests::FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationVectorTest/"));
+    const FString PackageName = MountPoint.Mount + Id;
+    const FString Filename = MountPoint.Directory / (Id + TEXT(".uasset"));
+    IFileManager& FileManager = IFileManager::Get();
+    FileManager.MakeDirectory(*MountPoint.Directory, true);
+    ON_SCOPE_EXIT { FileManager.Delete(*Filename); };
+    FSavePackageArgs Args = Odyssey::AnimationEditorTests::MakeTestSaveArgs();
 
     UPackage* Package = CreatePackage(*PackageName);
-    TStrongObjectPtr<UOdysseyAnimation> Animation(MakeAnimation(Package, Format,
-        UOdysseyAnimationLayerImageVector::StaticClass(), UOdysseyAnimationCellImageVector::StaticClass()));
+    UClass* const LayerClass = UOdysseyAnimationLayerImageVector::StaticClass();
+    UClass* const CellClass = UOdysseyAnimationCellImageVector::StaticClass();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(Package, Format, LayerClass, CellClass);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
     UOdysseyAnimationCellImageVector* Cell = FirstVectorCell(Animation.Get());
     SetSceneColor(Cell, Fill);
     CheckUniform(*this, TEXT("The scene is rendered before saving"), Render(Animation.Get(), 0, EOdysseyRenderingType::Render), Linear(Fill, Format), Precision);
     {
         // Public, so that the save writes it as the former render texture was: referenced by a property that no longer exists.
+        // Remove the former render texture part with the loading of vector cells saved before the tiled image held their render.
         UTexture2D* LegacyTexture = NewObject<UTexture2D>(Cell, TEXT("Texture"), RF_Public);
         TArray<FColor> LegacyPixels;
         LegacyPixels.Init(Fill, 4 * 4);

@@ -37,40 +37,19 @@
 #include "OdysseyTextureLayerStackUserData.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyRasterContentBlocks.h"
+#include "OdysseyTextureTestUtils.h"
 
 namespace Odyssey::TextureLayerTiledImageTests
 {
-constexpr int32 Width = 73;
-constexpr int32 Height = 67;
+using TextureTests::ComparePixels;
+using TextureTests::MakePatternLayer;
+using TextureTests::MakePatternTexture;
+using TextureTests::RasterPatternColor;
+using TextureTests::ReadTileIds;
+using TextureTests::ReadTiledImage;
+constexpr int32 Width = TextureTests::PatternWidth;
+constexpr int32 Height = TextureTests::PatternHeight;
 const ETextureSourceFormat Formats[] = { TSF_BGRA8, TSF_RGBA16, TSF_RGBA16F, TSF_RGBA32F };
-
-/** Returns the color of the test pattern at the given pixel. */
-FLinearColor PatternColor(int32 X, int32 Y)
-{
-    return FLinearColor(float(X % 17) / 16.0f, float(Y % 13) / 12.0f, 0.25f, (X + Y) % 3 ? 1.0f : 0.5f);
-}
-
-UTexture2D* MakeTexture(UObject* Outer, ETextureSourceFormat Format)
-{
-    UTexture2D* Texture = NewObject<UTexture2D>(Outer, NAME_None, RF_Public | RF_Transactional);
-    FImage Image(Width, Height, ERawImageFormat::RGBA32F, EGammaSpace::Linear);
-    for (int32 Y = 0; Y < Height; ++Y)
-    {
-        for (int32 X = 0; X < Width; ++X)
-        {
-            Image.AsRGBA32F()[Y * Width + X] = PatternColor(X, Y);
-        }
-    }
-    FImage Converted;
-    Image.CopyTo(Converted, FImageCoreUtils::ConvertToRawImageFormat(Format), EGammaSpace::Linear);
-    Texture->Source.Init(Converted);
-    Texture->SRGB = false;
-    Texture->MipGenSettings = TMGS_NoMipmaps;
-    Texture->CompressionSettings = TC_VectorDisplacementmap;
-    Texture->UpdateResource();
-    FTextureCompilingManager::Get().FinishCompilation({Texture});
-    return Texture;
-}
 
 /** Returns the render texture an asset saved before the tiled image storage holds, read through its legacy property. */
 UObject* LegacyRenderTexture(UObject* Owner)
@@ -79,78 +58,12 @@ UObject* LegacyRenderTexture(UObject* Owner)
     return Property ? Property->GetObjectPropertyValue_InContainer(Owner) : nullptr;
 }
 
-UOdysseyTextureLayerImageRaster* MakeLayer(UTexture2D* Texture)
-{
-    UOdysseyTextureLayerStackUserData* UserData = NewObject<UOdysseyTextureLayerStackUserData>(Texture);
-    Texture->AddAssetUserData(UserData);
-    UserData->InitWithDefaultLayerStack();
-    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Manually);
-    return CastChecked<UOdysseyTextureLayerImageRaster>(UserData->LayerStack->GetCurrentLayer());
-}
-
 /** Renders the pipeline of a node as a view does, showing the active edit sessions, into a new float render target and reads it back. */
 TArray<FLinearColor> ReadPipeline(const IOdysseyTextureRenderingAbility* Renderer,
     FIntRect SourceRect = FIntRect(0, 0, Width, Height), FIntRect DestinationRect = FIntRect(0, 0, Width, Height),
     FMatrix Transform = FMatrix::Identity)
 {
-    FOdysseyRenderContext Context;
-    FOdysseyRasterEditSession::AddOverrides(Context);
-    IOdysseyTextureRenderingAbility::FRenderFunction Draw;
-    if (!Renderer->BuildRenderPipeline(Draw, {}, &Context))
-    {
-        return {};
-    }
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(Width, Height, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    ENQUEUE_RENDER_COMMAND(OdysseyTextureTestRender)(
-        [Target, Draw = MoveTemp(Draw), SourceRect, DestinationRect, Transform](FRHICommandListImmediate& RHICmdList)
-        {
-            FRDGBuilder Graph(RHICmdList);
-            FRDGTextureRef Destination = Target->GetRenderTargetResource()->GetRenderTargetTexture(Graph);
-            AddClearRenderTargetPass(Graph, Destination, FLinearColor::Transparent);
-            Draw(Graph, GMaxRHIFeatureLevel, Destination, SourceRect, DestinationRect, Transform);
-            Graph.Execute();
-        });
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags Flags(RCM_MinMax);
-    Flags.SetLinearToGamma(false);
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags);
-    return Pixels;
-}
-
-/** Reads the tiled image of a layer directly, without the layer render path. */
-TArray<FLinearColor> ReadImage(const UOdysseyTiledImage* Image)
-{
-    TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
-    Target->InitCustomFormat(Width, Height, PF_A32B32G32R32F, true);
-    Target->UpdateResourceImmediate(true);
-    Image->Render(Target.Get(), FIntRect(0, 0, Width, Height), FIntPoint::ZeroValue);
-    FlushRenderingCommands();
-    TArray<FLinearColor> Pixels;
-    FReadSurfaceDataFlags Flags(RCM_MinMax);
-    Flags.SetLinearToGamma(false);
-    Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels, Flags);
-    return Pixels;
-}
-
-bool ComparePixels(FAutomationTestBase& Test, const TCHAR* What, const TArray<FLinearColor>& Expected, const TArray<FLinearColor>& Actual, float Tolerance)
-{
-    if (!Test.TestEqual(FString::Printf(TEXT("%s: pixel count"), What), Actual.Num(), Expected.Num()) || Actual.IsEmpty())
-    {
-        return false;
-    }
-    for (int32 Index = 0; Index < Expected.Num(); ++Index)
-    {
-        if (!Actual[Index].Equals(Expected[Index], Tolerance))
-        {
-            Test.AddError(FString::Printf(TEXT("%s: pixel (%d, %d) expected %s, got %s"), What, Index % Width, Index / Width,
-                *Expected[Index].ToString(), *Actual[Index].ToString()));
-            return false;
-        }
-    }
-    return true;
+    return TextureTests::ReadRenderPipeline(Renderer, FIntPoint(Width, Height), TextureTests::EEditSessionDisplay::Shown, SourceRect, DestinationRect, Transform);
 }
 
 /** Returns the test pattern as stored with the precision of the given format. */
@@ -163,16 +76,11 @@ TArray<FLinearColor> ExpectedPattern(ETextureSourceFormat Format, float& OutTole
     {
         for (int32 X = 0; X < Width; ++X)
         {
-            Pixels.Add(PatternColor(X, Y));
+            const FLinearColor Pixel = RasterPatternColor(X, Y);
+            Pixels.Add(Pixel);
         }
     }
     return Pixels;
-}
-
-TMap<FIntPoint, FOdysseyTileId> ReadTileIds(const UOdysseyTiledImage* Image)
-{
-    const FMapProperty* Property = FindFProperty<FMapProperty>(Image->GetClass(), TEXT("Tiles"));
-    return *Property->ContainerPtrToValuePtr<TMap<FIntPoint, FOdysseyTileId>>(Image);
 }
 
 /** Clears the whole layer by writing a transparent render target, as users other than tools do. */
@@ -247,8 +155,10 @@ bool FOdysseyTextureLayerTiledImageTest::RunTest(const FString& Parameters)
 
     for (ETextureSourceFormat Format : Formats)
     {
-        TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), Format));
-        UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+        UPackage* const TransientPackage = GetTransientPackage();
+        UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, Format);
+        TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+        UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
         const UOdysseyTiledImage* Image = Layer->GetTiledImage();
         if (!TestNotNull(TEXT("Layer stores its pixels in a tiled image"), Image))
         {
@@ -262,21 +172,22 @@ bool FOdysseyTextureLayerTiledImageTest::RunTest(const FString& Parameters)
         float Tolerance = 0.0f;
         const TArray<FLinearColor> Pattern = ExpectedPattern(Format, Tolerance);
         ComparePixels(*this, TEXT("Layer renders the texture"), Pattern, ReadPipeline(Layer), Tolerance);
-        ComparePixels(*this, TEXT("Image holds the texture"), Pattern, ReadImage(Image), Tolerance);
+        const TArray<FLinearColor> ImagePixels = ReadTiledImage(Image);
+        ComparePixels(*this, TEXT("Image holds the texture"), Pattern, ImagePixels, Tolerance);
 
-        const TMap<FIntPoint, FOdysseyTileId> Before = ReadTileIds(Image);
+        const TMap<FIntPoint, FOdysseyTileId> Before = ReadTileIds(*this, Image);
         {
             FScopedTransaction Transaction(NSLOCTEXT("OdysseyTextureTests", "Clear", "Clear raster test"));
             ClearLayer(Layer);
         }
-        TestFalse(TEXT("Commit replaces the tiles"), ReadTileIds(Image).OrderIndependentCompareEqual(Before));
+        TestFalse(TEXT("Commit replaces the tiles"), ReadTileIds(*this, Image).OrderIndependentCompareEqual(Before));
         const TArray<FLinearColor> Cleared = ReadPipeline(Layer);
         TArray<FLinearColor> Transparent;
         Transparent.Init(FLinearColor::Transparent, Width * Height);
         ComparePixels(*this, TEXT("Committed clear"), Transparent, Cleared, KINDA_SMALL_NUMBER);
 
         TestTrue(TEXT("Undo raster edit"), GEditor->UndoTransaction());
-        TestTrue(TEXT("Undo restores the tiles"), ReadTileIds(Image).OrderIndependentCompareEqual(Before));
+        TestTrue(TEXT("Undo restores the tiles"), ReadTileIds(*this, Image).OrderIndependentCompareEqual(Before));
         ComparePixels(*this, TEXT("Undone clear"), Pattern, ReadPipeline(Layer), Tolerance);
         TestTrue(TEXT("Redo raster edit"), GEditor->RedoTransaction());
         ComparePixels(*this, TEXT("Redone clear"), Transparent, ReadPipeline(Layer), KINDA_SMALL_NUMBER);
@@ -304,30 +215,19 @@ bool FOdysseyTextureLayerTiledImagePackageTest::RunTest(const FString& Parameter
     using namespace Odyssey::TextureLayerTiledImageTests;
     // This temporary fixture tests persistence, not project asset validation.
     FScopedDisableValidateOnSave DisableValidation;
-    const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    const FString MountPoint = TEXT("/OdysseyTiledLayerTests/");
-    const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectPluginsDir()
-        / TEXT("Odyssey-Plugin/Intermediate/OdysseyTextureTests")) + TEXT("/");
-    FPackageName::RegisterMountPoint(MountPoint, Directory);
-    ON_SCOPE_EXIT { FPackageName::UnRegisterMountPoint(MountPoint, Directory); };
-    const FString PackageName = MountPoint + Id;
-    const FString Filename = Directory / (Id + TEXT(".uasset"));
-    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Filename), true);
-    ON_SCOPE_EXIT { IFileManager::Get().Delete(*Filename); };
-    UPackage* Package = CreatePackage(*PackageName);
-    TStrongObjectPtr<UTexture2D> Texture(MakeTexture(Package, TSF_BGRA8));
-    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+    Odyssey::TextureTests::FTemporaryPackageFile File(TEXT("/OdysseyTiledLayerTests/"));
+    UPackage* Package = File.CreatePackage();
+    UTexture2D* const NewTexture = MakePatternTexture(Package, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    MakePatternLayer(Texture.Get());
     const FString AssetName = Texture->GetName();
-    FSavePackageArgs Args;
-    Args.TopLevelFlags = RF_Public;
-    Args.SaveFlags = SAVE_NoError;
-    if (!TestTrue(TEXT("Save texture package"), UPackage::SavePackage(Package, Texture.Get(), *Filename, Args)))
+    const bool bSaved = File.Save(Package, Texture.Get());
+    if (!TestTrue(TEXT("Save texture package"), bSaved))
     {
         return false;
     }
     // Keep the original alive under another name to force a real disk load.
-    Package->Rename(*(PackageName + TEXT("_Original")), nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
-    UPackage* LoadedPackage = LoadPackage(nullptr, *PackageName, LOAD_None);
+    UPackage* LoadedPackage = File.LoadFromDisk(Package, TEXT("_Original"));
     if (!TestNotNull(TEXT("Reload texture package"), LoadedPackage))
     {
         return false;
@@ -348,7 +248,8 @@ bool FOdysseyTextureLayerTiledImagePackageTest::RunTest(const FString& Parameter
     }
     float Tolerance = 0.0f;
     const TArray<FLinearColor> Pattern = ExpectedPattern(TSF_BGRA8, Tolerance);
-    ComparePixels(*this, TEXT("Reloaded image"), Pattern, ReadImage(Persisted), Tolerance);
+    const TArray<FLinearColor> PersistedPixels = ReadTiledImage(Persisted);
+    ComparePixels(*this, TEXT("Reloaded image"), Pattern, PersistedPixels, Tolerance);
     ComparePixels(*this, TEXT("Reloaded layer"), Pattern, ReadPipeline(LoadedLayer), Tolerance);
     return true;
 }
@@ -356,7 +257,11 @@ bool FOdysseyTextureLayerTiledImagePackageTest::RunTest(const FString& Parameter
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerLegacyMigrationTest, "Odyssey.Texture.TiledImage.LegacyMigration",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** Layers saved before the tiled image storage hold their pixels in a render texture, moved into the tiled image after loading. */
+/**
+ * Layers saved before the tiled image storage hold their pixels in a render texture, moved into the tiled image after loading.
+ * Remove with the legacy "Texture" UPROPERTY of UOdysseyTextureLayerImageRaster and FOdysseyRasterContent::MigrateLegacy(),
+ * once projects are converted by OdysseyTiledImageMigration.
+ */
 bool FOdysseyTextureLayerLegacyMigrationTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerTiledImageTests;
@@ -367,19 +272,27 @@ bool FOdysseyTextureLayerLegacyMigrationTest::RunTest(const FString& Parameters)
     }
     for (ETextureSourceFormat Format : Formats)
     {
-        TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), Format));
-        UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+        UPackage* const TransientPackage = GetTransientPackage();
+        UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, Format);
+        TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+        UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
         ClearLayer(Layer);
 
         // Recreate the state of a loaded legacy layer: its pixels are only in its render texture.
-        UTexture2D* LegacyTexture = MakeTexture(Layer, Format);
+        UTexture2D* LegacyTexture = MakePatternTexture(Layer, Format);
         TextureProperty->SetObjectPropertyValue_InContainer(Layer, LegacyTexture);
         Layer->PostLoad();
 
         TestNull(TEXT("Migration discards the render texture"), LegacyRenderTexture(Layer));
         float Tolerance = 0.0f;
         const TArray<FLinearColor> Pattern = ExpectedPattern(Format, Tolerance);
-        ComparePixels(*this, TEXT("Migrated image"), Pattern, ReadImage(Layer->GetTiledImage()), Tolerance);
+        const UOdysseyTiledImage* MigratedImage = Layer->GetTiledImage();
+        if (!TestNotNull(TEXT("Migration moves the pixels into a tiled image"), MigratedImage))
+        {
+            return false;
+        }
+        const TArray<FLinearColor> MigratedPixels = ReadTiledImage(MigratedImage);
+        ComparePixels(*this, TEXT("Migrated image"), Pattern, MigratedPixels, Tolerance);
         ComparePixels(*this, TEXT("Migrated layer"), Pattern, ReadPipeline(Layer), Tolerance);
         ComparePreviewAndTiles(*this, Layer, {Layer}, Tolerance);
     }
@@ -395,8 +308,10 @@ bool FOdysseyTextureLayerTiledPipelineTest::RunTest(const FString& Parameters)
     using namespace Odyssey::TextureLayerTiledImageTests;
     for (ETextureSourceFormat Format : Formats)
     {
-        TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), Format));
-        UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+        UPackage* const TransientPackage = GetTransientPackage();
+        UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, Format);
+        TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+        UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
         const float Tolerance = 0.0001f;
         ComparePreviewAndTiles(*this, Layer, {Layer}, Tolerance);
         ComparePreviewAndTiles(*this, Layer, {Layer}, Tolerance, FIntRect(1, 3, 70, 65), FIntRect(4, 1, 64, 60));
@@ -431,10 +346,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerTiledPartialTest, "Odyssey.
 bool FOdysseyTextureLayerTiledPartialTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerTiledImageTests;
-    TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), TSF_BGRA8));
-    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
     const UOdysseyTiledImage* Image = Layer->GetTiledImage();
-    const TMap<FIntPoint, FOdysseyTileId> Before = ReadTileIds(Image);
+    if (!TestNotNull(TEXT("Layer stores its pixels in a tiled image"), Image))
+    {
+        return false;
+    }
+    const TMap<FIntPoint, FOdysseyTileId> Before = ReadTileIds(*this, Image);
     TestEqual(TEXT("Fixture spans four tiles"), Before.Num(), 4);
     // Keep a render snapshot alive while changing the image, as queued rendering does.
     UOdysseyTiledImage::FRenderFunction Snapshot = Image->BuildRenderFunction(FIntRect(0, 0, Width, Height));
@@ -452,7 +373,7 @@ bool FOdysseyTextureLayerTiledPartialTest::RunTest(const FString& Parameters)
         FMemory::Memzero(Edit->GetBlock()->Bits() + (Y * Width + 2) * 4, 4 * 4);
     }
     Edit->Update({ FIntRect(2, 3, 6, 8) });
-    TestTrue(TEXT("Uncommitted edits leave the tiles unchanged"), ReadTileIds(Image).OrderIndependentCompareEqual(Before));
+    TestTrue(TEXT("Uncommitted edits leave the tiles unchanged"), ReadTileIds(*this, Image).OrderIndependentCompareEqual(Before));
     const TArray<FLinearColor> Interactive = ReadPipeline(Layer);
     if (TestEqual(TEXT("Interactive render pixel count"), Interactive.Num(), Width * Height))
     {
@@ -461,7 +382,7 @@ bool FOdysseyTextureLayerTiledPartialTest::RunTest(const FString& Parameters)
 
     TestTrue(TEXT("Commit the edit"), Edit->Commit());
     TestFalse(TEXT("A commit ends the edit"), Edit->IsActive());
-    const TMap<FIntPoint, FOdysseyTileId> After = ReadTileIds(Image);
+    const TMap<FIntPoint, FOdysseyTileId> After = ReadTileIds(*this, Image);
     int32 ChangedTiles = 0;
     for (const TPair<FIntPoint, FOdysseyTileId>& Pair : Before)
     {
@@ -499,7 +420,7 @@ bool FOdysseyTextureLayerTiledPartialTest::RunTest(const FString& Parameters)
     FOdysseyRenderContext EndedContext;
     FOdysseyRasterEditSession::AddOverrides(EndedContext);
     TestFalse(TEXT("An ended edit is not shown"), EndedContext.Overrides.Contains(Layer->GetRenderingId()));
-    TestTrue(TEXT("Aborted edits leave the tiles unchanged"), ReadTileIds(Image).OrderIndependentCompareEqual(After));
+    TestTrue(TEXT("Aborted edits leave the tiles unchanged"), ReadTileIds(*this, Image).OrderIndependentCompareEqual(After));
     ComparePixels(*this, TEXT("Aborted edits are not rendered"), Interactive, ReadPipeline(Layer), 0.0001f);
     return true;
 }
@@ -514,8 +435,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerStackPreviewTest, "Odyssey.
 bool FOdysseyTextureLayerStackPreviewTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerTiledImageTests;
-    TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), TSF_BGRA8));
-    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
     UOdysseyTextureLayerStack* Stack = CastChecked<UOdysseyTextureLayerStack>(Layer->GetLayerStack());
     Stack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Instantaneous);
     Stack->ActivateTextureFastUpdate();
@@ -575,12 +498,17 @@ bool FOdysseyTextureLayerStackPreviewTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerEditAlphaLockTest, "Odyssey.Texture.TiledImage.EditAlphaLock",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** While the alpha of a layer is locked, its edits change colors only: the views and the tiles keep the alpha of the layer. */
+/**
+ * While the alpha of a layer is locked, its edits change colors only: the views and the tiles keep the alpha of the layer.
+ * Remove with FOdysseyRasterBlockEdit and RasterContentBlocks::BeginBlockEdit(), keeping only the OwnedByWriter session check.
+ */
 bool FOdysseyTextureLayerEditAlphaLockTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerTiledImageTests;
-    TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), TSF_BGRA8));
-    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
 
     TSharedPtr<FOdysseyRasterBlockEdit> Unlocked = Odyssey::RasterContentBlocks::BeginBlockEdit(Layer->GetRasterContent());
     if (!TestTrue(TEXT("Begin an edit"), Unlocked.IsValid()))
@@ -624,21 +552,28 @@ bool FOdysseyTextureLayerEditAlphaLockTest::RunTest(const FString& Parameters)
         TestTrue(FString::Printf(TEXT("%s: the painted pixel keeps its alpha, got %s"), What, *PaintedColor.ToString()),
             PaintedColor.Equals(FLinearColor(1.0f, 0.0f, 0.0f, 0.5f), Tolerance));
     };
-    CheckPixels(TEXT("Uncommitted edit"), ReadPipeline(Layer));
+    const TArray<FLinearColor> UncommittedPixels = ReadPipeline(Layer);
+    CheckPixels(TEXT("Uncommitted edit"), UncommittedPixels);
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyTextureLayerTiledImageTests", "EditAlphaLock", "Edit a locked layer"));
         TestTrue(TEXT("Commit the edit"), Edit->Commit());
     }
-    CheckPixels(TEXT("Committed tiles"), ReadImage(Layer->GetTiledImage()));
+
+    const UOdysseyTiledImage* CommittedImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The committed layer holds a tiled image"), CommittedImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> CommittedPixels = ReadTiledImage(CommittedImage);
+    CheckPixels(TEXT("Committed tiles"), CommittedPixels);
 
     // A tool that keeps the locked alpha while writing gets a session that restores nothing.
     FOdysseyRasterContent& Content = Layer->GetRasterContent();
     TestTrue(TEXT("The content of a locked layer reports its alpha locked"), Content.IsAlphaLocked());
     const TSharedPtr<FOdysseyRasterEditSession> OwnedAlpha = Content.BeginEditSession(EOdysseyEditSessionAlpha::OwnedByWriter);
-    const bool bOwnedByWriter = OwnedAlpha.IsValid() && !OwnedAlpha->PreservesAlpha();
-    TestTrue(TEXT("A writer keeping the locked alpha gets a session that does not restore it"), bOwnedByWriter);
-    if (OwnedAlpha)
+    if (TestTrue(TEXT("A writer keeping the locked alpha gets a session"), OwnedAlpha.IsValid()))
     {
+        TestFalse(TEXT("A writer keeping the locked alpha gets a session that does not restore it"), OwnedAlpha->PreservesAlpha());
         OwnedAlpha->End();
     }
     return true;
@@ -658,11 +593,18 @@ bool FOdysseyTextureLayerContentReadWriteTest::RunTest(const FString& Parameters
     {
         return false;
     }
-    TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), TSF_BGRA8));
-    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
     FOdysseyRasterContent& Content = Layer->GetRasterContent();
     const float Tolerance = 0.5f / 255.0f + 0.0001f;
-    const TArray<FLinearColor> Original = ReadImage(Layer->GetTiledImage());
+    const UOdysseyTiledImage* OriginalImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("Layer stores its pixels in a tiled image"), OriginalImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> Original = ReadTiledImage(OriginalImage);
 
     // Read into a float render target, which keeps every value when read back as linear colors.
     TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>());
@@ -690,9 +632,19 @@ bool FOdysseyTextureLayerContentReadWriteTest::RunTest(const FString& Parameters
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyTextureLayerTiledImageTests", "Write", "Write content"));
         TestTrue(TEXT("Write a render target"), Content.Write(*Encoded, { Written }, EOdysseyColorConversion::Decode));
     }
-    TestFalse(TEXT("A write ends the active edit"), Edit.IsValid() && Edit->IsActive());
+
+    if (TestTrue(TEXT("Begin an edit before the write"), Edit.IsValid()))
+    {
+        TestFalse(TEXT("A write ends the active edit"), Edit->IsActive());
+    }
+
     const float Decoded = FLinearColor::FromSRGBColor(FColor(128, 128, 128)).R;
-    TArray<FLinearColor> Tiles = ReadImage(Layer->GetTiledImage());
+    const UOdysseyTiledImage* WrittenImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The written layer holds a tiled image"), WrittenImage))
+    {
+        return false;
+    }
+    TArray<FLinearColor> Tiles = ReadTiledImage(WrittenImage);
     if (TestEqual(TEXT("Pixel count"), Tiles.Num(), Width * Height))
     {
         TestTrue(FString::Printf(TEXT("Written colors are decoded, got %s"), *Tiles[5 * Width + 5].ToString()),
@@ -700,21 +652,34 @@ bool FOdysseyTextureLayerContentReadWriteTest::RunTest(const FString& Parameters
         TestTrue(TEXT("Pixels outside the written areas are kept"), Tiles[20 * Width + 20].Equals(Original[20 * Width + 20], 0.0001f));
     }
     TestTrue(TEXT("Undo the write"), GEditor->UndoTransaction());
-    ComparePixels(*this, TEXT("Undone write"), Original, ReadImage(Layer->GetTiledImage()), 0.0001f);
+    const UOdysseyTiledImage* UndoneImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The undone layer holds a tiled image"), UndoneImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> UndonePixels = ReadTiledImage(UndoneImage);
+    ComparePixels(*this, TEXT("Undone write"), Original, UndonePixels, 0.0001f);
 
     // A locked alpha is kept: writing transparent pixels only changes colors.
     Layer->SetIsAlphaLocked(true);
     TStrongObjectPtr<UTextureRenderTarget2D> Transparent(Content.CreateRenderTarget());
     TestTrue(TEXT("Write transparent pixels"), Content.Write(*Transparent, { Written }));
-    Tiles = ReadImage(Layer->GetTiledImage());
+    const UOdysseyTiledImage* LockedImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The locked layer holds a tiled image"), LockedImage))
+    {
+        return false;
+    }
+    Tiles = ReadTiledImage(LockedImage);
     if (TestEqual(TEXT("Pixel count"), Tiles.Num(), Width * Height))
     {
         TestEqual(TEXT("A locked alpha is kept"), Tiles[5 * Width + 5].A, Original[5 * Width + 5].A, Tolerance);
-        TestTrue(TEXT("Colors are written"), Tiles[5 * Width + 5].R < Tolerance && Tiles[5 * Width + 5].G < Tolerance);
+        TestTrue(TEXT("Colors are written: red"), Tiles[5 * Width + 5].R < Tolerance);
+        TestTrue(TEXT("Colors are written: green"), Tiles[5 * Width + 5].G < Tolerance);
     }
     Layer->SetIsAlphaLocked(false);
 
     // Blocks are converted to the format the layer expects.
+    // Remove this part with RasterContentBlocks::WriteBlock() and RasterContentBlocks::ReadBlock().
     ULIS::FBlock Gray(Width, Height, ULIS::Format_RGBAF);
     for (int32 Index = 0; Index < Width * Height; ++Index)
     {
@@ -727,14 +692,22 @@ bool FOdysseyTextureLayerContentReadWriteTest::RunTest(const FString& Parameters
     TestTrue(TEXT("Write a block of another format"), Odyssey::RasterContentBlocks::WriteBlock(Content, Gray, { Written }));
     // The conversion of the block to 8 bits truncates values, as the raster block did.
     const float TruncationTolerance = 1.0f / 255.0f + 0.0001f;
-    Tiles = ReadImage(Layer->GetTiledImage());
+    const UOdysseyTiledImage* BlockImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The layer written with a block holds a tiled image"), BlockImage))
+    {
+        return false;
+    }
+    Tiles = ReadTiledImage(BlockImage);
     if (TestEqual(TEXT("Pixel count"), Tiles.Num(), Width * Height))
     {
         TestTrue(FString::Printf(TEXT("Block colors are written, got %s"), *Tiles[5 * Width + 5].ToString()),
             Tiles[5 * Width + 5].Equals(FLinearColor(0.25f, 0.25f, 0.25f, 1.0f), TruncationTolerance));
     }
     TSharedPtr<ULIS::FBlock> Block = Odyssey::RasterContentBlocks::ReadBlock(Content);
-    TestTrue(TEXT("Blocks are read in the format the layer expects"), Block.IsValid() && Block->Format() == Content.Describe().Format);
+    if (TestTrue(TEXT("Read a block"), Block.IsValid()))
+    {
+        TestTrue(TEXT("Blocks are read in the format the layer expects"), Block->Format() == Content.Describe().Format);
+    }
     return true;
 }
 
@@ -749,11 +722,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerContentClearTest, "Odyssey.
 bool FOdysseyTextureLayerContentClearTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerTiledImageTests;
-    TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), TSF_BGRA8));
-    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
     FOdysseyRasterContent& Content = Layer->GetRasterContent();
     const float Tolerance = 0.5f / 255.0f + 0.0001f;
-    const TArray<FLinearColor> Original = ReadImage(Layer->GetTiledImage());
+    const UOdysseyTiledImage* OriginalImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("Layer stores its pixels in a tiled image"), OriginalImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> Original = ReadTiledImage(OriginalImage);
 
     int32 SessionChanges = 0;
     const FDelegateHandle SessionsHandle = FOdysseyRasterEditSession::OnActiveSessionsChanged().AddLambda([&SessionChanges]() { ++SessionChanges; });
@@ -766,23 +746,48 @@ bool FOdysseyTextureLayerContentClearTest::RunTest(const FString& Parameters)
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyTextureLayerTiledImageTests", "Clear", "Clear content"));
         TestTrue(TEXT("Clear the content"), Content.Clear());
     }
-    TestFalse(TEXT("A clear ends the active edit"), Edit.IsValid() && Edit->IsActive());
+
+    if (TestTrue(TEXT("Begin an edit before the clear"), Edit.IsValid()))
+    {
+        TestFalse(TEXT("A clear ends the active edit"), Edit->IsActive());
+    }
+
+    // The broadcasts of OnActiveSessionsChanged() are the only observable proof that the clear does not read the tiles
+    // through an edit session, which it must not do: reading them back would copy the whole layer.
     TestEqual(TEXT("Ending the edit is the only session change: the clear begins none"), SessionChanges, 1);
-    TestEqual(TEXT("A clear removes the tiles"), Layer->GetTiledImage()->GetTileBounds().Area(), 0);
+    const UOdysseyTiledImage* ClearedImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The cleared layer holds a tiled image"), ClearedImage))
+    {
+        return false;
+    }
+    TestEqual(TEXT("A clear removes the tiles"), ClearedImage->GetTileBounds().Area(), 0);
     TArray<FLinearColor> Transparent;
     Transparent.Init(FLinearColor::Transparent, Width * Height);
-    ComparePixels(*this, TEXT("Cleared content"), Transparent, ReadImage(Layer->GetTiledImage()), 0.0001f);
+    const TArray<FLinearColor> ClearedPixels = ReadTiledImage(ClearedImage);
+    ComparePixels(*this, TEXT("Cleared content"), Transparent, ClearedPixels, 0.0001f);
     TestTrue(TEXT("Undo the clear"), GEditor->UndoTransaction());
-    ComparePixels(*this, TEXT("Undone clear"), Original, ReadImage(Layer->GetTiledImage()), 0.0001f);
+    const UOdysseyTiledImage* UndoneImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The undone layer holds a tiled image"), UndoneImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> UndonePixels = ReadTiledImage(UndoneImage);
+    ComparePixels(*this, TEXT("Undone clear"), Original, UndonePixels, 0.0001f);
 
     // With a locked alpha, a clear only clears colors.
     Layer->SetIsAlphaLocked(true);
     TestTrue(TEXT("Clear the content with a locked alpha"), Content.Clear());
-    const TArray<FLinearColor> Tiles = ReadImage(Layer->GetTiledImage());
+    const UOdysseyTiledImage* LockedImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The locked layer holds a tiled image"), LockedImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> Tiles = ReadTiledImage(LockedImage);
     if (TestEqual(TEXT("Pixel count"), Tiles.Num(), Width * Height))
     {
         TestEqual(TEXT("A locked alpha is kept"), Tiles[10 * Width + 10].A, Original[10 * Width + 10].A, Tolerance);
-        TestTrue(TEXT("Colors are cleared"), Tiles[10 * Width + 10].R < Tolerance && Tiles[10 * Width + 10].G < Tolerance);
+        TestTrue(TEXT("Colors are cleared: red"), Tiles[10 * Width + 10].R < Tolerance);
+        TestTrue(TEXT("Colors are cleared: green"), Tiles[10 * Width + 10].G < Tolerance);
     }
     Layer->SetIsAlphaLocked(false);
     return true;
@@ -798,11 +803,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureLayerUndoEndsEditTest, "Odyssey.
 bool FOdysseyTextureLayerUndoEndsEditTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureLayerTiledImageTests;
-    TStrongObjectPtr<UTexture2D> Texture(MakeTexture(GetTransientPackage(), TSF_BGRA8));
-    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture.Get());
+    UPackage* const TransientPackage = GetTransientPackage();
+    UTexture2D* const NewTexture = MakePatternTexture(TransientPackage, TSF_BGRA8);
+    TStrongObjectPtr<UTexture2D> Texture(NewTexture);
+    UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
     FOdysseyRasterContent& Content = Layer->GetRasterContent();
     const float Tolerance = 0.5f / 255.0f + 0.0001f;
-    const TArray<FLinearColor> Original = ReadImage(Layer->GetTiledImage());
+    const UOdysseyTiledImage* OriginalImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("Layer stores its pixels in a tiled image"), OriginalImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> Original = ReadTiledImage(OriginalImage);
 
     {
         FScopedTransaction Transaction(NSLOCTEXT("OdysseyTextureLayerTiledImageTests", "ClearBeforeEdit", "Clear content"));
@@ -810,7 +822,12 @@ bool FOdysseyTextureLayerUndoEndsEditTest::RunTest(const FString& Parameters)
     }
 
     TSharedPtr<FOdysseyRasterBlockEdit> Edit = Odyssey::RasterContentBlocks::BeginBlockEdit(Content);
-    if (!TestTrue(TEXT("Begin an edit of the cleared content"), Edit.IsValid() && Edit->IsActive()))
+    if (!TestTrue(TEXT("Begin an edit of the cleared content"), Edit.IsValid()))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The edit of the cleared content is active"), Edit->IsActive()))
     {
         return false;
     }
@@ -820,10 +837,22 @@ bool FOdysseyTextureLayerUndoEndsEditTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Undo the clear during the edit"), GEditor->UndoTransaction());
     TestFalse(TEXT("The undo ends the edit"), Edit->IsActive());
     TestFalse(TEXT("No edit session remains"), FOdysseyRasterEditSession::Find(Layer->GetRenderingId()).IsValid());
-    ComparePixels(*this, TEXT("The tiles are restored"), Original, ReadImage(Layer->GetTiledImage()), Tolerance);
+    const UOdysseyTiledImage* RestoredImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The restored layer holds a tiled image"), RestoredImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> RestoredPixels = ReadTiledImage(RestoredImage);
+    ComparePixels(*this, TEXT("The tiles are restored"), Original, RestoredPixels, Tolerance);
     ComparePixels(*this, TEXT("The views show the restored tiles"), Original, ReadPipeline(Layer), Tolerance);
     TestFalse(TEXT("An ended edit commits nothing"), Edit->Commit());
-    ComparePixels(*this, TEXT("The tiles are unchanged by the ended edit"), Original, ReadImage(Layer->GetTiledImage()), Tolerance);
+    const UOdysseyTiledImage* UnchangedImage = Layer->GetTiledImage();
+    if (!TestNotNull(TEXT("The layer still holds a tiled image"), UnchangedImage))
+    {
+        return false;
+    }
+    const TArray<FLinearColor> UnchangedPixels = ReadTiledImage(UnchangedImage);
+    ComparePixels(*this, TEXT("The tiles are unchanged by the ended edit"), Original, UnchangedPixels, Tolerance);
     return true;
 }
 

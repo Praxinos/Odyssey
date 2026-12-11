@@ -6,6 +6,7 @@
 
 #include "OdysseyInvalidTileMap.h"
 
+// To move to OdysseyCore, which owns FOdysseyInvalidTileMap, once that module has automation tests.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyInvalidTileMapTileIndexesTest, "Odyssey.Core.InvalidTileMap.TileIndexes", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /** The tiles a rect touches: Max is exclusive, so a rect ending on a tile boundary does not touch the next tile. */

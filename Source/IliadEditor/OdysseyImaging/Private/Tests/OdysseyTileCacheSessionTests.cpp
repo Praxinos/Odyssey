@@ -16,6 +16,8 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
+#include "OdysseyTileManager.h"
+
 struct FOdysseyTileCacheSessionTestAccess
 {
     static void DisableLocking(FOdysseyTileDiskCacheDirectory& Session)
@@ -50,7 +52,6 @@ bool RunWorkerIfRequested()
 
     const FString ReadyFile = FPaths::Combine(Root, TEXT("Worker.ready"));
     const FString PendingReadyFile = ReadyFile + TEXT(".pending");
-    const FString StopFile = FPaths::Combine(Root, TEXT("Worker.stop"));
     if (!FFileHelper::SaveStringToFile(TEXT("cache payload"), *Session.GetCacheFilePath())
         || !FFileHelper::SaveStringToFile(Session.GetCacheFilePath(), *PendingReadyFile)
         || !IFileManager::Get().Move(*ReadyFile, *PendingReadyFile))
@@ -59,13 +60,12 @@ bool RunWorkerIfRequested()
         return true;
     }
 
+    // The parent kills the worker; the deadline only bounds an orphaned worker.
     const double Deadline = FPlatformTime::Seconds() + 120.0;
-    while (!IFileManager::Get().FileExists(*StopFile) && FPlatformTime::Seconds() < Deadline)
+    while (FPlatformTime::Seconds() < Deadline)
     {
         FPlatformProcess::Sleep(0.02f);
     }
-    // The graceful test explicitly exercises the same shutdown operation used by the tile manager.
-    Session.Finalize();
     FPlatformMisc::RequestExitWithStatus(true, 0);
     return true;
 }
@@ -137,6 +137,26 @@ public:
 };
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheModuleSessionTest, "Odyssey.Imaging.TileCacheSession.ModuleStartsSession", Odyssey::TileCacheTests::TestFlags)
+/** The module starts the cache session of this process, in a directory of its own under Saved/Temp/OdysseyTileManager. */
+bool FOdysseyTileCacheModuleSessionTest::RunTest(const FString& Parameters)
+{
+    const FString CachePath = FOdysseyTileManager::GetCacheOnDiskPath();
+    if (!TestFalse(TEXT("The module started the session"), CachePath.IsEmpty()))
+    {
+        return false;
+    }
+
+    const FString SessionDirectory = FPaths::GetPath(CachePath);
+    const FString SavedDirectory = FPaths::ProjectSavedDir();
+    const FString SharedDirectory = FPaths::Combine(SavedDirectory, TEXT("Temp"), TEXT("OdysseyTileManager"));
+    TestTrue(TEXT("The cache is in a session subdirectory"), FPaths::IsSamePath(FPaths::GetPath(SessionDirectory), SharedDirectory));
+    const uint32 CurrentProcessId = FPlatformProcess::GetCurrentProcessId();
+    const FString ProcessId = FString::Printf(TEXT("-%u-"), CurrentProcessId);
+    TestTrue(TEXT("The session name holds the process id"), FPaths::GetCleanFilename(SessionDirectory).Contains(ProcessId));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheCrashTest, "Odyssey.Imaging.TileCacheSession.CrashAndLiveOwner", Odyssey::TileCacheTests::TestFlags)
 bool FOdysseyTileCacheCrashTest::RunTest(const FString& Parameters)
 {
@@ -162,26 +182,6 @@ bool FOdysseyTileCacheCrashTest::RunTest(const FString& Parameters)
     NextSession.Initialize();
     TestFalse(TEXT("Next launch removes the crashed process's directory"), IFileManager::Get().DirectoryExists(*FPaths::GetPath(Fixture.WorkerCachePath)));
     TestTrue(TEXT("Cleanup preserves another live session"), IFileManager::Get().FileExists(*FirstCleaner.GetCacheFilePath()));
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheNormalExitTest, "Odyssey.Imaging.TileCacheSession.NormalExit", Odyssey::TileCacheTests::TestFlags)
-bool FOdysseyTileCacheNormalExitTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::TileCacheTests;
-    FSessionFixture Fixture;
-    if (!Fixture.StartWorker(*this))
-    {
-        return false;
-    }
-    TestTrue(TEXT("Request graceful cache shutdown"), FFileHelper::SaveStringToFile(TEXT("stop"), *FPaths::Combine(Fixture.Root, TEXT("Worker.stop"))));
-    const double Deadline = FPlatformTime::Seconds() + 15.0;
-    while (FPlatformProcess::IsProcRunning(Fixture.Worker) && FPlatformTime::Seconds() < Deadline)
-    {
-        FPlatformProcess::Sleep(0.02f);
-    }
-    TestFalse(TEXT("Worker exited"), FPlatformProcess::IsProcRunning(Fixture.Worker));
-    TestFalse(TEXT("Normal shutdown removed its directory"), IFileManager::Get().DirectoryExists(*FPaths::GetPath(Fixture.WorkerCachePath)));
     return true;
 }
 

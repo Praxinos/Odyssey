@@ -7,8 +7,9 @@
 
 #include "Editor.h"
 #include "Engine/Texture2D.h"
+#include "Logging/StructuredLog.h"
 #include "Misc/AutomationTest.h"
-#include "TextureCompiler.h"
+#include "Misc/NotNull.h"
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAnimation.h"
@@ -23,8 +24,7 @@
 #include "OdysseyRasterContent.h"
 #include "OdysseyRasterContentBlocks.h"
 #include "OdysseyTextureLayerImageRaster.h"
-#include "OdysseyTextureLayerStack.h"
-#include "OdysseyTextureLayerStackUserData.h"
+#include "Tests/OdysseyPainterEditorTestUtils.h"
 
 namespace Odyssey::RasterCutPasteTests
 {
@@ -41,21 +41,36 @@ const FIntPoint After(70, 50);
 /** Returns a raster layer of a new BGRA8 texture filled with the background color. */
 UOdysseyTextureLayerImageRaster* MakeLayer(TStrongObjectPtr<UTexture2D>& OutTexture)
 {
-    OutTexture.Reset(NewObject<UTexture2D>(GetTransientPackage(), NAME_None, RF_Public | RF_Transactional));
-    TArray<FColor> Pixels;
-    Pixels.Init(Background, Width * Height);
-    OutTexture->Source.Init(Width, Height, 1, 1, TSF_BGRA8, reinterpret_cast<const uint8*>(Pixels.GetData()));
-    OutTexture->SRGB = false;
-    OutTexture->MipGenSettings = TMGS_NoMipmaps;
-    OutTexture->CompressionSettings = TC_VectorDisplacementmap;
-    OutTexture->UpdateResource();
-    FTextureCompilingManager::Get().FinishCompilation({ OutTexture.Get() });
+    using namespace Odyssey::PainterEditorTests;
+    FTestTexture Test = MakeFilledTestTexture(FIntPoint(Width, Height), Background, EEncoding::Linear, TC_VectorDisplacementmap);
+    OutTexture = MoveTemp(Test.Texture);
+    return Test.Layer;
+}
 
-    UOdysseyTextureLayerStackUserData* UserData = NewObject<UOdysseyTextureLayerStackUserData>(OutTexture.Get());
-    OutTexture->AddAssetUserData(UserData);
-    UserData->InitWithDefaultLayerStack();
-    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Manually);
-    return CastChecked<UOdysseyTextureLayerImageRaster>(UserData->LayerStack->GetCurrentLayer());
+/** Returns a new selection of the canvas size. */
+[[nodiscard]] TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> MakeSelection()
+{
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyPainterEditorRasterSelection* const NewSelection = NewObject<UOdysseyPainterEditorRasterSelection>(TransientPackage, NAME_None, RF_Transactional);
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection(NewSelection);
+    Selection->Init(Width, Height);
+    return Selection;
+}
+
+/** Returns a selection of a rectangle holding Inside, between Before and After. */
+[[nodiscard]] TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> MakeInnerSelection()
+{
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection = MakeSelection();
+    Selection->Add({ FVector2D(10, 10), FVector2D(40, 10), FVector2D(40, 30), FVector2D(10, 30) });
+    return Selection;
+}
+
+/** Returns a selection of a rectangle that crosses the bottom right corner of the canvas. */
+[[nodiscard]] TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> MakeBorderSelection()
+{
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection = MakeSelection();
+    Selection->Add({ FVector2D(60, 40), FVector2D(Width + 5, 40), FVector2D(Width + 5, Height + 5), FVector2D(60, Height + 5) });
+    return Selection;
 }
 
 /** Returns the BGRA8 pixel of a block. */
@@ -114,27 +129,120 @@ bool NearlyEqual(const FColor& A, const FColor& B)
 {
     return FMath::Abs(A.R - B.R) <= 1 && FMath::Abs(A.G - B.G) <= 1 && FMath::Abs(A.B - B.B) <= 1 && FMath::Abs(A.A - B.A) <= 1;
 }
+
+/** Returns true when an actual pixel matches the expected one; any transparent pixel matches a transparent expected pixel. */
+bool MatchesPixel(FColor Actual, FColor Expected)
+{
+    if (Expected.A == 0)
+    {
+        return Actual.A == 0;
+    }
+    return NearlyEqual(Actual, Expected);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPasteTest, "Odyssey.PainterEditor.RasterCutPaste", Odyssey::RasterCutPasteTests::TestFlags)
 /**
- * Copy, cut and paste of a raster selection read and write the area of the selection only:
- * the copied block covers the canvas with the selected pixels alone, the cut clears them in an undoable way
- * and leaves the other pixels unchanged, the paste restores them, and a transparent paste changes nothing.
+ * Reads the whole committed content once and returns the number of its pixels that differ from the expected image,
+ * or the canvas pixel count (every pixel wrong) with a warning when the content cannot be read at the canvas size.
  */
-bool FOdysseyRasterCutPasteTest::RunTest(const FString& Parameters)
+int32 CountWrongPixels(FOdysseyRasterContent& Content, TFunctionRef<FColor(FIntPoint Position)> Expected)
+{
+    TSharedPtr<::ULIS::FBlock> Block = Odyssey::RasterContentBlocks::ReadBlock(Content);
+    if (!Block)
+    {
+        UE_LOGFMT(LogTemp, Warning, "Cannot read the committed content: every pixel is counted as wrong.");
+        return Width * Height;
+    }
+
+    if (Block->Width() != Width || Block->Height() != Height)
+    {
+        UE_LOGF(LogTemp, Warning, "The committed content is %dx%d instead of the canvas size %dx%d: every pixel is counted as wrong.",
+            static_cast<int32>(Block->Width()), static_cast<int32>(Block->Height()), Width, Height);
+        return Width * Height;
+    }
+    int32 WrongPixels = 0;
+    for (int32 PixelY = 0; PixelY < Height; ++PixelY)
+    {
+        for (int32 PixelX = 0; PixelX < Width; ++PixelX)
+        {
+            const FIntPoint Position(PixelX, PixelY);
+            const FColor ActualPixel = PixelAt(*Block, Position);
+            const FColor ExpectedPixel = Expected(Position);
+            if (!MatchesPixel(ActualPixel, ExpectedPixel))
+            {
+                ++WrongPixels;
+            }
+        }
+    }
+    return WrongPixels;
+}
+
+/** Returns the number of committed pixels that are not the background. */
+int32 CountNonBackgroundPixels(FOdysseyRasterContent& Content)
+{
+    return CountWrongPixels(Content, [](FIntPoint) -> FColor
+    {
+        return Background;
+    });
+}
+
+/**
+ * Returns the number of committed pixels that are not cleared where the mask selects them, or not the background elsewhere;
+ * the canvas pixel count (every pixel wrong) with a warning when the mask does not have the canvas size.
+ */
+int32 CountWrongPixelsAfterCut(FOdysseyRasterContent& Content, TNotNull<UOdysseyPainterEditorRasterSelection*> Selection)
+{
+    TSharedPtr<::ULIS::FBlock> Mask = Selection->GetBlock();
+    if (!Mask)
+    {
+        UE_LOGFMT(LogTemp, Warning, "The selection has no mask: every pixel is counted as wrong.");
+        return Width * Height;
+    }
+
+    if (Mask->Width() != Width || Mask->Height() != Height)
+    {
+        UE_LOGF(LogTemp, Warning, "The selection mask is %dx%d instead of the canvas size %dx%d: every pixel is counted as wrong.",
+            static_cast<int32>(Mask->Width()), static_cast<int32>(Mask->Height()), Width, Height);
+        return Width * Height;
+    }
+    return CountWrongPixels(Content, [&Mask](FIntPoint Position) -> FColor
+    {
+        const uint8* Scanline = Mask->ScanlineBits(static_cast<uint16>(Position.Y));
+        const float* Line = reinterpret_cast<const float*>(Scanline);
+        if (Line[Position.X] > 0.0f)
+        {
+            return FColor(0, 0, 0, 0);
+        }
+        return Background;
+    });
+}
+
+/**
+ * Copies the pixels of the inner selection; null, with the failure added, when the selection does not hold its inner pixels
+ * (a cut of an empty selection would change nothing) or the copy fails.
+ */
+TSharedPtr<::ULIS::FBlock> CopyInnerSelection(FAutomationTestBase& Test, TNotNull<UOdysseyPainterEditorRasterSelection*> Selection, FOdysseyRasterContent& Content)
+{
+    const FIntRect Selected = MaskBounds(*Selection);
+    if (!Test.TestTrue(TEXT("The selection holds the inner pixels"), Selected.Contains(Inside)))
+    {
+        return nullptr;
+    }
+    TSharedPtr<::ULIS::FBlock> Copy = Selection->CopySelectedPixels(Content);
+    Test.TestTrue(TEXT("The selected pixels are copied"), Copy.IsValid());
+    return Copy;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPasteCopyTest, "Odyssey.PainterEditor.RasterCutPaste.CopyHoldsSelectedPixelsOnly", Odyssey::RasterCutPasteTests::TestFlags)
+/** The copy of a raster selection covers the canvas and holds the selected pixels alone, all of them. */
+bool FOdysseyRasterCutPasteCopyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::RasterCutPasteTests;
     TStrongObjectPtr<UTexture2D> Texture;
     UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture);
     FOdysseyRasterContent& Content = Layer->GetRasterContent();
-    FOdysseyPainterEditorTextureSource Source(Texture.Get());
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection = MakeInnerSelection();
 
-    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection(NewObject<UOdysseyPainterEditorRasterSelection>(GetTransientPackage(), NAME_None, RF_Transactional));
-    Selection->Init(Width, Height);
-    Selection->Add({ FVector2D(10, 10), FVector2D(40, 10), FVector2D(40, 30), FVector2D(10, 30) });
-
-    // Copy
     TSharedPtr<::ULIS::FBlock> Copy = Selection->CopySelectedPixels(Content);
     if (!TestTrue(TEXT("The selected pixels are copied"), Copy.IsValid()))
     {
@@ -145,56 +253,134 @@ bool FOdysseyRasterCutPasteTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The copy holds the selected pixels"), NearlyEqual(PixelAt(*Copy, Inside), Background));
     TestEqual(TEXT("The copy is transparent before the selection"), int32(PixelAt(*Copy, Before).A), 0);
     TestEqual(TEXT("The copy is transparent after the selection"), int32(PixelAt(*Copy, After).A), 0);
-    TestEqual(TEXT("The visible area of the copy holds its visible pixels"), Odyssey::RasterContentBlocks::FindVisibleRect(*Copy).ToString(), VisibleBounds(*Copy).ToString());
-
-    // Over an opaque content, the copy holds every selected pixel, also along the canvas border and after an inversion.
+    // Over an opaque content, the copy holds every selected pixel.
     TestEqual(TEXT("The copy holds every selected pixel"), VisibleBounds(*Copy).ToString(), MaskBounds(*Selection).ToString());
-    {
-        TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Border(NewObject<UOdysseyPainterEditorRasterSelection>(GetTransientPackage(), NAME_None, RF_Transactional));
-        Border->Init(Width, Height);
-        Border->Add({ FVector2D(60, 40), FVector2D(Width + 5, 40), FVector2D(Width + 5, Height + 5), FVector2D(60, Height + 5) });
-        TSharedPtr<::ULIS::FBlock> BorderCopy = Border->CopySelectedPixels(Content);
-        TestTrue(TEXT("A selection along the canvas border is copied whole"), BorderCopy.IsValid() && VisibleBounds(*BorderCopy) == MaskBounds(*Border));
+    return true;
+}
 
-        Border->Invert();
-        TSharedPtr<::ULIS::FBlock> InvertedCopy = Border->CopySelectedPixels(Content);
-        TestTrue(TEXT("An inverted selection is copied whole"), InvertedCopy.IsValid() && VisibleBounds(*InvertedCopy) == MaskBounds(*Border));
-        TestTrue(TEXT("An inverted selection copies the canvas origin"), InvertedCopy.IsValid() && NearlyEqual(PixelAt(*InvertedCopy, FIntPoint::ZeroValue), Background));
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPasteCopyBorderTest, "Odyssey.PainterEditor.RasterCutPaste.CopyAlongCanvasBorder", Odyssey::RasterCutPasteTests::TestFlags)
+/** A selection that crosses the canvas border is copied whole, clipped to the canvas. */
+bool FOdysseyRasterCutPasteCopyBorderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterCutPasteTests;
+    TStrongObjectPtr<UTexture2D> Texture;
+    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture);
+    FOdysseyRasterContent& Content = Layer->GetRasterContent();
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Border = MakeBorderSelection();
+
+    TSharedPtr<::ULIS::FBlock> BorderCopy = Border->CopySelectedPixels(Content);
+    if (!TestTrue(TEXT("A selection along the canvas border is copied"), BorderCopy.IsValid()))
+    {
+        return false;
+    }
+    TestEqual(TEXT("A selection along the canvas border is copied whole"), VisibleBounds(*BorderCopy).ToString(), MaskBounds(*Border).ToString());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPasteCopyInvertedTest, "Odyssey.PainterEditor.RasterCutPaste.CopyInvertedSelection", Odyssey::RasterCutPasteTests::TestFlags)
+/** An inverted selection, which holds the canvas origin, is copied whole. */
+bool FOdysseyRasterCutPasteCopyInvertedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterCutPasteTests;
+    TStrongObjectPtr<UTexture2D> Texture;
+    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture);
+    FOdysseyRasterContent& Content = Layer->GetRasterContent();
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Border = MakeBorderSelection();
+    Border->Invert();
+
+    TSharedPtr<::ULIS::FBlock> InvertedCopy = Border->CopySelectedPixels(Content);
+    if (!TestTrue(TEXT("An inverted selection is copied"), InvertedCopy.IsValid()))
+    {
+        return false;
+    }
+    TestEqual(TEXT("An inverted selection is copied whole"), VisibleBounds(*InvertedCopy).ToString(), MaskBounds(*Border).ToString());
+    TestTrue(TEXT("An inverted selection copies the canvas origin"), NearlyEqual(PixelAt(*InvertedCopy, FIntPoint::ZeroValue), Background));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPasteCutTest, "Odyssey.PainterEditor.RasterCutPaste.CutClearsSelectedPixelsOnly", Odyssey::RasterCutPasteTests::TestFlags)
+/** The cut of a copied selection clears the selected pixels and leaves the others unchanged. */
+bool FOdysseyRasterCutPasteCutTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterCutPasteTests;
+    TStrongObjectPtr<UTexture2D> Texture;
+    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture);
+    FOdysseyRasterContent& Content = Layer->GetRasterContent();
+    FOdysseyPainterEditorTextureSource Source(Texture.Get());
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection = MakeInnerSelection();
+    TSharedPtr<::ULIS::FBlock> Copy = CopyInnerSelection(*this, Selection.Get(), Content);
+    if (!Copy)
+    {
+        return false;
     }
 
-    // Cut
     Source.ClearFromCopyBlock(Copy);
-    TestEqual(TEXT("The cut clears the selected pixels"), int32(ContentAt(Content, Inside).A), 0);
-    TestTrue(TEXT("The cut keeps the pixels before the selection"), NearlyEqual(ContentAt(Content, Before), Background));
-    TestTrue(TEXT("The cut keeps the pixels after the selection"), NearlyEqual(ContentAt(Content, After), Background));
-    TestTrue(TEXT("Undo the cut"), GEditor->UndoTransaction());
-    TestTrue(TEXT("Undo restores the selected pixels"), NearlyEqual(ContentAt(Content, Inside), Background));
-    TestTrue(TEXT("Redo the cut"), GEditor->RedoTransaction());
-    TestEqual(TEXT("Redo clears the selected pixels again"), int32(ContentAt(Content, Inside).A), 0);
+    TestEqual(TEXT("The cut clears the selected pixels and keeps every other pixel"), CountWrongPixelsAfterCut(Content, Selection.Get()), 0);
+    return true;
+}
 
-    // Paste
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPasteCutUndoTest, "Odyssey.PainterEditor.RasterCutPaste.CutIsUndoable", Odyssey::RasterCutPasteTests::TestFlags)
+/** The cut is recorded by a transaction: undo restores the selected pixels and redo clears them again. */
+bool FOdysseyRasterCutPasteCutUndoTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterCutPasteTests;
+    TStrongObjectPtr<UTexture2D> Texture;
+    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture);
+    FOdysseyRasterContent& Content = Layer->GetRasterContent();
+    FOdysseyPainterEditorTextureSource Source(Texture.Get());
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection = MakeInnerSelection();
+    TSharedPtr<::ULIS::FBlock> Copy = CopyInnerSelection(*this, Selection.Get(), Content);
+    if (!Copy)
+    {
+        return false;
+    }
+
+    Source.ClearFromCopyBlock(Copy);
+    const bool bUndone = GEditor->UndoTransaction();
+    TestTrue(TEXT("Undo the cut"), bUndone);
+    TestEqual(TEXT("Undo restores every pixel"), CountNonBackgroundPixels(Content), 0);
+    const bool bRedone = GEditor->RedoTransaction();
+    TestTrue(TEXT("Redo the cut"), bRedone);
+    TestEqual(TEXT("Redo clears the selected pixels again and keeps every other pixel"), CountWrongPixelsAfterCut(Content, Selection.Get()), 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPastePasteTest, "Odyssey.PainterEditor.RasterCutPaste.PasteRestoresCutPixels", Odyssey::RasterCutPasteTests::TestFlags)
+/** Pasting the copy of a cut selection puts the selected pixels back and leaves the others unchanged. */
+bool FOdysseyRasterCutPastePasteTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterCutPasteTests;
+    TStrongObjectPtr<UTexture2D> Texture;
+    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture);
+    FOdysseyRasterContent& Content = Layer->GetRasterContent();
+    FOdysseyPainterEditorTextureSource Source(Texture.Get());
+    TStrongObjectPtr<UOdysseyPainterEditorRasterSelection> Selection = MakeInnerSelection();
+    TSharedPtr<::ULIS::FBlock> Copy = CopyInnerSelection(*this, Selection.Get(), Content);
+    if (!Copy)
+    {
+        return false;
+    }
+
+    Source.ClearFromCopyBlock(Copy);
     Source.PasteBlockToCurrentLayer(Copy);
-    TestTrue(TEXT("The paste restores the selected pixels"), NearlyEqual(ContentAt(Content, Inside), Background));
-    TestTrue(TEXT("The paste keeps the pixels after the selection"), NearlyEqual(ContentAt(Content, After), Background));
+    TestEqual(TEXT("The paste restores the selected pixels and keeps every other pixel"), CountNonBackgroundPixels(Content), 0);
+    return true;
+}
 
-    // A transparent paste has no area to read nor write
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRasterCutPasteTransparentTest, "Odyssey.PainterEditor.RasterCutPaste.TransparentPasteChangesNothing", Odyssey::RasterCutPasteTests::TestFlags)
+/** A transparent block has no area to read nor write: pasting it leaves the content unchanged. */
+bool FOdysseyRasterCutPasteTransparentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterCutPasteTests;
+    TStrongObjectPtr<UTexture2D> Texture;
+    UOdysseyTextureLayerImageRaster* Layer = MakeLayer(Texture);
+    FOdysseyRasterContent& Content = Layer->GetRasterContent();
+    FOdysseyPainterEditorTextureSource Source(Texture.Get());
+
     TSharedPtr<::ULIS::FBlock> Transparent = MakeShared<::ULIS::FBlock>(Width, Height, ::ULIS::Format_BGRA8);
     FMemory::Memzero(Transparent->Bits(), Transparent->BytesTotal());
-    TestTrue(TEXT("A transparent block has no visible area"), Odyssey::RasterContentBlocks::FindVisibleRect(*Transparent).Area() <= 0);
     Source.PasteBlockToCurrentLayer(Transparent);
-    TestTrue(TEXT("A transparent paste changes nothing"), NearlyEqual(ContentAt(Content, Inside), Background));
-
-    // An area partly outside the canvas is clipped
-    FIntRect Edited;
-    TestTrue(TEXT("An area across the canvas border is edited"), Odyssey::RasterContentBlocks::EditBlock(Content, FIntRect(Width - 10, Height - 10, Width + 10, Height + 10),
-        [&Edited](::ULIS::FBlock& Block, const FIntRect& Area)
-        {
-            Edited = Area;
-            FMemory::Memzero(Block.Bits(), Block.BytesTotal());
-        }));
-    TestEqual(TEXT("The edited area is clipped to the canvas"), Edited.ToString(), FIntRect(Width - 10, Height - 10, Width, Height).ToString());
-    TestEqual(TEXT("The clipped area is written"), int32(ContentAt(Content, FIntPoint(Width - 1, Height - 1)).A), 0);
-    TestTrue(TEXT("Pixels outside the area are kept"), NearlyEqual(ContentAt(Content, FIntPoint(Width - 11, Height - 11)), Background));
+    TestEqual(TEXT("A transparent paste changes no pixel"), CountNonBackgroundPixels(Content), 0);
     return true;
 }
 

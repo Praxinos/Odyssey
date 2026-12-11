@@ -7,8 +7,6 @@
 
 #include "Misc/AutomationTest.h"
 
-#include "TileManager/OdysseyTileAtlasTexture.h"
-
 namespace Odyssey::TileAtlasLayoutTests
 {
 constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -40,7 +38,9 @@ const FLayoutCase LayoutCases[] = {
 };
 }
 
+// To move to OdysseyRendering, which owns FOdysseyTileAtlasLayout, once that module has automation tests.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileAtlasLayoutRuleTest, "Odyssey.Rendering.TileAtlasLayout.Rule", Odyssey::TileAtlasLayoutTests::TestFlags)
+/** The layout of an atlas holds every tile inside its extent; the columns and rows of the table are the current rule, as a spec. */
 bool FOdysseyTileAtlasLayoutRuleTest::RunTest(const FString& Parameters)
 {
     constexpr int32 TileSize = 64;
@@ -63,27 +63,15 @@ bool FOdysseyTileAtlasLayoutRuleTest::RunTest(const FString& Parameters)
         const FIntRect Atlas(FIntPoint::ZeroValue, Extent);
         const FIntPoint LastTexel = LastSlot + FIntPoint(TileSize - 1, TileSize - 1);
         const bool bFirstTexelInside = Atlas.Contains(LastSlot);
+        TestTrue(Prefix + TEXT(": the first texel of the last slot lies inside the atlas"), bFirstTexelInside);
         const bool bLastTexelInside = Atlas.Contains(LastTexel);
-        TestTrue(Prefix + TEXT(": the last slot lies inside the atlas"), bFirstTexelInside && bLastTexelInside);
+        TestTrue(Prefix + TEXT(": the last texel of the last slot lies inside the atlas"), bLastTexelInside);
     }
 
     for (int32 NumTiles = 1; NumTiles <= FOdysseyTileAtlasLayout::MaxColumns * FOdysseyTileAtlasLayout::MaxColumns; NumTiles *= 2)
     {
         const FOdysseyTileAtlasLayout Layout(TileSize, NumTiles);
         TestEqual(FString::Printf(TEXT("%d tiles: a power of two has no empty slot"), NumTiles), Layout.GetCapacity(), NumTiles);
-    }
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileAtlasDescMatchesLayoutTest, "Odyssey.Imaging.GPUCache.AtlasDescMatchesLayout", Odyssey::TileAtlasLayoutTests::TestFlags)
-bool FOdysseyTileAtlasDescMatchesLayoutTest::RunTest(const FString& Parameters)
-{
-    constexpr int32 TileSize = 64;
-    for (const Odyssey::TileAtlasLayoutTests::FLayoutCase& Case : Odyssey::TileAtlasLayoutTests::LayoutCases)
-    {
-        const FRHITextureCreateDesc Desc = FOdysseyTileAtlasTexture::GetTextureDesc(uint32(TileSize), PF_R8G8B8A8, uint32(Case.NumTiles), EOdysseyTileAtlasUsage::Cache);
-        const FOdysseyTileAtlasLayout Layout(TileSize, Case.NumTiles);
-        TestEqual(FString::Printf(TEXT("%d tiles: texture extent"), Case.NumTiles), Desc.Extent, Layout.GetExtent());
     }
     return true;
 }

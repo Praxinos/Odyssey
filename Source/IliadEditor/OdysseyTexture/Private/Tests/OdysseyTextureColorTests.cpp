@@ -6,6 +6,7 @@
 #include "Engine/Texture2D.h"
 #include "ImageCore.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/NotNull.h"
 #include "ScopedTransaction.h"
 #include "TextureCompiler.h"
 #include "UObject/Package.h"
@@ -22,9 +23,12 @@
 #include "OdysseyTiledImageBlock.h"
 #include "OdysseyRasterContentBlocks.h"
 #include "OdysseyVectorContent.h"
+#include "OdysseyTextureTestUtils.h"
 
 namespace Odyssey::TextureColorTests
 {
+using Odyssey::TextureTests::AddLayerStack;
+using Odyssey::TextureTests::ReadTextureBytes;
 constexpr int32 Width = 37;
 constexpr int32 Height = 29;
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -54,25 +58,6 @@ UTexture2D* MakeTexture(bool bSRGB)
     Texture->UpdateResource();
     FTextureCompilingManager::Get().FinishCompilation({ Texture });
     return Texture;
-}
-
-UOdysseyTextureLayerStackUserData* MakeUserData(UTexture2D* Texture)
-{
-    UOdysseyTextureLayerStackUserData* UserData = NewObject<UOdysseyTextureLayerStackUserData>(Texture);
-    Texture->AddAssetUserData(UserData);
-    UserData->InitWithDefaultLayerStack();
-    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Manually);
-    return UserData;
-}
-
-/** Renders the layer stack into the texture source and returns its bytes. */
-TArray<FColor> ReadTextureBytes(UTexture2D* Texture, UOdysseyTextureLayerStack* Stack)
-{
-    Stack->UpdateTexture(true);
-    FImage Image;
-    Texture->Source.GetMipImage(Image, 0);
-    TArray<FColor> Bytes(Image.AsBGRA8().GetData(), Image.AsBGRA8().Num());
-    return Bytes;
 }
 
 /** Adds an opaque layer of TopColor, blended at half opacity, and returns it. */
@@ -120,12 +105,16 @@ bool CompareBytes(FAutomationTestBase& Test, const TCHAR* What, TFunctionRef<FCo
 }
 
 /** Sets the sRGB setting of a texture as the details view does. */
-void SetSRGB(UTexture2D* Texture, bool bSRGB)
+void SetSRGB(TNotNull<UTexture2D*> Texture, bool bSRGB)
 {
     Texture->SRGB = bSRGB;
-    FPropertyChangedEvent Event(FindFProperty<FProperty>(UTexture::StaticClass(), GET_MEMBER_NAME_CHECKED(UTexture, SRGB)));
+    UClass* const TextureClass = UTexture::StaticClass();
+    FProperty* const SRGBProperty = FindFProperty<FProperty>(TextureClass, GET_MEMBER_NAME_CHECKED(UTexture, SRGB));
+    FPropertyChangedEvent Event(SRGBProperty);
     Texture->PostEditChangeProperty(Event);
-    FTextureCompilingManager::Get().FinishCompilation({ Texture });
+    UTexture* const CompiledTexture = Texture;
+    FTextureCompilingManager& CompilingManager = FTextureCompilingManager::Get();
+    CompilingManager.FinishCompilation({ CompiledTexture });
 }
 
 FColor Lerp(const FColor& A, const FColor& B)
@@ -155,7 +144,7 @@ bool FOdysseyTextureColorCompositingTest::RunTest(const FString& Parameters)
         return false;
     }
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(true));
-    UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+    UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
     UOdysseyTextureLayerStack* Stack = UserData->LayerStack;
     UOdysseyTextureLayerImageRaster* Layer = CastChecked<UOdysseyTextureLayerImageRaster>(Stack->GetCurrentLayer());
     TestTrue(TEXT("The texture is sRGB"), Stack->IsSRGB());
@@ -179,7 +168,7 @@ bool FOdysseyTextureColorCompositingTest::RunTest(const FString& Parameters)
 
     // A linear texture is not affected by the option: its bytes are linear colors.
     TStrongObjectPtr<UTexture2D> LinearTexture(MakeTexture(false));
-    UOdysseyTextureLayerStackUserData* LinearData = MakeUserData(LinearTexture.Get());
+    UOdysseyTextureLayerStackUserData* LinearData = AddLayerStack(LinearTexture.Get());
     TestFalse(TEXT("A linear texture is not sRGB"), LinearData->LayerStack->IsSRGB());
     TestEqual(TEXT("A linear layer holds its bytes"), CastChecked<UOdysseyTextureLayerImageRaster>(LinearData->LayerStack->GetCurrentLayer())->GetTiledImage()->GetFormat(), EOdysseyTiledImageFormat::RGBA8);
     CompareBytes(*this, TEXT("A linear texture writes the same bytes"), PatternColor, ReadTextureBytes(LinearTexture.Get(), LinearData->LayerStack), 0);
@@ -194,7 +183,7 @@ bool FOdysseyTextureColorSRGBChangeTest::RunTest(const FString& Parameters)
     using namespace Odyssey::TextureColorTests;
     {
         TStrongObjectPtr<UTexture2D> Texture(MakeTexture(true));
-        UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+        UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
         UOdysseyTextureLayerImageRaster* Layer = CastChecked<UOdysseyTextureLayerImageRaster>(UserData->LayerStack->GetCurrentLayer());
         TestEqual(TEXT("Bytes are kept by default"), UserData->SRGBChangePolicy, EOdysseyTextureSRGBChangePolicy::KeepBytes);
         SetSRGB(Texture.Get(), false);
@@ -206,7 +195,7 @@ bool FOdysseyTextureColorSRGBChangeTest::RunTest(const FString& Parameters)
     }
     {
         TStrongObjectPtr<UTexture2D> Texture(MakeTexture(true));
-        UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+        UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
         UserData->SRGBChangePolicy = EOdysseyTextureSRGBChangePolicy::KeepColors;
         SetSRGB(Texture.Get(), false);
         // Linear 8-bit bytes cannot hold every dark color: they are rounded.
@@ -227,7 +216,7 @@ bool FOdysseyTextureColorSRGBToggleUndoTest::RunTest(const FString& Parameters)
     {
         const TCHAR* PolicyName = Policy == EOdysseyTextureSRGBChangePolicy::KeepBytes ? TEXT("keep bytes") : TEXT("keep colors");
         TStrongObjectPtr<UTexture2D> Texture(MakeTexture(true));
-        UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+        UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
         UserData->SRGBChangePolicy = Policy;
         UOdysseyTextureLayerImageRaster* Layer = CastChecked<UOdysseyTextureLayerImageRaster>(UserData->LayerStack->GetCurrentLayer());
         const TArray<FColor> Before = ReadTextureBytes(Texture.Get(), UserData->LayerStack);
@@ -268,7 +257,7 @@ bool FOdysseyTextureColorOffCanvasTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureColorTests;
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(true));
-    UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+    UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
     UserData->SRGBChangePolicy = EOdysseyTextureSRGBChangePolicy::KeepColors;
     UOdysseyTextureLayerImageRaster* Layer = CastChecked<UOdysseyTextureLayerImageRaster>(UserData->LayerStack->GetCurrentLayer());
     UOdysseyTiledImage* Image = const_cast<UOdysseyTiledImage*>(Layer->GetTiledImage());
@@ -320,7 +309,7 @@ bool FOdysseyTextureColorMergeTest::RunTest(const FString& Parameters)
     for (bool bLinearCompositing : { false, true })
     {
         TStrongObjectPtr<UTexture2D> Texture(MakeTexture(true));
-        UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+        UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
         UOdysseyTextureLayerStack* Stack = UserData->LayerStack;
         UserData->bLinearCompositing = bLinearCompositing;
         Stack->ColorSettingsChanged();
@@ -360,7 +349,7 @@ bool FOdysseyTextureColorRenderSideEffectTest::RunTest(const FString& Parameters
 {
     using namespace Odyssey::TextureColorTests;
     TStrongObjectPtr<UTexture2D> Texture(MakeTexture(true));
-    UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+    UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
     UOdysseyTextureLayerImageRaster* Layer = CastChecked<UOdysseyTextureLayerImageRaster>(UserData->LayerStack->GetCurrentLayer());
     TestEqual(TEXT("An 8-bit sRGB layer holds decoded colors"), Layer->GetTiledImage()->GetFormat(), EOdysseyTiledImageFormat::RGBA16F);
 
@@ -375,13 +364,14 @@ bool FOdysseyTextureColorRenderSideEffectTest::RunTest(const FString& Parameters
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureColorVectorLayerLoadTest, "Odyssey.Texture.Color.VectorLayerSRGBAfterLoad", Odyssey::TextureColorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureColorVectorLayerBytesTest, "Odyssey.Texture.Color.VectorLayerWritesRenderBytes", Odyssey::TextureColorTests::Flags)
 
 /**
  * The render of a vector layer holds the bytes of the texture: they are decoded into its tiles if they are sRGB encoded colors,
- * after loading as after creation, so that the texture gets the bytes of the render back and a reloaded vector layer is not shown brighter.
+ * so that the texture gets the bytes of the render back, whether it is sRGB or linear.
+ * Odyssey.Texture.Vector.ReloadWritesRenderBytes checks the same bytes after a real load from disk.
  */
-bool FOdysseyTextureColorVectorLayerLoadTest::RunTest(const FString& Parameters)
+bool FOdysseyTextureColorVectorLayerBytesTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TextureColorTests;
     // Without colors, the scene is drawn as an opaque fill of its monochrome color.
@@ -389,25 +379,13 @@ bool FOdysseyTextureColorVectorLayerLoadTest::RunTest(const FString& Parameters)
     for (const bool bSRGB : { true, false })
     {
         TStrongObjectPtr<UTexture2D> Texture(MakeTexture(bSRGB));
-        UOdysseyTextureLayerStackUserData* UserData = MakeUserData(Texture.Get());
+        UOdysseyTextureLayerStackUserData* UserData = AddLayerStack(Texture.Get());
         UOdysseyTextureLayerStack* Stack = UserData->LayerStack;
         UOdysseyTextureLayerImageVector* Layer = CastChecked<UOdysseyTextureLayerImageVector>(Stack->AddLayer(UOdysseyTextureLayerImageVector::StaticClass()));
         Layer->SetIsColored(false);
         const TCHAR* Encoding = bSRGB ? TEXT("sRGB texture") : TEXT("linear texture");
-        const EOdysseyTiledImageFormat ExpectedFormat = bSRGB ? EOdysseyTiledImageFormat::RGBA16F : EOdysseyTiledImageFormat::RGBA8;
-
         CompareBytes(*this, *FString::Printf(TEXT("A new vector layer of a %s writes the bytes of its render"), Encoding),
             [](int32 X, int32 Y) { return Monochrome; }, ReadTextureBytes(Texture.Get(), Stack), 1);
-        if (!TestNotNull(FString::Printf(TEXT("The vector layer of a %s holds its render in a tiled image"), Encoding), Layer->GetVectorContent().GetTiledImage()))
-        {
-            return false;
-        }
-        TestEqual(FString::Printf(TEXT("The render of a new vector layer of a %s is decoded as the texture bytes are"), Encoding), Layer->GetVectorContent().GetTiledImage()->GetFormat(), ExpectedFormat);
-
-        Layer->PostLoad();
-        CompareBytes(*this, *FString::Printf(TEXT("A loaded vector layer of a %s writes the bytes of its render"), Encoding),
-            [](int32 X, int32 Y) { return Monochrome; }, ReadTextureBytes(Texture.Get(), Stack), 1);
-        TestEqual(FString::Printf(TEXT("The render of a loaded vector layer of a %s is decoded as the texture bytes are"), Encoding), Layer->GetVectorContent().GetTiledImage()->GetFormat(), ExpectedFormat);
     }
     return true;
 }
