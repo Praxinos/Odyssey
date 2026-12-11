@@ -221,10 +221,9 @@ UInteractiveStoryboardBoard::GetPanelDisplayName( UInteractiveStoryboardPanel* P
 #if WITH_EDITOR
 
 TOptional<FIntPoint>
-UInteractiveStoryboardBoard::GetBoardValueNodePosition( FName Value, bool bIsInput ) const
+UInteractiveStoryboardBoard::GetInputValueNodePosition( FName Value ) const
 {
-    const TMap<FName, FIntPoint>& NodePositions = bIsInput ? InputNodePositions : OutputNodePositions;
-    const FIntPoint* Position = NodePositions.Find( Value );
+    const FIntPoint* Position = InputNodePositions.Find( Value );
     if( !Position )
         return TOptional<FIntPoint>();
 
@@ -232,13 +231,31 @@ UInteractiveStoryboardBoard::GetBoardValueNodePosition( FName Value, bool bIsInp
 }
 
 void
-UInteractiveStoryboardBoard::SetBoardValueNodePosition( FName Value, bool bIsInput, const FIntPoint& Position )
+UInteractiveStoryboardBoard::SetInputValueNodePosition( FName Value, const FIntPoint& Position )
 {
     if( Value.IsNone() )
         return;
 
-    TMap<FName, FIntPoint>& NodePositions = bIsInput ? InputNodePositions : OutputNodePositions;
-    NodePositions.Add( Value, Position );
+    InputNodePositions.Add( Value, Position );
+}
+
+TOptional<FIntPoint>
+UInteractiveStoryboardBoard::GetOutputValueNodePosition( FName Value ) const
+{
+    const FIntPoint* Position = OutputNodePositions.Find( Value );
+    if( !Position )
+        return TOptional<FIntPoint>();
+
+    return *Position;
+}
+
+void
+UInteractiveStoryboardBoard::SetOutputValueNodePosition( FName Value, const FIntPoint& Position )
+{
+    if( Value.IsNone() )
+        return;
+
+    OutputNodePositions.Add( Value, Position );
 }
 
 EDataValidationResult

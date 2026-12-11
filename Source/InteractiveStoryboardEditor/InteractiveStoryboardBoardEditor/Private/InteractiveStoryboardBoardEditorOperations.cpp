@@ -203,7 +203,14 @@ FInteractiveStoryboardBoardEditorOperations::AddBoardValue( UInteractiveStoryboa
     TArray<FName> NewValues = Values;
     NewValues.Add( Value );
     EditBoardValues( Board, bIsInput, NewValues, EPropertyChangeType::ArrayAdd );
-    Board.SetBoardValueNodePosition( Value, bIsInput, Position );
+    if( bIsInput )
+    {
+        Board.SetInputValueNodePosition( Value, Position );
+    }
+    else
+    {
+        Board.SetOutputValueNodePosition( Value, Position );
+    }
 
     return true;
 }
@@ -281,7 +288,14 @@ FInteractiveStoryboardBoardEditorOperations::SetBoardValueNodePosition( UInterac
         return false;
 
     Board.Modify();
-    Board.SetBoardValueNodePosition( Value, bIsInput, Position );
+    if( bIsInput )
+    {
+        Board.SetInputValueNodePosition( Value, Position );
+    }
+    else
+    {
+        Board.SetOutputValueNodePosition( Value, Position );
+    }
 
     return true;
 }
