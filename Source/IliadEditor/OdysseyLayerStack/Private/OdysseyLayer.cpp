@@ -571,6 +571,9 @@ UOdysseyLayer::BuildRenderChildrenPipeline(
     bool bIsParentCurrentLayer = currentLayer == this || parents.Contains(currentLayer);
 
     const FOdysseyLayerStackRenderContext* LayerContext = RenderContext ? RenderContext->GetExtension<FOdysseyLayerStackRenderContext>() : nullptr;
+    // "Display only current layer" is an editor display option: final renders, such as baked animation frames, are never dimmed.
+    const bool bIsEditorRender = RenderContext && (RenderContext->Type & EOdysseyRenderingType::Editor);
+    const bool bDimOtherLayers = bIsEditorRender && layerStack->GetDisplayOnlyCurrentLayer() && (!LayerContext || LayerContext->bUseDisplayOnlyCurrentLayer);
     TArray<FChildRenderParams> childrenRenderParams;
     for ( int i = Children.Num() - 1; i >= 0; i-- )
     {
@@ -585,8 +588,10 @@ UOdysseyLayer::BuildRenderChildrenPipeline(
             float opacity = settings.Opacity;
 
             bool bIsChildCurrentLayer = child == currentLayer;
-            if( (!LayerContext || LayerContext->bUseDisplayOnlyCurrentLayer) && !bIsChildCurrentLayer && !bIsParentCurrentLayer && layerStack->GetDisplayOnlyCurrentLayer() && !child->CanHaveChildren() )
+            if (bDimOtherLayers && !bIsChildCurrentLayer && !bIsParentCurrentLayer && !child->CanHaveChildren())
+            {
                 opacity = opacity * layerStack->GetOtherLayersOpacityNormalized();
+            }
 
             const EOdysseyColorBlendMode ColorBlendMode = GetColorBlendModeFromBlendMode(settings.BlendMode);
             const EOdysseyAlphaBlendMode AlphaBlendMode = settings.bInheritsAlpha ? EOdysseyAlphaBlendMode::Back : GetAlphaBlendModeFromBlendMode(settings.BlendMode);
