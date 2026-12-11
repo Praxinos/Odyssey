@@ -28,6 +28,9 @@ namespace InteractiveStoryboard
  *   saved and captured by the current transaction, if any
  * - they never open a transaction themselves: the commands of the
  *   editor do, around one or several editions
+ * - they tell the views of the board that it changed (see
+ *   OnBoardEdited()), except for the positions of the nodes, which
+ *   are only stored for the graph
  *
  * The values of the board are edited like in the Details panel
  * (PreEditChange() then PostEditChangeProperty()), so the listeners
@@ -36,6 +39,16 @@ namespace InteractiveStoryboard
 class FInteractiveStoryboardBoardEditorOperations
 {
 public:
+    /** Event broadcast after an edition of a board. */
+    DECLARE_MULTICAST_DELEGATE_OneParam( FOnBoardEdited, UInteractiveStoryboardBoard& /* Board */ );
+
+public:
+    /**
+     * Return the event broadcast after an edition of a board by one of
+     * the functions below, except the positions of the nodes.
+     */
+    static FOnBoardEdited& OnBoardEdited();
+
     /**
      * Add a new panel to a board.
      *
@@ -144,6 +157,13 @@ public:
      * @return  True if a link is removed, false if the source had no link.
      */
     static bool Unlink( UInteractiveStoryboardBoard& Board, const FInteractiveStoryboardEndpoint& Source );
+
+    /**
+     * Remove the links leading to a target in a board.
+     *
+     * @return  True if links are removed, false if no link led to the target.
+     */
+    static bool UnlinkTarget( UInteractiveStoryboardBoard& Board, const FInteractiveStoryboardEndpoint& Target );
 
     /**
      * Set the position of the node of a panel of a board in the graph.

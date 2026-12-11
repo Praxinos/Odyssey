@@ -3,6 +3,7 @@
 
 #include "InteractiveStoryboardBoardEditorToolkit.h"
 
+#include "GraphEditor.h"
 #include "IDetailsView.h"
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
@@ -11,7 +12,9 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
 
+#include "Graph/InteractiveStoryboardBoardGraph.h"
 #include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardPanel.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorToolkit"
 
@@ -33,7 +36,27 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
     check( InBoard );
     Board = InBoard;
 
+    // The editions of the board and of its panels by the editor must be captured by the transactions, to be undone
+    Board->SetFlags( RF_Transactional );
+    const TArray<UInteractiveStoryboardPanel*> Panels = Board->GetPanels();
+    for( UInteractiveStoryboardPanel* Panel : Panels )
+    {
+        if( Panel )
+        {
+            Panel->SetFlags( RF_Transactional );
+        }
+    }
+
     // The tabs are spawned by InitAssetEditor(): their content must exist before
+    Graph = UInteractiveStoryboardBoardGraph::CreateForBoard( *InBoard );
+
+    FGraphAppearanceInfo GraphAppearance;
+    GraphAppearance.CornerText = LOCTEXT( "graph.corner-text", "BOARD" );
+    GraphEditor = SNew( SGraphEditor )
+        .IsEditable( true )
+        .Appearance( GraphAppearance )
+        .GraphToEdit( Graph );
+
     FPropertyEditorModule& PropertyEditorModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>( "PropertyEditor" );
     FDetailsViewArgs DetailsViewArgs;
     DetailsViewArgs.bHideSelectionTip = true;
@@ -59,9 +82,8 @@ FInteractiveStoryboardBoardEditorToolkit::RegisterTabSpawners( const TSharedRef<
         .SetGroup( WorkspaceMenuCategoryRef )
         .SetIcon( FSlateIcon( FAppStyle::GetAppStyleSetName(), "LevelEditor.Tabs.Viewports" ) );
 
-    const FText GraphLabel = LOCTEXT( "tab.graph", "Graph" );
-    InTabManager->RegisterTabSpawner( GraphTabId, FOnSpawnTab::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::SpawnPlaceholderTab, GraphLabel, LOCTEXT( "tab.graph.placeholder", "The graph of the board will be displayed here" ) ) )
-        .SetDisplayName( GraphLabel )
+    InTabManager->RegisterTabSpawner( GraphTabId, FOnSpawnTab::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::SpawnGraphTab ) )
+        .SetDisplayName( LOCTEXT( "tab.graph", "Graph" ) )
         .SetGroup( WorkspaceMenuCategoryRef )
         .SetIcon( FSlateIcon( FAppStyle::GetAppStyleSetName(), "GraphEditor.EventGraph_16x" ) );
 
@@ -124,6 +146,7 @@ void
 FInteractiveStoryboardBoardEditorToolkit::AddReferencedObjects( FReferenceCollector& Collector ) //override
 {
     Collector.AddReferencedObject( Board );
+    Collector.AddReferencedObject( Graph );
 }
 
 FString
@@ -184,6 +207,16 @@ FInteractiveStoryboardBoardEditorToolkit::SpawnPlaceholderTab( const FSpawnTabAr
                 .Text( Message )
                 .ColorAndOpacity( FSlateColor::UseSubduedForeground() )
             ]
+        ];
+}
+
+TSharedRef<SDockTab>
+FInteractiveStoryboardBoardEditorToolkit::SpawnGraphTab( const FSpawnTabArgs& Args )
+{
+    return SNew( SDockTab )
+        .Label( LOCTEXT( "tab.graph", "Graph" ) )
+        [
+            GraphEditor.ToSharedRef()
         ];
 }
 
