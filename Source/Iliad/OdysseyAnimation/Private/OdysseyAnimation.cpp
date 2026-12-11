@@ -27,6 +27,7 @@
 #include "OdysseyAnimationLog.h"
 #include "OdysseyAnimationRenderingOverride.h"
 #include "OdysseyAnimationRenderContext.h"
+#include "OdysseyTextureHelper.h"
 #include "OdysseyRenderContext.h"
 
 #define LOCTEXT_NAMESPACE "Animation"
@@ -812,9 +813,10 @@ UOdysseyAnimation::MigrateLegacyFrameTextures()
             UE_LOGF(LogOdysseyAnimation, Warning, "%ls: legacy frame %d is dropped; save the animation in the editor to bake it again.", *GetPathName(), FrameIndex);
         }
 
+        // Released at once rather than at the next garbage collection: a long animation holds hundreds of frame textures.
         if (Frame.Texture)
         {
-            FOdysseyAnimationCookedFrames::Neutralize(Frame.Texture);
+            Odyssey::TextureHelper::ReleaseLegacyTexture(Frame.Texture);
         }
     }
 

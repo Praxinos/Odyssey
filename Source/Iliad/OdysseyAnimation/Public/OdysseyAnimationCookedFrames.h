@@ -37,10 +37,10 @@ public:
     /** Ends the use of the cooked frames by every target platform and discards their textures; no effect when unused. */
     void ReleaseAll(TArray<FOdysseyAnimationFrame>& InOutFrames);
 
+private:
     /** Takes a frame texture out of any save: it is no longer public, standalone nor saved. */
     static void Neutralize(TNotNull<UObject*> Texture);
 
-private:
     /** Discards the textures of the cooked frames and empties them. */
     static void Discard(TArray<FOdysseyAnimationFrame>& InOutFrames);
 
