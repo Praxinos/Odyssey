@@ -103,27 +103,46 @@ FOdysseyAnimationCooker::Build(const FStringView OwnerName, const TConstArrayVie
     return CookedImages;
 }
 
-bool
-FOdysseyAnimationCooker::CanCook(const FStringView OwnerName, const TConstArrayView<FOdysseyAnimationImage> Images, const FOdysseyAnimationRunTable& RunTable)
+EOdysseyAnimationSavedImagesStatus
+FOdysseyAnimationCooker::FindSavedImagesStatus(const TConstArrayView<FOdysseyAnimationImage> Images, const FOdysseyAnimationRunTable& RunTable)
 {
     const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
     for (const FOdysseyAnimationRun& Run : Runs)
     {
         if (Run.Exposure > 0 && !Images.IsValidIndex(Run.ImageIndex))
         {
-            UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked: some of its frames have no saved image. Open and save it in the editor.", OwnerName.Len(), OwnerName.GetData());
-            return false;
+            return EOdysseyAnimationSavedImagesStatus::MissingImage;
         }
     }
 
     for (const FOdysseyAnimationImage& Image : Images)
     {
-        if (Image.GetState() != EOdysseyAnimationImageState::Current)
+        if (Image.GetState() != EOdysseyAnimationImageState::UpToDate)
         {
-            UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked: its saved images do not show its content. Open and save it in the editor.", OwnerName.Len(), OwnerName.GetData());
-            return false;
+            return EOdysseyAnimationSavedImagesStatus::StaleImage;
         }
     }
-    return true;
+    return EOdysseyAnimationSavedImagesStatus::UpToDate;
+}
+
+bool
+FOdysseyAnimationCooker::CanCook(const FStringView OwnerName, const TConstArrayView<FOdysseyAnimationImage> Images, const FOdysseyAnimationRunTable& RunTable)
+{
+    const EOdysseyAnimationSavedImagesStatus Status = FindSavedImagesStatus(Images, RunTable);
+    switch (Status)
+    {
+        case EOdysseyAnimationSavedImagesStatus::UpToDate:
+            return true;
+
+        case EOdysseyAnimationSavedImagesStatus::MissingImage:
+            UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked: some of its frames have no saved image. Open and save it in the editor.", OwnerName.Len(), OwnerName.GetData());
+            return false;
+
+        case EOdysseyAnimationSavedImagesStatus::StaleImage:
+            UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked: its saved images do not show its content. Open and save it in the editor.", OwnerName.Len(), OwnerName.GetData());
+            return false;
+    }
+    checkNoEntry();
+    return false;
 }
 #endif

@@ -70,11 +70,17 @@ public:
     DECLARE_MULTICAST_DELEGATE_OneParam(FOnLegacyEditorDataLoaded, UOdysseyAnimation*);
 
     /**
-     * @brief Delegate used by the editor module to migrate the legacy editor content of a loaded animation
+     * @brief Delegate used by the OdysseyTiledImageMigration module to migrate the legacy editor content of a loaded animation
      *
      * @return The delegate broadcast from PostLoad when HasLegacyEditorData() is true
      */
     static FOnLegacyEditorDataLoaded& OnLegacyEditorDataLoaded();
+
+    /** Broadcast when an animation saved with one texture per frame is loaded: its images are stale until it is saved. */
+    DECLARE_MULTICAST_DELEGATE_OneParam(FOnLegacyFramesLoaded, UOdysseyAnimation*);
+
+    /** Returns the delegate broadcast at the end of PostLoad, once the frame textures of the animation became images. */
+    static FOnLegacyFramesLoaded& OnLegacyFramesLoaded();
 #endif
 
 public:
@@ -128,7 +134,7 @@ public:
      */
     TArray<FSoftObjectPath> TakeLegacyToolCollections();
 
-    /** Returns the distinct images the editor saves write, each current or stale; the runs of GetRunTable() index them. */
+    /** Returns the distinct images the editor saves write, each up to date or stale; the runs of GetRunTable() index them. */
     TConstArrayView<FOdysseyAnimationImage> GetImages() const;
 #endif
 
@@ -142,6 +148,13 @@ public:
      * For a content that changed without this animation knowing, such as a palette edited while it was not loaded.
      */
     void MarkImagesToRender();
+
+    /**
+     * Returns true when every frame has a saved image, and the last save or load left none of them to render again:
+     * a cook accepts the animation as long as its content does not change. Compares nothing with the content and
+     * loads no pixels.
+     */
+    bool AreAllImagesUpToDate() const;
 #endif
 
     /** Returns the runs of frames a cooked runtime plays, as the last editor save left them. */
@@ -327,8 +340,8 @@ private:
 #endif
 
 #if WITH_EDITOR
-    /** Trusts the loaded images to show the loaded content, once every object of the content is ready to render. */
-    void AdoptLoadedImages();
+    /** Initializes the references of the loaded images from the loaded content, once every object of the content is ready to render. */
+    void InitializeImageReferences();
 
     /** Returns whether the saved runs are those of the content, none of them known to show another content than its image was rendered from. */
     bool AreImagesOfContent() const;

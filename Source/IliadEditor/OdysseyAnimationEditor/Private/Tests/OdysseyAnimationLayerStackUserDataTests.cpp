@@ -50,7 +50,7 @@ namespace Odyssey::AnimationLayerStackUserDataTests
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLegacyEditorDataMigrationTest, "Odyssey.Animation.EditorData.LegacyMigration",
     Odyssey::AnimationLayerStackUserDataTests::Flags)
 
-/** Loads an animation holding its editor content the legacy way and checks the editor module moves it to the three user data. */
+/** Loads an animation holding its editor content the legacy way and checks the OdysseyTiledImageMigration module moves it to the three user data. */
 // Remove with the loading of animations saved before the editor data moved to asset user data.
 bool FOdysseyAnimationLegacyEditorDataMigrationTest::RunTest(const FString& Parameters)
 {
@@ -76,7 +76,7 @@ bool FOdysseyAnimationLegacyEditorDataMigrationTest::RunTest(const FString& Para
     TestTrue(TEXT("Without rendering override, the animation only renders its own id"),
         Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), nullptr));
 
-    // The runtime class broadcasts the migration request on load, the editor module answers it
+    // The runtime class broadcasts the migration request on load, FOdysseyLegacyAnimationLoadHandler of the OdysseyTiledImageMigration module answers it
     Animation->PostLoad();
 
     UOdysseyAnimationLayerStackUserData* LayerStackData = Animation->GetAssetUserData<UOdysseyAnimationLayerStackUserData>();

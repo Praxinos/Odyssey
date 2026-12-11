@@ -7,11 +7,12 @@
 #include "Modules/ModuleManager.h"
 #include "ToolMenus.h"
 
-#include "OdysseyRasterStorageTagWriter.h"
+#include "OdysseyLegacyAnimationLoadHandler.h"
+#include "OdysseyLegacyContentTagWriter.h"
+#include "OdysseyTiledImageMigrationLog.h"
 #include "OdysseyTiledImageMigrationStartupOffer.h"
 #include "OdysseyTiledImageMigrationWorkflow.h"
 #include "OdysseyUserInteraction.h"
-#include "OdysseyTiledImageMigrationLog.h"
 
 #define LOCTEXT_NAMESPACE "OdysseyTiledImageMigration"
 
@@ -32,8 +33,9 @@ void RunFromCommand()
 }
 
 /**
- * Hosts the conversion of the legacy raster content of layers and cells to tiled images, project-wide:
- * the startup offer, a Tools menu entry and a console command. Transitional.
+ * Hosts the conversion of the legacy content of the Odyssey assets: the raster content of layers and cells to tiled
+ * images, and the legacy editor content and frame textures of animations. It completes the animations as they load,
+ * and converts the project in one pass from the startup offer, a Tools menu entry and a console command. Transitional.
  */
 class FOdysseyTiledImageMigrationModule
     : public IModuleInterface
@@ -51,8 +53,11 @@ private:
     void RegisterMenu();
 
 private:
-    /** Writes the raster storage tag on the saved assets while the module is loaded. */
-    FOdysseyRasterStorageTagWriter StorageTagWriter;
+    /** Completes the animations loaded from an older version while the module is loaded. */
+    FOdysseyLegacyAnimationLoadHandler AnimationLoadHandler;
+
+    /** Writes the tags of the rules of the conversion on the saved assets while the module is loaded. */
+    FOdysseyLegacyContentTagWriter ContentTagWriter;
 
     /** Offers the conversion once the asset registry has scanned the project. */
     FOdysseyTiledImageMigrationStartupOffer StartupOffer;
@@ -67,7 +72,8 @@ private:
 void
 FOdysseyTiledImageMigrationModule::StartupModule()
 {
-    StorageTagWriter.Start();
+    AnimationLoadHandler.Start();
+    ContentTagWriter.Start();
     StartupOffer.Start();
     const FSimpleMulticastDelegate::FDelegate MenuCallback = FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseyTiledImageMigrationModule::RegisterMenu);
     UToolMenus::RegisterStartupCallback(MenuCallback);
@@ -79,7 +85,8 @@ FOdysseyTiledImageMigrationModule::ShutdownModule()
     UToolMenus::UnRegisterStartupCallback(this);
     UToolMenus::UnregisterOwner(this);
     StartupOffer.Stop();
-    StorageTagWriter.Stop();
+    ContentTagWriter.Stop();
+    AnimationLoadHandler.Stop();
 }
 
 void

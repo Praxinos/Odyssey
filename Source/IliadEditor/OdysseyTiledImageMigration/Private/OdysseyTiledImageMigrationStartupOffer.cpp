@@ -10,6 +10,7 @@
 #include "Widgets/Notifications/SNotificationList.h"
 
 #include "OdysseyLegacyAssetGroup.h"
+#include "OdysseyLegacyContentRule.h"
 #include "OdysseyTiledImageMigrationSettings.h"
 #include "OdysseyTiledImageMigrationWorkflow.h"
 #include "OdysseyLegacyPackageScanner.h"
@@ -26,8 +27,8 @@ constexpr float CloseFadeOutDuration = 0.1f;
 /** Returns the number of legacy packages in the project content. */
 int32 CountProjectPackages()
 {
-    const TArray<const UClass*> OwnerClasses = Odyssey::TiledImageMigration::GetRasterOwnerClasses();
-    const TArray<FOdysseyLegacyPackage> Packages = Odyssey::TiledImageMigration::FindLegacyPackages(OwnerClasses);
+    const TArray<FOdysseyLegacyContentRule> Rules = Odyssey::TiledImageMigration::GetLegacyContentRules();
+    const TArray<FOdysseyLegacyPackage> Packages = Odyssey::TiledImageMigration::FindLegacyPackages(Rules);
     const TArray<FOdysseyLegacyAssetGroup> Groups = Odyssey::TiledImageMigration::CreateLegacyAssetGroups(Packages);
     int32 Count = 0;
     for (const FOdysseyLegacyAssetGroup& Group : Groups)

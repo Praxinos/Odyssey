@@ -10,6 +10,7 @@
 #include "Templates/UniquePtr.h"
 
 #include "OdysseyAnimationCookAlpha.h"
+#include "OdysseyAnimationSavedImagesStatus.h"
 
 class FOdysseyAnimationCookFormatResolver;
 class FOdysseyAnimationCookedImages;
@@ -68,8 +69,19 @@ public:
      */
     [[nodiscard]] static TUniquePtr<FOdysseyAnimationCookedImages> Build(FStringView OwnerName, TConstArrayView<FOdysseyAnimationImage> Images, const FOdysseyAnimationCookFormat& Format);
 
+    /**
+     * @brief Tells whether the saved images of an animation show its frames
+     *
+     * Loads no pixels and logs nothing.
+     *
+     * @param Images The images of the animation
+     * @param RunTable The runs of frames showing the images
+     * @return The first reason a frame does not show an up to date image, or UpToDate
+     */
+    [[nodiscard]] static EOdysseyAnimationSavedImagesStatus FindSavedImagesStatus(TConstArrayView<FOdysseyAnimationImage> Images, const FOdysseyAnimationRunTable& RunTable);
+
 private:
-    /** Returns whether every frame of the runs shows a saved image that shows the content; logs the first reason it does not as an error. */
+    /** Returns whether FindSavedImagesStatus() is UpToDate; logs the reason it is not as an error. */
     static bool CanCook(FStringView OwnerName, TConstArrayView<FOdysseyAnimationImage> Images, const FOdysseyAnimationRunTable& RunTable);
 };
 #endif

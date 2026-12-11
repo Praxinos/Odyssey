@@ -30,7 +30,7 @@ public:
 
 #if WITH_EDITOR
     /**
-     * @brief Trusts the loaded images: records, for each run, that the content of its frames renders its image
+     * @brief Initializes the references of the loaded images: records, for each run, that the content of its frames renders its image
      *
      * Called once the source is loaded and before it is edited: the content is then the one the images were saved
      * with. A run records nothing when its image is stale, when its frames do not share one rendering composition,
@@ -39,12 +39,12 @@ public:
      * @param Source The source the animation renders
      * @param Runs The runs loaded with the images
      */
-    void Adopt(const IOdysseyRenderingAbility& Source, const FOdysseyAnimationRunTable& Runs);
+    void InitializeReferencesFromRuns(const IOdysseyRenderingAbility& Source, const FOdysseyAnimationRunTable& Runs);
 
     /**
      * @brief Splits the frame range of a source into runs and finds the image each run reuses
      *
-     * Consecutive frames with the same rendering composition form one run. A run reuses a current image of the size
+     * Consecutive frames with the same rendering composition form one run. A run reuses an up to date image of the size
      * of the source that is known, in this editor session, to be rendered from its composition; the image of every
      * other run is to be rendered.
      *
@@ -103,7 +103,7 @@ private:
     /** Value of GetImages(). */
     TArray<FOdysseyAnimationImage> Images;
 
-    /** The revision of the renderer every current image was rendered with; invalid when it is unknown. */
+    /** The revision of the renderer every up to date image was rendered with; invalid when it is unknown. */
     FGuid RendererVersion;
 };
 #endif

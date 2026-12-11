@@ -65,13 +65,13 @@ public:
     /** Returns whether both images have the same size and the same pixels, without loading them. */
     bool HasSamePixelsAs(const FOdysseyAnimationImage& Other) const;
 
-    /** Returns whether this image is current and was rendered, in this editor session, from the given rendering composition. */
+    /** Returns whether this image is up to date and was rendered, in this editor session, from the given rendering composition. */
     bool IsRenderedFrom(TConstArrayView<FOdysseyRenderingCompositionEntry> Composition) const;
 
     /** Returns whether a rendering composition is recorded as rendering this image. */
     bool HasReference() const;
 
-    /** Records that the given rendering composition renders this image, and that the image is current. */
+    /** Records that the given rendering composition renders this image, and that the image is up to date. */
     void AddReference(TConstArrayView<FOdysseyRenderingCompositionEntry> Composition);
 
     /** Forgets every rendering composition recorded by AddReference(). */

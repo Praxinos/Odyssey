@@ -112,7 +112,7 @@ FOdysseyAnimationImage::HasSamePixelsAs(const FOdysseyAnimationImage& Other) con
 bool
 FOdysseyAnimationImage::IsRenderedFrom(const TConstArrayView<FOdysseyRenderingCompositionEntry> Composition) const
 {
-    if (State != EOdysseyAnimationImageState::Current)
+    if (State != EOdysseyAnimationImageState::UpToDate)
     {
         return false;
     }
@@ -132,7 +132,7 @@ FOdysseyAnimationImage::HasReference() const
 void
 FOdysseyAnimationImage::AddReference(const TConstArrayView<FOdysseyRenderingCompositionEntry> Composition)
 {
-    State = EOdysseyAnimationImageState::Current;
+    State = EOdysseyAnimationImageState::UpToDate;
     References.Emplace(Composition);
 }
 
@@ -160,9 +160,9 @@ FOdysseyAnimationImage::Serialize(FArchive& Ar, UObject* Owner)
     {
         // A state this version does not know is not trusted.
         State = EOdysseyAnimationImageState::Stale;
-        if (SavedState == static_cast<uint8>(EOdysseyAnimationImageState::Current))
+        if (SavedState == static_cast<uint8>(EOdysseyAnimationImageState::UpToDate))
         {
-            State = EOdysseyAnimationImageState::Current;
+            State = EOdysseyAnimationImageState::UpToDate;
         }
 
         References.Reset();

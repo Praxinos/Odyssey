@@ -6,8 +6,10 @@
 #include "CoreMinimal.h"
 
 class FAssetPackageData;
+struct FAssetData;
+struct FOdysseyLegacyContentRule;
 
-/** A package whose raster content still uses the legacy storage. */
+/** A package whose content still uses a legacy form. */
 struct FOdysseyLegacyPackage
 {
     /** The long package name, e.g. /Game/Folder/Asset. */
@@ -19,26 +21,31 @@ struct FOdysseyLegacyPackage
 
 namespace Odyssey::TiledImageMigration
 {
-/** Returns the classes whose objects own raster content that may still use the legacy storage. */
-TArray<const UClass*> GetRasterOwnerClasses();
+/** Returns true when the package holds an object of one of the owner classes of the rule, under its current class name or a redirected one. */
+bool HoldsOwners(const FAssetPackageData& PackageData, const FOdysseyLegacyContentRule& Rule);
 
 /**
- * Returns true when the package holds an object of one of the owner classes, under its current class name or a redirected one.
- * @param OwnerClasses The classes owning raster content, see GetRasterOwnerClasses().
+ * Returns true when a package needs a conversion: for one of the rules, it holds owners, see HoldsOwners(), and
+ * none of its assets has the tag of the rule with its value.
+ * @param PackageData What the asset registry knows of the saved package.
+ * @param PackageAssets The assets saved in the package.
+ * @param Rules The rules of the conversion, see GetLegacyContentRules(); 32 at most.
  */
-bool HoldsRasterOwners(const FAssetPackageData& PackageData, TConstArrayView<const UClass*> OwnerClasses);
+bool HoldsLegacyContent(const FAssetPackageData& PackageData, TConstArrayView<FAssetData> PackageAssets, TConstArrayView<FOdysseyLegacyContentRule> Rules);
 
 /**
- * Returns true when the package needs a conversion: it holds raster owners, see HoldsRasterOwners(),
- * and none of its assets has RasterStorageTag. Returns false when the asset registry does not know the package.
- * Reads the asset registry. Game thread.
+ * Returns true when the package needs a conversion, as HoldsLegacyContent() defines it for what the asset registry
+ * knows of the saved package. Returns false when the asset registry does not know the package.
+ * Game thread.
+ * @param Rules The rules of the conversion; 32 at most.
  */
-bool IsLegacyPackage(FName PackageName, TConstArrayView<const UClass*> OwnerClasses);
+bool IsLegacyPackage(FName PackageName, TConstArrayView<FOdysseyLegacyContentRule> Rules);
 
 /**
  * Returns the packages of the asset registry that need a conversion, without loading them, as IsLegacyPackage() defines it.
  * Sorted by package name. Only reflects what the asset registry has gathered: call it once its initial scan is complete.
  * Game thread.
+ * @param Rules The rules of the conversion; 32 at most.
  */
-TArray<FOdysseyLegacyPackage> FindLegacyPackages(TConstArrayView<const UClass*> OwnerClasses);
+TArray<FOdysseyLegacyPackage> FindLegacyPackages(TConstArrayView<FOdysseyLegacyContentRule> Rules);
 }

@@ -54,7 +54,7 @@ struct FOdysseyLegacyConversionResult
 namespace Odyssey::TiledImageMigration
 {
 /**
- * Resaves legacy packages in the current storage, checking their files out under source control, behind a progress
+ * Resaves legacy packages with their content converted, checking their files out under source control, behind a progress
  * dialog the user can cancel between packages; a failed save shows the dialog of the editor.
  * A package open in an asset editor, or loaded with unsaved changes, is skipped. A package loaded before the call stays
  * loaded; the others are unloaded, without resetting the undo history.

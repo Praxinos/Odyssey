@@ -38,7 +38,7 @@ FOdysseyAnimationImageSet::Empty()
 
 #if WITH_EDITOR
 void
-FOdysseyAnimationImageSet::Adopt(const IOdysseyRenderingAbility& Source, const FOdysseyAnimationRunTable& Runs)
+FOdysseyAnimationImageSet::InitializeReferencesFromRuns(const IOdysseyRenderingAbility& Source, const FOdysseyAnimationRunTable& Runs)
 {
     // Runs saved for other frames than those of the source were not saved with this content.
     const FInt32Range SourceRange = Source.GetFrameRange();
@@ -57,7 +57,7 @@ FOdysseyAnimationImageSet::Adopt(const IOdysseyRenderingAbility& Source, const F
     const TConstArrayView<FOdysseyAnimationRun> SavedRuns = Runs.GetRuns();
     for (const FOdysseyAnimationRun& Run : SavedRuns)
     {
-        const int32 AdoptedFirstFrame = RunFirstFrame;
+        const int32 ReferencedFirstFrame = RunFirstFrame;
         RunFirstFrame += Run.Exposure;
         if (Run.Exposure <= 0 || !Images.IsValidIndex(Run.ImageIndex))
         {
@@ -65,12 +65,12 @@ FOdysseyAnimationImageSet::Adopt(const IOdysseyRenderingAbility& Source, const F
         }
 
         FOdysseyAnimationImage& Image = Images[Run.ImageIndex];
-        if (Image.GetState() != EOdysseyAnimationImageState::Current)
+        if (Image.GetState() != EOdysseyAnimationImageState::UpToDate)
         {
             continue;
         }
 
-        const TOptional<TArray<FOdysseyRenderingCompositionEntry>> Composition = FindSharedComposition(Source, AdoptedFirstFrame, Run.Exposure);
+        const TOptional<TArray<FOdysseyRenderingCompositionEntry>> Composition = FindSharedComposition(Source, ReferencedFirstFrame, Run.Exposure);
         if (Composition.IsSet())
         {
             Image.AddReference(*Composition);
@@ -155,7 +155,7 @@ FOdysseyAnimationImageSet::UpdateRuns(const TNotNull<UObject*> Owner, const FOdy
 
     KeepImagesOf(Runs);
 
-    // Every current image was rendered by this update, has the pixels this update rendered, or was reused by it.
+    // Every up to date image was rendered by this update, has the pixels this update rendered, or was reused by it.
     RendererVersion = FOdysseyFrameRendererVersion::GetCurrent();
     return FOdysseyAnimationRunTable(Changes.FirstFrame, MoveTemp(Runs));
 }
@@ -254,7 +254,7 @@ FOdysseyAnimationImageSet::FindRunStatus(const int32 ReusedImageIndex, const int
     }
 
     const FOdysseyAnimationImage& PreviousImage = Images[PreviousImageIndex];
-    if (PreviousImage.GetState() != EOdysseyAnimationImageState::Current)
+    if (PreviousImage.GetState() != EOdysseyAnimationImageState::UpToDate)
     {
         return EOdysseyAnimationRunImageStatus::Stale;
     }
@@ -282,7 +282,7 @@ FOdysseyAnimationImageSet::SetRunImage(const TNotNull<UObject*> Owner, const FOd
         return INDEX_NONE;
     }
 
-    FOdysseyAnimationImage RenderedImage = FOdysseyAnimationImage::Create(Owner, Size, RenderedPixels, EOdysseyAnimationImageState::Current);
+    FOdysseyAnimationImage RenderedImage = FOdysseyAnimationImage::Create(Owner, Size, RenderedPixels, EOdysseyAnimationImageState::UpToDate);
     int32 ImageIndex = Images.IndexOfByPredicate([&RenderedImage](const FOdysseyAnimationImage& Image) -> bool
     {
         return Image.HasSamePixelsAs(RenderedImage);

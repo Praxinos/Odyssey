@@ -165,7 +165,7 @@ FOdysseyAnimationImage MakeImage(const uint8 Seed, const uint8 LastAlpha)
     const FMemoryView PixelsView = MakeMemoryView(Pixels);
     const FSharedBuffer PixelsBuffer = FSharedBuffer::Clone(PixelsView);
     UPackage* const Owner = GetTransientPackage();
-    return FOdysseyAnimationImage::Create(Owner, FIntPoint(ImageWidth, ImageHeight), PixelsBuffer, EOdysseyAnimationImageState::Current);
+    return FOdysseyAnimationImage::Create(Owner, FIntPoint(ImageWidth, ImageHeight), PixelsBuffer, EOdysseyAnimationImageState::UpToDate);
 }
 
 /** Returns the bytes Serialize() writes for a set. */
@@ -221,7 +221,7 @@ bool FOdysseyAnimationImageSetChangesRevisedTest::RunTest(const FString& Paramet
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetChangesNoReferenceTest, "Odyssey.Animation.ImageSet.Changes.LoadedImageHasNoReference", Odyssey::AnimationTests::EditorFlags)
-/** Every run of a loaded set is reported with a current image nothing vouches for. */
+/** Every run of a loaded set is reported with an up to date image nothing vouches for. */
 bool FOdysseyAnimationImageSetChangesNoReferenceTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
@@ -234,9 +234,9 @@ bool FOdysseyAnimationImageSetChangesNoReferenceTest::RunTest(const FString& Par
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptTest, "Odyssey.Animation.ImageSet.Adopt.TrustsEachRun", Odyssey::AnimationTests::EditorFlags)
-/** Adopting makes every run of the unchanged source match its image again. */
-bool FOdysseyAnimationImageSetAdoptTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetInitializeReferencesTest, "Odyssey.Animation.ImageSet.InitializeReferencesFromRuns.ReferencesEachRun", Odyssey::AnimationTests::EditorFlags)
+/** Initializing the references makes every run of the unchanged source match its image again. */
+bool FOdysseyAnimationImageSetInitializeReferencesTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     const FCellSource Source({2, 3});
@@ -244,14 +244,14 @@ bool FOdysseyAnimationImageSetAdoptTest::RunTest(const FString& Parameters)
     const FOdysseyAnimationRunTable NoRun;
     const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
     Set = Reload(Set);
-    Set.Adopt(Source, Runs);
+    Set.InitializeReferencesFromRuns(Source, Runs);
     TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::Matched});
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptSharedTest, "Odyssey.Animation.ImageSet.Adopt.SharedImageMatchesEachRun", Odyssey::AnimationTests::EditorFlags)
-/** Two runs of different contents sharing one image, for they render the same pixels, both match it once adopted. */
-bool FOdysseyAnimationImageSetAdoptSharedTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetInitializeReferencesSharedTest, "Odyssey.Animation.ImageSet.InitializeReferencesFromRuns.SharedImageMatchesEachRun", Odyssey::AnimationTests::EditorFlags)
+/** Two runs of different contents sharing one image, for they render the same pixels, both match it once the references are initialized. */
+bool FOdysseyAnimationImageSetInitializeReferencesSharedTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     const FCellSource Source({2, 3});
@@ -265,14 +265,14 @@ bool FOdysseyAnimationImageSetAdoptSharedTest::RunTest(const FString& Parameters
     }
 
     Set = Reload(Set);
-    Set.Adopt(Source, Runs);
+    Set.InitializeReferencesFromRuns(Source, Runs);
     TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::Matched});
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptRangeTest, "Odyssey.Animation.ImageSet.Adopt.SkipsOtherFrameRange", Odyssey::AnimationTests::EditorFlags)
-/** Runs saved for fewer frames than the source has are not adopted: no run matches. */
-bool FOdysseyAnimationImageSetAdoptRangeTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetInitializeReferencesRangeTest, "Odyssey.Animation.ImageSet.InitializeReferencesFromRuns.SkipsOtherFrameRange", Odyssey::AnimationTests::EditorFlags)
+/** Runs saved for fewer frames than the source has give no reference: no run matches. */
+bool FOdysseyAnimationImageSetInitializeReferencesRangeTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     FCellSource Source({2, 3});
@@ -281,14 +281,14 @@ bool FOdysseyAnimationImageSetAdoptRangeTest::RunTest(const FString& Parameters)
     const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
     Set = Reload(Set);
     Source.SetExposure(1, 4);
-    Set.Adopt(Source, Runs);
+    Set.InitializeReferencesFromRuns(Source, Runs);
     TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::NoReference, EOdysseyAnimationRunImageStatus::NoReference});
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetAdoptMixedRunTest, "Odyssey.Animation.ImageSet.Adopt.SkipsRunOfSeveralContents", Odyssey::AnimationTests::EditorFlags)
-/** A saved run whose frames no longer show one content is not adopted, while the run that still does is. */
-bool FOdysseyAnimationImageSetAdoptMixedRunTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetInitializeReferencesMixedRunTest, "Odyssey.Animation.ImageSet.InitializeReferencesFromRuns.SkipsRunOfSeveralContents", Odyssey::AnimationTests::EditorFlags)
+/** A saved run whose frames show several contents gives no reference, while the run showing one content does. */
+bool FOdysseyAnimationImageSetInitializeReferencesMixedRunTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     FCellSource Source({2, 3, 1});
@@ -300,7 +300,7 @@ bool FOdysseyAnimationImageSetAdoptMixedRunTest::RunTest(const FString& Paramete
     // The same six frames, the third now showing the first cell: the saved second run spans two contents.
     Source.SetExposure(0, 3);
     Source.SetExposure(1, 2);
-    Set.Adopt(Source, Runs);
+    Set.InitializeReferencesFromRuns(Source, Runs);
     TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::NoReference, EOdysseyAnimationRunImageStatus::Matched});
     return true;
 }
@@ -331,7 +331,7 @@ bool FOdysseyAnimationImageSetUpdateStaleTest::RunTest(const FString& Parameters
     const FOdysseyAnimationImage& SecondImage = Images[UpdatedRunsView[1].ImageIndex];
     TestTrue(TEXT("The unrendered run keeps its previous pixels"), FirstImage.GetPixelsHash() == FirstHash);
     TestTrue(TEXT("The image of the unrendered run is stale"), FirstImage.GetState() == EOdysseyAnimationImageState::Stale);
-    TestTrue(TEXT("The image of the unchanged run is current"), SecondImage.GetState() == EOdysseyAnimationImageState::Current);
+    TestTrue(TEXT("The image of the unchanged run is up to date"), SecondImage.GetState() == EOdysseyAnimationImageState::UpToDate);
     return true;
 }
 
@@ -371,8 +371,8 @@ bool FOdysseyAnimationImageSetUpdateSharedStaleTest::RunTest(const FString& Para
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateRenderedTest, "Odyssey.Animation.ImageSet.Update.RenderedStaleImageIsCurrent", Odyssey::AnimationTests::EditorFlags)
-/** Rendering the run of a stale image replaces it by a current image of the rendered pixels. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateRenderedTest, "Odyssey.Animation.ImageSet.Update.RenderedStaleImageIsUpToDate", Odyssey::AnimationTests::EditorFlags)
+/** Rendering the run of a stale image replaces it by an up to date image of the rendered pixels. */
 bool FOdysseyAnimationImageSetUpdateRenderedTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
@@ -399,9 +399,9 @@ bool FOdysseyAnimationImageSetUpdateRenderedTest::RunTest(const FString& Paramet
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetSerializeCurrentTest, "Odyssey.Animation.ImageSet.Serialize.KeepsCurrentImages", Odyssey::AnimationTests::EditorFlags)
-/** Images saved by this renderer load current. */
-bool FOdysseyAnimationImageSetSerializeCurrentTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetSerializeUpToDateTest, "Odyssey.Animation.ImageSet.Serialize.KeepsUpToDateImages", Odyssey::AnimationTests::EditorFlags)
+/** Images saved by this renderer load up to date. */
+bool FOdysseyAnimationImageSetSerializeUpToDateTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     const FCellSource Source({2, 3});
@@ -416,8 +416,8 @@ bool FOdysseyAnimationImageSetSerializeCurrentTest::RunTest(const FString& Param
         return false;
     }
 
-    TestTrue(TEXT("The first loaded image is current"), Images[0].GetState() == EOdysseyAnimationImageState::Current);
-    TestTrue(TEXT("The second loaded image is current"), Images[1].GetState() == EOdysseyAnimationImageState::Current);
+    TestTrue(TEXT("The first loaded image is up to date"), Images[0].GetState() == EOdysseyAnimationImageState::UpToDate);
+    TestTrue(TEXT("The second loaded image is up to date"), Images[1].GetState() == EOdysseyAnimationImageState::UpToDate);
     return true;
 }
 

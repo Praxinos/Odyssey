@@ -766,7 +766,7 @@ bool FOdysseyAnimationFramesLoadRunsTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadImagesTest, "Odyssey.Animation.Frames.Load.KeepsImages", Odyssey::AnimationEditorTests::Flags)
-/** A saved animation loads with the current image of each of its runs. */
+/** A saved animation loads with the up to date image of each of its runs. */
 bool FOdysseyAnimationFramesLoadImagesTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
@@ -810,7 +810,7 @@ bool FOdysseyAnimationFramesLoadImagesTest::RunTest(const FString& Parameters)
     ComparePixels(*this, TEXT("The first loaded image shows the first cell"), ExpectedFirst, LoadedFirst, 0.01f);
     ComparePixels(*this, TEXT("The second loaded image shows the second cell"), ExpectedSecond, LoadedSecond, 0.01f);
     const EOdysseyAnimationImageState FirstState = FirstImage->GetState();
-    TestTrue(TEXT("The first loaded image is current"), FirstState == EOdysseyAnimationImageState::Current);
+    TestTrue(TEXT("The first loaded image is up to date"), FirstState == EOdysseyAnimationImageState::UpToDate);
     return true;
 }
 
@@ -1052,9 +1052,9 @@ bool FOdysseyAnimationFramesAutosaveRenderTest::RunTest(const FString& Parameter
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveCurrentTest, "Odyssey.Animation.Frames.Save.AutosaveWritesCurrentImages", Odyssey::AnimationEditorTests::Flags)
-/** An autosave writes the image of an edited cell current, as it writes the image of the other cell. */
-bool FOdysseyAnimationFramesAutosaveCurrentTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveUpToDateTest, "Odyssey.Animation.Frames.Save.AutosaveWritesUpToDateImages", Odyssey::AnimationEditorTests::Flags)
+/** An autosave writes the image of an edited cell up to date, as it writes the image of the other cell. */
+bool FOdysseyAnimationFramesAutosaveUpToDateTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
@@ -1099,8 +1099,8 @@ bool FOdysseyAnimationFramesAutosaveCurrentTest::RunTest(const FString& Paramete
         return false;
     }
 
-    TestTrue(TEXT("The image of the edited run is current"), EditedImage->GetState() == EOdysseyAnimationImageState::Current);
-    TestTrue(TEXT("The image of the other run is current"), OtherImage->GetState() == EOdysseyAnimationImageState::Current);
+    TestTrue(TEXT("The image of the edited run is up to date"), EditedImage->GetState() == EOdysseyAnimationImageState::UpToDate);
+    TestTrue(TEXT("The image of the other run is up to date"), OtherImage->GetState() == EOdysseyAnimationImageState::UpToDate);
     return true;
 }
 

@@ -11,14 +11,15 @@
 #include "Misc/PackageName.h"
 
 #include "OdysseyLegacyAssetGroup.h"
+#include "OdysseyLegacyContentRule.h"
 #include "OdysseyLegacyPackageScanner.h"
-#include "OdysseyRasterStorageTag.h"
+
+#include "OdysseyTiledImageMigrationTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 namespace UE::OdysseyTiledImageMigration::Tests
 {
-constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 /** The folder the test scans synchronously. */
 constexpr FStringView StampsPath = TEXTVIEW("/Odyssey/Brushes/_Common/Stamps/RGBA16/Penbrush");
 /** The legacy brush stamps shipped with the plugin, used as fixtures. */
@@ -49,13 +50,18 @@ const FName PlainTexture(TEXT("/Odyssey/Brushes/_Common/Stamps/RGBA16/Penbrush/T
     return FAssetData(PackageName, PackagePath, AssetName, TextureClass, MoveTemp(Tags));
 }
 
-/** Returns true when the packages hold the given package name. */
-bool ContainsPackage(TConstArrayView<FOdysseyLegacyPackage> Packages, FName PackageName)
+/** The class of the animations, as a package holding one names it. */
+constexpr const TCHAR* AnimationClassName = TEXT("/Script/OdysseyAnimation.OdysseyAnimation");
+/** The class of the raster cells, as a package holding one names it. */
+constexpr const TCHAR* RasterCellClassName = TEXT("/Script/OdysseyAnimationEditor.OdysseyAnimationCellImageRaster");
+
+/** Returns the data of an asset with one tag. */
+[[nodiscard]] FAssetData CreateTaggedAssetData(FName Tag, FStringView Value)
 {
-    return Packages.ContainsByPredicate([PackageName](const FOdysseyLegacyPackage& Package) -> bool
-    {
-        return Package.PackageName == PackageName;
-    });
+    FString TagValue(Value);
+    FAssetDataTagMap Tags;
+    Tags.Add(Tag, MoveTemp(TagValue));
+    return CreateAssetData(MoveTemp(Tags));
 }
 
 /** Returns the legacy package of a list with the given package name, or null. */
@@ -170,49 +176,131 @@ FName GetMountPoint(const IPlugin& Plugin)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHoldsRasterOwnersTest, "Odyssey.TiledImageMigration.HoldsRasterOwners", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHoldsRasterLayerOwnersTest, "Odyssey.TiledImageMigration.HoldsOwners.RasterLayersOfTextures", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
-/** A package holds raster owners when it imports a raster layer or cell class, under its current or its redirected name. */
-bool FOdysseyHoldsRasterOwnersTest::RunTest(const FString& Parameters)
+/** A package holds owners of the raster rule when it imports the raster layer class of textures, under its name or a redirected one. */
+bool FOdysseyHoldsRasterLayerOwnersTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    const TArray<const UClass*> OwnerClasses = GetRasterOwnerClasses();
+    const FOdysseyLegacyContentRule Rule = CreateRasterStorageRule();
 
     const FAssetPackageData Layer = CreatePackageData({ TEXT("/Script/Engine.Texture2D"), TEXT("/Script/OdysseyTexture.OdysseyTextureLayerImageRaster") });
-    TestTrue(TEXT("A package with a raster layer holds raster owners"), HoldsRasterOwners(Layer, OwnerClasses));
+    TestTrue(TEXT("A texture with a raster layer holds an owner of the raster rule"), HoldsOwners(Layer, Rule));
 
-    // The cells moved from OdysseyAnimation to OdysseyAnimationEditor; BaseOdyssey.ini redirects the former name.
-    const FAssetPackageData OldCell = CreatePackageData({ TEXT("/Script/OdysseyAnimation.OdysseyAnimationCellImageRaster") });
-    TestTrue(TEXT("A raster cell saved under its former class name is a raster owner"), HoldsRasterOwners(OldCell, OwnerClasses));
+    // BaseOdyssey.ini redirects the raster layer class from any former module.
+    const FAssetPackageData OldLayer = CreatePackageData({ TEXT("/Script/OdysseyFormerModule.OdysseyTextureLayerImageRaster") });
+    TestTrue(TEXT("A raster layer saved under a former class name is an owner of the raster rule"), HoldsOwners(OldLayer, Rule));
 
     const FAssetPackageData Plain = CreatePackageData({ TEXT("/Script/Engine.Texture2D"), TEXT("/Script/Engine.AssetImportData") });
-    TestFalse(TEXT("A package without raster layer or cell holds no raster owner"), HoldsRasterOwners(Plain, OwnerClasses));
+    TestFalse(TEXT("A package without raster layer holds no owner of the raster rule"), HoldsOwners(Plain, Rule));
+
+    // The animation rule covers the raster cells.
+    const FAssetPackageData RasterAnimation = CreatePackageData({ AnimationClassName, RasterCellClassName });
+    TestFalse(TEXT("An animation with raster cells holds no owner of the raster rule"), HoldsOwners(RasterAnimation, Rule));
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHasRasterStorageTagTest, "Odyssey.TiledImageMigration.HasRasterStorageTag", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHoldsAnimationOwnersTest, "Odyssey.TiledImageMigration.HoldsOwners.Animations", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
-/** The raster storage tag of one asset marks its whole package. */
-bool FOdysseyHasRasterStorageTagTest::RunTest(const FString& Parameters)
+/** A package holds owners of the animation rule when it imports the animation class, whatever its cells. */
+bool FOdysseyHoldsAnimationOwnersTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    const FAssetData Untagged = CreateAssetData(FAssetDataTagMap());
-    // HasRasterStorageTag() only looks for the key: the value written by the tag writer is set here, but any value marks the package.
-    FAssetDataTagMap Tags;
-    Tags.Add(RasterStorageTag, FString(RasterStorageTiledImage));
-    const FAssetData Tagged = CreateAssetData(MoveTemp(Tags));
+    const FOdysseyLegacyContentRule Rule = CreateAnimationImagesRule();
 
-    const FAssetData UntaggedAssets[] = { Untagged };
-    TestFalse(TEXT("A package whose assets lack the tag is not marked"), HasRasterStorageTag(UntaggedAssets));
-    const FAssetData MixedAssets[] = { Untagged, Tagged };
-    TestTrue(TEXT("A package with one tagged asset is marked"), HasRasterStorageTag(MixedAssets));
-    TestFalse(TEXT("A package without asset is not marked"), HasRasterStorageTag({}));
+    const FAssetPackageData VectorAnimation = CreatePackageData({ AnimationClassName });
+    TestTrue(TEXT("An animation without raster cell is an owner"), HoldsOwners(VectorAnimation, Rule));
+
+    const FAssetPackageData RasterAnimation = CreatePackageData({ AnimationClassName, RasterCellClassName });
+    TestTrue(TEXT("An animation with raster cells is an owner"), HoldsOwners(RasterAnimation, Rule));
+
+    const FAssetPackageData Texture = CreatePackageData({ TEXT("/Script/Engine.Texture2D"), TEXT("/Script/OdysseyTexture.OdysseyTextureLayerImageRaster") });
+    TestFalse(TEXT("A texture with a raster layer is no owner"), HoldsOwners(Texture, Rule));
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFindLegacyPackagesTest, "Odyssey.TiledImageMigration.FindLegacyPackages", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHoldsLegacyContentTest, "Odyssey.TiledImageMigration.HoldsLegacyContent.EachHeldRuleNeedsItsTag", UE::OdysseyTiledImageMigration::Tests::TestFlags)
+
+/** A package is legacy as long as one of the rules whose owners it holds lacks its tag; the tag of another rule does not count. */
+bool FOdysseyHoldsLegacyContentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TiledImageMigration;
+    using namespace UE::OdysseyTiledImageMigration::Tests;
+    const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
+    const FAssetData Untagged = CreateAssetData(FAssetDataTagMap());
+    const FString RendererValue = CreateRendererTagValue();
+    const FAssetData RasterTagged = CreateTaggedAssetData(SavedRasterTag, SavedRasterValue);
+    const FAssetData AnimationTagged = CreateTaggedAssetData(SavedAnimationTag, RendererValue);
+    const FAssetData UntaggedAssets[] = { Untagged };
+    const FAssetData RasterTaggedAssets[] = { RasterTagged };
+    const FAssetData AnimationTaggedAssets[] = { AnimationTagged };
+    const FAssetData BothTaggedAssets[] = { RasterTagged, AnimationTagged };
+
+    const FAssetPackageData VectorAnimation = CreatePackageData({ AnimationClassName });
+    TestTrue(TEXT("An untagged animation without raster cell is legacy"), HoldsLegacyContent(VectorAnimation, UntaggedAssets, Rules));
+    TestTrue(TEXT("The raster tag does not convert an animation"), HoldsLegacyContent(VectorAnimation, RasterTaggedAssets, Rules));
+    TestFalse(TEXT("An animation without raster cell only needs the animation tag"), HoldsLegacyContent(VectorAnimation, AnimationTaggedAssets, Rules));
+
+    const FAssetPackageData RasterAnimation = CreatePackageData({ AnimationClassName, RasterCellClassName });
+    TestTrue(TEXT("An animation with raster cells and the raster tag alone is legacy"), HoldsLegacyContent(RasterAnimation, RasterTaggedAssets, Rules));
+    TestFalse(TEXT("An animation with raster cells only needs the animation tag"), HoldsLegacyContent(RasterAnimation, AnimationTaggedAssets, Rules));
+
+    const FAssetPackageData TextureAndAnimation = CreatePackageData({ AnimationClassName, TEXT("/Script/OdysseyTexture.OdysseyTextureLayerImageRaster") });
+    TestTrue(TEXT("A package of both kinds with the raster tag alone is legacy"), HoldsLegacyContent(TextureAndAnimation, RasterTaggedAssets, Rules));
+    TestTrue(TEXT("A package of both kinds with the animation tag alone is legacy"), HoldsLegacyContent(TextureAndAnimation, AnimationTaggedAssets, Rules));
+    TestFalse(TEXT("A package of both kinds with both tags is not legacy"), HoldsLegacyContent(TextureAndAnimation, BothTaggedAssets, Rules));
+
+    const FAssetPackageData Texture = CreatePackageData({ TEXT("/Script/Engine.Texture2D"), TEXT("/Script/OdysseyTexture.OdysseyTextureLayerImageRaster") });
+    TestFalse(TEXT("A texture with a raster layer only needs the raster tag"), HoldsLegacyContent(Texture, RasterTaggedAssets, Rules));
+
+    const FAssetPackageData Plain = CreatePackageData({ TEXT("/Script/Engine.Texture2D") });
+    TestFalse(TEXT("An untagged package without owner is not legacy"), HoldsLegacyContent(Plain, UntaggedAssets, Rules));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHoldsLegacyContentRendererTest, "Odyssey.TiledImageMigration.HoldsLegacyContent.AnimationOfAnotherRendererIsLegacy", UE::OdysseyTiledImageMigration::Tests::TestFlags)
+
+/** An animation tagged by another renderer is legacy: its images load stale, and a cook refuses it. */
+bool FOdysseyHoldsLegacyContentRendererTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TiledImageMigration;
+    using namespace UE::OdysseyTiledImageMigration::Tests;
+    const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
+    const FAssetPackageData Animation = CreatePackageData({ AnimationClassName });
+    const FString RendererValue = CreateRendererTagValue();
+    const FAssetData TaggedByThisRenderer[] = { CreateTaggedAssetData(SavedAnimationTag, RendererValue) };
+    const FAssetData TaggedByAnotherRenderer[] = { CreateTaggedAssetData(SavedAnimationTag, TEXTVIEW("00000000000000000000000000000001")) };
+    const bool bLegacyWithThisRenderer = HoldsLegacyContent(Animation, TaggedByThisRenderer, Rules);
+    const bool bLegacyWithAnotherRenderer = HoldsLegacyContent(Animation, TaggedByAnotherRenderer, Rules);
+    TestFalse(TEXT("An animation tagged by this renderer is not legacy"), bLegacyWithThisRenderer);
+    TestTrue(TEXT("An animation tagged by another renderer is legacy"), bLegacyWithAnotherRenderer);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHasTagValueTest, "Odyssey.TiledImageMigration.HasTagValue", UE::OdysseyTiledImageMigration::Tests::TestFlags)
+
+/** The tag of one asset marks its whole package, when it has the expected value. */
+bool FOdysseyHasTagValueTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TiledImageMigration;
+    using namespace UE::OdysseyTiledImageMigration::Tests;
+    const FStringView Value = SavedRasterValue;
+    const FAssetData Untagged = CreateAssetData(FAssetDataTagMap());
+    const FAssetData Tagged = CreateTaggedAssetData(SavedRasterTag, Value);
+
+    const FAssetData UntaggedAssets[] = { Untagged };
+    TestFalse(TEXT("A package whose assets lack the tag is not marked"), HasTagValue(UntaggedAssets, SavedRasterTag, Value));
+    const FAssetData MixedAssets[] = { Untagged, Tagged };
+    TestTrue(TEXT("A package with one tagged asset is marked"), HasTagValue(MixedAssets, SavedRasterTag, Value));
+    TestFalse(TEXT("Another value does not mark the package"), HasTagValue(MixedAssets, SavedRasterTag, TEXTVIEW("AnotherValue")));
+    TestFalse(TEXT("Another tag does not mark the package"), HasTagValue(MixedAssets, SavedAnimationTag, Value));
+    TestFalse(TEXT("A package without asset is not marked"), HasTagValue({}, SavedRasterTag, Value));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFindLegacyPackagesTest, "Odyssey.TiledImageMigration.FindLegacyPackages", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
 /**
  * The legacy brush stamps of the plugin are found in the asset registry, with their size, and a plain texture is not.
@@ -227,9 +315,9 @@ bool FOdysseyFindLegacyPackagesTest::RunTest(const FString& Parameters)
     Registry.ScanPathsSynchronous(Paths, /*bForceRescan*/ false);
 
     // The fixtures must stay legacy: resaving the stamps needs a frozen legacy fixture for this test first.
-    const TArray<const UClass*> OwnerClasses = GetRasterOwnerClasses();
-    const bool bStampALegacy = IsLegacyPackage(LegacyStampA, OwnerClasses);
-    const bool bStampBLegacy = IsLegacyPackage(LegacyStampB, OwnerClasses);
+    const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
+    const bool bStampALegacy = IsLegacyPackage(LegacyStampA, Rules);
+    const bool bStampBLegacy = IsLegacyPackage(LegacyStampB, Rules);
     const bool bFixtureALegacy = TestTrue(TEXT("The first fixture stamp of the Odyssey plugin is legacy"), bStampALegacy);
     const bool bFixtureBLegacy = TestTrue(TEXT("The second fixture stamp of the Odyssey plugin is legacy"), bStampBLegacy);
     const TOptional<FAssetPackageData> PlainData = Registry.GetAssetPackageDataCopy(PlainTexture);
@@ -239,12 +327,12 @@ bool FOdysseyFindLegacyPackagesTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    TestFalse(TEXT("A plain texture is not legacy"), IsLegacyPackage(PlainTexture, OwnerClasses));
-    const TArray<FOdysseyLegacyPackage> Packages = FindLegacyPackages(OwnerClasses);
+    TestFalse(TEXT("A plain texture is not legacy"), IsLegacyPackage(PlainTexture, Rules));
+    const TArray<FOdysseyLegacyPackage> Packages = FindLegacyPackages(Rules);
     const FOdysseyLegacyPackage* const FoundA = FindLegacyPackage(Packages, LegacyStampA);
     TestNotNull(TEXT("The first legacy stamp is found"), FoundA);
-    TestTrue(TEXT("The second legacy stamp is found"), ContainsPackage(Packages, LegacyStampB));
-    TestFalse(TEXT("A plain texture is not found"), ContainsPackage(Packages, PlainTexture));
+    TestTrue(TEXT("The second legacy stamp is found"), ContainsPackageNamed<FOdysseyLegacyPackage>(Packages, LegacyStampB));
+    TestFalse(TEXT("A plain texture is not found"), ContainsPackageNamed<FOdysseyLegacyPackage>(Packages, PlainTexture));
 
     // The size of the package file on disk, read without the registry. An uncooked package is a single .uasset file.
     const FString StampAPackageName = LegacyStampA.ToString();
@@ -379,7 +467,7 @@ bool FOdysseyLegacyAssetGroupsUnknownMountPointTest::RunTest(const FString& Para
     bool bEnginePackageGrouped = false;
     for (const FOdysseyLegacyAssetGroup& Group : Groups)
     {
-        bEnginePackageGrouped |= ContainsPackage(Group.Packages, Fixture.EnginePackage);
+        bEnginePackageGrouped |= ContainsPackageNamed<FOdysseyLegacyPackage>(Group.Packages, Fixture.EnginePackage);
     }
     TestFalse(TEXT("The package of the engine content is in no group"), bEnginePackageGrouped);
     return true;

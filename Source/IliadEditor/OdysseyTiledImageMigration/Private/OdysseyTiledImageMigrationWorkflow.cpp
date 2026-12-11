@@ -8,6 +8,7 @@
 #include "Misc/MessageDialog.h"
 
 #include "OdysseyLegacyAssetGroup.h"
+#include "OdysseyLegacyContentRule.h"
 #include "OdysseyLegacyPackageConversion.h"
 #include "OdysseyLegacyPackageScanner.h"
 #include "OdysseyTiledImageMigrationSettings.h"
@@ -109,8 +110,8 @@ void Run()
         return;
     }
 
-    const TArray<const UClass*> OwnerClasses = GetRasterOwnerClasses();
-    const TArray<FOdysseyLegacyPackage> Packages = FindLegacyPackages(OwnerClasses);
+    const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
+    const TArray<FOdysseyLegacyPackage> Packages = FindLegacyPackages(Rules);
     const TArray<FOdysseyLegacyAssetGroup> Groups = CreateLegacyAssetGroups(Packages);
     if (Groups.IsEmpty())
     {

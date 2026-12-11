@@ -47,4 +47,4 @@ Each page covers one subsystem and stays short: the details live in the comments
 | OdysseyAnimationEditor | Editor | Animation layers, cells, lighttables, the animation layer stack and its user data. |
 | OdysseyTexture | Editor | Texture layers and the texture layer stack. |
 | OdysseyPainterEditor | Editor | The painter editor: tools, paint engine, raster selection, sources, shortcuts. |
-| OdysseyTiledImageMigration | Editor | One-pass, project-wide conversion of legacy raster layers and cells to tiled images: startup offer, Tools menu entry and `Odyssey.MigrateToTiledImages`. Transitional. |
+| OdysseyTiledImageMigration | Editor | Conversion of the content saved by an older version. Completes the animations as they load (`FOdysseyLegacyAnimationLoadHandler`: editor user data, report of frame textures). Converts the project in one pass, one rule per kind of asset (`FOdysseyLegacyContentRule`): raster layers of textures to tiled images, animations to saved images. Startup offer, Tools menu entry and `Odyssey.MigrateToTiledImages`. Transitional. |

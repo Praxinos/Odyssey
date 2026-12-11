@@ -9,13 +9,13 @@
 /** Tells whether a saved image shows a run of frames of an animation, or why none is known to. */
 enum class EOdysseyAnimationRunImageStatus : uint8
 {
-    /** A current image is known to be rendered from the content of the run: the run reuses it. */
+    /** An up to date image is known to be rendered from the content of the run: the run reuses it. */
     Matched,
 
-    /** The image the frames showed is current, and known to be rendered from another content or at another size. */
+    /** The image the frames showed is up to date, and known to be rendered from another content or at another size. */
     ReferenceDiffers,
 
-    /** The image the frames showed is current, and nothing tells which content it was rendered from. */
+    /** The image the frames showed is up to date, and nothing tells which content it was rendered from. */
     NoReference,
 
     /** The image the frames showed is stale. */

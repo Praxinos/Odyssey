@@ -47,7 +47,7 @@ FOdysseyAnimationImage MakeImage(const TConstArrayView<FColor> Pixels, const FIn
     return FOdysseyAnimationImage::Create(Owner, Size, PixelsBuffer, State);
 }
 
-/** Returns current images of the given size, each holding MakePixels() of its index. */
+/** Returns up to date images of the given size, each holding MakePixels() of its index. */
 TArray<FOdysseyAnimationImage> MakeImages(const int32 NumImages, const FIntPoint Size, const uint8 FirstAlpha)
 {
     TArray<FOdysseyAnimationImage> Images;
@@ -55,7 +55,7 @@ TArray<FOdysseyAnimationImage> MakeImages(const int32 NumImages, const FIntPoint
     for (int32 ImageIndex = 0; ImageIndex < NumImages; ImageIndex++)
     {
         const TArray<FColor> Pixels = MakePixels(ImageIndex, Size, FirstAlpha);
-        FOdysseyAnimationImage Image = MakeImage(Pixels, Size, EOdysseyAnimationImageState::Current);
+        FOdysseyAnimationImage Image = MakeImage(Pixels, Size, EOdysseyAnimationImageState::UpToDate);
         Images.Add(MoveTemp(Image));
     }
     return Images;
@@ -85,7 +85,7 @@ TUniquePtr<FOdysseyAnimationCookedImages> Cook(
     return FOdysseyAnimationCooker::Cook(TEXTVIEW("TestAnimation"), Images, RunTable, Resolver, Platform);
 }
 
-/** Cooks current images of the given size for Windows; null, with a test error, without the Windows platform. */
+/** Cooks up to date images of the given size for Windows; null, with a test error, without the Windows platform. */
 TUniquePtr<FOdysseyAnimationCookedImages> CookForWindows(FAutomationTestBase& Test, const int32 NumImages, const FIntPoint Size, const uint8 FirstAlpha, const TextureCompressionSettings CompressionSettings)
 {
     const ITargetPlatform* const Platform = Odyssey::AnimationTests::FindWindowsPlatform(Test);
@@ -216,9 +216,9 @@ bool FOdysseyAnimationCookerAlphaSharedTest::RunTest(const FString& Parameters)
     const TArray<FColor> TransparentPixels = MakePixels(1, Size, 128);
     TArray<FOdysseyAnimationImage> Images;
     Images.Reserve(3);
-    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::Current);
-    FOdysseyAnimationImage TransparentImage = MakeImage(TransparentPixels, Size, EOdysseyAnimationImageState::Current);
-    FOdysseyAnimationImage LastOpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::Current);
+    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
+    FOdysseyAnimationImage TransparentImage = MakeImage(TransparentPixels, Size, EOdysseyAnimationImageState::UpToDate);
+    FOdysseyAnimationImage LastOpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
     // The transparent image is neither the first nor the last.
     Images.Add(MoveTemp(OpaqueImage));
     Images.Add(MoveTemp(TransparentImage));
@@ -247,7 +247,7 @@ bool FOdysseyAnimationCookerSavedAlphaTest::RunTest(const FString& Parameters)
 
     const FIntPoint Size(4, 4);
     const TArray<FColor> OpaquePixels = MakePixels(0, Size, 255);
-    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::Current);
+    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
     TArray<uint8> Bytes;
     FMemoryWriter Writer(Bytes, true);
     OpaqueImage.Serialize(Writer, nullptr);

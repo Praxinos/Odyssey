@@ -41,8 +41,10 @@ namespace UnrealBuildTool.Rules
                     "ToolMenus",
                     "UnrealEd",
 
+                    "OdysseyAnimation",
                     "OdysseyAnimationEditor",
                     "OdysseyImaging",
+                    "OdysseyRendering",
                     "OdysseyTexture",
                 }
                 );

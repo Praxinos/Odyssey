@@ -713,6 +713,13 @@ UOdysseyAnimation::OnLegacyEditorDataLoaded()
     return delegate;
 }
 
+UOdysseyAnimation::FOnLegacyFramesLoaded&
+UOdysseyAnimation::OnLegacyFramesLoaded()
+{
+    static FOnLegacyFramesLoaded Delegate;
+    return Delegate;
+}
+
 #endif
 
 #if WITH_EDITOR
@@ -729,8 +736,16 @@ UOdysseyAnimation::MarkImagesToRender()
     MarkPackageDirty();
 }
 
+bool
+UOdysseyAnimation::AreAllImagesUpToDate() const
+{
+    const TConstArrayView<FOdysseyAnimationImage> SavedImages = Images.GetImages();
+    const EOdysseyAnimationSavedImagesStatus Status = FOdysseyAnimationCooker::FindSavedImagesStatus(SavedImages, RunTable);
+    return Status == EOdysseyAnimationSavedImagesStatus::UpToDate;
+}
+
 void
-UOdysseyAnimation::AdoptLoadedImages()
+UOdysseyAnimation::InitializeImageReferences()
 {
     // An object of the content may revise what it renders in its own PostLoad, and nothing orders it before this one.
     TArray<UObject*> ContentObjects;
@@ -745,7 +760,7 @@ UOdysseyAnimation::AdoptLoadedImages()
         return;
     }
 
-    Images.Adopt(*this, RunTable);
+    Images.InitializeReferencesFromRuns(*this, RunTable);
 }
 
 bool
@@ -1035,7 +1050,8 @@ UOdysseyAnimation::PostLoad()
     const UPackage* Package = GetPackage();
     const bool bIsCooked = Package->HasAnyPackageFlags(PKG_Cooked);
     const int32 Version = GetLinkerCustomVersion(FOdysseyAnimationObjectVersion::GUID);
-    if (!bIsCooked && Version < FOdysseyAnimationObjectVersion::FramesStoredAsImagesAndRuns)
+    const bool bHasLegacyFrames = !bIsCooked && Version < FOdysseyAnimationObjectVersion::FramesStoredAsImagesAndRuns;
+    if (bHasLegacyFrames)
     {
         MigrateLegacyFrameTextures();
     }
@@ -1046,7 +1062,12 @@ UOdysseyAnimation::PostLoad()
         OnLegacyEditorDataLoaded().Broadcast(this);
 
     // Last: the legacy editor data, once moved, is content like any other.
-    AdoptLoadedImages();
+    InitializeImageReferences();
+
+    if (bHasLegacyFrames)
+    {
+        OnLegacyFramesLoaded().Broadcast(this);
+    }
 #endif
 }
 

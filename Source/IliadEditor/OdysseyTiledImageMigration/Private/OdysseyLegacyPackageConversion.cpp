@@ -21,6 +21,7 @@
 #include "UObject/UObjectHash.h"
 #include "UObject/UObjectIterator.h"
 
+#include "OdysseyLegacyContentRule.h"
 #include "OdysseyTiledImageMigrationLog.h"
 
 #define LOCTEXT_NAMESPACE "OdysseyTiledImageMigration"
@@ -241,7 +242,7 @@ TSet<FName> FindUnwritablePackages(TConstArrayView<FName> PackageNames)
 }
 
 /**
- * Returns the package, loading it when needed: its raster content migrates when it is loaded.
+ * Returns the package, loading it when needed: the load converts its legacy content, and the save writes it converted.
  * Null when it cannot be loaded or holds no asset.
  */
 UPackage* FindOrLoadPackage(FName PackageName)
@@ -382,7 +383,7 @@ void MarkStillLegacyPackages(TArrayView<FOdysseyLegacyPackageOutcome> InOutOutco
     // The registry updates the package data of a saved file only when it rescans it.
     IAssetRegistry& Registry = IAssetRegistry::GetChecked();
     Registry.ScanFilesSynchronous(Filenames, /*bForceRescan*/ true);
-    const TArray<const UClass*> OwnerClasses = Odyssey::TiledImageMigration::GetRasterOwnerClasses();
+    const TArray<FOdysseyLegacyContentRule> Rules = Odyssey::TiledImageMigration::GetLegacyContentRules();
     for (FOdysseyLegacyPackageOutcome& Outcome : InOutOutcomes)
     {
         if (Outcome.Outcome != EOdysseyLegacyConversionOutcome::Saved)
@@ -390,9 +391,9 @@ void MarkStillLegacyPackages(TArrayView<FOdysseyLegacyPackageOutcome> InOutOutco
             continue;
         }
 
-        if (Odyssey::TiledImageMigration::IsLegacyPackage(Outcome.PackageName, OwnerClasses))
+        if (Odyssey::TiledImageMigration::IsLegacyPackage(Outcome.PackageName, Rules))
         {
-            UE_LOGF(LogOdysseyTiledImageMigration, Warning, "%ls was saved but still uses the legacy storage.", *Outcome.PackageName.ToString());
+            UE_LOGF(LogOdysseyTiledImageMigration, Warning, "%ls was saved but still holds legacy content.", *Outcome.PackageName.ToString());
             Outcome.Outcome = EOdysseyLegacyConversionOutcome::StillLegacy;
         }
     }

@@ -7,13 +7,24 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "UObject/CoreRedirects.h"
 
-#include "LayerStack/Cells/CellImageRaster/OdysseyAnimationCellImageRaster.h"
-#include "LayerStack/OdysseyTextureLayerImageRaster.h"
-#include "OdysseyRasterStorageTag.h"
+#include "OdysseyLegacyContentRule.h"
 #include "OdysseyTiledImageMigrationLog.h"
 
 namespace UE::OdysseyTiledImageMigration::Private
 {
+/** A set of rules: bit N stands for the rule of index N. */
+using FRuleSet = uint32;
+
+/** A package holding owners of some rules. */
+struct FOwnerPackage
+{
+    /** The package, with the size of its file. */
+    FOdysseyLegacyPackage Package;
+
+    /** The rules whose owners the package holds. */
+    FRuleSet HeldRules = 0;
+};
+
 /** Returns true when the imported class, as named in the package file, is one of the owner classes once redirected. */
 bool IsOwnerClass(FName ImportedClass, TConstArrayView<const UClass*> OwnerClasses)
 {
@@ -32,28 +43,52 @@ bool IsOwnerClass(FName ImportedClass, TConstArrayView<const UClass*> OwnerClass
     return false;
 }
 
-/**
- * Returns true when the package holds raster owners, as HoldsRasterOwners() defines it.
- * @param InOutOwnerClassCache Whether each imported class name already met is an owner class: most packages share the
- *                             same few classes, whose redirects are then resolved once.
- */
-bool HoldsRasterOwnersCached(const FAssetPackageData& PackageData, TConstArrayView<const UClass*> OwnerClasses, TMap<FName, bool>& InOutOwnerClassCache)
+/** Returns the rules that have the imported class among their owner classes. */
+FRuleSet FindRulesOwning(FName ImportedClass, TConstArrayView<FOdysseyLegacyContentRule> Rules)
 {
+    FRuleSet OwningRules = 0;
+    for (int32 RuleIndex = 0; RuleIndex < Rules.Num(); RuleIndex++)
+    {
+        if (IsOwnerClass(ImportedClass, Rules[RuleIndex].OwnerClasses))
+        {
+            OwningRules |= FRuleSet(1) << RuleIndex;
+        }
+    }
+    return OwningRules;
+}
+
+/**
+ * Returns the rules whose owners the package holds, as HoldsOwners() defines it.
+ * @param InOutOwningRulesCache The rules owning each imported class name already met: most packages share the same
+ *                              few classes, whose redirects are then resolved once.
+ */
+FRuleSet FindHeldRules(const FAssetPackageData& PackageData, TConstArrayView<FOdysseyLegacyContentRule> Rules, TMap<FName, FRuleSet>& InOutOwningRulesCache)
+{
+    FRuleSet HeldRules = 0;
     for (const FName ImportedClass : PackageData.ImportedClasses)
     {
-        bool* const bCachedOwner = InOutOwnerClassCache.Find(ImportedClass);
-        bool bOwner = false;
-        if (bCachedOwner)
+        const FRuleSet* const CachedRules = InOutOwningRulesCache.Find(ImportedClass);
+        if (CachedRules)
         {
-            bOwner = *bCachedOwner;
-        }
-        else
-        {
-            bOwner = IsOwnerClass(ImportedClass, OwnerClasses);
-            InOutOwnerClassCache.Add(ImportedClass, bOwner);
+            HeldRules |= *CachedRules;
+            continue;
         }
 
-        if (bOwner)
+        const FRuleSet OwningRules = FindRulesOwning(ImportedClass, Rules);
+        InOutOwningRulesCache.Add(ImportedClass, OwningRules);
+        HeldRules |= OwningRules;
+    }
+    return HeldRules;
+}
+
+/** Returns true when, for one of the held rules, none of the assets of the package has the tag of the rule with its value. */
+bool LacksTagOfHeldRule(TConstArrayView<FAssetData> PackageAssets, TConstArrayView<FOdysseyLegacyContentRule> Rules, FRuleSet HeldRules)
+{
+    for (int32 RuleIndex = 0; RuleIndex < Rules.Num(); RuleIndex++)
+    {
+        const FOdysseyLegacyContentRule& Rule = Rules[RuleIndex];
+        const bool bHeld = (HeldRules & (FRuleSet(1) << RuleIndex)) != 0;
+        if (bHeld && !Odyssey::TiledImageMigration::HasTagValue(PackageAssets, Rule.ConvertedTag, Rule.ConvertedValue))
         {
             return true;
         }
@@ -61,32 +96,37 @@ bool HoldsRasterOwnersCached(const FAssetPackageData& PackageData, TConstArrayVi
     return false;
 }
 
-/** Returns true when none of the assets of the package has RasterStorageTag. */
-bool LacksRasterStorageTag(const IAssetRegistry& Registry, FName PackageName)
+/** Returns the assets saved in a package, as the asset registry knows them. */
+TArray<FAssetData> FindSavedAssets(const IAssetRegistry& Registry, FName PackageName)
 {
     TArray<FAssetData> Assets;
     Registry.GetAssetsByPackageName(PackageName, Assets, /*bIncludeOnlyOnDiskAssets*/ true);
-    return !Odyssey::TiledImageMigration::HasRasterStorageTag(Assets);
+    return Assets;
 }
 }
 
 namespace Odyssey::TiledImageMigration
 {
-TArray<const UClass*> GetRasterOwnerClasses()
+bool HoldsOwners(const FAssetPackageData& PackageData, const FOdysseyLegacyContentRule& Rule)
 {
-    const UClass* const LayerClass = UOdysseyTextureLayerImageRaster::StaticClass();
-    const UClass* const CellClass = UOdysseyAnimationCellImageRaster::StaticClass();
-    return { LayerClass, CellClass };
+    using namespace UE::OdysseyTiledImageMigration::Private;
+    const TConstArrayView<FOdysseyLegacyContentRule> Rules = MakeArrayView(&Rule, 1);
+    TMap<FName, FRuleSet> OwningRulesCache;
+    return FindHeldRules(PackageData, Rules, OwningRulesCache) != 0;
 }
 
-bool HoldsRasterOwners(const FAssetPackageData& PackageData, TConstArrayView<const UClass*> OwnerClasses)
+bool HoldsLegacyContent(const FAssetPackageData& PackageData, TConstArrayView<FAssetData> PackageAssets, TConstArrayView<FOdysseyLegacyContentRule> Rules)
 {
-    TMap<FName, bool> OwnerClassCache;
-    return UE::OdysseyTiledImageMigration::Private::HoldsRasterOwnersCached(PackageData, OwnerClasses, OwnerClassCache);
+    using namespace UE::OdysseyTiledImageMigration::Private;
+    check(Rules.Num() <= 32);
+    TMap<FName, FRuleSet> OwningRulesCache;
+    const FRuleSet HeldRules = FindHeldRules(PackageData, Rules, OwningRulesCache);
+    return LacksTagOfHeldRule(PackageAssets, Rules, HeldRules);
 }
 
-bool IsLegacyPackage(FName PackageName, TConstArrayView<const UClass*> OwnerClasses)
+bool IsLegacyPackage(FName PackageName, TConstArrayView<FOdysseyLegacyContentRule> Rules)
 {
+    using namespace UE::OdysseyTiledImageMigration::Private;
     check(IsInGameThread());
     const IAssetRegistry& Registry = IAssetRegistry::GetChecked();
     const TOptional<FAssetPackageData> PackageData = Registry.GetAssetPackageDataCopy(PackageName);
@@ -96,37 +136,37 @@ bool IsLegacyPackage(FName PackageName, TConstArrayView<const UClass*> OwnerClas
         return false;
     }
 
-    if (!HoldsRasterOwners(*PackageData, OwnerClasses))
-    {
-        return false;
-    }
-    return UE::OdysseyTiledImageMigration::Private::LacksRasterStorageTag(Registry, PackageName);
+    const TArray<FAssetData> Assets = FindSavedAssets(Registry, PackageName);
+    return HoldsLegacyContent(*PackageData, Assets, Rules);
 }
 
-TArray<FOdysseyLegacyPackage> FindLegacyPackages(TConstArrayView<const UClass*> OwnerClasses)
+TArray<FOdysseyLegacyPackage> FindLegacyPackages(TConstArrayView<FOdysseyLegacyContentRule> Rules)
 {
     using namespace UE::OdysseyTiledImageMigration::Private;
     TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::TiledImageMigration::FindLegacyPackages);
     check(IsInGameThread());
+    check(Rules.Num() <= 32);
     const IAssetRegistry& Registry = IAssetRegistry::GetChecked();
-    TArray<FOdysseyLegacyPackage> OwnerPackages;
-    TMap<FName, bool> OwnerClassCache;
+    TArray<FOwnerPackage> OwnerPackages;
+    TMap<FName, FRuleSet> OwningRulesCache;
     // Called within the registry lock, which forbids reading the tags of the assets: they are read once the enumeration ends.
-    Registry.EnumerateAllPackages([&OwnerPackages, &OwnerClassCache, OwnerClasses](FName PackageName, const FAssetPackageData& PackageData) -> void
+    Registry.EnumerateAllPackages([&OwnerPackages, &OwningRulesCache, Rules](FName PackageName, const FAssetPackageData& PackageData) -> void
     {
-        if (HoldsRasterOwnersCached(PackageData, OwnerClasses, OwnerClassCache))
+        const FRuleSet HeldRules = FindHeldRules(PackageData, Rules, OwningRulesCache);
+        if (HeldRules != 0)
         {
-            OwnerPackages.Add({ PackageName, PackageData.DiskSize });
+            OwnerPackages.Add({ { PackageName, PackageData.DiskSize }, HeldRules });
         }
     });
 
     TArray<FOdysseyLegacyPackage> Packages;
     Packages.Reserve(OwnerPackages.Num());
-    for (const FOdysseyLegacyPackage& Package : OwnerPackages)
+    for (const FOwnerPackage& OwnerPackage : OwnerPackages)
     {
-        if (LacksRasterStorageTag(Registry, Package.PackageName))
+        const TArray<FAssetData> Assets = FindSavedAssets(Registry, OwnerPackage.Package.PackageName);
+        if (LacksTagOfHeldRule(Assets, Rules, OwnerPackage.HeldRules))
         {
-            Packages.Add(Package);
+            Packages.Add(OwnerPackage.Package);
         }
     }
 

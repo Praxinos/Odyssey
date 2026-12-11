@@ -322,7 +322,7 @@ bool FOdysseyAnimationCompressImageTest::RunTest(const FString& Parameters)
 
     UPackage* const Owner = GetTransientPackage();
     const FSharedBuffer ImagePixels = FSharedBuffer::Clone(PixelsView);
-    const FOdysseyAnimationImage Image = FOdysseyAnimationImage::Create(Owner, ImageSize, ImagePixels, EOdysseyAnimationImageState::Current);
+    const FOdysseyAnimationImage Image = FOdysseyAnimationImage::Create(Owner, ImageSize, ImagePixels, EOdysseyAnimationImageState::UpToDate);
     const FSharedBuffer Block = FOdysseyAnimationImageCompressor::Compress(Image, *Format, TEXTVIEW("ImageGivesBlockOfItsPixels"));
     const bool bHaveSameBytes = HaveSameBytes(Block, ExpectedBlock);
     TestTrue(TEXT("Same bytes"), bHaveSameBytes);
