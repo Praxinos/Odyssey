@@ -37,6 +37,17 @@ public:
     [[nodiscard]] static FOdysseyAnimationBakedFrame Create(TNotNull<UObject*> Owner, int32 Exposure, TConstArrayView<FOdysseyRenderingCompositionEntry> RenderingComposition, FIntPoint Size, FSharedBuffer Pixels);
 
     /**
+     * @brief Creates a baked frame showing the image of another one
+     *
+     * @param Owner The object that serializes the frame
+     * @param Source The frame whose pixels and size are shared
+     * @param Exposure The number of consecutive animation frames showing this image
+     * @param RenderingComposition The rendering composition the image was rendered from
+     * @return The baked frame, or an unset optional, with an error logged, when the pixels of Source cannot be loaded
+     */
+    [[nodiscard]] static TOptional<FOdysseyAnimationBakedFrame> CreateWithPixelsOf(TNotNull<UObject*> Owner, const FOdysseyAnimationBakedFrame& Source, int32 Exposure, TConstArrayView<FOdysseyRenderingCompositionEntry> RenderingComposition);
+
+    /**
      * @brief Creates a baked frame from a frame baked as a texture before frames were baked as pixels
      *
      * @param Owner The object that serializes the frame

@@ -24,6 +24,19 @@ FOdysseyAnimationBakedFrame::Create(const TNotNull<UObject*> Owner, const int32 
 }
 
 TOptional<FOdysseyAnimationBakedFrame>
+FOdysseyAnimationBakedFrame::CreateWithPixelsOf(const TNotNull<UObject*> Owner, const FOdysseyAnimationBakedFrame& Source, const int32 Exposure, const TConstArrayView<FOdysseyRenderingCompositionEntry> RenderingComposition)
+{
+    // In memory for a frame baked in this editor session: the buffer is shared, not copied.
+    FSharedBuffer Pixels = Source.GetPixels();
+    if (Pixels.IsNull())
+    {
+        return {};
+    }
+
+    return Create(Owner, Exposure, RenderingComposition, Source.Size, MoveTemp(Pixels));
+}
+
+TOptional<FOdysseyAnimationBakedFrame>
 FOdysseyAnimationBakedFrame::CreateFromLegacyFrame(const TNotNull<UObject*> Owner, const FOdysseyAnimationFrame& LegacyFrame)
 {
     UTexture2D* Texture = LegacyFrame.Texture;
