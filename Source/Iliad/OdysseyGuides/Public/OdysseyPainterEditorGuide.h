@@ -17,6 +17,8 @@ enum class EOdysseyPainterEditorGuideType : uint8
     Line,
     /** An ellipse with an editable center, radii, and rotation. */
     Ellipse,
+    /** Two families of evenly spaced perpendicular lines, with an editable origin, spacing, and rotation. */
+    Grid,
     /** Default value for UOdysseyPainterEditorGuide. */
     Undefined
 };
