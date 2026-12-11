@@ -4,13 +4,17 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "EditorUndoClient.h"
 #include "Framework/Docking/TabManager.h"
 #include "Toolkits/AssetEditorToolkit.h"
+#include "Types/SlateEnums.h"
 #include "UObject/GCObject.h"
 
+class FUICommandList;
 class IDetailsView;
 class SDockTab;
 class SGraphEditor;
+class UEdGraphNode;
 class UInteractiveStoryboardBoard;
 class UInteractiveStoryboardBoardGraph;
 
@@ -18,6 +22,8 @@ namespace Odyssey
 {
 namespace InteractiveStoryboard
 {
+
+class FInteractiveStoryboardBoardEditorViewModel;
 
 /**
  * Editor of a board of an interactive storyboard.
@@ -39,14 +45,25 @@ namespace InteractiveStoryboard
  * UInteractiveStoryboardBoardGraph): the board stays the only source
  * of truth, and is the only object saved.
  *
- * @note For now, the Graph tab and the Details tab (the properties of
- *       the board) have a content: the other tabs are placeholders.
+ * The selection is shared by the tabs through a view-model (see
+ * FInteractiveStoryboardBoardEditorViewModel). The commands of the
+ * graph (delete, rename, duplicate) edit the board through the
+ * view-model, inside a transaction, so they can be undone; the tabs
+ * are refreshed after an undo or a redo.
+ *
+ * @note For now, the Graph tab and the Details tab have a content:
+ *       the other tabs are placeholders.
  */
 class FInteractiveStoryboardBoardEditorToolkit
     : public FAssetEditorToolkit
     , public FGCObject
+    , public FEditorUndoClient
 {
 public:
+    /** Detach the graph of the board, which outlives the editor until the next garbage collection. */
+    virtual ~FInteractiveStoryboardBoardEditorToolkit() override;
+
+    /** Create an editor not opened yet (see Initialize()). */
     FInteractiveStoryboardBoardEditorToolkit() = default;
 
 public:
@@ -73,6 +90,12 @@ public:
     virtual FString GetReferencerName() const override;
     //~ End FGCObject
 
+    //~ Begin FEditorUndoClient
+    virtual bool MatchesContext( const FTransactionContext& InContext, const TArray<TPair<UObject*, FTransactionObjectEvent>>& TransactionObjectContexts ) const override;
+    virtual void PostUndo( bool bSuccess ) override;
+    virtual void PostRedo( bool bSuccess ) override;
+    //~ End FEditorUndoClient
+
 private:
     /** Create the default layout of the tabs. */
     TSharedRef<FTabManager::FLayout> CreateLayout() const;
@@ -85,6 +108,45 @@ private:
 
     /** Create the Details tab. */
     TSharedRef<SDockTab> SpawnDetailsTab( const FSpawnTabArgs& Args );
+
+    /** Create the graph editor of the Graph tab, with its commands. */
+    void CreateGraphEditor();
+
+    /** Give the selection of the graph editor to the view-model. */
+    void HandleGraphSelectionChanged( const TSet<UObject*>& SelectedNodes );
+
+    /** Show the selection of the view-model in the Details tab and in the graph editor. */
+    void HandleViewModelSelectionChanged();
+
+    /** Return true if the title edited in place of a node is a valid name for the node. */
+    bool HandleVerifyNodeTitle( const FText& NewTitle, UEdGraphNode* Node, FText& OutErrorMessage );
+
+    /** Rename a node, after its title is edited in place. */
+    void HandleNodeTitleCommitted( const FText& NewTitle, ETextCommit::Type CommitType, UEdGraphNode* Node );
+
+    /** Refresh the tabs after an undo or a redo changed the board. */
+    void RefreshAfterUndo();
+
+    /** Remove the selected nodes from the board. */
+    void DeleteSelectedNodes();
+
+    /** Return true if nodes are selected. */
+    bool CanDeleteSelectedNodes() const;
+
+    /** Start the edition in place of the title of the selected node. */
+    void RenameSelectedNode();
+
+    /** Return true if one node is selected. */
+    bool CanRenameSelectedNode() const;
+
+    /** Duplicate the selected panels. */
+    void DuplicateSelectedPanels();
+
+    /** Return true if panels are selected. */
+    bool CanDuplicateSelectedPanels() const;
+
+    /** Select all the nodes of the graph. */
+    void SelectAllNodes();
 
 public:
     /** Name of the board editors, returned by GetToolkitFName(). */
@@ -112,8 +174,17 @@ private:
     /** Graph of the edited board, shown by the Graph tab. */
     TObjectPtr<UInteractiveStoryboardBoardGraph> Graph;
 
+    /** Selection shared by the tabs, and editions of the selection. */
+    TSharedPtr<FInteractiveStoryboardBoardEditorViewModel> ViewModel;
+
+    /** Commands of the graph editor: delete, rename, duplicate, select all. */
+    TSharedPtr<FUICommandList> GraphCommands;
+
     /** Graph editor of the Graph tab. */
     TSharedPtr<SGraphEditor> GraphEditor;
+
+    /** True while the selection is copied between the graph editor and the view-model, to not copy it back. */
+    bool bIsSyncingSelection { false };
 
     /** Details view of the Details tab. */
     TSharedPtr<IDetailsView> DetailsView;

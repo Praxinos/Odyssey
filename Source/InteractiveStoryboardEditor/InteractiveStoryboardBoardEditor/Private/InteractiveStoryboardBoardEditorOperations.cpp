@@ -75,11 +75,66 @@ FInteractiveStoryboardBoardEditorOperations::RenamePanel( UInteractiveStoryboard
     if( !Panel || !Board.GetPanels().Contains( Panel ) )
         return false;
 
+    // The name displayed for the panel is already this one (its label, or else the name of its content): nothing to edit
+    if( Label.EqualTo( Panel->GetDisplayName() ) )
+        return false;
+
     Panel->Modify();
     Panel->SetLabel( Label );
 
     OnBoardEdited().Broadcast( Board );
     return true;
+}
+
+TArray<UInteractiveStoryboardPanel*>
+FInteractiveStoryboardBoardEditorOperations::DuplicatePanels( UInteractiveStoryboardBoard& Board, const TArray<UInteractiveStoryboardPanel*>& Panels, const FIntPoint& Offset )
+{
+    const TArray<UInteractiveStoryboardPanel*> BoardPanels = Board.GetPanels();
+
+    // Duplicate of each original, by the id of the original
+    TMap<FGuid, UInteractiveStoryboardPanel*> DuplicateByOriginalId;
+    TArray<UInteractiveStoryboardPanel*> Duplicates;
+    for( UInteractiveStoryboardPanel* Panel : Panels )
+    {
+        if( !Panel || !BoardPanels.Contains( Panel ) || DuplicateByOriginalId.Contains( Panel->GetId() ) )
+            continue;
+
+        if( Duplicates.IsEmpty() )
+        {
+            Board.Modify();
+        }
+
+        // The duplicate comes with the id of its original: the board gives it a new id when it is added
+        UInteractiveStoryboardPanel* Duplicate = DuplicateObject<UInteractiveStoryboardPanel>( Panel, &Board );
+        Duplicate->SetFlags( RF_Transactional );
+        // The duplicate of a panel never placed is not placed either: the graph lays it out with the other panels
+        const TOptional<FIntPoint> OriginalPosition = Panel->GetEditorNodePosition();
+        if( OriginalPosition.IsSet() )
+        {
+            Duplicate->SetEditorNodePosition( OriginalPosition.GetValue() + Offset );
+        }
+        DuplicateByOriginalId.Add( Panel->GetId(), Duplicate );
+        Board.AddPanel( Duplicate );
+        Duplicates.Add( Duplicate );
+    }
+
+    if( Duplicates.IsEmpty() )
+        return Duplicates;
+
+    // AddLink() changes the links: iterate on a copy
+    const TArray<FInteractiveStoryboardLink> Links = Board.GetLinks();
+    for( const FInteractiveStoryboardLink& Link : Links )
+    {
+        UInteractiveStoryboardPanel* const* SourceDuplicate = DuplicateByOriginalId.Find( Link.Source.Panel );
+        UInteractiveStoryboardPanel* const* TargetDuplicate = DuplicateByOriginalId.Find( Link.Target.Panel );
+        if( SourceDuplicate && TargetDuplicate )
+        {
+            Board.AddLink( FInteractiveStoryboardEndpoint( ( *SourceDuplicate )->GetId(), Link.Source.Value ), FInteractiveStoryboardEndpoint( ( *TargetDuplicate )->GetId(), Link.Target.Value ) );
+        }
+    }
+
+    OnBoardEdited().Broadcast( Board );
+    return Duplicates;
 }
 
 FName
@@ -104,6 +159,18 @@ bool
 FInteractiveStoryboardBoardEditorOperations::AddOutputValue( UInteractiveStoryboardBoard& Board, FName Value, const FIntPoint& Position, FText* OutReason )
 {
     return AddBoardValue( Board, Value, /* bIsInput */ false, Position, OutReason );
+}
+
+bool
+FInteractiveStoryboardBoardEditorOperations::CanRenameInputValue( const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, FText* OutReason )
+{
+    return CanRenameBoardValue( Board, OldValue, NewValue, /* bIsInput */ true, OutReason );
+}
+
+bool
+FInteractiveStoryboardBoardEditorOperations::CanRenameOutputValue( const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, FText* OutReason )
+{
+    return CanRenameBoardValue( Board, OldValue, NewValue, /* bIsInput */ false, OutReason );
 }
 
 bool
@@ -135,6 +202,13 @@ FInteractiveStoryboardBoardEditorOperations::Link( UInteractiveStoryboardBoard& 
     if( !Board.CanLink( Source, Target, OutReason ) )
         return false;
 
+    // The source already has this link, and only this one: nothing to edit
+    const TArray<FInteractiveStoryboardLink>& Links = Board.GetLinks();
+    const int32 SourceLinkCount = Links.FilterByPredicate( [&Source]( const FInteractiveStoryboardLink& Link ) { return Link.Source == Source; } ).Num();
+    const bool bHasLink = Links.ContainsByPredicate( [&Source, &Target]( const FInteractiveStoryboardLink& Link ) { return Link.Source == Source && Link.Target == Target; } );
+    if( bHasLink && SourceLinkCount == 1 )
+        return true;
+
     Board.Modify();
     Board.RemoveLinks( Source );
     Board.AddLink( Source, Target );
@@ -146,9 +220,11 @@ FInteractiveStoryboardBoardEditorOperations::Link( UInteractiveStoryboardBoard& 
 bool
 FInteractiveStoryboardBoardEditorOperations::Unlink( UInteractiveStoryboardBoard& Board, const FInteractiveStoryboardEndpoint& Source )
 {
-    Board.Modify();
-    if( Board.RemoveLinks( Source ) == 0 )
+    if( !Board.GetLinks().ContainsByPredicate( [&Source]( const FInteractiveStoryboardLink& Link ) { return Link.Source == Source; } ) )
         return false;
+
+    Board.Modify();
+    Board.RemoveLinks( Source );
 
     OnBoardEdited().Broadcast( Board );
     return true;
@@ -157,9 +233,11 @@ FInteractiveStoryboardBoardEditorOperations::Unlink( UInteractiveStoryboardBoard
 bool
 FInteractiveStoryboardBoardEditorOperations::UnlinkTarget( UInteractiveStoryboardBoard& Board, const FInteractiveStoryboardEndpoint& Target )
 {
-    Board.Modify();
-    if( Board.RemoveLinksTo( Target ) == 0 )
+    if( !Board.GetLinks().ContainsByPredicate( [&Target]( const FInteractiveStoryboardLink& Link ) { return Link.Target == Target; } ) )
         return false;
+
+    Board.Modify();
+    Board.RemoveLinksTo( Target );
 
     OnBoardEdited().Broadcast( Board );
     return true;
@@ -244,11 +322,10 @@ FInteractiveStoryboardBoardEditorOperations::AddBoardValue( UInteractiveStoryboa
 }
 
 bool
-FInteractiveStoryboardBoardEditorOperations::RenameBoardValue( UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, bool bIsInput, FText* OutReason )
+FInteractiveStoryboardBoardEditorOperations::CanRenameBoardValue( const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, bool bIsInput, FText* OutReason )
 {
     const TArray<FName>& Values = bIsInput ? Board.GetInputValues() : Board.GetOutputValues();
-    const int32 ValueIndex = OldValue.IsNone() ? INDEX_NONE : Values.IndexOfByKey( OldValue );
-    if( ValueIndex == INDEX_NONE )
+    if( OldValue.IsNone() || !Values.Contains( OldValue ) )
     {
         if( OutReason )
         {
@@ -264,6 +341,11 @@ FInteractiveStoryboardBoardEditorOperations::RenameBoardValue( UInteractiveStory
         }
         return false;
     }
+
+    // The names are compared without their case: a new name equal to the old one only changes its case
+    if( NewValue == OldValue )
+        return !NewValue.ToString().Equals( OldValue.ToString(), ESearchCase::CaseSensitive );
+
     if( Values.Contains( NewValue ) )
     {
         if( OutReason )
@@ -273,9 +355,18 @@ FInteractiveStoryboardBoardEditorOperations::RenameBoardValue( UInteractiveStory
         return false;
     }
 
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorOperations::RenameBoardValue( UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, bool bIsInput, FText* OutReason )
+{
+    if( !CanRenameBoardValue( Board, OldValue, NewValue, bIsInput, OutReason ) )
+        return false;
+
     // An edition in place of the values renames the links and the node of the value (see UInteractiveStoryboardBoard::PostEditChangeProperty())
-    TArray<FName> NewValues = Values;
-    NewValues[ValueIndex] = NewValue;
+    TArray<FName> NewValues = bIsInput ? Board.GetInputValues() : Board.GetOutputValues();
+    NewValues[NewValues.IndexOfByKey( OldValue )] = NewValue;
     EditBoardValues( Board, bIsInput, NewValues, EPropertyChangeType::ValueSet );
 
     return true;
@@ -291,14 +382,17 @@ FInteractiveStoryboardBoardEditorOperations::RemoveBoardValue( UInteractiveStory
     Board.Modify();
 
     // The input values of the board are sources of links, its output values are targets
+    // The position of the node is forgotten too: a later value with the same name is not this one
     const FInteractiveStoryboardEndpoint Endpoint( FGuid(), Value );
     if( bIsInput )
     {
         Board.RemoveLinks( Endpoint );
+        Board.ClearInputValueNodePosition( Value );
     }
     else
     {
         Board.RemoveLinksTo( Endpoint );
+        Board.ClearOutputValueNodePosition( Value );
     }
 
     TArray<FName> NewValues = Values;

@@ -239,6 +239,12 @@ UInteractiveStoryboardBoard::SetInputValueNodePosition( FName Value, const FIntP
     InputNodePositions.Add( Value, Position );
 }
 
+void
+UInteractiveStoryboardBoard::ClearInputValueNodePosition( FName Value )
+{
+    InputNodePositions.Remove( Value );
+}
+
 TOptional<FIntPoint>
 UInteractiveStoryboardBoard::GetOutputValueNodePosition( FName Value ) const
 {
@@ -256,6 +262,12 @@ UInteractiveStoryboardBoard::SetOutputValueNodePosition( FName Value, const FInt
         return;
 
     OutputNodePositions.Add( Value, Position );
+}
+
+void
+UInteractiveStoryboardBoard::ClearOutputValueNodePosition( FName Value )
+{
+    OutputNodePositions.Remove( Value );
 }
 
 EDataValidationResult
@@ -573,16 +585,24 @@ UInteractiveStoryboardBoard::RenameBoardValuesInLinks( const TArray<FName>& OldV
         }
     }
 
-    // The nodes of the renamed values stay where they are in the board editor
+    // The nodes of the renamed values stay where they are in the board editor.
+    // The positions are all taken first, then all given back: a new name may be the old name of another renamed value.
     TMap<FName, FIntPoint>& NodePositions = bIsInput ? InputNodePositions : OutputNodePositions;
+    TMap<FName, FIntPoint> RenamedPositions;
     for( const TPair<FName, FName>& Rename : Renames )
     {
         FIntPoint Position;
         if( NodePositions.RemoveAndCopyValue( Rename.Key, Position ) )
         {
-            NodePositions.Add( Rename.Value, Position );
+            RenamedPositions.Add( Rename.Value, Position );
         }
     }
+    for( const TPair<FName, FName>& Rename : Renames )
+    {
+        // A position left by a removed value with the new name is not the position of the renamed value
+        NodePositions.Remove( Rename.Value );
+    }
+    NodePositions.Append( RenamedPositions );
 }
 
 #endif // WITH_EDITOR

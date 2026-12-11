@@ -14,10 +14,17 @@
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardGraphNode"
 
+using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey;
 using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorOperations;
 using Odyssey::InteractiveStoryboard::SInteractiveStoryboardBoardGraphNode;
 
 //---
+
+UInteractiveStoryboardBoardGraphNode::UInteractiveStoryboardBoardGraphNode()
+{
+    // The title of a node is the name of its value or of its panel, edited in place
+    bCanRenameNode = true;
+}
 
 UInteractiveStoryboardBoard*
 UInteractiveStoryboardBoardGraphNode::GetBoard() const
@@ -26,7 +33,7 @@ UInteractiveStoryboardBoardGraphNode::GetBoard() const
     return BoardGraph ? BoardGraph->GetBoard() : nullptr;
 }
 
-void
+bool
 UInteractiveStoryboardBoardGraphNode::SyncPins()
 {
     TArray<FName> InputPinNames;
@@ -42,7 +49,7 @@ UInteractiveStoryboardBoardGraphNode::SyncPins()
     }
 
     if( CurrentInputPinNames == InputPinNames && CurrentOutputPinNames == OutputPinNames )
-        return;
+        return false;
 
     // RemovePin() changes Pins: iterate on a copy
     const TArray<UEdGraphPin*> OldPins = Pins;
@@ -60,6 +67,19 @@ UInteractiveStoryboardBoardGraphNode::SyncPins()
     {
         CreatePin( EGPD_Output, UInteractiveStoryboardBoardGraphSchema::PinCategory, PinName );
     }
+
+    return true;
+}
+
+bool
+UInteractiveStoryboardBoardGraphNode::SyncTitle()
+{
+    const FText Title = GetNodeTitle( ENodeTitleType::FullTitle );
+    if( Title.EqualTo( SyncedTitle ) )
+        return false;
+
+    SyncedTitle = Title;
+    return true;
 }
 
 void
@@ -93,6 +113,12 @@ void
 UInteractiveStoryboardBoardGraphNode_Input::SetValue( FName InValue )
 {
     Value = InValue;
+}
+
+FInteractiveStoryboardBoardEditorNodeKey
+UInteractiveStoryboardBoardGraphNode_Input::GetKey() const //override
+{
+    return FInteractiveStoryboardBoardEditorNodeKey::MakeInputValue( Value );
 }
 
 FInteractiveStoryboardEndpoint
@@ -155,6 +181,12 @@ UInteractiveStoryboardBoardGraphNode_Output::SetValue( FName InValue )
     Value = InValue;
 }
 
+FInteractiveStoryboardBoardEditorNodeKey
+UInteractiveStoryboardBoardGraphNode_Output::GetKey() const //override
+{
+    return FInteractiveStoryboardBoardEditorNodeKey::MakeOutputValue( Value );
+}
+
 FInteractiveStoryboardEndpoint
 UInteractiveStoryboardBoardGraphNode_Output::GetPinEndpoint( const UEdGraphPin& Pin ) const //override
 {
@@ -215,6 +247,13 @@ UInteractiveStoryboardBoardGraphNode_Panel::SetPanel( UInteractiveStoryboardPane
     Panel = InPanel;
 }
 
+FInteractiveStoryboardBoardEditorNodeKey
+UInteractiveStoryboardBoardGraphNode_Panel::GetKey() const //override
+{
+    const UInteractiveStoryboardPanel* PanelPtr = GetPanel();
+    return FInteractiveStoryboardBoardEditorNodeKey::MakePanel( PanelPtr ? PanelPtr->GetId() : FGuid() );
+}
+
 FInteractiveStoryboardEndpoint
 UInteractiveStoryboardBoardGraphNode_Panel::GetPinEndpoint( const UEdGraphPin& Pin ) const //override
 {
@@ -246,6 +285,10 @@ UInteractiveStoryboardBoardGraphNode_Panel::GetNodeTitle( ENodeTitleType::Type T
     const UInteractiveStoryboardBoard* Board = GetBoard();
     if( !PanelPtr || !Board )
         return LOCTEXT( "panel.title.none", "None" );
+
+    // The edited name is the name of the panel alone, without the index the board adds to panels with the same name
+    if( TitleType == ENodeTitleType::EditableTitle )
+        return PanelPtr->GetDisplayName();
 
     return Board->GetPanelDisplayName( PanelPtr );
 }

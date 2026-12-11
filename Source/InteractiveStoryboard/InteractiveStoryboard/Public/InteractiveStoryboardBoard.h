@@ -175,6 +175,12 @@ public:
     void SetInputValueNodePosition( FName Value, const FIntPoint& Position );
 
     /**
+     * Forget the position, in the board editor, of the node of an input
+     * value of the board: the node is not placed anymore.
+     */
+    void ClearInputValueNodePosition( FName Value );
+
+    /**
      * Return the position, in the board editor, of the node of an output
      * value of the board.
      *
@@ -188,6 +194,12 @@ public:
      * value of the board.
      */
     void SetOutputValueNodePosition( FName Value, const FIntPoint& Position );
+
+    /**
+     * Forget the position, in the board editor, of the node of an output
+     * value of the board: the node is not placed anymore.
+     */
+    void ClearOutputValueNodePosition( FName Value );
 
     //~ Begin UObject
     virtual EDataValidationResult IsDataValid( FDataValidationContext& Context ) const override;
