@@ -6,7 +6,6 @@
 #include "CoreMinimal.h"
 
 #include "OdysseyShape.h"
-#include "OdysseyPaintEngine.h"
 #include "OdysseyPainterEditorRasterSelection.h"
 
 #include "OdysseyMagicWandShape.generated.h"
@@ -72,7 +71,6 @@ private:
 
 private:
     FOdysseyPainterEditor* mEditor;
-    FOdysseyPaintEngine mPaintEngine;
 
 public:
     /** The layer source(s). */

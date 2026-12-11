@@ -10,17 +10,23 @@ FOdysseyMediaRaster::~FOdysseyMediaRaster()
 }
 
 FOdysseyMediaRaster::FOdysseyMediaRaster()
-    : mRasterBlock( nullptr )
 {
 }
 
-FOdysseyMediaRaster::FOdysseyMediaRaster(TSharedPtr<FOdysseyRasterBlock> iRasterBlock)
-    : mRasterBlock( iRasterBlock )
+FOdysseyMediaRaster::FOdysseyMediaRaster(const FGuid& iContentId, TWeakPtr<FOdysseyRasterContent> iContent)
+    : mContentId(iContentId)
+    , mContent(MoveTemp(iContent))
 {
 }
 
-TSharedPtr<FOdysseyRasterBlock>
-FOdysseyMediaRaster::GetRasterBlock() const
+const FGuid&
+FOdysseyMediaRaster::GetContentId() const
 {
-    return mRasterBlock;
+    return mContentId;
+}
+
+TSharedPtr<FOdysseyRasterContent>
+FOdysseyMediaRaster::GetContent() const
+{
+    return mContent.Pin();
 }

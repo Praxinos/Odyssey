@@ -4,13 +4,15 @@
 #include "OdysseyTextureRenderingAbility.h"
 
 #include "CanvasTypes.h"
-#include "ScreenPass.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
-#include "TextureResource.h"
 #include "GenerateMips.h"
+#include "ScreenPass.h"
+#include "TextureResource.h"
 
 #include "OdysseyBlendShader.h"
+#include "OdysseyColorConversionPass.h"
+#include "OdysseyRenderContext.h"
 
 #define LOCTEXT_NAMESPACE "Imaging"
 
@@ -21,58 +23,60 @@ IOdysseyTextureRenderingAbility::CreateRenderTarget_Blueprint_Implementation()
 }
 
 void
-IOdysseyTextureRenderingAbility::Render_Implementation(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame) const
+IOdysseyTextureRenderingAbility::Render_Implementation(UTextureRenderTarget2D* iRenderTarget) const
 {
     FIntRect defaultRect = GetDefaultRenderRect();
-    RenderRectAtRect_Implementation(iRenderTarget, iFrame, defaultRect, defaultRect);
+    RenderRectAtRect_Implementation(iRenderTarget, defaultRect, defaultRect);
 }
 
 void
-IOdysseyTextureRenderingAbility::RenderRect_Implementation(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, const FIntRect& iSrcRect) const
+IOdysseyTextureRenderingAbility::RenderRect_Implementation(UTextureRenderTarget2D* iRenderTarget, const FIntRect& iSrcRect) const
 {
-    RenderRectAtRect_Implementation(iRenderTarget, iFrame, iSrcRect, iSrcRect);
+    RenderRectAtRect_Implementation(iRenderTarget, iSrcRect, iSrcRect);
 }
 
 void
-IOdysseyTextureRenderingAbility::RenderRectAtPosition_Implementation(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, const FIntRect& iSrcRect, const FIntPoint& iPos) const
+IOdysseyTextureRenderingAbility::RenderRectAtPosition_Implementation(UTextureRenderTarget2D* iRenderTarget, const FIntRect& iSrcRect, const FIntPoint& iPos) const
 {
-    RenderRectAtRect_Implementation(iRenderTarget, iFrame, iSrcRect, FIntRect(iPos.X, iPos.Y, iPos.X + iSrcRect.Width(), iPos.Y + iSrcRect.Height()));
+    RenderRectAtRect_Implementation(iRenderTarget, iSrcRect, FIntRect(iPos.X, iPos.Y, iPos.X + iSrcRect.Width(), iPos.Y + iSrcRect.Height()));
 }
 
 void
-IOdysseyTextureRenderingAbility::RenderRectAtRect_Implementation(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, const FIntRect& iSrcRect, const FIntRect& iDstRect) const
+IOdysseyTextureRenderingAbility::RenderRectAtRect_Implementation(UTextureRenderTarget2D* iRenderTarget, const FIntRect& iSrcRect, const FIntRect& iDstRect) const
 {
-    Render_GameThread(iRenderTarget, iFrame, EOdysseyRenderingType::Render, iSrcRect, iDstRect);
+    Render_GameThread(iRenderTarget, EOdysseyRenderingType::Render, iSrcRect, iDstRect);
 }
 
 //---
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, uint64 iType, FCanRenderFunction iCanRenderFunction) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FOdysseyRenderContext* RenderContext) const
 {
     FIntRect defaultRect = GetDefaultRenderRect();
-    Render_GameThread(iRenderTarget, iFrame, iType, defaultRect, defaultRect, iCanRenderFunction);
+    Render_GameThread(iRenderTarget, iType, defaultRect, defaultRect, RenderContext);
 }
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, uint64 iType, const FIntRect& iSrcRect, const FIntPoint& iPos, FCanRenderFunction iCanRenderFunction) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntPoint& iPos, const FOdysseyRenderContext* RenderContext) const
 {
-    Render_GameThread(iRenderTarget, iFrame, iType, iSrcRect, FIntRect(iPos.X, iPos.Y, iPos.X + iSrcRect.Width(), iPos.Y + iSrcRect.Height()), iCanRenderFunction);
+    Render_GameThread(iRenderTarget, iType, iSrcRect, FIntRect(iPos.X, iPos.Y, iPos.X + iSrcRect.Width(), iPos.Y + iSrcRect.Height()), RenderContext);
 }
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, uint64 iType, const FIntRect& iSrcRect, FCanRenderFunction iCanRenderFunction) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FOdysseyRenderContext* RenderContext) const
 {
-    Render_GameThread(iRenderTarget, iFrame, iType, iSrcRect, iSrcRect, iCanRenderFunction);
+    Render_GameThread(iRenderTarget, iType, iSrcRect, iSrcRect, RenderContext);
 }
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, FCanRenderFunction iCanRenderFunction) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, const FOdysseyRenderContext* RenderContext) const
 {
     const EShaderPlatform shaderPlatform = iRenderTarget->GetWorld() ? GetFeatureLevelShaderPlatform( iRenderTarget->GetWorld()->GetFeatureLevel() ) : GMaxRHIShaderPlatform;
 
     IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
-    if (!BuildRenderPipeline(iFrame, iType, renderFunction, iCanRenderFunction, {}))
+    FOdysseyRenderContext Request = RenderContext ? *RenderContext : FOdysseyRenderContext();
+    Request.Type = iType;
+    if (!BuildRenderPipeline(renderFunction, {}, &Request))
     {
         ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
             [this, iRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
@@ -119,21 +123,23 @@ IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRend
 //---
 
 void
-IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, uint64 iType, FCanRenderFunction iCanRenderFunction) const
+IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FOdysseyRenderContext* RenderContext) const
 {
     FIntRect srcDefaultRect = GetDefaultRenderRect();
     FIntRect dstDefaultRect( 0, 0, iRenderTarget->SizeX, iRenderTarget->SizeY );
-    RenderAndResize_GameThread(iRenderTarget, iFrame, iType, srcDefaultRect, dstDefaultRect, iCanRenderFunction);
+    RenderAndResize_GameThread(iRenderTarget, iType, srcDefaultRect, dstDefaultRect, RenderContext);
 }
 
 void
-IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* iDstRenderTarget, FFrameNumber iFrame, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, FCanRenderFunction iCanRenderFunction) const
+IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* iDstRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, const FOdysseyRenderContext* RenderContext) const
 {
     const EShaderPlatform shaderPlatform = iDstRenderTarget->GetWorld() ? GetFeatureLevelShaderPlatform( iDstRenderTarget->GetWorld()->GetFeatureLevel() ) : GMaxRHIShaderPlatform;
     const ERHIFeatureLevel::Type featureLevel = iDstRenderTarget->GetWorld() ? iDstRenderTarget->GetWorld()->GetFeatureLevel() : GMaxRHIFeatureLevel;
 
     IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
-    if (!BuildRenderPipeline(iFrame, iType, renderFunction, iCanRenderFunction, {}))
+    FOdysseyRenderContext Request = RenderContext ? *RenderContext : FOdysseyRenderContext();
+    Request.Type = iType;
+    if (!BuildRenderPipeline(renderFunction, {}, &Request))
     {
         ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
             [this, iDstRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
@@ -204,3 +210,95 @@ IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget
 }
 
 #undef LOCTEXT_NAMESPACE
+
+bool IOdysseyTextureRenderingAbility::BuildRenderPipeline(FRenderFunction& OutRenderFunction,
+    TArray<const IOdysseyTextureRenderingAbility*> Parents, const FOdysseyRenderContext* RenderContext) const
+{
+    OutRenderFunction = FRenderFunction();
+    if (RenderContext && !RenderContext->ShouldRender(*this, Parents))
+    {
+        return false;
+    }
+    Parents.Add(this);
+    const FOdysseyRenderOverride* Override = RenderContext ? RenderContext->Find(*this) : nullptr;
+    // A content replacement takes the place of the content: building the content would only load tiles it never shows.
+    const bool bReplacesContent = Override && !Override->RenderReplacement && Override->ContentReplacement && !BuildsCompositeContent();
+    if (Override && Override->RenderReplacement)
+    {
+        OutRenderFunction = Override->RenderReplacement;
+    }
+    else if (!bReplacesContent)
+    {
+        BuildRenderPipelineInternal(OutRenderFunction, Parents, RenderContext);
+    }
+    if (Override && !Override->RenderReplacement && !BuildsCompositeContent())
+    {
+        if (Override->ContentReplacement)
+        {
+            const FMatrix ContentTransform = GetContentTransform(RenderContext);
+            if (ContentTransform.Equals(FMatrix::Identity))
+            {
+                OutRenderFunction = Override->ContentReplacement;
+            }
+            else
+            {
+                OutRenderFunction = [Replacement = Override->ContentReplacement, ContentTransform](FRDGBuilder& GraphBuilder,
+                    ERHIFeatureLevel::Type FeatureLevel, FRDGTextureRef Destination, const FIntRect& SourceRect,
+                    const FIntRect& DestinationRect, const FMatrix& Transform)
+                {
+                    Replacement(GraphBuilder, FeatureLevel, Destination, SourceRect, DestinationRect, ContentTransform * Transform);
+                };
+            }
+        }
+        if (Override->ContentDecorator)
+        {
+            OutRenderFunction = Override->ContentDecorator(MoveTemp(OutRenderFunction));
+        }
+    }
+    if (!BuildsCompositeContent() && !(Override && Override->RenderReplacement))
+    {
+        OutRenderFunction = BuildColorConvertRenderFunction(MoveTemp(OutRenderFunction), GetContentColorConversion(RenderContext));
+    }
+    if (Override && Override->RenderDecorator)
+    {
+        OutRenderFunction = Override->RenderDecorator(MoveTemp(OutRenderFunction));
+    }
+    return bool(OutRenderFunction);
+}
+
+IOdysseyTextureRenderingAbility::FRenderFunction
+IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(FRenderFunction RenderFunction, EOdysseyColorConversion Conversion)
+{
+    if (!RenderFunction)
+    {
+        return RenderFunction;
+    }
+    FOdysseyColorConversionPass Pass = FOdysseyColorConversions::Prepare(Conversion);
+    if (!Pass.IsValid())
+    {
+        return RenderFunction;
+    }
+
+    return [RenderFunction = MoveTemp(RenderFunction), Pass = MoveTemp(Pass)](FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type FeatureLevel,
+        FRDGTextureRef Destination, const FIntRect& SourceRect, const FIntRect& DestinationRect, const FMatrix& Transform)
+    {
+        // Only the visible part of the destination area is converted.
+        FIntRect Visible = DestinationRect;
+        Visible.Clip(FIntRect(FIntPoint::ZeroValue, Destination->Desc.Extent));
+        if (Visible.Width() <= 0 || Visible.Height() <= 0)
+        {
+            return;
+        }
+
+        // The intermediate covers the destination area only, not the whole destination: a node rendered into a small
+        // area of a large canvas does not allocate a canvas-sized texture. The function renders into it at (0, 0).
+        // Full float precision, so that the conversion is not altered by an intermediate quantization.
+        const FIntRect IntermediateRect(FIntPoint::ZeroValue, DestinationRect.Size());
+        FRDGTextureRef Intermediate = GraphBuilder.CreateTexture(FRDGTextureDesc::Create2D(DestinationRect.Size(),
+            PF_A32B32G32R32F, FClearValueBinding::Transparent, TexCreate_ShaderResource | TexCreate_RenderTargetable),
+            TEXT("Odyssey.ColorSpace.Intermediate"));
+        AddClearRenderTargetPass(GraphBuilder, Intermediate, FLinearColor::Transparent);
+        RenderFunction(GraphBuilder, FeatureLevel, Intermediate, SourceRect, IntermediateRect, Transform);
+        Pass.Add(GraphBuilder, FeatureLevel, Intermediate, Visible - DestinationRect.Min, Destination, Visible);
+    };
+}

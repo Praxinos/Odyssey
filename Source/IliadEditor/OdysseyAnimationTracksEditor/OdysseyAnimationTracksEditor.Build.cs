@@ -65,13 +65,14 @@ namespace UnrealBuildTool.Rules
                     "OdysseyCoreEditor",
                     "OdysseyImaging",
                     "OdysseyLayerStack",
-                    "OdysseyLayerStackEditor",
+                    "OdysseyRendering",
                     "OdysseyPainterEditor",
                     "OdysseyStyle",
                     "EposSequence",
 
                     "Core",
                     "CoreUObject",
+                    "DataValidation", // Scoped isolation of package persistence automation tests.
                     "EditorWidgets",
                     "Engine",
                     "InputCore",

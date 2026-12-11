@@ -15,12 +15,14 @@
 #include "OdysseyHUDHandle.h"
 #include "OdysseyHUDPolygon.h"
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterContent.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorCommands.h"
 #include "OdysseyPainterEditorRasterDrawingTool.h"
 #include "OdysseyPainterEditorRasterSelection.h"
 #include "OdysseyPainterEditorSource.h"
-#include "OdysseyRasterBlock.h"
+#include "OdysseyRasterBlockEdit.h"
+#include "OdysseyRasterContentBlocks.h"
 
 #include "ULISEventBuilder.h"
 
@@ -48,7 +50,6 @@ UOdysseyPainterEditorRasterTransformTool::~UOdysseyPainterEditorRasterTransformT
 
 UOdysseyPainterEditorRasterTransformTool::UOdysseyPainterEditorRasterTransformTool()
     : mPaintEngine()
-    , mRasterMutator(true)
     , mTransformCaptureMode(EOdysseyTransformCapture::NoCapture)
     , mTransformToolHUD(MakeShared<FOdysseyHUDElement>())
     , mTransformAreaHUD(nullptr)
@@ -189,6 +190,9 @@ void UOdysseyPainterEditorRasterTransformTool::OnMouseDrag(const FOdysseyPoint& 
 
         if (!Perspective)
             ConstrainToRectangle(FVector2D(point.x, point.y));
+
+        // A move keeps the transformed pixels, which the blend places at the new position of the transform area.
+        bBlendPending = true;
     }
     else if (mTransformCaptureMode == EOdysseyTransformCapture::Rotation)
     {
@@ -318,7 +322,14 @@ bool UOdysseyPainterEditorRasterTransformTool::OnKeyUp(const FKey& iKey)
 
 void UOdysseyPainterEditorRasterTransformTool::Tick(float iDeltaTime)
 {
-    //Only blend on the tick to synchronize with the FPS of the Editor
+    // Only blend on the tick to synchronize with the FPS of the Editor, and only when the transformed pixels changed:
+    // each blend uploads the whole canvas.
+    if (!bBlendPending)
+    {
+        return;
+    }
+
+    bBlendPending = false;
     BlendTransformAreaToPaintBlock();
 }
 
@@ -327,8 +338,6 @@ void UOdysseyPainterEditorRasterTransformTool::Load()
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
     rasterSelection->OnChanged().AddUObject(this, &UOdysseyPainterEditorRasterTransformTool::OnRasterSelectionChanged);
     rasterSelection->HideSelectionHUD();
-
-    UpdateRasterSelection( true ); //Create new selection if empty
 
     UpdateTransformHUD();
     UOdysseyPainterEditorTool::Load();
@@ -371,19 +380,24 @@ UOdysseyPainterEditorRasterTransformTool::GetRotationAngleFromLastReference( FVe
 
 void UOdysseyPainterEditorRasterTransformTool::UpdateTransformHUD()
 {
-    if( !mSelectionBlock )
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(true);
+    if (!mediaRaster)
         return;
 
-    FOdysseyMediaProvider mediaProvider = mEditor->GetCurrentMediaProvider();
-    if (mediaProvider.IsLocked())
+    //The transform is shown through an edit, committed by CommitTransform() or ended by ClearTransform()
+    //The pixels of the edit are the only read of the content: the transformed pixels are taken from them
+    TSharedPtr<FOdysseyRasterContent> content = mediaRaster->GetContent();
+    // TODO(GPU-tools): CPU block edit, replace with an edit of the session render target.
+    TSharedPtr<FOdysseyRasterBlockEdit> edit = content ? Odyssey::RasterContentBlocks::BeginBlockEdit(*content) : nullptr;
+    if (!edit)
         return;
 
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
-    if (mediaRasters.Num() <= 0)
-        return;
+    const TSharedRef<::ULIS::FBlock>& originalBlock = edit->GetOriginalBlock();
+    //Before the moved pixels are removed from the original ones below
+    UpdateRasterSelection(*originalBlock);
 
     if (mSelectionBoundingBox.Area() <= 0)
-        mSelectionBoundingBox = ::ULIS::FRectI::FromMinMax(0, 0, mediaRasters[0]->GetRasterBlock()->GetWidth(), mediaRasters[0]->GetRasterBlock()->GetHeight());
+        mSelectionBoundingBox = ::ULIS::FRectI::FromMinMax(0, 0, originalBlock->Width(), originalBlock->Height());
 
     mTransformAreaHUD = MakeShared<FOdysseyHUDPolygon>();
     TArray<FVector2D>& areaPoints = mTransformAreaHUD->GetPoints();
@@ -425,40 +439,28 @@ void UOdysseyPainterEditorRasterTransformTool::UpdateTransformHUD()
     mHandles.Add(pivot);
 
     //Creating the data
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-    mPaintEngine.RasterBlock(rasterBlock);
+    mPaintEngine.BeginEdit(edit.ToSharedRef());
     TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.PaintBlock();
 
-    ::ULIS::eFormat format = rasterBlock->GetFormat();
+    ::ULIS::eFormat format = originalBlock->Format();
+    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
 
-    mRasterMutator.SetRasterBlock(rasterBlock);
-    mRasterMutator.EditTilesFromRects(
-        { mSelectionBoundingBox },
-        [&, referenceBlock = mSelectionBlock](TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap) -> TArray<::ULIS::FEvent>
-        {
-            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-
-            ctx.Blend(
-                *referenceBlock,
-                *iBlock,
-                referenceBlock->Rect(),
-                ::ULIS::FVec2I(mSelectionBoundingBox.x, mSelectionBoundingBox.y),
-                ::ULIS::Blend_Normal,
-                ::ULIS::Alpha_Sub,
-                1.f,
-                ::ULIS::FSchedulePolicy::MultiScanlines,
-                0,
-                nullptr,
-                nullptr
-            );
-
-            ctx.Finish();
-
-            return { };
-        }
+    //Remove the moved pixels from the original pixels the transformed ones are composed with
+    ctx.Blend(
+        *mSelectionBlock,
+        *originalBlock,
+        mSelectionBlock->Rect(),
+        ::ULIS::FVec2I(mSelectionBoundingBox.x, mSelectionBoundingBox.y),
+        ::ULIS::Blend_Normal,
+        ::ULIS::Alpha_Sub,
+        1.f,
+        ::ULIS::FSchedulePolicy::MultiScanlines,
+        0,
+        nullptr,
+        nullptr
     );
 
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
+    ctx.Finish();
 
     ctx.Blend(
         *mSelectionBlock,
@@ -648,6 +650,7 @@ void UOdysseyPainterEditorRasterTransformTool::UpdateTransformBlock()
     ClearBlock(mTransformedBlock);
 
     TransformBlockPerspective(mSelectionBlock, mTransformedBlock);
+    bBlendPending = true;
 }
 
 ::ULIS::FRectI UOdysseyPainterEditorRasterTransformTool::GetTransformAreaBoundingRect()
@@ -673,6 +676,7 @@ void UOdysseyPainterEditorRasterTransformTool::UpdateTransformBlock()
 
 void UOdysseyPainterEditorRasterTransformTool::BlendTransformAreaToPaintBlock()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterTransformTool::BlendTransformAreaToPaintBlock);
     if( mTransformAreaHUD )
     {
         TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.PaintBlock();
@@ -720,11 +724,18 @@ void UOdysseyPainterEditorRasterTransformTool::CommitTransform()
     if( !mTransformAreaHUD )
         return;
 
-    if( mRasterMutator.GetRasterBlock() != nullptr )
+    //Nothing was moved or flipped: the content is unchanged, no undo entry is recorded
+    if( mTransformTransactions.IsEmpty() )
     {
+        ClearTransform();
+        return;
+    }
+
+    if( mPaintEngine.HasEdit() )
+    {
+        TGuardValue<bool> committingGuard(mIsCommittingTransform, true);
         FScopedTransaction scopedTransaction(LOCTEXT("actions.raster.transform.apply", "Apply transform"));
         {
-            mRasterMutator.Commit();
             mPaintEngine.Commit(FOdysseyBlendParameters());
 
             FOdysseyPainterEditor* editor = GetEditor();
@@ -735,19 +746,15 @@ void UOdysseyPainterEditorRasterTransformTool::CommitTransform()
             // --- Change the raster selection (if it exists) to cover the transformed pixels only ---
             if( !GetEditor()->RasterSelection()->IsEmpty() )
             {
-                FOdysseyRasterBlockMutator mutator(GetEditor()->RasterSelection()->GetRasterBlock());
-
-                ::ULIS::FRectI boundingRect = ::ULIS::FRectI::FromXYWH(0, 0, GetEditor()->RasterSelection()->GetBlock()->Width(), GetEditor()->RasterSelection()->GetBlock()->Height());
-                mutator.EditTilesFromRects(
-                    { boundingRect },
-                    [&](TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap) -> TArray<::ULIS::FEvent>
+                GetEditor()->RasterSelection()->EditMask(
+                    [&](::ULIS::FBlock& iBlock)
                     {
                         TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
 
-                        ::ULIS::eFormat format = iBlock->Format();
+                        ::ULIS::eFormat format = iBlock.Format();
                         ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
 
-                        TSharedPtr<::ULIS::FBlock> baseSelectionBlock = MakeShareable(new ::ULIS::FBlock(iBlock->Width(), iBlock->Height(), format));
+                        TSharedPtr<::ULIS::FBlock> baseSelectionBlock = MakeShareable(new ::ULIS::FBlock(iBlock.Width(), iBlock.Height(), format));
 
                         ::ULIS::FRectI selectionBoundingBox = rasterSelection->GetMaskBoundingRect();
 
@@ -771,21 +778,21 @@ void UOdysseyPainterEditorRasterTransformTool::CommitTransform()
                         );
 
                         ctx.Copy(
-                            *iBlock,
+                            iBlock,
                             *baseSelectionBlock);
 
                         ctx.Finish();
 
                         ctx.Clear(
-                            *iBlock,
-                            iBlock->Rect());
+                            iBlock,
+                            iBlock.Rect());
 
                         ctx.Finish();
 
                         // This is a very slow operation unfortunately
                         ctx.TransformPerspective(
                             *baseSelectionBlock
-                            , *iBlock
+                            , iBlock
                             , ::ULIS::FRectI::Auto
                             , transformation.m);
 
@@ -800,19 +807,19 @@ void UOdysseyPainterEditorRasterTransformTool::CommitTransform()
                                         iDstPixel.SetGreyF(1.f);
                                 }
                             }
-                            , *iBlock
-                            , *iBlock
+                            , iBlock
+                            , iBlock
                         );
 
                         ctx.Finish();
-
-                        return { };
                     }
                 );
-                // --- Change the raster selection to cover the transformed pixels only ---
-                mutator.Commit();
             }
-            GetEditor()->RasterSelection()->OnChanged().Broadcast();
+            else
+            {
+                // EditMask() notifies the change of a selection; an empty one is notified here.
+                GetEditor()->RasterSelection()->OnChanged().Broadcast();
+            }
         }
     }
     ClearTransform();
@@ -820,17 +827,14 @@ void UOdysseyPainterEditorRasterTransformTool::CommitTransform()
 
 void UOdysseyPainterEditorRasterTransformTool::ClearTransform()
 {
-    if (mRasterMutator.GetRasterBlock() != nullptr)
-    {
-        mPaintEngine.Abort();
-        mRasterMutator.Abort();
-        mRasterMutator.SetRasterBlock(nullptr);
-    }
+    //Discard the transform: the views show the content again
+    mPaintEngine.EndEdit();
 
     mIndexTransaction = 0;
     mTransformTransactions.Empty();
     mSelectionBlock = nullptr;
     mTransformedBlock = nullptr;
+    bBlendPending = false;
     mLastReferenceRotation = 0;
     mHandles.Empty();
     mTransformToolHUD->EmptyElements();
@@ -1115,31 +1119,15 @@ UOdysseyPainterEditorRasterTransformTool::OnPivotHandleDragged()
 }
 
 void
-UOdysseyPainterEditorRasterTransformTool::UpdateRasterSelection( bool iCreateNewIfEmpty )
+UOdysseyPainterEditorRasterTransformTool::UpdateRasterSelection( const ::ULIS::FBlock& iPixels )
 {
-    FOdysseyMediaProvider mediaProvider = mEditor->GetCurrentMediaProvider();
-    if (mediaProvider.IsLocked())
-        return;
-
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
-    if (mediaRasters.Num() <= 0)
-        return;
-
+    const ::ULIS::FBlock* block = &iPixels;
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
     if (rasterSelection->IsEmpty())
     {
-        if( !iCreateNewIfEmpty )
+        //If we have no selection, by default, transform tool will select the smallest block that contains all pixels in the layer/frame
         {
-            mSelectionBlock = nullptr;
-            mTransformedBlock = nullptr;
-            return;
-        }
-        else //If we have no selection, by default, transform tool will select the smallest block that contains all pixels in the layer/frame
-        {
-            TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-            TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> block = rasterBlock->GetBlock();
-
-            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(rasterBlock->GetFormat());
+            ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(block->Format());
 
             ctx.AnalyzeSmallestVisibleRect( *block, &mSelectionBoundingBox);
             ctx.Finish();
@@ -1158,12 +1146,9 @@ UOdysseyPainterEditorRasterTransformTool::UpdateRasterSelection( bool iCreateNew
         mSelectionBoundingBox = rasterSelection->GetMaskBoundingRect();
     }
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> block = rasterBlock->GetBlock();
+    mSelectionBlock = MakeShared<::ULIS::FBlock>(mSelectionBoundingBox.w, mSelectionBoundingBox.h, block->Format());
 
-    mSelectionBlock = MakeShared<::ULIS::FBlock>(mSelectionBoundingBox.w, mSelectionBoundingBox.h, rasterBlock->GetFormat());
-
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(rasterBlock->GetFormat());
+    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(block->Format());
     ::ULIS::FEvent clearEvent, copyEvent;
     ctx.Clear(*mSelectionBlock);
     ctx.Finish();
@@ -1226,9 +1211,12 @@ UOdysseyPainterEditorRasterTransformTool::UpdateRasterSelection( bool iCreateNew
 void
 UOdysseyPainterEditorRasterTransformTool::OnRasterSelectionChanged()
 {
-    UpdateRasterSelection();
+    // The commit clears the transform once done.
+    if (mIsCommittingTransform)
+        return;
+
+    // A changed selection discards the transform; none is begun until the tool is loaded again.
     ClearTransform();
-    UpdateTransformHUD();
 }
 
 void

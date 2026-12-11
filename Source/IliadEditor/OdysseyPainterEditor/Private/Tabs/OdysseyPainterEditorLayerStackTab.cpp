@@ -17,7 +17,6 @@
 #include "UObject/SavePackage.h"
 #include "Factories/Texture2dFactoryNew.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
-#include "OdysseyRasterBlock.h"
 #include "OdysseySurfaceTexture2DEditable.h"
 #include "OdysseyTextureLayerStack.h"
 #include "OdysseyTextureLayerImageRaster.h"
@@ -29,7 +28,6 @@
 #include "AssetToolsModule.h"
 #include "ULISLoaderModule.h"
 #include "ULISUtils.h"
-#include "OdysseyRasterBlockMutator.h"
 #include "OdysseyExportImage.h"
 
 #define LOCTEXT_NAMESPACE "TextureEditor"

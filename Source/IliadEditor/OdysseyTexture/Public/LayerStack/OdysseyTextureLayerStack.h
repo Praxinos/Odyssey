@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Engine/TextureRenderTarget2D.h"
+
 #include "OdysseyLayerStack.h"
 #include "OdysseySurfaceTexture2DEditable.h"
 #include "TickableEditorObject.h"
@@ -13,6 +15,7 @@
 
 #include "OdysseyTextureLayerStack.generated.h"
 
+class FOdysseyRenderPreview;
 class UOdysseyTextureLayer;
 class IOdysseyImageRenderer;
 class UTextureRenderTarget2D;
@@ -25,6 +28,15 @@ enum class EOdysseyTextureLayerStackTextureUpdateMode
     Instantaneous
 };
 
+/**
+ * The layers of a texture, edited in the painter editor.
+ *
+ * Owned by the UOdysseyTextureLayerStackUserData of the texture (asset user data). The stack renders its layers on the GPU
+ * into its RenderTarget (transient, in the compositing format), then writes the render into the source of the texture:
+ * UpdateTexture() reads it back to the CPU (TODO(GPU-tools): FastUpdateTexture() while editing).
+ * Layers are blended with encoded colors unless UOdysseyTextureLayerStackUserData::bLinearCompositing is set; the raster
+ * layers store linear colors (see Documentation/Doxygen/manual/Architecture/ColorManagement.md).
+ */
 UCLASS(BlueprintType)
 class ODYSSEYTEXTURE_API UOdysseyTextureLayerStack
     : public UOdysseyLayerStack
@@ -52,6 +64,24 @@ public:
     UFUNCTION(BlueprintPure, Category="Odyssey|LayerStack")
     UTexture2D* GetTexture() const;
 
+    /** Returns true when the texture holds 8-bit sRGB encoded colors, which the layers hold decoded. */
+    bool IsSRGB() const;
+
+    /** Returns true when the layers of an sRGB texture are blended with linear colors rather than encoded colors. */
+    bool UsesLinearCompositing() const;
+
+    /** Returns true when the sRGB setting of the texture keeps the bytes of its raster layers (the default), false when it keeps their colors. */
+    bool KeepsBytesOnSRGBChange() const;
+
+    /** Returns the conversion of the linear colors of a layer into the colors this stack blends. */
+    EOdysseyColorConversion GetLayerColorConversion() const;
+
+    /** The views display the bytes of the texture: the stack renders them, a layer blended with linear colors renders them decoded. */
+    virtual EOdysseyColorConversion GetDisplayColorConversion(const UOdysseyLayer* RenderedLayer) const override;
+
+    /** Applies a change of the color settings of the texture or of the layer stack to the layers and the texture. */
+    void ColorSettingsChanged();
+
 public:
     /**
      * @brief Returns the surface used for fast update (see ActivateTextureFastUpdate)
@@ -67,8 +97,17 @@ public:
 
     /**
      * @brief Uncompresses the texture to disallow realtime editing
+     * Writes the committed pixels into the texture source, and releases the render target of the layers.
      */
     void InactivateTextureFastUpdate();
+
+    /**
+     * Sets the view preview rendered into the texture while it is fast updated, e.g. the uncommitted edits of a tool.
+     * The texture source, which is saved, never holds the preview.
+     *
+     * @param Preview The preview; null to render without preview.
+     */
+    void SetRenderPreview(TSharedPtr<FOdysseyRenderPreview> Preview);
 
     /**
      * @brief Defines when the texture should be updated, and how frequently
@@ -98,6 +137,10 @@ public:
      */
     void UpdateTexture(bool iForceRefresh = false);
 
+protected:
+    /** Encodes the blended colors when they are linear: the texture holds encoded colors. */
+    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const override;
+
 public:
     //IOdysseyRenderingAbility overrides
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;
@@ -114,7 +157,11 @@ private:
 
     void CompressTexture();
     void UncompressTexture();
-    void FastUpdateTexture(const TArray<FIntRect>& iRects);
+    void FastUpdateTexture(const TArray<FIntRect>& iRects, bool bWithPreview = true);
+    void OnRenderPreviewInvalidated(const TArray<FIntRect>& Rects);
+    bool HasPreviewOverrides() const;
+    /** Renders the whole texture without the preview, before its source is written. */
+    void RenderWithoutPreview();
     void UpdateTextureSource();
 
     //React to Texture property changes, updating texture source if we are in fast update
@@ -122,6 +169,9 @@ private:
     void OnPackagePreSave(UPackage* iPackage, FObjectPreSaveContext ObjectSaveContext);
     void OnPackageSaved(const FString& iPackageFilename, UPackage* iPackage, FObjectPostSaveContext ObjectSaveContext);
     void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
+    void OnObjectPropertyChanged(UObject* Object, FPropertyChangedEvent& PropertyChangedEvent);
+    /** Returns the render target format blending the layers. */
+    ETextureRenderTargetFormat GetCompositingFormat() const;
 
 private:
     TSharedPtr<FOdysseySurfaceTexture2DEditable> mTextureFastUpdateSurface;
@@ -130,6 +180,8 @@ private:
 
     EOdysseyTextureLayerStackTextureUpdateMode mTextureUpdateMode = EOdysseyTextureLayerStackTextureUpdateMode::OnTick;
     FOdysseyInvalidTileMap mInvalidTileMap;
+    TSharedPtr<FOdysseyRenderPreview> mRenderPreview;
+    FDelegateHandle mRenderPreviewInvalidatedHandle;
 
 public:
     UPROPERTY(Transient)

@@ -4,7 +4,7 @@
 #include "OdysseyAnimation.h"
 
 #include "CanvasTypes.h"
-#include "Cooker/CookEvents.h"
+#include "Engine/AssetUserData.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Misc/FeedbackContext.h"
@@ -13,17 +13,19 @@
 #include "RenderGraphBuilder.h"
 #include "ScreenPass.h"
 #include "TextureResource.h"
+#include "UObject/DevObjectVersion.h"
+#include "UObject/ObjectSaveContext.h"
 #include "UObject/SavePackage.h"
 
-#include "OdysseyAnimationLayerStack.h"
-#include "OdysseyLayer.h"
-#include "OdysseyLayerCell.h"
-#include "OdysseyAnimationCellImageVector.h"
-
 #if WITH_EDITOR
-    #include "IAssetTools.h"
-    #include "AssetToolsModule.h"
+#include "AssetToolsModule.h"
+#include "IAssetTools.h"
+#include "TextureCompiler.h"
 #endif
+
+#include "OdysseyAnimationRenderingOverride.h"
+#include "OdysseyAnimationRenderContext.h"
+#include "OdysseyRenderContext.h"
 
 #define LOCTEXT_NAMESPACE "Animation"
 
@@ -77,9 +79,6 @@ UOdysseyAnimation::GetFrameRange() const
     #if WITH_EDITOR
     return FInt32Range::Inclusive(GetLeftBoundValue(), GetRightBoundValue());
     #else
-    if ( PreserveLayerStackAtRuntime )
-        return FInt32Range::Inclusive(GetLeftBoundValue(), GetRightBoundValue());
-
     int frameCount = 0;
     for (const FOdysseyAnimationFrame& frame : Frames)
     {
@@ -149,26 +148,17 @@ UOdysseyAnimation::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) 
     TArray<FGuid> idComposition = { GetRenderingId() };
 
 #if WITH_EDITOR
-    if ( !mLayerStack )
+    const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
+    if ( !renderingOverride )
         return idComposition;
 
-    idComposition.Append(mLayerStack->GetRenderingComposition(iRenderType, iFrameIndex));
+    idComposition.Append(renderingOverride->GetRenderingComposition(iRenderType, iFrameIndex));
 #else
-    if ( PreserveLayerStackAtRuntime )
-    {
-        if ( !mLayerStack )
-            return idComposition;
+    int frameIndex = GetFrameIndexAtFrame(iFrameIndex);
+    if ( frameIndex == INDEX_NONE )
+        return idComposition;
 
-        idComposition.Append(mLayerStack->GetRenderingComposition(iRenderType, iFrameIndex));
-    }
-    else
-    {
-        int frameIndex = GetFrameIndexAtFrame(iFrameIndex);
-        if ( frameIndex == INDEX_NONE )
-            return idComposition;
-
-        idComposition.Append(Frames[frameIndex].RenderingComposition);
-    }
+    idComposition.Append(Frames[frameIndex].RenderingComposition);
 #endif
 
     return idComposition;
@@ -182,29 +172,21 @@ UOdysseyAnimation::GetDefaultRenderRect() const
 
 bool
 UOdysseyAnimation::BuildRenderPipelineInternal(
-    FFrameNumber iFrame,
-    uint64 iType,
     IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const IOdysseyTextureRenderingAbility::FCanRenderFunction& iCanRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents
+    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
 ) const
 {
+    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext ? RenderContext->GetExtension<FOdysseyAnimationRenderContext>() : nullptr;
+    const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
 #if WITH_EDITOR
-    if ( !mLayerStack )
+    const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
+    if ( !renderingOverride )
         return false;
 
-    return mLayerStack->BuildRenderPipeline(iFrame, iType, oRenderFunction, iCanRenderFunction, iParents);
+    return renderingOverride->BuildRenderPipeline(oRenderFunction, iParents, RenderContext);
 #else
-    if ( PreserveLayerStackAtRuntime )
-    {
-        if ( !mLayerStack )
-            return false;
-
-        return mLayerStack->BuildRenderPipeline(iFrame, iType, oRenderFunction, iCanRenderFunction, iParents);
-    }
-
     UTexture2D* srcTexture2D = nullptr;
-    int frameIndex = GetFrameIndexAtFrame(iFrame.Value);
+    int frameIndex = GetFrameIndexAtFrame(Frame.Value);
     if (frameIndex != INDEX_NONE)
     {
         if (Frames[frameIndex].Texture)
@@ -271,6 +253,7 @@ UOdysseyAnimation::CreateRenderingRenderTarget() const
     return renderTarget;
 }
 
+#if WITH_EDITOR
 EOdysseyAnimationBoundMode
 UOdysseyAnimation::GetLeftBoundMode() const
 {
@@ -290,10 +273,11 @@ UOdysseyAnimation::GetLeftBoundValue() const
     {
         case EOdysseyAnimationBoundMode::Automatic:
         {
-            if ( !mLayerStack )
+            const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+            if ( !source )
                 return 0;
 
-            FInt32Range frameRange = mLayerStack->GetFrameRange();
+            FInt32Range frameRange = source->GetFrameRange();
             return frameRange.GetLowerBoundValue();
         }
 
@@ -312,10 +296,11 @@ UOdysseyAnimation::GetRightBoundValue() const
     {
         case EOdysseyAnimationBoundMode::Automatic:
         {
-            if ( !mLayerStack )
+            const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+            if ( !source )
                 return 0;
 
-            FInt32Range frameRange = mLayerStack->GetFrameRange();
+            FInt32Range frameRange = source->GetFrameRange();
             return frameRange.GetUpperBoundValue();
         }
 
@@ -333,9 +318,7 @@ UOdysseyAnimation::SetLeftBoundMode(EOdysseyAnimationBoundMode iMode)
     Modify();
     LeftBoundMode = iMode;
 
-#if WITH_EDITOR
     OnLeftBoundModeChanged();
-#endif
 }
 
 void
@@ -344,9 +327,7 @@ UOdysseyAnimation::SetRightBoundMode(EOdysseyAnimationBoundMode iMode)
     Modify();
     RightBoundMode = iMode;
 
-#if WITH_EDITOR
     OnRightBoundModeChanged();
-#endif
 }
 
 void
@@ -355,9 +336,7 @@ UOdysseyAnimation::SetLeftBoundValue(int iValue)
     Modify();
     LeftBound = iValue;
 
-#if WITH_EDITOR
     OnLeftBoundChanged();
-#endif
 }
 
 void
@@ -366,16 +345,9 @@ UOdysseyAnimation::SetRightBoundValue(int iValue)
     Modify();
     RightBound = iValue;
 
-#if WITH_EDITOR
     OnRightBoundChanged();
+}
 #endif
-}
-
-UOdysseyLayerStack*
-UOdysseyAnimation::GetLayerStack() const
-{
-    return mLayerStack;
-}
 
 #if WITH_EDITOR
 void
@@ -385,19 +357,6 @@ UOdysseyAnimation::Init(int iWidth, int iHeight, EOdysseyAnimationFormat iFormat
     mHeight = iHeight;
     Format = iFormat;
     FramesPerSecond = iFramesPerSecond;
-
-    UOdysseyAnimationLayerStack* layerStack = NewObject<UOdysseyAnimationLayerStack>(this, "LayerStack", RF_Public | RF_Transactional);
-    SetLayerStack(layerStack);
-}
-
-void
-UOdysseyAnimation::SetLayerStack(UOdysseyLayerStack* iLayerStack)
-{
-    if (iLayerStack == mLayerStack)
-        return;
-
-    mLayerStack = iLayerStack;
-    RenderingCompositionChanged();
 }
 
 void
@@ -429,10 +388,11 @@ UOdysseyAnimation::PostTransacted(const FTransactionObjectEvent& iTransactionEve
 void
 UOdysseyAnimation::OnLeftBoundModeChanged()
 {
-    if (!mLayerStack)
+    const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+    if ( !source )
         return;
 
-    FInt32Range frameRange = mLayerStack->GetFrameRange();
+    FInt32Range frameRange = source->GetFrameRange();
     LeftBound = frameRange.GetLowerBoundValue();
     RightBound = FMath::Max(GetLeftBoundValue(), RightBound);
 }
@@ -440,10 +400,11 @@ UOdysseyAnimation::OnLeftBoundModeChanged()
 void
 UOdysseyAnimation::OnRightBoundModeChanged()
 {
-    if (!mLayerStack)
+    const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+    if ( !source )
         return;
 
-    FInt32Range frameRange = mLayerStack->GetFrameRange();
+    FInt32Range frameRange = source->GetFrameRange();
     RightBound = frameRange.GetUpperBoundValue();
     LeftBound = FMath::Min(LeftBound, GetRightBoundValue());
 }
@@ -453,10 +414,11 @@ UOdysseyAnimation::OnLeftBoundChanged()
 {
     if (LeftBoundMode == EOdysseyAnimationBoundMode::Automatic)
     {
-        if (!mLayerStack)
+        const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+        if ( !source )
             return;
 
-        FInt32Range frameRange = mLayerStack->GetFrameRange();
+        FInt32Range frameRange = source->GetFrameRange();
         LeftBound = frameRange.GetLowerBoundValue();
     }
     else
@@ -470,10 +432,11 @@ UOdysseyAnimation::OnRightBoundChanged()
 {
     if (RightBoundMode == EOdysseyAnimationBoundMode::Automatic)
     {
-        if (!mLayerStack)
+        const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+        if ( !source )
             return;
 
-        FInt32Range frameRange = mLayerStack->GetFrameRange();
+        FInt32Range frameRange = source->GetFrameRange();
         RightBound = frameRange.GetUpperBoundValue();
     }
     else
@@ -504,29 +467,10 @@ UOdysseyAnimation::PropertyChanged(const FName& iPropertyName)
     {
         OnRightBoundChanged();
     }
-}
 
-void
-UOdysseyAnimation::CollectSaveOverrides(FObjectCollectSaveOverridesContext SaveContext)
-{
-    Super::CollectSaveOverrides(SaveContext);
-
-    if (SaveContext.IsCooking()
-        && !HasAnyFlags(RF_ArchetypeObject | RF_ClassDefaultObject)
-        && !PreserveLayerStackAtRuntime)
+    if ( iPropertyName == GET_MEMBER_NAME_CHECKED(UOdysseyAnimation, bLinearCompositing) )
     {
-        FObjectSaveOverride ObjSaveOverride;
-
-        // Add path to the conditions within the main definition
-        FProperty* OverrideProperty = FindFProperty<FProperty>(GetClass(), GET_MEMBER_NAME_CHECKED(UOdysseyAnimation, mLayerStack));
-        check(OverrideProperty);
-        FPropertySaveOverride PropOverride;
-        PropOverride.PropertyPath = FFieldPath(OverrideProperty);
-        PropOverride.bMarkTransient = true;
-
-        ObjSaveOverride.PropOverrides.Add(PropOverride);
-
-        SaveContext.AddSaveOverride(this, ObjSaveOverride);
+        RenderingCompositionChanged(false);
     }
 }
 
@@ -577,9 +521,6 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
 
     Frames.Empty();
 
-    if ( PreserveLayerStackAtRuntime )
-        return;
-
     TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
     renderTarget->RenderTargetFormat = RTF_RGBA8_SRGB;
     renderTarget->bForceLinearGamma = false;
@@ -599,7 +540,8 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
 
         lastRenderingComposition = renderingComposition;
 
-        Render_GameThread(renderTarget.Get(), FFrameNumber(i), EOdysseyRenderingType::Render);
+        FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(i));
+        Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
 
 
         FString Name = FString::Printf(TEXT("OdysseyAnimationFrameTexture%d"), i);
@@ -614,6 +556,34 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
         frame.RenderingComposition = renderingComposition;
         Frames.Add(frame);
     }
+}
+
+void
+UOdysseyAnimation::PostSaveRoot(FObjectPostSaveRootContext SaveContext)
+{
+    Super::PostSaveRoot(SaveContext);
+
+    // Once saved, the frame textures rebaked by PreSave() keep the stand-in resource of their build while no compiling
+    // manager tracks them anymore: they report a compilation nothing finishes, which prevents unloading the animation.
+    // Tracking them again lets the texture compiling manager finish them and install their resource.
+    FTextureCompilingManager& CompilingManager = FTextureCompilingManager::Get();
+    TArray<UTexture*> StrandedTextures;
+    for (const FOdysseyAnimationFrame& Frame : Frames)
+    {
+        UTexture* Texture = Frame.Texture;
+        if (Texture && Texture->IsCompiling() && !CompilingManager.IsCompilingTexture(Texture))
+        {
+            StrandedTextures.Add(Texture);
+        }
+    }
+
+    if (StrandedTextures.IsEmpty())
+    {
+        return;
+    }
+
+    CompilingManager.AddTextures(StrandedTextures);
+    CompilingManager.FinishCompilation(StrandedTextures);
 }
 
 UTexture2D*
@@ -667,33 +637,198 @@ UOdysseyAnimation::OnRefreshReferencedPalette(UOdysseyPalette* iPalette)
     if( !FApp::CanEverRender() )
         return;
 
-    //Save the animation before applying the palette, because all these refresh only affect the "on disk" version of the asset, not the dirty "on memory" one.
-    //Therefore, if the palette is freshly added to the (then dirtied) animation, the refresh won't apply to it
-
-    UPackage* package = GetOutermost();
-    FSavePackageArgs saveArgs;
-    saveArgs.TopLevelFlags = RF_Standalone;
-    saveArgs.Error = GWarn;
-    saveArgs.SaveFlags = SAVE_NoError;
-    FString packageFilename = FPackageName::LongPackageNameToFilename(package->GetName(), FPackageName::GetAssetPackageExtension());
-    UPackage::SavePackage(package, this, *packageFilename, saveArgs);
-    FlushAsyncLoading();
-
-    TArray<UOdysseyLayer*> layers = GetLayerStack()->GetLayers();
-    for (UOdysseyLayer* layer : layers)
+    for (UAssetUserData* userData : AssetUserData)
     {
-        for (UOdysseyLayerCell* cell : layer->GetCells())
-        {
-            if (!cell->IsA(UOdysseyAnimationCellImageVector::StaticClass()))
-                continue;
-
-            UOdysseyAnimationCellImageVector* animationVectorCell = Cast<UOdysseyAnimationCellImageVector>(cell);
-            animationVectorCell->OnRefreshReferencedPalette(iPalette);
-        }
+        IOdysseyPaletteReferencer* referencer = Cast<IOdysseyPaletteReferencer>(userData);
+        if (referencer)
+            referencer->OnRefreshReferencedPalette(iPalette);
     }
 }
 
+UOdysseyAnimation::FOnLegacyEditorDataLoaded&
+UOdysseyAnimation::OnLegacyEditorDataLoaded()
+{
+    static FOnLegacyEditorDataLoaded delegate;
+    return delegate;
+}
+
 #endif
+
+#if WITH_EDITOR
+const IOdysseyTextureRenderingAbility*
+UOdysseyAnimation::GetRenderingOverride() const
+{
+    for (UAssetUserData* userData : AssetUserData)
+    {
+        const IOdysseyAnimationRenderingOverride* renderingOverride = Cast<IOdysseyAnimationRenderingOverride>(userData);
+        const IOdysseyTextureRenderingAbility* overridingAbility = renderingOverride ? renderingOverride->GetAnimationRenderingOverride() : nullptr;
+        if (overridingAbility)
+            return overridingAbility;
+    }
+
+    return nullptr;
+}
+#endif
+
+#if WITH_EDITORONLY_DATA
+bool
+UOdysseyAnimation::HasLegacyEditorData() const
+{
+    return HasLegacyLayerStack() || HasLegacyPalettes() || HasLegacyToolCollections();
+}
+
+bool
+UOdysseyAnimation::HasLegacyLayerStack() const
+{
+    return mLayerStack_DEPRECATED != nullptr;
+}
+
+bool
+UOdysseyAnimation::HasLegacyPalettes() const
+{
+    return !Palettes_DEPRECATED.IsEmpty();
+}
+
+bool
+UOdysseyAnimation::HasLegacyToolCollections() const
+{
+    return !ToolCollections_DEPRECATED.IsEmpty();
+}
+
+UObject*
+UOdysseyAnimation::TakeLegacyLayerStack()
+{
+    UObject* layerStack = mLayerStack_DEPRECATED;
+    mLayerStack_DEPRECATED = nullptr;
+    return layerStack;
+}
+
+TArray<UOdysseyPaletteSet*>
+UOdysseyAnimation::TakeLegacyPalettes()
+{
+    TArray<UOdysseyPaletteSet*> palettes = MoveTemp(Palettes_DEPRECATED);
+    Palettes_DEPRECATED.Reset();
+    return palettes;
+}
+
+TArray<FSoftObjectPath>
+UOdysseyAnimation::TakeLegacyToolCollections()
+{
+    TArray<FSoftObjectPath> toolCollections = MoveTemp(ToolCollections_DEPRECATED);
+    ToolCollections_DEPRECATED.Reset();
+    return toolCollections;
+}
+#endif
+
+namespace
+{
+/** Custom version of UOdysseyAnimation. */
+struct FOdysseyAnimationObjectVersion
+{
+    enum Type
+    {
+        // Before any version changes were made: layers were blended with linear colors
+        BeforeCustomVersionWasAdded,
+
+        // Layers are blended with sRGB encoded colors unless bLinearCompositing is set
+        EncodedCompositingByDefault,
+
+        // -----<new versions can be added above this line>-------------------------------------------------
+        VersionPlusOne,
+        LatestVersion = VersionPlusOne - 1
+    };
+
+    // The GUID for this custom version number
+    const static FGuid GUID;
+};
+
+const FGuid FOdysseyAnimationObjectVersion::GUID(0x6A2F43C1, 0x8B0E4D27, 0x9C5A1E73, 0x40D8B612);
+FDevVersionRegistration GRegisterOdysseyAnimationObjectVersion(FOdysseyAnimationObjectVersion::GUID, FOdysseyAnimationObjectVersion::LatestVersion, TEXT("OdysseyAnimation"));
+}
+
+#if WITH_EDITOR
+bool
+UOdysseyAnimation::UsesLinearCompositing() const
+{
+    return bLinearCompositing;
+}
+
+void
+UOdysseyAnimation::SetLinearCompositing(bool bValue)
+{
+    Modify();
+    bLinearCompositing = bValue;
+    PropertyChanged(GET_MEMBER_NAME_CHECKED(UOdysseyAnimation, bLinearCompositing));
+}
+#endif
+
+void
+UOdysseyAnimation::Serialize(FArchive& Ar)
+{
+    Super::Serialize(Ar);
+    Ar.UsingCustomVersion(FOdysseyAnimationObjectVersion::GUID);
+}
+
+void
+UOdysseyAnimation::PostLoad()
+{
+    Super::PostLoad();
+
+#if WITH_EDITORONLY_DATA
+    // Keep the colors of animations created when layers were blended with linear colors.
+    if (GetLinkerCustomVersion(FOdysseyAnimationObjectVersion::GUID) < FOdysseyAnimationObjectVersion::EncodedCompositingByDefault)
+    {
+        bLinearCompositing = true;
+    }
+#endif
+
+#if WITH_EDITOR
+    if (HasLegacyEditorData())
+        OnLegacyEditorDataLoaded().Broadcast(this);
+#endif
+}
+
+void
+UOdysseyAnimation::AddAssetUserData(UAssetUserData* InUserData)
+{
+    if (!InUserData)
+        return;
+
+    UAssetUserData* existingData = GetAssetUserDataOfClass(InUserData->GetClass());
+    if (existingData)
+        AssetUserData.Remove(existingData);
+
+    AssetUserData.Add(InUserData);
+}
+
+void
+UOdysseyAnimation::RemoveUserDataOfClass(TSubclassOf<UAssetUserData> InUserDataClass)
+{
+    for (int32 dataIndex = AssetUserData.Num() - 1; dataIndex >= 0; dataIndex--)
+    {
+        UAssetUserData* userData = AssetUserData[dataIndex];
+        if (userData && userData->IsA(InUserDataClass))
+            AssetUserData.RemoveAt(dataIndex);
+    }
+}
+
+UAssetUserData*
+UOdysseyAnimation::GetAssetUserDataOfClass(TSubclassOf<UAssetUserData> InUserDataClass)
+{
+    for (UAssetUserData* userData : AssetUserData)
+    {
+        if (userData && userData->IsA(InUserDataClass))
+            return userData;
+    }
+
+    return nullptr;
+}
+
+const TArray<UAssetUserData*>*
+UOdysseyAnimation::GetAssetUserDataArray() const
+{
+    return &ToRawPtrTArrayUnsafe(AssetUserData);
+}
 
 
 #undef LOCTEXT_NAMESPACE

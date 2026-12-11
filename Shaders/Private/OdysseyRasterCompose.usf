@@ -1,0 +1,123 @@
+#include "/OdysseyShaders/Private/OdysseyBlendCommon.ush"
+#include "/Engine/Public/Platform.ush"
+
+// Composes a base, a stroke and a mask, tile by tile, into an output atlas. See FOdysseyRasterComposePass.
+//
+// All the atlases share one layout, whose slots follow FOdysseyTileAtlasLayout::GetSlotOrigin. The parameters are documented
+// in FOdysseyRasterComposeShader::FParameters.
+
+#define ENCODING_NONE 0
+#define ENCODING_QUANTIZE8 1
+#define ENCODING_SRGB8 2
+
+Texture2D<float4> BaseAtlas;
+Texture2D<float4> StrokeAtlas;
+Texture2D<float> MaskAtlas;
+RWTexture2D<float4> OutputAtlas;
+StructuredBuffer<int2> TileOrigins;
+
+uint TileSize;
+uint NumColumns;
+uint NumTiles;
+uint bHasMask;
+uint Encoding;
+uint bKeepBaseAlpha;
+float Opacity;
+uint ColorMode;
+uint AlphaMode;
+// The linear value of each sRGB encoded byte, as FLinearColor::sRGBToLinearTable: entry 4 * I + C is DecodeTable[I][C].
+float4 DecodeTable[64];
+
+// Returns the linear value of an sRGB encoded byte.
+float DecodeSRGB8(uint Value)
+{
+    return DecodeTable[Value >> 2][Value & 3];
+}
+
+// Returns the sRGB encoding of a linear value in [0, 1], with the exact curve of ApplyColorConversion, so that the encoding
+// of a decoded byte recovers the byte.
+float EncodeSRGB(float Value)
+{
+    const float Clamped = saturate(Value);
+    return Clamped <= 0.0031308f ? Clamped * 12.92f : 1.055f * pow(Clamped, 1.0f / 2.4f) - 0.055f;
+}
+
+// Rounds the channels of a color in [0, 1] to the 8-bit grid, as ULIS stores 8-bit results, in bytes.
+uint4 Quantize8(float4 Value)
+{
+    return uint4(floor(saturate(Value) * 255.0f + 0.5f));
+}
+
+// Returns the sRGB encoding of a linear color with a linear alpha, rounded to the 8-bit grid.
+float4 EncodeToByteGrid(float4 Linear)
+{
+    const float4 Encoded = float4(EncodeSRGB(Linear.r), EncodeSRGB(Linear.g), EncodeSRGB(Linear.b), Linear.a);
+    const uint4 Bytes = Quantize8(Encoded);
+    return float4(Bytes) / 255.0f;
+}
+
+// Returns the linear color of an sRGB encoded color with a linear alpha, after rounding it to the 8-bit grid.
+float4 DecodeFromByteGrid(float4 Encoded)
+{
+    const uint4 Bytes = Quantize8(Encoded);
+    return float4(DecodeSRGB8(Bytes.r), DecodeSRGB8(Bytes.g), DecodeSRGB8(Bytes.b), float(Bytes.a) / 255.0f);
+}
+
+[numthreads(8, 8, 1)]
+void MainCS(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+    const uint2 AtlasPosition = DispatchThreadId.xy;
+    const uint Slot = (AtlasPosition.y / TileSize) * NumColumns + AtlasPosition.x / TileSize;
+    if (AtlasPosition.x >= NumColumns * TileSize || Slot >= NumTiles)
+    {
+        return;
+    }
+    const int3 Load = int3(AtlasPosition, 0);
+    const uint2 ContentPosition = uint2(TileOrigins[Slot] + int2(AtlasPosition % TileSize));
+
+    const float4 Base = BaseAtlas.Load(Load);
+    float4 Stroke = StrokeAtlas.Load(Load);
+    if (bHasMask != 0)
+    {
+        Stroke.a *= MaskAtlas.Load(Load);
+    }
+
+    // A locked alpha blends as the Back alpha mode, whose color is source-atop; the base alpha is restored below unrounded.
+    uint BlendAlphaMode = AlphaMode;
+    if (bKeepBaseAlpha != 0)
+    {
+        BlendAlphaMode = ODYSSEY_ALPHABLENDMODE_Back;
+    }
+
+    float4 Composed;
+    if (Encoding == ENCODING_SRGB8)
+    {
+        const float4 EncodedBase = EncodeToByteGrid(Base);
+        const float4 Blended = Blend(EncodedBase, Stroke, Opacity, ColorMode, BlendAlphaMode, ContentPosition);
+        // Where the stroke leaves the pixel as it was, the base stays unrounded, e.g. the floating values of a merged cell.
+        if (all(Blended == EncodedBase))
+        {
+            Composed = Base;
+        }
+        else
+        {
+            Composed = DecodeFromByteGrid(Blended);
+        }
+    }
+    else if (Encoding == ENCODING_QUANTIZE8)
+    {
+        const float4 Blended = Blend(Base, Stroke, Opacity, ColorMode, BlendAlphaMode, ContentPosition);
+        const uint4 Bytes = Quantize8(Blended);
+        Composed = float4(Bytes) / 255.0f;
+    }
+    else
+    {
+        Composed = Blend(Base, Stroke, Opacity, ColorMode, BlendAlphaMode, ContentPosition);
+    }
+
+    if (bKeepBaseAlpha != 0)
+    {
+        Composed.a = Base.a;
+    }
+    OutputAtlas[AtlasPosition] = Composed;
+}

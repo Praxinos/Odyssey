@@ -4,10 +4,18 @@
 #include "OdysseyAnimationEditorModule.h"
 
 #include "AssetToolsModule.h"
+#include "Editor.h"
+#include "Materials/Material.h"
+#include "Misc/CoreDelegates.h"
 #include "PropertyEditorModule.h"
 #include "Subsystems/PlacementSubsystem.h"
 
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationCellsSelection.h"
+#include "OdysseyAnimationLayerStackUserData.h"
+#include "OdysseyAnimationPalettesUserData.h"
+#include "OdysseyAnimationToolCollectionsUserData.h"
+#include "OdysseyAnimationLayerStackEditorCommands.h"
 #include "OdysseyAnimationActor.h"
 #include "OdysseyAnimationActorFactory.h"
 #include "OdysseyAnimationAssetTypeActions.h"
@@ -15,9 +23,6 @@
 #include "OdysseyAnimationMaterialSelectionDialog.h"
 #include "OdysseyAnimationSettings.h"
 #include "OdysseyAnimationSettingsCustomization.h"
-#include "Materials/Material.h"
-#include "Misc/CoreDelegates.h"
-#include "Editor.h"
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
 
@@ -28,6 +33,9 @@
 void
 FOdysseyAnimationEditorModule::StartupModule()
 {
+    FModuleManager::LoadModuleChecked<IModuleInterface>("OdysseyLayerStack");
+    OdysseyAnimationCellsSelection::Initialize();
+    FOdysseyAnimationLayerStackEditorCommands::Register();
     RegisterAssetTypeActions();
 
     RegisterPlacementFactories();
@@ -38,11 +46,27 @@ FOdysseyAnimationEditorModule::StartupModule()
         this,
         &FOdysseyAnimationEditorModule::OnNewActorsDropped
     );
+
+    mLegacyEditorDataLoadedHandle = UOdysseyAnimation::OnLegacyEditorDataLoaded().AddStatic(&FOdysseyAnimationEditorModule::OnLegacyEditorDataLoaded);
+}
+
+void
+FOdysseyAnimationEditorModule::OnLegacyEditorDataLoaded(UOdysseyAnimation* iAnimation)
+{
+    UOdysseyAnimationLayerStackUserData::FindOrCreate(iAnimation);
+
+    if (iAnimation->HasLegacyPalettes())
+        UOdysseyAnimationPalettesUserData::FindOrCreate(iAnimation);
+
+    if (iAnimation->HasLegacyToolCollections())
+        UOdysseyAnimationToolCollectionsUserData::FindOrCreate(iAnimation);
 }
 
 void
 FOdysseyAnimationEditorModule::ShutdownModule()
 {
+    OdysseyAnimationCellsSelection::Shutdown();
+    FOdysseyAnimationLayerStackEditorCommands::Unregister();
     // Unregister Assets Type Actions
     UnregisterPropertyCustomizations();
 
@@ -51,6 +75,8 @@ FOdysseyAnimationEditorModule::ShutdownModule()
     UnregisterAssetTypeActions();
 
     FEditorDelegates::OnNewActorsDropped.RemoveAll(this);
+
+    UOdysseyAnimation::OnLegacyEditorDataLoaded().Remove(mLegacyEditorDataLoadedHandle);
 }
 
 void

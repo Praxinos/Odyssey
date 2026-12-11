@@ -22,10 +22,13 @@
 #include "UObject/SavePackage.h"
 #include "LayerStack/Cells/CellImageRaster/OdysseyAnimationCellImageRaster.h"
 #include "ScopedTransaction.h"
-#include "OdysseyRasterBlockMutator.h"
 #include "ULISLoaderModule.h"
 #include "Factories/TextureFactory.h"
 #include "Factories/Factory.h"
+#include "OdysseyAnimationEditorData.h"
+#include "OdysseyRasterContentBlocks.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogOdysseyPainterEditorAnimationImport, Log, All);
 
 #define LOCTEXT_NAMESPACE "FOdysseyPainterEditorAnimationImport"
 
@@ -72,7 +75,7 @@ FOdysseyPainterEditorAnimationImport::ImportTextureSequence(UOdysseyAnimation* A
     if ( iImportData.GetSourceTextures().Num() <= 0 || !Animation )
         return result;
 
-    UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(Animation->GetLayerStack());
+    UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
     if ( !layerStack )
         return result;
 
@@ -121,7 +124,7 @@ FOdysseyPainterEditorAnimationLayerImport::ImportTextureSequence(UOdysseyAnimati
     FScopedSlowTask progressBar(iImportData.GetSourceTextures().Num(), LOCTEXT("animation-editor.import-texture-dialog.progress-bar.title", "Importing Texture Sequence"));
     progressBar.MakeDialog();
 
-    TArray<UOdysseyLayerCell*> cells = Layer->AddCells(UOdysseyAnimationCellImageRaster::StaticClass(), iCellIndex, iImportData.GetSourceTextures().Num());
+    TArray<UOdysseyAnimationCell*> cells = Layer->AddCells(UOdysseyAnimationCellImageRaster::StaticClass(), iCellIndex, iImportData.GetSourceTextures().Num());
     TArray<UOdysseyAnimationCellImageRaster*> rasterCells;
 
     UTextureRenderTarget2D* renderTarget = FOdysseyImportTexturesSharedRT::Get(iImportData);
@@ -147,11 +150,8 @@ FOdysseyPainterEditorAnimationLayerImport::ImportTextureSequence(UOdysseyAnimati
 
         result.mImportedCells.Add(cell);
 
-        TSharedPtr<FOdysseyRasterBlock> rasterBlock = cell->GetRasterBlock();
-        FOdysseyRasterBlockMutator rasterBlockMutator(rasterBlock, false);
-        ::ULIS::FRectI invalidRect = ::ULIS::FRectI::FromXYWH(0, 0, animation->GetWidth(), animation->GetHeight());
-        rasterBlockMutator.Copy(block, { invalidRect });
-        rasterBlockMutator.Commit();
+        // TODO(GPU-tools): CPU round trip, write the imported render target with FOdysseyRasterContent::Write() instead.
+        Odyssey::RasterContentBlocks::WriteBlock(cell->GetRasterContent(), *block, { FIntRect(0, 0, animation->GetWidth(), animation->GetHeight()) });
     }
 
     return result;
@@ -191,11 +191,16 @@ FOdysseyPainterEditorAnimationCellImport::ImportTextureSequence( UOdysseyAnimati
 
     result.mImportedCells.Add(cell);
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = cell->GetRasterBlock();
-    FOdysseyRasterBlockMutator rasterBlockMutator(rasterBlock, false);
-    ::ULIS::FRectI invalidRect = ::ULIS::FRectI::FromXYWH(0, 0, animation->GetWidth(), animation->GetHeight());
-    rasterBlockMutator.Copy( block, { invalidRect } );
-    rasterBlockMutator.Commit();
+    FOdysseyRasterContent& content = cell->GetRasterContent();
+    const int32 width = animation->GetWidth();
+    const int32 height = animation->GetHeight();
+    const FIntRect importRect(0, 0, width, height);
+    // TODO(GPU-tools): CPU round trip, write the imported render target with FOdysseyRasterContent::Write() instead.
+    const bool bWritten = Odyssey::RasterContentBlocks::WriteBlock(content, *block, { importRect });
+    if (!bWritten)
+    {
+        UE_LOGF(LogOdysseyPainterEditorAnimationImport, Warning, "Import: nothing was written to %ls", *GetNameSafe(cell));
+    }
 
     return result;
 }

@@ -12,9 +12,12 @@
 #include "Widgets/Input/SNumericEntryBox.h"
 #include "Widgets/Layout/SGridPanel.h"
 
-#include "OdysseyAnimationLayer.h"
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationExport.h"
+#include "OdysseyAnimationLayer.h"
+#include "OdysseyAnimationRenderContext.h"
 #include "OdysseyExportImage.h"
+#include "OdysseyAnimationEditorData.h"
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
 
@@ -162,7 +165,7 @@ FOdysseyAnimationTextureSequenceExporter::GetSourceRange(const FSource& iSource)
 TArray<FOdysseyAnimationTextureSequenceExporter::FSource>
 FOdysseyAnimationTextureSequenceExporter::GetSources()
 {
-    UOdysseyAnimationLayerStack* layerStack = Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+    UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(mAnimation);
     switch(mSource)
     {
         case EOdysseyAnimationExportTextureSequenceSource::Animation:
@@ -340,7 +343,8 @@ FOdysseyAnimationTextureSequenceExporter::ExportSource(const FSource& iSource, c
             imageName += TEXT("0");
         }
         imageName += FString::Printf(TEXT("%d"), i);
-        Odyssey::ExportAsTexture(iSource.mTextureRenderingAbility, i, imageName, folder);
+        FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(i));
+        Odyssey::ExportAsTexture(iSource.mTextureRenderingAbility, &RenderContext, imageName, folder);
     }
 }
 

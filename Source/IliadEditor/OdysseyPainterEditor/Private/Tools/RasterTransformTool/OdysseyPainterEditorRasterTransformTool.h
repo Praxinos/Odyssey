@@ -73,7 +73,11 @@ private:
     void ConstrainToParallelogram(FVector2D iPosition);
 
     void TransformBlockPerspective(TSharedPtr<::ULIS::FBlock> iBaseBlock, TSharedPtr<::ULIS::FBlock> iDestBlock); //Transforms a block depending on the handles positions of the transform HUD
-    void UpdateTransformHUD(); // Update the HUD of the transform based on current selection
+    /**
+     * Begins the transform of the current selection, or of the visible pixels when there is no selection:
+     * reads the content once, through the edit showing the transform, and builds its HUD.
+     */
+    void UpdateTransformHUD();
     void UpdateTransformBlock(); // Update the pixel block of the transform based on current selection
     ::ULIS::FRectI GetTransformAreaBoundingRect();
 
@@ -98,7 +102,11 @@ private:
 
     void OnRasterSelectionChanged();
 
-    void UpdateRasterSelection( bool iCreateNewIfEmpty = false );
+    /**
+     * Copies the pixels to transform: those of the selection, or the visible ones when there is no selection.
+     * @param iPixels The pixels of the content, in the format the owner expects.
+     */
+    void UpdateRasterSelection( const ::ULIS::FBlock& iPixels );
 
 public:
     /** Use a perspective transform. */
@@ -112,8 +120,8 @@ public:
     bool Uniform = false;
 
 private:
+    /** Paints the transformed pixels into an edit of the content, whose original pixels lack the moved ones. */
     FOdysseyPaintEngine mPaintEngine;
-    FOdysseyRasterBlockMutator mRasterMutator;
 
     EOdysseyTransformCapture mTransformCaptureMode;
     TSharedPtr<FOdysseyHUDElement> mTransformToolHUD; // The whole HUD displayed by the tool, selection + transform
@@ -127,7 +135,13 @@ private:
     TSharedPtr<::ULIS::FBlock> mTransformedBlock; // The transformed block
     ::ULIS::FRectI mSelectionBoundingBox;
 
+    /** True when the transformed pixels or their position changed since they were last blended into the edit, which the next tick does. */
+    bool bBlendPending = false;
+
     FInputChord mToolChord; //The current state of the keyboard keys that are pressed while using this tool
+
+    /** True while CommitTransform() runs: the selection it changes must not begin a new transform, which the commit clears. */
+    bool mIsCommittingTransform = false;
 
     int mIndexTransaction; //Current index in the transactions array
     TArray<TStaticArray<FVector2D, 5>> mTransformTransactions; //Undos/Redos for the current transform, contains 4 handles and 1 pivot for each transaction

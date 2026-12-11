@@ -2,9 +2,12 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "OdysseyPainterEditorRasterDrawingTool.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #include "OdysseyBrushAssetBase.h"
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterBlockEdit.h"
+#include "OdysseyRasterContent.h"
 #include "OdysseyBlendParametersOverrides.h"
 #include "OdysseyBrushOptionsOverrides.h"
 
@@ -38,6 +41,7 @@
 #include "OdysseyPainterEditorRasterDrawingToolCustomization.h"
 
 #include "OdysseyHUDElement.h"
+#include "OdysseyRasterContentBlocks.h"
 #include "SOdysseySinglePropertyView.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
@@ -130,18 +134,26 @@ UOdysseyPainterEditorRasterDrawingTool::Activate()
 void
 UOdysseyPainterEditorRasterDrawingTool::Inactivate()
 {
-    Shapes.GetActiveShape()->Abort();
-
-    mPaintEngine.RasterBlock(nullptr);
     mPaintEngine.SetMaskBlock(nullptr);
 
     TObjectPtr<UOdysseyPainterEditorRasterSelection> rasterSelection = GetEditor()->RasterSelection();
     rasterSelection->OnChanged().RemoveAll(this);
 
+    //Unload() ends the shape and the edit
+    Super::Inactivate();
+}
+
+void
+UOdysseyPainterEditorRasterDrawingTool::Unload()
+{
+    //The edited layer or frame changes: the shape and its edit belong to the previous one
+    Shapes.GetActiveShape()->Abort();
+    mPaintEngine.EndEdit();
+    //The brush must not keep the freed paint block alive
     if ( BrushInstance )
         BrushInstance->SetBlock(nullptr);
 
-    Super::Inactivate();
+    Super::Unload();
 }
 
 void
@@ -187,42 +199,22 @@ UOdysseyPainterEditorRasterDrawingTool::IsActivable() const
     return GetEditor()->GetCurrentMediaProvider().HasMedia<FOdysseyMediaRaster>();
 }
 
-TSharedPtr<FOdysseyRasterBlock>
-UOdysseyPainterEditorRasterDrawingTool::GetRasterBlockFromEditor(bool iCreate) const
-{
-    FOdysseyMediaProvider mediaProvider = GetEditor()->GetCurrentMediaProvider();
-    if (mediaProvider.IsLocked())
-        return nullptr;
-
-    bool hasRaster = mediaProvider.HasMedia<FOdysseyMediaRaster>();
-    if (!hasRaster)
-        return nullptr;
-
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters;
-    if (iCreate)
-        mediaRasters = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
-    else
-        mediaRasters = mediaProvider.GetMedias<FOdysseyMediaRaster>();
-
-    if( mediaRasters.Num() <= 0 )
-        return nullptr;
-
-    return mediaRasters[0]->GetRasterBlock();
-}
-
 bool
 UOdysseyPainterEditorRasterDrawingTool::OnMouseDown(const FOdysseyPoint& iPointInTexture, const FKey& iKey)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::OnMouseDown);
     UOdysseyPainterEditorTool::OnMouseDown(iPointInTexture, iKey);
 
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(true);
-    if (!rasterBlock)
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(true);
+    if (!mediaRaster)
         return false;
 
-    mPaintEngine.RasterBlock(rasterBlock);
+    //Keep the edit of a shape drawn with several clicks, begin an edit otherwise
+    if (!BeginOrKeepEdit(mPaintEngine, mediaRaster))
+        return false;
     if ( BrushInstance )
         BrushInstance->SetBlock(mPaintEngine.PaintBlock());
 
@@ -239,11 +231,12 @@ UOdysseyPainterEditorRasterDrawingTool::OnMouseDown(const FOdysseyPoint& iPointI
 bool
 UOdysseyPainterEditorRasterDrawingTool::OnMouseUp(const FOdysseyPoint& iPointInTexture, const FKey& iKey)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::OnMouseUp);
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock || rasterBlock != mPaintEngine.GetRasterBlock())
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return false;
@@ -262,8 +255,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnMouseUp(const FOdysseyPoint& iPointInT
 void
 UOdysseyPainterEditorRasterDrawingTool::OnMouseHover(const FOdysseyPoint& iPointInTexture)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return;
 
     if (BrushInstance)
@@ -282,8 +274,9 @@ UOdysseyPainterEditorRasterDrawingTool::OnMouseHover(const FOdysseyPoint& iPoint
 void
 UOdysseyPainterEditorRasterDrawingTool::OnMouseDrag(const FOdysseyPoint& iPointInTexture)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock || rasterBlock != mPaintEngine.GetRasterBlock())
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::OnMouseDrag);
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return;
@@ -307,8 +300,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnMouseDrag(const FOdysseyPoint& iPointI
 bool
 UOdysseyPainterEditorRasterDrawingTool::OnKeyDown(const FKey& iKey)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return false;
 
     return Shapes.GetActiveShape()->OnKeyDown(iKey);
@@ -317,8 +309,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnKeyDown(const FKey& iKey)
 bool
 UOdysseyPainterEditorRasterDrawingTool::OnKeyUp(const FKey& iKey)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return false;
 
     return Shapes.GetActiveShape()->OnKeyUp(iKey);
@@ -327,8 +318,8 @@ UOdysseyPainterEditorRasterDrawingTool::OnKeyUp(const FKey& iKey)
 void
 UOdysseyPainterEditorRasterDrawingTool::Tick(float iDeltaTime)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::Tick);
+    if (!GetMediaRasterFromEditor(false))
         return;
 
     if( !BrushInstance )
@@ -363,6 +354,7 @@ UOdysseyPainterEditorRasterDrawingTool::Flush()
 void
 UOdysseyPainterEditorRasterDrawingTool::Commit()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::Commit);
     FScopedTransaction transaction(LOCTEXT("raster-drawing-tool.transaction.paint-stroke", "Paint Stroke"));
     mPaintEngine.Commit(BlendParameters);
 
@@ -555,6 +547,7 @@ UOdysseyPainterEditorRasterDrawingTool::ExtendToolbar( UToolMenu* iToolMenu )
 void
 UOdysseyPainterEditorRasterDrawingTool::BeginStroke()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::BeginStroke);
     if (!BrushInstance)
     {
         UE_LOG(LogTemp, Warning, TEXT("Cannot draw whithout a brush instance") );
@@ -572,6 +565,7 @@ UOdysseyPainterEditorRasterDrawingTool::BeginStroke()
 void
 UOdysseyPainterEditorRasterDrawingTool::StrokeTo( const TArray<FOdysseyPoint>& iPoints )
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::StrokeTo);
     if (!BrushInstance)
     {
         UE_LOG(LogTemp, Warning, TEXT("Cannot draw whithout a brush instance") );
@@ -594,6 +588,7 @@ UOdysseyPainterEditorRasterDrawingTool::StrokeTo( const TArray<FOdysseyPoint>& i
 void
 UOdysseyPainterEditorRasterDrawingTool::StrokeEnd()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::StrokeEnd);
     if (!BrushInstance)
     {
         UE_LOG(LogTemp, Warning, TEXT("Cannot draw whithout a brush instance") );
@@ -915,6 +910,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeBegin()
 void
 UOdysseyPainterEditorRasterDrawingTool::OnShapeInteractive(const TArray<FOdysseyPoint>& iPoints)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::OnShapeInteractive);
     if ( !Shapes.GetActiveShape()->IsProgressive() )
         return;
 
@@ -941,6 +937,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeInteractive(const TArray<FOdyssey
 void
 UOdysseyPainterEditorRasterDrawingTool::OnShapeCommit(const TArray<FOdysseyPoint>& iPoints, bool iReset)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::OnShapeCommit);
     if (iReset)
     {
         //Finish pending work
@@ -950,8 +947,8 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeCommit(const TArray<FOdysseyPoint
         //We don't need it to finish, as we will start over
         BrushInstance->StrokeAbort();
 
-        //Reset the PaintEngine
-        mPaintEngine.Abort();
+        //Discard the stroke, keep the edit to draw it again
+        mPaintEngine.DiscardStroke();
 
         //Reset the interpolation process
         ResetInterpolation();
@@ -998,9 +995,9 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeAbort()
     BrushInstance->StrokeAbort(); //Stop stroke process
     mIsFirstPoint = true;
     //Reset the PaintEngine as if didn't draw on it
-    mPaintEngine.Abort();
-    //Update immediately the changes
-    mPaintEngine.Update(BlendParameters);
+    mPaintEngine.EndEdit();
+    //The brush must not keep the freed paint block alive; the next stroke gives it a new one
+    BrushInstance->SetBlock(nullptr);
 
     if(mTransaction)
         mTransaction->Cancel();
@@ -1013,6 +1010,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeAbort()
 TArray<FOdysseyPoint>
 UOdysseyPainterEditorRasterDrawingTool::InterpolateTo(const FOdysseyPoint& iPoint)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterDrawingTool::InterpolateTo);
     if (!mInterpolator)
     {
         if (Shapes.GetActiveShapeType() == EOdysseyShapeType::kFreehand )

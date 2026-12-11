@@ -54,6 +54,8 @@ public class OdysseyRendering : ModuleRules
                 "Core",
                 "CoreUObject",
                 "Engine",
+                "OpenColorIO",
+                "OpenColorIOWrapper",
                 "InputCore",
                 "Projects",
                 "RawMesh",

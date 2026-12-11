@@ -55,7 +55,6 @@ namespace UnrealBuildTool.Rules
                 {
                     // ... add other public dependencies that you statically link with here ...
                     "OdysseyLayerStack",
-                    "OdysseyLayerStackEditor",
                     "OdysseyPalette",
                     "OdysseyImaging"
                 }
@@ -66,6 +65,7 @@ namespace UnrealBuildTool.Rules
                 {
                     "Core",
                     "CoreUObject",
+                    "DataValidation", // Scoped isolation of package persistence automation tests.
                     "Engine",
                     "Kismet",
                     "ImageCore",

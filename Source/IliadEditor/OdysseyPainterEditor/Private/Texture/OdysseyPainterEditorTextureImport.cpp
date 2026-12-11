@@ -15,8 +15,8 @@
 #include "ScreenPass.h"
 #include "ImageUtils.h"
 #include "OdysseyPixelFormat.h"
+#include "OdysseyRasterContentBlocks.h"
 #include "ULISLoaderModule.h"
-#include "OdysseyRasterBlockMutator.h"
 #include "Factories/TextureFactory.h"
 
 #define LOCTEXT_NAMESPACE "FOdysseyPainterEditorTextureImport"
@@ -93,11 +93,9 @@ FOdysseyPainterEditorTextureImport::ImportTextures(UTexture2D* DestinationTextur
 
         rasterLayers.Add(layer);
 
-        TSharedPtr<FOdysseyRasterBlock> rasterBlock = layer->GetRasterBlock();
-        FOdysseyRasterBlockMutator rasterBlockMutator(rasterBlock, false);
-        ::ULIS::FRectI invalidRect = ::ULIS::FRectI::FromXYWH(0, 0, rasterBlock->GetWidth(), rasterBlock->GetHeight());
-        rasterBlockMutator.Copy(block, { invalidRect });
-        rasterBlockMutator.Commit();
+        FOdysseyRasterContent& content = layer->GetRasterContent();
+        // TODO(GPU-tools): CPU round trip, write the imported render target with FOdysseyRasterContent::Write() instead.
+        Odyssey::RasterContentBlocks::WriteBlock(content, *block, { FIntRect(FIntPoint::ZeroValue, content.Describe().Size) });
     }
 
     //---

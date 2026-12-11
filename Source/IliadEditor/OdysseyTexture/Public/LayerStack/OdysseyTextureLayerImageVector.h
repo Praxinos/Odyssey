@@ -11,13 +11,17 @@
 #include "OdysseyVectorLayer.h"
 #include "OdysseyVectorCell.h"
 #include "Import/v2/OdysseyVectorImport.h"
+#include "OdysseyVectorContent.h"
 
 #include "OdysseyTextureLayerImageVector.generated.h"
 
-class FOdysseyVectorBlock;
 class FOdysseyVectorGroupPaint;
 class FOdysseyVectorEngine;
 
+/**
+ * A vector layer of a texture: its scene is saved, its render is cached in a transient tiled image (FOdysseyVectorContent),
+ * rendered again from the scene when needed, e.g. after an undo.
+ */
 UCLASS(BlueprintType)
 class ODYSSEYTEXTURE_API UOdysseyTextureLayerImageVector
     : public UOdysseyTextureLayer
@@ -44,18 +48,15 @@ private:
     // handle to a callback to refresh the layer when a property of an object's details view is changed
     TSharedPtr<FOdysseyVectorCell> mVectorCell;
     TSharedPtr<FOdysseyVectorLayer> mVectorLayer;
-    TSharedPtr<FOdysseyVectorBlock> mVectorBlock; //A automatically cached block containing the render of mEngine
 
-    UPROPERTY()
-    FGuid mVectorBlockId;
+    mutable TSharedPtr<FOdysseyVectorContent> VectorContent;
 
 public:
     //UOdysseyLayer overrides
     virtual void PostInitProperties() override;
     virtual void PostLoad() override;
     virtual void PostDuplicate(EDuplicateMode::Type iDuplicateMode) override;
-    virtual void PostTransacted(const FTransactionObjectEvent& iTransactionEvent) override;
-    virtual void PreSave(FObjectPreSaveContext SaveContext) override;
+    virtual void BeginDestroy() override;
     virtual void Merge(const TArray<UOdysseyLayer*>& Layers) override;
 
     TSharedPtr<FOdysseyVectorCell> GetVectorCell();
@@ -66,15 +67,22 @@ public:
 
     virtual FOdysseyMediaProvider GetMediaProvider(uint32 iFrameIndex) const override;
 
+    /** Renders the scene again when the sRGB setting of the texture changed. */
+    virtual void ColorSettingsChanged() override;
+
+    /**
+     * Returns the render of the scene, see FOdysseyVectorContent.
+     * Created when needed, following the current vector cell.
+     */
+    FOdysseyVectorContent& GetVectorContent() const;
+
 public:
     //IOdysseyRenderingAbility overrides
-    virtual bool BuildRenderPipelineInternal(FFrameNumber iFrame, uint64 iType, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction, const IOdysseyTextureRenderingAbility::FCanRenderFunction& iCanRenderFunction, const TArray<const IOdysseyTextureRenderingAbility*>& iParents) const override;
-    virtual TArray<FGuid> GetRenderingComposition(uint64 iRenderType, int iFrame = 0) const override;
+    virtual bool BuildRenderPipelineInternal(IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction, const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const override;
 
 private:
-    bool UpdateDrawingFlags() const;
-    void InitTexture();
-    void OnVectorBlockInvalidated(const TArray<::ULIS::FRectI>& iRects, bool iIsInteractive);
+    /** Returns the flags the scene is drawn with. */
+    uint64 GetDrawingFlags() const;
 
 public:
     // Implements Interface IOdysseyVectorLayer
@@ -95,15 +103,8 @@ public:
     virtual uint32 GetLength() override;
     virtual uint32 GetFrame() override;
 
-    virtual TSharedPtr<::ULIS::FBlock> GetBlock() const override;
-
 public:
-#if WITH_EDITOR
     void OnRefreshReferencedPalette(UOdysseyPalette* iPalette);
-    void CopyVectorBlockInRenderTextureSource(FIntRect iRect) const;
-    void CopyVectorBlockInRenderTextureGPU(FIntRect iRect) const;
-    TSharedPtr<::ULIS::FBlock> GetVectorBlockToCopyInRenderTexture(FIntRect iRect, uint64 iDrawingFlags) const;
-#endif
 
 private:
     //Import/Export
@@ -136,6 +137,7 @@ public:
     bool IsColored() const;
 
 protected:
+    // Display options: saved with the layer, outside the undo history.
     UPROPERTY(NonTransactional)
     bool bIsWireframe = false;
 
@@ -143,6 +145,5 @@ protected:
     bool bIsColored = true;
 
 private:
-    mutable uint64 mDrawingFlags = 0;
     FOdysseyVectorImportV2 mImporterV2;
 };

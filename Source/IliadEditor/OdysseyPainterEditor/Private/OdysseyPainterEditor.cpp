@@ -2,6 +2,7 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "OdysseyPainterEditor.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #include "FileHelpers.h"
 #include "Framework/Commands/GenericCommands.h"
@@ -25,10 +26,11 @@
 #include "OdysseyEditorLayoutBuilder.h"
 #include "OdysseyHUDElement.h"
 #include "OdysseyLayer.h"
-#include "OdysseyLayerCell.h"
+#include "OdysseyAnimationCell.h"
 #include "OdysseyLayerStack.h"
-#include "OdysseyLayerStackGlobalShortcuts.h"
+#include "OdysseyAnimationLayerStackGlobalShortcuts.h"
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterContent.h"
 #include "OdysseyMediaVector.h"
 #include "OdysseyPainterEditorAnimationFlipSystem.h"
 #include "OdysseyPainterEditorAnimationSource.h"
@@ -48,7 +50,6 @@
 #include "OdysseyPainterEditorToolMenuContext.h"
 #include "OdysseyPalette.h"
 #include "OdysseyPaletteEntryColor.h"
-#include "OdysseyRasterBlock.h"
 #include "OdysseyTextureLayerImageVector.h"
 #include "OdysseyTextureLayerStackUserData.h"
 #include "OdysseyToolCollection.h"
@@ -127,6 +128,7 @@
 
 //Tablet Includes
 #include "SOdysseyTabletAPISwitcher.h"
+#include "OdysseyAnimationEditorData.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
 
@@ -307,7 +309,7 @@ FOdysseyPainterEditor::InitShortcuts()
     );
 
     GetShortcuts().Add(MakeShared<FOdysseyPainterEditorGlobalShortcuts>(this));
-    GetShortcuts().Add(MakeShared<FOdysseyLayerStackGlobalShortcuts>(layerStack));
+    GetShortcuts().Add(MakeShared<FOdysseyAnimationLayerStackGlobalShortcuts>(layerStack));
     GetShortcuts().Add(MakeShared<FOdysseyAnimationGlobalShortcuts>(animation, currentFrame));
 }
 
@@ -563,55 +565,12 @@ FOdysseyPainterEditor::ClearCurrentLayerOrSelection()
         if (mediaRasters.Num() <= 0)
             return;
 
-        FOdysseyCoreEditorModule& odysseyCoreEditorModule = FModuleManager::Get().LoadModuleChecked<FOdysseyCoreEditorModule>(TEXT("OdysseyCoreEditor"));
-
-        TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-        TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> block = rasterBlock->GetBlock();
-
-        ::ULIS::FRectI boundingBox = rasterBlock->GetRect();
-
-        TSharedPtr<::ULIS::FBlock> copyBlock = MakeShared<::ULIS::FBlock>(boundingBox.w, boundingBox.h, rasterBlock->GetFormat());
-
-        ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(rasterBlock->GetFormat());
-        ::ULIS::FEvent clearEvent, copyEvent;
-        ctx.Clear(*copyBlock);
-        ctx.Finish();
-
-        TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> maskBlock = mRasterSelection->GetFeatheredBlock();
-
-        if (maskBlock)
-        {
-            ctx.Copy(
-                *block,
-                *copyBlock,
-                boundingBox,
-                ::ULIS::FVec2I(0, 0),
-                ::ULIS::FSchedulePolicy::AsyncCacheEfficient,
-                0,
-                nullptr,
-                &copyEvent
-            );
-
-            ctx.FilterInto(
-                [](const ::ULIS::FPixel& iSrcPixel, ::ULIS::FPixel& iDstPixel, uint64 iNumPixels)
-                {
-                    for (int i = 0; i < iNumPixels; i++, iSrcPixel.Next(), iDstPixel.Next())
-                    {
-                        iDstPixel.SetAlphaF(iDstPixel.AlphaF() * iSrcPixel.GreyF());
-                    }
-                }
-                , *maskBlock
-                , *copyBlock
-                , boundingBox
-                , ::ULIS::FVec2I(0, 0)
-                , ::ULIS::FSchedulePolicy::MultiScanlines
-                , 1
-                , &copyEvent
-                , nullptr
-            );
-
-            ctx.Finish();
-        }
+        TSharedPtr<FOdysseyRasterContent> content = mediaRasters[0]->GetContent();
+        // Only the area of the selection is read.
+        // TODO(GPU-tools): CPU read and CPU blend of the selected pixels, replace with a masked write on the GPU.
+        TSharedPtr<::ULIS::FBlock> copyBlock = content ? mRasterSelection->CopySelectedPixels(*content) : nullptr;
+        if (!copyBlock)
+            return;
 
         mSource->ClearFromCopyBlock(copyBlock);
 
@@ -3437,7 +3396,7 @@ FOdysseyPainterEditor::GetPaletteSets() const
     UOdysseyTextureLayerStackUserData* textureUserData = GetTextureUserData();
     if (animation)
     {
-        paletteSets = animation->Palettes;
+        paletteSets = OdysseyAnimationEditor::GetPalettes(*animation);
     }
     else if (textureUserData)
     {
@@ -3494,7 +3453,7 @@ FOdysseyPainterEditor::AddPaletteSet(UOdysseyPalette* iPalette)
         UOdysseyPaletteSet* paletteSet = NewObject<UOdysseyPaletteSet>(animation);
         paletteSet->mPalette = iPalette;
         paletteSet->mSet = iPalette->GetDefaultSetID();
-        animation->Palettes.Add(paletteSet);
+        OdysseyAnimationEditor::GetPalettes(*animation).Add(paletteSet);
     }
     else if (textureUserData)
     {
@@ -3513,8 +3472,9 @@ FOdysseyPainterEditor::RemovePaletteSet(UOdysseyPaletteSet* iPaletteSet)
     TArray<UOdysseyPaletteSet*> paletteSets;
     if (animation)
     {
-        animation->Palettes.Remove(iPaletteSet);
-        paletteSets = animation->Palettes;
+        TArray<UOdysseyPaletteSet*>& animationPaletteSets = OdysseyAnimationEditor::GetPalettes(*animation);
+        animationPaletteSets.Remove(iPaletteSet);
+        paletteSets = animationPaletteSets;
     }
     else if (textureUserData)
     {
@@ -3551,7 +3511,10 @@ void FOdysseyPainterEditor::SetPaletteSet(FGuid iIndex, UOdysseyPaletteSet* iPal
         TArray<UOdysseyLayer*> layers = LayerStack()->GetLayers();
         for (UOdysseyLayer* layer : layers)
         {
-            for (UOdysseyLayerCell* cell : layer->GetCells())
+            UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+            if (!AnimationLayer)
+                continue;
+            for (UOdysseyAnimationCell* cell : AnimationLayer->GetCells())
             {
                 UOdysseyAnimationCellImageVector* animationVectorCell;
                 if (cell->IsA(UOdysseyAnimationCellImageVector::StaticClass()))
@@ -3665,7 +3628,7 @@ FOdysseyPainterEditor::SetCurrentPaletteColorEntry(UOdysseyPaletteEntryColor* iE
     TArray<UOdysseyPaletteSet*> paletteSets;
     if (animation)
     {
-        paletteSets = animation->Palettes;
+        paletteSets = OdysseyAnimationEditor::GetPalettes(*animation);
     }
     else if (textureUserData)
     {
@@ -3684,7 +3647,10 @@ FOdysseyPainterEditor::SetCurrentPaletteColorEntry(UOdysseyPaletteEntryColor* iE
         TArray<UOdysseyLayer*> layers = LayerStack()->GetLayers();
         for (UOdysseyLayer* layer : layers)
         {
-            for (UOdysseyLayerCell* cell : layer->GetCells())
+            UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+            if (!AnimationLayer)
+                continue;
+            for (UOdysseyAnimationCell* cell : AnimationLayer->GetCells())
             {
                 UOdysseyAnimationCellImageVector* animationVectorCell;
                 if (cell->IsA(UOdysseyAnimationCellImageVector::StaticClass()))
@@ -3731,6 +3697,7 @@ FOdysseyPainterEditor::SetCurrentPaletteColorEntry(UOdysseyPaletteEntryColor* iE
 
 void FOdysseyPainterEditor::SaveMainToolToRecentTools()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPainterEditor::SaveMainToolToRecentTools);
     if (GetCurrentTool() != mCurrentMainTool)
         return;
 

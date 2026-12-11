@@ -15,13 +15,15 @@
 #include "OdysseyAnimationLayerImageVector.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationPlayer.h"
+#include "OdysseyRasterEditSession.h"
+#include "OdysseyRenderContext.h"
 #include "OdysseyLayerStackSelection.h"
+#include "OdysseyAnimationCellsSelection.h"
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterContent.h"
 #include "OdysseyMediaVector.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorAnimationFlipSystem.h"
-#include "OdysseyRasterBlock.h"
-#include "OdysseyRasterBlockMutator.h"
 #include "OdysseySurfaceTexture2DEditable.h"
 #include "OdysseyVectorCell.h"
 #include "OdysseyVectorEngine.h"
@@ -31,6 +33,8 @@
 #include "Undo/OdysseyVectorUndoSceneClear.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
 #include <ULIS>
+#include "OdysseyAnimationEditorData.h"
+#include "OdysseyRasterContentBlocks.h"
 
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
@@ -108,6 +112,12 @@ FOdysseyPainterEditorAnimationSource::ActivatePlayer(UOdysseyAnimationPlayer* iP
 
     iPlayer->SetRenderType(renderType);
     iPlayer->OnCurrentFrameChanged().AddRaw(this, &FOdysseyPainterEditorAnimationSource::OnCurrentFrameChanged);
+
+    if (!mRasterEditPreview)
+    {
+        mRasterEditPreview = MakeShared<FOdysseyRasterEditPreview>(MakeShared<FOdysseyRenderPreview>());
+    }
+    iPlayer->SetRenderPreview(mRasterEditPreview->GetPreview());
 }
 
 void
@@ -129,6 +139,7 @@ FOdysseyPainterEditorAnimationSource::InactivatePlayer(UOdysseyAnimationPlayer* 
 {
     iPlayer->OnCurrentFrameChanged().RemoveAll(this);
     iPlayer->SetRenderType(EOdysseyRenderingType::Render);
+    iPlayer->SetRenderPreview(nullptr);
     iPlayer->Stop();
 }
 
@@ -150,7 +161,7 @@ FOdysseyPainterEditorAnimationSource::GetLayerStack() const
     if (!mAnimation)
         return nullptr;
 
-    return Cast<UOdysseyAnimationLayerStack>(mAnimation->GetLayerStack());
+    return OdysseyAnimationEditor::GetLayerStack(mAnimation);
 }
 
 UOdysseyAnimationPlayer*
@@ -255,11 +266,11 @@ FOdysseyPainterEditorAnimationSource::Clear()
     if (!player)
         return;
 
-    TArray<UOdysseyLayerCell*> selectedCells = OdysseyLayerStackSelection::GetSelectedCells(currentLayer);
+    TArray<UOdysseyAnimationCell*> selectedCells = OdysseyAnimationCellsSelection::GetSelectedCells(currentLayer);
     if (selectedCells.IsEmpty())
     {
 
-        UOdysseyLayerCell* cell = currentLayer->GetCellAtFrame(player->GetCurrentFrame().FrameNumber.Value);
+        UOdysseyAnimationCell* cell = currentLayer->GetCellAtFrame(player->GetCurrentFrame().FrameNumber.Value);
         if (!cell)
             return;
 
@@ -273,7 +284,7 @@ FOdysseyPainterEditorAnimationSource::Clear()
     else
     {
         FScopedTransaction ScopedTransaction(transactionName);
-        for(UOdysseyLayerCell* cell : selectedCells)
+        for(UOdysseyAnimationCell* cell : selectedCells)
         {
             cell->Clear();
         }
@@ -282,12 +293,19 @@ FOdysseyPainterEditorAnimationSource::Clear()
         currentFrameMutator.Set(selectedCells[0]->GetFrameRange().GetLowerBoundValue());
         currentFrameMutator.Commit();
 
-        OdysseyLayerStackSelection::RegisterUndo(selectedCells, selectedCells);
+        OdysseyAnimationCellsSelection::RegisterUndo(selectedCells, selectedCells);
     }
 }
 
 void FOdysseyPainterEditorAnimationSource::ClearFromCopyBlock(TSharedPtr<::ULIS::FBlock> iCopyBlock)
 {
+    if (!iCopyBlock)
+        return;
+
+    const FIntRect visibleRect = Odyssey::RasterContentBlocks::FindVisibleRect(*iCopyBlock);
+    if (visibleRect.Area() <= 0)
+        return;
+
     FText transactionName = LOCTEXT("actions.cut", "Cut");
 
     UOdysseyAnimationLayer* currentLayer = Cast<UOdysseyAnimationLayer>(GetLayerStack()->GetCurrentLayer());
@@ -310,22 +328,19 @@ void FOdysseyPainterEditorAnimationSource::ClearFromCopyBlock(TSharedPtr<::ULIS:
         TArray<TSharedPtr<FOdysseyMediaRaster>> mediasRaster = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
         for (TSharedPtr<FOdysseyMediaRaster> mediaRaster : mediasRaster)
         {
-            TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRaster->GetRasterBlock();
-            if (!rasterBlock)
+            TSharedPtr<FOdysseyRasterContent> content = mediaRaster->GetContent();
+            if (!content)
                 continue;
 
-            FOdysseyRasterBlockMutator mutator(rasterBlock);
-            mutator.EditTilesFromRects(
-                { ::ULIS::FRectI::FromXYWH(0, 0, rasterBlock->GetWidth(), rasterBlock->GetHeight()) },
-                [&](TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap) -> TArray<::ULIS::FEvent>
+            // Only the area of the copied pixels is read and written.
+            Odyssey::RasterContentBlocks::EditBlock(*content, visibleRect,
+                [&](::ULIS::FBlock& iBlock, const FIntRect& iArea)
                 {
-                    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(rasterBlock->GetFormat());
-                    ::ULIS::FEvent eventCut;
-
+                    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(iBlock.Format());
                     ctx.Blend(
                         *iCopyBlock,
-                        *iBlock,
-                        iCopyBlock->Rect(),
+                        iBlock,
+                        ::ULIS::FRectI::FromXYWH(iArea.Min.X, iArea.Min.Y, iArea.Width(), iArea.Height()),
                         ::ULIS::FVec2I(0, 0),
                         ::ULIS::Blend_Normal,
                         ::ULIS::Alpha_Sub,
@@ -333,13 +348,12 @@ void FOdysseyPainterEditorAnimationSource::ClearFromCopyBlock(TSharedPtr<::ULIS:
                         ::ULIS::FSchedulePolicy::AsyncCacheEfficient,
                         0,
                         nullptr,
-                        &eventCut
+                        nullptr
                     );
 
-                    return { eventCut };
+                    ctx.Finish();
                 }
             );
-            mutator.Commit();
 
             FOdysseyAnimationCurrentFrameMutator currentFrameMutator(player);
             currentFrameMutator.Set(player->GetCurrentFrame().FrameNumber.Value);
@@ -404,24 +418,25 @@ void FOdysseyPainterEditorAnimationSource::PasteBlockToCurrentLayer(TSharedPtr<:
 
         ctx.Finish();
 
+        const FIntRect visibleRect = Odyssey::RasterContentBlocks::FindVisibleRect(*copyBlock);
+        if (visibleRect.Area() <= 0)
+            return;
+
         TArray<TSharedPtr<FOdysseyMediaRaster>> mediasRaster = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
         for (TSharedPtr<FOdysseyMediaRaster> mediaRaster : mediasRaster)
         {
-            TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRaster->GetRasterBlock();
-            if (!rasterBlock)
+            TSharedPtr<FOdysseyRasterContent> content = mediaRaster->GetContent();
+            if (!content)
                 continue;
 
-            FOdysseyRasterBlockMutator mutator(rasterBlock);
-            mutator.EditTilesFromRects(
-                { ::ULIS::FRectI::FromXYWH(0, 0, rasterBlock->GetWidth(), rasterBlock->GetHeight()) },
-                [&](TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap) -> TArray<::ULIS::FEvent>
+            // Only the area of the pasted pixels is read and written.
+            Odyssey::RasterContentBlocks::EditBlock(*content, visibleRect,
+                [&](::ULIS::FBlock& iBlock, const FIntRect& iArea)
                 {
-                    ::ULIS::FEvent eventPaste;
-
                     ctx.Blend(
                         *copyBlock,
-                        *iBlock,
-                        copyBlock->Rect(),
+                        iBlock,
+                        ::ULIS::FRectI::FromXYWH(iArea.Min.X, iArea.Min.Y, iArea.Width(), iArea.Height()),
                         ::ULIS::FVec2I(0, 0),
                         ::ULIS::Blend_Normal,
                         ::ULIS::Alpha_Add,
@@ -429,13 +444,12 @@ void FOdysseyPainterEditorAnimationSource::PasteBlockToCurrentLayer(TSharedPtr<:
                         ::ULIS::FSchedulePolicy::AsyncCacheEfficient,
                         0,
                         nullptr,
-                        &eventPaste);
+                        nullptr);
 
-                    return { eventPaste };
+                    ctx.Finish();
 
                 }
             );
-            mutator.Commit();
         }
     }
 }
@@ -474,66 +488,16 @@ FOdysseyPainterEditorAnimationSource::PasteBlockToNewLayer( TSharedPtr<::ULIS::F
 
     if (mediaProvider.HasMedia<FOdysseyMediaRaster>())
     {
-        int width = GetLayerStack()->GetAnimation()->GetWidth();
-        int height = GetLayerStack()->GetAnimation()->GetHeight();
-
-        ::ULIS::eFormat format = ::ULIS::Format_BGRA8;
-        switch (GetLayerStack()->GetAnimation()->GetFormat())
-        {
-        case EOdysseyAnimationFormat::BGRA8: format = ::ULIS::Format_BGRA8; break;
-        case EOdysseyAnimationFormat::RGBAF: format = ::ULIS::Format_RGBAF; break;
-        }
-
-        TSharedPtr<::ULIS::FBlock> copyBlock = MakeShared<::ULIS::FBlock>(width, height, format);
-
-        ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
-        ctx.Clear(*copyBlock);
-        ctx.Finish();
-
-        ctx.ConvertFormat(
-            *iBlock,
-            *copyBlock,
-            iBlock->Rect(),
-            ::ULIS::FVec2I(0, 0),
-            ::ULIS::FSchedulePolicy::AsyncCacheEfficient,
-            0,
-            nullptr,
-            nullptr);
-
-        ctx.Finish();
-
+        // The new cell is empty: only the area of the pasted pixels is written.
+        const FIntRect visibleRect = Odyssey::RasterContentBlocks::FindVisibleRect(*iBlock);
         TArray<TSharedPtr<FOdysseyMediaRaster>> mediasRaster = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
         for (TSharedPtr<FOdysseyMediaRaster> mediaRaster : mediasRaster)
         {
-            TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRaster->GetRasterBlock();
-            if (!rasterBlock)
+            TSharedPtr<FOdysseyRasterContent> content = mediaRaster->GetContent();
+            if (!content)
                 continue;
 
-            FOdysseyRasterBlockMutator mutator(rasterBlock);
-            mutator.EditTilesFromRects(
-                { ::ULIS::FRectI::FromXYWH(0, 0, rasterBlock->GetWidth(), rasterBlock->GetHeight()) },
-                [&](TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap) -> TArray<::ULIS::FEvent>
-                {
-                    ::ULIS::FEvent eventPaste;
-
-                    ctx.Blend(
-                        *copyBlock,
-                        *iBlock,
-                        copyBlock->Rect(),
-                        ::ULIS::FVec2I(0, 0),
-                        ::ULIS::Blend_Normal,
-                        ::ULIS::Alpha_Normal,
-                        1.f,
-                        ::ULIS::FSchedulePolicy::AsyncCacheEfficient,
-                        0,
-                        nullptr,
-                        &eventPaste);
-
-                    return { eventPaste };
-
-                }
-            );
-            mutator.Commit();
+            Odyssey::RasterContentBlocks::WriteBlock(*content, *iBlock, { visibleRect });
         }
     }
 

@@ -13,10 +13,13 @@
 #include "OdysseyBezierShape.h"
 
 #include "OdysseyMediaRaster.h"
+#include "OdysseyRasterBlockEdit.h"
+#include "OdysseyRasterContent.h"
 #include "OdysseyHUDElement.h"
 #include "OdysseyHUDHandle.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyPainterEditorRasterSelection.h"
+#include "OdysseyRasterContentBlocks.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
 
@@ -67,29 +70,6 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::IsActivable() const
     return GetEditor()->GetCurrentMediaProvider().HasMedia<FOdysseyMediaRaster>();
 }
 
-TSharedPtr<FOdysseyRasterBlock>
-UOdysseyPainterEditorRasterPrimitiveDrawingTool::GetRasterBlockFromEditor(bool iCreate) const
-{
-    FOdysseyMediaProvider mediaProvider = GetEditor()->GetCurrentMediaProvider();
-    if (mediaProvider.IsLocked())
-        return nullptr;
-
-    bool hasRaster = mediaProvider.HasMedia<FOdysseyMediaRaster>();
-    if (!hasRaster)
-        return nullptr;
-
-    TArray<TSharedPtr<FOdysseyMediaRaster>> mediaRasters;
-    if (iCreate)
-        mediaRasters = mediaProvider.GetOrCreateMedias<FOdysseyMediaRaster>();
-    else
-        mediaRasters = mediaProvider.GetMedias<FOdysseyMediaRaster>();
-
-    if( mediaRasters.Num() <= 0 )
-        return nullptr;
-
-    return mediaRasters[0]->GetRasterBlock();
-}
-
 bool UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseDown(const FOdysseyPoint& iPointInTexture, const FKey& iKey)
 {
     UOdysseyPainterEditorTool::OnMouseDown(iPointInTexture, iKey);
@@ -97,11 +77,13 @@ bool UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseDown(const FOdyssey
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(true);
-    if (!rasterBlock)
+    TSharedPtr<FOdysseyMediaRaster> mediaRaster = GetMediaRasterFromEditor(true);
+    if (!mediaRaster)
         return false;
 
-    mPaintEngine.RasterBlock(rasterBlock);
+    //Keep the edit of a shape drawn with several clicks, begin an edit otherwise
+    if (!BeginOrKeepEdit(mPaintEngine, mediaRaster))
+        return false;
 
     FOdysseyPoint point = iPointInTexture;
     if (!SubPixel)
@@ -120,8 +102,7 @@ bool UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseDown(const FOdyssey
 
 void UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseHover(const FOdysseyPoint& iPointInTexture)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock)
+    if (!GetMediaRasterFromEditor(false))
         return;
 
     FOdysseyPoint point = iPointInTexture;
@@ -141,8 +122,8 @@ void UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseHover(const FOdysse
 
 void UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseDrag(const FOdysseyPoint& iPointInTexture)
 {
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock || rasterBlock != mPaintEngine.GetRasterBlock())
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return;
@@ -168,8 +149,8 @@ bool UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnMouseUp(const FOdysseyPo
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = GetRasterBlockFromEditor(false);
-    if (!rasterBlock || rasterBlock != mPaintEngine.GetRasterBlock())
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster))
     {
         Shapes.GetActiveShape()->Abort();
         return false;
@@ -213,6 +194,7 @@ void UOdysseyPainterEditorRasterPrimitiveDrawingTool::Load()
 void UOdysseyPainterEditorRasterPrimitiveDrawingTool::Unload()
 {
     Shapes.GetActiveShape()->Abort();
+    mPaintEngine.EndEdit();
 
     UOdysseyPainterEditorTool::Unload();
     mPaintEngine.SetMaskBlock(nullptr);
@@ -264,6 +246,14 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
 {
     mPath = iPoints;
 
+    //The edit begins on mouse down, it may have failed or ended since; a path of fewer than 2 points draws nothing
+    const TSharedPtr<FOdysseyMediaRaster> EditedMediaRaster = GetMediaRasterFromEditor(false);
+    if (!IsEditing(mPaintEngine, EditedMediaRaster) || mPath.Num() < 2)
+    {
+        OnShapeAbort();
+        return;
+    }
+
     int w = mPaintEngine.PaintBlock()->Width();
     int h = mPaintEngine.PaintBlock()->Height();
     ::ULIS::eFormat format = mPaintEngine.PaintBlock()->Format();
@@ -285,9 +275,6 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
 
     bool isLine = Shapes.GetActiveShapeType() == EOdysseyShapeType::kLine;
     bool isBezier = Shapes.GetActiveShapeType() == EOdysseyShapeType::kBezier;
-
-    if (mPath.Num() < 2)
-        return;
 
     if ( isLine )
     {
@@ -370,8 +357,9 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
     formatCtx.Blend(*dstBlock, *mPaintEngine.PaintBlock(), dstBlock->Rect(), invalidRect.Position());
     formatCtx.Finish();
 
-    mPaintEngine.PaintBlock()->Dirty();
-    mPaintEngine.Update(BlendParameters);
+    // Only the bounds of the shape changed: the other tiles are neither composed nor committed.
+    const TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.PaintBlock();
+    paintBlock->Dirty(invalidRect);
 
     Flush();
     Commit();
@@ -389,6 +377,8 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
 void
 UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeAbort()
 {
+    //End the edit: the views show the content again
+    mPaintEngine.EndEdit();
     if(mTransaction)
         mTransaction->Cancel();
     mTransaction = nullptr; //Finish the undo transaction

@@ -53,6 +53,8 @@ public:
     //OdysseyPainterEditorTool overrides
     virtual void Activate() override;
     virtual void Inactivate() override;
+    /** Aborts the shape being drawn: the edited layer or frame changes, or the tool is inactivated. */
+    virtual void Unload() override;
     virtual bool IsActivable() const override;
 
     virtual void Reset() override;
@@ -164,7 +166,6 @@ private:
     void ApplyOverrides(UOdysseyBrushAssetBase* iBrushInstance);
 
 private:
-    TSharedPtr<FOdysseyRasterBlock> GetRasterBlockFromEditor(bool iCreate) const;
 
     void BeginStroke();
     void StrokeTo(const TArray<FOdysseyPoint>& iPoints);

@@ -2,175 +2,83 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "OdysseyPaintEngine.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
-#include "OdysseyBlendParameters.h"
-#include "OdysseyRasterBlock.h"
-#include "ULISLoaderModule.h"
 #include "Editor/TransBuffer.h"
-#include "UnrealEdGlobals.h"
 #include "Editor/UnrealEdEngine.h"
+#include "UnrealEdGlobals.h"
+
+#include "OdysseyBlendMode.h"
+#include "OdysseyInvalidTileMap.h"
+#include "OdysseyRasterBlockEdit.h"
+#include "OdysseyRasterEditSession.h"
+#include "OdysseyStrokeEdit.h"
 #include "ULISEventBuilder.h"
+#include "ULISLoaderModule.h"
 #include "ULISUtils.h"
 
-#include <chrono>
-
-//--------------------------------------------------------------------------------------
-//----------------------------------------------------------- Construction / Destruction
+namespace UE::Odyssey::PaintEngine::Private
+{
+/** Returns how the compose blends the stroke for the blend parameters of a tool, whose opacity is a percentage. */
+FOdysseyBlendSettings MakeBlendSettings(const FOdysseyBlendParameters& BlendParameters)
+{
+    const float Opacity = BlendParameters.GetOpacity() / 100.f;
+    const EOdysseyColorBlendMode Color = BlendParameters.GetColorBlendMode();
+    const EOdysseyAlphaBlendMode Alpha = BlendParameters.GetAlphaBlendMode();
+    return MakeULISCompatibleBlendSettings(Color, Alpha, Opacity);
+}
+}
 
 FOdysseyPaintEngine::~FOdysseyPaintEngine()
 {
+    UnbindBeforeRedoUndo();
+    ReleaseEdit();
 }
 
 FOdysseyPaintEngine::FOdysseyPaintEngine()
-    : mRasterBlock(nullptr)
-    , mIsBeforeUndoBound(false)
+    : mIsBeforeUndoBound(false)
 {
 }
 
 void
-FOdysseyPaintEngine::RasterBlock(TSharedPtr<FOdysseyRasterBlock> iRasterBlock)
+FOdysseyPaintEngine::BeginEdit(TSharedRef<FOdysseyRasterBlockEdit> iEdit)
 {
-    if (mRasterBlock == iRasterBlock)
-        return;
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::BeginEdit);
+    //Tools commit their edits explicitly: a previous edit still running, e.g. on another layer, is discarded
+    ReleaseEdit();
 
-    //Automatically commit the previous block
-    Commit(mPreviousBlendParameters);
-
-    if (mRasterBlock)
-        mRasterBlock->OnBlockChanged().RemoveAll(this);
-
-    if (!iRasterBlock)
-    {
-        mRasterBlockMutator.SetRasterBlock(nullptr);
-        mRasterBlock = nullptr;
-        if (mPaintBlock)
-            mPaintBlock->OnInvalid(::ULIS::FOnInvalidBlock());
-
-        mPaintBlock = nullptr;
-        mInvalidRects.Empty();
-        return;
-    }
-
-    mRasterBlock = iRasterBlock;
-    mRasterBlock->OnBlockChanged().AddRaw(this, &FOdysseyPaintEngine::OnRasterBlockChanged);
-    mRasterBlockMutator.SetRasterBlock(iRasterBlock);
-
-    if ( !mPaintBlock || mPaintBlock->Width() != mRasterBlock->GetWidth() || mPaintBlock->Height() != mRasterBlock->GetHeight() || mPaintBlock->Format() != mRasterBlock->GetFormat() )
-    {
-        mPaintBlock = MakeShared<::ULIS::FBlock>(mRasterBlock->GetWidth(), mRasterBlock->GetHeight(), mRasterBlock->GetFormat());
-        mPaintBlock->OnInvalid(::ULIS::FOnInvalidBlock( &FOdysseyPaintEngine::PaintBlockChanged, static_cast<void*>(this) ));
-    }
-
-    //Clear the paintblock before anything
-    ClearPaintBlock();
+    const ::ULIS::FBlock& EditedBlock = iEdit->GetBlock().Get();
+    const FIntPoint Size(EditedBlock.Width(), EditedBlock.Height());
+    const ::ULIS::eFormat Format = EditedBlock.Format();
+    CurrentEdit.Emplace<TSharedRef<FOdysseyRasterBlockEdit>>(MoveTemp(iEdit));
+    EnsurePaintBlock(Size, Format);
+    BindBeforeRedoUndo();
 }
 
-TSharedPtr<FOdysseyRasterBlock>
-FOdysseyPaintEngine::GetRasterBlock() const
+void
+FOdysseyPaintEngine::BeginEdit(TSharedRef<FOdysseyStrokeEdit> InEdit)
 {
-    return mRasterBlock;
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::BeginStrokeEdit);
+    ReleaseEdit();
+
+    const FOdysseyRasterContent::FDescription& Description = InEdit->GetDescription();
+    const FIntPoint Size = Description.Size;
+    const ::ULIS::eFormat Format = Description.Format;
+    CurrentEdit.Emplace<TSharedRef<FOdysseyStrokeEdit>>(MoveTemp(InEdit));
+    EnsurePaintBlock(Size, Format);
+    BindBeforeRedoUndo();
 }
 
 void
 FOdysseyPaintEngine::SetMaskBlock(TSharedPtr<::ULIS::FBlock> iMaskBlock)
 {
     mMaskBlock = iMaskBlock;
-}
-
-//--------------------------------------------------------------------------------------
-//--------------------------------------------------------------------- Paint Engine API
-
-void
-FOdysseyPaintEngine::Update(const FOdysseyBlendParameters& iBlendParameters)
-{
-    if (!mRasterBlock)
-        return;
-
-    //If blend parameters are different from the previous one used
-    //Force refreshing all edited tiles, instead of just newly edited tiles
-    if ( iBlendParameters != mPreviousBlendParameters )
-        mInvalidRects.Append(::ULISUtils::ToULISRectIs(mRasterBlockMutator.GetInvalidTileMap().InvalidRects()));
-
-    //Update the EditedBlock content
-    if (!UpdateEditedBlock(iBlendParameters))
-        return;
-}
-
-void
-FOdysseyPaintEngine::Commit(const FOdysseyBlendParameters& iBlendParameters)
-{
-    if (!mRasterBlock)
-        return;
-
-    if ( mIsBeforeUndoBound && GUnrealEd )
+    //The selection may change the mask in place
+    if (const TSharedRef<FOdysseyStrokeEdit>* StrokeEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyStrokeEdit>>())
     {
-        UTransBuffer* transBuffer = Cast<UTransBuffer>(GUnrealEd->Trans);
-        if ( transBuffer )
-            transBuffer->OnBeforeRedoUndo().RemoveAll(this);
-
-        mIsBeforeUndoBound = false;
+        (*StrokeEdit)->InvalidateEdited();
     }
-
-    //Update the EditedBlock content
-    Update(iBlendParameters);
-
-    //Clear the Paint Block
-    ClearPaintBlock();
-
-    //Validate all the interactive modifications that has been done
-    mIsChangingBlock = true;
-    mRasterBlockMutator.Commit();
-    mIsChangingBlock = false;
 }
-
-void
-FOdysseyPaintEngine::Abort()
-{
-    if (!mRasterBlock)
-        return;
-
-    if ( mIsBeforeUndoBound && GUnrealEd )
-    {
-        UTransBuffer* transBuffer = Cast<UTransBuffer>(GUnrealEd->Trans);
-        if ( transBuffer )
-            transBuffer->OnBeforeRedoUndo().RemoveAll(this);
-
-        mIsBeforeUndoBound = false;
-    }
-
-    //Clear the Paint Block
-    ClearPaintBlock();
-
-    mIsChangingBlock = true;
-    mRasterBlockMutator.Abort();
-    mIsChangingBlock = false;
-}
-
-//--------------------------------------------------------------------------------------
-//------------------------------------------------------------------------------ Setters
-
-//static
-void
-FOdysseyPaintEngine::PaintBlockChanged( const ::ULIS::FBlock* iBlock, const ::ULIS::FRectI* iRects, const uint32 iNumRects, void* iInfo )
-{
-    FOdysseyPaintEngine* paintEngine = static_cast< FOdysseyPaintEngine* >( iInfo );
-
-    //Set Invalid Tile Map, so that the EditedBlock can refresh the right tiles on the next call of Update()
-    TArray<::ULIS::FRectI> rects(iRects, iNumRects);
-    paintEngine->mInvalidRects.Append(rects);
-}
-
-void
-FOdysseyPaintEngine::OnRasterBlockChanged(const TArray<::ULIS::FRectI>& iRects)
-{
-    if (mIsChangingBlock)
-        return;
-
-    Abort();
-}
-
-//--------------------------------------------------------------------------------------
-//------------------------------------------------------------------------------ Getters
 
 TSharedPtr<::ULIS::FBlock>
 FOdysseyPaintEngine::PaintBlock()
@@ -178,14 +86,137 @@ FOdysseyPaintEngine::PaintBlock()
     return mPaintBlock;
 }
 
-//--------------------------------------------------------------------------------------
-//------------------------------------------------------------Internal - Blocks Management
+bool
+FOdysseyPaintEngine::HasEdit() const
+{
+    return !CurrentEdit.IsType<FEmptyVariantState>();
+}
+
+bool
+FOdysseyPaintEngine::IsEditing(const FGuid ContentId) const
+{
+    const FOdysseyRasterEditSession* Session = FindSession();
+    return Session && IsEditActive() && Session->GetRenderingId() == ContentId;
+}
+
+void
+FOdysseyPaintEngine::Update(const FOdysseyBlendParameters& iBlendParameters)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::Update);
+    if (!HasEdit())
+    {
+        return;
+    }
+
+    if (!IsEditActive())
+    {
+        //The edit ended by itself, e.g. another edit of the content began or the content was undone
+        ReleaseEdit();
+        return;
+    }
+
+    if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
+    {
+        UpdateLegacy(**BlockEdit, iBlendParameters);
+    }
+    else
+    {
+        const TSharedRef<FOdysseyStrokeEdit> StrokeEdit = CurrentEdit.Get<TSharedRef<FOdysseyStrokeEdit>>();
+        UpdateStroke(*StrokeEdit, iBlendParameters);
+    }
+    mPreviousBlendParameters = iBlendParameters;
+}
+
+bool
+FOdysseyPaintEngine::Commit(const FOdysseyBlendParameters& iBlendParameters)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::Commit);
+    if (!HasEdit())
+    {
+        return false;
+    }
+
+    if (!IsEditActive())
+    {
+        ReleaseEdit();
+        return false;
+    }
+
+    if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
+    {
+        const TSharedRef<FOdysseyRasterBlockEdit> Edit = *BlockEdit;
+        return CommitLegacy(Edit, iBlendParameters);
+    }
+
+    const TSharedRef<FOdysseyStrokeEdit> Edit = CurrentEdit.Get<TSharedRef<FOdysseyStrokeEdit>>();
+    return CommitStroke(Edit, iBlendParameters);
+}
+
+void
+FOdysseyPaintEngine::DiscardStroke()
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::DiscardStroke);
+    ClearPaintBlock();
+    if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
+    {
+        const TArray<FIntRect> EditedRects = (*BlockEdit)->GetEditedRects();
+        const TArray<::ULIS::FRectI> EditedULISRects = ::ULISUtils::ToULISRectIs(EditedRects);
+        mInvalidRects.Append(EditedULISRects);
+    }
+    else if (const TSharedRef<FOdysseyStrokeEdit>* StrokeEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyStrokeEdit>>())
+    {
+        (*StrokeEdit)->InvalidateEdited();
+    }
+}
+
+void
+FOdysseyPaintEngine::EndEdit()
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::EndEdit);
+    ReleaseEdit();
+
+    if (mPaintBlock)
+    {
+        mPaintBlock->OnInvalid(::ULIS::FOnInvalidBlock());
+    }
+
+    mPaintBlock = nullptr;
+    mInvalidRects.Empty();
+}
+
+//static
+void
+FOdysseyPaintEngine::PaintBlockChanged( const ::ULIS::FBlock* iBlock, const ::ULIS::FRectI* iRects, const uint32 iNumRects, void* iInfo )
+{
+    FOdysseyPaintEngine* paintEngine = static_cast< FOdysseyPaintEngine* >( iInfo );
+
+    //Remember the changed areas, so that the next call of Update() composes them
+    TArray<::ULIS::FRectI> rects(iRects, iNumRects);
+    paintEngine->mInvalidRects.Append(rects);
+}
+
+void
+FOdysseyPaintEngine::EnsurePaintBlock(const FIntPoint Size, const ::ULIS::eFormat Format)
+{
+    const bool bMatches = mPaintBlock && mPaintBlock->Width() == Size.X && mPaintBlock->Height() == Size.Y && mPaintBlock->Format() == Format;
+    if (!bMatches)
+    {
+        mPaintBlock = MakeShared<::ULIS::FBlock>(Size.X, Size.Y, Format);
+        mPaintBlock->OnInvalid(::ULIS::FOnInvalidBlock( &FOdysseyPaintEngine::PaintBlockChanged, static_cast<void*>(this) ));
+    }
+
+    //Clear the paintblock before anything
+    ClearPaintBlock();
+}
 
 void
 FOdysseyPaintEngine::ClearPaintBlock()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::ClearPaintBlock);
     if (!mPaintBlock)
+    {
         return;
+    }
 
     ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(mPaintBlock->Format());
 
@@ -197,82 +228,261 @@ FOdysseyPaintEngine::ClearPaintBlock()
     mInvalidRects.Empty();
 }
 
-bool
-FOdysseyPaintEngine::UpdateEditedBlock(const FOdysseyBlendParameters& iBlendParameters)
+const FOdysseyRasterEditSession*
+FOdysseyPaintEngine::FindSession() const
 {
-    if( !mRasterBlock )
-        return false;
+    if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
+    {
+        return &(*BlockEdit)->GetSession();
+    }
+
+    if (const TSharedRef<FOdysseyStrokeEdit>* StrokeEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyStrokeEdit>>())
+    {
+        return &(*StrokeEdit)->GetSession();
+    }
+
+    return nullptr;
+}
+
+bool
+FOdysseyPaintEngine::IsEditActive() const
+{
+    if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
+    {
+        return (*BlockEdit)->IsActive();
+    }
+
+    if (const TSharedRef<FOdysseyStrokeEdit>* StrokeEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyStrokeEdit>>())
+    {
+        return (*StrokeEdit)->IsActive();
+    }
+
+    return false;
+}
+
+void
+FOdysseyPaintEngine::ReleaseEdit()
+{
+    if (!HasEdit())
+    {
+        return;
+    }
+
+    UnbindBeforeRedoUndo();
+    ClearPaintBlock();
+
+    //Out of the engine before the call: ending it notifies the views and the owner
+    const TVariant<FEmptyVariantState, TSharedRef<FOdysseyRasterBlockEdit>, TSharedRef<FOdysseyStrokeEdit>> Released = CurrentEdit;
+    CurrentEdit.Emplace<FEmptyVariantState>();
+    if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = Released.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
+    {
+        (*BlockEdit)->End();
+    }
+    else if (const TSharedRef<FOdysseyStrokeEdit>* StrokeEdit = Released.TryGet<TSharedRef<FOdysseyStrokeEdit>>())
+    {
+        (*StrokeEdit)->End();
+    }
+}
+
+void
+FOdysseyPaintEngine::UpdateLegacy(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters)
+{
+    //If blend parameters are different from the previous one used
+    //Force refreshing all edited tiles, instead of just newly edited tiles
+    if ( BlendParameters != mPreviousBlendParameters )
+    {
+        const TArray<FIntRect> EditedRects = BlockEdit.GetEditedRects();
+        const TArray<::ULIS::FRectI> EditedULISRects = ::ULISUtils::ToULISRectIs(EditedRects);
+        mInvalidRects.Append(EditedULISRects);
+    }
+
+    UpdateEditedBlock(BlockEdit, BlendParameters);
+}
+
+bool
+FOdysseyPaintEngine::UpdateEditedBlock(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& iBlendParameters)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::UpdateEditedBlock);
+    const TSharedRef<::ULIS::FBlock>& originalBlock = BlockEdit.GetOriginalBlock();
+    const TSharedRef<::ULIS::FBlock>& editedBlock = BlockEdit.GetBlock();
 
     //Finish any pending operations before updating the blocks
-    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(mRasterBlock->GetFormat());
+    ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(editedBlock->Format());
     ctx.Finish();
 
     if ( mInvalidRects.IsEmpty() )
-        return false;
-
-    if (!mIsBeforeUndoBound && GUnrealEd )
     {
-        UTransBuffer* transBuffer = Cast<UTransBuffer>(GUnrealEd->Trans);
-        if ( transBuffer )
-            transBuffer->OnBeforeRedoUndo().AddRaw(this, &FOdysseyPaintEngine::OnBeforeRedoUndo);
-
-        mIsBeforeUndoBound = true;
+        return false;
     }
 
-    mIsChangingBlock = true;
-    mRasterBlockMutator.ResetTilesFromRects(mInvalidRects);
-    mRasterBlockMutator.EditTilesFromRects(
-        mInvalidRects,
-        [&](TSharedPtr<::ULIS::FBlock> iBlock, const FOdysseyInvalidTileMap& iTileMap)
-        {
-            TArray<::ULIS::FRectI> invalidRects = ::ULISUtils::ToULISRectIs(iTileMap.InvalidRects());
-
-            //Blend Paint Block over OriginalBlock
-            TArray<::ULIS::FEvent> events;
-            for ( const ::ULIS::FRectI& rect : invalidRects )
-            {
-                TArray<::ULIS::FEvent> eventMask;
-                if (mMaskBlock)
-                {
-                    ::ULIS::FEvent eventFilter = FULISEventBuilder().RetainBlock(mMaskBlock).RetainBlock(mPaintBlock).Build();
-                    ctx.FilterInto(
-                        []( const ::ULIS::FPixel& iSrcPixel,  ::ULIS::FPixel& iDstPixel, uint64 iNumPixels )
-                        {
-                            for (int i = 0; i < iNumPixels; i++, iSrcPixel.Next(), iDstPixel.Next())
-                            {
-                                iDstPixel.SetAlphaF(iDstPixel.AlphaF() * iSrcPixel.GreyF());
-                            }
-                        }
-                        , *mMaskBlock
-                        , *mPaintBlock
-                        , ::ULIS::FRectI::Auto
-                        , ::ULIS::FVec2I(0)
-                        , ::ULIS::FSchedulePolicy::MultiScanlines
-                        , 0
-                        , nullptr
-                        , &eventFilter
-                    );
-                    eventMask.Add(eventFilter);
-                }
-
-
-                ::ULIS::FEvent blendEvent;
-                ::ULIS::eBlendMode blendMode;
-                ::ULIS::eAlphaMode alphaMode;
-                ULISUtils::GetULISBlendingModeFromBlendMode(iBlendParameters.GetColorBlendMode(), iBlendParameters.GetAlphaBlendMode(), blendMode, alphaMode);
-                ctx.Blend(*mPaintBlock, *iBlock, rect, rect.Position(), blendMode, alphaMode, iBlendParameters.GetOpacity() / 100.f, ::ULIS::FSchedulePolicy::AsyncCacheEfficient, eventMask.Num(), eventMask.GetData(), &blendEvent);
-                events.Add(blendEvent);
-            }
-            return events;
-        }
-    );
-    mIsChangingBlock = false;
+    //Compose whole tiles, as the edit session commits them
+    FOdysseyInvalidTileMap tileMap(FOdysseyRasterBlockEdit::TileSize, editedBlock->Width(), editedBlock->Height());
+    tileMap.Invalidate(::ULISUtils::ToIntRects(mInvalidRects));
     mInvalidRects.Empty();
+    const TArray<FIntRect> invalidRects = tileMap.InvalidRects();
+    if (invalidRects.IsEmpty())
+    {
+        return false;
+    }
+
+    ::ULIS::eBlendMode blendMode;
+    ::ULIS::eAlphaMode alphaMode;
+    ULISUtils::GetULISBlendingModeFromBlendMode(iBlendParameters.GetColorBlendMode(), iBlendParameters.GetAlphaBlendMode(), blendMode, alphaMode);
+
+    TArray<::ULIS::FEvent> eventMask;
+    if (mMaskBlock)
+    {
+        ::ULIS::FEvent eventFilter = FULISEventBuilder().RetainBlock(mMaskBlock).RetainBlock(mPaintBlock).Build();
+        ctx.FilterInto(
+            []( const ::ULIS::FPixel& iSrcPixel,  ::ULIS::FPixel& iDstPixel, uint64 iNumPixels )
+            {
+                for (int i = 0; i < iNumPixels; i++, iSrcPixel.Next(), iDstPixel.Next())
+                {
+                    iDstPixel.SetAlphaF(iDstPixel.AlphaF() * iSrcPixel.GreyF());
+                }
+            }
+            , *mMaskBlock
+            , *mPaintBlock
+            , ::ULIS::FRectI::Auto
+            , ::ULIS::FVec2I(0)
+            , ::ULIS::FSchedulePolicy::MultiScanlines
+            , 0
+            , nullptr
+            , &eventFilter
+        );
+        eventMask.Add(eventFilter);
+    }
+
+    for ( const FIntRect& invalidRect : invalidRects )
+    {
+        const ::ULIS::FRectI rect = ::ULISUtils::ToULISRectI(invalidRect);
+
+        //Restore the original pixels, then blend the stroke over them
+        ::ULIS::FEvent copyEvent;
+        ctx.Copy(*originalBlock, *editedBlock, rect, rect.Position(), ::ULIS::FSchedulePolicy::AsyncCacheEfficient, eventMask.Num(), eventMask.GetData(), &copyEvent);
+        ctx.Blend(*mPaintBlock, *editedBlock, rect, rect.Position(), blendMode, alphaMode, iBlendParameters.GetOpacity() / 100.f, ::ULIS::FSchedulePolicy::AsyncCacheEfficient, 1, &copyEvent, nullptr);
+    }
+    ctx.Finish();
+
+    BlockEdit.Update(invalidRects);
     return true;
+}
+
+void
+FOdysseyPaintEngine::UpdateStroke(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPaintEngine::UpdateStroke);
+    MarkStrokeChanges(StrokeEdit, BlendParameters);
+    //Tiles left by a previous update are composed too: a large change spreads over a few ticks
+    if (!StrokeEdit.HasPendingTiles())
+    {
+        return;
+    }
+
+    const FOdysseyBlendSettings Blend = UE::Odyssey::PaintEngine::Private::MakeBlendSettings(BlendParameters);
+    if (StrokeEdit.Compose(*mPaintBlock, mMaskBlock.Get(), Blend))
+    {
+        return;
+    }
+
+    //Composing again would fail the same way at every tick and never show the stroke
+    UE_LOGF(LogTemp, Error, "Cannot compose the stroke into the edit of %ls: the edit is released.", *StrokeEdit.GetSession().GetRenderingId().ToString());
+    ReleaseEdit();
+}
+
+void
+FOdysseyPaintEngine::MarkStrokeChanges(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters)
+{
+    //The compose reads the stroke and the mask: their pending operations must be finished, and the changed areas known
+    const ::ULIS::eFormat StrokeFormat = mPaintBlock->Format();
+    ::ULIS::FContext& StrokeContext = IULISLoaderModule::StaticFindOrAddContext(StrokeFormat);
+    StrokeContext.Finish();
+    if (mMaskBlock)
+    {
+        const ::ULIS::eFormat MaskFormat = mMaskBlock->Format();
+        ::ULIS::FContext& MaskContext = IULISLoaderModule::StaticFindOrAddContext(MaskFormat);
+        MaskContext.Finish();
+    }
+
+    if (!mInvalidRects.IsEmpty())
+    {
+        const TArray<FIntRect> ChangedRects = ::ULISUtils::ToIntRects(mInvalidRects);
+        mInvalidRects.Empty();
+        StrokeEdit.Invalidate(ChangedRects);
+    }
+
+    if (BlendParameters != mPreviousBlendParameters)
+    {
+        StrokeEdit.InvalidateEdited();
+    }
+}
+
+bool
+FOdysseyPaintEngine::CommitLegacy(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters)
+{
+    UpdateLegacy(*BlockEdit, BlendParameters);
+    mPreviousBlendParameters = BlendParameters;
+
+    UnbindBeforeRedoUndo();
+    ClearPaintBlock();
+    //Out of the engine before the call: the commit notifies the owner
+    CurrentEdit.Emplace<FEmptyVariantState>();
+    return BlockEdit->Commit();
+}
+
+bool
+FOdysseyPaintEngine::CommitStroke(const TSharedRef<FOdysseyStrokeEdit>& StrokeEdit, const FOdysseyBlendParameters& BlendParameters)
+{
+    MarkStrokeChanges(*StrokeEdit, BlendParameters);
+    mPreviousBlendParameters = BlendParameters;
+
+    UnbindBeforeRedoUndo();
+    //As in CommitLegacy()
+    CurrentEdit.Emplace<FEmptyVariantState>();
+    const FOdysseyBlendSettings Blend = UE::Odyssey::PaintEngine::Private::MakeBlendSettings(BlendParameters);
+    //The compose copies what it uploads: the paint block can be cleared after
+    const bool bCommitted = StrokeEdit->Commit(*mPaintBlock, mMaskBlock.Get(), Blend);
+    ClearPaintBlock();
+    return bCommitted;
+}
+
+void
+FOdysseyPaintEngine::BindBeforeRedoUndo()
+{
+    if (mIsBeforeUndoBound || !GUnrealEd)
+    {
+        return;
+    }
+
+    UTransBuffer* transBuffer = Cast<UTransBuffer>(GUnrealEd->Trans);
+    if ( transBuffer )
+    {
+        transBuffer->OnBeforeRedoUndo().AddRaw(this, &FOdysseyPaintEngine::OnBeforeRedoUndo);
+    }
+
+    mIsBeforeUndoBound = true;
+}
+
+void
+FOdysseyPaintEngine::UnbindBeforeRedoUndo()
+{
+    if (!mIsBeforeUndoBound || !GUnrealEd)
+    {
+        return;
+    }
+
+    UTransBuffer* transBuffer = Cast<UTransBuffer>(GUnrealEd->Trans);
+    if ( transBuffer )
+    {
+        transBuffer->OnBeforeRedoUndo().RemoveAll(this);
+    }
+
+    mIsBeforeUndoBound = false;
 }
 
 void
 FOdysseyPaintEngine::OnBeforeRedoUndo( const FTransactionContext& /*TransactionContext*/ )
 {
-    Abort();
+    //The paint block is kept: the tool may still hold it during a stroke
+    ReleaseEdit();
 }

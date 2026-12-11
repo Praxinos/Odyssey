@@ -41,6 +41,7 @@
 #include "EposSequenceHelpers.h"
 #include "NamingConvention.h"
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationLayer.h"
 #include "OdysseyAnimationActor.h"
 #include "OdysseyAnimationComponent.h"
 #include "OdysseyAnimationTimelineSection.h"
@@ -49,6 +50,7 @@
 #include "ScalingComponent.h"
 #include "Settings/EposTracksEditorSettings.h"
 #include "Tools/ResourceAssetTools.h"
+#include "OdysseyAnimationEditorData.h"
 
 #define LOCTEXT_NAMESPACE "EposSequenceTools_Animation"
 
@@ -322,10 +324,12 @@ ShotSequenceTools::SpawnAndBindAnimation( ISequencer& iSequencer, UMovieSceneSeq
     //iSequencer.OnActorAddedToSequencer().Broadcast( animation, animationGuid ); // Already called when creating the binding for animation
 
     // Set the post behavior to hold
-    UOdysseyLayerStack* layer_stack = new_animation->GetLayerStack();
+    UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(new_animation);
     for( UOdysseyLayer* layer : layer_stack->GetLayers() )
     {
-        layer->SetPostBehaviour( EOdysseyLayerImagePostBehaviour::Hold );
+        UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+        if (AnimationLayer)
+            AnimationLayer->SetPostBehaviour( EOdysseyLayerImagePostBehaviour::Hold );
     }
 
     // Set the size of the new section to playbackrange by default

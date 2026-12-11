@@ -7,13 +7,17 @@
 #include "ImageUtils.h"
 
 #include "OdysseyAnimationPlayer.h"
+#include "OdysseyAnimationRenderContext.h"
 #include "OdysseyLayer.h"
 #include "OdysseyLayerStack.h"
 #include "OdysseyMediaRaster.h"
-#include "OdysseyRasterBlock.h"
+#include "OdysseyRasterContent.h"
+#include "OdysseyRenderContext.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPixelFormat.h"
 #include "OdysseySurfaceTexture2DEditable.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogOdysseyMagicWandShape, Log, All);
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
 
@@ -84,7 +88,8 @@ UOdysseyMagicWandShape::GetCurrentLayerBlock() const
     TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
     FIntRect rect = layer->GetDefaultRenderRect();
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
-    layer->Render_GameThread(renderTarget.Get(), currentFrame, EOdysseyRenderingType::Render);
+    FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
+    layer->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -120,17 +125,13 @@ UOdysseyMagicWandShape::GetForegroundLayersBlock() const
     FIntRect rect = layerStack->GetDefaultRenderRect();
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
 
-    layerStack->Render_GameThread(
-        renderTarget.Get(),
-        currentFrame,
-        EOdysseyRenderingType::Render,
-        IOdysseyTextureRenderingAbility::FCanRenderFunction::CreateLambda(
-            [layersToExclude](const IOdysseyTextureRenderingAbility* iAbility, TArray<const IOdysseyTextureRenderingAbility*> iParents)
-            {
-                return !layersToExclude.Contains(iAbility);
-            }
-        )
-    );
+    FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
+    renderContext.Filter = [layersToExclude](const IOdysseyTextureRenderingAbility& Ability,
+        const TArray<const IOdysseyTextureRenderingAbility*>& Parents) -> bool
+    {
+        return !layersToExclude.Contains(&Ability);
+    };
+    layerStack->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -166,17 +167,13 @@ UOdysseyMagicWandShape::GetBackgroundLayersBlock() const
     FIntRect rect = layerStack->GetDefaultRenderRect();
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
 
-    layerStack->Render_GameThread(
-        renderTarget.Get(),
-        currentFrame,
-        EOdysseyRenderingType::Render,
-        IOdysseyTextureRenderingAbility::FCanRenderFunction::CreateLambda(
-            [layersToExclude](const IOdysseyTextureRenderingAbility* iAbility, TArray<const IOdysseyTextureRenderingAbility*> iParents)
-            {
-                return !layersToExclude.Contains(iAbility);
-            }
-        )
-    );
+    FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
+    renderContext.Filter = [layersToExclude](const IOdysseyTextureRenderingAbility& Ability,
+        const TArray<const IOdysseyTextureRenderingAbility*>& Parents) -> bool
+    {
+        return !layersToExclude.Contains(&Ability);
+    };
+    layerStack->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -205,7 +202,8 @@ UOdysseyMagicWandShape::GetAllLayersBlock() const
     TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
     FIntRect rect = layerStack->GetDefaultRenderRect();
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
-    layerStack->Render_GameThread(renderTarget.Get(), currentFrame, EOdysseyRenderingType::Render);
+    FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
+    layerStack->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -384,30 +382,36 @@ UOdysseyMagicWandShape::OnMouseUp(const FOdysseyPoint& iPointInTexture, const FK
     if (mediaRasters.IsEmpty())
         return false;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = mediaRasters[0]->GetRasterBlock();
-
-    mPaintEngine.RasterBlock(rasterBlock);
-
-    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.PaintBlock();
-    ::ULIS::eFormat format = paintBlock->Format();
-    if (!paintBlock)
+    TSharedPtr<FOdysseyRasterContent> content = mediaRasters[0]->GetContent();
+    if (!content)
+    {
+        UE_LOGF(LogOdysseyMagicWandShape, Warning, "Magic wand: the current raster media has no content");
         return false;
+    }
+
+    const FIntPoint contentSize = content->Describe().Size;
+    if (contentSize.X <= 0 || contentSize.Y <= 0)
+    {
+        UE_LOGF(LogOdysseyMagicWandShape, Warning, "Magic wand: the current raster content is empty (%d x %d)", contentSize.X, contentSize.Y);
+        return false;
+    }
 
     if (iPointInTexture.x < 0 || iPointInTexture.y < 0)
         return false;
 
-    if (iPointInTexture.x >= paintBlock->Width() || iPointInTexture.y >= paintBlock->Height())
+    if (iPointInTexture.x >= contentSize.X || iPointInTexture.y >= contentSize.Y)
+    {
         return false;
+    }
 
     TSharedPtr<::ULIS::FBlock> sourceBlock = GetSourceBlock();
     if (!sourceBlock)
         return false;
 
-    TSharedPtr<::ULIS::FBlock> block = rasterBlock->GetBlock();
     ::ULIS::FPixel sourceColor = sourceBlock->Pixel(iPointInTexture.x, iPointInTexture.y);
     ::ULIS::FColor dstColor = GetEditor()->PaintColor().GetValue();
     TSharedPtr<::ULIS::FBlock> sourceMaskBlock = CreateSourceMaskBlock(sourceBlock, sourceColor);
-    TSharedPtr<::ULIS::FBlock> maskBlock = MakeShared<::ULIS::FBlock>(block->Width(), block->Height(), ::ULIS::Format_G8);
+    TSharedPtr<::ULIS::FBlock> maskBlock = MakeShared<::ULIS::FBlock>(contentSize.X, contentSize.Y, ::ULIS::Format_G8);
 
     ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_G8);
 
@@ -469,7 +473,7 @@ UOdysseyMagicWandShape::OnMouseUp(const FOdysseyPoint& iPointInTexture, const FK
 
     if (IncludeColors.Num() > 0)
     {
-        TSharedPtr<::ULIS::FBlock> tmpMaskBlock = MakeShared<::ULIS::FBlock>(block->Width(), block->Height(), ::ULIS::Format_G8);
+        TSharedPtr<::ULIS::FBlock> tmpMaskBlock = MakeShared<::ULIS::FBlock>(contentSize.X, contentSize.Y, ::ULIS::Format_G8);
         ctx.Clear(*tmpMaskBlock);
         ctx.Finish();
 

@@ -2,19 +2,21 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "OdysseyTextureEditorFunctionLibrary.h"
-#include "OdysseyLayerStack.h"
-#include "OdysseyTextureLayerStack.h"
-#include "OdysseyTextureLayer.h"
+
 #include "AssetToolsModule.h"
 #include "IAssetTools.h"
+
+#include "OdysseyExportImage.h"
+#include "OdysseyLayerStack.h"
 #include "OdysseyPixelFormat.h"
 #include "OdysseyTextureFactory.h"
 #include "OdysseyTextureFunctionLibrary.h"
+#include "OdysseyTextureLayer.h"
 #include "OdysseyTextureLayerImageRaster.h"
 #include "OdysseyTextureLayerStack.h"
-#include "OdysseyRasterBlockMutator.h"
+#include "OdysseyRasterContentBlocks.h"
+
 #include "ULISLoaderModule.h"
-#include "OdysseyExportImage.h"
 
 UOdysseyTextureFactory*
 UOdysseyTextureEditorTextureFunctionLibrary::GetTextureFactory()
@@ -77,11 +79,9 @@ UOdysseyTextureEditorTextureFunctionLibrary::ImportTexture(UTexture2D* Texture, 
         return nullptr;
 
     UOdysseyTextureLayerImageRaster* layerImageRaster = Cast<UOdysseyTextureLayerImageRaster>(layer);
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = layerImageRaster->GetRasterBlock();
-    TSharedPtr<::ULIS::FBlock> textureBlock = MakeShareable(NewBlockFromUTextureData(TextureToImport, rasterBlock->GetFormat()));
-    FOdysseyRasterBlockMutator rasterBlockMutator(rasterBlock, false);
-    rasterBlockMutator.Copy(textureBlock, { textureBlock->Rect() });
-    rasterBlockMutator.Commit();
+    FOdysseyRasterContent& content = layerImageRaster->GetRasterContent();
+    TSharedPtr<::ULIS::FBlock> textureBlock = MakeShareable(NewBlockFromUTextureData(TextureToImport, content.Describe().Format));
+    Odyssey::RasterContentBlocks::WriteBlock(content, *textureBlock, { FIntRect(0, 0, textureBlock->Width(), textureBlock->Height()) });
 
     return layerImageRaster;
 }
@@ -100,7 +100,9 @@ UOdysseyTextureEditorTextureFunctionLibrary::ImportImage(UTexture2D* Texture, FS
     if (!layer)
         return nullptr;
 
-    ::ULIS::eFormat format = layer->GetRasterBlock()->GetFormat();
+    FOdysseyRasterContent& content = layer->GetRasterContent();
+    const FOdysseyRasterContent::FDescription description = content.Describe();
+    ::ULIS::eFormat format = description.Format;
     ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext( format );
     FString path( FPaths::ConvertRelativePathToFull( Path ) );
     FString extension = FPaths::GetExtension(path, false);
@@ -134,13 +136,11 @@ UOdysseyTextureEditorTextureFunctionLibrary::ImportImage(UTexture2D* Texture, FS
     if (block->IsHollow())
         return nullptr;
 
-    TSharedPtr<FOdysseyRasterBlock> rasterBlock = layer->GetRasterBlock();
-
-    if (block->Width() != rasterBlock->GetWidth() || block->Height() != rasterBlock->GetHeight() || block->Format() != rasterBlock->GetFormat())
+    if (block->Width() != description.Size.X || block->Height() != description.Size.Y || block->Format() != description.Format)
     {
 
         //Need to convert the block before adding it to the layer
-        TSharedPtr<::ULIS::FBlock> blockProxy = MakeShared<::ULIS::FBlock>(rasterBlock->GetWidth(), rasterBlock->GetHeight(), rasterBlock->GetFormat());
+        TSharedPtr<::ULIS::FBlock> blockProxy = MakeShared<::ULIS::FBlock>(description.Size.X, description.Size.Y, description.Format);
 
         ::ULIS::FEvent eventConvert;
         ctx.ConvertFormat(
@@ -159,9 +159,7 @@ UOdysseyTextureEditorTextureFunctionLibrary::ImportImage(UTexture2D* Texture, FS
         block = blockProxy;
     }
 
-    FOdysseyRasterBlockMutator rasterBlockMutator(rasterBlock, false);
-    rasterBlockMutator.Copy(block, { block->Rect() });
-    rasterBlockMutator.Commit();
+    Odyssey::RasterContentBlocks::WriteBlock(content, *block, { FIntRect(0, 0, block->Width(), block->Height()) });
 
     return layer;
 }
@@ -181,7 +179,7 @@ UOdysseyTextureEditorTextureFunctionLibrary::ExportAsImage(
     if ( !layerStack )
         return TEXT("");
 
-    return Odyssey::ExportAsImage(layerStack, 0, Format, Filename, Path );
+    return Odyssey::ExportAsImage(layerStack, nullptr, Format, Filename, Path );
 }
 
 FString
@@ -196,7 +194,7 @@ UOdysseyTextureEditorLayerFunctionLibrary::ExportAsImage(
         return TEXT("");
 
     UTexture2D* texture = Layer->GetTexture();
-    return Odyssey::ExportAsImage(Layer, 0, Format, Filename, Path );
+    return Odyssey::ExportAsImage(Layer, nullptr, Format, Filename, Path );
 }
 
 UTexture2D*
@@ -210,5 +208,5 @@ UOdysseyTextureEditorLayerFunctionLibrary::ExportAsTexture(
         return nullptr;
 
     UTexture2D* texture = Layer->GetTexture();
-    return Odyssey::ExportAsTexture(Layer, 0, Filename, Path );
+    return Odyssey::ExportAsTexture(Layer, nullptr, Filename, Path );
 }

@@ -6,8 +6,13 @@
 #include "CoreMinimal.h"
 #include "OdysseyMedia.h"
 
-class FOdysseyRasterBlock;
+class FOdysseyRasterContent;
 
+/**
+ * A weak handle to the raster content of a layer or a cell, created by the layer or cell for the tools (GetMediaProvider()).
+ * It owns nothing: the content stays owned by the layer or cell, and GetContent() returns null once the owner is destroyed.
+ * The content id is the rendering id of the owner, the id FOdysseyRasterEditSession::GetRenderingId() returns. Game thread only.
+ */
 class ODYSSEYMEDIA_API FOdysseyMediaRaster
     : public IOdysseyMedia
 {
@@ -18,12 +23,21 @@ public:
     //Destructor
     virtual ~FOdysseyMediaRaster();
     FOdysseyMediaRaster();
-    FOdysseyMediaRaster(TSharedPtr<FOdysseyRasterBlock> iRasterBlock);
+
+    /**
+     * @param iContentId Identifies the content: the rendering id of its owner, which its edit sessions replace in the views.
+     * @param iContent The content, owned by the layer or cell.
+     */
+    FOdysseyMediaRaster(const FGuid& iContentId, TWeakPtr<FOdysseyRasterContent> iContent);
 
 public:
-    //IOdysseyMedia API
-    TSharedPtr<FOdysseyRasterBlock> GetRasterBlock() const;
+    /** Returns the id of the content, the same for every media of the same layer or cell. */
+    const FGuid& GetContentId() const;
+
+    /** Returns the content, to read, write or edit it; see FOdysseyRasterContent. Null when the owner was destroyed. */
+    TSharedPtr<FOdysseyRasterContent> GetContent() const;
 
 private:
-    TSharedPtr<FOdysseyRasterBlock> mRasterBlock;
+    FGuid mContentId;
+    TWeakPtr<FOdysseyRasterContent> mContent;
 };
