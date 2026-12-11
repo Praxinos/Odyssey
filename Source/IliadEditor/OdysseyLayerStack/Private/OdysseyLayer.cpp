@@ -743,10 +743,10 @@ UOdysseyLayer::BuildRenderPipelineInternal(
     return bool(oRenderFunction);
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) const
 {
-    TArray<FGuid> Composition = { GetRenderingId() };
+    TArray<FOdysseyRenderingCompositionEntry> Composition = { GetRenderingCompositionEntry() };
     for (UOdysseyLayer* Child : GetChildren())
     {
         if (Child->IsActivated())

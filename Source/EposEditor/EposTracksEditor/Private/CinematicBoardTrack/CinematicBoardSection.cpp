@@ -781,7 +781,8 @@ FCinematicBoardSection::RebuildAnimationThumbnailDataInternal( UOdysseyAnimation
     UTexture2D* texture = nullptr;
     //UTextureRenderTarget2D* renderTarget = nullptr;
 
-    FRenderingComposition rendering_composition = animation->GetRenderingComposition( EOdysseyRenderingType::Render, frame_in_timeline.Value ); // THIS DOESN'T MANAGE IMAGE CHANGES !!!
+    const TArray<FOdysseyRenderingCompositionEntry> composition_entries = animation->GetRenderingComposition( EOdysseyRenderingType::Render, frame_in_timeline.Value );
+    FRenderingComposition rendering_composition = UE::OdysseyRendering::GetRenderingIds( composition_entries ); // THIS DOESN'T MANAGE IMAGE CHANGES !!!
     TArray<FGuid> bindings;
     rendering_composition.Insert( iPossessable, 0 );
 

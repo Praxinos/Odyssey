@@ -157,10 +157,10 @@ UOdysseyAnimationCellImageStagger::SetReach(int Value, bool IsInteractive)
     RenderingCompositionChanged(IsInteractive);
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyAnimationCellImageStagger::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
 {
-    TArray<FGuid> idComposition = { GetRenderingId() };
+    TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
     int staggerFrame = GetReferenceFrameAtFrame(iFrameIndex);
     if (staggerFrame == INDEX_NONE)

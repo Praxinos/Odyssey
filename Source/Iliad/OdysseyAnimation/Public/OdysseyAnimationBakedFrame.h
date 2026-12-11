@@ -10,6 +10,8 @@
 #include "Misc/NotNull.h"
 #include "Serialization/EditorBulkData.h"
 
+#include "OdysseyRenderingCompositionEntry.h"
+
 struct FOdysseyAnimationFrame;
 
 /**
@@ -28,11 +30,11 @@ public:
      *
      * @param Owner The object that serializes the frame
      * @param Exposure The number of consecutive animation frames showing this image
-     * @param RenderingComposition The rendering ids the image was rendered from
+     * @param RenderingComposition The rendering composition the image was rendered from
      * @param Size The size of the image, in pixels
      * @param Pixels Size.X * Size.Y BGRA8 sRGB encoded pixels, row by row
      */
-    [[nodiscard]] static FOdysseyAnimationBakedFrame Create(TNotNull<UObject*> Owner, int32 Exposure, TConstArrayView<FGuid> RenderingComposition, FIntPoint Size, FSharedBuffer Pixels);
+    [[nodiscard]] static FOdysseyAnimationBakedFrame Create(TNotNull<UObject*> Owner, int32 Exposure, TConstArrayView<FOdysseyRenderingCompositionEntry> RenderingComposition, FIntPoint Size, FSharedBuffer Pixels);
 
     /**
      * @brief Creates a baked frame from a frame baked as a texture before frames were baked as pixels
@@ -46,8 +48,8 @@ public:
     /** Returns the number of consecutive animation frames showing this image. */
     int32 GetExposure() const;
 
-    /** Returns the rendering ids the image was rendered from. */
-    TConstArrayView<FGuid> GetRenderingComposition() const;
+    /** Returns the rendering composition the image was rendered from; after a load every revision is 0 (see FOdysseyRenderingCompositionEntry). */
+    TConstArrayView<FOdysseyRenderingCompositionEntry> GetRenderingComposition() const;
 
     /** Returns the size of the image, in pixels. */
     FIntPoint GetSize() const;
@@ -63,7 +65,7 @@ private:
     int32 Exposure = 0;
 
     /** Value of GetRenderingComposition(). */
-    TArray<FGuid> RenderingComposition;
+    TArray<FOdysseyRenderingCompositionEntry> RenderingComposition;
 
     /** Value of GetSize(). */
     FIntPoint Size = FIntPoint::ZeroValue;

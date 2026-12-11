@@ -53,13 +53,21 @@ IOdysseyRenderingAbility::OnRenderingChangedDelegate()
 
 IOdysseyRenderingAbility::IOdysseyRenderingAbility()
     : mRenderingId(FGuid::NewGuid())
+    , mRenderingRevision(1)
 {
 
 }
 
 void
+IOdysseyRenderingAbility::Revise()
+{
+    ++mRenderingRevision;
+}
+
+void
 IOdysseyRenderingAbility::RenderingChanged(bool iIsInteractive)
 {
+    Revise();
     FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kValueChange, iIsInteractive, GetRenderingId(), { GetDefaultRenderRect() });
     OnRenderingPreChangedDelegate().Broadcast(eventChanged);
     OnRenderingChangedDelegate().Broadcast(eventChanged);
@@ -68,6 +76,7 @@ IOdysseyRenderingAbility::RenderingChanged(bool iIsInteractive)
 void
 IOdysseyRenderingAbility::RenderingChanged(const TArray<FIntRect>& iRects, bool iIsInteractive)
 {
+    Revise();
     FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kValueChange, iIsInteractive, GetRenderingId(), iRects);
     OnRenderingPreChangedDelegate().Broadcast(eventChanged);
     OnRenderingChangedDelegate().Broadcast(eventChanged);
@@ -76,6 +85,7 @@ IOdysseyRenderingAbility::RenderingChanged(const TArray<FIntRect>& iRects, bool 
 void
 IOdysseyRenderingAbility::RenderingCompositionChanged(bool iIsInteractive)
 {
+    Revise();
     FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kCompositionChange, iIsInteractive, GetRenderingId(), {});
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::RenderingCompositionChanged::PreChange);
@@ -101,11 +111,18 @@ IOdysseyRenderingAbility::GetRenderingId() const
     return mRenderingId;
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 IOdysseyRenderingAbility::GetRenderingComposition(uint64 iRenderType, int iFrame) const
 {
     check(false); //If you need it, override it in your class
     return {};
+}
+
+FOdysseyRenderingCompositionEntry
+IOdysseyRenderingAbility::GetRenderingCompositionEntry() const
+{
+    const FGuid RenderingId = GetRenderingId();
+    return FOdysseyRenderingCompositionEntry(RenderingId, mRenderingRevision);
 }
 
 #undef LOCTEXT_NAMESPACE

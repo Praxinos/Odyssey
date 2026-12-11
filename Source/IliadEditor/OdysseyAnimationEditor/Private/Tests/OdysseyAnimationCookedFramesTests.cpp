@@ -218,7 +218,8 @@ bool FOdysseyAnimationCookedFramesLegacyTest::RunTest(const FString& Parameters)
     }
 
     TestEqual(TEXT("Legacy exposure"), BakedFrame->GetExposure(), 3);
-    const TArray<FGuid> RenderingComposition(BakedFrame->GetRenderingComposition());
+    const TConstArrayView<FOdysseyRenderingCompositionEntry> BakedComposition = BakedFrame->GetRenderingComposition();
+    const TArray<FGuid> RenderingComposition = UE::OdysseyRendering::GetRenderingIds(BakedComposition);
     TestTrue(TEXT("Legacy rendering composition"), RenderingComposition == LegacyFrame.RenderingComposition);
     TestTrue(TEXT("Legacy size"), BakedFrame->GetSize() == FIntPoint(Width, Height));
 

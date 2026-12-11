@@ -628,12 +628,12 @@ FOdysseyPainterEditorAnimationFlipSystem::GetKeyFrame(int iDelta, int& oFrame)
             if (useLayerRightLimit && rightLimit == INDEX_NONE)
                 rightLimit = layerRightLimit;
 
-            TArray<FGuid> lastFrameComposition = layer->GetRenderingComposition(EOdysseyRenderingType::Render, mStartFrame);
+            TArray<FOdysseyRenderingCompositionEntry> lastFrameComposition = layer->GetRenderingComposition(EOdysseyRenderingType::Render, mStartFrame);
             oFrame = mStartFrame;
             while(iDelta > 0)
             {
                 int initialFrame = oFrame;
-                TArray<FGuid> frameComposition;
+                TArray<FOdysseyRenderingCompositionEntry> frameComposition;
                 do
                 {
                     oFrame++;
@@ -682,7 +682,7 @@ FOdysseyPainterEditorAnimationFlipSystem::GetKeyFrame(int iDelta, int& oFrame)
             while(iDelta < 0)
             {
                 int initialFrame = oFrame;
-                TArray<FGuid> frameComposition;
+                TArray<FOdysseyRenderingCompositionEntry> frameComposition;
                 do
                 {
                     oFrame--;

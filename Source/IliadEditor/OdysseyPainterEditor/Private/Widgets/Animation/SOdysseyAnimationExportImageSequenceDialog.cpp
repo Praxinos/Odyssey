@@ -349,7 +349,7 @@ FOdysseyAnimationImageSequenceExporter::ExportSource(const FSource& iSource, con
     int endFrame = frameRange.GetUpperBoundValue();
 
     FScopedSlowTask progressBar(endFrame - startFrame + 1);
-    TArray<FGuid> lastRenderingComposition;
+    TArray<FOdysseyRenderingCompositionEntry> lastRenderingComposition;
 
     for (int i = startFrame; i <= endFrame; i++)
     {
@@ -360,7 +360,7 @@ FOdysseyAnimationImageSequenceExporter::ExportSource(const FSource& iSource, con
             if (!textureRenderingAbility)
                 continue;
 
-            TArray<FGuid> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
+            TArray<FOdysseyRenderingCompositionEntry> renderingComposition = textureRenderingAbility->GetRenderingComposition(EOdysseyRenderingType::Render, i);
 
             if (renderingComposition == lastRenderingComposition)
                 continue;

@@ -537,7 +537,8 @@ UOdysseyAnimationPlayer::UpdateTexture()
 
     FFrameTime frame = mDisplayedFrame;
     uint64 renderType = mRenderType.Get();
-    TArray<FGuid> imageRenderingComposition = Animation->GetRenderingComposition(renderType, frame.GetFrame().Value);
+    const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = Animation->GetRenderingComposition(renderType, frame.GetFrame().Value);
+    TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
     if ( imageRenderingComposition != mImageRenderingComposition )
     {
         mImageRenderingComposition = imageRenderingComposition;
@@ -626,7 +627,8 @@ UOdysseyAnimationPlayer::OnRenderingChanged(const FOdysseyRenderingChangedEvent&
             return;
 
         FFrameTime frame = mDisplayedFrame;
-        TArray<FGuid> imageRenderingComposition = Animation->GetRenderingComposition(mRenderType.Get(), frame.GetFrame().Value);
+        const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = Animation->GetRenderingComposition(mRenderType.Get(), frame.GetFrame().Value);
+        TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
         if ( imageRenderingComposition == mImageRenderingComposition )
             return;
 

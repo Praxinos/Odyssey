@@ -200,10 +200,10 @@ UOdysseyAnimationLayer::BuildRenderPipelineInternal(
     return true;
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyAnimationLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) const
 {
-    TArray<FGuid> idComposition = { GetRenderingId() };
+    TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
     bool showLighttable = iRenderType & EOdysseyRenderingType::Editor && Lighttable.bIsActivated;
     if ( showLighttable && Lighttable.DisplayPosition == EOdysseyLighttableDisplayPosition::UnderLayer )
@@ -424,14 +424,14 @@ UOdysseyAnimationLayer::BuildLighttableRenderPipeline(
     return true;
 }
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyAnimationLayer::GetLighttableImageRenderingComposition(int iFrameIndex) const
 {
     UOdysseyAnimationCell* cell = GetCellAtFrame(iFrameIndex);
     if (!cell)
         return {};
 
-    TArray<FGuid> idComposition = {};
+    TArray<FOdysseyRenderingCompositionEntry> idComposition = {};
     for (int i = 9; i >= 0; i--)
     {
         if (Lighttable.PreviousKeys[i].bIsActivated)

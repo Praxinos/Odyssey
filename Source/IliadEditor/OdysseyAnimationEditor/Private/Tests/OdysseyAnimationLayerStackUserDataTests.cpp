@@ -38,9 +38,9 @@ namespace Odyssey::AnimationLayerStackUserDataTests
     }
 
     /** Returns the composition the animation renders with when its rendering is overridden by iLayerStack */
-    TArray<FGuid> ExpectedComposition(const UOdysseyAnimation* Animation, const UOdysseyAnimationLayerStack* LayerStack)
+    TArray<FOdysseyRenderingCompositionEntry> ExpectedComposition(const UOdysseyAnimation* Animation, const UOdysseyAnimationLayerStack* LayerStack)
     {
-        TArray<FGuid> Composition = { Animation->GetRenderingId() };
+        TArray<FOdysseyRenderingCompositionEntry> Composition = { Animation->GetRenderingCompositionEntry() };
         if (LayerStack)
             Composition.Append(LayerStack->GetRenderingComposition(EOdysseyRenderingType::Render, 0));
         return Composition;
@@ -73,8 +73,8 @@ bool FOdysseyAnimationLegacyEditorDataMigrationTest::RunTest(const FString& Para
 
     TestTrue(TEXT("Animation holds legacy editor content"), Animation->HasLegacyEditorData());
     TestNull(TEXT("Legacy animation has no rendering override yet"), Animation->GetRenderingOverride());
-    TestEqual(TEXT("Without rendering override, the animation only renders its own id"),
-        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0), ExpectedComposition(Animation.Get(), nullptr));
+    TestTrue(TEXT("Without rendering override, the animation only renders its own id"),
+        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), nullptr));
 
     // The runtime class broadcasts the migration request on load, the editor module answers it
     Animation->PostLoad();
@@ -104,8 +104,8 @@ bool FOdysseyAnimationLegacyEditorDataMigrationTest::RunTest(const FString& Para
     }
 
     TestTrue(TEXT("Migrated layer stack still resolves its animation"), LegacyLayerStack->GetAnimation() == Animation.Get());
-    TestEqual(TEXT("Animation renders through the migrated layer stack"),
-        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0), ExpectedComposition(Animation.Get(), LegacyLayerStack));
+    TestTrue(TEXT("Animation renders through the migrated layer stack"),
+        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), LegacyLayerStack));
 
     // A second load or access must neither duplicate the user data nor replace their content
     Animation->PostLoad();
@@ -156,16 +156,16 @@ bool FOdysseyAnimationEditorDataRenderingSourceTest::RunTest(const FString& Para
     UOdysseyLayer* Layer = LayerStack->AddLayer(UOdysseyAnimationLayerImageRaster::StaticClass());
     LayerStack->SetCurrentLayer(Layer);
 
-    TestEqual(TEXT("Animation renders through its layer stack"),
-        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0), ExpectedComposition(Animation.Get(), LayerStack));
+    TestTrue(TEXT("Animation renders through its layer stack"),
+        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), LayerStack));
     TestTrue(TEXT("Automatic bounds follow the layer stack"), Animation->GetFrameRange() == FInt32Range::Inclusive(
         LayerStack->GetFrameRange().GetLowerBoundValue(), LayerStack->GetFrameRange().GetUpperBoundValue()));
 
 
     Animation->RemoveUserDataOfClass(UOdysseyAnimationLayerStackUserData::StaticClass());
     TestNull(TEXT("Removing the layer stack user data removes the rendering override"), Animation->GetRenderingOverride());
-    TestEqual(TEXT("Without rendering override, the animation only renders its own id"),
-        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0), ExpectedComposition(Animation.Get(), nullptr));
+    TestTrue(TEXT("Without rendering override, the animation only renders its own id"),
+        Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), nullptr));
 
     return true;
 }

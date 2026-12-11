@@ -242,7 +242,8 @@ FOdysseyPainterEditorAnimationSource::OnCurrentFrameChanged()
         return;
 
     //Preload the new current frame for edition
-    TArray<FGuid> imageRenderingComposition = animation->GetRenderingComposition(EOdysseyRenderingType::Render, player->GetCurrentFrame().FrameNumber.Value);
+    const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = animation->GetRenderingComposition(EOdysseyRenderingType::Render, player->GetCurrentFrame().FrameNumber.Value);
+    TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
     if ( imageRenderingComposition == mImageRenderingComposition )
         return;
 
@@ -538,7 +539,8 @@ FOdysseyPainterEditorAnimationSource::OnRenderingChanged(const FOdysseyRendering
     if (!player)
         return;
 
-    TArray<FGuid> imageRenderingComposition = animation->GetRenderingComposition(EOdysseyRenderingType::Render, player->GetCurrentFrame().FrameNumber.Value);
+    const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = animation->GetRenderingComposition(EOdysseyRenderingType::Render, player->GetCurrentFrame().FrameNumber.Value);
+    TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
     if ( imageRenderingComposition == mImageRenderingComposition )
         return;
 

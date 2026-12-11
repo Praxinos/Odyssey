@@ -64,8 +64,8 @@ UOdysseyAnimationLayerStack::OnRenderingChanged(const FOdysseyRenderingChangedEv
         int endFrame = frameRange.GetUpperBound().IsInclusive() ? frameRange.GetUpperBoundValue() : frameRange.GetUpperBoundValue() - 1;
         for (int i = startFrame; i <= endFrame; i++)
         {
-            TArray<FGuid> composition = GetRenderingComposition(EOdysseyRenderingType::Editor, i);
-            if (composition.Contains(eventId))
+            TArray<FOdysseyRenderingCompositionEntry> composition = GetRenderingComposition(EOdysseyRenderingType::Editor, i);
+            if (UE::OdysseyRendering::ContainsRenderingId(composition, eventId))
             {
                 MarkPackageDirty();
                 break;

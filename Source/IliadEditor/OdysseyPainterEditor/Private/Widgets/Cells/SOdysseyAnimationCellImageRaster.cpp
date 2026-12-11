@@ -135,8 +135,8 @@ SOdysseyAnimationCellImageRaster::OnRenderingChanged(const FOdysseyRenderingChan
     if (iEvent.IsInteractive())
         return;
 
-    TArray<FGuid> composition = mCell->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
-    if( composition.Contains( iEvent.GetId() ) )
+    TArray<FOdysseyRenderingCompositionEntry> composition = mCell->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
+    if( UE::OdysseyRendering::ContainsRenderingId( composition, iEvent.GetId() ) )
         RefreshCellRenderTarget();
 }
 

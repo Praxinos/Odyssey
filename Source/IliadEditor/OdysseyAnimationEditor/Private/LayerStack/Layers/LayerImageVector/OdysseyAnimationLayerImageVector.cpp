@@ -356,11 +356,11 @@ UOdysseyAnimationLayerImageVector::Merge(const TArray<UOdysseyLayer*>& iLayers)
     //Get cell ranges from each frame ImageRenderAbility composition
     int startFrame = frameRange.GetLowerBound().IsInclusive() ? frameRange.GetLowerBoundValue() : frameRange.GetLowerBoundValue() + 1;
     int endFrame = frameRange.GetUpperBound().IsInclusive() ? frameRange.GetUpperBoundValue() : frameRange.GetUpperBoundValue() - 1;
-    TArray<FGuid> previousIds;
+    TArray<FOdysseyRenderingCompositionEntry> previousIds;
     TArray<FInt32Range> cellRanges;
     for (int frameIndex = startFrame; frameIndex <= endFrame; frameIndex++)
     {
-        TArray<FGuid> currentIds;
+        TArray<FOdysseyRenderingCompositionEntry> currentIds;
         for (int layerIndex = 0; layerIndex < iLayers.Num(); layerIndex++)
         {
             UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>(iLayers[layerIndex]);

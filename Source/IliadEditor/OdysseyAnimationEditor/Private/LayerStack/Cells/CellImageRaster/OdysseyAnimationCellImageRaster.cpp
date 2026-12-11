@@ -26,10 +26,10 @@
 
 UOdysseyAnimationCellImageRaster::UOdysseyAnimationCellImageRaster() = default;
 
-TArray<FGuid>
+TArray<FOdysseyRenderingCompositionEntry>
 UOdysseyAnimationCellImageRaster::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
 {
-    return { GetRenderingId() };
+    return { GetRenderingCompositionEntry() };
 }
 
 FIntRect
