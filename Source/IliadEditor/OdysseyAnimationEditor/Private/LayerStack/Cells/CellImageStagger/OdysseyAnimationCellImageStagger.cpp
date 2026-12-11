@@ -3,6 +3,8 @@
 
 #include "OdysseyAnimationCellImageStagger.h"
 
+#include "Misc/TransactionObjectEvent.h"
+
 #include "OdysseyAnimationRenderContext.h"
 #include "OdysseyLayer.h"
 #include "OdysseyAnimationCellImageStaggerImport.h"
@@ -156,6 +158,25 @@ UOdysseyAnimationCellImageStagger::SetReach(int Value, bool IsInteractive)
     Reach = Value;
     const EOdysseyRenderingChangeFlags ChangeFlags = UE::OdysseyRendering::MakeInteractiveChangeFlags(IsInteractive);
     RenderingCompositionChanged(ChangeFlags);
+}
+
+void
+UOdysseyAnimationCellImageStagger::PostTransacted(const FTransactionObjectEvent& iTransactionEvent)
+{
+    Super::PostTransacted(iTransactionEvent);
+
+    if (iTransactionEvent.GetEventType() != ETransactionObjectEventType::UndoRedo)
+    {
+        return;
+    }
+
+    // Behaviour and Reach decide the replicated frames.
+    const TConstArrayView<FName> changedPropertyNames = iTransactionEvent.GetChangedProperties();
+    if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationCellImageStagger, Behaviour))
+        || changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationCellImageStagger, Reach)))
+    {
+        RenderingCompositionChanged();
+    }
 }
 
 TArray<FOdysseyRenderingCompositionEntry>

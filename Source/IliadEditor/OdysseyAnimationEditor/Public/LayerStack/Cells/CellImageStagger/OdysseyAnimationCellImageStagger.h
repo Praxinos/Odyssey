@@ -33,6 +33,8 @@ public:
     virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const override;
 #if WITH_EDITOR
     virtual void OldSerialize(FArchive& Ar) override; //DEPRECATED: Keep that for compatibility with early versions of Odyssey
+    /** After an undo or a redo that changes the frames this cell replicates, announces the change. */
+    virtual void PostTransacted(const FTransactionObjectEvent& iTransactionEvent) override;
 #endif
 
 public:
