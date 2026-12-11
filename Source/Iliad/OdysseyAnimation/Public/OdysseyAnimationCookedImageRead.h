@@ -56,8 +56,14 @@ public:
     /** Blocks until the read is over. */
     void Wait();
 
+    /** Changes the priority of a read that is still running; does nothing otherwise. */
+    void Prioritize(EAsyncIOPriorityAndFlags Priority);
+
     /** Returns the block, or an empty view when IsLoaded() is false. */
     FMemoryView GetBlock() const;
+
+    /** Returns the block as a buffer that keeps its bytes alive after the read, or an empty one when IsLoaded() is false. */
+    FIoBuffer ShareBlock() const;
 
 private:
     /** The bytes of the block; the request writes to them until it is over. */

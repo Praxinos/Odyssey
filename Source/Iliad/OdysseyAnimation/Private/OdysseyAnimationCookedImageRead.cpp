@@ -70,6 +70,15 @@ FOdysseyAnimationCookedImageRead::Wait()
     }
 }
 
+void
+FOdysseyAnimationCookedImageRead::Prioritize(const EAsyncIOPriorityAndFlags Priority)
+{
+    if (Request.IsPending())
+    {
+        Request.UpdatePriority(Priority);
+    }
+}
+
 FMemoryView
 FOdysseyAnimationCookedImageRead::GetBlock() const
 {
@@ -78,4 +87,14 @@ FOdysseyAnimationCookedImageRead::GetBlock() const
         return FMemoryView();
     }
     return Block.GetView();
+}
+
+FIoBuffer
+FOdysseyAnimationCookedImageRead::ShareBlock() const
+{
+    if (!IsLoaded())
+    {
+        return FIoBuffer();
+    }
+    return Block;
 }
