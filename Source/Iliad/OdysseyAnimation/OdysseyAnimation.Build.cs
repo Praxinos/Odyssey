@@ -58,6 +58,7 @@ namespace UnrealBuildTool.Rules
                     "Engine",
                     "Media",
                     "RenderCore",
+                    "Renderer",
                     "MovieScene",
                     "RHI",
                     "CinematicCamera",
@@ -85,7 +86,6 @@ namespace UnrealBuildTool.Rules
                     new string[] {
                         "AssetTools",
                         "ImageCore",
-                        "Renderer",
                         "UnrealEd",
                     }
                 );
