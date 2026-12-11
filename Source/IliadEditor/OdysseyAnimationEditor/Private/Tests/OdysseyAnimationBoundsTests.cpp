@@ -66,24 +66,32 @@ bool FOdysseyAnimationBoundsTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    // Reads the private baked frames: no accessor exposes them.
-    const FArrayProperty* FramesProperty = FindFProperty<FArrayProperty>(AnimationClass, TEXT("Frames"));
-    if (!TestNotNull(TEXT("Baked frames property"), FramesProperty))
-    {
-        return false;
-    }
-
-    const TArray<FOdysseyAnimationFrame>* const FramesValue = FramesProperty->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Animation.Get());
-    const TConstArrayView<FOdysseyAnimationFrame> BakedFrames = *FramesValue;
+    TestTrue(TEXT("An editor save keeps no runtime frame"), RuntimeFrames(Animation.Get()).IsEmpty());
+    const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames = Animation->GetBakedFrames();
     if (!TestEqual(TEXT("Trimmed animation bakes both images"), BakedFrames.Num(), 2))
     {
         return false;
     }
 
-    TestEqual(TEXT("First exposure is trimmed by the left bound"), BakedFrames[0].Exposure, 1);
-    TestEqual(TEXT("Second exposure is trimmed by the right bound"), BakedFrames[1].Exposure, 2);
-    TestNotNull(TEXT("First trimmed image is baked"), BakedFrames[0].Texture);
-    TestNotNull(TEXT("Second trimmed image is baked"), BakedFrames[1].Texture);
+    TestEqual(TEXT("First exposure is trimmed by the left bound"), BakedFrames[0].GetExposure(), 1);
+    TestEqual(TEXT("Second exposure is trimmed by the right bound"), BakedFrames[1].GetExposure(), 2);
+
+    const TConstArrayView<ITargetPlatform*> Platforms = TargetPlatforms();
+    if (!TestFalse(TEXT("The editor has a target platform"), Platforms.IsEmpty()))
+    {
+        return false;
+    }
+
+    const ITargetPlatform* Platform = Platforms[0];
+    Animation->BeginCacheForCookedPlatformData(Platform);
+    const TConstArrayView<FOdysseyAnimationFrame> CookedFrames = RuntimeFrames(Animation.Get());
+    if (TestEqual(TEXT("A cook builds both trimmed images"), CookedFrames.Num(), 2))
+    {
+        TestEqual(TEXT("First cooked exposure is trimmed"), CookedFrames[0].Exposure, 1);
+        TestEqual(TEXT("Second cooked exposure is trimmed"), CookedFrames[1].Exposure, 2);
+    }
+    Animation->ClearCachedCookedPlatformData(Platform);
+    TestTrue(TEXT("Releasing the cook empties the runtime frames"), RuntimeFrames(Animation.Get()).IsEmpty());
     Animation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Automatic);
     Animation->SetRightBoundMode(EOdysseyAnimationBoundMode::Automatic);
     TestTrue(TEXT("Automatic bounds restore the complete animation"), Animation->GetFrameRange() == FInt32Range::Inclusive(0, 4));

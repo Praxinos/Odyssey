@@ -11,7 +11,9 @@
 #include "Containers/StringView.h"
 #include "Editor.h"
 #include "Editor/TransBuffer.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Interfaces/ITargetPlatformManagerModule.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/NotNull.h"
 #include "Misc/PackageName.h"
@@ -21,6 +23,7 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
 #include "OdysseyAnimation.h"
@@ -337,6 +340,56 @@ private:
         return FPaths::ConvertRelativePathToFull(RelativeDirectory);
     }
 };
+
+/** Returns the frames a cooked runtime plays; empty in an editor session outside a cook. */
+inline TConstArrayView<FOdysseyAnimationFrame> RuntimeFrames(TNotNull<const UOdysseyAnimation*> Animation)
+{
+    // No accessor exposes Frames: read it through reflection.
+    const UClass* AnimationClass = UOdysseyAnimation::StaticClass();
+    const FArrayProperty* Property = FindFProperty<FArrayProperty>(AnimationClass, TEXT("Frames"));
+    check(Property);
+    const UOdysseyAnimation* Container = Animation;
+    return *Property->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Container);
+}
+
+/** Returns the linear colors of the BGRA8 sRGB encoded pixels of a baked frame. */
+inline TArray<FLinearColor> DecodedPixels(const FOdysseyAnimationBakedFrame& BakedFrame)
+{
+    const FSharedBuffer Pixels = BakedFrame.GetPixels();
+    const FColor* ColorData = static_cast<const FColor*>(Pixels.GetData());
+    const int32 NumColors = static_cast<int32>(Pixels.GetSize() / sizeof(FColor));
+    const TConstArrayView<FColor> Colors(ColorData, NumColors);
+    TArray<FLinearColor> LinearColors;
+    LinearColors.Reserve(Colors.Num());
+    for (const FColor Color : Colors)
+    {
+        const FLinearColor LinearColor = FLinearColor::FromSRGBColor(Color);
+        LinearColors.Add(LinearColor);
+    }
+    return LinearColors;
+}
+
+/** Returns the target platforms of the editor, which the cook hooks of an animation are called with. */
+inline TConstArrayView<ITargetPlatform*> TargetPlatforms()
+{
+    ITargetPlatformManagerModule& PlatformManager = GetTargetPlatformManagerRef();
+    return PlatformManager.GetTargetPlatforms();
+}
+
+/** Returns the number of textures in a package. */
+inline int32 CountTextures(TNotNull<UPackage*> Package)
+{
+    int32 NumTextures = 0;
+    ForEachObjectWithPackage(Package, [&NumTextures](UObject* Object) -> bool
+    {
+        if (Object->IsA<UTexture2D>())
+        {
+            NumTextures++;
+        }
+        return true;
+    });
+    return NumTextures;
+}
 
 /** Returns the arguments the tests save their packages with. */
 inline FSavePackageArgs MakeTestSaveArgs()

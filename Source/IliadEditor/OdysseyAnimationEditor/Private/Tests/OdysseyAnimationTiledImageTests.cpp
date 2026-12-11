@@ -421,15 +421,21 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Saved layer stack overrides the animation rendering"), Loaded->GetRenderingOverride() == LoadedEditorData->LayerStack.Get());
     if (!TestNotNull(TEXT("Editor animation retains its layer stack"), LoadedEditorData->LayerStack.Get())) { return false; }
     TestEqual(TEXT("Saved layer stack keeps its layers"), LoadedEditorData->LayerStack->GetRootLayers().Num(), 1);
-    // Reads the private baked frames: no accessor exposes them.
-    const FArrayProperty* FramesProperty = FindFProperty<FArrayProperty>(Loaded->GetClass(), TEXT("Frames"));
-    if (!TestNotNull(TEXT("Baked animation frames property"), FramesProperty)) { return false; }
-    const TArray<FOdysseyAnimationFrame>& BakedFrames = *FramesProperty->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Loaded);
-    if (!TestEqual(TEXT("Saving bakes both distinct images"), BakedFrames.Num(), 2)) { return false; }
-    TestEqual(TEXT("First baked exposure"), BakedFrames[0].Exposure, 2);
-    TestEqual(TEXT("Second baked exposure"), BakedFrames[1].Exposure, 3);
-    TestNotNull(TEXT("First baked texture persists"), BakedFrames[0].Texture);
-    TestNotNull(TEXT("Second baked texture persists"), BakedFrames[1].Texture);
+    TestTrue(TEXT("The editor loads no runtime frame"), Odyssey::AnimationEditorTests::RuntimeFrames(Loaded).IsEmpty());
+    const int32 NumSavedTextures = Odyssey::AnimationEditorTests::CountTextures(LoadedPackage);
+    TestEqual(TEXT("No frame texture is saved with the animation"), NumSavedTextures, 0);
+    const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames = Loaded->GetBakedFrames();
+    if (!TestEqual(TEXT("Saving bakes both distinct images"), BakedFrames.Num(), 2))
+    {
+        return false;
+    }
+    TestEqual(TEXT("First baked exposure"), BakedFrames[0].GetExposure(), 2);
+    TestEqual(TEXT("Second baked exposure"), BakedFrames[1].GetExposure(), 3);
+    // The baked pixels are the 8-bit encoding of the render: one encoding step of tolerance.
+    const TArray<FLinearColor> FirstBakedPixels = Odyssey::AnimationEditorTests::DecodedPixels(BakedFrames[0]);
+    const TArray<FLinearColor> SecondBakedPixels = Odyssey::AnimationEditorTests::DecodedPixels(BakedFrames[1]);
+    ComparePixels(*this, TEXT("Reloaded first baked image"), FirstImage, FirstBakedPixels, 0.01f);
+    ComparePixels(*this, TEXT("Reloaded second baked image"), SecondImage, SecondBakedPixels, 0.01f);
     for (int32 Index = 0; Index < 2; ++Index)
     {
         TestNotNull(TEXT("Image is saved with the cell"), Cell(Loaded, Index)->GetTiledImage());
