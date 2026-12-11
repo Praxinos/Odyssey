@@ -51,7 +51,7 @@ FOdysseyAnimationCookedImageRead::IsLoaded() const
         return true;
     }
 
-    // Not IsCompleted(): a cancelled or failed request is completed too.
+    // A cancelled or failed request leaves the block unloaded.
     return Request.IsOk();
 }
 

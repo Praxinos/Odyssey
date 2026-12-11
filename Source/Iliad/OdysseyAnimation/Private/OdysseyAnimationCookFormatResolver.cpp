@@ -17,12 +17,7 @@ namespace UE::OdysseyAnimation::Private
 /** The side, in pixels, of the texture a platform is asked its format for: the smallest size a platform compresses. */
 constexpr int32 GFormatTemplateSize = 4;
 
-/**
- * Creates the texture a platform is asked its format for: an sRGB color image without mips, as the images of an animation are.
- *
- * Its size never is the size of the animation: a platform does not compress a texture whose size is not a multiple of
- * four, while the images of an animation are padded to whole blocks.
- */
+/** Creates the texture a platform is asked its format for: an sRGB color image without mips, as the images of an animation are. */
 [[nodiscard]] UTexture2D*
 CreateFormatTemplate(const FOdysseyAnimationCompression Compression, const EOdysseyAnimationCookAlpha Alpha)
 {
@@ -75,14 +70,16 @@ FOdysseyAnimationCookFormatResolver::Resolve(const FStringView OwnerName, const 
     }
 
     const FString PlatformName = Platform->PlatformName();
-    if (SettingsPerFormatPerLayer.Num() > 1)
+    const int32 NumFormats = SettingsPerFormatPerLayer.Num();
+    if (NumFormats > 1)
     {
-        UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked for %ls: the platform takes %d texture formats, and an animation is cooked to one.", OwnerName.Len(), OwnerName.GetData(), *PlatformName, SettingsPerFormatPerLayer.Num());
+        UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked for %ls: the platform takes %d texture formats, and an animation is cooked to one.", OwnerName.Len(), OwnerName.GetData(), *PlatformName, NumFormats);
         return {};
     }
 
-    // Every setting the platform resolved is kept; only the name loses the prefix of the platform, which the encoders
-    // do not know. The prefix of an alternate encoder stays: it names the encoder.
+    // Encoders do not know the platform prefix; the prefix of an alternate encoder stays, as it names the encoder.
+    // One layer: the template has a single-layer source.
+    check(!SettingsPerFormatPerLayer[0].IsEmpty());
     Format.BuildSettings = SettingsPerFormatPerLayer[0][0];
     const FName FormatName = UE::TextureBuildUtilities::TextureFormatRemovePlatformPrefixFromName(Format.BuildSettings.TextureFormatName);
     Format.BuildSettings.TextureFormatName = FormatName;
@@ -106,7 +103,6 @@ FOdysseyAnimationCookFormatResolver::FindCompression(const TNotNull<const ITarge
     const FName PlatformName(*IniPlatformName);
     const FName GroupName = Platform->GetPlatformInfo().PlatformGroupName;
 
-    // The animation first, then the project; in each, the platform before its group.
     const TMap<FName, FOdysseyAnimationCompression>* const EntrySets[] = { &PlatformCompression, &ProjectPlatformCompression };
     for (const TMap<FName, FOdysseyAnimationCompression>* const Entries : EntrySets)
     {

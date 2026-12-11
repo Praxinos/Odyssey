@@ -18,8 +18,7 @@ struct FOdysseyAnimationCookFormat;
 /**
  * Compresses a BGRA8 sRGB image into a block a GPU texture receives as is.
  *
- * A block covers the image rounded up to whole blocks of its pixel format: the added pixels repeat the last column
- * and the last row of the image.
+ * The block covers GetBlockAlignedExtent() of the image: the added pixels repeat its last column and its last row.
  */
 class FOdysseyAnimationImageCompressor
 {
@@ -30,7 +29,7 @@ public:
     /**
      * @brief Returns the key the block of an image has in the derived data cache
      *
-     * Two keys are equal only when the blocks are: the key follows the pixels, the size and the format.
+     * Two keys are equal only when their blocks are.
      *
      * @param PixelsHash The hash of the pixels of the image
      * @param Size The size of the image, in pixels
@@ -41,8 +40,6 @@ public:
 
     /**
      * @brief Compresses an image of an animation, or fetches its block from the derived data cache
-     *
-     * The pixels of the image are loaded only when the cache has no block for them.
      *
      * @param Image The image to compress
      * @param Format The format of the block; its HasImages() is true

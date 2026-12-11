@@ -91,9 +91,10 @@ void
 FOdysseyAnimationCookedImages::Serialize(FArchive& Ar, UObject* Owner)
 {
     // By name, as a texture does: the value of a pixel format is not stable between engine versions.
+    const bool bIsLoading = Ar.IsLoading();
     FString PixelFormatName = GetPixelFormatString(PixelFormat);
     Ar << PixelFormatName;
-    if (Ar.IsLoading())
+    if (bIsLoading)
     {
         PixelFormat = GetPixelFormatFromString(*PixelFormatName);
     }
@@ -102,7 +103,7 @@ FOdysseyAnimationCookedImages::Serialize(FArchive& Ar, UObject* Owner)
     Ar << Images;
     Blocks.Serialize(Ar, Owner);
 
-    const bool bHasUnknownFormat = Ar.IsLoading() && PixelFormat == PF_Unknown && !Images.IsEmpty();
+    const bool bHasUnknownFormat = bIsLoading && PixelFormat == PF_Unknown && !Images.IsEmpty();
     if (bHasUnknownFormat)
     {
         const FString OwnerPath = GetPathNameSafe(Owner);

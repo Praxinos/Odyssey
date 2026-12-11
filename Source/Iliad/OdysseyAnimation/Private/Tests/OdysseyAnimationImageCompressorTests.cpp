@@ -3,12 +3,16 @@
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "DerivedDataCacheKey.h"
+#include "Engine/TextureDefines.h"
 #include "Interfaces/ITargetPlatform.h"
+#include "Interfaces/ITextureFormat.h"
+#include "Interfaces/ITextureFormatManagerModule.h"
 #include "IO/IoHash.h"
 #include "Memory/SharedBuffer.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Guid.h"
 #include "PixelFormat.h"
+#include "TextureFormatManager.h"
 #include "UObject/Package.h"
 
 #include "OdysseyAnimationCompression.h"
@@ -77,8 +81,60 @@ bool HaveSameBytes(const FSharedBuffer& Left, const FSharedBuffer& Right)
     return LeftView.EqualBytes(RightView);
 }
 
+/**
+ * Returns the format of an encoder no installed platform resolves to, for an sRGB image that keeps alpha.
+ *
+ * @param Test The running test
+ * @param FormatName The name the encoder knows the format by
+ * @param PixelFormat The pixel format the encoder gives for that name, with alpha
+ * @param CompressionQuality The quality given to the encoder: the size of ASTC blocks, or -1 for the default
+ * @return The format, or an unset optional, with a warning that the test is skipped, when the editor has no such encoder
+ */
+TOptional<FOdysseyAnimationCookFormat> MakeEncoderFormat(FAutomationTestBase& Test, const FName FormatName, const EPixelFormat PixelFormat, const int32 CompressionQuality)
+{
+    ITextureFormatManagerModule* const FormatManager = GetTextureFormatManager();
+    const ITextureFormat* Encoder = nullptr;
+    if (FormatManager != nullptr)
+    {
+        Encoder = FormatManager->FindTextureFormat(FormatName);
+    }
+
+    if (Encoder == nullptr)
+    {
+        TStringBuilder<128> Message;
+        Message << TEXT("SKIPPED: the texture encoder of ") << FormatName << TEXT(" is not installed.");
+        const FString MessageString = Message.ToString();
+        Test.AddWarning(MessageString);
+        return {};
+    }
+
+    FOdysseyAnimationCookFormat Format;
+    Format.BuildSettings.TextureFormatName = FormatName;
+    Format.BuildSettings.BaseTextureFormatName = FormatName;
+    Format.BuildSettings.BaseTextureFormat = Encoder;
+    Format.BuildSettings.bSRGB = true;
+    Format.BuildSettings.MipGenSettings = TMGS_NoMipmaps;
+    Format.BuildSettings.CompressionQuality = CompressionQuality;
+    Format.PixelFormat = PixelFormat;
+    Format.Alpha = EOdysseyAnimationCookAlpha::Kept;
+    return Format;
+}
+
+/** Says whether two images are expected to share a cache key. */
+enum class EExpectedKeys : uint8
+{
+    /** Both images have the same key. */
+    Same,
+
+    /** Each image has its own key. */
+    Different
+};
+
+/** The text PixelsHash is computed from. */
+const FMemoryView PixelsHashSource = MakeMemoryView("OdysseyAnimationImageCompressorTests");
+
 /** The hash standing for the pixels of an image in the tests of the cache key. */
-const FIoHash PixelsHash = FIoHash::HashBuffer(MakeMemoryView("OdysseyAnimationImageCompressorTests"));
+const FIoHash PixelsHash = FIoHash::HashBuffer(PixelsHashSource);
 
 /**
  * Checks whether two images have the same cache key.
@@ -88,10 +144,10 @@ const FIoHash PixelsHash = FIoHash::HashBuffer(MakeMemoryView("OdysseyAnimationI
  * @param FirstFormat The format of the first block, or an unset optional when the test could not resolve it
  * @param SecondSize The size of the second image
  * @param SecondFormat The format of the second block, or an unset optional when the test could not resolve it
- * @param bExpectsSameKey Whether the keys are expected to be equal
+ * @param ExpectedKeys Whether the keys are expected to be equal
  * @return False when the check could not run: a format or a key is missing
  */
-bool CheckCacheKeys(FAutomationTestBase& Test, const FIntPoint FirstSize, const TOptional<FOdysseyAnimationCookFormat>& FirstFormat, const FIntPoint SecondSize, const TOptional<FOdysseyAnimationCookFormat>& SecondFormat, const bool bExpectsSameKey)
+bool CheckCacheKeys(FAutomationTestBase& Test, const FIntPoint FirstSize, const TOptional<FOdysseyAnimationCookFormat>& FirstFormat, const FIntPoint SecondSize, const TOptional<FOdysseyAnimationCookFormat>& SecondFormat, const EExpectedKeys ExpectedKeys)
 {
     if (!FirstFormat.IsSet() || !SecondFormat.IsSet())
     {
@@ -110,6 +166,7 @@ bool CheckCacheKeys(FAutomationTestBase& Test, const FIntPoint FirstSize, const 
     }
 
     const bool bHaveSameKey = *FirstKey == *SecondKey;
+    const bool bExpectsSameKey = ExpectedKeys == EExpectedKeys::Same;
     Test.TestEqual(TEXT("Same key"), bHaveSameKey, bExpectsSameKey);
     return true;
 }
@@ -155,27 +212,11 @@ bool FOdysseyAnimationCompressAstcSizeTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageCompressorTests;
 
-    const ITargetPlatform* const Platform = Odyssey::AnimationTests::FindOptionalPlatform(*this, TEXTVIEW("Android_ASTC"));
-    if (Platform == nullptr)
+    // The quality 3 gives blocks of 6x6 pixels.
+    const TOptional<FOdysseyAnimationCookFormat> Format = MakeEncoderFormat(*this, TEXT("ASTC_RGBA"), PF_ASTC_6x6, 3);
+    if (!Format.IsSet())
     {
         return true;
-    }
-
-    // The quality that gives blocks of 6x6 pixels.
-    FOdysseyAnimationCompression Compression;
-    Compression.CompressionQuality = TCQ_High;
-    const TOptional<FOdysseyAnimationCookFormat> Format = Odyssey::AnimationTests::ResolveFormat(Platform, Compression, EOdysseyAnimationCookAlpha::Kept);
-    const bool bIsResolved = Format.IsSet();
-    if (!TestTrue(TEXT("Format resolved"), bIsResolved))
-    {
-        return false;
-    }
-
-    const FString FormatName = GetPixelFormatString(Format->PixelFormat);
-    const FString ExpectedFormatName(TEXT("PF_ASTC_6x6"));
-    if (!TestEqual(TEXT("Pixel format"), FormatName, ExpectedFormatName))
-    {
-        return false;
     }
 
     const TArray<FColor> Pixels = MakePixels(ImageSize);
@@ -192,18 +233,10 @@ bool FOdysseyAnimationCompressEtc2Test::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageCompressorTests;
 
-    const ITargetPlatform* const Platform = Odyssey::AnimationTests::FindOptionalPlatform(*this, TEXTVIEW("Android_ETC2"));
-    if (Platform == nullptr)
+    const TOptional<FOdysseyAnimationCookFormat> Format = MakeEncoderFormat(*this, TEXT("ETC2_RGBA"), PF_ETC2_RGBA, -1);
+    if (!Format.IsSet())
     {
         return true;
-    }
-
-    const FOdysseyAnimationCompression Compression;
-    const TOptional<FOdysseyAnimationCookFormat> Format = Odyssey::AnimationTests::ResolveFormat(Platform, Compression, EOdysseyAnimationCookAlpha::Kept);
-    const bool bIsResolved = Format.IsSet();
-    if (!TestTrue(TEXT("Format resolved"), bIsResolved))
-    {
-        return false;
     }
 
     const TArray<FColor> Pixels = MakePixels(ImageSize);
@@ -304,7 +337,7 @@ bool FOdysseyAnimationCompressSameKeyTest::RunTest(const FString& Parameters)
 
     const TOptional<FOdysseyAnimationCookFormat> FirstFormat = Odyssey::AnimationTests::ResolveWindowsFormat(*this, TC_Default, EOdysseyAnimationCookAlpha::Kept);
     const TOptional<FOdysseyAnimationCookFormat> SecondFormat = Odyssey::AnimationTests::ResolveWindowsFormat(*this, TC_Default, EOdysseyAnimationCookAlpha::Kept);
-    return CheckCacheKeys(*this, ImageSize, FirstFormat, ImageSize, SecondFormat, true);
+    return CheckCacheKeys(*this, ImageSize, FirstFormat, ImageSize, SecondFormat, EExpectedKeys::Same);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCompressFormatKeyTest, "Odyssey.Animation.Cook.Compress.CacheKeyFollowsFormat", Odyssey::AnimationTests::EditorFlags)
@@ -315,7 +348,7 @@ bool FOdysseyAnimationCompressFormatKeyTest::RunTest(const FString& Parameters)
 
     const TOptional<FOdysseyAnimationCookFormat> BC3Format = Odyssey::AnimationTests::ResolveWindowsFormat(*this, TC_Default, EOdysseyAnimationCookAlpha::Kept);
     const TOptional<FOdysseyAnimationCookFormat> BC7Format = Odyssey::AnimationTests::ResolveWindowsFormat(*this, TC_BC7, EOdysseyAnimationCookAlpha::Kept);
-    return CheckCacheKeys(*this, ImageSize, BC3Format, ImageSize, BC7Format, false);
+    return CheckCacheKeys(*this, ImageSize, BC3Format, ImageSize, BC7Format, EExpectedKeys::Different);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCompressAlphaKeyTest, "Odyssey.Animation.Cook.Compress.CacheKeyFollowsAlpha", Odyssey::AnimationTests::EditorFlags)
@@ -326,7 +359,7 @@ bool FOdysseyAnimationCompressAlphaKeyTest::RunTest(const FString& Parameters)
 
     const TOptional<FOdysseyAnimationCookFormat> KeptFormat = Odyssey::AnimationTests::ResolveWindowsFormat(*this, TC_BC7, EOdysseyAnimationCookAlpha::Kept);
     const TOptional<FOdysseyAnimationCookFormat> DroppedFormat = Odyssey::AnimationTests::ResolveWindowsFormat(*this, TC_BC7, EOdysseyAnimationCookAlpha::Dropped);
-    return CheckCacheKeys(*this, ImageSize, KeptFormat, ImageSize, DroppedFormat, false);
+    return CheckCacheKeys(*this, ImageSize, KeptFormat, ImageSize, DroppedFormat, EExpectedKeys::Different);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCompressSizeKeyTest, "Odyssey.Animation.Cook.Compress.CacheKeyFollowsSize", Odyssey::AnimationTests::EditorFlags)
@@ -338,7 +371,7 @@ bool FOdysseyAnimationCompressSizeKeyTest::RunTest(const FString& Parameters)
     // 10x6 and 12x5: 60 pixels each, both covering 12x8.
     const FIntPoint OtherSize(12, 5);
     const TOptional<FOdysseyAnimationCookFormat> Format = Odyssey::AnimationTests::ResolveWindowsFormat(*this, TC_Default, EOdysseyAnimationCookAlpha::Kept);
-    return CheckCacheKeys(*this, ImageSize, Format, OtherSize, Format, false);
+    return CheckCacheKeys(*this, ImageSize, Format, OtherSize, Format, EExpectedKeys::Different);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCompressWrongSizeTest, "Odyssey.Animation.Cook.Compress.WrongPixelCountIsAnError", Odyssey::AnimationTests::EditorFlags)

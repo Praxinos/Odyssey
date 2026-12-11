@@ -230,7 +230,7 @@ FOdysseyAnimationImageCompressor::Compress(const FOdysseyAnimationImage& Image, 
         return CachedBlock;
     }
 
-    // Logs its own error when the pixels cannot be loaded.
+    // The pixels are loaded only on a cache miss; a failed load logs its own error.
     const FSharedBuffer Pixels = Image.GetPixels();
     if (Pixels.IsNull())
     {

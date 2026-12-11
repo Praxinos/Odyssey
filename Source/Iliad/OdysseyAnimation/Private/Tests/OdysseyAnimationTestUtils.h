@@ -57,7 +57,7 @@ namespace Odyssey::AnimationTests
 /** The flags of the tests of this module that run in the editor. */
 inline constexpr EAutomationTestFlags EditorFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 
-/** The platform every editor that runs these tests can cook for; its ini name is "Windows" and its group "Desktop". */
+/** The platform every editor that runs these tests can cook for. */
 inline constexpr FStringView WindowsPlatformName = TEXTVIEW("Windows");
 
 /** Returns the Windows target platform, or null, with a test error, when the editor does not have it. */
