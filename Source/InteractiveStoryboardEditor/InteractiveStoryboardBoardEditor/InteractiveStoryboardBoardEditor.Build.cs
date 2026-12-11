@@ -43,6 +43,7 @@ public class InteractiveStoryboardBoardEditor : ModuleRules
                 "Slate",
                 "SlateCore",
                 // [EDITOR]
+                "GraphEditor", // SGraphNode
                 "PropertyEditor", // Details tab
                 "UnrealEd", // FAssetEditorToolkit
                 // [RUNTIME] custom plugin dependencies

@@ -15,6 +15,13 @@ namespace Odyssey
 namespace InteractiveStoryboard
 {
 
+FInteractiveStoryboardBoardEditorOperations::FOnBoardEdited&
+FInteractiveStoryboardBoardEditorOperations::OnBoardEdited()
+{
+    static FOnBoardEdited Event;
+    return Event;
+}
+
 UInteractiveStoryboardPanel*
 FInteractiveStoryboardBoardEditorOperations::AddPanel( UInteractiveStoryboardBoard& Board, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, const FIntPoint& Position )
 {
@@ -28,6 +35,7 @@ FInteractiveStoryboardBoardEditorOperations::AddPanel( UInteractiveStoryboardBoa
     Panel->SetEditorNodePosition( Position );
     Board.AddPanel( Panel );
 
+    OnBoardEdited().Broadcast( Board );
     return Panel;
 }
 
@@ -57,6 +65,7 @@ FInteractiveStoryboardBoardEditorOperations::RemovePanel( UInteractiveStoryboard
 
     Board.RemovePanel( Panel );
 
+    OnBoardEdited().Broadcast( Board );
     return true;
 }
 
@@ -69,6 +78,7 @@ FInteractiveStoryboardBoardEditorOperations::RenamePanel( UInteractiveStoryboard
     Panel->Modify();
     Panel->SetLabel( Label );
 
+    OnBoardEdited().Broadcast( Board );
     return true;
 }
 
@@ -129,6 +139,7 @@ FInteractiveStoryboardBoardEditorOperations::Link( UInteractiveStoryboardBoard& 
     Board.RemoveLinks( Source );
     Board.AddLink( Source, Target );
 
+    OnBoardEdited().Broadcast( Board );
     return true;
 }
 
@@ -136,8 +147,22 @@ bool
 FInteractiveStoryboardBoardEditorOperations::Unlink( UInteractiveStoryboardBoard& Board, const FInteractiveStoryboardEndpoint& Source )
 {
     Board.Modify();
+    if( Board.RemoveLinks( Source ) == 0 )
+        return false;
 
-    return Board.RemoveLinks( Source ) > 0;
+    OnBoardEdited().Broadcast( Board );
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorOperations::UnlinkTarget( UInteractiveStoryboardBoard& Board, const FInteractiveStoryboardEndpoint& Target )
+{
+    Board.Modify();
+    if( Board.RemoveLinksTo( Target ) == 0 )
+        return false;
+
+    OnBoardEdited().Broadcast( Board );
+    return true;
 }
 
 bool
@@ -202,7 +227,9 @@ FInteractiveStoryboardBoardEditorOperations::AddBoardValue( UInteractiveStoryboa
 
     TArray<FName> NewValues = Values;
     NewValues.Add( Value );
-    EditBoardValues( Board, bIsInput, NewValues, EPropertyChangeType::ArrayAdd );
+
+    // The node of the value is placed first: the views of the board are told about the new value by the edition
+    Board.Modify();
     if( bIsInput )
     {
         Board.SetInputValueNodePosition( Value, Position );
@@ -211,6 +238,7 @@ FInteractiveStoryboardBoardEditorOperations::AddBoardValue( UInteractiveStoryboa
     {
         Board.SetOutputValueNodePosition( Value, Position );
     }
+    EditBoardValues( Board, bIsInput, NewValues, EPropertyChangeType::ArrayAdd );
 
     return true;
 }
@@ -319,6 +347,8 @@ FInteractiveStoryboardBoardEditorOperations::EditBoardValues( UInteractiveStoryb
     }
     FPropertyChangedEvent PropertyChangedEvent( ValuesProperty, ChangeType );
     Board.PostEditChangeProperty( PropertyChangedEvent );
+
+    OnBoardEdited().Broadcast( Board );
 }
 
 } // namespace InteractiveStoryboard

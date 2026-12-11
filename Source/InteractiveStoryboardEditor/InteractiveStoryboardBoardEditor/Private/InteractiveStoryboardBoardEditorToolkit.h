@@ -10,7 +10,9 @@
 
 class IDetailsView;
 class SDockTab;
+class SGraphEditor;
 class UInteractiveStoryboardBoard;
+class UInteractiveStoryboardBoardGraph;
 
 namespace Odyssey
 {
@@ -33,8 +35,12 @@ namespace InteractiveStoryboard
  * selection, so the saved layouts stay valid whatever the kinds of
  * nodes.
  *
- * @note For now, only the Details tab has a content (the properties
- *       of the board): the other tabs are placeholders.
+ * The graph is a transient view of the board (see
+ * UInteractiveStoryboardBoardGraph): the board stays the only source
+ * of truth, and is the only object saved.
+ *
+ * @note For now, the Graph tab and the Details tab (the properties of
+ *       the board) have a content: the other tabs are placeholders.
  */
 class FInteractiveStoryboardBoardEditorToolkit
     : public FAssetEditorToolkit
@@ -74,6 +80,9 @@ private:
     /** Create a tab without content yet, displaying a message. */
     TSharedRef<SDockTab> SpawnPlaceholderTab( const FSpawnTabArgs& Args, FText Label, FText Message );
 
+    /** Create the Graph tab. */
+    TSharedRef<SDockTab> SpawnGraphTab( const FSpawnTabArgs& Args );
+
     /** Create the Details tab. */
     TSharedRef<SDockTab> SpawnDetailsTab( const FSpawnTabArgs& Args );
 
@@ -99,6 +108,12 @@ public:
 private:
     /** Edited board. */
     TObjectPtr<UInteractiveStoryboardBoard> Board;
+
+    /** Graph of the edited board, shown by the Graph tab. */
+    TObjectPtr<UInteractiveStoryboardBoardGraph> Graph;
+
+    /** Graph editor of the Graph tab. */
+    TSharedPtr<SGraphEditor> GraphEditor;
 
     /** Details view of the Details tab. */
     TSharedPtr<IDetailsView> DetailsView;
