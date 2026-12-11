@@ -13,6 +13,9 @@
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationCompression.h"
+#include "OdysseyAnimationCookSettings.h"
+#include "OdysseyAnimationCookedImageDesc.h"
 #include "OdysseyAnimationCookedImages.h"
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageState.h"
@@ -217,6 +220,70 @@ bool FOdysseyAnimationCookNeverSavedTest::RunTest(const FString& Parameters)
     };
     const int32 NumCookedImages = CountCookedImages(NewAnimation, Windows);
     TestEqual(TEXT("The cook holds no image for the platform"), NumCookedImages, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookProjectEntryTest, "Odyssey.Animation.Cook.ProjectEntryAppliesToItsPlatform", Odyssey::AnimationEditorTests::Flags)
+/** An animation without entry of its own is cooked, on a platform the project settings list, with the compression of the project. */
+bool FOdysseyAnimationCookProjectEntryTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationCookTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const ITargetPlatform* const Windows = FindWindowsPlatform(*this);
+    if (Windows == nullptr)
+    {
+        return false;
+    }
+
+    // The project asks for uncompressed images on Windows, where the default compression of an animation gives BC blocks.
+    FOdysseyAnimationCompression Uncompressed;
+    Uncompressed.CompressionSettings = TC_EditorIcon;
+    TMap<FName, FOdysseyAnimationCompression> ProjectEntries;
+    ProjectEntries.Add(TEXT("Windows"), Uncompressed);
+    UOdysseyAnimationCookSettings* const CookSettings = GetMutableDefault<UOdysseyAnimationCookSettings>();
+    const TGuardValue<TMap<FName, FOdysseyAnimationCompression>> EntriesGuard(CookSettings->PlatformCompression, ProjectEntries);
+
+    const FGuid Guid = FGuid::NewGuid();
+    const FString Id = Guid.ToString(EGuidFormats::Digits);
+    const FScopedTestMountPoint MountPoint(MountName);
+    const FString PackageName = MountPoint.Mount + Id;
+    UPackage* const Package = CreatePackage(*PackageName);
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8);
+    const TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    const FString Filename = MountPoint.Directory / (Id + TEXT(".uasset"));
+    IFileManager& FileManager = IFileManager::Get();
+    FileManager.MakeDirectory(*MountPoint.Directory, true);
+    ON_SCOPE_EXIT
+    {
+        FileManager.Delete(*Filename);
+    };
+    const FSavePackageArgs Args = MakeTestSaveArgs();
+    const bool bSaved = UPackage::SavePackage(Package, NewAnimation, *Filename, Args);
+    if (!TestTrue(TEXT("Save animation"), bSaved))
+    {
+        return false;
+    }
+
+    NewAnimation->BeginCacheForCookedPlatformData(Windows);
+    ON_SCOPE_EXIT
+    {
+        NewAnimation->ClearAllCachedCookedPlatformData();
+    };
+    const FOdysseyAnimationCookedImages* const CookedImages = NewAnimation->FindCookedImages(Windows);
+    if (!TestNotNull(TEXT("The cook builds the images"), CookedImages))
+    {
+        return false;
+    }
+
+    if (!TestEqual(TEXT("Number of cooked images"), CookedImages->Num(), 2))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationCookedImageDesc Desc = CookedImages->GetImageDesc(0);
+    const FString FormatName = GetPixelFormatString(Desc.PixelFormat);
+    const FString ExpectedFormatName(TEXT("PF_B8G8R8A8"));
+    TestEqual(TEXT("Pixel format of the cooked images"), FormatName, ExpectedFormatName);
     return true;
 }
 

@@ -23,6 +23,7 @@
 #endif
 
 #include "OdysseyAnimationCookFormatResolver.h"
+#include "OdysseyAnimationCookSettings.h"
 #include "OdysseyAnimationCooker.h"
 #include "OdysseyAnimationImageRenderer.h"
 #include "OdysseyAnimationImageTexture.h"
@@ -591,9 +592,8 @@ UOdysseyAnimation::BeginCacheForCookedPlatformData(const ITargetPlatform* Target
         return;
     }
 
-    // The project has no compression entry yet.
-    const TMap<FName, FOdysseyAnimationCompression> ProjectPlatformCompression;
-    const FOdysseyAnimationCookFormatResolver FormatResolver(Compression, PlatformCompression, ProjectPlatformCompression);
+    const UOdysseyAnimationCookSettings* const CookSettings = GetDefault<UOdysseyAnimationCookSettings>();
+    const FOdysseyAnimationCookFormatResolver FormatResolver(DefaultCompression, PlatformCompression, CookSettings->PlatformCompression);
     TUniquePtr<FOdysseyAnimationCookedImages> PlatformImages = FOdysseyAnimationCooker::Cook(OwnerName, SavedImages, RunTable, FormatResolver, TargetPlatform);
     CookCache.Cache(TargetPlatform, MoveTemp(PlatformImages));
 }

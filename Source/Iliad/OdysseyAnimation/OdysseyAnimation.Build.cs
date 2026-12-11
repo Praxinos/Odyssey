@@ -55,6 +55,7 @@ namespace UnrealBuildTool.Rules
                 {
                     "Core",
                     "CoreUObject",
+                    "DeveloperSettings",
                     "Engine",
                     "Media",
                     "RenderCore",
