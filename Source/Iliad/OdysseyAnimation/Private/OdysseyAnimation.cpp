@@ -216,7 +216,7 @@ UOdysseyAnimation::BuildRenderPipelineInternal(
 
     oRenderFunction = [srcTexture2D](
         FRDGBuilder& iGraphBuilder,
-        ERHIFeatureLevel::Type iFeatureLevel,
+        EShaderPlatform iShaderPlatform,
         FRDGTextureRef iDestinationTexture,
         const FIntRect& iSrcRect,
         const FIntRect& iDstRect,
