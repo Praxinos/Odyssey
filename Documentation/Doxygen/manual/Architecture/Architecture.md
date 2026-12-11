@@ -26,9 +26,10 @@ Each page covers one subsystem and stays short: the details live in the comments
                                                           GPU atlases (budget, LRU) / RAM (deduplicated, compressed, LRU) / disk
 ```
 
-- The layer stacks are editor data. At runtime, an animation plays the frames baked into `UOdysseyAnimation`: each editor save bakes
-  their pixels as editor-only data (`FOdysseyAnimationBakedFrame`), and the cook builds their textures from them
-  (`FOdysseyAnimationCookedFrames`).
+- The layer stacks are editor data. At runtime, an animation plays the images stored in `UOdysseyAnimation`: each editor save
+  renders the distinct images that changed (`FOdysseyAnimationImageRenderer`), keeps their pixels once each as editor-only data
+  (`FOdysseyAnimationImageSet`, `FOdysseyAnimationImage`) and writes the runs of frames showing them
+  (`FOdysseyAnimationRunTable`). The cook builds one texture per image (`FOdysseyAnimationCookedFrames`).
 - In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationRenderingOverride` found on its asset user data
   (`UOdysseyAnimationLayerStackUserData`). A texture renders its `UOdysseyTextureLayerStack` into its source.
 - Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderPipeline()` and an `FOdysseyRenderContext`
@@ -39,7 +40,7 @@ Each page covers one subsystem and stays short: the details live in the comments
 | Module | Type | Role |
 |---|---|---|
 | OdysseyRendering | Runtime | Render contexts, render pipeline of a node, color conversions (OpenColorIO), tile shaders. |
-| OdysseyAnimation | Runtime | `UOdysseyAnimation` (baked frames), `UOdysseyAnimationPlayer`, `FOdysseyAnimationRenderContext`. |
+| OdysseyAnimation | Runtime | `UOdysseyAnimation` (images and runs of frames), `UOdysseyAnimationPlayer`, `FOdysseyAnimationRenderContext`. |
 | OdysseyImaging | Editor | `UOdysseyTiledImage`, `FOdysseyTileManager`, raster and vector contents, edit sessions, legacy loaders. |
 | OdysseyLayerStack | Editor | Generic layer stack (`UOdysseyLayerStack`, `UOdysseyLayer`), its widgets and commands. |
 | OdysseyAnimationEditor | Editor | Animation layers, cells, lighttables, the animation layer stack and its user data. |

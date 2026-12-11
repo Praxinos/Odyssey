@@ -15,6 +15,7 @@
 
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationRenderContext.h"
+#include "OdysseyAnimationTestUtils.h"
 
 namespace Odyssey::AnimationCookedTests
 {
@@ -79,22 +80,26 @@ bool CheckSameImage(FAutomationTestBase& Test, const FString& What, TConstArrayV
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRuntimeBoundsTest, "Odyssey.Animation.Bounds.Runtime",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
-/** In a runtime build, the frame range, count and duration of an animation follow the exposures of its baked frames. */
+/** In a runtime build, the frame range, count and duration of an animation follow the exposures of its runs. */
 bool FOdysseyAnimationRuntimeBoundsTest::RunTest(const FString& Parameters)
 {
     UOdysseyAnimation* const NewAnimation = NewObject<UOdysseyAnimation>();
     TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
-    TestEqual(TEXT("Animation without baked images is empty"), Animation->GetFrameCount(), 0);
-    // Writes the private baked frames: a runtime animation has no other way to get them than a cooked asset.
-    const FArrayProperty* FramesProperty = FindFProperty<FArrayProperty>(Animation->GetClass(), TEXT("Frames"));
-    if (!TestNotNull(TEXT("Runtime baked frames property"), FramesProperty)) { return false; }
-    TArray<FOdysseyAnimationFrame>& Frames = *FramesProperty->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Animation.Get());
-    Frames.SetNum(2);
-    Frames[0].Exposure = 2;
-    Frames[1].Exposure = 3;
-    TestTrue(TEXT("Runtime frame range follows baked exposures"), Animation->GetFrameRange() == FInt32Range::Inclusive(0, 4));
-    TestEqual(TEXT("Runtime frame count follows baked exposures"), Animation->GetFrameCount(), 5);
-    TestEqual(TEXT("Runtime duration follows baked exposures"), Animation->GetDuration(), FTimespan::FromSeconds(5.0 / Animation->GetFramesPerSecond()) - FTimespan(1));
+    TestEqual(TEXT("Animation without runs is empty"), Animation->GetFrameCount(), 0);
+    const bool bHasRuns = Odyssey::AnimationTests::SetTwoRuns(*this, Animation.Get());
+    if (!bHasRuns)
+    {
+        return false;
+    }
+
+    const FInt32Range FrameRange = Animation->GetFrameRange();
+    const int32 FrameCount = Animation->GetFrameCount();
+    const FTimespan Duration = Animation->GetDuration();
+    const float FramesPerSecond = Animation->GetFramesPerSecond();
+    const FTimespan ExpectedDuration = FTimespan::FromSeconds(5.0 / FramesPerSecond) - FTimespan(1);
+    TestTrue(TEXT("Runtime frame range follows the exposures of the runs"), FrameRange == FInt32Range::Inclusive(0, 4));
+    TestEqual(TEXT("Runtime frame count follows the exposures of the runs"), FrameCount, 5);
+    TestEqual(TEXT("Runtime duration follows the exposures of the runs"), Duration, ExpectedDuration);
     return true;
 }
 
@@ -102,7 +107,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookedPlaybackTest, "Odyssey.A
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A cooked animation loads without its editor classes and data, and plays its baked frames: the first image for two frames,
+ * A cooked animation loads without its editor classes and data, and plays the images of its runs: the first image for two frames,
  * the second for three, each showing the colors of its cell.
  * Needs a fixture: run Odyssey.Animation.TiledImage.Persistence in the editor with -OdysseyCookFixtureId=<id>, cook for Windows,
  * then run this test in the cooked client with the same -OdysseyCookFixtureId=<id>.

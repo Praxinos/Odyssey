@@ -20,7 +20,7 @@ class UOdysseyPalette;
  *
  * Overrides the animation rendering with its layer stack, so that edits are displayed live in editor.
  * Use OdysseyAnimationEditor::GetLayerStack() to access the layer stack of an animation.
- * Its class lives in an editor module, so it is never cooked: the runtime only plays the baked frames.
+ * Its class lives in an editor module, so it is never cooked: the runtime only plays the saved images.
  */
 UCLASS(BlueprintType)
 class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationLayerStackUserData

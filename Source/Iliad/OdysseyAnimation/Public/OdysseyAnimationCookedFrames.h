@@ -8,11 +8,11 @@
 #if WITH_EDITOR
 #include "Misc/NotNull.h"
 
-class FOdysseyAnimationBakedFrame;
+class FOdysseyAnimationImage;
 class ITargetPlatform;
 struct FOdysseyAnimationFrame;
 
-/** Owns the lifetime of the textures a cook builds from the baked frames of an animation. */
+/** Owns the lifetime of the textures a cook builds from the images of an animation. */
 class ODYSSEYANIMATION_API FOdysseyAnimationCookedFrames
 {
 public:
@@ -21,10 +21,10 @@ public:
      *
      * @param Platform The platform whose cooked data is cached
      * @param Outer The object the textures are created in, which serializes them in the cooked package
-     * @param BakedFrames The frames the textures are created from
-     * @param InOutFrames The cooked frames, filled for the first platform
+     * @param Images The images the textures are created from
+     * @param InOutFrames The cooked frames, filled for the first platform with one frame per image, in the same order
      */
-    void Acquire(const ITargetPlatform* Platform, TNotNull<UObject*> Outer, TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames, TArray<FOdysseyAnimationFrame>& InOutFrames);
+    void Acquire(const ITargetPlatform* Platform, TNotNull<UObject*> Outer, TConstArrayView<FOdysseyAnimationImage> Images, TArray<FOdysseyAnimationFrame>& InOutFrames);
 
     /**
      * @brief Ends the use of the cooked frames by a target platform, discarding their textures after the last one

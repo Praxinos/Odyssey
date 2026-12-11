@@ -29,10 +29,12 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationEditorData.h"
+#include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationLayer.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationRenderContext.h"
+#include "OdysseyAnimationRunTable.h"
 #include "OdysseyRasterContentBlocks.h"
 #include "OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
@@ -353,10 +355,24 @@ inline TConstArrayView<FOdysseyAnimationFrame> RuntimeFrames(TNotNull<const UOdy
     return *Property->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Container);
 }
 
-/** Returns the linear colors of the BGRA8 sRGB encoded pixels of a baked frame. */
-inline TArray<FLinearColor> DecodedPixels(const FOdysseyAnimationBakedFrame& BakedFrame)
+/** Returns the image the frames of a run of an animation show, or nullptr when the run has none. */
+inline const FOdysseyAnimationImage* RunImage(TNotNull<const UOdysseyAnimation*> Animation, const int32 RunIndex)
 {
-    const FSharedBuffer Pixels = BakedFrame.GetPixels();
+    const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    const TConstArrayView<FOdysseyAnimationImage> Images = Animation->GetImages();
+    const int32 ImageIndex = Runs[RunIndex].ImageIndex;
+    if (!Images.IsValidIndex(ImageIndex))
+    {
+        return nullptr;
+    }
+    return &Images[ImageIndex];
+}
+
+/** Returns the linear colors of the BGRA8 sRGB encoded pixels of an image of an animation. */
+inline TArray<FLinearColor> DecodedPixels(const FOdysseyAnimationImage& Image)
+{
+    const FSharedBuffer Pixels = Image.GetPixels();
     const FColor* ColorData = static_cast<const FColor*>(Pixels.GetData());
     const int32 NumColors = static_cast<int32>(Pixels.GetSize() / sizeof(FColor));
     const TConstArrayView<FColor> Colors(ColorData, NumColors);

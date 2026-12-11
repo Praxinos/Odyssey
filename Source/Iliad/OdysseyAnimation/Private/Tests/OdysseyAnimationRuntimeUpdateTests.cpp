@@ -13,27 +13,22 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationComponent.h"
 #include "OdysseyAnimationPlayer.h"
+#include "OdysseyAnimationTestUtils.h"
 
 namespace Odyssey::AnimationRuntimeUpdateTests
 {
 /** The wall-clock time a playing player is given to advance; several game frames at any frame rate a test client runs at. */
 constexpr double PlaySeconds = 0.5;
 
-/** Returns a runtime animation of two baked frames, held for two and three frames, or nullptr, with a test error, when the baked frames property is missing. */
+/** Returns a runtime animation of two runs, of two and three frames, or nullptr, with a test error, when the run table property is missing. */
 UOdysseyAnimation* CreateAnimation(FAutomationTestBase& Test)
 {
     UOdysseyAnimation* const Animation = NewObject<UOdysseyAnimation>();
-    // Writes the private baked frames: a runtime animation has no other way to get them than a cooked asset.
-    const FArrayProperty* const FramesProperty = FindFProperty<FArrayProperty>(Animation->GetClass(), TEXT("Frames"));
-    if (!Test.TestNotNull(TEXT("Runtime baked frames property"), FramesProperty))
+    const bool bHasRuns = Odyssey::AnimationTests::SetTwoRuns(Test, Animation);
+    if (!bHasRuns)
     {
         return nullptr;
     }
-
-    TArray<FOdysseyAnimationFrame>& Frames = *FramesProperty->ContainerPtrToValuePtr<TArray<FOdysseyAnimationFrame>>(Animation);
-    Frames.SetNum(2);
-    Frames[0].Exposure = 2;
-    Frames[1].Exposure = 3;
     return Animation;
 }
 }

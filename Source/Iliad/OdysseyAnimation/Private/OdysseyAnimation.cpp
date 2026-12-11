@@ -23,7 +23,7 @@
 #include "IAssetTools.h"
 #endif
 
-#include "OdysseyAnimationFrameBaker.h"
+#include "OdysseyAnimationImageRenderer.h"
 #include "OdysseyAnimationLog.h"
 #include "OdysseyAnimationRenderingOverride.h"
 #include "OdysseyAnimationRenderContext.h"
@@ -84,12 +84,7 @@ UOdysseyAnimation::GetFrameRange() const
     #if WITH_EDITOR
     return FInt32Range::Inclusive(GetLeftBoundValue(), GetRightBoundValue());
     #else
-    int frameCount = 0;
-    for (const FOdysseyAnimationFrame& frame : Frames)
-    {
-        frameCount += frame.Exposure;
-    }
-    return FInt32Range::Inclusive(0, frameCount - 1);
+    return RunTable.GetFrameRange();
     #endif
 }
 
@@ -133,17 +128,20 @@ bool UOdysseyAnimation::Validate() const
 int
 UOdysseyAnimation::GetFrameIndexAtFrame(int iFrame) const
 {
-    int frameIndex = 0;
-    int framePos = 0;
-    for (const FOdysseyAnimationFrame& frame : Frames)
+    const int32 RunIndex = RunTable.FindRun(iFrame);
+    if (RunIndex == INDEX_NONE)
     {
-        if ( iFrame >= framePos && iFrame < framePos + frame.Exposure)
-            return frameIndex;
-
-        framePos += frame.Exposure;
-        frameIndex++;
+        return INDEX_NONE;
     }
-    return INDEX_NONE;
+
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    return Runs[RunIndex].ImageIndex;
+}
+
+const FOdysseyAnimationRunTable&
+UOdysseyAnimation::GetRunTable() const
+{
+    return RunTable;
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
@@ -160,8 +158,10 @@ UOdysseyAnimation::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) 
     idComposition.Append(renderingOverride->GetRenderingComposition(iRenderType, iFrameIndex));
 #else
     int frameIndex = GetFrameIndexAtFrame(iFrameIndex);
-    if ( frameIndex == INDEX_NONE )
+    if (!Frames.IsValidIndex(frameIndex))
+    {
         return idComposition;
+    }
 
     const TArray<FOdysseyRenderingCompositionEntry> frameComposition = UE::OdysseyRendering::MakeUnrevisedComposition(Frames[frameIndex].RenderingComposition);
     idComposition.Append(frameComposition);
@@ -193,7 +193,7 @@ UOdysseyAnimation::BuildRenderPipelineInternal(
 #else
     UTexture2D* srcTexture2D = nullptr;
     int frameIndex = GetFrameIndexAtFrame(Frame.Value);
-    if (frameIndex != INDEX_NONE)
+    if (Frames.IsValidIndex(frameIndex))
     {
         if (Frames[frameIndex].Texture)
             srcTexture2D = Frames[frameIndex].Texture;
@@ -526,10 +526,20 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
     if( !FApp::CanEverRender() ) //Returns false while packaging a Game, in which case any rendering is forbidden and Render_GameThread would fail
         return;
 
-    BakedFrames = FOdysseyAnimationFrameBaker::Bake(*this, this, BakedFrames);
+    const FOdysseyAnimationRunChanges Changes = Images.FindChangedRuns(*this);
+    const TArray<FSharedBuffer> RenderedPixels = FOdysseyAnimationImageRenderer::Update(this, *this, Changes);
+    RunTable = Images.UpdateRuns(this, Changes, RenderedPixels);
 
     // Frames a cook-on-the-side built from the previous pixels must not outlive them.
     CookedFrames.ReleaseAll(Frames);
+}
+
+void
+UOdysseyAnimation::PostDuplicate(bool bDuplicateForPIE)
+{
+    Super::PostDuplicate(bDuplicateForPIE);
+
+    RunTable = FOdysseyAnimationRunTable();
 }
 
 void
@@ -557,12 +567,13 @@ UOdysseyAnimation::BeginCacheForCookedPlatformData(const ITargetPlatform* Target
 {
     Super::BeginCacheForCookedPlatformData(TargetPlatform);
 
-    if (BakedFrames.IsEmpty() && GetFrameCount() > 0)
+    const TConstArrayView<FOdysseyAnimationImage> SavedImages = Images.GetImages();
+    if (SavedImages.IsEmpty() && GetFrameCount() > 0)
     {
-        UE_LOGF(LogOdysseyAnimation, Error, "%ls has no baked frames and would play nothing once cooked: open and save it in the editor.", *GetPathName());
+        UE_LOGF(LogOdysseyAnimation, Error, "%ls has no image and would play nothing once cooked: open and save it in the editor.", *GetPathName());
     }
 
-    CookedFrames.Acquire(TargetPlatform, this, BakedFrames, Frames);
+    CookedFrames.Acquire(TargetPlatform, this, SavedImages, Frames);
 }
 
 void
@@ -731,6 +742,9 @@ struct FOdysseyAnimationObjectVersion
         // Editor saves bake frames as editor-only pixels instead of frame textures, which only cooks build
         FramesBakedAsEditorPixels,
 
+        // Editor saves store each distinct image once, as editor-only pixels, and the runs of frames showing them
+        FramesStoredAsImagesAndRuns,
+
         // -----<new versions can be added above this line>-------------------------------------------------
         VersionPlusOne,
         LatestVersion = VersionPlusOne - 1
@@ -743,6 +757,33 @@ struct FOdysseyAnimationObjectVersion
 const FGuid FOdysseyAnimationObjectVersion::GUID(0x6A2F43C1, 0x8B0E4D27, 0x9C5A1E73, 0x40D8B612);
 FDevVersionRegistration GRegisterOdysseyAnimationObjectVersion(FOdysseyAnimationObjectVersion::GUID, FOdysseyAnimationObjectVersion::LatestVersion, TEXT("OdysseyAnimation"));
 }
+
+#if WITH_EDITORONLY_DATA
+namespace UE::OdysseyAnimation::Private
+{
+/** Reads past the frames a FramesBakedAsEditorPixels save wrote: no asset in production has them, so they are not converted. */
+void
+DiscardBakedFrames(FArchive& Ar, const TNotNull<UObject*> Owner)
+{
+    int32 NumFrames = 0;
+    Ar << NumFrames;
+    for (int32 FrameIndex = 0; FrameIndex < NumFrames; FrameIndex++)
+    {
+        int32 Exposure = 0;
+        Ar << Exposure;
+        TArray<FGuid> RenderingIds;
+        Ar << RenderingIds;
+        FIntPoint Size = FIntPoint::ZeroValue;
+        Ar << Size;
+
+        // Not registered: the payload is never loaded.
+        const bool bAllowRegister = false;
+        UE::Serialization::FEditorBulkData Pixels;
+        Pixels.Serialize(Ar, Owner, bAllowRegister);
+    }
+}
+}
+#endif
 
 #if WITH_EDITOR
 bool
@@ -767,35 +808,38 @@ UOdysseyAnimation::Serialize(FArchive& Ar)
     Ar.UsingCustomVersion(FOdysseyAnimationObjectVersion::GUID);
 
 #if WITH_EDITORONLY_DATA
-    // Only package files carry baked frames: they are rebaked at each save, never edited, undone or duplicated.
-    if (Ar.IsPersistent() && !Ar.IsFilterEditorOnly() && Ar.CustomVer(FOdysseyAnimationObjectVersion::GUID) >= FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
-    {
-        SerializeBakedFrames(Ar);
-    }
+    SerializeImages(Ar);
 #endif
 }
 
 #if WITH_EDITORONLY_DATA
 void
-UOdysseyAnimation::SerializeBakedFrames(FArchive& Ar)
+UOdysseyAnimation::SerializeImages(FArchive& Ar)
 {
-    int32 NumFrames = BakedFrames.Num();
-    Ar << NumFrames;
-    if (Ar.IsLoading())
+    // Images are rendered at a save: they are never edited, undone or duplicated.
+    const bool bIsDuplicating = (Ar.GetPortFlags() & PPF_Duplicate) != 0;
+    if (!Ar.IsPersistent() || Ar.IsFilterEditorOnly() || bIsDuplicating)
     {
-        BakedFrames.SetNum(NumFrames);
+        return;
     }
 
-    for (FOdysseyAnimationBakedFrame& BakedFrame : BakedFrames)
+    const int32 Version = Ar.CustomVer(FOdysseyAnimationObjectVersion::GUID);
+    if (Version >= FOdysseyAnimationObjectVersion::FramesStoredAsImagesAndRuns)
     {
-        BakedFrame.Serialize(Ar, this);
+        Images.Serialize(Ar, this);
+    }
+    else if (Version == FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
+    {
+        UE::OdysseyAnimation::Private::DiscardBakedFrames(Ar, this);
     }
 }
 
 void
 UOdysseyAnimation::MigrateLegacyFrameTextures()
 {
-    BakedFrames.Reset(Frames.Num());
+    Images.Empty();
+    TArray<FOdysseyAnimationRun> Runs;
+    Runs.Reserve(Frames.Num());
     for (int32 FrameIndex = 0; FrameIndex < Frames.Num(); FrameIndex++)
     {
         const FOdysseyAnimationFrame& Frame = Frames[FrameIndex];
@@ -804,15 +848,18 @@ UOdysseyAnimation::MigrateLegacyFrameTextures()
             Frame.Texture->ConditionalPostLoad();
         }
 
-        TOptional<FOdysseyAnimationBakedFrame> BakedFrame = FOdysseyAnimationBakedFrame::CreateFromLegacyFrame(this, Frame);
-        if (BakedFrame.IsSet())
+        int32 ImageIndex = INDEX_NONE;
+        TOptional<FOdysseyAnimationImage> Image = FOdysseyAnimationImage::CreateFromLegacyFrame(this, Frame);
+        if (Image.IsSet())
         {
-            BakedFrames.Add(MoveTemp(*BakedFrame));
+            ImageIndex = Images.AddImage(MoveTemp(*Image));
         }
         else
         {
-            UE_LOGF(LogOdysseyAnimation, Warning, "%ls: legacy frame %d is dropped; save the animation in the editor to bake it again.", *GetPathName(), FrameIndex);
+            UE_LOGF(LogOdysseyAnimation, Warning, "%ls: legacy frame %d has no image; save the animation in the editor to render it again.", *GetPathName(), FrameIndex);
         }
+
+        Runs.Emplace(ImageIndex, Frame.Exposure);
 
         // Released at once rather than at the next garbage collection: a long animation holds hundreds of frame textures.
         if (Frame.Texture)
@@ -822,12 +869,15 @@ UOdysseyAnimation::MigrateLegacyFrameTextures()
     }
 
     Frames.Empty();
+
+    // These saves numbered their frames from 0.
+    RunTable = FOdysseyAnimationRunTable(0, MoveTemp(Runs));
 }
 
-TConstArrayView<FOdysseyAnimationBakedFrame>
-UOdysseyAnimation::GetBakedFrames() const
+TConstArrayView<FOdysseyAnimationImage>
+UOdysseyAnimation::GetImages() const
 {
-    return BakedFrames;
+    return Images.GetImages();
 }
 #endif
 
@@ -850,6 +900,10 @@ UOdysseyAnimation::PostLoad()
     if (!bIsCooked && Version < FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
     {
         MigrateLegacyFrameTextures();
+    }
+    else if (!bIsCooked && Version == FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
+    {
+        UE_LOGF(LogOdysseyAnimation, Warning, "%ls was saved by a development version whose frames are not kept: save it in the editor to render its images.", *GetPathName());
     }
 #endif
 

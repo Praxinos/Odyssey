@@ -1,0 +1,732 @@
+// IDDN.FR.001.060015.015.S.X.2019.000.00000
+// ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Editor.h"
+#include "EditorValidatorSubsystem.h"
+#include "HAL/FileManager.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+#include "UObject/LinkerLoad.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+#include "UObject/StrongObjectPtr.h"
+
+#include "OdysseyAnimation.h"
+#include "OdysseyAnimationCellImageRaster.h"
+#include "OdysseyAnimationImage.h"
+#include "OdysseyAnimationImageState.h"
+#include "OdysseyAnimationLayer.h"
+#include "OdysseyAnimationLayerImageRaster.h"
+#include "OdysseyAnimationLayerStack.h"
+#include "OdysseyAnimationRunTable.h"
+
+#include "OdysseyAnimationEditorTestUtils.h"
+
+/** A save stores the distinct images of an animation with the runs of frames showing them, rendering only the images that changed. */
+namespace Odyssey::AnimationFramesTests
+{
+using namespace Odyssey::AnimationEditorTests;
+
+/** A seed no cell of MakeAnimation() is filled with. */
+inline constexpr uint8 EditSeed = 113;
+
+/** An animation of MakeAnimation() in a package of its own, which the test saves to a file deleted afterwards. */
+class FSavedAnimation
+{
+public:
+    /** Creates the animation in a new package of a test content root. */
+    explicit FSavedAnimation(const FScopedTestMountPoint& MountPoint)
+        : Id(FGuid::NewGuid().ToString(EGuidFormats::Digits))
+        , Filename(MountPoint.Directory / (Id + TEXT(".uasset")))
+        , Package(CreatePackage(*(MountPoint.Mount + Id)))
+        , Animation(MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8))
+    {
+        IFileManager::Get().MakeDirectory(*MountPoint.Directory, true);
+    }
+
+    /** Deletes the saved file. */
+    ~FSavedAnimation()
+    {
+        IFileManager::Get().Delete(*Filename);
+    }
+
+    /** Not copyable: the destructor deletes the saved file. */
+    FSavedAnimation(const FSavedAnimation&) = delete;
+
+    /** Not assignable: the destructor deletes the saved file. */
+    FSavedAnimation& operator=(const FSavedAnimation&) = delete;
+
+    /** Returns the animation. */
+    UOdysseyAnimation* Get() const
+    {
+        return Animation.Get();
+    }
+
+    /** Saves the package, which renders the changed images of the animation; false when the save fails. */
+    bool Save() const
+    {
+        const FSavePackageArgs Args = MakeTestSaveArgs();
+        return UPackage::SavePackage(Package, Animation.Get(), *Filename, Args);
+    }
+
+private:
+    /** The name of the package. */
+    const FString Id;
+
+    /** The file the package is saved to. */
+    const FString Filename;
+
+    /** The package of the animation, kept alive by the animation. */
+    UPackage* const Package;
+
+    /** The animation under test, kept alive for the lifetime of this object. */
+    const TStrongObjectPtr<UOdysseyAnimation> Animation;
+};
+
+/** A saved animation loaded again from its file, beside the original. */
+class FReloadedAnimation
+{
+public:
+    /** Loads the saved package of an animation again, after moving the original package out of its name. */
+    explicit FReloadedAnimation(const TNotNull<UOdysseyAnimation*> Original)
+    {
+        UPackage* const Package = Original->GetPackage();
+        const FString PackageName = Package->GetName();
+        const FString AssetName = Original->GetName();
+        const FString MovedName = PackageName + TEXT("_Original");
+        Package->Rename(*MovedName, nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
+        LoadedPackage = LoadPackage(nullptr, *PackageName, LOAD_None);
+        if (LoadedPackage)
+        {
+            Loaded = FindObject<UOdysseyAnimation>(LoadedPackage, *AssetName);
+        }
+    }
+
+    /** Releases the file of the loaded package, which the test deletes. */
+    ~FReloadedAnimation()
+    {
+        if (LoadedPackage)
+        {
+            ResetLoaders(LoadedPackage);
+        }
+    }
+
+    /** Not copyable: the destructor releases the file. */
+    FReloadedAnimation(const FReloadedAnimation&) = delete;
+
+    /** Not assignable: the destructor releases the file. */
+    FReloadedAnimation& operator=(const FReloadedAnimation&) = delete;
+
+    /** Returns the loaded animation, or nullptr when it could not be loaded. */
+    const UOdysseyAnimation* Get() const
+    {
+        return Loaded;
+    }
+
+private:
+    /** The package loaded from the saved file; nullptr when the load failed. */
+    UPackage* LoadedPackage = nullptr;
+
+    /** Value of Get(). */
+    const UOdysseyAnimation* Loaded = nullptr;
+};
+
+/** How a save is expected to get the image of a run. */
+enum class EExpectedImage : uint8
+{
+    /** The image of the previous save is reused. */
+    Reused,
+    /** The image is rendered again. */
+    Rendered
+};
+
+/** Returns the address of the pixels of the image of each run of an animation: a run reusing an image keeps its pixels. */
+TArray<const void*> RunPixelAddresses(const TNotNull<const UOdysseyAnimation*> Animation)
+{
+    const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    TArray<const void*> Addresses;
+    Addresses.Reserve(Runs.Num());
+    for (int32 RunIndex = 0; RunIndex < Runs.Num(); ++RunIndex)
+    {
+        const FOdysseyAnimationImage* const Image = RunImage(Animation, RunIndex);
+        if (!Image)
+        {
+            Addresses.Add(nullptr);
+            continue;
+        }
+
+        const FSharedBuffer Pixels = Image->GetPixels();
+        Addresses.Add(Pixels.GetData());
+    }
+    return Addresses;
+}
+
+/** Saves an animation and checks how each of its runs got its image. */
+void SaveAndCheckReuse(FAutomationTestBase& Test, const FSavedAnimation& Animation, const TCHAR* What, const TConstArrayView<EExpectedImage> Expected)
+{
+    const TArray<const void*> Before = RunPixelAddresses(Animation.Get());
+    const bool bSaved = Animation.Save();
+    if (!Test.TestTrue(FString(What) + TEXT(": save"), bSaved))
+    {
+        return;
+    }
+
+    const TArray<const void*> After = RunPixelAddresses(Animation.Get());
+    const int32 AfterCount = After.Num();
+    const int32 BeforeCount = Before.Num();
+    const int32 ExpectedCount = Expected.Num();
+    const FString RunCountLabel = FString(What) + TEXT(": run count");
+    const FString PreviousRunCountLabel = FString(What) + TEXT(": previous run count");
+    const bool bRunCountMatches = Test.TestEqual(RunCountLabel, AfterCount, ExpectedCount);
+    const bool bPreviousRunCountMatches = Test.TestEqual(PreviousRunCountLabel, BeforeCount, ExpectedCount);
+    if (!bRunCountMatches || !bPreviousRunCountMatches)
+    {
+        return;
+    }
+
+    for (int32 RunIndex = 0; RunIndex < ExpectedCount; ++RunIndex)
+    {
+        const FString Label = FString::Printf(TEXT("%s: run %d keeps its image"), What, RunIndex);
+        const bool bKept = After[RunIndex] == Before[RunIndex];
+        const bool bExpectedKept = Expected[RunIndex] == EExpectedImage::Reused;
+        Test.TestEqual(Label, bKept, bExpectedKept);
+    }
+}
+
+/** Checks that the image of each run of an animation holds what the frames of the run render. */
+void CheckImagePixels(FAutomationTestBase& Test, const TNotNull<UOdysseyAnimation*> Animation, const TCHAR* What)
+{
+    const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    const FInt32Range FrameRange = Animation->GetFrameRange();
+    int32 Frame = FrameRange.GetLowerBoundValue();
+    for (int32 RunIndex = 0; RunIndex < Runs.Num(); ++RunIndex)
+    {
+        const FString Label = FString::Printf(TEXT("%s: image of run %d"), What, RunIndex);
+        const FOdysseyAnimationImage* const Image = RunImage(Animation, RunIndex);
+        if (Test.TestNotNull(Label, Image))
+        {
+            const TArray<FLinearColor> Expected = Render(Animation, Frame, EOdysseyRenderingType::Render);
+            const TArray<FLinearColor> Saved = DecodedPixels(*Image);
+            ComparePixels(Test, Label, Expected, Saved, 0.01f);
+        }
+
+        Frame += Runs[RunIndex].Exposure;
+    }
+}
+
+/** Adds, over the layer of MakeAnimation(), a raster layer of one cell shown on every frame and filled with a seed. */
+UOdysseyAnimationCellImageRaster* AddSecondLayerCell(const TNotNull<UOdysseyAnimation*> Animation, const uint8 Seed)
+{
+    UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
+    UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
+    UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(RasterLayerClass);
+    UOdysseyAnimationLayer* const Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);
+    UClass* const RasterCellClass = UOdysseyAnimationCellImageRaster::StaticClass();
+    UOdysseyAnimationCell* const AddedCell = Layer->AddCell(RasterCellClass);
+    UOdysseyAnimationCellImageRaster* const LayerCell = CastChecked<UOdysseyAnimationCellImageRaster>(AddedCell);
+    LayerCell->SetExposure(5);
+    Fill(LayerCell, Seed);
+    return LayerCell;
+}
+
+/** Adds, after the cells of MakeAnimation(), a raster cell exposed on one frame and filled with a seed. */
+UOdysseyAnimationCellImageRaster* AddThirdCell(const TNotNull<UOdysseyAnimation*> Animation, const uint8 Seed)
+{
+    UOdysseyAnimationCellImageRaster* const First = Cell(Animation, 0);
+    UOdysseyAnimationLayer* const Layer = First->GetLayer();
+    UClass* const RasterCellClass = UOdysseyAnimationCellImageRaster::StaticClass();
+    UOdysseyAnimationCell* const AddedCell = Layer->AddCell(RasterCellClass);
+    UOdysseyAnimationCellImageRaster* const Third = CastChecked<UOdysseyAnimationCellImageRaster>(AddedCell);
+    Third->SetExposure(1);
+    Fill(Third, Seed);
+    return Third;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveUnchangedTest, "Odyssey.Animation.Frames.Save.Unchanged", Odyssey::AnimationEditorTests::Flags)
+/** A second save with no change in between reuses every image of the first. */
+bool FOdysseyAnimationFramesSaveUnchangedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    SaveAndCheckReuse(*this, Animation, TEXT("Unchanged"), {EExpectedImage::Reused, EExpectedImage::Reused});
+    CheckImagePixels(*this, SavedAnimation, TEXT("Unchanged"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveEditedCellTest, "Odyssey.Animation.Frames.Save.EditedCell", Odyssey::AnimationEditorTests::Flags)
+/** Painting a cell renders the image of the frames showing it again, and only that one. */
+bool FOdysseyAnimationFramesSaveEditedCellTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, EditSeed);
+    SaveAndCheckReuse(*this, Animation, TEXT("Edited cell"), {EExpectedImage::Rendered, EExpectedImage::Reused});
+    CheckImagePixels(*this, SavedAnimation, TEXT("Edited cell"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveUnchangedPixelsTest, "Odyssey.Animation.Frames.Save.UnchangedPixelsKeepImage", Odyssey::AnimationEditorTests::Flags)
+/** A cell revised without a change of its pixels keeps its saved image instead of storing a second one. */
+bool FOdysseyAnimationFramesSaveUnchangedPixelsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const RevisedCell = Cell(SavedAnimation, 1);
+    RevisedCell->RenderingChanged();
+    SaveAndCheckReuse(*this, Animation, TEXT("Unchanged pixels"), {EExpectedImage::Reused, EExpectedImage::Reused});
+    const TConstArrayView<FOdysseyAnimationImage> Images = SavedAnimation->GetImages();
+    TestEqual(TEXT("Saved image count"), Images.Num(), 2);
+    CheckImagePixels(*this, SavedAnimation, TEXT("Unchanged pixels"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveAnimationChangeTest, "Odyssey.Animation.Frames.Save.AnimationChange", Odyssey::AnimationEditorTests::Flags)
+/** A change of the animation itself, which every frame shows, renders every image again. */
+bool FOdysseyAnimationFramesSaveAnimationChangeTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    // A half transparent layer over another one blends differently with linear and with encoded colors.
+    UOdysseyAnimationCellImageRaster* const UpperCell = AddSecondLayerCell(SavedAnimation, EditSeed);
+    UOdysseyAnimationLayer* const UpperLayer = UpperCell->GetLayer();
+    UpperLayer->SetOpacity(0.5f);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    const bool bLinearCompositing = SavedAnimation->UsesLinearCompositing();
+    SavedAnimation->SetLinearCompositing(!bLinearCompositing);
+    SaveAndCheckReuse(*this, Animation, TEXT("Animation change"), {EExpectedImage::Rendered, EExpectedImage::Rendered});
+    CheckImagePixels(*this, SavedAnimation, TEXT("Animation change"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveInactiveLayerTest, "Odyssey.Animation.Frames.Save.InactiveLayer", Odyssey::AnimationEditorTests::Flags)
+/** A layer painted while inactive renders its frames again once active, although their ids are those of the previous save. */
+bool FOdysseyAnimationFramesSaveInactiveLayerTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const LayerCell = AddSecondLayerCell(SavedAnimation, FirstSeed);
+    UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    Layer->SetIsActivated(false);
+    Fill(LayerCell, EditSeed);
+    Layer->SetIsActivated(true);
+    SaveAndCheckReuse(*this, Animation, TEXT("Inactive layer"), {EExpectedImage::Rendered, EExpectedImage::Rendered});
+    CheckImagePixels(*this, SavedAnimation, TEXT("Inactive layer"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveUndoTest, "Odyssey.Animation.Frames.Save.Undo", Odyssey::AnimationEditorTests::Flags)
+/** Undoing the edit of a cell after a save renders the frames showing it again, with the pixels from before the edit. */
+bool FOdysseyAnimationFramesSaveUndoTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    FScopedTestTransactionBuffer TransactionBuffer;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    // Clear() opens its own transaction.
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    EditedCell->Clear();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    const bool bUndone = GEditor->UndoTransaction();
+    if (!TestTrue(TEXT("Undo the clear"), bUndone))
+    {
+        return false;
+    }
+
+    SaveAndCheckReuse(*this, Animation, TEXT("Undo"), {EExpectedImage::Rendered, EExpectedImage::Reused});
+    CheckImagePixels(*this, SavedAnimation, TEXT("Undo"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveOtherAnimationTest, "Odyssey.Animation.Frames.Save.OtherAnimation", Odyssey::AnimationEditorTests::Flags)
+/** Painting another animation keeps every image of an animation. */
+bool FOdysseyAnimationFramesSaveOtherAnimationTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewOther = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    const TStrongObjectPtr<UOdysseyAnimation> Other(NewOther);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(NewOther, 0);
+    Fill(EditedCell, EditSeed);
+    SaveAndCheckReuse(*this, Animation, TEXT("Other animation"), {EExpectedImage::Reused, EExpectedImage::Reused});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareIdenticalImagesTest, "Odyssey.Animation.Frames.Share.IdenticalImages", Odyssey::AnimationEditorTests::Flags)
+/** Runs of frames rendering the same pixels share one saved image. */
+bool FOdysseyAnimationFramesShareIdenticalImagesTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    AddThirdCell(SavedAnimation, FirstSeed);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationRunTable& RunTable = SavedAnimation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    if (!TestEqual(TEXT("Run count"), Runs.Num(), 3))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("Image of the first run"), Runs[0].ImageIndex, 0);
+    TestEqual(TEXT("Image of the second run"), Runs[1].ImageIndex, 1);
+    TestEqual(TEXT("Image of the third run"), Runs[2].ImageIndex, 0);
+    const TConstArrayView<FOdysseyAnimationImage> Images = SavedAnimation->GetImages();
+    if (!TestEqual(TEXT("Saved image count"), Images.Num(), 2))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> ExpectedFirst = ExpectedFillPixels(FirstSeed);
+    const TArray<FLinearColor> ExpectedSecond = ExpectedFillPixels(SecondSeed);
+    const TArray<FLinearColor> SavedFirst = DecodedPixels(Images[0]);
+    const TArray<FLinearColor> SavedSecond = DecodedPixels(Images[1]);
+    ComparePixels(*this, TEXT("The first image shows the first and third cells"), ExpectedFirst, SavedFirst, 0.01f);
+    ComparePixels(*this, TEXT("The second image shows the second cell"), ExpectedSecond, SavedSecond, 0.01f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareReusedTest, "Odyssey.Animation.Frames.Share.SharedImageIsReused", Odyssey::AnimationEditorTests::Flags)
+/** A second save with no change in between reuses an image shared by two runs for both. */
+bool FOdysseyAnimationFramesShareReusedTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    AddThirdCell(SavedAnimation, FirstSeed);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    SaveAndCheckReuse(*this, Animation, TEXT("Shared image"), {EExpectedImage::Reused, EExpectedImage::Reused, EExpectedImage::Reused});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareUnusedImageTest, "Odyssey.Animation.Frames.Share.UnusedImageIsRemoved", Odyssey::AnimationEditorTests::Flags)
+/** An image no frame shows anymore is removed at the next save. */
+bool FOdysseyAnimationFramesShareUnusedImageTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    // Both cells now render the pixels of the second one.
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, SecondSeed);
+    const bool bSavedAgain = Animation.Save();
+    if (!TestTrue(TEXT("Second save"), bSavedAgain))
+    {
+        return false;
+    }
+
+    const TConstArrayView<FOdysseyAnimationImage> Images = SavedAnimation->GetImages();
+    if (!TestEqual(TEXT("Saved image count"), Images.Num(), 1))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> Expected = ExpectedFillPixels(SecondSeed);
+    const TArray<FLinearColor> Saved = DecodedPixels(Images[0]);
+    ComparePixels(*this, TEXT("The kept image shows the second cell"), Expected, Saved, 0.01f);
+    const FOdysseyAnimationRunTable& RunTable = SavedAnimation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    if (TestEqual(TEXT("Run count"), Runs.Num(), 2))
+    {
+        TestEqual(TEXT("Image of the first run"), Runs[0].ImageIndex, 0);
+        TestEqual(TEXT("Image of the second run"), Runs[1].ImageIndex, 0);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesRangeFirstFrameTest, "Odyssey.Animation.Frames.Range.FirstFrameIsSaved", Odyssey::AnimationEditorTests::Flags)
+/** The saved runs start at the first frame of the animation, not at frame 0. */
+bool FOdysseyAnimationFramesRangeFirstFrameTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    // Frames 1 to 3 of the cells exposed on frames 0-1 and 2-4.
+    SavedAnimation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Manual);
+    SavedAnimation->SetRightBoundMode(EOdysseyAnimationBoundMode::Manual);
+    SavedAnimation->SetLeftBoundValue(1);
+    SavedAnimation->SetRightBoundValue(3);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationRunTable& RunTable = SavedAnimation->GetRunTable();
+    const FInt32Range SavedRange = RunTable.GetFrameRange();
+    TestTrue(TEXT("The saved runs cover frames 1 to 3"), SavedRange == FInt32Range::Inclusive(1, 3));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareOrderTest, "Odyssey.Animation.Frames.Share.OrderedByFirstRun", Odyssey::AnimationEditorTests::Flags)
+/** The saved images are ordered by the first run showing them, whichever was rendered first. */
+bool FOdysseyAnimationFramesShareOrderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    // The image of the first run is rendered after the image of the second run was saved.
+    UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
+    Fill(EditedCell, EditSeed);
+    const bool bSavedAgain = Animation.Save();
+    if (!TestTrue(TEXT("Second save"), bSavedAgain))
+    {
+        return false;
+    }
+
+    const TConstArrayView<FOdysseyAnimationImage> Images = SavedAnimation->GetImages();
+    if (!TestEqual(TEXT("Saved image count"), Images.Num(), 2))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> ExpectedFirst = ExpectedFillPixels(EditSeed);
+    const TArray<FLinearColor> ExpectedSecond = ExpectedFillPixels(SecondSeed);
+    const TArray<FLinearColor> SavedFirst = DecodedPixels(Images[0]);
+    const TArray<FLinearColor> SavedSecond = DecodedPixels(Images[1]);
+    ComparePixels(*this, TEXT("The first image shows the edited first cell"), ExpectedFirst, SavedFirst, 0.01f);
+    ComparePixels(*this, TEXT("The second image shows the second cell"), ExpectedSecond, SavedSecond, 0.01f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadRunsTest, "Odyssey.Animation.Frames.Load.KeepsRuns", Odyssey::AnimationEditorTests::Flags)
+/** A saved animation loads with the runs of frames of its save, ready to find the run of a frame. */
+bool FOdysseyAnimationFramesLoadRunsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    const UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationRunTable& RunTable = Loaded->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    if (!TestEqual(TEXT("Loaded run count"), Runs.Num(), 2))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("Exposure of the first run"), Runs[0].Exposure, 2);
+    TestEqual(TEXT("Exposure of the second run"), Runs[1].Exposure, 3);
+    TestEqual(TEXT("Run of frame 1"), RunTable.FindRun(1), 0);
+    TestEqual(TEXT("Run of frame 4"), RunTable.FindRun(4), 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadImagesTest, "Odyssey.Animation.Frames.Load.KeepsImages", Odyssey::AnimationEditorTests::Flags)
+/** A saved animation loads with the current image of each of its runs. */
+bool FOdysseyAnimationFramesLoadImagesTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const FReloadedAnimation Reloaded(SavedAnimation);
+    const UOdysseyAnimation* const Loaded = Reloaded.Get();
+    if (!TestNotNull(TEXT("Reload the animation"), Loaded))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationRunTable& RunTable = Loaded->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    if (!TestEqual(TEXT("Loaded run count"), Runs.Num(), 2))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationImage* const FirstImage = RunImage(Loaded, 0);
+    const FOdysseyAnimationImage* const SecondImage = RunImage(Loaded, 1);
+    const bool bHasFirstImage = TestNotNull(TEXT("Image of the first run"), FirstImage);
+    const bool bHasSecondImage = TestNotNull(TEXT("Image of the second run"), SecondImage);
+    if (!bHasFirstImage || !bHasSecondImage)
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> ExpectedFirst = ExpectedFillPixels(FirstSeed);
+    const TArray<FLinearColor> ExpectedSecond = ExpectedFillPixels(SecondSeed);
+    const TArray<FLinearColor> LoadedFirst = DecodedPixels(*FirstImage);
+    const TArray<FLinearColor> LoadedSecond = DecodedPixels(*SecondImage);
+    ComparePixels(*this, TEXT("The first loaded image shows the first cell"), ExpectedFirst, LoadedFirst, 0.01f);
+    ComparePixels(*this, TEXT("The second loaded image shows the second cell"), ExpectedSecond, LoadedSecond, 0.01f);
+    const EOdysseyAnimationImageState FirstState = FirstImage->GetState();
+    TestTrue(TEXT("The first loaded image is current"), FirstState == EOdysseyAnimationImageState::Current);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesDuplicateImagesTest, "Odyssey.Animation.Frames.Duplicate.DropsImages", Odyssey::AnimationEditorTests::Flags)
+/** A duplicated animation has none of the images of the original. */
+bool FOdysseyAnimationFramesDuplicateImagesTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const TConstArrayView<FOdysseyAnimationImage> OriginalImages = SavedAnimation->GetImages();
+    if (!TestEqual(TEXT("Image count of the original"), OriginalImages.Num(), 2))
+    {
+        return false;
+    }
+
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewDuplicate = DuplicateObject<UOdysseyAnimation>(SavedAnimation, TransientPackage);
+    const TStrongObjectPtr<UOdysseyAnimation> Duplicate(NewDuplicate);
+    const TConstArrayView<FOdysseyAnimationImage> DuplicateImages = NewDuplicate->GetImages();
+    TestEqual(TEXT("Image count of the duplicate"), DuplicateImages.Num(), 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesDuplicateRunsTest, "Odyssey.Animation.Frames.Duplicate.DropsRuns", Odyssey::AnimationEditorTests::Flags)
+/** A duplicated animation has none of the runs of the original, which index images it does not have. */
+bool FOdysseyAnimationFramesDuplicateRunsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationRunTable& OriginalRunTable = SavedAnimation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> OriginalRuns = OriginalRunTable.GetRuns();
+    if (!TestEqual(TEXT("Run count of the original"), OriginalRuns.Num(), 2))
+    {
+        return false;
+    }
+
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewDuplicate = DuplicateObject<UOdysseyAnimation>(SavedAnimation, TransientPackage);
+    const TStrongObjectPtr<UOdysseyAnimation> Duplicate(NewDuplicate);
+    const FOdysseyAnimationRunTable& DuplicateRunTable = NewDuplicate->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> DuplicateRuns = DuplicateRunTable.GetRuns();
+    TestEqual(TEXT("Run count of the duplicate"), DuplicateRuns.Num(), 0);
+    return true;
+}
+#endif

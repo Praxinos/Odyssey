@@ -17,7 +17,7 @@
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationBoundsTest, "Odyssey.Animation.Bounds.Editor", Odyssey::AnimationEditorTests::Flags)
 /**
- * Manual bounds clamp and trim the frame range and the baked frames; automatic bounds follow the cell exposures.
+ * Manual bounds clamp and trim the frame range and the saved runs; automatic bounds follow the cell exposures.
  * The bound properties are editor only.
  */
 bool FOdysseyAnimationBoundsTest::RunTest(const FString& Parameters)
@@ -67,14 +67,17 @@ bool FOdysseyAnimationBoundsTest::RunTest(const FString& Parameters)
     }
 
     TestTrue(TEXT("An editor save keeps no runtime frame"), RuntimeFrames(Animation.Get()).IsEmpty());
-    const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames = Animation->GetBakedFrames();
-    if (!TestEqual(TEXT("Trimmed animation bakes both images"), BakedFrames.Num(), 2))
+    const TConstArrayView<FOdysseyAnimationImage> Images = Animation->GetImages();
+    const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    TestEqual(TEXT("Trimmed animation saves both images"), Images.Num(), 2);
+    if (!TestEqual(TEXT("Trimmed animation saves a run per image"), Runs.Num(), 2))
     {
         return false;
     }
 
-    TestEqual(TEXT("First exposure is trimmed by the left bound"), BakedFrames[0].GetExposure(), 1);
-    TestEqual(TEXT("Second exposure is trimmed by the right bound"), BakedFrames[1].GetExposure(), 2);
+    TestEqual(TEXT("First exposure is trimmed by the left bound"), Runs[0].Exposure, 1);
+    TestEqual(TEXT("Second exposure is trimmed by the right bound"), Runs[1].Exposure, 2);
 
     const TConstArrayView<ITargetPlatform*> Platforms = TargetPlatforms();
     if (!TestFalse(TEXT("The editor has a target platform"), Platforms.IsEmpty()))
@@ -85,11 +88,7 @@ bool FOdysseyAnimationBoundsTest::RunTest(const FString& Parameters)
     const ITargetPlatform* Platform = Platforms[0];
     Animation->BeginCacheForCookedPlatformData(Platform);
     const TConstArrayView<FOdysseyAnimationFrame> CookedFrames = RuntimeFrames(Animation.Get());
-    if (TestEqual(TEXT("A cook builds both trimmed images"), CookedFrames.Num(), 2))
-    {
-        TestEqual(TEXT("First cooked exposure is trimmed"), CookedFrames[0].Exposure, 1);
-        TestEqual(TEXT("Second cooked exposure is trimmed"), CookedFrames[1].Exposure, 2);
-    }
+    TestEqual(TEXT("A cook builds a frame per image"), CookedFrames.Num(), 2);
     Animation->ClearCachedCookedPlatformData(Platform);
     TestTrue(TEXT("Releasing the cook empties the runtime frames"), RuntimeFrames(Animation.Get()).IsEmpty());
     Animation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Automatic);

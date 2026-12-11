@@ -13,8 +13,9 @@
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAnimation.h"
-#include "OdysseyAnimationBakedFrame.h"
 #include "OdysseyAnimationCookedFrames.h"
+#include "OdysseyAnimationImage.h"
+#include "OdysseyAnimationImageState.h"
 #include "OdysseyTextureHelper.h"
 
 #include "OdysseyAnimationEditorTestUtils.h"
@@ -38,10 +39,10 @@ TArray<uint8> SourceBytes(const TNotNull<UTexture2D*> Texture)
     return Bytes;
 }
 
-/** Returns the bytes of the pixels of a baked frame. */
-TArray<uint8> PixelBytes(const FOdysseyAnimationBakedFrame& BakedFrame)
+/** Returns the bytes of the pixels of an image of an animation. */
+TArray<uint8> PixelBytes(const FOdysseyAnimationImage& Image)
 {
-    const FSharedBuffer Pixels = BakedFrame.GetPixels();
+    const FSharedBuffer Pixels = Image.GetPixels();
     const uint8* PixelData = static_cast<const uint8*>(Pixels.GetData());
     const int64 NumBytes = static_cast<int64>(Pixels.GetSize());
     return TArray<uint8>(PixelData, NumBytes);
@@ -85,12 +86,17 @@ bool FOdysseyAnimationCookedFramesLifetimeTest::RunTest(const FString& Parameter
     Animation->BeginCacheForCookedPlatformData(Platforms[0]);
     const TConstArrayView<FOdysseyAnimationFrame> AcquiredFrames = RuntimeFrames(Animation.Get());
     const TArray<FOdysseyAnimationFrame> FirstFrames(AcquiredFrames);
-    if (!TestEqual(TEXT("The first platform builds one frame per baked image"), FirstFrames.Num(), 2))
+    if (!TestEqual(TEXT("The first platform builds one frame per image"), FirstFrames.Num(), 2))
     {
         return false;
     }
 
-    const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames = Animation->GetBakedFrames();
+    const TConstArrayView<FOdysseyAnimationImage> Images = Animation->GetImages();
+    if (!TestEqual(TEXT("The save keeps both images"), Images.Num(), 2))
+    {
+        return false;
+    }
+
     for (int32 Index = 0; Index < FirstFrames.Num(); Index++)
     {
         UTexture2D* Texture = FirstFrames[Index].Texture;
@@ -98,10 +104,9 @@ bool FOdysseyAnimationCookedFramesLifetimeTest::RunTest(const FString& Parameter
         {
             TestTrue(TEXT("Cooked frame texture is in the animation"), Texture->GetOuter() == Animation.Get());
             const TArray<uint8> TextureBytes = SourceBytes(Texture);
-            const TArray<uint8> BakedBytes = PixelBytes(BakedFrames[Index]);
-            TestTrue(TEXT("Cooked frame texture holds the baked pixels"), TextureBytes == BakedBytes);
+            const TArray<uint8> ImageBytes = PixelBytes(Images[Index]);
+            TestTrue(TEXT("Cooked frame texture holds the pixels of its image"), TextureBytes == ImageBytes);
         }
-        TestEqual(TEXT("Cooked frame exposure"), FirstFrames[Index].Exposure, BakedFrames[Index].GetExposure());
     }
 
     Animation->BeginCacheForCookedPlatformData(Platforms[1]);
@@ -179,14 +184,15 @@ bool FOdysseyAnimationCookedFramesEditorSaveTest::RunTest(const FString& Paramet
     }
 
     TestTrue(TEXT("The saved animation has no runtime frame"), RuntimeFrames(Loaded).IsEmpty());
-    TestEqual(TEXT("The saved animation keeps its baked frames"), Loaded->GetBakedFrames().Num(), 2);
+    const TConstArrayView<FOdysseyAnimationImage> LoadedImages = Loaded->GetImages();
+    TestEqual(TEXT("The saved animation keeps its images"), LoadedImages.Num(), 2);
     const int32 NumSavedTextures = CountTextures(LoadedPackage);
     TestEqual(TEXT("No frame texture is saved"), NumSavedTextures, 0);
     return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookedFramesLegacyTest, "Odyssey.Animation.CookedFrames.Legacy", Odyssey::AnimationEditorTests::Flags)
-/** A frame saved as a texture by older editors becomes a baked frame with its pixels, and its texture is released at once. */
+/** A frame saved as a texture by older editors becomes a stale image with its pixels, which outlive the release of the texture. */
 bool FOdysseyAnimationCookedFramesLegacyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationCookedFramesTests;
@@ -211,17 +217,16 @@ bool FOdysseyAnimationCookedFramesLegacyTest::RunTest(const FString& Parameters)
     LegacyFrame.Exposure = 3;
     LegacyFrame.RenderingComposition = {FGuid::NewGuid()};
 
-    const TOptional<FOdysseyAnimationBakedFrame> BakedFrame = FOdysseyAnimationBakedFrame::CreateFromLegacyFrame(Animation.Get(), LegacyFrame);
-    if (!TestTrue(TEXT("A BGRA8 legacy frame converts"), BakedFrame.IsSet()))
+    const TOptional<FOdysseyAnimationImage> Image = FOdysseyAnimationImage::CreateFromLegacyFrame(Animation.Get(), LegacyFrame);
+    if (!TestTrue(TEXT("A BGRA8 legacy frame converts"), Image.IsSet()))
     {
         return false;
     }
 
-    TestEqual(TEXT("Legacy exposure"), BakedFrame->GetExposure(), 3);
-    const TConstArrayView<FOdysseyRenderingCompositionEntry> BakedComposition = BakedFrame->GetRenderingComposition();
-    const TArray<FGuid> RenderingComposition = UE::OdysseyRendering::GetRenderingIds(BakedComposition);
-    TestTrue(TEXT("Legacy rendering composition"), RenderingComposition == LegacyFrame.RenderingComposition);
-    TestTrue(TEXT("Legacy size"), BakedFrame->GetSize() == FIntPoint(Width, Height));
+    const FIntPoint ImageSize = Image->GetSize();
+    const EOdysseyAnimationImageState ImageState = Image->GetState();
+    TestTrue(TEXT("Legacy size"), ImageSize == FIntPoint(Width, Height));
+    TestTrue(TEXT("A legacy image is stale"), ImageState == EOdysseyAnimationImageState::Stale);
 
     // Released as the migration does, with no garbage collection: the texture must cost nothing from now on.
     Odyssey::TextureHelper::ReleaseLegacyTexture(Texture);
@@ -239,10 +244,10 @@ bool FOdysseyAnimationCookedFramesLegacyTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The released texture left the animation"), Outer == TransientPackage);
     TestFalse(TEXT("The released texture is never saved"), bIsSaved);
 
-    // The baked frame owns a copy of the pixels, not the freed source.
-    const TArray<uint8> BakedBytes = PixelBytes(*BakedFrame);
+    // The image owns a copy of the pixels, not the freed source.
+    const TArray<uint8> ImageBytes = PixelBytes(*Image);
     const TArray<uint8> ExpectedBytes(ColorBytes, Colors.Num() * sizeof(FColor));
-    TestTrue(TEXT("Legacy pixels"), BakedBytes == ExpectedBytes);
+    TestTrue(TEXT("Legacy pixels"), ImageBytes == ExpectedBytes);
     return true;
 }
 

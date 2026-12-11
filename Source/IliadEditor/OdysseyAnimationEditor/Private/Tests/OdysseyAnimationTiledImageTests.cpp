@@ -424,18 +424,22 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The editor loads no runtime frame"), Odyssey::AnimationEditorTests::RuntimeFrames(Loaded).IsEmpty());
     const int32 NumSavedTextures = Odyssey::AnimationEditorTests::CountTextures(LoadedPackage);
     TestEqual(TEXT("No frame texture is saved with the animation"), NumSavedTextures, 0);
-    const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames = Loaded->GetBakedFrames();
-    if (!TestEqual(TEXT("Saving bakes both distinct images"), BakedFrames.Num(), 2))
+    const TConstArrayView<FOdysseyAnimationImage> SavedImages = Loaded->GetImages();
+    const FOdysseyAnimationRunTable& RunTable = Loaded->GetRunTable();
+    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
+    const bool bHasBothImages = TestEqual(TEXT("Saving stores both distinct images"), SavedImages.Num(), 2);
+    const bool bHasBothRuns = TestEqual(TEXT("Saving stores a run per image"), Runs.Num(), 2);
+    if (!bHasBothImages || !bHasBothRuns)
     {
         return false;
     }
-    TestEqual(TEXT("First baked exposure"), BakedFrames[0].GetExposure(), 2);
-    TestEqual(TEXT("Second baked exposure"), BakedFrames[1].GetExposure(), 3);
-    // The baked pixels are the 8-bit encoding of the render: one encoding step of tolerance.
-    const TArray<FLinearColor> FirstBakedPixels = Odyssey::AnimationEditorTests::DecodedPixels(BakedFrames[0]);
-    const TArray<FLinearColor> SecondBakedPixels = Odyssey::AnimationEditorTests::DecodedPixels(BakedFrames[1]);
-    ComparePixels(*this, TEXT("Reloaded first baked image"), FirstImage, FirstBakedPixels, 0.01f);
-    ComparePixels(*this, TEXT("Reloaded second baked image"), SecondImage, SecondBakedPixels, 0.01f);
+    TestEqual(TEXT("First saved exposure"), Runs[0].Exposure, 2);
+    TestEqual(TEXT("Second saved exposure"), Runs[1].Exposure, 3);
+    // The saved pixels are the 8-bit encoding of the render: one encoding step of tolerance.
+    const TArray<FLinearColor> FirstSavedPixels = Odyssey::AnimationEditorTests::DecodedPixels(SavedImages[0]);
+    const TArray<FLinearColor> SecondSavedPixels = Odyssey::AnimationEditorTests::DecodedPixels(SavedImages[1]);
+    ComparePixels(*this, TEXT("Reloaded first saved image"), FirstImage, FirstSavedPixels, 0.01f);
+    ComparePixels(*this, TEXT("Reloaded second saved image"), SecondImage, SecondSavedPixels, 0.01f);
     for (int32 Index = 0; Index < 2; ++Index)
     {
         TestNotNull(TEXT("Image is saved with the cell"), Cell(Loaded, Index)->GetTiledImage());

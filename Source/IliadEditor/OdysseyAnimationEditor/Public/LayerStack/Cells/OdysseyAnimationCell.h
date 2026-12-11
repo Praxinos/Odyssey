@@ -65,7 +65,7 @@ struct FCellMark
  * raster (UOdysseyAnimationCellImageRaster, a tiled image), vector (UOdysseyAnimationCellImageVector) or a reference to
  * another cell (UOdysseyAnimationCellImageStagger). The out of pegs transform moves the drawing without changing its
  * pixels: it is applied as the content transform of the cell when it is rendered (GetContentTransform()).
- * Editor only: at runtime, an animation plays its baked frames.
+ * Editor only: at runtime, an animation plays its saved images.
  */
 UCLASS(Abstract, BlueprintType, HideDropdown)
 class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationCell

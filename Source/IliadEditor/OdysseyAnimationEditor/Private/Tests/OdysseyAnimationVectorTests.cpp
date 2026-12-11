@@ -19,7 +19,6 @@
 #include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAnimation.h"
-#include "OdysseyAnimationBakedFrame.h"
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationCellImageVector.h"
 #include "OdysseyAnimationEditorData.h"
@@ -432,7 +431,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorDisplayOptionsBakeTest, 
 
 /**
  * The colors off and the wireframe of a vector layer are display options: the editor shows the scene drawn with them,
- * whereas the frames baked when the animation is saved, and so cooked, show the scene in its colors.
+ * whereas the images rendered when the animation is saved, and so cooked, show the scene in its colors.
  */
 bool FOdysseyAnimationVectorDisplayOptionsBakeTest::RunTest(const FString& Parameters)
 {
@@ -461,21 +460,21 @@ bool FOdysseyAnimationVectorDisplayOptionsBakeTest::RunTest(const FString& Param
     const TArray<FLinearColor> EditorPixels = Render(Animation.Get(), 0, EOdysseyRenderingType::Editor);
     CheckUniform(*this, TEXT("The editor shows the scene without its colors"), EditorPixels, ExpectedMonochrome, Precision);
 
-    // The frames are baked in UOdysseyAnimation::PreSave(), which any save calls.
+    // The images are rendered in UOdysseyAnimation::PreSave(), which any save calls.
     const FSavePackageArgs Args = Odyssey::AnimationEditorTests::MakeTestSaveArgs();
     const bool bSaved = UPackage::SavePackage(Package, Animation.Get(), *Filename, Args);
     if (!TestTrue(TEXT("Save the animation"), bSaved))
     {
         return false;
     }
-    const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames = Animation->GetBakedFrames();
-    if (!TestEqual(TEXT("The cell shown on two frames is baked once"), BakedFrames.Num(), 1))
+    const TConstArrayView<FOdysseyAnimationImage> SavedImages = Animation->GetImages();
+    if (!TestEqual(TEXT("The cell shown on two frames is rendered once"), SavedImages.Num(), 1))
     {
         return false;
     }
-    const TArray<FLinearColor> Baked = Odyssey::AnimationEditorTests::DecodedPixels(BakedFrames[0]);
+    const TArray<FLinearColor> SavedPixels = Odyssey::AnimationEditorTests::DecodedPixels(SavedImages[0]);
     const FLinearColor ExpectedFill = Linear(Fill, Format);
-    CheckUniform(*this, TEXT("The baked frame shows the scene in its colors"), Baked, ExpectedFill, Precision);
+    CheckUniform(*this, TEXT("The saved image shows the scene in its colors"), SavedPixels, ExpectedFill, Precision);
     const TArray<FLinearColor> EditorPixelsAfterSave = Render(Animation.Get(), 0, EOdysseyRenderingType::Editor);
     CheckUniform(*this, TEXT("The editor still shows the scene without its colors"), EditorPixelsAfterSave, ExpectedMonochrome, Precision);
     return true;

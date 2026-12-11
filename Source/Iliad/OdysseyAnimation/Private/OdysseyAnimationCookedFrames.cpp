@@ -10,31 +10,31 @@
 #include "UObject/Package.h"
 
 #include "OdysseyAnimation.h"
-#include "OdysseyAnimationBakedFrame.h"
+#include "OdysseyAnimationImage.h"
 
 namespace UE::OdysseyAnimation::Private
 {
 /**
  * Creates the texture of a cooked frame, with the settings UTextureRenderTarget::ConstructTexture gives a BGRA8 sRGB render target.
- * Returns null when the pixels of the baked frame cannot be loaded.
+ * Returns null when the pixels of the image cannot be loaded.
  */
 [[nodiscard]] UTexture2D*
-CreateCookedFrameTexture(const TNotNull<UObject*> Outer, const FOdysseyAnimationBakedFrame& BakedFrame, const int32 Index)
+CreateCookedFrameTexture(const TNotNull<UObject*> Outer, const FOdysseyAnimationImage& Image, const int32 Index)
 {
-    const FSharedBuffer Pixels = BakedFrame.GetPixels();
+    const FSharedBuffer Pixels = Image.GetPixels();
     if (Pixels.IsNull())
     {
         return nullptr;
     }
 
-    const FIntPoint Size = BakedFrame.GetSize();
+    const FIntPoint Size = Image.GetSize();
     const FColor* Colors = static_cast<const FColor*>(Pixels.GetData());
-    const FImageView Image(Colors, Size.X, Size.Y, EGammaSpace::sRGB);
+    const FImageView ImageView(Colors, Size.X, Size.Y, EGammaSpace::sRGB);
     const FString TextureName = FString::Printf(TEXT("OdysseyAnimationCookedFrame%d"), Index);
 
     UTexture2D* Texture = NewObject<UTexture2D>(Outer, *TextureName, RF_Public);
     Texture->PreEditChange(nullptr);
-    Texture->Source.Init(Image);
+    Texture->Source.Init(ImageView);
     Texture->CompressionSettings = TC_Default;
     Texture->SRGB = true;
     Texture->MipGenSettings = TMGS_NoMipmaps;
@@ -45,28 +45,27 @@ CreateCookedFrameTexture(const TNotNull<UObject*> Outer, const FOdysseyAnimation
     return Texture;
 }
 
-/** Creates the cooked frames of baked frames. */
+/** Creates one cooked frame per image, in the same order. */
 [[nodiscard]] TArray<FOdysseyAnimationFrame>
-CreateCookedFrames(const TNotNull<UObject*> Outer, const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames)
+CreateCookedFrames(const TNotNull<UObject*> Outer, const TConstArrayView<FOdysseyAnimationImage> Images)
 {
     TArray<FOdysseyAnimationFrame> Frames;
-    Frames.Reserve(BakedFrames.Num());
-    for (int32 Index = 0; Index < BakedFrames.Num(); Index++)
+    Frames.Reserve(Images.Num());
+    for (int32 Index = 0; Index < Images.Num(); Index++)
     {
-        const FOdysseyAnimationBakedFrame& BakedFrame = BakedFrames[Index];
-        const TConstArrayView<FOdysseyRenderingCompositionEntry> RenderingComposition = BakedFrame.GetRenderingComposition();
+        // The same id at each cook: a player only compares it with the ids of the other images of the animation.
+        const FGuid ImageId = FGuid::NewDeterministicGuid(TEXTVIEW("OdysseyAnimationImage"), Index);
 
         FOdysseyAnimationFrame& Frame = Frames.AddDefaulted_GetRef();
-        Frame.Texture = CreateCookedFrameTexture(Outer, BakedFrame, Index);
-        Frame.Exposure = BakedFrame.GetExposure();
-        Frame.RenderingComposition = UE::OdysseyRendering::GetRenderingIds(RenderingComposition);
+        Frame.Texture = CreateCookedFrameTexture(Outer, Images[Index], Index);
+        Frame.RenderingComposition.Add(ImageId);
     }
     return Frames;
 }
 }
 
 void
-FOdysseyAnimationCookedFrames::Acquire(const ITargetPlatform* Platform, const TNotNull<UObject*> Outer, const TConstArrayView<FOdysseyAnimationBakedFrame> BakedFrames, TArray<FOdysseyAnimationFrame>& InOutFrames)
+FOdysseyAnimationCookedFrames::Acquire(const ITargetPlatform* Platform, const TNotNull<UObject*> Outer, const TConstArrayView<FOdysseyAnimationImage> Images, TArray<FOdysseyAnimationFrame>& InOutFrames)
 {
     const bool bFirstPlatform = Platforms.IsEmpty();
     Platforms.Add(Platform);
@@ -76,7 +75,7 @@ FOdysseyAnimationCookedFrames::Acquire(const ITargetPlatform* Platform, const TN
     }
 
     Discard(InOutFrames);
-    InOutFrames = UE::OdysseyAnimation::Private::CreateCookedFrames(Outer, BakedFrames);
+    InOutFrames = UE::OdysseyAnimation::Private::CreateCookedFrames(Outer, Images);
 }
 
 void

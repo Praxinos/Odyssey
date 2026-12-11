@@ -19,7 +19,7 @@ class UOdysseyAnimationRenderingOverride : public UInterface
 /**
  * @brief Overrides, in editor, the rendering of the UOdysseyAnimation owning the asset user data implementing it
  *
- * At runtime, an animation only plays its baked frames. In editor, it renders, composes and bounds itself through
+ * At runtime, an animation only plays its saved images. In editor, it renders, composes and bounds itself through
  * the rendering ability returned by the first of its asset user data implementing this interface, so that edits
  * are displayed live. The layer stack user data, owned by an editor module, implements it.
  */
