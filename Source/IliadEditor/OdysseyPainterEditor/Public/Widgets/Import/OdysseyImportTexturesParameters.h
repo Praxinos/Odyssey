@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/GCObject.h"
+#include "UObject/StrongObjectPtr.h"
 
 #include "OdysseyAntiAliasing.h"
 #include "OdysseyImportTexturesParameters.generated.h"
@@ -48,21 +49,14 @@ enum class EOdysseyImportTextureAlignment: uint8
     BottomRight
 };
 
-class FOdysseyImportTexturesParametersGC
-    : public FGCObject
-{
-public:
-    FOdysseyImportTexturesParametersGC(struct FOdysseyImportTexturesParameters* iParameters);
-
-private:
-    // FGCObject API
-    virtual void AddReferencedObjects( FReferenceCollector& ioCollector ) override;
-    virtual FString GetReferencerName() const override;
-
-private:
-    struct FOdysseyImportTexturesParameters* mParameters;
-};
-
+/**
+ * Parameters of a texture import: the source textures, their placement in the destination and the scan cleaner settings.
+ *
+ * The UObjects it uses are kept alive by TStrongObjectPtr, never by an FGCObject member: the reflection system
+ * and the Blueprint compiler may construct this struct in temporary memory and release that memory without
+ * calling the destructor. An FGCObject would then stay registered with the garbage collector at a dead address
+ * and crash the next reference collection; a strong pointer only keeps its object alive.
+ */
 USTRUCT(BlueprintType)
 struct ODYSSEYPAINTEREDITOR_API FOdysseyImportTexturesParameters
 {
@@ -123,10 +117,7 @@ private:
     void UpdateScanCleanerCurveTextures();
 
 private:
-    friend class FOdysseyImportTexturesParametersGC;
-    FOdysseyImportTexturesParametersGC mGC;
-
-    TArray< TObjectPtr<UTexture2D> > mSourceTextures;
+    TArray< TStrongObjectPtr<UTexture2D> > mSourceTextures;
     TArray< FString > mSourceTextureNames;
     // true when mSourceTextures were created by Init(iFilenames) (transient textures), false when given by the caller
     bool mOwnsSourceTextures = false;
@@ -163,8 +154,8 @@ protected:
 
     // Scan Cleaner
     bool mIsScanCleanerActivated = false;
-    TObjectPtr<UCurveFloat> mScanCleanerCurve;
-    TObjectPtr<UTextureRenderTarget2D> mScanCleanerCurveTexture;
+    TStrongObjectPtr<UCurveFloat> mScanCleanerCurve;
+    TStrongObjectPtr<UTextureRenderTarget2D> mScanCleanerCurveTexture;
     float mScanCleanerColorSaturation = 1.f;
     float mScanCleanerColorValue = 1.f;
 

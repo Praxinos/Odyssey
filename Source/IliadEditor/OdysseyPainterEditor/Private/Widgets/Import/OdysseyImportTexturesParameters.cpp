@@ -23,26 +23,6 @@
 #define LOCTEXT_NAMESPACE "PainterEditor"
 
 
-FOdysseyImportTexturesParametersGC::FOdysseyImportTexturesParametersGC(FOdysseyImportTexturesParameters* iParameters)
-    : mParameters(iParameters)
-{
-}
-
-//--------------------------------------------------------------------------------------
-//------------------------------------------------------------------------ FGCObject API
-void
-FOdysseyImportTexturesParametersGC::AddReferencedObjects( FReferenceCollector& ioCollector )
-{
-    ioCollector.AddReferencedObjects( mParameters->mSourceTextures );
-    ioCollector.AddReferencedObject( mParameters->mScanCleanerCurve );
-    ioCollector.AddReferencedObject( mParameters->mScanCleanerCurveTexture );
-}
-
-FString FOdysseyImportTexturesParametersGC::GetReferencerName() const
-{
-    return TEXT("FOdysseyImportTexturesParametersGC");
-}
-
 //--------------------------------------------------------------------------------------
 //----------------------------------------------------- FOdysseyImportTexturesParameters
 
@@ -52,22 +32,20 @@ FOdysseyImportTexturesParameters::~FOdysseyImportTexturesParameters()
 }
 
 FOdysseyImportTexturesParameters::FOdysseyImportTexturesParameters()
-    : mGC(this)
 {
-    mScanCleanerCurve = NewObject<UCurveFloat>();
+    mScanCleanerCurve.Reset(NewObject<UCurveFloat>());
     mScanCleanerCurve->FloatCurve.AddKey(0.f, 0.f);
     mScanCleanerCurve->FloatCurve.AddKey(0.25f, 0.f);
     mScanCleanerCurve->FloatCurve.AddKey(0.75f, 1.f);
     mScanCleanerCurve->FloatCurve.AddKey(1.f, 1.f);
     mScanCleanerCurve->OnUpdateCurve.AddRaw(this, &FOdysseyImportTexturesParameters::OnUpdateCurve);
 
-    mScanCleanerCurveTexture = NewObject<UTextureRenderTarget2D>();
+    mScanCleanerCurveTexture.Reset(NewObject<UTextureRenderTarget2D>());
 
     UpdateScanCleanerCurveTextures();
 }
 
 FOdysseyImportTexturesParameters::FOdysseyImportTexturesParameters( const FOdysseyImportTexturesParameters& iOther )
-    : mGC( this ) // toujours pointer sur soi-même
 {
     *this = iOther;
 }
@@ -81,7 +59,6 @@ FOdysseyImportTexturesParameters::operator=( const FOdysseyImportTexturesParamet
     if( mScanCleanerCurve )
         mScanCleanerCurve->OnUpdateCurve.RemoveAll( this );
 
-    // NE PAS copier mGC
     mSourceTextures = iOther.mSourceTextures;
     mSourceTextureNames = iOther.mSourceTextureNames;
     mOwnsSourceTextures = iOther.mOwnsSourceTextures;
@@ -109,14 +86,15 @@ FOdysseyImportTexturesParameters::Init(const TArray< UTexture2D* >& iTextures, u
 {
     ReleaseOwnedSourceTextures();
 
-    mSourceTextures = iTextures;
     mOwnsSourceTextures = false;
     mDestinationWidth = iDestinationWidth;
     mDestinationHeight = iDestinationHeight;
 
-    mSourceTextureNames.Empty(mSourceTextures.Num());
-    for(UTexture2D* texture : mSourceTextures)
+    mSourceTextures.Empty(iTextures.Num());
+    mSourceTextureNames.Empty(iTextures.Num());
+    for(UTexture2D* texture : iTextures)
     {
+        mSourceTextures.Emplace(texture);
         mSourceTextureNames.Emplace(texture->GetName());
     }
 }
@@ -179,8 +157,9 @@ FOdysseyImportTexturesParameters::ReleaseOwnedSourceTextures()
     if( !mOwnsSourceTextures )
         return;
 
-    for( UTexture2D* texture : mSourceTextures )
+    for( const TStrongObjectPtr<UTexture2D>& sourceTexture : mSourceTextures )
     {
+        UTexture2D* texture = sourceTexture.Get();
         if( !IsValid( texture ) )
             continue;
 
@@ -275,7 +254,7 @@ FOdysseyImportTexturesSharedRT::GetReferencerName() const
 FVector2D
 FOdysseyImportTexturesParameters::GetTextureScaledSize(int iSourceTextureIndex) const
 {
-    UTexture2D* sourceTexture = mSourceTextures[iSourceTextureIndex];
+    UTexture2D* sourceTexture = mSourceTextures[iSourceTextureIndex].Get();
     sourceTexture->BlockOnAnyAsyncBuild();
     sourceTexture->SetForceMipLevelsToBeResident( 30.0f );
     sourceTexture->WaitForStreaming();
@@ -382,7 +361,7 @@ public:
 void
 FOdysseyImportTexturesParameters::Render(UTextureRenderTarget2D* oRenderTarget, int iSourceTextureIndex) const
 {
-    UTexture2D* sourceTexture = mSourceTextures[iSourceTextureIndex];
+    UTexture2D* sourceTexture = mSourceTextures[iSourceTextureIndex].Get();
 
     //Remove any compression from the imported texture
     //otherwise it will copy the compression artifacts
@@ -400,7 +379,7 @@ FOdysseyImportTexturesParameters::Render(UTextureRenderTarget2D* oRenderTarget, 
     sourceTexture->SetForceMipLevelsToBeResident( 30.0f );
     sourceTexture->WaitForStreaming();
 
-    UTextureRenderTarget2D* scanCleanerCurveTextureR = mScanCleanerCurveTexture;
+    UTextureRenderTarget2D* scanCleanerCurveTextureR = mScanCleanerCurveTexture.Get();
 
     FTextureRenderTargetResource* renderTargetResource = oRenderTarget->GameThread_GetRenderTargetResource();
 
@@ -535,7 +514,13 @@ FOdysseyImportTexturesParameters::GetDestinationHeight() const
 TArray< UTexture2D* >
 FOdysseyImportTexturesParameters::GetSourceTextures() const
 {
-    return mSourceTextures;
+    TArray< UTexture2D* > sourceTextures;
+    sourceTextures.Reserve(mSourceTextures.Num());
+    for( const TStrongObjectPtr<UTexture2D>& sourceTexture : mSourceTextures )
+    {
+        sourceTextures.Add(sourceTexture.Get());
+    }
+    return sourceTextures;
 }
 
 EOdysseyImportTextureAlignment
