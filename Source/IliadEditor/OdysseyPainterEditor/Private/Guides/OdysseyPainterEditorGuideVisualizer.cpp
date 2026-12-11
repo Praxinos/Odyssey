@@ -4,12 +4,14 @@
 #include "OdysseyPainterEditorGuideVisualizer.h"
 
 #include "OdysseyPainterEditorEllipseGuideVisualizer.h"
+#include "OdysseyPainterEditorGridGuideVisualizer.h"
 #include "OdysseyPainterEditorLineGuideVisualizer.h"
 
 const FOdysseyPainterEditorGuideVisualizer* FOdysseyPainterEditorGuideVisualizer::Find(EOdysseyPainterEditorGuideType InType)
 {
     static const FOdysseyPainterEditorLineGuideVisualizer LineVisualizer;
     static const FOdysseyPainterEditorEllipseGuideVisualizer EllipseVisualizer;
+    static const FOdysseyPainterEditorGridGuideVisualizer GridVisualizer;
 
     switch (InType)
     {
@@ -17,6 +19,8 @@ const FOdysseyPainterEditorGuideVisualizer* FOdysseyPainterEditorGuideVisualizer
         return &LineVisualizer;
     case EOdysseyPainterEditorGuideType::Ellipse:
         return &EllipseVisualizer;
+    case EOdysseyPainterEditorGuideType::Grid:
+        return &GridVisualizer;
     default:
         return nullptr;
     }
