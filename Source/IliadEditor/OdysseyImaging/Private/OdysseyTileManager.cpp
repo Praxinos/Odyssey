@@ -150,7 +150,27 @@ FOdysseyTileManager::CreateOrUpdateTiles(
     const FGetExistingTileId& InGetExistingTileId
 )
 {
-    return Writer.CreateOrUpdateTiles(InTexture, InRects, InOffset, InTileSize, InTileFormat, InGetExistingTileId);
+    if (!InTexture)
+    {
+        UE_LOGF(LogOdysseyTileManager, Warning, "Cannot create tiles from a null texture.");
+        return {};
+    }
+
+    const FOdysseyTileWriteSource Source = FOdysseyTileWriteSource::FromTexture(InTexture);
+    return CreateOrUpdateTiles(Source, InRects, InOffset, InTileSize, InTileFormat, InGetExistingTileId);
+}
+
+TArray<FOdysseyTileManager::FCreatedTile>
+FOdysseyTileManager::CreateOrUpdateTiles(
+    const FOdysseyTileWriteSource& InSource,
+    TConstArrayView<FIntRect> InRects,
+    FIntPoint InOffset,
+    uint32 InTileSize,
+    EPixelFormat InTileFormat,
+    const FGetExistingTileId& InGetExistingTileId
+)
+{
+    return Writer.CreateOrUpdateTiles(InSource, InRects, InOffset, InTileSize, InTileFormat, InGetExistingTileId);
 }
 
 FOdysseyTileId

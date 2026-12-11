@@ -4,7 +4,6 @@
 #include "OdysseyTiledImageBlock.h"
 
 #include "Async/ParallelFor.h"
-#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Math/Float16.h"
 #include "Memory/SharedBuffer.h"
@@ -180,30 +179,6 @@ FSharedBuffer ToTileMemory(EOdysseyTiledImageFormat TileFormat, EPixelFormat Pix
     });
     return Memory.MoveToShared();
 }
-
-/**
- * Creates a transient texture holding SourceRect of the block in the tile pixel format, ready to be read by CopyFromTexture().
- * Converts as ToTileMemory() does. The texture is garbage collected: keep it for single copies, not repeated ones.
- */
-UTexture2D* CreateTileTexture(EOdysseyTiledImageFormat TileFormat, EPixelFormat PixelFormat, const ::ULIS::FBlock& Block, const FIntRect& SourceRect, bool bSRGB)
-{
-    const FSharedBuffer Memory = ToTileMemory(TileFormat, PixelFormat, Block, SourceRect, bSRGB);
-    if (Memory.IsNull())
-    {
-        return nullptr;
-    }
-    UTexture2D* Texture = UTexture2D::CreateTransient(SourceRect.Width(), SourceRect.Height(), PixelFormat);
-    if (!Texture)
-    {
-        return nullptr;
-    }
-    Texture->SRGB = false;
-    FByteBulkData& BulkData = Texture->GetPlatformData()->Mips[0].BulkData;
-    FMemory::Memcpy(BulkData.Lock(LOCK_READ_WRITE), Memory.GetData(), Memory.GetSize());
-    BulkData.Unlock();
-    Texture->UpdateResource();
-    return Texture;
-}
 }
 
 BEGIN_SHADER_PARAMETER_STRUCT(FOdysseyBlockUploadParameters, )
@@ -252,13 +227,31 @@ bool CopyFromBlock(UOdysseyTiledImage& Image, const ::ULIS::FBlock& Block, FIntR
     check(IsInGameThread());
     TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::TiledImage::CopyFromBlock);
     SourceRect.Clip(FIntRect(0, 0, Block.Width(), Block.Height()));
-    TStrongObjectPtr<UTexture2D> Texture(CreateTileTexture(Image.GetFormat(), Image.GetPixelFormat(), Block, SourceRect, bSRGB));
-    if (!Texture)
+    if (SourceRect.IsEmpty())
     {
         return false;
     }
-    Image.CopyFromTexture(Texture.Get(), FIntRect(FIntPoint::ZeroValue, SourceRect.Size()), Position);
-    // The tiles are written on the render thread, which reads the texture.
+
+    // The pixels are converted into a new buffer: the block may change once this returns.
+    const EOdysseyTiledImageFormat TileFormat = Image.GetFormat();
+    const EPixelFormat PixelFormat = Image.GetPixelFormat();
+    FSharedBuffer Memory = ToTileMemory(TileFormat, PixelFormat, Block, SourceRect, bSRGB);
+    if (Memory.IsNull())
+    {
+        UE_LOGF(LogOdysseyTiledImageBlock, Warning, "Cannot copy a block into %ls: its colors cannot be converted to the tile format.", *GetNameSafe(&Image));
+        return false;
+    }
+
+    const FIntPoint PixelsSize = SourceRect.Size();
+    const FIntRect PixelsRect(FIntPoint::ZeroValue, PixelsSize);
+    const TConstArrayView<FIntRect> PixelsRects = MakeConstArrayView(&PixelsRect, 1);
+    const bool bCopied = Image.CopyFromPixels(PixelsSize, MoveTemp(Memory), PixelsRects, Position);
+    if (!bCopied)
+    {
+        return false;
+    }
+
+    // Callers expect the tiles to be written once this returns; waiting also bounds the pixels queued by repeated calls.
     FlushRenderingCommands();
     return true;
 }
@@ -270,20 +263,36 @@ bool CopyFromBlock(UOdysseyTiledImage& Image, const ::ULIS::FBlock& Block, const
     const FIntRect BlockRect(0, 0, Block.Width(), Block.Height());
     TArray<FIntRect> Clipped = Odyssey::TileUtils::ClipRects(Rects, BlockRect);
     const FIntRect Bounds = Odyssey::TileUtils::UnionRects(Clipped);
-    // Upload the bounds once, then only replace the tiles touched by each rect.
-    TStrongObjectPtr<UTexture2D> Texture(CreateTileTexture(Image.GetFormat(), Image.GetPixelFormat(), Block, Bounds, bSRGB));
-    if (!Texture)
+    if (Bounds.IsEmpty())
     {
         return false;
     }
-    TArray<FIntRect> RectsInTexture;
-    RectsInTexture.Reserve(Clipped.Num());
+
+    // Upload the bounds once, then only replace the tiles touched by each rect.
+    const EOdysseyTiledImageFormat TileFormat = Image.GetFormat();
+    const EPixelFormat PixelFormat = Image.GetPixelFormat();
+    FSharedBuffer Memory = ToTileMemory(TileFormat, PixelFormat, Block, Bounds, bSRGB);
+    if (Memory.IsNull())
+    {
+        UE_LOGF(LogOdysseyTiledImageBlock, Warning, "Cannot copy a block into %ls: its colors cannot be converted to the tile format.", *GetNameSafe(&Image));
+        return false;
+    }
+
+    TArray<FIntRect> RectsInPixels;
+    RectsInPixels.Reserve(Clipped.Num());
     for (const FIntRect& Rect : Clipped)
     {
-        RectsInTexture.Add(Rect - Bounds.Min);
+        RectsInPixels.Add(Rect - Bounds.Min);
     }
-    Image.CopyFromTexture(Texture.Get(), RectsInTexture, Bounds.Min);
-    // The tiles are written on the render thread, which reads the texture.
+
+    const FIntPoint BoundsSize = Bounds.Size();
+    const bool bCopied = Image.CopyFromPixels(BoundsSize, MoveTemp(Memory), RectsInPixels, Bounds.Min);
+    if (!bCopied)
+    {
+        return false;
+    }
+
+    // Flushed as in the single-rect CopyFromBlock().
     FlushRenderingCommands();
     return true;
 }

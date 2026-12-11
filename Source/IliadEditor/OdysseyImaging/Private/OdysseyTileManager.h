@@ -26,6 +26,7 @@
 #include "TileManager/OdysseyTileManagerStats.h"
 #include "TileManager/OdysseyTileReader.h"
 #include "TileManager/OdysseyTileTextureHandle.h"
+#include "TileManager/OdysseyTileWriteSource.h"
 #include "TileManager/OdysseyTileWriteTypes.h"
 #include "TileManager/OdysseyTileWriter.h"
 
@@ -36,7 +37,7 @@ class UTexture;
  * on the GPU, in RAM and on disk within the budgets of UOdysseyTileManagerSettings.
  * Started (Initialize()) and finalized by the OdysseyImaging module; no tile may be created before Initialize(). See Documentation/Doxygen/manual/Architecture/TiledImage.md.
  *
- * Pipeline of a write (UOdysseyTiledImage::CopyFromTexture -> CreateOrUpdateTiles, served by FOdysseyTileWriter):
+ * Pipeline of a write (CreateOrUpdateTiles, served by FOdysseyTileWriter):
  *   1. render thread: the writer draws the old tile and the source into a GPU atlas (the creation texture of each new
  *      FOdysseyTile), tests the empty tiles (AddAreTextureTilesEmptyPass) and enqueues a readback of the atlas;
  *   2. Tick (game thread) polls the readbacks; once one is ready, a render command processes it: an empty tile frees its
@@ -111,7 +112,7 @@ public:
 
     using FGetExistingTileId = FOdysseyGetExistingTileId;
 
-    /** Single-rect form of CreateOrUpdateTiles(UTexture*, TConstArrayView<FIntRect>, ...): InRect lands at InPosition in the tile space. */
+    /** Single-rect texture form of CreateOrUpdateTiles(const FOdysseyTileWriteSource&, ...): InRect lands at InPosition in the tile space. */
     TArray<FCreatedTile> CreateOrUpdateTiles(
         UTexture* InTexture,
         FIntRect InRect,
@@ -121,11 +122,21 @@ public:
         const FGetExistingTileId& InGetExistingTileId = FGetExistingTileId()
     );
 
+    /** Texture form of CreateOrUpdateTiles(const FOdysseyTileWriteSource&, ...); nothing is created for a null texture. */
+    TArray<FCreatedTile> CreateOrUpdateTiles(
+        UTexture* InTexture,
+        TConstArrayView<FIntRect> InRects,
+        FIntPoint InOffset,
+        uint32 InTileSize,
+        EPixelFormat InTileFormat,
+        const FGetExistingTileId& InGetExistingTileId = FGetExistingTileId()
+    );
+
     /**
-     * Creates tiles from areas of a texture; prefer it to one call per rect.
-     * @param InTexture Texture to copy from
-     * @param InRects The texture rects to copy from; areas that touch the same tile are all written into its new tile
-     * @param InOffset Offset from a texture pixel to its position in the tile space, in pixels
+     * Creates tiles from areas of a source; prefer it to one call per rect.
+     * @param InSource The pixels to copy from; nothing is created when it is invalid
+     * @param InRects The source rects to copy from, clipped to the source; areas that touch the same tile are all written into its new tile
+     * @param InOffset Offset from a source pixel to its position in the tile space, in pixels
      * @param InTileSize Width and height of the tile to create in pixels, tiles are always squares
      * @param InTileFormat The tile pixel format
      * @param InGetExistingTileId Returns the id of the tile already at a tile coordinate, if any: the pixels of a tile that
@@ -133,7 +144,7 @@ public:
      * @return The new tile of each tile coordinate the rects touch, once each. Game thread.
      */
     TArray<FCreatedTile> CreateOrUpdateTiles(
-        UTexture* InTexture,
+        const FOdysseyTileWriteSource& InSource,
         TConstArrayView<FIntRect> InRects,
         FIntPoint InOffset,
         uint32 InTileSize,

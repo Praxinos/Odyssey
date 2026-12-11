@@ -5,14 +5,10 @@
 
 #include "Async/ParallelFor.h"
 #include "RenderGraphBuilder.h"
-#include "RHICommandList.h"
+
+#include "OdysseyTextureUpload.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOdysseyBlockTileUpload, Log, All);
-
-/** The RDG access of the copy pass that fills the atlas of an upload. */
-BEGIN_SHADER_PARAMETER_STRUCT(FOdysseyBlockTileUploadParameters, )
-    RDG_TEXTURE_ACCESS(Texture, ERHIAccess::CopyDest)
-END_SHADER_PARAMETER_STRUCT()
 
 namespace
 {
@@ -138,19 +134,5 @@ FRDGTextureRef FOdysseyBlockTileUpload::AddAtlas(FRDGBuilder& GraphBuilder) cons
         return nullptr;
     }
 
-    const FRDGTextureDesc Desc = FRDGTextureDesc::Create2D(Extent, PixelFormat, FClearValueBinding::Transparent,
-        TexCreate_ShaderResource);
-    const FRDGTextureRef Atlas = GraphBuilder.CreateTexture(Desc, TEXT("Odyssey.BlockTileUpload"));
-    FOdysseyBlockTileUploadParameters* Parameters = GraphBuilder.AllocParameters<FOdysseyBlockTileUploadParameters>();
-    Parameters->Texture = Atlas;
-    const uint32 Pitch = uint32(Extent.X) * GPixelFormats[PixelFormat].BlockBytes;
-    GraphBuilder.AddPass(RDG_EVENT_NAME("Odyssey.BlockTileUpload"), Parameters, ERDGPassFlags::Copy | ERDGPassFlags::NeverCull,
-        [Atlas, Memory = Memory, Extent = Extent, Pitch](FRHICommandList& RHICmdList) -> void
-        {
-            const FUpdateTextureRegion2D Region(0, 0, 0, 0, Extent.X, Extent.Y);
-            FRHITexture* const Texture = Atlas->GetRHI();
-            const uint8* const Bytes = static_cast<const uint8*>(Memory.GetData());
-            RHICmdList.UpdateTexture2D(Texture, 0, Region, Pitch, Bytes);
-        });
-    return Atlas;
+    return Odyssey::TextureUpload::AddUploadedTexture(GraphBuilder, Extent, PixelFormat, Memory, TEXT("Odyssey.BlockTileUpload"));
 }

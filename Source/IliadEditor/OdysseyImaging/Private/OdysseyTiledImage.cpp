@@ -15,6 +15,34 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogOdysseyTiledImage, Log, All);
 
+namespace UE::Odyssey::TiledImage::Private
+{
+    /** Returns the delegate giving the tile of InTiles at a tile coordinate, for the writes that keep partial tiles. */
+    FOdysseyTileManager::FGetExistingTileId MakeGetExistingTileId(const TMap<FIntPoint, FOdysseyTileId>& InTiles)
+    {
+        return FOdysseyTileManager::FGetExistingTileId::CreateLambda(
+            [&InTiles](const FIntPoint& InTilePosition) -> FOdysseyTileId
+            {
+                const FOdysseyTileId* TileId = InTiles.Find(InTilePosition);
+                if (TileId == nullptr)
+                {
+                    return FOdysseyTileId();
+                }
+                return *TileId;
+            }
+        );
+    }
+
+    /** Adds or replaces in OutTiles the entry of each tile a write created. */
+    void StoreCreatedTiles(TMap<FIntPoint, FOdysseyTileId>& OutTiles, TConstArrayView<FOdysseyTileManager::FCreatedTile> InCreatedTiles)
+    {
+        for (const FOdysseyTileManager::FCreatedTile& CreatedTile : InCreatedTiles)
+        {
+            OutTiles.FindOrAdd(CreatedTile.TileCoord) = CreatedTile.Id;
+        }
+    }
+}
+
 UOdysseyTiledImage::~UOdysseyTiledImage()
 {
 }
@@ -94,32 +122,57 @@ UOdysseyTiledImage::CopyFromTexture(UTexture* InTexture, TConstArrayView<FIntRec
     }
     Modify();
 
-    FOdysseyTileManager::FGetExistingTileId GetExistingTileId = FOdysseyTileManager::FGetExistingTileId::CreateLambda(
-        [this](const FIntPoint& InTilePosition)
-        {
-            FOdysseyTileId* TileId = Tiles.Find(InTilePosition);
-            if (!TileId)
-                return FOdysseyTileId();
-
-            return *TileId;
-        }
-    );
-
-    TArray<FOdysseyTileManager::FCreatedTile> CreatedTiles = FOdysseyTileManager::Get().CreateOrUpdateTiles(
+    using namespace UE::Odyssey::TiledImage::Private;
+    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
+    const EPixelFormat PixelFormat = GetPixelFormat();
+    const FOdysseyTileManager::FGetExistingTileId GetExistingTileId = MakeGetExistingTileId(Tiles);
+    const TArray<FOdysseyTileManager::FCreatedTile> CreatedTiles = TileManager.CreateOrUpdateTiles(
         InTexture,
         InRects,
         InOffset,
         TileSize,
-        GetPixelFormat(),
+        PixelFormat,
         GetExistingTileId
     );
+    StoreCreatedTiles(Tiles, CreatedTiles);
+}
 
-    for (const FOdysseyTileManager::FCreatedTile& CreatedTile : CreatedTiles)
+bool
+UOdysseyTiledImage::CopyFromPixels(FIntPoint InSize, FSharedBuffer InPixels, TConstArrayView<FIntRect> InRects, FIntPoint InOffset)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyTiledImage::CopyFromPixels);
+    if (!Odyssey::TileUtils::IsValidTileSize(TileSize))
     {
-        FOdysseyTileId& TileId = Tiles.FindOrAdd(CreatedTile.TileCoord);
-        TileId = CreatedTile.Id;
+        UE_LOGF(LogOdysseyTiledImage, Error, "CopyFromPixels: %ls has an invalid tile size %u.", *GetName(), TileSize);
+        return false;
     }
 
+    const EPixelFormat PixelFormat = GetPixelFormat();
+    const FOdysseyTileWriteSource Source = FOdysseyTileWriteSource::FromPixels(InSize, PixelFormat, MoveTemp(InPixels));
+    if (!Source.IsValid())
+    {
+        return false;
+    }
+
+    if (InRects.IsEmpty())
+    {
+        return true;
+    }
+    Modify();
+
+    using namespace UE::Odyssey::TiledImage::Private;
+    FOdysseyTileManager& TileManager = FOdysseyTileManager::Get();
+    const FOdysseyTileManager::FGetExistingTileId GetExistingTileId = MakeGetExistingTileId(Tiles);
+    const TArray<FOdysseyTileManager::FCreatedTile> CreatedTiles = TileManager.CreateOrUpdateTiles(
+        Source,
+        InRects,
+        InOffset,
+        TileSize,
+        PixelFormat,
+        GetExistingTileId
+    );
+    StoreCreatedTiles(Tiles, CreatedTiles);
+    return true;
 }
 
 void
