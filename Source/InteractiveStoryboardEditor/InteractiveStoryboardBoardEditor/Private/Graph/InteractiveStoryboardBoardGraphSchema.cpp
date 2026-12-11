@@ -6,6 +6,11 @@
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraph/EdGraphPin.h"
+#include "Framework/Commands/GenericCommands.h"
+#include "GraphEditorActions.h"
+#include "ScopedTransaction.h"
+#include "ToolMenu.h"
+#include "ToolMenuSection.h"
 #include "UObject/UObjectHash.h"
 
 #include "Graph/InteractiveStoryboardBoardGraph.h"
@@ -35,6 +40,13 @@ GetPinEndpoint( const UEdGraphPin& Pin )
 {
     const UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Pin.GetOwningNodeUnchecked() );
     return BoardNode ? BoardNode->GetPinEndpoint( Pin ) : FInteractiveStoryboardEndpoint();
+}
+
+/** Return a position of a node of the graph, from a location in the graph panel. */
+FIntPoint
+ToNodePosition( const FVector2f& Location )
+{
+    return FIntPoint( FMath::RoundToInt32( Location.X ), FMath::RoundToInt32( Location.Y ) );
 }
 
 /**
@@ -73,16 +85,12 @@ struct FSchemaAction_NewPanel
     virtual UEdGraphNode* PerformAction( UEdGraph* ParentGraph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode = true ) override
     {
         UInteractiveStoryboardBoardGraph* BoardGraph = Cast<UInteractiveStoryboardBoardGraph>( ParentGraph );
-        UInteractiveStoryboardBoard* Board = BoardGraph ? BoardGraph->GetBoard() : nullptr;
-        if( !Board )
+        if( !BoardGraph )
             return nullptr;
 
-        // The graph follows the board: the node of the new panel exists once the panel is added
-        const UInteractiveStoryboardPanel* Panel = FInteractiveStoryboardBoardEditorOperations::AddPanel( *Board, PanelClass, FIntPoint( FMath::RoundToInt32( Location.X ), FMath::RoundToInt32( Location.Y ) ) );
-        UEdGraphNode* NewNode = BoardGraph->FindPanelNode( Panel );
-        ConnectToNewNode( FromPin, NewNode );
-
-        return NewNode;
+        // The graph editor opens no transaction around the actions of its context menu
+        const FScopedTransaction Transaction( LOCTEXT( "transaction.add-panel", "Add Panel" ) );
+        return UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *BoardGraph, PanelClass, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
 
@@ -90,13 +98,12 @@ struct FSchemaAction_NewPanel
     TSubclassOf<UInteractiveStoryboardPanel> PanelClass;
 };
 
-/** Action of the context menu of the graph adding an input value or an output value to the board. */
-struct FSchemaAction_NewBoardValue
+/** Action of the context menu of the graph adding an input value to the board. */
+struct FSchemaAction_NewInputValue
     : public FEdGraphSchemaAction
 {
-    FSchemaAction_NewBoardValue( bool bInIsInput, FText InMenuDesc, FText InToolTip )
-        : FEdGraphSchemaAction( LOCTEXT( "category.board", "Board" ), MoveTemp( InMenuDesc ), MoveTemp( InToolTip ), /* InGrouping */ 1 )
-        , bIsInput( bInIsInput )
+    FSchemaAction_NewInputValue()
+        : FEdGraphSchemaAction( LOCTEXT( "category.board", "Board" ), LOCTEXT( "add-input", "Add Input Value" ), LOCTEXT( "add-input.tooltip", "Add an input value to the board: a way to enter the board" ), /* InGrouping */ 1 )
     {
     }
 
@@ -104,42 +111,161 @@ struct FSchemaAction_NewBoardValue
     virtual UEdGraphNode* PerformAction( UEdGraph* ParentGraph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode = true ) override
     {
         UInteractiveStoryboardBoardGraph* BoardGraph = Cast<UInteractiveStoryboardBoardGraph>( ParentGraph );
-        UInteractiveStoryboardBoard* Board = BoardGraph ? BoardGraph->GetBoard() : nullptr;
-        if( !Board )
+        if( !BoardGraph )
             return nullptr;
 
-        // The graph follows the board: the node of the new value exists once the value is added
-        const FIntPoint Position( FMath::RoundToInt32( Location.X ), FMath::RoundToInt32( Location.Y ) );
-        UEdGraphNode* NewNode = nullptr;
-        if( bIsInput )
-        {
-            const FName Value = FInteractiveStoryboardBoardEditorOperations::MakeUniqueInputValue( *Board, TEXT( "Input" ) );
-            if( FInteractiveStoryboardBoardEditorOperations::AddInputValue( *Board, Value, Position ) )
-            {
-                NewNode = BoardGraph->FindInputValueNode( Value );
-            }
-        }
-        else
-        {
-            const FName Value = FInteractiveStoryboardBoardEditorOperations::MakeUniqueOutputValue( *Board, TEXT( "Output" ) );
-            if( FInteractiveStoryboardBoardEditorOperations::AddOutputValue( *Board, Value, Position ) )
-            {
-                NewNode = BoardGraph->FindOutputValueNode( Value );
-            }
-        }
-        ConnectToNewNode( FromPin, NewNode );
-
-        return NewNode;
+        // The graph editor opens no transaction around the actions of its context menu
+        const FScopedTransaction Transaction( LOCTEXT( "transaction.add-input", "Add Input Value" ) );
+        return UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( *BoardGraph, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
+};
 
-    /** True to add an input value, false to add an output value. */
-    bool bIsInput;
+/** Action of the context menu of the graph adding an output value to the board. */
+struct FSchemaAction_NewOutputValue
+    : public FEdGraphSchemaAction
+{
+    FSchemaAction_NewOutputValue()
+        : FEdGraphSchemaAction( LOCTEXT( "category.board", "Board" ), LOCTEXT( "add-output", "Add Output Value" ), LOCTEXT( "add-output.tooltip", "Add an output value to the board: a way to exit the board" ), /* InGrouping */ 1 )
+    {
+    }
+
+    //~ Begin FEdGraphSchemaAction
+    virtual UEdGraphNode* PerformAction( UEdGraph* ParentGraph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode = true ) override
+    {
+        UInteractiveStoryboardBoardGraph* BoardGraph = Cast<UInteractiveStoryboardBoardGraph>( ParentGraph );
+        if( !BoardGraph )
+            return nullptr;
+
+        // The graph editor opens no transaction around the actions of its context menu
+        const FScopedTransaction Transaction( LOCTEXT( "transaction.add-output", "Add Output Value" ) );
+        return UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( *BoardGraph, FromPin, Location );
+    }
+    //~ End FEdGraphSchemaAction
 };
 
 } // namespace
 
 const FName UInteractiveStoryboardBoardGraphSchema::PinCategory( TEXT( "InteractiveStoryboardFlow" ) );
+
+UEdGraphNode*
+UInteractiveStoryboardBoardGraphSchema::AddPanelNode( UInteractiveStoryboardBoardGraph& Graph, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, UEdGraphPin* FromPin, const FVector2f& Location )
+{
+    UInteractiveStoryboardBoard* Board = Graph.GetBoard();
+    if( !Board )
+        return nullptr;
+
+    // The graph follows the board: the node of the new panel exists once the panel is added
+    const UInteractiveStoryboardPanel* Panel = FInteractiveStoryboardBoardEditorOperations::AddPanel( *Board, PanelClass, ToNodePosition( Location ) );
+    UEdGraphNode* NewNode = Graph.FindPanelNode( Panel );
+    ConnectToNewNode( FromPin, NewNode );
+
+    return NewNode;
+}
+
+UEdGraphNode*
+UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location )
+{
+    UInteractiveStoryboardBoard* Board = Graph.GetBoard();
+    if( !Board )
+        return nullptr;
+
+    // The graph follows the board: the node of the new value exists once the value is added
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::MakeUniqueInputValue( *Board, TEXT( "Input" ) );
+    if( !FInteractiveStoryboardBoardEditorOperations::AddInputValue( *Board, Value, ToNodePosition( Location ) ) )
+        return nullptr;
+
+    UEdGraphNode* NewNode = Graph.FindInputValueNode( Value );
+    ConnectToNewNode( FromPin, NewNode );
+
+    return NewNode;
+}
+
+UEdGraphNode*
+UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location )
+{
+    UInteractiveStoryboardBoard* Board = Graph.GetBoard();
+    if( !Board )
+        return nullptr;
+
+    // The graph follows the board: the node of the new value exists once the value is added
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::MakeUniqueOutputValue( *Board, TEXT( "Output" ) );
+    if( !FInteractiveStoryboardBoardEditorOperations::AddOutputValue( *Board, Value, ToNodePosition( Location ) ) )
+        return nullptr;
+
+    UEdGraphNode* NewNode = Graph.FindOutputValueNode( Value );
+    ConnectToNewNode( FromPin, NewNode );
+
+    return NewNode;
+}
+
+void
+UInteractiveStoryboardBoardGraphSchema::UnlinkPin( const UEdGraphPin& Pin )
+{
+    UInteractiveStoryboardBoard* Board = GetNodeBoard( Pin.GetOwningNodeUnchecked() );
+    if( !Board )
+        return;
+
+    // The links are removed from the board: the graph follows the board
+    const FInteractiveStoryboardEndpoint Endpoint = GetPinEndpoint( Pin );
+    if( Pin.Direction == EGPD_Output )
+    {
+        FInteractiveStoryboardBoardEditorOperations::Unlink( *Board, Endpoint );
+    }
+    else
+    {
+        FInteractiveStoryboardBoardEditorOperations::UnlinkTarget( *Board, Endpoint );
+    }
+}
+
+void
+UInteractiveStoryboardBoardGraphSchema::UnlinkPins( const UEdGraphPin& PinA, const UEdGraphPin& PinB )
+{
+    if( !PinA.LinkedTo.Contains( &PinB ) )
+        return;
+
+    // A source has one link at most: removing the link of the output pin removes this connection only
+    const UEdGraphPin& OutputPin = PinA.Direction == EGPD_Output ? PinA : PinB;
+    UInteractiveStoryboardBoard* Board = GetNodeBoard( OutputPin.GetOwningNodeUnchecked() );
+    if( Board )
+    {
+        FInteractiveStoryboardBoardEditorOperations::Unlink( *Board, GetPinEndpoint( OutputPin ) );
+    }
+}
+
+void
+UInteractiveStoryboardBoardGraphSchema::UnlinkNode( const UEdGraphNode& Node )
+{
+    UInteractiveStoryboardBoard* Board = GetNodeBoard( &Node );
+    if( !Board )
+        return;
+
+    /** An end of links of the node: a source (an output pin), or a target (an input pin). */
+    struct FNodeEndpoint
+    {
+        FInteractiveStoryboardEndpoint Endpoint;
+        bool bIsSource;
+    };
+
+    // Each removed link rebuilds the graph, which may create the pins of the node again: the ends are read first, then the pins are left alone
+    TArray<FNodeEndpoint> NodeEndpoints;
+    for( const UEdGraphPin* Pin : Node.Pins )
+    {
+        NodeEndpoints.Add( { GetPinEndpoint( *Pin ), Pin->Direction == EGPD_Output } );
+    }
+
+    for( const FNodeEndpoint& NodeEndpoint : NodeEndpoints )
+    {
+        if( NodeEndpoint.bIsSource )
+        {
+            FInteractiveStoryboardBoardEditorOperations::Unlink( *Board, NodeEndpoint.Endpoint );
+        }
+        else
+        {
+            FInteractiveStoryboardBoardEditorOperations::UnlinkTarget( *Board, NodeEndpoint.Endpoint );
+        }
+    }
+}
 
 void
 UInteractiveStoryboardBoardGraphSchema::GetGraphContextActions( FGraphContextMenuBuilder& ContextMenuBuilder ) const //override
@@ -160,15 +286,32 @@ UInteractiveStoryboardBoardGraphSchema::GetGraphContextActions( FGraphContextMen
             FText::Format( LOCTEXT( "add-panel.tooltip", "Add a {0} panel to the board" ), PanelClassName ) ) );
     }
 
-    ContextMenuBuilder.AddAction( MakeShared<FSchemaAction_NewBoardValue>(
-        /* bInIsInput */ true,
-        LOCTEXT( "add-input", "Add Input Value" ),
-        LOCTEXT( "add-input.tooltip", "Add an input value to the board: a way to enter the board" ) ) );
+    // When the user drags a connection from a pin, only the values the pin can be linked to are proposed:
+    // an input value is a source of links like an output pin, an output value is a target like an input pin
+    const UEdGraphPin* FromPin = ContextMenuBuilder.FromPin;
+    if( !FromPin || FromPin->Direction == EGPD_Input )
+    {
+        ContextMenuBuilder.AddAction( MakeShared<FSchemaAction_NewInputValue>() );
+    }
+    if( !FromPin || FromPin->Direction == EGPD_Output )
+    {
+        ContextMenuBuilder.AddAction( MakeShared<FSchemaAction_NewOutputValue>() );
+    }
+}
 
-    ContextMenuBuilder.AddAction( MakeShared<FSchemaAction_NewBoardValue>(
-        /* bInIsInput */ false,
-        LOCTEXT( "add-output", "Add Output Value" ),
-        LOCTEXT( "add-output.tooltip", "Add an output value to the board: a way to exit the board" ) ) );
+void
+UInteractiveStoryboardBoardGraphSchema::GetContextMenuActions( UToolMenu* Menu, UGraphNodeContextMenuContext* Context ) const //override
+{
+    // The entries of a pin (Break Link(s), ...) are added by the graph editor itself
+    if( !Menu || !Context || Context->Pin || !Context->Node )
+        return;
+
+    // Commands of the graph editor, mapped by the board editor
+    FToolMenuSection& Section = Menu->AddSection( "InteractiveStoryboardBoardGraphNode", LOCTEXT( "menu.node", "Node" ) );
+    Section.AddMenuEntry( FGenericCommands::Get().Delete );
+    Section.AddMenuEntry( FGenericCommands::Get().Rename );
+    Section.AddMenuEntry( FGenericCommands::Get().Duplicate );
+    Section.AddMenuEntry( FGraphEditorCommands::Get().BreakNodeLinks );
 }
 
 const FPinConnectionResponse
@@ -211,50 +354,45 @@ UInteractiveStoryboardBoardGraphSchema::TryCreateConnection( UEdGraphPin* A, UEd
         return false;
 
     // The link is set in the board (replacing the link of the source): the graph follows the board
+    // (the graph editor opens the transaction of a connection dragged by the user)
     return FInteractiveStoryboardBoardEditorOperations::Link( *Board, GetPinEndpoint( SourcePin ), GetPinEndpoint( TargetPin ) );
 }
 
 void
 UInteractiveStoryboardBoardGraphSchema::BreakNodeLinks( UEdGraphNode& TargetNode ) const //override
 {
-    // BreakPinLinks() changes the connections, not the pins
-    for( UEdGraphPin* Pin : TargetNode.Pins )
-    {
-        BreakPinLinks( *Pin, /* bSendsNodeNotifcation */ false );
-    }
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.break-node-links", "Break Node Links" ) );
+    UnlinkNode( TargetNode );
 }
 
 void
 UInteractiveStoryboardBoardGraphSchema::BreakPinLinks( UEdGraphPin& TargetPin, bool bSendsNodeNotifcation ) const //override
 {
-    UInteractiveStoryboardBoard* Board = GetNodeBoard( TargetPin.GetOwningNodeUnchecked() );
-    if( !Board )
-        return;
-
-    // The links are removed from the board: the graph follows the board
-    const FInteractiveStoryboardEndpoint Endpoint = GetPinEndpoint( TargetPin );
-    if( TargetPin.Direction == EGPD_Output )
-    {
-        FInteractiveStoryboardBoardEditorOperations::Unlink( *Board, Endpoint );
-    }
-    else
-    {
-        FInteractiveStoryboardBoardEditorOperations::UnlinkTarget( *Board, Endpoint );
-    }
+    // The graph editor does not always open a transaction (Alt + click on a pin, for example)
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.break-pin-links", "Break Pin Links" ) );
+    UnlinkPin( TargetPin );
 }
 
 void
 UInteractiveStoryboardBoardGraphSchema::BreakSinglePinLink( UEdGraphPin* SourcePin, UEdGraphPin* TargetPin ) const //override
 {
-    if( !SourcePin || !TargetPin || !SourcePin->LinkedTo.Contains( TargetPin ) )
+    if( !SourcePin || !TargetPin )
         return;
 
-    // A source has one link at most: removing the link of the output pin removes this connection only
-    UEdGraphPin* OutputPin = SourcePin->Direction == EGPD_Output ? SourcePin : TargetPin;
-    UInteractiveStoryboardBoard* Board = GetNodeBoard( OutputPin->GetOwningNodeUnchecked() );
-    if( Board )
+    // The graph editor does not always open a transaction (Alt + click on a wire, for example)
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.break-pin-link", "Break Pin Link" ) );
+    UnlinkPins( *SourcePin, *TargetPin );
+}
+
+void
+UInteractiveStoryboardBoardGraphSchema::SetNodePosition( UEdGraphNode* Node, const FVector2f& Position ) const //override
+{
+    Super::SetNodePosition( Node, Position );
+
+    // The commands of the graph editor moving nodes (Straighten Connections, ...) do not go through the widget of the node
+    if( UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Node ) )
     {
-        FInteractiveStoryboardBoardEditorOperations::Unlink( *Board, GetPinEndpoint( *OutputPin ) );
+        BoardNode->StorePosition();
     }
 }
 

@@ -4,6 +4,7 @@
 #include "Graph/InteractiveStoryboardBoardGraph.h"
 
 #include "EdGraph/EdGraphPin.h"
+#include "Editor.h"
 #include "Misc/Guid.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
@@ -13,6 +14,7 @@
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardEditorOperations.h"
 #include "InteractiveStoryboardPanel.h"
+#include "InteractiveStoryboardScene.h"
 
 using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorOperations;
 
@@ -44,6 +46,10 @@ UInteractiveStoryboardBoardGraph::CreateForBoard( UInteractiveStoryboardBoard& I
 
     Graph->BoardEditedHandle = FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().AddUObject( Graph, &UInteractiveStoryboardBoardGraph::HandleBoardEdited );
     Graph->ObjectPropertyChangedHandle = FCoreUObjectDelegates::OnObjectPropertyChanged.AddUObject( Graph, &UInteractiveStoryboardBoardGraph::HandleObjectPropertyChanged );
+    if( GEditor )
+    {
+        Graph->BlueprintCompiledHandle = GEditor->OnBlueprintCompiled().AddUObject( Graph, &UInteractiveStoryboardBoardGraph::HandleBlueprintCompiled );
+    }
 
     Graph->RebuildFromBoard();
 
@@ -66,6 +72,7 @@ UInteractiveStoryboardBoardGraph::RebuildFromBoard()
     TGuardValue<bool> RebuildGuard( bIsRebuilding, true );
 
     // Nodes: the nodes still matching the board are kept, so the selection of the user is not lost
+    bool bHasChanged = false;
     TSet<const UEdGraphNode*> BoardNodes;
 
     int32 InputRow = 0;
@@ -82,9 +89,11 @@ UInteractiveStoryboardBoardGraph::RebuildFromBoard()
         if( !Node )
         {
             Node = AddBoardNode<UInteractiveStoryboardBoardGraphNode_Input>();
-            Node->SetValue( InputValue );
+            bHasChanged = true;
         }
-        PlaceNode( *Node, static_cast<int32>( ENodeColumn::InputValues ), InputRow++ );
+        // Also for a kept node: a value renamed with another case is the same name, displayed differently
+        Node->SetValue( InputValue );
+        bHasChanged |= PlaceNode( *Node, static_cast<int32>( ENodeColumn::InputValues ), InputRow++ );
         BoardNodes.Add( Node );
     }
 
@@ -100,8 +109,9 @@ UInteractiveStoryboardBoardGraph::RebuildFromBoard()
         {
             Node = AddBoardNode<UInteractiveStoryboardBoardGraphNode_Panel>();
             Node->SetPanel( Panel );
+            bHasChanged = true;
         }
-        PlaceNode( *Node, static_cast<int32>( ENodeColumn::Panels ), PanelRow++ );
+        bHasChanged |= PlaceNode( *Node, static_cast<int32>( ENodeColumn::Panels ), PanelRow++ );
         BoardNodes.Add( Node );
     }
 
@@ -119,9 +129,11 @@ UInteractiveStoryboardBoardGraph::RebuildFromBoard()
         if( !Node )
         {
             Node = AddBoardNode<UInteractiveStoryboardBoardGraphNode_Output>();
-            Node->SetValue( OutputValue );
+            bHasChanged = true;
         }
-        PlaceNode( *Node, static_cast<int32>( ENodeColumn::OutputValues ), OutputRow++ );
+        // Also for a kept node: a value renamed with another case is the same name, displayed differently
+        Node->SetValue( OutputValue );
+        bHasChanged |= PlaceNode( *Node, static_cast<int32>( ENodeColumn::OutputValues ), OutputRow++ );
         BoardNodes.Add( Node );
     }
 
@@ -132,18 +144,13 @@ UInteractiveStoryboardBoardGraph::RebuildFromBoard()
         if( !BoardNodes.Contains( OldNode ) )
         {
             RemoveNode( OldNode, /* bBreakAllLinks */ true, /* bAlwaysMarkDirty */ false );
+            bHasChanged = true;
         }
     }
 
-    // Connections: all set again from the links of the board
-    for( UEdGraphNode* Node : Nodes )
-    {
-        for( UEdGraphPin* Pin : Node->Pins )
-        {
-            Pin->LinkedTo.Reset();
-        }
-    }
-
+    // Connections: the connections of each output pin are compared with the links of the board, and set again when they differ
+    // (a connection is on its two pins: the output pins are enough to compare)
+    TMap<UEdGraphPin*, TArray<UEdGraphPin*>> BoardConnections;
     const TArray<FInteractiveStoryboardLink>& Links = BoardPtr->GetLinks();
     for( const FInteractiveStoryboardLink& Link : Links )
     {
@@ -151,12 +158,83 @@ UInteractiveStoryboardBoardGraph::RebuildFromBoard()
         UEdGraphPin* TargetPin = FindEndpointPin( Link.Target, /* bIsSource */ false );
         if( SourcePin && TargetPin )
         {
-            SourcePin->LinkedTo.AddUnique( TargetPin );
-            TargetPin->LinkedTo.AddUnique( SourcePin );
+            BoardConnections.FindOrAdd( SourcePin ).AddUnique( TargetPin );
         }
     }
 
-    NotifyGraphChanged();
+    bool bHasSameConnections = true;
+    for( const UEdGraphNode* Node : Nodes )
+    {
+        for( UEdGraphPin* Pin : Node->Pins )
+        {
+            if( Pin->Direction != EGPD_Output )
+                continue;
+
+            const TArray<UEdGraphPin*>* BoardPinConnections = BoardConnections.Find( Pin );
+            const bool bIsSame = BoardPinConnections ? Pin->LinkedTo == *BoardPinConnections : Pin->LinkedTo.IsEmpty();
+            if( !bIsSame )
+            {
+                bHasSameConnections = false;
+            }
+        }
+    }
+
+    if( !bHasSameConnections )
+    {
+        for( UEdGraphNode* Node : Nodes )
+        {
+            for( UEdGraphPin* Pin : Node->Pins )
+            {
+                Pin->LinkedTo.Reset();
+            }
+        }
+
+        for( const TPair<UEdGraphPin*, TArray<UEdGraphPin*>>& BoardConnection : BoardConnections )
+        {
+            UEdGraphPin* SourcePin = BoardConnection.Key;
+            for( UEdGraphPin* TargetPin : BoardConnection.Value )
+            {
+                SourcePin->LinkedTo.AddUnique( TargetPin );
+                TargetPin->LinkedTo.AddUnique( SourcePin );
+            }
+        }
+        bHasChanged = true;
+    }
+
+    // Refreshing the graph creates all the widgets of the nodes again: only done when needed
+    // (the titles and the positions of the nodes are read by their widgets at each frame)
+    if( bHasChanged )
+    {
+        NotifyGraphChanged();
+    }
+}
+
+void
+UInteractiveStoryboardBoardGraph::Detach()
+{
+    FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().Remove( BoardEditedHandle );
+    BoardEditedHandle.Reset();
+    FCoreUObjectDelegates::OnObjectPropertyChanged.Remove( ObjectPropertyChangedHandle );
+    ObjectPropertyChangedHandle.Reset();
+    if( GEditor )
+    {
+        GEditor->OnBlueprintCompiled().Remove( BlueprintCompiledHandle );
+    }
+    BlueprintCompiledHandle.Reset();
+
+    Board.Reset();
+}
+UInteractiveStoryboardBoardGraphNode*
+UInteractiveStoryboardBoardGraph::FindNode( const Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey& Key ) const
+{
+    for( UEdGraphNode* Node : Nodes )
+    {
+        UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Node );
+        if( BoardNode && BoardNode->GetKey() == Key )
+            return BoardNode;
+    }
+
+    return nullptr;
 }
 
 UInteractiveStoryboardBoardGraphNode_Input*
@@ -229,10 +307,7 @@ UInteractiveStoryboardBoardGraph::FindEndpointPin( const FInteractiveStoryboardE
 void
 UInteractiveStoryboardBoardGraph::BeginDestroy() //override
 {
-    FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().Remove( BoardEditedHandle );
-    BoardEditedHandle.Reset();
-    FCoreUObjectDelegates::OnObjectPropertyChanged.Remove( ObjectPropertyChangedHandle );
-    ObjectPropertyChangedHandle.Reset();
+    Detach();
 
     Super::BeginDestroy();
 }
@@ -249,15 +324,18 @@ UInteractiveStoryboardBoardGraph::AddBoardNode()
     return Node;
 }
 
-void
+bool
 UInteractiveStoryboardBoardGraph::PlaceNode( UInteractiveStoryboardBoardGraphNode& Node, int32 Column, int32 Row )
 {
-    Node.SyncPins();
+    const bool bHasNewPins = Node.SyncPins();
+    const bool bHasNewTitle = Node.SyncTitle();
 
     const TOptional<FIntPoint> StoredPosition = Node.GetStoredPosition();
     const FIntPoint Position = StoredPosition.IsSet() ? StoredPosition.GetValue() : FIntPoint( Column * ColumnWidth, Row * RowHeight );
     Node.NodePosX = Position.X;
     Node.NodePosY = Position.Y;
+
+    return bHasNewPins || bHasNewTitle;
 }
 
 void
@@ -272,12 +350,22 @@ UInteractiveStoryboardBoardGraph::HandleBoardEdited( UInteractiveStoryboardBoard
 void
 UInteractiveStoryboardBoardGraph::HandleObjectPropertyChanged( UObject* Object, FPropertyChangedEvent& PropertyChangedEvent )
 {
-    if( !Object )
+    // An interactive edition (a slider being dragged, ...) is followed by a final edition: the graph waits for it
+    if( !Object || PropertyChangedEvent.ChangeType == EPropertyChangeType::Interactive )
         return;
 
-    // Any board matters, not only the board of the graph: the pins of a board panel are the values of another board
-    if( Object->IsA<UInteractiveStoryboardBoard>() || Object->GetTypedOuter<UInteractiveStoryboardBoard>() )
+    // Any board matters, not only the board of the graph: the pins of a board panel are the values of another board.
+    // The defaults of a scene matter too: the output pins of a scene panel are the output values of its scene.
+    const bool bIsBoardOrPanel = Object->IsA<UInteractiveStoryboardBoard>() || Object->GetTypedOuter<UInteractiveStoryboardBoard>();
+    const bool bIsSceneDefaults = Object->HasAnyFlags( RF_ClassDefaultObject ) && Object->IsA<UInteractiveStoryboardScene>();
+    if( bIsBoardOrPanel || bIsSceneDefaults )
     {
         RebuildFromBoard();
     }
+}
+
+void
+UInteractiveStoryboardBoardGraph::HandleBlueprintCompiled()
+{
+    RebuildFromBoard();
 }

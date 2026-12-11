@@ -3,17 +3,26 @@
 
 #include "InteractiveStoryboardBoardEditorToolkit.h"
 
+#include "Editor.h"
+#include "Framework/Commands/GenericCommands.h"
+#include "Framework/Commands/UICommandList.h"
 #include "GraphEditor.h"
 #include "IDetailsView.h"
+#include "Misc/ITransaction.h"
+#include "Misc/TransactionObjectEvent.h"
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
+#include "ScopedTransaction.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
 
 #include "Graph/InteractiveStoryboardBoardGraph.h"
+#include "Graph/InteractiveStoryboardBoardGraphNode.h"
 #include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardBoardEditorNodeKey.h"
+#include "InteractiveStoryboardBoardEditorViewModel.h"
 #include "InteractiveStoryboardPanel.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorToolkit"
@@ -29,6 +38,15 @@ const FName FInteractiveStoryboardBoardEditorToolkit::GraphTabId( TEXT( "Interac
 const FName FInteractiveStoryboardBoardEditorToolkit::PaletteTabId( TEXT( "InteractiveStoryboardBoardEditor_Palette" ) );
 const FName FInteractiveStoryboardBoardEditorToolkit::BoardTabId( TEXT( "InteractiveStoryboardBoardEditor_Board" ) );
 const FName FInteractiveStoryboardBoardEditorToolkit::DetailsTabId( TEXT( "InteractiveStoryboardBoardEditor_Details" ) );
+
+FInteractiveStoryboardBoardEditorToolkit::~FInteractiveStoryboardBoardEditorToolkit()
+{
+    // The editor is unregistered from the undo by FEditorUndoClient
+    if( Graph )
+    {
+        Graph->Detach();
+    }
+}
 
 void
 FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InToolkitHost, UInteractiveStoryboardBoard* InBoard )
@@ -50,19 +68,23 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
     // The tabs are spawned by InitAssetEditor(): their content must exist before
     Graph = UInteractiveStoryboardBoardGraph::CreateForBoard( *InBoard );
 
-    FGraphAppearanceInfo GraphAppearance;
-    GraphAppearance.CornerText = LOCTEXT( "graph.corner-text", "BOARD" );
-    GraphEditor = SNew( SGraphEditor )
-        .IsEditable( true )
-        .Appearance( GraphAppearance )
-        .GraphToEdit( Graph );
+    ViewModel = MakeShared<FInteractiveStoryboardBoardEditorViewModel>( *InBoard );
+    ViewModel->OnSelectionChanged().AddRaw( this, &FInteractiveStoryboardBoardEditorToolkit::HandleViewModelSelectionChanged );
+
+    CreateGraphEditor();
 
     FPropertyEditorModule& PropertyEditorModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>( "PropertyEditor" );
     FDetailsViewArgs DetailsViewArgs;
     DetailsViewArgs.bHideSelectionTip = true;
     DetailsViewArgs.NameAreaSettings = FDetailsViewArgs::HideNameArea;
     DetailsView = PropertyEditorModule.CreateDetailView( DetailsViewArgs );
-    DetailsView->SetObject( InBoard );
+    DetailsView->SetObjects( ViewModel->GetDetailsObjects() );
+
+    // The board is restored by an undo or a redo: the tabs must then be refreshed
+    if( GEditor )
+    {
+        GEditor->RegisterForUndo( this );
+    }
 
     const TSharedRef<FTabManager::FLayout> Layout = CreateLayout();
     InitAssetEditor( Mode, InToolkitHost, ToolkitName, Layout, /* bCreateDefaultStandaloneMenu */ true, /* bCreateDefaultToolbar */ true, InBoard );
@@ -155,6 +177,38 @@ FInteractiveStoryboardBoardEditorToolkit::GetReferencerName() const //override
     return TEXT( "FInteractiveStoryboardBoardEditorToolkit" );
 }
 
+bool
+FInteractiveStoryboardBoardEditorToolkit::MatchesContext( const FTransactionContext& InContext, const TArray<TPair<UObject*, FTransactionObjectEvent>>& TransactionObjectContexts ) const //override
+{
+    // Only the transactions of a board or of a panel matter: the pins of a board panel are the values of another board
+    for( const TPair<UObject*, FTransactionObjectEvent>& TransactionObjectContext : TransactionObjectContexts )
+    {
+        const UObject* Object = TransactionObjectContext.Key;
+        if( Object && ( Object->IsA<UInteractiveStoryboardBoard>() || Object->GetTypedOuter<UInteractiveStoryboardBoard>() ) )
+            return true;
+    }
+
+    return false;
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::PostUndo( bool bSuccess ) //override
+{
+    if( bSuccess )
+    {
+        RefreshAfterUndo();
+    }
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::PostRedo( bool bSuccess ) //override
+{
+    if( bSuccess )
+    {
+        RefreshAfterUndo();
+    }
+}
+
 TSharedRef<FTabManager::FLayout>
 FInteractiveStoryboardBoardEditorToolkit::CreateLayout() const
 {
@@ -228,6 +282,200 @@ FInteractiveStoryboardBoardEditorToolkit::SpawnDetailsTab( const FSpawnTabArgs& 
         [
             DetailsView.ToSharedRef()
         ];
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::CreateGraphEditor()
+{
+    GraphCommands = MakeShared<FUICommandList>();
+    GraphCommands->MapAction(
+        FGenericCommands::Get().Delete,
+        FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::DeleteSelectedNodes ),
+        FCanExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CanDeleteSelectedNodes ) );
+    GraphCommands->MapAction(
+        FGenericCommands::Get().Rename,
+        FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::RenameSelectedNode ),
+        FCanExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CanRenameSelectedNode ) );
+    GraphCommands->MapAction(
+        FGenericCommands::Get().Duplicate,
+        FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::DuplicateSelectedPanels ),
+        FCanExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CanDuplicateSelectedPanels ) );
+    GraphCommands->MapAction(
+        FGenericCommands::Get().SelectAll,
+        FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::SelectAllNodes ) );
+
+    SGraphEditor::FGraphEditorEvents GraphEvents;
+    GraphEvents.OnSelectionChanged = SGraphEditor::FOnSelectionChanged::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleGraphSelectionChanged );
+    GraphEvents.OnVerifyTextCommit = FOnNodeVerifyTextCommit::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleVerifyNodeTitle );
+    GraphEvents.OnTextCommitted = FOnNodeTextCommitted::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleNodeTitleCommitted );
+
+    FGraphAppearanceInfo GraphAppearance;
+    GraphAppearance.CornerText = LOCTEXT( "graph.corner-text", "BOARD" );
+
+    GraphEditor = SNew( SGraphEditor )
+        .AdditionalCommands( GraphCommands )
+        .IsEditable( true )
+        .Appearance( GraphAppearance )
+        .GraphToEdit( Graph )
+        .GraphEvents( GraphEvents );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::HandleGraphSelectionChanged( const TSet<UObject*>& SelectedNodes )
+{
+    if( bIsSyncingSelection )
+        return;
+
+    TArray<FInteractiveStoryboardBoardEditorNodeKey> SelectedKeys;
+    for( const UObject* SelectedNode : SelectedNodes )
+    {
+        if( const UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( SelectedNode ) )
+        {
+            SelectedKeys.Add( BoardNode->GetKey() );
+        }
+    }
+
+    // The graph editor already shows this selection: it must not get it back from the view-model
+    TGuardValue<bool> SyncGuard( bIsSyncingSelection, true );
+    ViewModel->SetSelectedNodes( SelectedKeys );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::HandleViewModelSelectionChanged()
+{
+    if( DetailsView.IsValid() )
+    {
+        DetailsView->SetObjects( ViewModel->GetDetailsObjects() );
+    }
+
+    if( bIsSyncingSelection || !GraphEditor.IsValid() || !Graph )
+        return;
+
+    // The changes of the selection of the graph editor done here must not come back to the view-model
+    TGuardValue<bool> SyncGuard( bIsSyncingSelection, true );
+    GraphEditor->ClearSelectionSet();
+    const TArray<FInteractiveStoryboardBoardEditorNodeKey>& SelectedKeys = ViewModel->GetSelectedNodes();
+    for( const FInteractiveStoryboardBoardEditorNodeKey& SelectedKey : SelectedKeys )
+    {
+        if( UInteractiveStoryboardBoardGraphNode* Node = Graph->FindNode( SelectedKey ) )
+        {
+            GraphEditor->SetNodeSelection( Node, /* bSelect */ true );
+        }
+    }
+}
+
+bool
+FInteractiveStoryboardBoardEditorToolkit::HandleVerifyNodeTitle( const FText& NewTitle, UEdGraphNode* Node, FText& OutErrorMessage )
+{
+    const UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Node );
+    return BoardNode && ViewModel->CanRenameNode( BoardNode->GetKey(), NewTitle, &OutErrorMessage );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::HandleNodeTitleCommitted( const FText& NewTitle, ETextCommit::Type CommitType, UEdGraphNode* Node )
+{
+    const UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Node );
+    if( !BoardNode )
+        return;
+
+    // The edition in place also ends without a new title: cancelled, or validated as is
+    const FString TrimmedTitle = NewTitle.ToString().TrimStartAndEnd();
+    if( CommitType == ETextCommit::OnCleared || TrimmedTitle.Equals( BoardNode->GetNodeTitle( ENodeTitleType::EditableTitle ).ToString(), ESearchCase::CaseSensitive ) )
+        return;
+
+    const FInteractiveStoryboardBoardEditorNodeKey NodeKey = BoardNode->GetKey();
+    if( !ViewModel->CanRenameNode( NodeKey, NewTitle ) )
+        return;
+
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.rename-node", "Rename Node" ) );
+    ViewModel->RenameNode( NodeKey, NewTitle );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::RefreshAfterUndo()
+{
+    if( Graph )
+    {
+        Graph->RebuildFromBoard();
+    }
+
+    // The selected nodes may be gone, or back with new graph nodes: the tabs get the selection again,
+    // from the broadcast of the view-model if the selection changed, else from here
+    if( !ViewModel->ValidateSelection() )
+    {
+        HandleViewModelSelectionChanged();
+    }
+    if( DetailsView.IsValid() )
+    {
+        DetailsView->ForceRefresh();
+    }
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::DeleteSelectedNodes()
+{
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.delete-nodes", "Delete Nodes" ) );
+    ViewModel->DeleteSelectedNodes();
+}
+
+bool
+FInteractiveStoryboardBoardEditorToolkit::CanDeleteSelectedNodes() const
+{
+    return !ViewModel->GetSelectedNodes().IsEmpty();
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::RenameSelectedNode()
+{
+    const TArray<FInteractiveStoryboardBoardEditorNodeKey>& SelectedKeys = ViewModel->GetSelectedNodes();
+    if( SelectedKeys.Num() != 1 || !GraphEditor.IsValid() || !Graph )
+        return;
+
+    if( const UInteractiveStoryboardBoardGraphNode* Node = Graph->FindNode( SelectedKeys[0] ) )
+    {
+        // Bring the title of the node into view, and start its edition in place
+        GraphEditor->IsNodeTitleVisible( Node, /* bRequestRename */ true );
+    }
+}
+
+bool
+FInteractiveStoryboardBoardEditorToolkit::CanRenameSelectedNode() const
+{
+    return ViewModel->GetSelectedNodes().Num() == 1;
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::DuplicateSelectedPanels()
+{
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.duplicate-panels", "Duplicate Panels" ) );
+
+    // A panel never placed by the user has no stored position: its duplicate is placed from where its node is shown
+    const TArray<FInteractiveStoryboardBoardEditorNodeKey> SelectedKeys = ViewModel->GetSelectedNodes();
+    for( const FInteractiveStoryboardBoardEditorNodeKey& SelectedKey : SelectedKeys )
+    {
+        UInteractiveStoryboardBoardGraphNode* Node = Graph ? Graph->FindNode( SelectedKey ) : nullptr;
+        if( Node && SelectedKey.Kind == EInteractiveStoryboardBoardEditorNodeKind::Panel )
+        {
+            Node->StorePosition();
+        }
+    }
+
+    ViewModel->DuplicateSelectedPanels( FIntPoint( 40, 40 ) );
+}
+
+bool
+FInteractiveStoryboardBoardEditorToolkit::CanDuplicateSelectedPanels() const
+{
+    return ViewModel->GetSelectedNodes().ContainsByPredicate( []( const FInteractiveStoryboardBoardEditorNodeKey& Key ) { return Key.Kind == EInteractiveStoryboardBoardEditorNodeKind::Panel; } );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::SelectAllNodes()
+{
+    if( GraphEditor.IsValid() )
+    {
+        GraphEditor->SelectAllNodes();
+    }
 }
 
 } // namespace InteractiveStoryboard

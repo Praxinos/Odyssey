@@ -45,6 +45,7 @@ public class InteractiveStoryboardBoardEditor : ModuleRules
                 // [EDITOR]
                 "GraphEditor", // SGraphNode
                 "PropertyEditor", // Details tab
+                "ToolMenus", // Context menu of the graph
                 "UnrealEd", // FAssetEditorToolkit
                 // [RUNTIME] custom plugin dependencies
                 "InteractiveStoryboard",

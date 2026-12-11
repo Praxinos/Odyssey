@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "EdGraph/EdGraphNode.h"
 
+#include "InteractiveStoryboardBoardEditorNodeKey.h"
 #include "InteractiveStoryboardBoardTypes.h"
 
 #include "InteractiveStoryboardBoardGraphNode.generated.h"
@@ -37,8 +38,15 @@ class UInteractiveStoryboardBoardGraphNode
     GENERATED_BODY()
 
 public:
+    /** Make the title of the node editable in place. */
+    UInteractiveStoryboardBoardGraphNode();
+
+public:
     /** Return the board of the graph of the node, or null if the board is destroyed. */
     UInteractiveStoryboardBoard* GetBoard() const;
+
+    /** Return the identity of the node in the board: its value, or the id of its panel. */
+    virtual Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey GetKey() const PURE_VIRTUAL( UInteractiveStoryboardBoardGraphNode::GetKey, return Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey(); );
 
     /**
      * Return the end of a link designated by a pin of the node.
@@ -52,8 +60,20 @@ public:
      *
      * The pins are kept when they already match, else they are all
      * created again: the links are then set again by the graph.
+     *
+     * @return  True if the pins changed.
      */
-    void SyncPins();
+    bool SyncPins();
+
+    /**
+     * Remember the title of the node.
+     *
+     * The widget of a node keeps its title until the graph is
+     * refreshed: the graph must know when the title changed.
+     *
+     * @return  True if the title changed since the previous call.
+     */
+    bool SyncTitle();
 
     /**
      * Return the position of the node stored in the board.
@@ -74,6 +94,10 @@ public:
 protected:
     /** Return the names of the input pins and of the output pins the node must have. */
     virtual void GetPinNames( TArray<FName>& OutInputPinNames, TArray<FName>& OutOutputPinNames ) const PURE_VIRTUAL( UInteractiveStoryboardBoardGraphNode::GetPinNames, );
+
+private:
+    /** Title of the node at the last call of SyncTitle(). */
+    FText SyncedTitle;
 };
 
 /** Node of an input value of a board: a way to enter the board. */
@@ -91,6 +115,7 @@ public:
     void SetValue( FName InValue );
 
     //~ Begin UInteractiveStoryboardBoardGraphNode
+    virtual Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey GetKey() const override;
     virtual FInteractiveStoryboardEndpoint GetPinEndpoint( const UEdGraphPin& Pin ) const override;
     virtual TOptional<FIntPoint> GetStoredPosition() const override;
     virtual void StorePosition() override;
@@ -128,6 +153,7 @@ public:
     void SetValue( FName InValue );
 
     //~ Begin UInteractiveStoryboardBoardGraphNode
+    virtual Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey GetKey() const override;
     virtual FInteractiveStoryboardEndpoint GetPinEndpoint( const UEdGraphPin& Pin ) const override;
     virtual TOptional<FIntPoint> GetStoredPosition() const override;
     virtual void StorePosition() override;
@@ -165,6 +191,7 @@ public:
     void SetPanel( UInteractiveStoryboardPanel* InPanel );
 
     //~ Begin UInteractiveStoryboardBoardGraphNode
+    virtual Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey GetKey() const override;
     virtual FInteractiveStoryboardEndpoint GetPinEndpoint( const UEdGraphPin& Pin ) const override;
     virtual TOptional<FIntPoint> GetStoredPosition() const override;
     virtual void StorePosition() override;

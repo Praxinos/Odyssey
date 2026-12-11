@@ -70,9 +70,25 @@ public:
      * Set the name displayed for a panel of a board.
      *
      * @param Label     New name, empty to display the name of the content of the panel.
-     * @return          True if the name is set, false if the panel is not a panel of the board.
+     * @return          True if the name is set, false if the panel is not a panel of the board, or if
+     *                  it already displays this name.
      */
     static bool RenamePanel( UInteractiveStoryboardBoard& Board, UInteractiveStoryboardPanel* Panel, const FText& Label );
+
+    /**
+     * Duplicate panels of a board.
+     *
+     * Each duplicate is a new panel of the board, with the content and
+     * the name of its original. The links between two duplicated
+     * panels are duplicated between their duplicates; the links with
+     * the rest of the board are not.
+     *
+     * @param Panels    Panels to duplicate; the panels which are not panels of the board are ignored.
+     * @param Offset    Offset of the nodes of the duplicates from the nodes of their originals, in the graph.
+     *                  The duplicate of a panel never placed in the graph is not placed either.
+     * @return          The duplicates, in the order of their originals.
+     */
+    static TArray<UInteractiveStoryboardPanel*> DuplicatePanels( UInteractiveStoryboardBoard& Board, const TArray<UInteractiveStoryboardPanel*>& Panels, const FIntPoint& Offset );
 
     /**
      * Return a name for a new input value of a board: BaseValue, or
@@ -105,6 +121,24 @@ public:
      * @return              True if the value is added, false if it is None or already an output value.
      */
     static bool AddOutputValue( UInteractiveStoryboardBoard& Board, FName Value, const FIntPoint& Position, FText* OutReason = nullptr );
+
+    /**
+     * Return true if an input value of a board can be renamed.
+     *
+     * @param OutReason     If not null, tells why the new name is refused.
+     * @return              False if OldValue is not an input value, or if NewValue is None, the same
+     *                      name (a change of case is a new name), or already another input value.
+     */
+    static bool CanRenameInputValue( const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, FText* OutReason = nullptr );
+
+    /**
+     * Return true if an output value of a board can be renamed.
+     *
+     * @param OutReason     If not null, tells why the new name is refused.
+     * @return              False if OldValue is not an output value, or if NewValue is None, the same
+     *                      name (a change of case is a new name), or already another output value.
+     */
+    static bool CanRenameOutputValue( const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, FText* OutReason = nullptr );
 
     /**
      * Rename an input value of a board.
@@ -201,6 +235,9 @@ private:
      * @return              True if the value is added, false if it is None or already one of these values.
      */
     static bool AddBoardValue( UInteractiveStoryboardBoard& Board, FName Value, bool bIsInput, const FIntPoint& Position, FText* OutReason = nullptr );
+
+    /** Return true if an input value (bIsInput) or an output value of a board can be renamed. */
+    static bool CanRenameBoardValue( const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, bool bIsInput, FText* OutReason = nullptr );
 
     /**
      * Rename an input value (bIsInput) or an output value of a board.

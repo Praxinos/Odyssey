@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "EdGraph/EdGraph.h"
 
+#include "InteractiveStoryboardBoardEditorNodeKey.h"
 #include "InteractiveStoryboardBoardTypes.h"
 
 #include "InteractiveStoryboardBoardGraph.generated.h"
@@ -27,13 +28,20 @@ class UInteractiveStoryboardPanel;
  *
  * The graph follows the board by itself: it is rebuilt after an
  * edition of the board by the board editor (see
- * FInteractiveStoryboardBoardEditorOperations::OnBoardEdited()), and
- * after an edition of a property of a board or of a panel (Details
- * panel).
+ * FInteractiveStoryboardBoardEditorOperations::OnBoardEdited()),
+ * after an edition of a property of a board, of a panel or of the
+ * defaults of a scene (Details panel), and after the compilation of
+ * a blueprint (the output values of a scene are the output pins of
+ * its panels).
  *
  * A rebuild keeps the nodes whose value or panel is still in the
  * board, so the selection and the interactions of the user in the
- * graph are not lost.
+ * graph are not lost. The widgets of the graph are only refreshed
+ * when a node, a pin or a connection changed.
+ *
+ * The graph stops following the board when it is detached (see
+ * Detach()): its editor does it when it closes, since the graph
+ * outlives it until the next garbage collection.
  *
  * @note UHT does not support reflected types inside C++ namespaces, so
  *       this class stays in the global namespace.
@@ -63,6 +71,16 @@ public:
      */
     void RebuildFromBoard();
 
+    /**
+     * Stop following the board, and forget it.
+     *
+     * To call when the graph is not shown anymore.
+     */
+    void Detach();
+
+    /** Return the node with an identity in the board, or null. */
+    UInteractiveStoryboardBoardGraphNode* FindNode( const Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorNodeKey& Key ) const;
+
     /** Return the node of an input value of the board, or null. */
     UInteractiveStoryboardBoardGraphNode_Input* FindInputValueNode( FName Value ) const;
 
@@ -89,14 +107,21 @@ private:
     template<typename NodeT>
     NodeT* AddBoardNode();
 
-    /** Give a node its pins, and its stored position or else a position in a column. */
-    void PlaceNode( UInteractiveStoryboardBoardGraphNode& Node, int32 Column, int32 Row );
+    /**
+     * Give a node its pins, and its stored position or else a position in a column.
+     *
+     * @return  True if the pins or the title of the node changed.
+     */
+    bool PlaceNode( UInteractiveStoryboardBoardGraphNode& Node, int32 Column, int32 Row );
 
     /** Rebuild the graph after an edition of its board by the board editor. */
     void HandleBoardEdited( UInteractiveStoryboardBoard& EditedBoard );
 
-    /** Rebuild the graph after an edition of a property of a board, or of a panel. */
+    /** Rebuild the graph after an edition of a property of a board, of a panel, or of the defaults of a scene. */
     void HandleObjectPropertyChanged( UObject* Object, FPropertyChangedEvent& PropertyChangedEvent );
+
+    /** Rebuild the graph after the compilation of a blueprint: the output values of a scene may have changed. */
+    void HandleBlueprintCompiled();
 
 private:
     /** Board shown by the graph. */
@@ -111,4 +136,7 @@ private:
 
     /** Handle of the registration to the editions of the properties of the objects. */
     FDelegateHandle ObjectPropertyChangedHandle;
+
+    /** Handle of the registration to the compilations of the blueprints. */
+    FDelegateHandle BlueprintCompiledHandle;
 };

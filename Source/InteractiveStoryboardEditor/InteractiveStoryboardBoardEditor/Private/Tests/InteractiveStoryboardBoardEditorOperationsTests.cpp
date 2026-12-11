@@ -366,4 +366,160 @@ FInteractiveStoryboardBoardEditorOperationsNodePositionTest::RunTest( const FStr
     return true;
 }
 
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorOperationsDuplicatePanelsTest, "Odyssey.InteractiveStoryboard.BoardEditor.Operations.DuplicatePanels", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorOperationsDuplicatePanelsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UInteractiveStoryboardBoard& Board = *Boards.Root;
+
+    Boards.A->SetEditorNodePosition( FIntPoint( 100, 200 ) );
+    Boards.A->SetLabel( FText::FromString( TEXT( "Intro" ) ) );
+
+    // B was never placed in the graph; a panel of another board and a null panel are ignored
+    UInteractiveStoryboardBoardPanel* PanelOfSub = NewObject<UInteractiveStoryboardBoardPanel>( Boards.Sub );
+    Boards.Sub->AddPanel( PanelOfSub );
+    const TArray<UInteractiveStoryboardPanel*> Duplicates = FInteractiveStoryboardBoardEditorOperations::DuplicatePanels( Board, { Boards.A, PanelOfSub, Boards.B, nullptr, Boards.A }, FIntPoint( 40, 30 ) );
+
+    if( !TestEqual( TEXT( "Each panel of the board is duplicated once" ), Duplicates.Num(), 2 ) )
+    {
+        Boards.Destroy();
+        return false;
+    }
+    const UInteractiveStoryboardBoardPanel* DuplicateOfA = Cast<UInteractiveStoryboardBoardPanel>( Duplicates[0] );
+    const UInteractiveStoryboardBoardPanel* DuplicateOfB = Cast<UInteractiveStoryboardBoardPanel>( Duplicates[1] );
+    if( !TestNotNull( TEXT( "The duplicate of a board panel is a board panel" ), DuplicateOfA ) || !TestNotNull( TEXT( "The duplicate of the second board panel is a board panel" ), DuplicateOfB ) )
+    {
+        Boards.Destroy();
+        return false;
+    }
+
+    TestEqual( TEXT( "The duplicates are added to the board" ), Board.GetPanels().Num(), 4 );
+    TestTrue( TEXT( "A duplicate is a panel of the board, found by its own id" ), Board.FindPanel( DuplicateOfA->GetId() ) == DuplicateOfA );
+    TestTrue( TEXT( "The original is still found by its id" ), Board.FindPanel( Boards.A->GetId() ) == Boards.A );
+    TestTrue( TEXT( "A duplicate has the content of its original" ), DuplicateOfA->GetBoard() == Boards.Sub );
+    TestEqual( TEXT( "A duplicate has the name of its original" ), DuplicateOfA->GetDisplayName().ToString(), FString( TEXT( "Intro" ) ) );
+    TestTrue( TEXT( "A duplicate is placed at the offset from the position of its original" ), DuplicateOfA->GetEditorNodePosition() == TOptional<FIntPoint>( FIntPoint( 140, 230 ) ) );
+    TestTrue( TEXT( "The original keeps its position" ), Boards.A->GetEditorNodePosition() == TOptional<FIntPoint>( FIntPoint( 100, 200 ) ) );
+    TestFalse( TEXT( "The duplicate of a panel never placed is not placed either" ), DuplicateOfB->GetEditorNodePosition().IsSet() );
+
+    // A.OutA -> B.In is the only link between the two duplicated panels
+    TestEqual( TEXT( "Only the links between duplicated panels are duplicated" ), Board.GetLinks().Num(), 5 );
+    TestTrue( TEXT( "The link between the originals is duplicated between their duplicates" ), Boards.HasLink( PanelValue( DuplicateOfA, TEXT( "OutA" ) ), PanelValue( DuplicateOfB, TEXT( "In" ) ) ) );
+    TestTrue( TEXT( "The link between the originals is kept" ), Boards.HasLink( PanelValue( Boards.A, TEXT( "OutA" ) ), PanelValue( Boards.B, TEXT( "In" ) ) ) );
+
+    TestTrue( TEXT( "Nothing is duplicated from an empty list" ), FInteractiveStoryboardBoardEditorOperations::DuplicatePanels( Board, {}, FIntPoint::ZeroValue ).IsEmpty() );
+    TestEqual( TEXT( "The board keeps its panels when nothing is duplicated" ), Board.GetPanels().Num(), 4 );
+
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorOperationsRenameValueCaseTest, "Odyssey.InteractiveStoryboard.BoardEditor.Operations.RenameBoardValueCase", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorOperationsRenameValueCaseTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UInteractiveStoryboardBoard& Board = *Boards.Root;
+
+    // The names are compared without their case: the renamed value must not be refused as a duplicate of itself
+    TestTrue( TEXT( "A value is renamed with another case" ), FInteractiveStoryboardBoardEditorOperations::RenameInputValue( Board, TEXT( "Start" ), TEXT( "START" ) ) );
+    if( TestEqual( TEXT( "The board keeps one input value" ), Board.GetInputValues().Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The value is displayed with its new case" ), Board.GetInputValues()[0].ToString().Equals( TEXT( "START" ), ESearchCase::CaseSensitive ) );
+    }
+    TestTrue( TEXT( "The link of the value is kept" ), Boards.HasLink( BoardValue( TEXT( "START" ) ), PanelValue( Boards.A, TEXT( "In" ) ) ) );
+
+    TestFalse( TEXT( "A value is not renamed with exactly its name" ), FInteractiveStoryboardBoardEditorOperations::CanRenameInputValue( Board, TEXT( "START" ), TEXT( "START" ) ) );
+
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorOperationsStalePositionsTest, "Odyssey.InteractiveStoryboard.BoardEditor.Operations.RemovedValueForgetsNodePosition", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorOperationsStalePositionsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UInteractiveStoryboardBoard& Board = *Boards.Root;
+
+    FInteractiveStoryboardBoardEditorOperations::AddInputValue( Board, TEXT( "Retry" ), FIntPoint( 10, 20 ) );
+    FInteractiveStoryboardBoardEditorOperations::RemoveInputValue( Board, TEXT( "Retry" ) );
+    TestFalse( TEXT( "The position of the node of a removed value is forgotten" ), Board.GetInputValueNodePosition( TEXT( "Retry" ) ).IsSet() );
+
+    // Start was never placed: once renamed, it must not get a position left under its new name
+    Board.SetInputValueNodePosition( TEXT( "Begin" ), FIntPoint( 30, 40 ) );
+    FInteractiveStoryboardBoardEditorOperations::RenameInputValue( Board, TEXT( "Start" ), TEXT( "Begin" ) );
+    TestFalse( TEXT( "A value never placed is not placed by its rename" ), Board.GetInputValueNodePosition( TEXT( "Begin" ) ).IsSet() );
+
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorOperationsNoEditionTest, "Odyssey.InteractiveStoryboard.BoardEditor.Operations.NoEditionNoNotification", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorOperationsNoEditionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UInteractiveStoryboardBoard& Board = *Boards.Root;
+
+    // The views of the board are rebuilt at each notification
+    int32 NotificationCount = 0;
+    const FDelegateHandle Handle = FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().AddLambda( [&Board, &NotificationCount]( UInteractiveStoryboardBoard& EditedBoard )
+        {
+            if( &EditedBoard == &Board )
+            {
+                ++NotificationCount;
+            }
+        } );
+
+    // A.OutA is already linked to B.In
+    TestTrue( TEXT( "Setting a link the source already has succeeds" ), FInteractiveStoryboardBoardEditorOperations::Link( Board, PanelValue( Boards.A, TEXT( "OutA" ) ), PanelValue( Boards.B, TEXT( "In" ) ) ) );
+    TestEqual( TEXT( "Setting a link the source already has keeps the links" ), Board.GetLinks().Num(), 4 );
+    TestEqual( TEXT( "Setting a link the source already has notifies nothing" ), NotificationCount, 0 );
+
+    // B.OutB has no link, and nothing leads to the input value Start
+    TestFalse( TEXT( "Removing the link of a source without link changes nothing" ), FInteractiveStoryboardBoardEditorOperations::Unlink( Board, PanelValue( Boards.B, TEXT( "OutB" ) ) ) );
+    TestFalse( TEXT( "Removing the links to a target without link changes nothing" ), FInteractiveStoryboardBoardEditorOperations::UnlinkTarget( Board, BoardValue( TEXT( "Start" ) ) ) );
+    TestEqual( TEXT( "Removing no link notifies nothing" ), NotificationCount, 0 );
+
+    // The panel A plays a board created with the name TestBoard, and has no label
+    TestFalse( TEXT( "Naming a panel with the name it already displays changes nothing" ), FInteractiveStoryboardBoardEditorOperations::RenamePanel( Board, Boards.A, FText::FromString( TEXT( "TestBoard" ) ) ) );
+    TestEqual( TEXT( "Naming a panel with the name it already displays notifies nothing" ), NotificationCount, 0 );
+
+    TestTrue( TEXT( "A real edition succeeds" ), FInteractiveStoryboardBoardEditorOperations::Unlink( Board, PanelValue( Boards.A, TEXT( "OutA" ) ) ) );
+    TestEqual( TEXT( "A real edition notifies once" ), NotificationCount, 1 );
+
+    FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().Remove( Handle );
+    Boards.Destroy();
+    return true;
+}
 #endif // WITH_DEV_AUTOMATION_TESTS
