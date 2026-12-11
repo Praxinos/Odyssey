@@ -260,7 +260,7 @@ struct FRenderingChangedCounter
         {
             if (Event.GetId() == Id)
             {
-                ++(Event.IsInteractive() ? Interactive : NonInteractive);
+                ++(EnumHasAnyFlags(Event.GetFlags(), EOdysseyRenderingChangeFlags::Interactive) ? Interactive : NonInteractive);
             }
         });
     }

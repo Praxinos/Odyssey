@@ -1255,7 +1255,7 @@ SCinematicBoardSectionAnimationTimelineKeys::SetDelegates()
 void
 SCinematicBoardSectionAnimationTimelineKeys::OnAnimationChanged( const FOdysseyRenderingChangedEvent& iEvent )
 {
-    if( iEvent.IsInteractive() )
+    if( EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive) )
         return;
 
     if( iEvent.GetType() == FOdysseyRenderingChangedEvent::kValueChange )
@@ -1388,7 +1388,7 @@ SCinematicBoardSectionAnimationTimelineKeys::OnAnimationCutChannelChanged()
 //void
 //SCinematicBoardSectionAnimationTimelineKeys::OnAnimationChanged( const FOdysseyImageRenderingChangedEvent& iEvent )
 //{
-//    if( iEvent.IsInteractive() || mState == EState::kDragging )
+//    if( EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive) || mState == EState::kDragging )
 //        return;
 //
 //    UE_LOG( LogTemp, Warning, TEXT( "OnAnimationChanged" ) );

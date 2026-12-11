@@ -133,7 +133,7 @@ SOdysseyAnimationCellImageVector::OnRenderingChanged(const FOdysseyRenderingChan
     if (!mCell)
         return;
 
-    if (iEvent.IsInteractive())
+    if (EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive))
         return;
 
     TArray<FOdysseyRenderingCompositionEntry> composition = mCell->GetRenderingComposition(EOdysseyRenderingType::Render, 0);

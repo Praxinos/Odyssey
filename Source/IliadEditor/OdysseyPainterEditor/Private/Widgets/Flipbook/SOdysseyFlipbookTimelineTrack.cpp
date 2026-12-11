@@ -174,7 +174,7 @@ SOdysseyFlipbookTimelineTrack::OnRenderingChanged( const FOdysseyRenderingChange
     if( !mFlipbook )
         return;
 
-    if( iEvent.IsInteractive() )
+    if( EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive) )
         return;
 
     for( int32 index = 0; index < mFlipbook->GetNumKeyFrames(); ++index )

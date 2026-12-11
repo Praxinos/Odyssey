@@ -66,7 +66,7 @@ void UOdysseyAnimationTimelineSectionEditorData::OnSectionChanged()
 
 void UOdysseyAnimationTimelineSectionEditorData::OnAnimationChanged(const FOdysseyRenderingChangedEvent& Event)
 {
-    if (bLockChannelRebuild || Event.IsInteractive() || Event.GetType() != FOdysseyRenderingChangedEvent::kCompositionChange) { return; }
+    if (bLockChannelRebuild || EnumHasAnyFlags(Event.GetFlags(), EOdysseyRenderingChangeFlags::Interactive) || Event.GetType() != FOdysseyRenderingChangedEvent::kCompositionChange) { return; }
     UOdysseyAnimationTimelineSection* Section = CastChecked<UOdysseyAnimationTimelineSection>(GetOuter());
     UOdysseyAnimation* Animation = Section->GetAnimation();
     if (!Animation) { return; }

@@ -19,16 +19,10 @@ FOdysseyRenderingChangedEvent::GetType() const
     return mType;
 }
 
-bool
-FOdysseyRenderingChangedEvent::IsInteractive() const
+EOdysseyRenderingChangeFlags
+FOdysseyRenderingChangedEvent::GetFlags() const
 {
-    return EnumHasAnyFlags(mFlags, EOdysseyRenderingChangeFlags::Interactive);
-}
-
-bool
-FOdysseyRenderingChangedEvent::IsEditorOnly() const
-{
-    return EnumHasAnyFlags(mFlags, EOdysseyRenderingChangeFlags::EditorOnly);
+    return mFlags;
 }
 
 const FGuid&

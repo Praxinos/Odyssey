@@ -56,7 +56,7 @@ void
 UOdysseyAnimationLayerStack::OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimationLayerStack::OnRenderingChanged);
-    if (!iEvent.IsInteractive())
+    if (!EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive))
     {
         const FGuid& eventId = iEvent.GetId();
         FInt32Range frameRange = GetFrameRange();

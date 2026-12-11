@@ -408,7 +408,8 @@ public:
                 return;
             }
 
-            if (Event.IsEditorOnly())
+            const EOdysseyRenderingChangeFlags ChangeFlags = Event.GetFlags();
+            if (EnumHasAnyFlags(ChangeFlags, EOdysseyRenderingChangeFlags::EditorOnly))
             {
                 ++NumEditorOnlyChanges;
             }

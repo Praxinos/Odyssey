@@ -308,7 +308,7 @@ UOdysseyTextureLayerStack::OnRenderingChanged(const FOdysseyRenderingChangedEven
     if (!UE::OdysseyRendering::ContainsRenderingId(composition, eventId))
         return;
 
-    if (!iEvent.IsInteractive())
+    if (!EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive))
     {
         //PATCH BEGIN: because Unreal Undo does not make package dirty correctly
         MarkPackageDirty();

@@ -528,7 +528,7 @@ void
 FOdysseyPainterEditorAnimationSource::OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyPainterEditor::OnRenderingChanged);
-    if (iEvent.IsInteractive() || iEvent.GetType() != FOdysseyRenderingChangedEvent::eEventType::kCompositionChange)
+    if (EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive) || iEvent.GetType() != FOdysseyRenderingChangedEvent::eEventType::kCompositionChange)
         return;
 
     UOdysseyAnimation* animation = GetAnimation();

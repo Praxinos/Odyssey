@@ -25,20 +25,13 @@ public:
 
 public:
     eEventType GetType() const;
-    /** Returns whether the change is in progress, e.g. a value being dragged. */
-    bool IsInteractive() const;
-
-    /**
-     * Returns whether the change is a change of display state: the image of a plain EOdysseyRenderingType::Render render
-     * is unchanged and the node kept its revision.
-     */
-    bool IsEditorOnly() const;
+    /** Returns what kind of change it is, as given to IOdysseyRenderingAbility::RenderingChanged(). */
+    EOdysseyRenderingChangeFlags GetFlags() const;
     const FGuid& GetId() const;
     const TArray<FIntRect>& GetRects() const;
 
 private:
     eEventType mType;
-    /** What kind of change it is, as given to IOdysseyRenderingAbility::RenderingChanged(). */
     EOdysseyRenderingChangeFlags mFlags;
     FGuid mId;
     TArray<FIntRect> mRects;
