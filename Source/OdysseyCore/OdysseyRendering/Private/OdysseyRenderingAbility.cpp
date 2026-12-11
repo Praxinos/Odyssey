@@ -5,9 +5,9 @@
 
 #define LOCTEXT_NAMESPACE "Imaging"
 
-FOdysseyRenderingChangedEvent::FOdysseyRenderingChangedEvent(eEventType iType, bool iIsInteractive, const FGuid& iId, const TArray<FIntRect>& iRects)
+FOdysseyRenderingChangedEvent::FOdysseyRenderingChangedEvent(eEventType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects)
     : mType(iType)
-    , mIsInteractive(iIsInteractive)
+    , mFlags(iFlags)
     , mId(iId)
     , mRects(iRects)
 {
@@ -22,7 +22,13 @@ FOdysseyRenderingChangedEvent::GetType() const
 bool
 FOdysseyRenderingChangedEvent::IsInteractive() const
 {
-    return mIsInteractive;
+    return EnumHasAnyFlags(mFlags, EOdysseyRenderingChangeFlags::Interactive);
+}
+
+bool
+FOdysseyRenderingChangedEvent::IsEditorOnly() const
+{
+    return EnumHasAnyFlags(mFlags, EOdysseyRenderingChangeFlags::EditorOnly);
 }
 
 const FGuid&
@@ -93,8 +99,7 @@ IOdysseyRenderingAbility::RenderingCompositionChanged(EOdysseyRenderingChangeFla
 void
 IOdysseyRenderingAbility::BroadcastValueChange(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags) const
 {
-    const bool isInteractive = EnumHasAnyFlags(iFlags, EOdysseyRenderingChangeFlags::Interactive);
-    FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kValueChange, isInteractive, GetRenderingId(), iRects);
+    FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kValueChange, iFlags, GetRenderingId(), iRects);
     OnRenderingPreChangedDelegate().Broadcast(eventChanged);
     OnRenderingChangedDelegate().Broadcast(eventChanged);
 }
@@ -102,8 +107,7 @@ IOdysseyRenderingAbility::BroadcastValueChange(const TArray<FIntRect>& iRects, E
 void
 IOdysseyRenderingAbility::BroadcastCompositionChange(EOdysseyRenderingChangeFlags iFlags) const
 {
-    const bool isInteractive = EnumHasAnyFlags(iFlags, EOdysseyRenderingChangeFlags::Interactive);
-    FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kCompositionChange, isInteractive, GetRenderingId(), {});
+    FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kCompositionChange, iFlags, GetRenderingId(), {});
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::RenderingCompositionChanged::PreChange);
         OnRenderingPreChangedDelegate().Broadcast(eventChanged);

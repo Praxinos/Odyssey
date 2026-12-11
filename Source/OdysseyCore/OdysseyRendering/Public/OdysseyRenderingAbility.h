@@ -21,17 +21,25 @@ public:
     };
 
 public:
-    FOdysseyRenderingChangedEvent(eEventType iType, bool iIsInteractive, const FGuid& iId, const TArray<FIntRect>& iRects);
+    FOdysseyRenderingChangedEvent(eEventType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects);
 
 public:
     eEventType GetType() const;
+    /** Returns whether the change is in progress, e.g. a value being dragged. */
     bool IsInteractive() const;
+
+    /**
+     * Returns whether the change is a change of display state: the image of a plain EOdysseyRenderingType::Render render
+     * is unchanged and the node kept its revision.
+     */
+    bool IsEditorOnly() const;
     const FGuid& GetId() const;
     const TArray<FIntRect>& GetRects() const;
 
 private:
     eEventType mType;
-    bool mIsInteractive;
+    /** What kind of change it is, as given to IOdysseyRenderingAbility::RenderingChanged(). */
+    EOdysseyRenderingChangeFlags mFlags;
     FGuid mId;
     TArray<FIntRect> mRects;
 };
@@ -64,8 +72,8 @@ public:
      * editor-only. Every change of what this ability renders calls one of these, on this ability or on a node whose
      * GetRenderingComposition() always lists it.
      *
-     * @param iFlags What kind of change it is. Listeners receive the same events for an editor-only change as for any
-     *        other.
+     * @param iFlags What kind of change it is. Listeners receive an editor-only change like any other, and read its kind
+     *        from the event.
      */
     void RenderingChanged(EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None); //Changes the whole rect
     void RenderingChanged(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None);

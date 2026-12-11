@@ -408,6 +408,11 @@ public:
                 return;
             }
 
+            if (Event.IsEditorOnly())
+            {
+                ++NumEditorOnlyChanges;
+            }
+
             if (Event.GetType() == FOdysseyRenderingChangedEvent::kCompositionChange)
             {
                 ++NumCompositionChanges;
@@ -441,6 +446,12 @@ public:
         return NumCompositionChanges;
     }
 
+    /** Returns the number of changes of either kind announced so far as editor-only. */
+    int32 GetNumEditorOnlyChanges() const
+    {
+        return NumEditorOnlyChanges;
+    }
+
 private:
     /** The rendering id of the node whose changes are counted. */
     const FGuid Id;
@@ -453,6 +464,9 @@ private:
 
     /** The composition changes counted so far. */
     int32 NumCompositionChanges = 0;
+
+    /** The changes of either kind counted so far that were announced as editor-only. */
+    int32 NumEditorOnlyChanges = 0;
 };
 
 /** Returns the arguments the tests save their packages with. */

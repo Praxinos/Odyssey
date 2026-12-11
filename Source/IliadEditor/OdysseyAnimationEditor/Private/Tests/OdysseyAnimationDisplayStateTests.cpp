@@ -112,6 +112,42 @@ bool FOdysseyRenderingAbilityEditorOnlyCompositionChangeTest::RunTest(const FStr
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityEditorOnlyEventTest, "Odyssey.Rendering.Ability.EditorOnlyChangeIsAnnouncedEditorOnly", Odyssey::AnimationEditorTests::Flags)
+/** Listeners are told that an editor-only change of a node is editor-only. */
+bool FOdysseyRenderingAbilityEditorOnlyEventTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationDisplayStateTests;
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
+    UOdysseyAnimation* const AnimationObject = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
+    const FGuid NodeId = Node->GetRenderingId();
+    const FRenderingChangeCounter Changes(NodeId);
+
+    Node->RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+
+    TestEqual(TEXT("Announced changes of the image"), Changes.GetNumValueChanges(), 1);
+    TestEqual(TEXT("Changes announced as editor-only"), Changes.GetNumEditorOnlyChanges(), 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityPlainEventTest, "Odyssey.Rendering.Ability.ChangeIsNotAnnouncedEditorOnly", Odyssey::AnimationEditorTests::Flags)
+/** Listeners are told that a change of what the final renders show is not editor-only. */
+bool FOdysseyRenderingAbilityPlainEventTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationDisplayStateTests;
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
+    UOdysseyAnimation* const AnimationObject = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
+    const FGuid NodeId = Node->GetRenderingId();
+    const FRenderingChangeCounter Changes(NodeId);
+
+    Node->RenderingChanged();
+
+    TestEqual(TEXT("Announced changes of the image"), Changes.GetNumValueChanges(), 1);
+    TestEqual(TEXT("Changes announced as editor-only"), Changes.GetNumEditorOnlyChanges(), 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationDisplayLighttableTest, "Odyssey.Animation.Display.LighttableKeepsFinalComposition", Odyssey::AnimationEditorTests::Flags)
 /** Setting the lighttable of a layer refreshes the views and keeps the composition of the final render. */
 bool FOdysseyAnimationDisplayLighttableTest::RunTest(const FString& Parameters)
