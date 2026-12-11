@@ -16,7 +16,8 @@ namespace InteractiveStoryboard
  * Asset type actions of the boards of interactive storyboards.
  *
  * Give the boards a name, a color and a category in the Content
- * Browser. A board opens in the generic property editor.
+ * Browser. A board opens in the board editor (see
+ * IInteractiveStoryboardBoardEditorModule).
  */
 class FInteractiveStoryboardBoardAssetTypeActions
     : public FAssetTypeActions_Base
@@ -31,6 +32,7 @@ public:
     virtual UClass* GetSupportedClass() const override;
     virtual uint32 GetCategories() override;
     virtual const TArray<FText>& GetSubMenus() const override;
+    virtual void OpenAssetEditor( const TArray<UObject*>& InObjects, TSharedPtr<IToolkitHost> EditWithinLevelEditor = TSharedPtr<IToolkitHost>() ) override;
     //~ End IAssetTypeActions
 
 private:

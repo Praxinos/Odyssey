@@ -72,6 +72,19 @@ public:
     /** Return true if the value is one of the output values of the panel. */
     bool IsOutputValue( FName Value ) const;
 
+#if WITH_EDITOR
+    /**
+     * Return the position of the node of the panel in the board editor.
+     *
+     * Return an unset value if the node was never placed: the board
+     * editor then chooses a position.
+     */
+    TOptional<FIntPoint> GetEditorNodePosition() const;
+
+    /** Set the position of the node of the panel in the board editor. */
+    void SetEditorNodePosition( const FIntPoint& Position );
+#endif
+
     //~ Begin UObject
     virtual void PostInitProperties() override;
     //~ End UObject
@@ -96,4 +109,14 @@ private:
      */
     UPROPERTY( EditAnywhere, Category = "Interactive Storyboard|Panel", meta = ( AllowPrivateAccess = "true" ) )
     FText Label;
+
+#if WITH_EDITORONLY_DATA
+    /** Position of the node of the panel in the board editor, if bHasEditorNodePosition. */
+    UPROPERTY()
+    FIntPoint EditorNodePosition { 0, 0 };
+
+    /** True once the node of the panel is placed in the board editor. */
+    UPROPERTY()
+    bool bHasEditorNodePosition { false };
+#endif
 };

@@ -48,8 +48,10 @@ public class InteractiveStoryboardEditor : ModuleRules
                 "BlueprintGraph", // Tests of the Blueprint nodes
                 "GraphEditor", // SGraphPinNameList
                 "PropertyEditor", // FInteractiveStoryboardSceneDetails
-                "UMGEditor", // FWidgetBlueprintOperationUtils, FWidgetBlueprintEditor
+                "UMGEditor", // UWidgetBlueprintEditorSubsystem, FWidgetBlueprintEditor
                 "UnrealEd",
+                // [EDITOR] custom plugin dependencies
+                "InteractiveStoryboardBoardEditor", // Editor opened by the asset type actions of the boards
                 // [RUNTIME] custom plugin dependencies
                 "InteractiveStoryboard",
                 "InteractiveStoryboardBlueprintNodes", // Play Board node, tests of the Blueprint nodes
