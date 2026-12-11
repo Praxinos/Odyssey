@@ -129,7 +129,7 @@ UOdysseyTextureLayerImageRaster::ColorSettingsChanged()
 {
     // Converts the tiles to the interpretation of the texture bytes.
     GetRasterContent().EnsureImage();
-    RenderingChanged();
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels);
 }
 
 bool

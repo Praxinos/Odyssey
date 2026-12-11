@@ -5,7 +5,7 @@
 
 #define LOCTEXT_NAMESPACE "Imaging"
 
-FOdysseyRenderingChangedEvent::FOdysseyRenderingChangedEvent(eEventType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects)
+FOdysseyRenderingChangedEvent::FOdysseyRenderingChangedEvent(EOdysseyRenderingChangeType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects)
     : mType(iType)
     , mFlags(iFlags)
     , mId(iId)
@@ -13,7 +13,7 @@ FOdysseyRenderingChangedEvent::FOdysseyRenderingChangedEvent(eEventType iType, E
 {
 }
 
-FOdysseyRenderingChangedEvent::eEventType
+EOdysseyRenderingChangeType
 FOdysseyRenderingChangedEvent::GetType() const
 {
     return mType;
@@ -61,7 +61,7 @@ IOdysseyRenderingAbility::IOdysseyRenderingAbility()
 void
 IOdysseyRenderingAbility::Revise(EOdysseyRenderingChangeFlags iFlags)
 {
-    if (EnumHasAnyFlags(iFlags, EOdysseyRenderingChangeFlags::EditorOnly | EOdysseyRenderingChangeFlags::OwnPixelsUnchanged))
+    if (EnumHasAnyFlags(iFlags, EOdysseyRenderingChangeFlags::EditorOnly))
     {
         return;
     }
@@ -70,8 +70,15 @@ IOdysseyRenderingAbility::Revise(EOdysseyRenderingChangeFlags iFlags)
 }
 
 void
-IOdysseyRenderingAbility::RenderingChanged(EOdysseyRenderingChangeFlags iFlags)
+IOdysseyRenderingAbility::RenderingChanged(EOdysseyRenderingChangeType iType, EOdysseyRenderingChangeFlags iFlags)
 {
+    if (iType == EOdysseyRenderingChangeType::Composition)
+    {
+        // The nodes each frame lists tell the change: the revision is kept.
+        BroadcastCompositionChange(iFlags);
+        return;
+    }
+
     const FIntRect defaultRect = GetDefaultRenderRect();
     RenderingChanged({ defaultRect }, iFlags);
 }
@@ -84,16 +91,9 @@ IOdysseyRenderingAbility::RenderingChanged(const TArray<FIntRect>& iRects, EOdys
 }
 
 void
-IOdysseyRenderingAbility::RenderingCompositionChanged(EOdysseyRenderingChangeFlags iFlags)
-{
-    Revise(iFlags);
-    BroadcastCompositionChange(iFlags);
-}
-
-void
 IOdysseyRenderingAbility::BroadcastValueChange(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags) const
 {
-    FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kValueChange, iFlags, GetRenderingId(), iRects);
+    FOdysseyRenderingChangedEvent eventChanged(EOdysseyRenderingChangeType::Pixels, iFlags, GetRenderingId(), iRects);
     OnRenderingPreChangedDelegate().Broadcast(eventChanged);
     OnRenderingChangedDelegate().Broadcast(eventChanged);
 }
@@ -101,14 +101,14 @@ IOdysseyRenderingAbility::BroadcastValueChange(const TArray<FIntRect>& iRects, E
 void
 IOdysseyRenderingAbility::BroadcastCompositionChange(EOdysseyRenderingChangeFlags iFlags) const
 {
-    FOdysseyRenderingChangedEvent eventChanged(FOdysseyRenderingChangedEvent::eEventType::kCompositionChange, iFlags, GetRenderingId(), {});
+    FOdysseyRenderingChangedEvent eventChanged(EOdysseyRenderingChangeType::Composition, iFlags, GetRenderingId(), {});
     {
-        TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::RenderingCompositionChanged::PreChange);
+        TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::BroadcastCompositionChange::PreChange);
         OnRenderingPreChangedDelegate().Broadcast(eventChanged);
     }
 
     {
-        TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::RenderingCompositionChanged::Change);
+        TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::BroadcastCompositionChange::Change);
         OnRenderingChangedDelegate().Broadcast(eventChanged);
     }
 }

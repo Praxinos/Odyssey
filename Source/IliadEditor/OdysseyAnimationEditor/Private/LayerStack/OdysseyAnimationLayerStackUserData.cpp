@@ -94,7 +94,7 @@ UOdysseyAnimationLayerStackUserData::MigrateLegacyData()
     if (!LayerStack)
         UE_LOG(LogOdysseyAnimationLayerStackUserData, Warning, TEXT("%s: legacy layer stack %s is not an animation layer stack and is dropped"), *animation->GetPathName(), *legacyLayerStack->GetName());
 
-    animation->RenderingCompositionChanged();
+    animation->RenderingChanged(EOdysseyRenderingChangeType::Composition);
 }
 
 void
@@ -108,5 +108,5 @@ UOdysseyAnimationLayerStackUserData::CreateLayerStackIfNeeded()
 
     UOdysseyAnimation* animation = GetAnimation();
     if (animation)
-        animation->RenderingCompositionChanged();
+        animation->RenderingChanged(EOdysseyRenderingChangeType::Composition);
 }

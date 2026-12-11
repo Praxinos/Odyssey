@@ -212,7 +212,8 @@ UOdysseyTextureLayerStack::ColorSettingsChanged()
         if (UOdysseyTextureLayer* textureLayer = Cast<UOdysseyTextureLayer>(layer))
             textureLayer->ColorSettingsChanged();
     }
-    RenderingCompositionChanged();
+    // The stack renders the same layers with other colors.
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels);
 }
 
 void
@@ -315,11 +316,11 @@ UOdysseyTextureLayerStack::OnRenderingChanged(const FOdysseyRenderingChangedEven
         //PATCH END:
     }
 
-    if (iEvent.GetType() == FOdysseyRenderingChangedEvent::eEventType::kValueChange)
+    if (iEvent.GetType() == EOdysseyRenderingChangeType::Pixels)
     {
         mInvalidTileMap.Invalidate(iEvent.GetRects());
     }
-    else if (iEvent.GetType() == FOdysseyRenderingChangedEvent::eEventType::kCompositionChange)
+    else if (iEvent.GetType() == EOdysseyRenderingChangeType::Composition)
     {
         mInvalidTileMap.Invalidate();
     }

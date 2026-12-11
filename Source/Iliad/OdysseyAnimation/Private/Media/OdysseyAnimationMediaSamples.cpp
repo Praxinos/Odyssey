@@ -417,7 +417,7 @@ FOdysseyAnimationMediaSamples::OnRenderingChanged(const FOdysseyRenderingChanged
     if (!mImageRenderingComposition.Contains(iEvent.GetId()) )
         return;
 
-    if (iEvent.GetType() == FOdysseyRenderingChangedEvent::eEventType::kCompositionChange)
+    if (iEvent.GetType() == EOdysseyRenderingChangeType::Composition)
     {
         const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = mAnimation->GetRenderingComposition(mRenderType, mCurrentFrameIndex);
         TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
@@ -427,7 +427,7 @@ FOdysseyAnimationMediaSamples::OnRenderingChanged(const FOdysseyRenderingChanged
         mInvalidTileMap.Invalidate();
         mImageRenderingComposition = imageRenderingComposition;
     }
-    else if (iEvent.GetType() == FOdysseyRenderingChangedEvent::eEventType::kValueChange)
+    else if (iEvent.GetType() == EOdysseyRenderingChangeType::Pixels)
     {
         //delay rects update to tick
         mInvalidTileMap.Invalidate(iEvent.GetRects());

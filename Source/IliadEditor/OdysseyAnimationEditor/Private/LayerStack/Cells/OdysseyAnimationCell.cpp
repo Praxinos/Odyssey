@@ -151,8 +151,7 @@ UOdysseyAnimationCell::SetExposure(int Value)
 {
     Modify();
     Exposure = Value;
-    // An exposure changes which frames show the cell, which each frame lists, and not what the cell draws.
-    ExposureChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+    ExposureChanged(EOdysseyRenderingChangeFlags::None);
 }
 
 void
@@ -172,7 +171,8 @@ UOdysseyAnimationCell::ExposureChanged(EOdysseyRenderingChangeFlags iChangeFlags
     if (GetLayer())
         GetLayer()->InvalidateCellsFrameRanges();
 
-    RenderingCompositionChanged(iChangeFlags);
+    // An exposure changes which frames show the cell, which each frame lists, and not what the cell draws.
+    RenderingChanged(EOdysseyRenderingChangeType::Composition, iChangeFlags);
 }
 
 void
@@ -180,7 +180,7 @@ UOdysseyAnimationCell::SetExposureInteractive(int Value)
 {
     Modify();
     Exposure = Value;
-    ExposureChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged | EOdysseyRenderingChangeFlags::Interactive);
+    ExposureChanged(EOdysseyRenderingChangeFlags::Interactive);
 }
 
 void
@@ -221,7 +221,6 @@ UOdysseyAnimationCell::PostTransacted(const FTransactionObjectEvent& iTransactio
     const TArray<FName>& changedPropertyNames = iTransactionEvent.GetChangedProperties();
     if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationCell, Exposure)))
     {
-        // The undo may also restore what the cell draws: the cell is revised.
         ExposureChanged(EOdysseyRenderingChangeFlags::None);
     }
 
@@ -293,7 +292,7 @@ UOdysseyAnimationCell::OutOfPegsChanged(EOdysseyRenderingChangeFlags iChangeFlag
 {
     const bool bIsInteractive = EnumHasAnyFlags(iChangeFlags, EOdysseyRenderingChangeFlags::Interactive);
     mOnOutOfPegsChanged.Broadcast(bIsInteractive);
-    RenderingChanged(iChangeFlags);
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels, iChangeFlags);
 }
 
 FMatrix

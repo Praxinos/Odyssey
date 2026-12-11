@@ -148,7 +148,7 @@ UOdysseyAnimationCellImageStagger::SetBehaviour(EOdysseyAnimationCellImageStagge
 {
     Modify();
     Behaviour = Value;
-    RenderingCompositionChanged();
+    RenderingChanged(EOdysseyRenderingChangeType::Composition);
 }
 
 void
@@ -161,7 +161,7 @@ UOdysseyAnimationCellImageStagger::SetReach(int Value, bool IsInteractive)
     {
         ChangeFlags = EOdysseyRenderingChangeFlags::Interactive;
     }
-    RenderingCompositionChanged(ChangeFlags);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition, ChangeFlags);
 }
 
 void
@@ -179,7 +179,7 @@ UOdysseyAnimationCellImageStagger::PostTransacted(const FTransactionObjectEvent&
     if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationCellImageStagger, Behaviour))
         || changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationCellImageStagger, Reach)))
     {
-        RenderingCompositionChanged();
+        RenderingChanged(EOdysseyRenderingChangeType::Composition);
     }
 }
 

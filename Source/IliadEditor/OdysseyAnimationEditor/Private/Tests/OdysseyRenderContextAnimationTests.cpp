@@ -325,7 +325,7 @@ bool FOdysseyAnimationStaggerColorsTest::RunTest(const FString& Parameters)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationStaggerUndoBehaviourTest, "Odyssey.Animation.Stagger.UndoBehaviourNotifies",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-/** Undoing a change of the behaviour of a stagger cell announces the change of the frames it replicates, with a new revision. */
+/** Undoing a change of the behaviour of a stagger cell announces the change of the frames it replicates. */
 bool FOdysseyAnimationStaggerUndoBehaviourTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::RenderContextAnimationTests;
@@ -340,7 +340,6 @@ bool FOdysseyAnimationStaggerUndoBehaviourTest::RunTest(const FString& Parameter
         Stagger->SetBehaviour(EOdysseyAnimationCellImageStaggerBehaviour::PingPong);
     }
 
-    const FOdysseyRenderingCompositionEntry Before = Stagger->GetRenderingCompositionEntry();
     const FGuid StaggerId = Stagger->GetRenderingId();
     const FRenderingChangeCounter Changes(StaggerId);
 
@@ -352,14 +351,12 @@ bool FOdysseyAnimationStaggerUndoBehaviourTest::RunTest(const FString& Parameter
 
     TestEqual(TEXT("The behaviour is the one from before the change"), Stagger->GetBehaviour(), EOdysseyAnimationCellImageStaggerBehaviour::Loop);
     TestEqual(TEXT("Announced changes of the composition of the stagger cell"), Changes.GetNumCompositionChanges(), 1);
-    const FOdysseyRenderingCompositionEntry After = Stagger->GetRenderingCompositionEntry();
-    TestFalse(TEXT("The stagger cell is revised"), After == Before);
     return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationStaggerUndoReachTest, "Odyssey.Animation.Stagger.UndoReachNotifies",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-/** Undoing a change of the reach of a stagger cell announces the change of the frames it replicates, with a new revision. */
+/** Undoing a change of the reach of a stagger cell announces the change of the frames it replicates. */
 bool FOdysseyAnimationStaggerUndoReachTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::RenderContextAnimationTests;
@@ -374,7 +371,6 @@ bool FOdysseyAnimationStaggerUndoReachTest::RunTest(const FString& Parameters)
         Stagger->SetReach(3, false);
     }
 
-    const FOdysseyRenderingCompositionEntry Before = Stagger->GetRenderingCompositionEntry();
     const FGuid StaggerId = Stagger->GetRenderingId();
     const FRenderingChangeCounter Changes(StaggerId);
 
@@ -386,8 +382,6 @@ bool FOdysseyAnimationStaggerUndoReachTest::RunTest(const FString& Parameters)
 
     TestEqual(TEXT("The reach is the one from before the change"), Stagger->GetReach(), 0);
     TestEqual(TEXT("Announced changes of the composition of the stagger cell"), Changes.GetNumCompositionChanges(), 1);
-    const FOdysseyRenderingCompositionEntry After = Stagger->GetRenderingCompositionEntry();
-    TestFalse(TEXT("The stagger cell is revised"), After == Before);
     return true;
 }
 

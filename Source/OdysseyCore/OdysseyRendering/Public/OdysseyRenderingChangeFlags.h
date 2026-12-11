@@ -19,12 +19,5 @@ enum class EOdysseyRenderingChangeFlags : uint8
      * EOdysseyRenderingType::Render render is unchanged, so the ability keeps its revision.
      */
     EditorOnly = 1 << 1,
-
-    /**
-     * A change of which nodes a frame shows, e.g. the exposure of a cell, or a value set to what it already was:
-     * what the ability itself draws is unchanged, so the ability keeps its revision. The nodes each frame lists tell
-     * the change, and a render of any type may show it.
-     */
-    OwnPixelsUnchanged = 1 << 2,
 };
 ENUM_CLASS_FLAGS(EOdysseyRenderingChangeFlags);

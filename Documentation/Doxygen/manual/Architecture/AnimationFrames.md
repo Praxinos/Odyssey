@@ -14,9 +14,23 @@ the editor saves keep them up to date, the cook compresses them, and a reader of
 
 ## How the editor knows an image is up to date
 
-Each node of the editable content has a session-only id and a revision, which grows with each change of what it
-renders (`IOdysseyRenderingAbility`). The list of nodes a frame is rendered from, with their revisions, is its
-rendering composition.
+Each node of the editable content has a session-only id and a revision (`IOdysseyRenderingAbility`). The list of
+nodes a frame is rendered from, with their revisions, is its rendering composition. A node that shows several nodes,
+such as a folder, lists itself before and after them: the list also tells how the nodes are grouped.
+
+A node announces its changes with `IOdysseyRenderingAbility::RenderingChanged()`, as one of two types
+(`EOdysseyRenderingChangeType`):
+
+- `Pixels`: what the node itself draws changed, e.g. a painted cell or the opacity of a layer. The node takes a new
+  revision, unless the change is editor-only, so every frame listing it has a new composition.
+- `Composition`: the nodes a frame shows changed, e.g. the exposure of a cell, the offset of the cells of a layer,
+  a moved or hidden layer. The revisions are kept: the composition of each frame tells the change by the nodes it
+  lists.
+
+A vector layer whose cells change also announces a `Pixels` change of itself: an inbetween cell is drawn from its
+neighbours, which a frame showing it does not list.
+
+The images follow the compositions:
 
 - Each image records, for the session, the compositions known to render it: its **references**.
 - A run whose composition equals a reference of a current image of the right size reuses this image. Any other run

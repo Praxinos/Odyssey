@@ -211,14 +211,7 @@ UOdysseyAnimationLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) 
 
     if (bCanHaveChildren)
     {
-        const TArray<UOdysseyLayer*>& children = GetChildren();
-        for (UOdysseyLayer* child : children)
-        {
-            if (!child->IsActivated())
-                continue;
-
-            idComposition.Append(child->GetRenderingComposition(iRenderType, iFrame));
-        }
+        AppendChildrenRenderingComposition(idComposition, iRenderType, iFrame);
     }
     else
     {
@@ -534,7 +527,7 @@ UOdysseyAnimationLayer::CellsChanged()
     InvalidateCellsFrameRanges();
     OnCellsChanged().Broadcast(this, false);
     // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition);
 }
 
 void
@@ -544,7 +537,7 @@ UOdysseyAnimationLayer::CellsChangedInteractive()
     InvalidateCellsFrameRanges();
     OnCellsChanged().Broadcast(this, true);
     // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged | EOdysseyRenderingChangeFlags::Interactive);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition, EOdysseyRenderingChangeFlags::Interactive);
 }
 
 int
@@ -1148,7 +1141,7 @@ UOdysseyAnimationLayer::SetCellsOffset(int Value)
     CellsOffset = Value;
     InvalidateCellsFrameRanges();
     // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition);
 }
 
 void
@@ -1161,7 +1154,7 @@ UOdysseyAnimationLayer::SetPreBehaviour(EOdysseyLayerImagePostBehaviour Value)
 
     PreBehaviour = Value;
     // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition);
 }
 
 void
@@ -1174,7 +1167,7 @@ UOdysseyAnimationLayer::SetPostBehaviour(EOdysseyLayerImagePostBehaviour Value)
 
     PostBehaviour = Value;
     // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition);
 }
 
 void
@@ -1195,7 +1188,7 @@ UOdysseyAnimationLayer::SetCellsOffsetInteractive(float Value)
     CellsOffset = Value;
     InvalidateCellsFrameRanges();
     // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged | EOdysseyRenderingChangeFlags::Interactive);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition, EOdysseyRenderingChangeFlags::Interactive);
 }
 
 TArray<FName>
@@ -1272,8 +1265,8 @@ UOdysseyAnimationLayer::SetLighttable(FOdysseyLighttable Value)
 
     Lighttable = Value;
     // The lighttable is shown by editor renders only.
-    RenderingCompositionChanged(EOdysseyRenderingChangeFlags::EditorOnly); //Composition could change if lighttable or a key is activated/inactivated
-    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly); //ImageRendering changes without a composition change when any other param is changed
+    RenderingChanged(EOdysseyRenderingChangeType::Composition, EOdysseyRenderingChangeFlags::EditorOnly); //Composition could change if lighttable or a key is activated/inactivated
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly); //ImageRendering changes without a composition change when any other param is changed
     mOnLighttableChanged.Broadcast();
 }
 
@@ -1286,8 +1279,8 @@ UOdysseyAnimationLayer::SetLighttableInteractive(FOdysseyLighttable Value)
     Lighttable = Value;
     // The lighttable is shown by editor renders only.
     const EOdysseyRenderingChangeFlags changeFlags = EOdysseyRenderingChangeFlags::Interactive | EOdysseyRenderingChangeFlags::EditorOnly;
-    RenderingCompositionChanged(changeFlags); //Composition could change if lighttable or a key is activated/inactivated
-    RenderingChanged(changeFlags); //ImageRendering changes without a composition change when any other param is changed
+    RenderingChanged(EOdysseyRenderingChangeType::Composition, changeFlags); //Composition could change if lighttable or a key is activated/inactivated
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels, changeFlags); //ImageRendering changes without a composition change when any other param is changed
     mOnLighttableChanged.Broadcast();
 }
 
@@ -1317,13 +1310,13 @@ UOdysseyAnimationLayer::PostTransacted(const FTransactionObjectEvent& iTransacti
         || changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayer, PostBehaviour)))
     {
         // Each frame lists the cell it shows, which draws the same pixels wherever it is shown.
-        RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+        RenderingChanged(EOdysseyRenderingChangeType::Composition);
     }
     if (changedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayer, Lighttable)))
     {
         // The lighttable is shown by editor renders only.
-        RenderingCompositionChanged(EOdysseyRenderingChangeFlags::EditorOnly); //Composition could change if lighttable or a key is activated/inactivated
-        RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly); //ImageRendering changes without a composition change when any other param is changed
+        RenderingChanged(EOdysseyRenderingChangeType::Composition, EOdysseyRenderingChangeFlags::EditorOnly); //Composition could change if lighttable or a key is activated/inactivated
+        RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly); //ImageRendering changes without a composition change when any other param is changed
         mOnLighttableChanged.Broadcast();
     }
 }

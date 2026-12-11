@@ -320,6 +320,14 @@ public:
 
 protected:
     virtual bool BuildsCompositeContent() const override { return true; }
+
+    /**
+     * Appends to a rendering composition the lists of the children this layer shows on a frame, in order, then the
+     * entry of this layer again: the two entries of the layer bracket its children, so the list tells which layer
+     * holds which.
+     */
+    void AppendChildrenRenderingComposition(TArray<FOdysseyRenderingCompositionEntry>& InOutComposition, uint64 RenderType, int32 Frame) const;
+
     bool BuildRenderChildrenPipeline( IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction, const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const;
 
 #if WITH_EDITOR

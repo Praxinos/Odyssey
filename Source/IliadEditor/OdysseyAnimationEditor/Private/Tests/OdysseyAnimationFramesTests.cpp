@@ -17,6 +17,7 @@
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageState.h"
 #include "OdysseyAnimationLayer.h"
+#include "OdysseyAnimationLayerFolder.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationRunTable.h"
@@ -180,6 +181,28 @@ UOdysseyAnimationLayer* AddSecondLayerCells(const TNotNull<UOdysseyAnimation*> A
     return Layer;
 }
 
+/** Adds, over the layer of MakeAnimation(), an empty half transparent folder, and returns it. */
+UOdysseyLayer* AddHalfTransparentFolder(const TNotNull<UOdysseyAnimation*> Animation)
+{
+    UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
+    UClass* const FolderClass = UOdysseyAnimationLayerFolder::StaticClass();
+    UOdysseyLayer* const Folder = LayerStack->AddLayer(FolderClass);
+    Folder->SetOpacity(0.5f);
+    return Folder;
+}
+
+/** Returns the ids of the nodes the first frame of an animation is rendered from, each once, in the order they are first listed. */
+TArray<FGuid> ListedNodeIds(const TNotNull<const UOdysseyAnimation*> Animation)
+{
+    const TArray<FOdysseyRenderingCompositionEntry> Composition = Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
+    TArray<FGuid> Ids;
+    for (const FOdysseyRenderingCompositionEntry& Entry : Composition)
+    {
+        Ids.AddUnique(Entry.Id);
+    }
+    return Ids;
+}
+
 /** Saves an animation and returns how many images the save rendered. */
 int32 SaveAndCountRenderedImages(FAutomationTestBase& Test, const FSavedAnimation& Animation, const TCHAR* What)
 {
@@ -257,7 +280,7 @@ bool FOdysseyAnimationFramesSaveUnchangedPixelsTest::RunTest(const FString& Para
     }
 
     UOdysseyAnimationCellImageRaster* const RevisedCell = Cell(SavedAnimation, 1);
-    RevisedCell->RenderingChanged();
+    RevisedCell->RenderingChanged(EOdysseyRenderingChangeType::Pixels);
     SaveAndCheckReuse(*this, Animation, TEXT("Unchanged pixels"), {EExpectedImage::Reused, EExpectedImage::Reused});
     const TConstArrayView<FOdysseyAnimationImage> Images = SavedAnimation->GetImages();
     TestEqual(TEXT("Saved image count"), Images.Num(), 2);
@@ -335,8 +358,67 @@ bool FOdysseyAnimationFramesSaveReactivatedLayerTest::RunTest(const FString& Par
 
     Layer->SetIsActivated(false);
     Layer->SetIsActivated(true);
-    SaveAndCheckReuse(*this, Animation, TEXT("Reactivated layer"), {EExpectedImage::Reused, EExpectedImage::Reused});
+    const int32 NumRendered = SaveAndCountRenderedImages(*this, Animation, TEXT("Reactivated layer"));
+    TestEqual(TEXT("Images rendered after the layer is shown again"), NumRendered, 0);
     CheckImagePixels(*this, SavedAnimation, TEXT("Reactivated layer"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveLayerIntoFolderTest, "Odyssey.Animation.Frames.Save.LayerMovedIntoFolderRendersItsFrames", Odyssey::AnimationEditorTests::Flags)
+/** A layer moved into a folder is composited with the folder, although the frames show the same nodes in the same order: its frames are rendered. */
+bool FOdysseyAnimationFramesSaveLayerIntoFolderTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const LayerCell = Cell(SavedAnimation, 0);
+    UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
+    UOdysseyLayer* const Folder = AddHalfTransparentFolder(SavedAnimation);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    const TArray<FGuid> IdsBefore = ListedNodeIds(SavedAnimation);
+    UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(SavedAnimation);
+    LayerStack->MoveLayer(Layer, Folder);
+    const TArray<FGuid> IdsAfter = ListedNodeIds(SavedAnimation);
+    TestEqual(TEXT("The frame shows the same nodes in the same order"), IdsAfter, IdsBefore);
+    TestEqual(TEXT("The layer is in the folder"), Layer->GetParent(), Folder);
+    SaveAndCheckReuse(*this, Animation, TEXT("Layer moved into a folder"), {EExpectedImage::Rendered, EExpectedImage::Rendered});
+    CheckImagePixels(*this, SavedAnimation, TEXT("Layer moved into a folder"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveLayerMovedBackTest, "Odyssey.Animation.Frames.Save.LayerMovedBackRendersNothing", Odyssey::AnimationEditorTests::Flags)
+/** A layer moved into a folder then back to its place leaves every frame as saved: no image is rendered. */
+bool FOdysseyAnimationFramesSaveLayerMovedBackTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    const FSavedAnimation Animation(MountPoint);
+    UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const LayerCell = Cell(SavedAnimation, 0);
+    UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
+    UOdysseyLayer* const Folder = AddHalfTransparentFolder(SavedAnimation);
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("First save"), bSaved))
+    {
+        return false;
+    }
+
+    UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(SavedAnimation);
+    LayerStack->MoveLayer(Layer, Folder);
+    // Back under the folder, where the layer was.
+    LayerStack->MoveLayer(Layer, nullptr, 1);
+    TestNotEqual(TEXT("The layer is out of the folder"), Layer->GetParent(), Folder);
+    const int32 NumRendered = SaveAndCountRenderedImages(*this, Animation, TEXT("Layer moved back"));
+    TestEqual(TEXT("Images rendered after the layer is moved back"), NumRendered, 0);
+    CheckImagePixels(*this, SavedAnimation, TEXT("Layer moved back"));
     return true;
 }
 

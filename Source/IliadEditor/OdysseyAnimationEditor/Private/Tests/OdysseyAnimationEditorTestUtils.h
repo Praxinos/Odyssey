@@ -441,7 +441,7 @@ public:
                 ++NumEditorOnlyChanges;
             }
 
-            if (Event.GetType() == FOdysseyRenderingChangedEvent::kCompositionChange)
+            if (Event.GetType() == EOdysseyRenderingChangeType::Composition)
             {
                 ++NumCompositionChanges;
             }

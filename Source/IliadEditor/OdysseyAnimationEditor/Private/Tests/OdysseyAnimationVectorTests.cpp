@@ -335,6 +335,56 @@ bool FOdysseyAnimationVectorUndoCellsTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorAddedCellRevisionTest, "Odyssey.Animation.Vector.AddedCellRevisesLayer", Odyssey::AnimationVectorTests::Flags)
+
+/** A cell added to a vector layer may change the inbetweens of the other cells, which their frames do not list: the layer takes a new revision. */
+bool FOdysseyAnimationVectorAddedCellRevisionTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UClass* const LayerClass = UOdysseyAnimationLayerImageVector::StaticClass();
+    UClass* const CellClass = UOdysseyAnimationCellImageVector::StaticClass();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8, LayerClass, CellClass);
+    const TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationCellImageVector* const First = FirstVectorCell(Animation.Get());
+    UOdysseyAnimationLayer* const Layer = First->GetLayer();
+    const FOdysseyRenderingCompositionEntry Before = Layer->GetRenderingCompositionEntry();
+
+    Layer->AddCell(CellClass);
+
+    const FOdysseyRenderingCompositionEntry After = Layer->GetRenderingCompositionEntry();
+    TestFalse(TEXT("The revision of the layer is kept"), After == Before);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorUndoCellsRevisionTest, "Odyssey.Animation.Vector.UndoCellsRevisesLayer", Odyssey::AnimationVectorTests::Flags)
+
+/** Undoing a cell added to a vector layer may change the inbetweens of the other cells, as adding it did: the layer takes a new revision. */
+bool FOdysseyAnimationVectorUndoCellsRevisionTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationVectorTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UClass* const LayerClass = UOdysseyAnimationLayerImageVector::StaticClass();
+    UClass* const CellClass = UOdysseyAnimationCellImageVector::StaticClass();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8, LayerClass, CellClass);
+    const TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationCellImageVector* const First = FirstVectorCell(Animation.Get());
+    UOdysseyAnimationLayer* const Layer = First->GetLayer();
+    {
+        const FScopedTransaction Transaction(NSLOCTEXT("OdysseyAnimationVectorTests", "AddCellToUndo", "Add a cell"));
+        Layer->Modify();
+        Layer->AddCell(CellClass);
+    }
+    const FOdysseyRenderingCompositionEntry Before = Layer->GetRenderingCompositionEntry();
+
+    const bool bUndone = GEditor->UndoTransaction();
+
+    TestTrue(TEXT("Undo the added cell"), bUndone);
+    const FOdysseyRenderingCompositionEntry After = Layer->GetRenderingCompositionEntry();
+    TestFalse(TEXT("The revision of the layer is kept"), After == Before);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorPersistenceTest, "Odyssey.Animation.Vector.Persistence", Odyssey::AnimationVectorTests::Flags)
 
 /**

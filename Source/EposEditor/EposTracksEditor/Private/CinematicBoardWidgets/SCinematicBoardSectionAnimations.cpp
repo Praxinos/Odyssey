@@ -1258,7 +1258,7 @@ SCinematicBoardSectionAnimationTimelineKeys::OnAnimationChanged( const FOdysseyR
     if( EnumHasAnyFlags(iEvent.GetFlags(), EOdysseyRenderingChangeFlags::Interactive) )
         return;
 
-    if( iEvent.GetType() == FOdysseyRenderingChangedEvent::kValueChange )
+    if( iEvent.GetType() == EOdysseyRenderingChangeType::Pixels )
     {
         FCinematicBoardSection* board_section = mBoardSection.Pin().Get();
         const UMovieSceneSubSection* subsection_object = &board_section->GetSubSectionObject();

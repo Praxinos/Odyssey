@@ -25,7 +25,8 @@
 /**
  * The display state of an animation (lighttable, dimming of the other layers, out of pegs) is shown by editor renders only.
  * Changing it announces a change, so that the views refresh, and keeps the composition of the final renders, revisions included,
- * so that the images rendered from it stay valid. Changing what the final renders show gives the composition a new revision.
+ * so that the images rendered from it stay valid. Changing what a node itself draws in the final renders gives the node a new
+ * revision; changing which nodes a frame shows keeps the revisions.
  */
 namespace Odyssey::AnimationDisplayStateTests
 {
@@ -82,7 +83,7 @@ bool FOdysseyRenderingAbilityEditorOnlyChangeTest::RunTest(const FString& Parame
     const FGuid NodeId = Node->GetRenderingId();
     const FRenderingChangeCounter Changes(NodeId);
 
-    Node->RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+    Node->RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
 
     const FOdysseyRenderingCompositionEntry After = Node->GetRenderingCompositionEntry();
     TestTrue(TEXT("The revision is kept"), After == Before);
@@ -91,9 +92,9 @@ bool FOdysseyRenderingAbilityEditorOnlyChangeTest::RunTest(const FString& Parame
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityOwnPixelsUnchangedTest, "Odyssey.Rendering.Ability.OwnPixelsUnchangedChangeKeepsRevision", Odyssey::AnimationEditorTests::Flags)
-/** A change of the composition of a node that leaves what the node draws is announced and keeps its revision. */
-bool FOdysseyRenderingAbilityOwnPixelsUnchangedTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityCompositionChangeTest, "Odyssey.Rendering.Ability.CompositionChangeKeepsRevision", Odyssey::AnimationEditorTests::Flags)
+/** A change of the nodes a node is rendered from is announced and keeps the revision of the node. */
+bool FOdysseyRenderingAbilityCompositionChangeTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
@@ -103,7 +104,7 @@ bool FOdysseyRenderingAbilityOwnPixelsUnchangedTest::RunTest(const FString& Para
     const FGuid NodeId = Node->GetRenderingId();
     const FRenderingChangeCounter Changes(NodeId);
 
-    Node->RenderingCompositionChanged(EOdysseyRenderingChangeFlags::OwnPixelsUnchanged);
+    Node->RenderingChanged(EOdysseyRenderingChangeType::Composition);
 
     const FOdysseyRenderingCompositionEntry After = Node->GetRenderingCompositionEntry();
     TestTrue(TEXT("The revision is kept"), After == Before);
@@ -123,7 +124,7 @@ bool FOdysseyRenderingAbilityEditorOnlyCompositionChangeTest::RunTest(const FStr
     const FGuid NodeId = Node->GetRenderingId();
     const FRenderingChangeCounter Changes(NodeId);
 
-    Node->RenderingCompositionChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+    Node->RenderingChanged(EOdysseyRenderingChangeType::Composition, EOdysseyRenderingChangeFlags::EditorOnly);
 
     const FOdysseyRenderingCompositionEntry After = Node->GetRenderingCompositionEntry();
     TestTrue(TEXT("The revision is kept"), After == Before);
@@ -143,7 +144,7 @@ bool FOdysseyRenderingAbilityEditorOnlyEventTest::RunTest(const FString& Paramet
     const FGuid NodeId = Node->GetRenderingId();
     const FRenderingChangeCounter Changes(NodeId);
 
-    Node->RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+    Node->RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
 
     TestEqual(TEXT("Announced changes of the image"), Changes.GetNumValueChanges(), 1);
     TestEqual(TEXT("Changes announced as editor-only"), Changes.GetNumEditorOnlyChanges(), 1);
@@ -161,10 +162,27 @@ bool FOdysseyRenderingAbilityPlainEventTest::RunTest(const FString& Parameters)
     const FGuid NodeId = Node->GetRenderingId();
     const FRenderingChangeCounter Changes(NodeId);
 
-    Node->RenderingChanged();
+    Node->RenderingChanged(EOdysseyRenderingChangeType::Pixels);
 
     TestEqual(TEXT("Announced changes of the image"), Changes.GetNumValueChanges(), 1);
     TestEqual(TEXT("Changes announced as editor-only"), Changes.GetNumEditorOnlyChanges(), 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityPixelsChangeTest, "Odyssey.Rendering.Ability.PixelsChangeRevises", Odyssey::AnimationEditorTests::Flags)
+/** A change of what a node itself draws in the final renders gives the node a new revision. */
+bool FOdysseyRenderingAbilityPixelsChangeTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationDisplayStateTests;
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
+    UOdysseyAnimation* const AnimationObject = Animation.Get();
+    UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
+    const FOdysseyRenderingCompositionEntry Before = Node->GetRenderingCompositionEntry();
+
+    Node->RenderingChanged(EOdysseyRenderingChangeType::Pixels);
+
+    const FOdysseyRenderingCompositionEntry After = Node->GetRenderingCompositionEntry();
+    TestFalse(TEXT("The revision is kept"), After == Before);
     return true;
 }
 

@@ -124,7 +124,7 @@ void
 UOdysseyTextureLayerImageVector::ColorSettingsChanged()
 {
     // The content renders the scene again for the new sRGB setting when displayed.
-    RenderingChanged();
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels);
 }
 
 void
@@ -293,7 +293,7 @@ UOdysseyTextureLayerImageVector::SetIsWireframe(bool Value)
     bIsWireframe = Value;
     FOdysseyVectorContent& Content = GetVectorContent();
     Content.OnDrawingFlagsChanged();
-    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }
@@ -307,7 +307,7 @@ UOdysseyTextureLayerImageVector::SetIsColored(bool Value)
     bIsColored = Value;
     FOdysseyVectorContent& Content = GetVectorContent();
     Content.OnDrawingFlagsChanged();
-    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }

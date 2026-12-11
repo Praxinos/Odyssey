@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "OdysseyRenderingChangeFlags.h"
+#include "OdysseyRenderingChangeType.h"
 #include "OdysseyRenderingCompositionEntry.h"
 #include "OdysseyRenderingType.h"
 #include "UObject/Interface.h"
@@ -14,24 +15,19 @@
 class ODYSSEYRENDERING_API FOdysseyRenderingChangedEvent
 {
 public:
-    enum eEventType
-    {
-        kValueChange,
-        kCompositionChange
-    };
+    /** Builds the event of a change of a type and a kind, of the node of an id, over areas of its image. */
+    FOdysseyRenderingChangedEvent(EOdysseyRenderingChangeType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects);
 
 public:
-    FOdysseyRenderingChangedEvent(eEventType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects);
-
-public:
-    eEventType GetType() const;
+    /** Returns what the change is about, as given to IOdysseyRenderingAbility::RenderingChanged(). */
+    EOdysseyRenderingChangeType GetType() const;
     /** Returns what kind of change it is, as given to IOdysseyRenderingAbility::RenderingChanged(). */
     EOdysseyRenderingChangeFlags GetFlags() const;
     const FGuid& GetId() const;
     const TArray<FIntRect>& GetRects() const;
 
 private:
-    eEventType mType;
+    EOdysseyRenderingChangeType mType;
     EOdysseyRenderingChangeFlags mFlags;
     FGuid mId;
     TArray<FIntRect> mRects;
@@ -61,19 +57,26 @@ public:
 
 public:
     /**
-     * Announces a change of what this ability renders, after giving this ability a new revision unless the change is
-     * editor-only or leaves what this ability itself draws unchanged. Every change of what this ability renders calls
+     * Announces a change of what this ability renders. A change of what this ability itself draws, over its whole
+     * rect, gives it a new revision first, unless the change is editor-only. A change of the nodes it is rendered
+     * from keeps its revision: the nodes each frame lists tell it. Every change of what this ability renders calls
      * one of these, on this ability or on a node whose GetRenderingComposition() always lists it.
      *
+     * @param iType What the change is about.
      * @param iFlags What kind of change it is. Listeners receive a change that keeps the revision like any other, and
-     *        read its kind from the event.
+     *        read its type and kind from the event.
      */
-    void RenderingChanged(EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None); //Changes the whole rect
+    void RenderingChanged(EOdysseyRenderingChangeType iType, EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None);
+
+    /** Announces a change of what this ability itself draws in the given areas, as an EOdysseyRenderingChangeType::Pixels change. */
     void RenderingChanged(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None);
-    void RenderingCompositionChanged(EOdysseyRenderingChangeFlags iFlags = EOdysseyRenderingChangeFlags::None);
 
     /**
      * @brief Returns the nodes an image of this ability is rendered from, this one first, with their revisions
+     *
+     * A layer that composites children lists itself, the lists of the children it shows in order, then itself
+     * again. For a plain EOdysseyRenderingType::Render render, two different trees of nodes so give two different
+     * lists.
      *
      * See also UE::OdysseyRendering::GetRenderingIds.
      */
@@ -99,7 +102,7 @@ public:
     virtual FInt32Range GetFrameRange() const = 0;
 
 private:
-    /** Gives this ability a revision it never had before, unless the change is editor-only or leaves what it draws unchanged. */
+    /** Gives this ability a revision it never had before, unless the change is editor-only. */
     void Revise(EOdysseyRenderingChangeFlags iFlags);
 
     /** Tells the listeners, the early ones first, that areas of the image of this ability changed. */

@@ -722,7 +722,7 @@ UOdysseyAnimationPlayer::OnRenderingChanged(const FOdysseyRenderingChangedEvent&
     if ( !Animation )
         return;
 
-    if (iEvent.GetType() == FOdysseyRenderingChangedEvent::eEventType::kValueChange)
+    if (iEvent.GetType() == EOdysseyRenderingChangeType::Pixels)
     {
         if (mImageRenderingComposition.Contains(iEvent.GetId()))
         {
@@ -731,7 +731,7 @@ UOdysseyAnimationPlayer::OnRenderingChanged(const FOdysseyRenderingChangedEvent&
         return;
     }
 
-    if (iEvent.GetType() == FOdysseyRenderingChangedEvent::eEventType::kCompositionChange)
+    if (iEvent.GetType() == EOdysseyRenderingChangeType::Composition)
     {
         if ( !mImageRenderingComposition.Contains(iEvent.GetId()) )
             return;

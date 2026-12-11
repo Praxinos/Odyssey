@@ -179,7 +179,7 @@ UOdysseyAnimationLayerImageVector::DrawingFlagsChanged()
         {
             FOdysseyVectorContent& Content = VectorCell->GetVectorContent();
             Content.OnDrawingFlagsChanged();
-            VectorCell->RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+            VectorCell->RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
         }
     }
 }
@@ -194,7 +194,7 @@ UOdysseyAnimationLayerImageVector::SetIsWireframe(bool Value)
 
     DrawingFlagsChanged();
 
-    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }
@@ -209,7 +209,7 @@ UOdysseyAnimationLayerImageVector::SetIsColored(bool Value)
 
     DrawingFlagsChanged();
 
-    RenderingChanged(EOdysseyRenderingChangeFlags::EditorOnly);
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
 
     MarkPackageDirty();
 }
@@ -231,13 +231,22 @@ UOdysseyAnimationLayerImageVector::PostTransacted(const FTransactionObjectEvent&
 {
     // As CellsChanged(): the vector layer follows the restored cells before Super refreshes the composition.
     // The order of the cells changes only their inbetweens, which the undo of the inbetween tags redraws.
-    if (iTransactionEvent.GetEventType() == ETransactionObjectEventType::UndoRedo
-        && iTransactionEvent.GetChangedProperties().Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayerImageVector, Cells)))
+    const ETransactionObjectEventType EventType = iTransactionEvent.GetEventType();
+    const TArray<FName>& ChangedPropertyNames = iTransactionEvent.GetChangedProperties();
+    const bool bCellsChanged = ChangedPropertyNames.Contains(GET_MEMBER_NAME_CHECKED(UOdysseyAnimationLayerImageVector, Cells));
+    const bool bCellsRestored = EventType == ETransactionObjectEventType::UndoRedo && bCellsChanged;
+    if (bCellsRestored)
     {
         UpdateSharedEnv();
     }
 
     Super::PostTransacted(iTransactionEvent);
+
+    if (bCellsRestored)
+    {
+        // As in CellsChanged(): the inbetween cells are drawn from their neighbours.
+        RenderingChanged(EOdysseyRenderingChangeType::Pixels);
+    }
 }
 
 TSharedPtr<IOdysseyMedia>
@@ -793,6 +802,9 @@ UOdysseyAnimationLayerImageVector::CellsChanged()
     UpdateSharedEnv();
 
     Super::CellsChanged();
+
+    // An inbetween cell is drawn from its neighbours, which a frame showing it does not list: the layer is revised.
+    RenderingChanged(EOdysseyRenderingChangeType::Pixels);
 }
 
 #undef LOCTEXT_NAMESPACE
