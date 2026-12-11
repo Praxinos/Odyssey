@@ -560,8 +560,14 @@ UOdysseyAnimationPlayer::UpdateTexture()
         mRenderedType = renderType;
 
         RenderTarget->WaitForPendingInitOrStreaming();
-        Animation->Render_GameThread(RenderTarget, renderType, &RenderContext);
-        RenderTarget->UpdateResourceImmediate(false); //Update MipMaps
+        {
+            TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimationPlayer::RenderFrame);
+            Animation->Render_GameThread(RenderTarget, renderType, &RenderContext);
+        }
+        {
+            TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimationPlayer::UpdateTargetMips);
+            RenderTarget->UpdateResourceImmediate(false);
+        }
 
         mInvalidTileMap.Clear();
         return;
@@ -593,6 +599,8 @@ UOdysseyAnimationPlayer::UpdateTexture()
 bool
 UOdysseyAnimationPlayer::AcquireCookedImage(FOdysseyRenderContext& InOutRenderContext)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimationPlayer::AcquireCookedImage);
+
     FOdysseyAnimationRenderContext& AnimationContext = InOutRenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>();
     const FFrameNumber FrameNumber = AnimationContext.Frame.Get(FFrameNumber(0));
     const int32 Frame = FrameNumber.Value;

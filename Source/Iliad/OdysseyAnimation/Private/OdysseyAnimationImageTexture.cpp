@@ -4,6 +4,7 @@
 #include "OdysseyAnimationImageTexture.h"
 
 #include "PixelFormat.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
@@ -40,6 +41,7 @@ void
 FOdysseyAnimationImageTexture::AddDrawPass(FRDGBuilder& GraphBuilder, const FRDGTextureRef Destination, const FIntRect& SourceRect, const FIntRect& DestinationRect) const
 {
     check(IsInRenderingThread());
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyAnimationImageTexture::AddDrawPass);
 
     if (!Texture.IsValid())
     {
@@ -56,6 +58,8 @@ FOdysseyAnimationImageTexture::AddDrawPass(FRDGBuilder& GraphBuilder, const FRDG
 void
 FOdysseyAnimationImageTexture::Upload_RenderThread(FRHICommandListImmediate& RHICmdList, const FOdysseyAnimationCookedImageDesc& Desc, const FIoBuffer& Block)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyAnimationImageTexture::Upload_RenderThread);
+
     bool bCanReceiveBlock = false;
     if (Texture.IsValid())
     {
@@ -65,6 +69,7 @@ FOdysseyAnimationImageTexture::Upload_RenderThread(FRHICommandListImmediate& RHI
 
     if (!bCanReceiveBlock)
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyAnimationImageTexture::CreateTexture);
         // sRGB: the images of an animation are sRGB encoded, as the textures they replace.
         FRHITextureCreateDesc CreateDesc = FRHITextureCreateDesc::Create2D(TEXT("OdysseyAnimationImage"), Desc.Extent, Desc.PixelFormat);
         CreateDesc.SetNumMips(Desc.NumMips);

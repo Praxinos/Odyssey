@@ -5,6 +5,7 @@
 
 #include "Containers/Array.h"
 #include "Containers/ContainerAllocationPolicies.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #include "OdysseyAnimationCookedImageDesc.h"
 #include "OdysseyAnimationCookedImages.h"
@@ -37,6 +38,7 @@ void
 FOdysseyAnimationImageStream::Request(const TConstArrayView<int32> ImageIndices)
 {
     check(IsInGameThread());
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyAnimationImageStream::Request);
 
     // The position of an image in this array is its rank.
     TArray<int32, TInlineAllocator<Capacity>> KeptIndices;
@@ -112,6 +114,7 @@ TSharedPtr<const FOdysseyAnimationImageTexture>
 FOdysseyAnimationImageStream::Acquire(const int32 ImageIndex, const EOdysseyAnimationLateImageBehaviour Behaviour)
 {
     check(IsInGameThread());
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyAnimationImageStream::Acquire);
 
     if (!IsImageIndex(ImageIndex) || FailedImages.Contains(ImageIndex))
     {
@@ -137,6 +140,8 @@ FOdysseyAnimationImageStream::Acquire(const int32 ImageIndex, const EOdysseyAnim
             return nullptr;
         }
 
+        // One event per image that is not read when its frame is shown.
+        TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyAnimationImageStream::WaitForLateImage);
         Read.Prioritize(AIOP_CriticalPath);
         Read.Wait();
     }
@@ -222,6 +227,7 @@ void
 FOdysseyAnimationImageStream::StartRead(FSlot& Slot, const int32 ImageIndex, const int32 Rank)
 {
     check(Slot.ImageIndex == INDEX_NONE);
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyAnimationImageStream::StartRead);
 
     FOdysseyAnimationCookedImageRead Read = CookedImages.CreateReadRequest(ImageIndex, AIOP_Low);
     Slot.Read = MakeUnique<FOdysseyAnimationCookedImageRead>(MoveTemp(Read));
