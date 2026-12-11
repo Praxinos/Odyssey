@@ -739,10 +739,8 @@ struct FOdysseyAnimationObjectVersion
         // Layers are blended with sRGB encoded colors unless bLinearCompositing is set
         EncodedCompositingByDefault,
 
-        // Editor saves bake frames as editor-only pixels instead of frame textures, which only cooks build
-        FramesBakedAsEditorPixels,
-
-        // Editor saves store each distinct image once, as editor-only pixels, and the runs of frames showing them
+        // Editor saves store each distinct image once, as editor-only pixels, with the runs of frames showing them,
+        // instead of frame textures, which only cooks build
         FramesStoredAsImagesAndRuns,
 
         // -----<new versions can be added above this line>-------------------------------------------------
@@ -757,33 +755,6 @@ struct FOdysseyAnimationObjectVersion
 const FGuid FOdysseyAnimationObjectVersion::GUID(0x6A2F43C1, 0x8B0E4D27, 0x9C5A1E73, 0x40D8B612);
 FDevVersionRegistration GRegisterOdysseyAnimationObjectVersion(FOdysseyAnimationObjectVersion::GUID, FOdysseyAnimationObjectVersion::LatestVersion, TEXT("OdysseyAnimation"));
 }
-
-#if WITH_EDITORONLY_DATA
-namespace UE::OdysseyAnimation::Private
-{
-/** Reads past the frames a FramesBakedAsEditorPixels save wrote: no asset in production has them, so they are not converted. */
-void
-DiscardBakedFrames(FArchive& Ar, const TNotNull<UObject*> Owner)
-{
-    int32 NumFrames = 0;
-    Ar << NumFrames;
-    for (int32 FrameIndex = 0; FrameIndex < NumFrames; FrameIndex++)
-    {
-        int32 Exposure = 0;
-        Ar << Exposure;
-        TArray<FGuid> RenderingIds;
-        Ar << RenderingIds;
-        FIntPoint Size = FIntPoint::ZeroValue;
-        Ar << Size;
-
-        // Not registered: the payload is never loaded.
-        const bool bAllowRegister = false;
-        UE::Serialization::FEditorBulkData Pixels;
-        Pixels.Serialize(Ar, Owner, bAllowRegister);
-    }
-}
-}
-#endif
 
 #if WITH_EDITOR
 bool
@@ -827,10 +798,6 @@ UOdysseyAnimation::SerializeImages(FArchive& Ar)
     if (Version >= FOdysseyAnimationObjectVersion::FramesStoredAsImagesAndRuns)
     {
         Images.Serialize(Ar, this);
-    }
-    else if (Version == FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
-    {
-        UE::OdysseyAnimation::Private::DiscardBakedFrames(Ar, this);
     }
 }
 
@@ -897,13 +864,9 @@ UOdysseyAnimation::PostLoad()
     const UPackage* Package = GetPackage();
     const bool bIsCooked = Package->HasAnyPackageFlags(PKG_Cooked);
     const int32 Version = GetLinkerCustomVersion(FOdysseyAnimationObjectVersion::GUID);
-    if (!bIsCooked && Version < FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
+    if (!bIsCooked && Version < FOdysseyAnimationObjectVersion::FramesStoredAsImagesAndRuns)
     {
         MigrateLegacyFrameTextures();
-    }
-    else if (!bIsCooked && Version == FOdysseyAnimationObjectVersion::FramesBakedAsEditorPixels)
-    {
-        UE_LOGF(LogOdysseyAnimation, Warning, "%ls was saved by a development version whose frames are not kept: save it in the editor to render its images.", *GetPathName());
     }
 #endif
 
