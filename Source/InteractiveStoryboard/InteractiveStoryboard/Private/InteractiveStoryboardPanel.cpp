@@ -70,6 +70,26 @@ UInteractiveStoryboardPanel::IsOutputValue( FName Value ) const
     return !Value.IsNone() && GetOutputValues().Contains( Value );
 }
 
+#if WITH_EDITOR
+
+TOptional<FIntPoint>
+UInteractiveStoryboardPanel::GetEditorNodePosition() const
+{
+    if( !bHasEditorNodePosition )
+        return TOptional<FIntPoint>();
+
+    return EditorNodePosition;
+}
+
+void
+UInteractiveStoryboardPanel::SetEditorNodePosition( const FIntPoint& Position )
+{
+    EditorNodePosition = Position;
+    bHasEditorNodePosition = true;
+}
+
+#endif // WITH_EDITOR
+
 void
 UInteractiveStoryboardPanel::PostInitProperties() //override
 {

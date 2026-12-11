@@ -100,6 +100,23 @@ public:
     int32 RemoveLinks( const FInteractiveStoryboardEndpoint& Source );
 
     /**
+     * Remove the links leading to a target.
+     *
+     * Return the number of removed links.
+     */
+    int32 RemoveLinksTo( const FInteractiveStoryboardEndpoint& Target );
+
+    /**
+     * Return true if a link from a source to a target is valid.
+     *
+     * The source must be an input value of the board, or an output
+     * value of one of its panels. The target must be an input value of
+     * one of its panels, or an output value of the board.
+     * When the link is not valid, OutReason (if not null) tells why.
+     */
+    bool CanLink( const FInteractiveStoryboardEndpoint& Source, const FInteractiveStoryboardEndpoint& Target, FText* OutReason = nullptr ) const;
+
+    /**
      * Return where a source leads to.
      *
      * The source is an input value of the board, or an output value of
@@ -142,6 +159,21 @@ public:
     FText GetPanelDisplayName( UInteractiveStoryboardPanel* Panel ) const;
 
 #if WITH_EDITOR
+    /**
+     * Return the position, in the board editor, of the node of an input
+     * value (bIsInput) or of an output value of the board.
+     *
+     * Return an unset value if the node was never placed: the board
+     * editor then chooses a position.
+     */
+    TOptional<FIntPoint> GetBoardValueNodePosition( FName Value, bool bIsInput ) const;
+
+    /**
+     * Set the position, in the board editor, of the node of an input
+     * value (bIsInput) or of an output value of the board.
+     */
+    void SetBoardValueNodePosition( FName Value, bool bIsInput, const FIntPoint& Position );
+
     //~ Begin UObject
     virtual EDataValidationResult IsDataValid( FDataValidationContext& Context ) const override;
     virtual void PreEditChange( FProperty* PropertyAboutToChange ) override;
@@ -179,8 +211,8 @@ private:
 
 #if WITH_EDITOR
     /**
-     * Rename the board values of the links, after a value of InputValues
-     * or OutputValues is renamed.
+     * Rename the board values of the links and of the node positions,
+     * after a value of InputValues or OutputValues is renamed.
      */
     void RenameBoardValuesInLinks( const TArray<FName>& OldValues, const TArray<FName>& NewValues, bool bIsInput );
 #endif
@@ -222,5 +254,13 @@ private:
 
     /** OutputValues before the current edition, to rename the links. */
     TOptional<TArray<FName>> OutputValuesBeforeEdit;
+
+    /** Positions of the nodes of the input values, in the board editor. */
+    UPROPERTY()
+    TMap<FName, FIntPoint> InputNodePositions;
+
+    /** Positions of the nodes of the output values, in the board editor. */
+    UPROPERTY()
+    TMap<FName, FIntPoint> OutputNodePositions;
 #endif
 };
