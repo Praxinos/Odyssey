@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 
 #if WITH_EDITORONLY_DATA
+#include "IO/IoHash.h"
 #include "Memory/SharedBuffer.h"
 #include "Misc/NotNull.h"
 #include "Serialization/EditorBulkData.h"
@@ -54,6 +55,9 @@ public:
 
     /** Returns whether the pixels show what the content of the animation renders. */
     EOdysseyAnimationImageState GetState() const;
+
+    /** Returns the hash of the pixels, without loading them. */
+    FIoHash GetPixelsHash() const;
 
     /** Returns whether both images have the same size and the same pixels, without loading them. */
     bool HasSamePixelsAs(const FOdysseyAnimationImage& Other) const;

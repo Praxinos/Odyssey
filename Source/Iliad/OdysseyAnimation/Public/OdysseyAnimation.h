@@ -9,6 +9,7 @@
 #include "Interfaces/Interface_AssetUserData.h"
 #include "UObject/SoftObjectPath.h"
 
+#include "OdysseyAnimationCompression.h"
 #include "OdysseyAnimationCookedFrames.h"
 #include "OdysseyAnimationImageSet.h"
 #include "OdysseyAnimationRunTable.h"
@@ -383,6 +384,22 @@ private:
 #if WITH_EDITORONLY_DATA
     /** The images of GetImages(); updated at each editor save and serialized by Serialize(). */
     FOdysseyAnimationImageSet Images;
+
+    /**
+     * The texture compression the images are cooked with, on the platforms that have no entry in Platform Compression
+     * nor in the settings of the project.
+     */
+    UPROPERTY(EditAnywhere, Category="Odyssey|Animation|Compression")
+    FOdysseyAnimationCompression Compression;
+
+    /**
+     * The texture compression the images are cooked with on some platforms.
+     *
+     * A key is the name of a platform, such as Windows or Android, or of a group of platforms, such as Desktop or Mobile.
+     * The entry of a platform is used before the entry of its group, and both before the settings of the project.
+     */
+    UPROPERTY(EditAnywhere, Category="Odyssey|Animation|Compression")
+    TMap<FName, FOdysseyAnimationCompression> PlatformCompression;
 #endif
 
 #if WITH_EDITOR

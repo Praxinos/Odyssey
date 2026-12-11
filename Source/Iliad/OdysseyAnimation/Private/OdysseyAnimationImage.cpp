@@ -83,6 +83,13 @@ FOdysseyAnimationImage::GetState() const
     return State;
 }
 
+FIoHash
+FOdysseyAnimationImage::GetPixelsHash() const
+{
+    // The payload id is the hash of the pixels.
+    return Pixels.GetPayloadId();
+}
+
 bool
 FOdysseyAnimationImage::HasSamePixelsAs(const FOdysseyAnimationImage& Other) const
 {

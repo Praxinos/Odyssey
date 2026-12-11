@@ -78,14 +78,19 @@ namespace UnrealBuildTool.Rules
                 );
 
             //--- Editor Only Dependencies
-            // Editor-only code (texture export of an animation) relies on editor modules
+            // Editor-only code (texture export of an animation, compression of its images at a cook) relies on editor modules
 
             if (Target.Type == TargetType.Editor)
             {
                 PrivateDependencyModuleNames.AddRange(
                     new string[] {
                         "AssetTools",
+                        "DerivedDataCache",
                         "ImageCore",
+                        "TargetPlatform",
+                        "TextureBuildUtilities",
+                        "TextureCompressor",
+                        "TextureFormat",
                         "UnrealEd",
                     }
                 );
