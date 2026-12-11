@@ -5,6 +5,8 @@
 
 #if WITH_EDITORONLY_DATA
 #include "Algo/Compare.h"
+#include "Compression/CompressedBuffer.h"
+#include "Compression/OodleDataCompression.h"
 #include "Engine/Texture2D.h"
 
 #include "OdysseyAnimation.h"
@@ -18,7 +20,8 @@ FOdysseyAnimationImage::Create(const TNotNull<UObject*> Owner, const FIntPoint S
     FOdysseyAnimationImage Image;
     Image.Size = Size;
     Image.State = State;
-    Image.Pixels.SetCompressionOptions(UE::Serialization::ECompressionOptions::Default);
+    // The compressor is named: ECompressionOptions::Default leaves the payload uncompressed in the package file.
+    Image.Pixels.SetCompressionOptions(ECompressedBufferCompressor::Mermaid, ECompressedBufferCompressionLevel::VeryFast);
     Image.Pixels.UpdatePayload(MoveTemp(Pixels), Owner);
     return Image;
 }

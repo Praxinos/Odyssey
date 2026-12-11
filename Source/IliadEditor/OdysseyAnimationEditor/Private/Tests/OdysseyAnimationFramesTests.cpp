@@ -896,6 +896,47 @@ bool FOdysseyAnimationFramesAfterAutosaveTest::RunTest(const FString& Parameters
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesCompressedFileTest, "Odyssey.Animation.Frames.Save.FileCompressesImagePixels", Odyssey::AnimationEditorTests::Flags)
+/** The file of a saved animation is smaller than the pixels of its image: the pixels are compressed. */
+bool FOdysseyAnimationFramesCompressedFileTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationFramesTests;
+    FScopedDisableValidateOnSave DisableValidation;
+    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    // One empty cell of 1024 x 1024: its image is 4194304 bytes of transparent BGRA8 pixels.
+    const FSavedAnimation Animation(MountPoint, [](UPackage* InPackage) -> UOdysseyAnimation*
+    {
+        UOdysseyAnimation* const LargeAnimation = NewObject<UOdysseyAnimation>(InPackage, NAME_None, RF_Public | RF_Transactional);
+        LargeAnimation->Init(1024, 1024, EOdysseyAnimationFormat::BGRA8, 24.0f);
+        UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(LargeAnimation);
+        UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
+        UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(RasterLayerClass);
+        UOdysseyAnimationLayer* const Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);
+        UClass* const RasterCellClass = UOdysseyAnimationCellImageRaster::StaticClass();
+        Layer->AddCell(RasterCellClass);
+        return LargeAnimation;
+    });
+    const UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const bool bSaved = Animation.Save();
+    if (!TestTrue(TEXT("Save"), bSaved))
+    {
+        return false;
+    }
+
+    // The file holds the image: a small file is not the file of an animation without an image.
+    const TConstArrayView<FOdysseyAnimationImage> SavedImages = SavedAnimation->GetImages();
+    if (!TestEqual(TEXT("Saved image count"), SavedImages.Num(), 1))
+    {
+        return false;
+    }
+
+    const FString& Filename = Animation.GetFilename();
+    const int64 FileSize = IFileManager::Get().FileSize(*Filename);
+    TestTrue(TEXT("The file is written"), FileSize > 0);
+    TestTrue(TEXT("The file is smaller than a quarter of the pixels of its image"), FileSize < 1048576);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesForceBakingTest, "Odyssey.Animation.Frames.ForceBaking.RendersEveryImage", Odyssey::AnimationEditorTests::Flags)
 /** Asking an unchanged animation to render its images again makes the next save render each of them. */
 bool FOdysseyAnimationFramesForceBakingTest::RunTest(const FString& Parameters)
