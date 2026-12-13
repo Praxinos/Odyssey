@@ -6,9 +6,9 @@
 #include "OdysseyHUDElement.h"
 
 /////////////////////////////////////////////////////
-// FOdysseyHUDGrid
+// FOdysseyHUDLineSet
 // Draws a set of lines, or a cross at each of a set of marks. Crosses keep the same size on screen at any zoom level.
-class ODYSSEYHUD_API FOdysseyHUDGrid : public FOdysseyHUDElement
+class ODYSSEYHUD_API FOdysseyHUDLineSet : public FOdysseyHUDElement
 {
 public:
     /** A line to draw, in the element's reference. */

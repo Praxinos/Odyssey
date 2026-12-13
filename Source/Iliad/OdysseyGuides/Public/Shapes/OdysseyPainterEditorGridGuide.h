@@ -4,6 +4,7 @@
 #pragma once
 
 #include "OdysseyPainterEditorGuide.h"
+#include "OdysseyPainterEditorGuideSegment.h"
 #include "OdysseyPainterEditorGridGuide.generated.h"
 
 /** How a grid guide is drawn in the viewport. */
@@ -67,13 +68,6 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorGridGuideKey
     FOdysseyPainterEditorGridGuideState State;
 };
 
-/** One grid line clipped to the texture, in texture pixels. */
-struct FOdysseyPainterEditorGridGuideSegment
-{
-    FVector2D Start;
-    FVector2D End;
-};
-
 /** A visual guide made of two families of evenly spaced parallel lines, perpendicular to each other, covering the texture. */
 UCLASS(BlueprintType, EditInlineNew, DefaultToInstanced)
 class ODYSSEYGUIDES_API UOdysseyPainterEditorGridGuide : public UOdysseyPainterEditorGuide
@@ -109,7 +103,7 @@ public:
     FOdysseyPainterEditorGridGuideState& FindOrAddStateAt(int32 InFrame);
 
     /** Appends the grid lines at InFrame clipped to the texture, in texture pixels. */
-    void GetSegments(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGridGuideSegment>& OutSegments) const;
+    void GetSegments(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const;
     /** Appends the grid intersections at InFrame that lie on the texture, in texture pixels. */
     void GetIntersections(int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutIntersections) const;
 
@@ -132,7 +126,7 @@ private:
      */
     static bool FindLineIndexRange(const FVector2D& InOrigin, const FVector2D& InAxis, double InSpacing, const FVector2D& InTextureSize, int32& OutFirst, int32& OutLast);
     /** Appends the part of the infinite line through InPoint along InDirection that lies on the texture. */
-    static void AddClippedSegment(const FVector2D& InPoint, const FVector2D& InDirection, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGridGuideSegment>& OutSegments);
+    static void AddClippedLine(const FVector2D& InPoint, const FVector2D& InDirection, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments);
 
     /** Upper bounds on the lines of one axis and on the intersections, so that a tiny spacing on a large texture cannot stall the editor. */
     static constexpr int32 MaxLineCountPerAxis = 2048;

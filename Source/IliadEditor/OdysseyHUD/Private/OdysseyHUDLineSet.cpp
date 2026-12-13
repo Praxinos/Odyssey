@@ -1,11 +1,11 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyHUDGrid.h"
+#include "OdysseyHUDLineSet.h"
 #include "CanvasTypes.h"
 
 void
-FOdysseyHUDGrid::DrawHUD(const FOdysseyHUDElement::FDrawHUDParams& iParams)
+FOdysseyHUDLineSet::DrawHUD(const FOdysseyHUDElement::FDrawHUDParams& iParams)
 {
     // If we passed a customization in iParams, we use this one, else, we use the one that is in FOdysseyHUD
     const FOdysseyHUDElement::FHUDCustomization& customization = iParams.mCustomization ? *iParams.mCustomization : mCustomization;
@@ -44,14 +44,14 @@ FOdysseyHUDGrid::DrawHUD(const FOdysseyHUDElement::FDrawHUDParams& iParams)
 }
 
 void
-FOdysseyHUDGrid::SetLines(TArray<FLine>&& iLines)
+FOdysseyHUDLineSet::SetLines(TArray<FLine>&& iLines)
 {
     mLines = MoveTemp(iLines);
     mMarks.Reset();
 }
 
 void
-FOdysseyHUDGrid::SetMarks(TArray<FVector2D>&& iMarks, const FVector2D& iAxisX, const FVector2D& iAxisY)
+FOdysseyHUDLineSet::SetMarks(TArray<FVector2D>&& iMarks, const FVector2D& iAxisX, const FVector2D& iAxisY)
 {
     mMarks = MoveTemp(iMarks);
     mMarkAxisX = iAxisX;
@@ -60,19 +60,19 @@ FOdysseyHUDGrid::SetMarks(TArray<FVector2D>&& iMarks, const FVector2D& iAxisX, c
 }
 
 void
-FOdysseyHUDGrid::SetColor(const FLinearColor& iColor)
+FOdysseyHUDLineSet::SetColor(const FLinearColor& iColor)
 {
     mColor = iColor;
 }
 
 void
-FOdysseyHUDGrid::SetOpacity(float iOpacity)
+FOdysseyHUDLineSet::SetOpacity(float iOpacity)
 {
     mOpacity = FMath::Clamp(iOpacity, 0.f, 1.f);
 }
 
 void
-FOdysseyHUDGrid::SetThickness(float iThickness)
+FOdysseyHUDLineSet::SetThickness(float iThickness)
 {
     mThickness = FMath::Max(0.f, iThickness);
 }

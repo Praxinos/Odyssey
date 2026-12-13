@@ -3,18 +3,18 @@
 
 #include "OdysseyPainterEditorGridGuideVisualizer.h"
 
-#include "OdysseyHUDGrid.h"
+#include "OdysseyHUDLineSet.h"
 #include "Shapes/OdysseyPainterEditorGridGuide.h"
 
 TSharedRef<FOdysseyHUDElement> FOdysseyPainterEditorGridGuideVisualizer::CreateShape() const
 {
-    return MakeShared<FOdysseyHUDGrid>();
+    return MakeShared<FOdysseyHUDLineSet>();
 }
 
 void FOdysseyPainterEditorGridGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const
 {
     const UOdysseyPainterEditorGridGuide* GridGuide = CastChecked<UOdysseyPainterEditorGridGuide>(&InGuide);
-    FOdysseyHUDGrid& Grid = static_cast<FOdysseyHUDGrid&>(InOutShape);
+    FOdysseyHUDLineSet& LineSet = static_cast<FOdysseyHUDLineSet&>(InOutShape);
     if (GridGuide->Display == EOdysseyPainterEditorGridGuideDisplay::Marks)
     {
         FVector2D AxisX;
@@ -22,22 +22,22 @@ void FOdysseyPainterEditorGridGuideVisualizer::UpdateShape(FOdysseyHUDElement& I
         GridGuide->Evaluate(InFrame).GetAxes(AxisX, AxisY);
         TArray<FVector2D> Intersections;
         GridGuide->GetIntersections(InFrame, InTextureSize, Intersections);
-        Grid.SetMarks(MoveTemp(Intersections), AxisX, AxisY);
+        LineSet.SetMarks(MoveTemp(Intersections), AxisX, AxisY);
     }
     else
     {
-        TArray<FOdysseyPainterEditorGridGuideSegment> Segments;
+        TArray<FOdysseyPainterEditorGuideSegment> Segments;
         GridGuide->GetSegments(InFrame, InTextureSize, Segments);
-        TArray<FOdysseyHUDGrid::FLine> Lines;
+        TArray<FOdysseyHUDLineSet::FLine> Lines;
         Lines.Reserve(Segments.Num());
-        for (const FOdysseyPainterEditorGridGuideSegment& Segment : Segments)
+        for (const FOdysseyPainterEditorGuideSegment& Segment : Segments)
             Lines.Add({ Segment.Start, Segment.End });
-        Grid.SetLines(MoveTemp(Lines));
+        LineSet.SetLines(MoveTemp(Lines));
     }
 
-    Grid.SetColor(InGuide.Color);
-    Grid.SetOpacity(InGuide.Opacity);
-    Grid.SetThickness(InGuide.Thickness);
+    LineSet.SetColor(InGuide.Color);
+    LineSet.SetOpacity(InGuide.Opacity);
+    LineSet.SetThickness(InGuide.Thickness);
 }
 
 void FOdysseyPainterEditorGridGuideVisualizer::GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const

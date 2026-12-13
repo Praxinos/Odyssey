@@ -7,6 +7,7 @@
 #include "OdysseyPainterEditorGuideDetailCustomization.h"
 #include "Shapes/OdysseyPainterEditorEllipseGuide.h"
 #include "Shapes/OdysseyPainterEditorGridGuide.h"
+#include "Shapes/OdysseyPainterEditorPerspectiveGuide.h"
 #include "Shapes/OdysseyPainterEditorLineGuide.h"
 #include "Tools/GuideEditTool/OdysseyPainterEditorGuideEditTool.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
@@ -185,6 +186,7 @@ TSharedRef<SWidget> SOdysseyPainterEditorGuidesPanel::MakeAddMenu()
     MenuBuilder.AddMenuEntry(LOCTEXT("add-line-guide", "Line"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorLineGuide::StaticClass())));
     MenuBuilder.AddMenuEntry(LOCTEXT("add-ellipse-guide", "Ellipse"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorEllipseGuide::StaticClass())));
     MenuBuilder.AddMenuEntry(LOCTEXT("add-grid-guide", "Grid"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorGridGuide::StaticClass())));
+    MenuBuilder.AddMenuEntry(LOCTEXT("add-perspective-guide", "Perspective"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorPerspectiveGuide::StaticClass())));
     return MenuBuilder.MakeWidget();
 }
 
@@ -528,6 +530,8 @@ const FSlateBrush* SOdysseyPainterEditorGuidesPanel::GetTypeBrush(UOdysseyPainte
         return FOdysseyStyle::GetBrush("Shapes.Ellipse_Filled");
     else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Grid )
         return FOdysseyStyle::GetBrush("PainterEditor.Guides.Grid16");
+    else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Perspective )
+        return FOdysseyStyle::GetBrush("PainterEditor.Guides.Perspective16");
     else
         return FOdysseyStyle::GetNoBrush();
 }
