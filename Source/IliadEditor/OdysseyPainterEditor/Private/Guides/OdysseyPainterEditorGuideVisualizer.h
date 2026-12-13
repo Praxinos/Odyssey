@@ -34,4 +34,17 @@ public:
      * If the guide has keys, this edits the key at InFrame, created if missing.
      */
     virtual void SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const = 0;
+
+    /**
+     * Fills the closed outline drawn around the guide while it is edited.
+     * With an outline, dragging inside it moves the guide and dragging outside rotates it.
+     * The base fills nothing: the guide is edited through its handles only.
+     */
+    virtual void GetEditOutline(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutOutline) const;
+
+    /** Moves the guide at InFrame by InDelta. Only called for guides with an edit outline; the base does nothing. */
+    virtual void Translate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InDelta, const FVector2D& InTextureSize) const;
+
+    /** Rotates the guide at InFrame around its center by the angle from InFrom to InTo. Only called for guides with an edit outline; the base does nothing. */
+    virtual void Rotate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InFrom, const FVector2D& InTo, const FVector2D& InTextureSize) const;
 };

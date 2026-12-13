@@ -21,6 +21,8 @@ enum class EOdysseyPainterEditorGuideType : uint8
     Grid,
     /** A linear perspective with one to three editable vanishing points casting rays. */
     Perspective,
+    /** A reference image with an editable center, scale, and rotation. Strokes never snap to it. */
+    Image,
     /** Default value for UOdysseyPainterEditorGuide. */
     Undefined
 };

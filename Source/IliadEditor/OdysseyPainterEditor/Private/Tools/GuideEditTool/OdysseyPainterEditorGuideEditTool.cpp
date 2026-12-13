@@ -4,9 +4,11 @@
 #include "OdysseyPainterEditorGuideEditTool.h"
 
 #include "OdysseyPainterEditorGuideEditHUD.h"
+#include "GeomTools.h"
 #include "InputCoreTypes.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorGuideVisualizer.h"
+#include "OdysseyPainterEditorSettings.h"
 #include "OdysseyPainterEditorSource.h"
 #include "ScopedTransaction.h"
 
@@ -24,6 +26,7 @@ void UOdysseyPainterEditorGuideEditTool::SetGuide(UOdysseyPainterEditorGuide* In
 {
     Guide = InGuide;
     ActiveHandle = INDEX_NONE;
+    ActiveDrag = EOdysseyPainterEditorGuideDrag::None;
 }
 
 
@@ -40,6 +43,7 @@ bool UOdysseyPainterEditorGuideEditTool::IsActivable() const
 void UOdysseyPainterEditorGuideEditTool::Inactivate()
 {
     ActiveHandle = INDEX_NONE;
+    ActiveDrag = EOdysseyPainterEditorGuideDrag::None;
     Transaction.Reset();
     Super::Inactivate();
 }
@@ -61,20 +65,12 @@ void UOdysseyPainterEditorGuideEditTool::BeginHandleDrag(int32 HandleIndex)
 
 void UOdysseyPainterEditorGuideEditTool::DragHandle(const FVector2D& TexturePosition)
 {
-    if (ActiveHandle == INDEX_NONE || !Guide || !GetEditor())
+    int32 Frame = INDEX_NONE;
+    FVector2D TextureSize;
+    const FOdysseyPainterEditorGuideVisualizer* Visualizer = nullptr;
+    if (ActiveHandle == INDEX_NONE || !FindEditContext(Frame, TextureSize, Visualizer))
         return;
-    const TSharedPtr<FOdysseyPainterEditorSource> Source = GetEditor()->GetSource();
-    if (!Source.IsValid() || Source->Width() <= 0 || Source->Height() <= 0)
-        return;
-    // Key the frame the user sees, which differs from the current frame while paused after playback.
-    const int32 Frame = GetEditor()->GetDisplayedFrame();
-    // No frame means no animation player to key against: leave the guide untouched.
-    if (Frame == INDEX_NONE)
-        return;
-    const FOdysseyPainterEditorGuideVisualizer* Visualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType());
-    if (!Visualizer)
-        return;
-    Visualizer->SetHandlePosition(*Guide, Frame, ActiveHandle, TexturePosition, FVector2D(Source->Width(), Source->Height()));
+    Visualizer->SetHandlePosition(*Guide, Frame, ActiveHandle, TexturePosition, TextureSize);
 }
 
 void UOdysseyPainterEditorGuideEditTool::EndHandleDrag()
@@ -86,6 +82,109 @@ void UOdysseyPainterEditorGuideEditTool::EndHandleDrag()
     }
     ActiveHandle = INDEX_NONE;
     Transaction.Reset();
+}
+
+bool UOdysseyPainterEditorGuideEditTool::OnMouseDown(const FOdysseyPoint& InPointInTexture, const FKey& InKey)
+{
+    Super::OnMouseDown(InPointInTexture, InKey);
+    if (InKey != EKeys::LeftMouseButton || !Guide || !Guide->bVisible || Guide->bLocked)
+        return false;
+
+    const FVector2D Position(InPointInTexture.x, InPointInTexture.y);
+    ActiveDrag = FindDragAt(Position);
+    if (ActiveDrag == EOdysseyPainterEditorGuideDrag::None)
+        return false;
+
+    LastDragPosition = Position;
+    Transaction = MakeUnique<FScopedTransaction>(ActiveDrag == EOdysseyPainterEditorGuideDrag::Move ? LOCTEXT("move-guide", "Move Guide") : LOCTEXT("rotate-guide", "Rotate Guide"));
+    Guide->Modify();
+    return true;
+}
+
+void UOdysseyPainterEditorGuideEditTool::OnMouseHover(const FOdysseyPoint& InPointInTexture)
+{
+    Super::OnMouseHover(InPointInTexture);
+    switch (FindDragAt(FVector2D(InPointInTexture.x, InPointInTexture.y)))
+    {
+    case EOdysseyPainterEditorGuideDrag::Move:
+        mMouseCursor = EMouseCursor::GrabHand;
+        break;
+    case EOdysseyPainterEditorGuideDrag::Rotate:
+        mMouseCursor = EMouseCursorCustom::CircleClockwise;
+        break;
+    default:
+        mMouseCursor = GetDefault<UOdysseyPainterEditorSettings>()->GetToolMouseCursor();
+        break;
+    }
+}
+
+void UOdysseyPainterEditorGuideEditTool::OnMouseDrag(const FOdysseyPoint& InPointInTexture)
+{
+    Super::OnMouseDrag(InPointInTexture);
+    int32 Frame = INDEX_NONE;
+    FVector2D TextureSize;
+    const FOdysseyPainterEditorGuideVisualizer* Visualizer = nullptr;
+    if (ActiveDrag == EOdysseyPainterEditorGuideDrag::None || !FindEditContext(Frame, TextureSize, Visualizer))
+        return;
+
+    const FVector2D Position(InPointInTexture.x, InPointInTexture.y);
+    if (ActiveDrag == EOdysseyPainterEditorGuideDrag::Move)
+        Visualizer->Translate(*Guide, Frame, Position - LastDragPosition, TextureSize);
+    else
+        Visualizer->Rotate(*Guide, Frame, LastDragPosition, Position, TextureSize);
+    LastDragPosition = Position;
+}
+
+bool UOdysseyPainterEditorGuideEditTool::OnMouseUp(const FOdysseyPoint& InPointInTexture, const FKey& InKey)
+{
+    Super::OnMouseUp(InPointInTexture, InKey);
+    if (ActiveDrag == EOdysseyPainterEditorGuideDrag::None)
+        return false;
+
+    if (Guide)
+    {
+        Guide->MarkPackageDirty();
+        Guide->PostEditChange();
+    }
+    ActiveDrag = EOdysseyPainterEditorGuideDrag::None;
+    Transaction.Reset();
+    return true;
+}
+
+bool UOdysseyPainterEditorGuideEditTool::FindEditContext(int32& OutFrame, FVector2D& OutTextureSize, const FOdysseyPainterEditorGuideVisualizer*& OutVisualizer) const
+{
+    if (!Guide || !GetEditor())
+        return false;
+    const TSharedPtr<FOdysseyPainterEditorSource> Source = GetEditor()->GetSource();
+    if (!Source.IsValid() || Source->Width() <= 0 || Source->Height() <= 0)
+        return false;
+    // Key the frame the user sees, which differs from the current frame while paused after playback.
+    OutFrame = GetEditor()->GetDisplayedFrame();
+    // No frame means no animation player to key against: leave the guide untouched.
+    if (OutFrame == INDEX_NONE)
+        return false;
+    OutVisualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType());
+    if (!OutVisualizer)
+        return false;
+    OutTextureSize = FVector2D(Source->Width(), Source->Height());
+    return true;
+}
+
+EOdysseyPainterEditorGuideDrag UOdysseyPainterEditorGuideEditTool::FindDragAt(const FVector2D& InTexturePosition) const
+{
+    int32 Frame = INDEX_NONE;
+    FVector2D TextureSize;
+    const FOdysseyPainterEditorGuideVisualizer* Visualizer = nullptr;
+    if (!FindEditContext(Frame, TextureSize, Visualizer))
+        return EOdysseyPainterEditorGuideDrag::None;
+
+    TArray<FVector2D> Outline;
+    Visualizer->GetEditOutline(*Guide, Frame, TextureSize, Outline);
+    if (Outline.IsEmpty())
+        return EOdysseyPainterEditorGuideDrag::None;
+    if (FGeomTools2D::IsPointInPolygon(InTexturePosition, Outline))
+        return EOdysseyPainterEditorGuideDrag::Move;
+    return EOdysseyPainterEditorGuideDrag::Rotate;
 }
 
 bool UOdysseyPainterEditorGuideEditTool::OnKeyDown(const FKey& Key)

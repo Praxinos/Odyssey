@@ -5,15 +5,16 @@
 
 #include "OdysseyHUDElement.h"
 #include "OdysseyHUDHandle.h"
+#include "OdysseyHUDLineSet.h"
 
 class UOdysseyPainterEditorGuideEditTool;
 
-/** HUD element that draws editable handles for the guide edit tool's current guide. */
+/** HUD element that draws the edit outline and the editable handles of the guide edit tool's current guide. */
 class FOdysseyPainterEditorGuideEditHUD : public FOdysseyHUDElement
 {
 public:
-    /** Maximum number of handles a guide can expose (ellipse: center, X radius, Y radius). */
-    static constexpr int32 MaxHandles = 3;
+    /** Maximum number of handles a guide can expose (image: four corners). */
+    static constexpr int32 MaxHandles = 4;
 
     explicit FOdysseyPainterEditorGuideEditHUD(UOdysseyPainterEditorGuideEditTool* InTool);
     void BindToolCallbacks();
@@ -26,4 +27,6 @@ private:
 
     TWeakObjectPtr<UOdysseyPainterEditorGuideEditTool> Tool;
     TArray<TSharedPtr<FOdysseyHUDHandle>> Handles;
+    /** Outline of guides that are moved and rotated by dragging, drawn under the handles. */
+    TSharedPtr<FOdysseyHUDLineSet> Outline;
 };

@@ -9,7 +9,9 @@
 
 FOdysseyPainterEditorGuideEditHUD::FOdysseyPainterEditorGuideEditHUD(UOdysseyPainterEditorGuideEditTool* InTool)
     : Tool(InTool)
+    , Outline(MakeShared<FOdysseyHUDLineSet>())
 {
+    AddElement(Outline);
     for (int32 HandleIndex = 0; HandleIndex < MaxHandles; ++HandleIndex)
     {
         TSharedPtr<FOdysseyHUDHandle> Handle = MakeShared<FOdysseyHUDHandle>(FVector2D::ZeroVector);
@@ -70,9 +72,23 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
     }
     const int32 HandleCount = FMath::Min(HandlePositions.Num(), Handles.Num());
 
+    TArray<FVector2D> OutlinePoints;
+    if (bCanDrawHandles)
+    {
+        if (const FOdysseyPainterEditorGuideVisualizer* Visualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType()))
+            Visualizer->GetEditOutline(*Guide, ToolObject->GetEditor()->GetDisplayedFrame(), FVector2D(Params.mTextureWidth, Params.mTextureHeight), OutlinePoints);
+    }
+    TArray<FOdysseyHUDLineSet::FLine> OutlineLines;
+    OutlineLines.Reserve(OutlinePoints.Num());
+    for (int32 PointIndex = 0; PointIndex < OutlinePoints.Num(); ++PointIndex)
+        OutlineLines.Add({ OutlinePoints[PointIndex], OutlinePoints[(PointIndex + 1) % OutlinePoints.Num()] });
+    Outline->SetLines(MoveTemp(OutlineLines));
+
     FLinearColor HandleColor = Guide ? Guide->Color : FLinearColor::White;
     if (Guide)
         HandleColor.A *= Guide->Opacity;
+    Outline->SetColor(Guide ? Guide->Color : FLinearColor::White);
+    Outline->SetThickness(Guide ? Guide->Thickness : 1.f);
 
     for (int32 HandleIndex = 0; HandleIndex < Handles.Num(); ++HandleIndex)
     {

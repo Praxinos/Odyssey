@@ -7,6 +7,7 @@
 #include "OdysseyPainterEditorGuideDetailCustomization.h"
 #include "Shapes/OdysseyPainterEditorEllipseGuide.h"
 #include "Shapes/OdysseyPainterEditorGridGuide.h"
+#include "Shapes/OdysseyPainterEditorImageGuide.h"
 #include "Shapes/OdysseyPainterEditorPerspectiveGuide.h"
 #include "Shapes/OdysseyPainterEditorLineGuide.h"
 #include "Tools/GuideEditTool/OdysseyPainterEditorGuideEditTool.h"
@@ -187,6 +188,7 @@ TSharedRef<SWidget> SOdysseyPainterEditorGuidesPanel::MakeAddMenu()
     MenuBuilder.AddMenuEntry(LOCTEXT("add-ellipse-guide", "Ellipse"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorEllipseGuide::StaticClass())));
     MenuBuilder.AddMenuEntry(LOCTEXT("add-grid-guide", "Grid"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorGridGuide::StaticClass())));
     MenuBuilder.AddMenuEntry(LOCTEXT("add-perspective-guide", "Perspective"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorPerspectiveGuide::StaticClass())));
+    MenuBuilder.AddMenuEntry(LOCTEXT("add-image-guide", "Image"), FText(), FSlateIcon(), FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::AddGuide, UOdysseyPainterEditorImageGuide::StaticClass())));
     return MenuBuilder.MakeWidget();
 }
 
@@ -264,6 +266,8 @@ TSharedRef<ITableRow> SOdysseyPainterEditorGuidesPanel::MakeGuideRow(TWeakObject
             SNew(SButton)
             .ButtonStyle(&FOdysseyStyle::GetWidgetStyle<FButtonStyle>("SimpleButton.NoPadding"))
             .ToolTipText(this, &SOdysseyPainterEditorGuidesPanel::GetSnappingTooltip, Guide)
+            // Guides that only support Off, such as images, have nothing to cycle through.
+            .IsEnabled(Guide->SupportsSnapping(EOdysseyPainterEditorGuideSnapping::Absolute))
             .OnClicked(this, &SOdysseyPainterEditorGuidesPanel::CycleSnapping, Guide)
             [
                 SNew(SImage)
@@ -532,6 +536,8 @@ const FSlateBrush* SOdysseyPainterEditorGuidesPanel::GetTypeBrush(UOdysseyPainte
         return FOdysseyStyle::GetBrush("PainterEditor.Guides.Grid16");
     else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Perspective )
         return FOdysseyStyle::GetBrush("PainterEditor.Guides.Perspective16");
+    else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Image )
+        return FOdysseyStyle::GetBrush("PainterEditor.Guides.Image16");
     else
         return FOdysseyStyle::GetNoBrush();
 }
