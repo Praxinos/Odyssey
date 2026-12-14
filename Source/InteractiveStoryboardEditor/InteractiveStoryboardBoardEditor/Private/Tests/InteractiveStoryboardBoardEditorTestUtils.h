@@ -11,6 +11,7 @@
 #include "UObject/Package.h"
 
 #include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardBoardEditorNodeKey.h"
 #include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardBoardTypes.h"
 
@@ -71,6 +72,27 @@ inline FInteractiveStoryboardEndpoint
 BoardValue( const TCHAR* Value )
 {
     return FInteractiveStoryboardEndpoint( FGuid(), FName( Value ) );
+}
+
+/** Return the key of the node of a panel. */
+inline FInteractiveStoryboardBoardEditorNodeKey
+PanelKey( const UInteractiveStoryboardPanel* Panel )
+{
+    return FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Panel ? Panel->GetId() : FGuid() );
+}
+
+/** Return the key of the node of an input value of the board. */
+inline FInteractiveStoryboardBoardEditorNodeKey
+InputKey( const TCHAR* Value )
+{
+    return FInteractiveStoryboardBoardEditorNodeKey::MakeInputValue( FName( Value ) );
+}
+
+/** Return the key of the node of an output value of the board. */
+inline FInteractiveStoryboardBoardEditorNodeKey
+OutputKey( const TCHAR* Value )
+{
+    return FInteractiveStoryboardBoardEditorNodeKey::MakeOutputValue( FName( Value ) );
 }
 
 /**

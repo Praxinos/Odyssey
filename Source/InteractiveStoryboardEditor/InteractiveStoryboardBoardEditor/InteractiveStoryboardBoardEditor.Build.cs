@@ -40,12 +40,14 @@ public class InteractiveStoryboardBoardEditor : ModuleRules
             {
                 // [RUNTIME]
                 "Engine",
+                "InputCore", // EKeys, used by SListView
                 "Slate",
                 "SlateCore",
                 // [EDITOR]
                 "GraphEditor", // SGraphNode
                 "PropertyEditor", // Details tab
                 "ToolMenus", // Context menu of the graph
+                "ToolWidgets", // SPositiveActionButton
                 "UnrealEd", // FAssetEditorToolkit
                 // [RUNTIME] custom plugin dependencies
                 "InteractiveStoryboard",

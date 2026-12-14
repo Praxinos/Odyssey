@@ -9,6 +9,8 @@
 #include "InteractiveStoryboardBoardEditorOperations.h"
 #include "InteractiveStoryboardPanel.h"
 
+#define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorViewModel"
+
 namespace Odyssey
 {
 namespace InteractiveStoryboard
@@ -49,6 +51,80 @@ FInteractiveStoryboardBoardEditorViewModel::IsBoardNode( const FInteractiveStory
     }
 
     return false;
+}
+
+TArray<FInteractiveStoryboardBoardEditorNodeKey>
+FInteractiveStoryboardBoardEditorViewModel::GetNodes() const
+{
+    TArray<FInteractiveStoryboardBoardEditorNodeKey> Nodes;
+
+    const UInteractiveStoryboardBoard* BoardPtr = GetBoard();
+    if( !BoardPtr )
+        return Nodes;
+
+    for( const FName& InputValue : BoardPtr->GetInputValues() )
+    {
+        Nodes.Add( FInteractiveStoryboardBoardEditorNodeKey::MakeInputValue( InputValue ) );
+    }
+
+    const TArray<UInteractiveStoryboardPanel*> Panels = BoardPtr->GetPanels();
+    for( const UInteractiveStoryboardPanel* Panel : Panels )
+    {
+        if( Panel )
+        {
+            Nodes.Add( FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Panel->GetId() ) );
+        }
+    }
+
+    for( const FName& OutputValue : BoardPtr->GetOutputValues() )
+    {
+        Nodes.Add( FInteractiveStoryboardBoardEditorNodeKey::MakeOutputValue( OutputValue ) );
+    }
+
+    return Nodes;
+}
+
+FText
+FInteractiveStoryboardBoardEditorViewModel::GetNodeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
+{
+    if( !IsBoardNode( Node ) )
+        return FText::GetEmpty();
+
+    if( Node.Kind != EInteractiveStoryboardBoardEditorNodeKind::Panel )
+        return FText::FromName( Node.Value );
+
+    return GetBoard()->GetPanelDisplayName( FindPanel( Node ) );
+}
+
+FText
+FInteractiveStoryboardBoardEditorViewModel::GetNodeEditableName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
+{
+    if( !IsBoardNode( Node ) )
+        return FText::GetEmpty();
+
+    if( Node.Kind != EInteractiveStoryboardBoardEditorNodeKind::Panel )
+        return FText::FromName( Node.Value );
+
+    return FindPanel( Node )->GetDisplayName();
+}
+
+FText
+FInteractiveStoryboardBoardEditorViewModel::GetNodeTypeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
+{
+    if( !IsBoardNode( Node ) )
+        return FText::GetEmpty();
+
+    switch( Node.Kind )
+    {
+        case EInteractiveStoryboardBoardEditorNodeKind::InputValue:
+            return LOCTEXT( "node-type.input", "Input" );
+        case EInteractiveStoryboardBoardEditorNodeKind::OutputValue:
+            return LOCTEXT( "node-type.output", "Output" );
+        case EInteractiveStoryboardBoardEditorNodeKind::Panel:
+            return FindPanel( Node )->GetClass()->GetDisplayNameText();
+    }
+
+    return FText::GetEmpty();
 }
 
 const TArray<FInteractiveStoryboardBoardEditorNodeKey>&
@@ -119,7 +195,49 @@ FInteractiveStoryboardBoardEditorViewModel::GetDetailsObjects() const
 }
 
 bool
-FInteractiveStoryboardBoardEditorViewModel::CanRenameNode( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName, FText* OutReason ) const
+FInteractiveStoryboardBoardEditorViewModel::AddInputValue( const FIntPoint& Position )
+{
+    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
+    if( !BoardPtr )
+        return false;
+
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( *BoardPtr, Position );
+    SetSelectedNodes( { FInteractiveStoryboardBoardEditorNodeKey::MakeInputValue( Value ) } );
+
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::AddOutputValue( const FIntPoint& Position )
+{
+    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
+    if( !BoardPtr )
+        return false;
+
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue( *BoardPtr, Position );
+    SetSelectedNodes( { FInteractiveStoryboardBoardEditorNodeKey::MakeOutputValue( Value ) } );
+
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::AddPanel( TSubclassOf<UInteractiveStoryboardPanel> PanelClass, const FIntPoint& Position )
+{
+    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
+    if( !BoardPtr )
+        return false;
+
+    const UInteractiveStoryboardPanel* Panel = FInteractiveStoryboardBoardEditorOperations::AddPanel( *BoardPtr, PanelClass, Position );
+    if( !Panel )
+        return false;
+
+    SetSelectedNodes( { FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Panel->GetId() ) } );
+
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::CanRenameNode(const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName, FText* OutReason ) const
 {
     const UInteractiveStoryboardBoard* BoardPtr = GetBoard();
     if( !BoardPtr )
@@ -273,3 +391,5 @@ FInteractiveStoryboardBoardEditorViewModel::HandleBoardEdited( UInteractiveStory
 
 } // namespace InteractiveStoryboard
 } // namespace Odyssey
+
+#undef LOCTEXT_NAMESPACE

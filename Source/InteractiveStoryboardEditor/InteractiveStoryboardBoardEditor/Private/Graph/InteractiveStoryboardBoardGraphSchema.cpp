@@ -11,7 +11,6 @@
 #include "ScopedTransaction.h"
 #include "ToolMenu.h"
 #include "ToolMenuSection.h"
-#include "UObject/UObjectHash.h"
 
 #include "Graph/InteractiveStoryboardBoardGraph.h"
 #include "Graph/InteractiveStoryboardBoardGraphNode.h"
@@ -171,10 +170,7 @@ UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( UInteractiveStoryboar
         return nullptr;
 
     // The graph follows the board: the node of the new value exists once the value is added
-    const FName Value = FInteractiveStoryboardBoardEditorOperations::MakeUniqueInputValue( *Board, TEXT( "Input" ) );
-    if( !FInteractiveStoryboardBoardEditorOperations::AddInputValue( *Board, Value, ToNodePosition( Location ) ) )
-        return nullptr;
-
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( *Board, ToNodePosition( Location ) );
     UEdGraphNode* NewNode = Graph.FindInputValueNode( Value );
     ConnectToNewNode( FromPin, NewNode );
 
@@ -189,10 +185,7 @@ UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( UInteractiveStoryboa
         return nullptr;
 
     // The graph follows the board: the node of the new value exists once the value is added
-    const FName Value = FInteractiveStoryboardBoardEditorOperations::MakeUniqueOutputValue( *Board, TEXT( "Output" ) );
-    if( !FInteractiveStoryboardBoardEditorOperations::AddOutputValue( *Board, Value, ToNodePosition( Location ) ) )
-        return nullptr;
-
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue( *Board, ToNodePosition( Location ) );
     UEdGraphNode* NewNode = Graph.FindOutputValueNode( Value );
     ConnectToNewNode( FromPin, NewNode );
 
@@ -271,14 +264,9 @@ void
 UInteractiveStoryboardBoardGraphSchema::GetGraphContextActions( FGraphContextMenuBuilder& ContextMenuBuilder ) const //override
 {
     // A panel per concrete class of panels: a new kind of panel is listed without any change here
-    TArray<UClass*> PanelClasses;
-    GetDerivedClasses( UInteractiveStoryboardPanel::StaticClass(), PanelClasses, /* bRecursive */ true );
-    PanelClasses.Sort( []( const UClass& A, const UClass& B ) { return A.GetDisplayNameText().CompareTo( B.GetDisplayNameText() ) < 0; } );
+    const TArray<UClass*> PanelClasses = FInteractiveStoryboardBoardEditorOperations::GetPanelClasses();
     for( UClass* PanelClass : PanelClasses )
     {
-        if( PanelClass->HasAnyClassFlags( CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists ) )
-            continue;
-
         const FText PanelClassName = PanelClass->GetDisplayNameText();
         ContextMenuBuilder.AddAction( MakeShared<FSchemaAction_NewPanel>(
             PanelClass,

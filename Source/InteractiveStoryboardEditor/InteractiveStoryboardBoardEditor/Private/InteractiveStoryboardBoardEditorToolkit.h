@@ -14,7 +14,10 @@ class FUICommandList;
 class IDetailsView;
 class SDockTab;
 class SGraphEditor;
+class SWidget;
+class UClass;
 class UEdGraphNode;
+struct FEdGraphEditAction;
 class UInteractiveStoryboardBoard;
 class UInteractiveStoryboardBoardGraph;
 
@@ -24,6 +27,8 @@ namespace InteractiveStoryboard
 {
 
 class FInteractiveStoryboardBoardEditorViewModel;
+class SInteractiveStoryboardBoardNodeList;
+struct FInteractiveStoryboardBoardEditorNodeKey;
 
 /**
  * Editor of a board of an interactive storyboard.
@@ -51,8 +56,12 @@ class FInteractiveStoryboardBoardEditorViewModel;
  * view-model, inside a transaction, so they can be undone; the tabs
  * are refreshed after an undo or a redo.
  *
- * @note For now, the Graph tab and the Details tab have a content:
- *       the other tabs are placeholders.
+ * The Board tab has the same commands on the nodes selected in its
+ * list, and an Add button to add an input value, an output value or
+ * a panel: the new node is placed in the visible part of the graph,
+ * and selected.
+ *
+ * @note For now, the Preview tab and the Palette tab are placeholders.
  */
 class FInteractiveStoryboardBoardEditorToolkit
     : public FAssetEditorToolkit
@@ -148,6 +157,40 @@ private:
     /** Select all the nodes of the graph. */
     void SelectAllNodes();
 
+    /** Create the Board tab. */
+    TSharedRef<SDockTab> SpawnBoardTab( const FSpawnTabArgs& Args );
+
+    /** Create the list of the nodes of the Board tab, with its commands. */
+    void CreateBoardNodeList();
+
+    /** Refresh the list of the nodes of the Board tab, after a change of the graph. */
+    void HandleGraphChanged( const FEdGraphEditAction& Action );
+
+    /** Create the menu of the Add button of the Board tab: the values and the panels to add to the board. */
+    TSharedRef<SWidget> CreateAddNodeMenu();
+
+    /** Add an input value to the board, and select it. */
+    void AddInputValue();
+
+    /** Add an output value to the board, and select it. */
+    void AddOutputValue();
+
+    /** Add a panel to the board, and select it. */
+    void AddPanel( UClass* PanelClass );
+
+    /**
+     * Return a position for a node added without a position chosen by
+     * the user: in the top left corner of the visible part of the
+     * graph, moved until no node is at this position.
+     */
+    FIntPoint FindNewNodePosition() const;
+
+    /** Start the edition in place of the name of the node selected in the list of the Board tab. */
+    void RenameSelectedNodeInList();
+
+    /** Rename a node, after its name is edited in place in the list of the Board tab. */
+    void HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName );
+
 public:
     /** Name of the board editors, returned by GetToolkitFName(). */
     static const FName ToolkitName;
@@ -185,6 +228,15 @@ private:
 
     /** True while the selection is copied between the graph editor and the view-model, to not copy it back. */
     bool bIsSyncingSelection { false };
+
+    /** Handle of the registration to the changes of the graph. */
+    FDelegateHandle GraphChangedHandle;
+
+    /** Commands of the list of the Board tab: delete, rename, duplicate. */
+    TSharedPtr<FUICommandList> BoardNodeListCommands;
+
+    /** List of the nodes of the Board tab. */
+    TSharedPtr<SInteractiveStoryboardBoardNodeList> BoardNodeList;
 
     /** Details view of the Details tab. */
     TSharedPtr<IDetailsView> DetailsView;

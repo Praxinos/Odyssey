@@ -6,6 +6,7 @@
 #include "Editor.h"
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/Commands/UICommandList.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "GraphEditor.h"
 #include "IDetailsView.h"
 #include "Misc/ITransaction.h"
@@ -22,8 +23,10 @@
 #include "Graph/InteractiveStoryboardBoardGraphNode.h"
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
+#include "InteractiveStoryboardBoardEditorOperations.h"
 #include "InteractiveStoryboardBoardEditorViewModel.h"
 #include "InteractiveStoryboardPanel.h"
+#include "Widgets/SInteractiveStoryboardBoardNodeList.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorToolkit"
 
@@ -44,6 +47,7 @@ FInteractiveStoryboardBoardEditorToolkit::~FInteractiveStoryboardBoardEditorTool
     // The editor is unregistered from the undo by FEditorUndoClient
     if( Graph )
     {
+        Graph->RemoveOnGraphChangedHandler( GraphChangedHandle );
         Graph->Detach();
     }
 }
@@ -72,6 +76,10 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
     ViewModel->OnSelectionChanged().AddRaw( this, &FInteractiveStoryboardBoardEditorToolkit::HandleViewModelSelectionChanged );
 
     CreateGraphEditor();
+    CreateBoardNodeList();
+
+    // The graph is rebuilt after any change of the board, whatever its origin: the list of the nodes follows it
+    GraphChangedHandle = Graph->AddOnGraphChangedHandler( FOnGraphChanged::FDelegate::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleGraphChanged ) );
 
     FPropertyEditorModule& PropertyEditorModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>( "PropertyEditor" );
     FDetailsViewArgs DetailsViewArgs;
@@ -115,9 +123,8 @@ FInteractiveStoryboardBoardEditorToolkit::RegisterTabSpawners( const TSharedRef<
         .SetGroup( WorkspaceMenuCategoryRef )
         .SetIcon( FSlateIcon( FAppStyle::GetAppStyleSetName(), "Kismet.Tabs.Palette" ) );
 
-    const FText BoardLabel = LOCTEXT( "tab.board", "Board" );
-    InTabManager->RegisterTabSpawner( BoardTabId, FOnSpawnTab::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::SpawnPlaceholderTab, BoardLabel, LOCTEXT( "tab.board.placeholder", "The nodes of the board will be listed here" ) ) )
-        .SetDisplayName( BoardLabel )
+    InTabManager->RegisterTabSpawner( BoardTabId, FOnSpawnTab::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::SpawnBoardTab ) )
+        .SetDisplayName( LOCTEXT( "tab.board", "Board" ) )
         .SetGroup( WorkspaceMenuCategoryRef )
         .SetIcon( FSlateIcon( FAppStyle::GetAppStyleSetName(), "LevelEditor.Tabs.Outliner" ) );
 
@@ -409,6 +416,10 @@ FInteractiveStoryboardBoardEditorToolkit::RefreshAfterUndo()
     {
         DetailsView->ForceRefresh();
     }
+    if( BoardNodeList.IsValid() )
+    {
+        BoardNodeList->Refresh();
+    }
 }
 
 void
@@ -476,6 +487,148 @@ FInteractiveStoryboardBoardEditorToolkit::SelectAllNodes()
     {
         GraphEditor->SelectAllNodes();
     }
+}
+
+TSharedRef<SDockTab>
+FInteractiveStoryboardBoardEditorToolkit::SpawnBoardTab( const FSpawnTabArgs& Args )
+{
+    return SNew( SDockTab )
+        .Label( LOCTEXT( "tab.board", "Board" ) )
+        [
+            BoardNodeList.ToSharedRef()
+        ];
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::CreateBoardNodeList()
+{
+    // Same commands as the graph editor, except the edition in place of a name, done in the list
+    BoardNodeListCommands = MakeShared<FUICommandList>();
+    BoardNodeListCommands->MapAction(
+        FGenericCommands::Get().Delete,
+        FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::DeleteSelectedNodes ),
+        FCanExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CanDeleteSelectedNodes ) );
+    BoardNodeListCommands->MapAction(
+        FGenericCommands::Get().Rename,
+        FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::RenameSelectedNodeInList ),
+        FCanExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CanRenameSelectedNode ) );
+    BoardNodeListCommands->MapAction(
+        FGenericCommands::Get().Duplicate,
+        FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::DuplicateSelectedPanels ),
+        FCanExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CanDuplicateSelectedPanels ) );
+
+    BoardNodeList = SNew( SInteractiveStoryboardBoardNodeList, ViewModel.ToSharedRef() )
+        .Commands( BoardNodeListCommands )
+        .OnGetAddMenuContent( FOnGetContent::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CreateAddNodeMenu ) )
+        .OnRenameNode( SInteractiveStoryboardBoardNodeList::FOnRenameNode::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleListNodeRenamed ) );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::HandleGraphChanged( const FEdGraphEditAction& Action )
+{
+    if( BoardNodeList.IsValid() )
+    {
+        BoardNodeList->Refresh();
+    }
+}
+
+TSharedRef<SWidget>
+FInteractiveStoryboardBoardEditorToolkit::CreateAddNodeMenu()
+{
+    FMenuBuilder MenuBuilder( /* bInShouldCloseWindowAfterMenuSelection */ true, nullptr );
+
+    MenuBuilder.BeginSection( "InteractiveStoryboardBoardValues", LOCTEXT( "add-menu.board", "Board" ) );
+    MenuBuilder.AddMenuEntry(
+        LOCTEXT( "add-menu.input", "Input Value" ),
+        LOCTEXT( "add-menu.input.tooltip", "Add an input value to the board: a way to enter the board" ),
+        FSlateIcon(),
+        FUIAction( FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::AddInputValue ) ) );
+    MenuBuilder.AddMenuEntry(
+        LOCTEXT( "add-menu.output", "Output Value" ),
+        LOCTEXT( "add-menu.output.tooltip", "Add an output value to the board: a way to exit the board" ),
+        FSlateIcon(),
+        FUIAction( FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::AddOutputValue ) ) );
+    MenuBuilder.EndSection();
+
+    // Same panels as the context menu of the graph
+    MenuBuilder.BeginSection( "InteractiveStoryboardBoardPanels", LOCTEXT( "add-menu.panels", "Panels" ) );
+    const TArray<UClass*> PanelClasses = FInteractiveStoryboardBoardEditorOperations::GetPanelClasses();
+    for( UClass* PanelClass : PanelClasses )
+    {
+        const FText PanelClassName = PanelClass->GetDisplayNameText();
+        MenuBuilder.AddMenuEntry(
+            FText::Format( LOCTEXT( "add-menu.panel", "{0} Panel" ), PanelClassName ),
+            FText::Format( LOCTEXT( "add-menu.panel.tooltip", "Add a {0} panel to the board" ), PanelClassName ),
+            FSlateIcon(),
+            FUIAction( FExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::AddPanel, PanelClass ) ) );
+    }
+    MenuBuilder.EndSection();
+
+    return MenuBuilder.MakeWidget();
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::AddInputValue()
+{
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.add-input", "Add Input Value" ) );
+    ViewModel->AddInputValue( FindNewNodePosition() );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::AddOutputValue()
+{
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.add-output", "Add Output Value" ) );
+    ViewModel->AddOutputValue( FindNewNodePosition() );
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::AddPanel( UClass* PanelClass )
+{
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.add-panel", "Add Panel" ) );
+    ViewModel->AddPanel( PanelClass, FindNewNodePosition() );
+}
+
+FIntPoint
+FInteractiveStoryboardBoardEditorToolkit::FindNewNodePosition() const
+{
+    FVector2f ViewLocation = FVector2f::ZeroVector;
+    float ZoomAmount = 1.f;
+    if( GraphEditor.IsValid() )
+    {
+        GraphEditor->GetViewLocation( ViewLocation, ZoomAmount );
+    }
+
+    // The margin from the corner of the view is a size on screen
+    const float Margin = 80.f / FMath::Max( ZoomAmount, UE_KINDA_SMALL_NUMBER );
+    FIntPoint Position( FMath::RoundToInt32( ViewLocation.X + Margin ), FMath::RoundToInt32( ViewLocation.Y + Margin ) );
+
+    // Several nodes added in a row must not hide each other
+    const FIntPoint Step( 30, 30 );
+    while( Graph && Graph->Nodes.ContainsByPredicate( [&Position]( const UEdGraphNode* Node ) { return Node && Node->NodePosX == Position.X && Node->NodePosY == Position.Y; } ) )
+    {
+        Position += Step;
+    }
+
+    return Position;
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::RenameSelectedNodeInList()
+{
+    if( BoardNodeList.IsValid() )
+    {
+        BoardNodeList->RenameSelectedNode();
+    }
+}
+
+void
+FInteractiveStoryboardBoardEditorToolkit::HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName )
+{
+    if( !ViewModel->CanRenameNode( Node, NewName ) )
+        return;
+
+    const FScopedTransaction Transaction( LOCTEXT( "transaction.rename-node", "Rename Node" ) );
+    ViewModel->RenameNode( Node, NewName );
 }
 
 } // namespace InteractiveStoryboard
