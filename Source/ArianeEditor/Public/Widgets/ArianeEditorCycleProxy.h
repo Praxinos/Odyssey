@@ -65,7 +65,8 @@ class ARIANEEDITOR_API UArianeEditorCycleProxy : public UArianeEditorObjectProxy
         FColor Color;
 
         UPROPERTY( EditAnywhere
+                 , NoClear
                  , Category=Cycle
-                 , meta = ( ToolTip = "The material to use for this cycle.", NoClear ) )
+                 , meta = ( ToolTip = "The material to use for this cycle.", NoResetToDefault ) )
         UMaterialInterface* Material;
 };

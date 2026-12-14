@@ -110,8 +110,9 @@ class ARIANEEDITOR_API UArianeEditorPathProxy : public UArianeEditorObjectProxy
         FColor Color;
 
         UPROPERTY( EditAnywhere
+                 , NoClear
                  , Category=Path
-                 , meta = ( ToolTip = "The material to use along the path.", NoClear ) )
+                 , meta = ( ToolTip = "The material to use along the path.", NoResetToDefault ) )
         TWeakObjectPtr<UMaterialInterface> Material;
 
         UPROPERTY( EditAnywhere

@@ -117,7 +117,9 @@ public:
     EArianePathLineType LineType;
 
     UPROPERTY( EditAnywhere
-             , Category = PrimitiveDrawingTool )
+             , NoClear
+             , Category = PrimitiveDrawingTool
+             , meta = ( NoResetToDefault ) )
     UMaterialInterface* MaterialInterface;
 
     //UPROPERTY( EditAnywhere

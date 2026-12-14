@@ -154,7 +154,9 @@ public:
     EArianeEditorPaintBucketToolLayerPolicy LayerPolicy;
 
     UPROPERTY( EditAnywhere
-             , Category = PaintBucketTool )
+             , NoClear
+             , Category = PaintBucketTool
+             , meta = ( NoResetToDefault ) )
     UMaterialInterface* MaterialInterface;
 
 protected:

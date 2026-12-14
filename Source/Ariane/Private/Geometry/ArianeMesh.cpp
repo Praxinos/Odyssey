@@ -255,7 +255,8 @@ FArianeMesh::GetDefaultMaterial()
 void
 FArianeMesh::SetMaterial( UMaterialInterface* InMaterialInterface )
 {
-    Material = InMaterialInterface;
+    // A mesh always has a material: given none, it takes the default one
+    Material = ( InMaterialInterface != nullptr ) ? InMaterialInterface : GetDefaultMaterial();
 
     Invalidate( FArianeObjectInvalidationFlags().SetColor() );
 }

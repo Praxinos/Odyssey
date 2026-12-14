@@ -348,7 +348,7 @@ UArianeDrawing::AllocCycle( UMaterialInterface* InMaterialInterface
     }
 
     NewCycle->PostLoad();
-    NewCycle->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
+    NewCycle->SetMaterial( InMaterialInterface );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -391,7 +391,7 @@ UArianeDrawing::AllocEllipse( UMaterialInterface* InMaterialInterface
     }
 
     Ellipse->PostLoad();
-    Ellipse->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
+    Ellipse->SetMaterial( InMaterialInterface );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -434,7 +434,7 @@ UArianeDrawing::AllocLine( UMaterialInterface* InMaterialInterface
     }
 
     Line->PostLoad();
-    Line->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
+    Line->SetMaterial( InMaterialInterface );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -477,7 +477,7 @@ UArianeDrawing::AllocPolygon( UMaterialInterface* InMaterialInterface
     }
 
     Polygon->PostLoad();
-    Polygon->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
+    Polygon->SetMaterial( InMaterialInterface );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -520,7 +520,7 @@ UArianeDrawing::AllocRectangle( UMaterialInterface* InMaterialInterface
     }
 
     Rectangle->PostLoad();
-    Rectangle->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
+    Rectangle->SetMaterial( InMaterialInterface );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();
@@ -550,7 +550,7 @@ UArianeDrawing::AllocPath( UMaterialInterface* InMaterialInterface
     }
 
     NewPath->PostLoad();
-    NewPath->SetMaterial( InMaterialInterface ? InMaterialInterface : FArianeMesh::GetDefaultMaterial() );
+    NewPath->SetMaterial( InMaterialInterface );
 
     // Will force the creation of a render proxy, which will retrieve all the materials used to draw the meshes.
     VectorLayer->MarkRenderStateDirty();

@@ -410,7 +410,9 @@ public:
     float TracingFidelityPercent;
 
     UPROPERTY( EditAnywhere
-             , Category = PathDrawingTool )
+             , NoClear
+             , Category = PathDrawingTool
+             , meta = ( NoResetToDefault ) )
     UMaterialInterface* MaterialInterface;
 
 
