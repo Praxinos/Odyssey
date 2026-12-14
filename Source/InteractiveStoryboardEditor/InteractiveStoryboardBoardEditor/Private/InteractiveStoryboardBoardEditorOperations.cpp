@@ -3,6 +3,7 @@
 
 #include "InteractiveStoryboardBoardEditorOperations.h"
 
+#include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
 #include "InteractiveStoryboardBoard.h"
@@ -22,8 +23,27 @@ FInteractiveStoryboardBoardEditorOperations::OnBoardEdited()
     return Event;
 }
 
+TArray<UClass*>
+FInteractiveStoryboardBoardEditorOperations::GetPanelClasses()
+{
+    TArray<UClass*> DerivedClasses;
+    GetDerivedClasses( UInteractiveStoryboardPanel::StaticClass(), DerivedClasses, /* bRecursive */ true );
+
+    TArray<UClass*> PanelClasses;
+    for( UClass* DerivedClass : DerivedClasses )
+    {
+        if( !DerivedClass->HasAnyClassFlags( CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists ) )
+        {
+            PanelClasses.Add( DerivedClass );
+        }
+    }
+    PanelClasses.Sort( []( const UClass& A, const UClass& B ) { return A.GetDisplayNameText().CompareTo( B.GetDisplayNameText() ) < 0; } );
+
+    return PanelClasses;
+}
+
 UInteractiveStoryboardPanel*
-FInteractiveStoryboardBoardEditorOperations::AddPanel( UInteractiveStoryboardBoard& Board, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, const FIntPoint& Position )
+FInteractiveStoryboardBoardEditorOperations::AddPanel(UInteractiveStoryboardBoard& Board, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, const FIntPoint& Position )
 {
     const UClass* Class = PanelClass.Get();
     if( !Class || Class->HasAnyClassFlags( CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists ) )
@@ -161,8 +181,28 @@ FInteractiveStoryboardBoardEditorOperations::AddOutputValue( UInteractiveStorybo
     return AddBoardValue( Board, Value, /* bIsInput */ false, Position, OutReason );
 }
 
+FName
+FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( UInteractiveStoryboardBoard& Board, const FIntPoint& Position )
+{
+    // A unique name which is not None is never refused
+    const FName Value = MakeUniqueInputValue( Board, TEXT( "Input" ) );
+    AddInputValue( Board, Value, Position );
+
+    return Value;
+}
+
+FName
+FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue( UInteractiveStoryboardBoard& Board, const FIntPoint& Position )
+{
+    // A unique name which is not None is never refused
+    const FName Value = MakeUniqueOutputValue( Board, TEXT( "Output" ) );
+    AddOutputValue( Board, Value, Position );
+
+    return Value;
+}
+
 bool
-FInteractiveStoryboardBoardEditorOperations::CanRenameInputValue( const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, FText* OutReason )
+FInteractiveStoryboardBoardEditorOperations::CanRenameInputValue(const UInteractiveStoryboardBoard& Board, FName OldValue, FName NewValue, FText* OutReason )
 {
     return CanRenameBoardValue( Board, OldValue, NewValue, /* bIsInput */ true, OutReason );
 }

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Templates/SubclassOf.h"
 #include "UObject/WeakObjectPtr.h"
 
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
@@ -17,8 +18,9 @@ namespace InteractiveStoryboard
 {
 
 /**
- * State shared by the views of a board editor, and the editions they
- * do on the selection.
+ * State shared by the views of a board editor, and the editions
+ * which depend on it: the editions of the selection, and the
+ * additions of nodes, which select the new node.
  *
  * The views (graph, lists, details) never talk to each other: they
  * set the selection here, and listen to its changes. The selection
@@ -49,6 +51,38 @@ public:
 
     /** Return true if a key designates a node of the board. */
     bool IsBoardNode( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
+
+    /**
+     * Return the nodes of the board, in the order of the flow: its
+     * input values, its panels, then its output values.
+     */
+    TArray<FInteractiveStoryboardBoardEditorNodeKey> GetNodes() const;
+
+    /**
+     * Return the name displayed for a node of the board: the name of
+     * a value, or the name the board displays for a panel (with an
+     * index when several panels have the same name).
+     *
+     * @return  The name, empty if the key designates no node of the board.
+     */
+    FText GetNodeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
+
+    /**
+     * Return the name of a node of the board to edit when the node is
+     * renamed: the name of a value, or the name of a panel alone
+     * (without the index added by the board).
+     *
+     * @return  The name, empty if the key designates no node of the board.
+     */
+    FText GetNodeEditableName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
+
+    /**
+     * Return the name of the type of a node of the board: Input,
+     * Output, or the name of the class of a panel.
+     *
+     * @return  The name, empty if the key designates no node of the board.
+     */
+    FText GetNodeTypeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
 
     /** Return the selected nodes, in the order of their selection. */
     const TArray<FInteractiveStoryboardBoardEditorNodeKey>& GetSelectedNodes() const;
@@ -84,6 +118,36 @@ public:
      * - nothing, when only input values or output values are selected
      */
     TArray<UObject*> GetDetailsObjects() const;
+
+    /**
+     * Add an input value with a default name to the board (see
+     * FInteractiveStoryboardBoardEditorOperations::AddNewInputValue()),
+     * and select it.
+     *
+     * @param Position  Position of the node of the value in the graph.
+     * @return          True if the value is added.
+     */
+    bool AddInputValue( const FIntPoint& Position );
+
+    /**
+     * Add an output value with a default name to the board (see
+     * FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue()),
+     * and select it.
+     *
+     * @param Position  Position of the node of the value in the graph.
+     * @return          True if the value is added.
+     */
+    bool AddOutputValue( const FIntPoint& Position );
+
+    /**
+     * Add a new panel to the board, and select it.
+     *
+     * @param PanelClass    Class of the panel, not abstract.
+     * @param Position      Position of the node of the panel in the graph.
+     * @return              True if the panel is added, false if the class is not a class of panels to
+     *                      create: the selection is then kept.
+     */
+    bool AddPanel( TSubclassOf<UInteractiveStoryboardPanel> PanelClass, const FIntPoint& Position );
 
     /**
      * Return true if a node of the board can get a new name.

@@ -20,27 +20,6 @@ namespace InteractiveStoryboard
 namespace BoardEditorTests
 {
 
-/** Return the key of a panel. */
-static FInteractiveStoryboardBoardEditorNodeKey
-PanelKey( const UInteractiveStoryboardPanel* Panel )
-{
-    return FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Panel ? Panel->GetId() : FGuid() );
-}
-
-/** Return the key of an input value of the board. */
-static FInteractiveStoryboardBoardEditorNodeKey
-InputKey( const TCHAR* Value )
-{
-    return FInteractiveStoryboardBoardEditorNodeKey::MakeInputValue( FName( Value ) );
-}
-
-/** Return the key of an output value of the board. */
-static FInteractiveStoryboardBoardEditorNodeKey
-OutputKey( const TCHAR* Value )
-{
-    return FInteractiveStoryboardBoardEditorNodeKey::MakeOutputValue( FName( Value ) );
-}
-
 /** Count the broadcasts of the selection changes of a view-model. */
 struct FSelectionChangeCounter
 {
@@ -357,6 +336,105 @@ FInteractiveStoryboardBoardEditorViewModelDuplicateSelectedPanelsTest::RunTest( 
         TestEqual( TEXT( "Nothing is duplicated when no panel is selected" ), ViewModel.DuplicateSelectedPanels( FIntPoint( 40, 40 ) ), 0 );
         TestEqual( TEXT( "The board keeps its panels when nothing is duplicated" ), Boards.Root->GetPanels().Num(), 3 );
         TestTrue( TEXT( "The selection is kept when nothing is duplicated" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { InputKey( TEXT( "Start" ) ) } );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorViewModelNodesTest, "Odyssey.InteractiveStoryboard.BoardEditor.ViewModel.Nodes", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorViewModelNodesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+
+        TestTrue( TEXT( "The nodes are the input values, the panels, then the output values" ), ViewModel.GetNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { InputKey( TEXT( "Start" ) ), PanelKey( Boards.A ), PanelKey( Boards.B ), OutputKey( TEXT( "End" ) ) } );
+
+        TestEqual( TEXT( "The name of a value node is the value" ), ViewModel.GetNodeName( InputKey( TEXT( "Start" ) ) ).ToString(), FString( TEXT( "Start" ) ) );
+        TestEqual( TEXT( "The type of an input value node is Input" ), ViewModel.GetNodeTypeName( InputKey( TEXT( "Start" ) ) ).ToString(), FString( TEXT( "Input" ) ) );
+        TestEqual( TEXT( "The type of an output value node is Output" ), ViewModel.GetNodeTypeName( OutputKey( TEXT( "End" ) ) ).ToString(), FString( TEXT( "Output" ) ) );
+
+        // A and B play the same board, created with the name TestBoard: the board tells them apart with an index
+        TestEqual( TEXT( "The name of a panel node is the name the board displays for the panel" ), ViewModel.GetNodeName( PanelKey( Boards.B ) ).ToString(), FString( TEXT( "TestBoard (2)" ) ) );
+        TestEqual( TEXT( "The name to edit of a panel node has no index" ), ViewModel.GetNodeEditableName( PanelKey( Boards.B ) ).ToString(), FString( TEXT( "TestBoard" ) ) );
+        TestEqual( TEXT( "The type of a board panel node is the displayed name of its class" ), ViewModel.GetNodeTypeName( PanelKey( Boards.B ) ).ToString(), FString( TEXT( "Board" ) ) );
+
+        // End is an output value of the board, not an input value
+        TestTrue( TEXT( "A key which designates no node of the board has no name" ), ViewModel.GetNodeName( InputKey( TEXT( "End" ) ) ).IsEmpty() );
+        TestTrue( TEXT( "A key which designates no node of the board has no type" ), ViewModel.GetNodeTypeName( InputKey( TEXT( "End" ) ) ).IsEmpty() );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorViewModelAddValueTest, "Odyssey.InteractiveStoryboard.BoardEditor.ViewModel.AddedValueIsSelected", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorViewModelAddValueTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.SetSelectedNodes( { PanelKey( Boards.A ) } );
+        FSelectionChangeCounter Counter( ViewModel );
+
+        TestTrue( TEXT( "An input value is added" ), ViewModel.AddInputValue( FIntPoint( 10, 20 ) ) );
+        TestTrue( TEXT( "The board has the new input value, with the default name" ), Boards.Root->GetInputValues() == TArray<FName> { TEXT( "Start" ), TEXT( "Input" ) } );
+        TestTrue( TEXT( "The node of the new input value is at the requested position" ), Boards.Root->GetInputValueNodePosition( TEXT( "Input" ) ) == TOptional<FIntPoint>( FIntPoint( 10, 20 ) ) );
+        TestTrue( TEXT( "The new input value is selected, instead of the previous selection" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { InputKey( TEXT( "Input" ) ) } );
+        TestEqual( TEXT( "The selection changes once for the added input value" ), Counter.Count, 1 );
+
+        TestTrue( TEXT( "An output value is added" ), ViewModel.AddOutputValue( FIntPoint( 30, 40 ) ) );
+        TestTrue( TEXT( "The board has the new output value, with the default name" ), Boards.Root->GetOutputValues() == TArray<FName> { TEXT( "End" ), TEXT( "Output" ) } );
+        TestTrue( TEXT( "The new output value is selected, instead of the previous selection" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { OutputKey( TEXT( "Output" ) ) } );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorViewModelAddPanelTest, "Odyssey.InteractiveStoryboard.BoardEditor.ViewModel.AddedPanelIsSelected", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorViewModelAddPanelTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.SetSelectedNodes( { InputKey( TEXT( "Start" ) ) } );
+
+        TestTrue( TEXT( "A panel of a concrete class is added" ), ViewModel.AddPanel( UInteractiveStoryboardBoardPanel::StaticClass(), FIntPoint( 10, 20 ) ) );
+        const TArray<UInteractiveStoryboardPanel*> Panels = Boards.Root->GetPanels();
+        if( TestEqual( TEXT( "The board has one more panel" ), Panels.Num(), 3 ) )
+        {
+            const UInteractiveStoryboardPanel* NewPanel = Panels.Last();
+            TestTrue( TEXT( "The node of the new panel is at the requested position" ), NewPanel->GetEditorNodePosition() == TOptional<FIntPoint>( FIntPoint( 10, 20 ) ) );
+            TestTrue( TEXT( "The new panel is selected, instead of the previous selection" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( NewPanel ) } );
+        }
+
+        ViewModel.SetSelectedNodes( { InputKey( TEXT( "Start" ) ) } );
+        TestFalse( TEXT( "No panel is added from the abstract class of the panels" ), ViewModel.AddPanel( UInteractiveStoryboardPanel::StaticClass(), FIntPoint::ZeroValue ) );
+        TestEqual( TEXT( "A refused panel is not added to the board" ), Boards.Root->GetPanels().Num(), 3 );
+        TestTrue( TEXT( "A refused panel keeps the selection" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { InputKey( TEXT( "Start" ) ) } );
     }
     Boards.Destroy();
     return true;

@@ -50,6 +50,14 @@ public:
     static FOnBoardEdited& OnBoardEdited();
 
     /**
+     * Return the classes of the panels to add to a board: the classes
+     * of panels which are not abstract, sorted by displayed name.
+     *
+     * A new kind of panel is listed without any change of the editor.
+     */
+    static TArray<UClass*> GetPanelClasses();
+
+    /**
      * Add a new panel to a board.
      *
      * @param Board         Board to edit.
@@ -121,6 +129,26 @@ public:
      * @return              True if the value is added, false if it is None or already an output value.
      */
     static bool AddOutputValue( UInteractiveStoryboardBoard& Board, FName Value, const FIntPoint& Position, FText* OutReason = nullptr );
+
+    /**
+     * Add an input value with a default name to a board: Input, or
+     * Input followed by the first index making it unique among the
+     * input values.
+     *
+     * @param Position      Position of the node of the value in the graph.
+     * @return              The name of the new input value.
+     */
+    static FName AddNewInputValue( UInteractiveStoryboardBoard& Board, const FIntPoint& Position );
+
+    /**
+     * Add an output value with a default name to a board: Output, or
+     * Output followed by the first index making it unique among the
+     * output values.
+     *
+     * @param Position      Position of the node of the value in the graph.
+     * @return              The name of the new output value.
+     */
+    static FName AddNewOutputValue( UInteractiveStoryboardBoard& Board, const FIntPoint& Position );
 
     /**
      * Return true if an input value of a board can be renamed.

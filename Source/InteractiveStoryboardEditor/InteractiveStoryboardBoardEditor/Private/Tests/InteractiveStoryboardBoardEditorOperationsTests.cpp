@@ -522,4 +522,53 @@ FInteractiveStoryboardBoardEditorOperationsNoEditionTest::RunTest( const FString
     Boards.Destroy();
     return true;
 }
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorOperationsAddNewBoardValueTest, "Odyssey.InteractiveStoryboard.BoardEditor.Operations.AddNewBoardValue", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorOperationsAddNewBoardValueTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+
+    TestEqual( TEXT( "The first new input value gets the default name" ), FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( *Boards.Root, FIntPoint( 10, 20 ) ), FName( TEXT( "Input" ) ) );
+    TestEqual( TEXT( "The second new input value gets the default name with an index" ), FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( *Boards.Root, FIntPoint( 30, 40 ) ), FName( TEXT( "Input2" ) ) );
+    TestTrue( TEXT( "The new input values are added after the input values of the board" ), Boards.Root->GetInputValues() == TArray<FName> { TEXT( "Start" ), TEXT( "Input" ), TEXT( "Input2" ) } );
+    TestTrue( TEXT( "The node of a new input value is at the requested position" ), Boards.Root->GetInputValueNodePosition( TEXT( "Input2" ) ) == TOptional<FIntPoint>( FIntPoint( 30, 40 ) ) );
+
+    TestEqual( TEXT( "A new output value gets the default name of the output values" ), FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue( *Boards.Root, FIntPoint( 50, 60 ) ), FName( TEXT( "Output" ) ) );
+    TestTrue( TEXT( "The new output value is added after the output values of the board" ), Boards.Root->GetOutputValues() == TArray<FName> { TEXT( "End" ), TEXT( "Output" ) } );
+    TestTrue( TEXT( "The node of a new output value is at the requested position" ), Boards.Root->GetOutputValueNodePosition( TEXT( "Output" ) ) == TOptional<FIntPoint>( FIntPoint( 50, 60 ) ) );
+
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorOperationsPanelClassesTest, "Odyssey.InteractiveStoryboard.BoardEditor.Operations.PanelClasses", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorOperationsPanelClassesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+
+    const TArray<UClass*> PanelClasses = FInteractiveStoryboardBoardEditorOperations::GetPanelClasses();
+
+    TestTrue( TEXT( "The class of the board panels is a class of panels to add" ), PanelClasses.Contains( UInteractiveStoryboardBoardPanel::StaticClass() ) );
+    TestFalse( TEXT( "The abstract class of the panels is not a class of panels to add" ), PanelClasses.Contains( UInteractiveStoryboardPanel::StaticClass() ) );
+
+    // The board panels are displayed as Board, the scene panels as Scene
+    const int32 BoardPanelIndex = PanelClasses.IndexOfByKey( UInteractiveStoryboardBoardPanel::StaticClass() );
+    const int32 ScenePanelIndex = PanelClasses.IndexOfByPredicate( []( const UClass* PanelClass ) { return PanelClass->GetName() == TEXT( "InteractiveStoryboardScenePanel" ); } );
+    TestNotEqual( TEXT( "The class of the scene panels is a class of panels to add" ), ScenePanelIndex, static_cast<int32>( INDEX_NONE ) );
+    TestTrue( TEXT( "The classes are sorted by displayed name" ), BoardPanelIndex < ScenePanelIndex );
+
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
