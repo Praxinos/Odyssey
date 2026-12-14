@@ -1378,123 +1378,128 @@ UArianeEditorPathEditTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    FLinearColor FgColor = GetForegroundColor();
-    FLinearColor BgColor = GetBackgroundColor();
-    FLinearColor HcColor = GetHighlightColor();
-    FArianeEditorHUD::FDrawingFlags HUDDrawingFlags = EditonModeToHUDDrawingFlags();
-    FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
-                                       , ViewportClient->GetCachedMouseY() );
-    FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
 
-
-    if( Painting3DComponent )
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to draw in
+    if( ViewportClient )
     {
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        FLinearColor FgColor = GetForegroundColor();
+        FLinearColor BgColor = GetBackgroundColor();
+        FLinearColor HcColor = GetHighlightColor();
+        FArianeEditorHUD::FDrawingFlags HUDDrawingFlags = EditonModeToHUDDrawingFlags();
+        FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
+                                           , ViewportClient->GetCachedMouseY() );
+        FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
 
-        if( VectorLayer )
+
+        if( Painting3DComponent )
         {
-            for( FArianeObject* SelectedTree : SelectedTrees )
+            UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
+
+            if( VectorLayer )
             {
-                FArianeObject::Traverse( SelectedTree
-                                       , FArianeObject::ETraversalPolicy::AllChildren
-                                       , [ this
-                                         , Canvas
-                                         , ViewportClient
-                                         , View
-                                         , FgColor
-                                         , BgColor
-                                         , HcColor
-                                         , HUDDrawingFlags ]( FArianeObject* Object ) -> FArianeObject::ETraversalReturnValue
+                for( FArianeObject* SelectedTree : SelectedTrees )
                 {
-                    if( Object->GetClass() == FArianePath::StaticClass() )
+                    FArianeObject::Traverse( SelectedTree
+                                           , FArianeObject::ETraversalPolicy::AllChildren
+                                           , [ this
+                                             , Canvas
+                                             , ViewportClient
+                                             , View
+                                             , FgColor
+                                             , BgColor
+                                             , HcColor
+                                             , HUDDrawingFlags ]( FArianeObject* Object ) -> FArianeObject::ETraversalReturnValue
                     {
-                        FArianePath* Path = static_cast<FArianePath*>( Object );
+                        if( Object->GetClass() == FArianePath::StaticClass() )
+                        {
+                            FArianePath* Path = static_cast<FArianePath*>( Object );
 
-                        DrawPathHUD( Canvas
-                                   , ViewportClient
-                                   , View
-                                   , Path
-                                   , Path->GetHUDForegroundColor() //FgColor
-                                   , BgColor
-                                   , HcColor
-                                   , HUDDrawingFlags );
-                    }
+                            DrawPathHUD( Canvas
+                                       , ViewportClient
+                                       , View
+                                       , Path
+                                       , Path->GetHUDForegroundColor() //FgColor
+                                       , BgColor
+                                       , HcColor
+                                       , HUDDrawingFlags );
+                        }
 
-                    return FArianeObject::ETraversalReturnValue::Continue;
-                } );
-            }
-        }
-    }
-
-    if( EditionMode == EArianePathEditToolEditionMode::Alter )
-    {
-        // Draw a minus sign
-        if( HoveredPoints.Num() )
-        {
-            FVector2D MinusP0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS
-                                         , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
-            FVector2D MinusP1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 8
-                                         , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
-
-            DrawLineHUD( Canvas, ViewportClient, View, MinusP0, MinusP1, HcColor, 1.0f );
-        }
-        // Draw a plus sign
-        else
-        {
-            //if( HoveredSegments.Num() )
-            {
-                FVector2D PlusLine0P0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS
-                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
-                FVector2D PlusLine0P1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 8
-                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
-                FVector2D PlusLine1P0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 4
-                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS - 4 );
-                FVector2D PlusLine1P1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 4
-                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS + 4 );
-
-                DrawLineHUD( Canvas, ViewportClient, View, PlusLine0P0, PlusLine0P1, HcColor, 1.0f );
-                DrawLineHUD( Canvas, ViewportClient, View, PlusLine1P0, PlusLine1P1, HcColor, 1.0f );
-            }
-            //else
-            {
-                FVector2D LineP0 = ScreenToHUD ( ViewportClient, ScreenMousePositionAtDown );
-                FVector2D LineP1 = ScreenToHUD ( ViewportClient, ScreenMousePositionAtDrag );
-
-                // cutting Line
-                if( IsMouseButtonDown() == true )
-                {
-                    DrawLineHUD( Canvas, ViewportClient, View, LineP0, LineP1, HcColor, 1.0f );
+                        return FArianeObject::ETraversalReturnValue::Continue;
+                    } );
                 }
             }
         }
 
-        if( IsMouseButtonDown() == false )
+        if( EditionMode == EArianePathEditToolEditionMode::Alter )
         {
-             // small fixed-size picking circle
+            // Draw a minus sign
+            if( HoveredPoints.Num() )
+            {
+                FVector2D MinusP0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS
+                                             , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
+                FVector2D MinusP1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 8
+                                             , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
+
+                DrawLineHUD( Canvas, ViewportClient, View, MinusP0, MinusP1, HcColor, 1.0f );
+            }
+            // Draw a plus sign
+            else
+            {
+                //if( HoveredSegments.Num() )
+                {
+                    FVector2D PlusLine0P0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS
+                                                     , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
+                    FVector2D PlusLine0P1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 8
+                                                     , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
+                    FVector2D PlusLine1P0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 4
+                                                     , HUDPosition.Y - SMALL_CIRCLE_RADIUS - 4 );
+                    FVector2D PlusLine1P1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 4
+                                                     , HUDPosition.Y - SMALL_CIRCLE_RADIUS + 4 );
+
+                    DrawLineHUD( Canvas, ViewportClient, View, PlusLine0P0, PlusLine0P1, HcColor, 1.0f );
+                    DrawLineHUD( Canvas, ViewportClient, View, PlusLine1P0, PlusLine1P1, HcColor, 1.0f );
+                }
+                //else
+                {
+                    FVector2D LineP0 = ScreenToHUD ( ViewportClient, ScreenMousePositionAtDown );
+                    FVector2D LineP1 = ScreenToHUD ( ViewportClient, ScreenMousePositionAtDrag );
+
+                    // cutting Line
+                    if( IsMouseButtonDown() == true )
+                    {
+                        DrawLineHUD( Canvas, ViewportClient, View, LineP0, LineP1, HcColor, 1.0f );
+                    }
+                }
+            }
+
+            if( IsMouseButtonDown() == false )
+            {
+                 // small fixed-size picking circle
+                DrawCircleHUD( Canvas
+                             , ViewportClient
+                             , View
+                             , HUDPosition
+                             , SMALL_CIRCLE_RADIUS
+                             , HcColor
+                             , 1.0f );
+             }
+        }
+        else
+        {
+             // picking circle
             DrawCircleHUD( Canvas
                          , ViewportClient
                          , View
                          , HUDPosition
-                         , SMALL_CIRCLE_RADIUS
+                         , PickingRadius
                          , HcColor
                          , 1.0f );
-         }
-    }
-    else
-    {
-         // picking circle
-        DrawCircleHUD( Canvas
-                     , ViewportClient
-                     , View
-                     , HUDPosition
-                     , PickingRadius
-                     , HcColor
-                     , 1.0f );
+        }
     }
 }
 

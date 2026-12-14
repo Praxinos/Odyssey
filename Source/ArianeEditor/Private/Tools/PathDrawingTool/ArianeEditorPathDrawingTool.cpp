@@ -1362,28 +1362,33 @@ UArianeEditorPathDrawingTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRender
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    //FLinearColor FgColor = GetForegroundColor();
-    //FLinearColor BgColor = GetBackgroundColor();
-    FLinearColor HcColor = GetHighlightColor();
-    FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
-                                       , ViewportClient->GetCachedMouseY() );
 
-     // picking circle, hidden while drawing: it would hide the end of the stroke
-    if( bShowSizeIndicator && ( EditedPath == nullptr ) )
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to draw in
+    if( ViewportClient )
     {
-        DrawCircleHUD( Canvas
-                     , ViewportClient
-                     , View
-                     , FVector2D( ViewportClient->GetCachedMouseX()
-                                , ViewportClient->GetCachedMouseY() )
-                     , Size * 0.5f
-                     , HcColor
-                     , 1.0f );
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        //FLinearColor FgColor = GetForegroundColor();
+        //FLinearColor BgColor = GetBackgroundColor();
+        FLinearColor HcColor = GetHighlightColor();
+        FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
+                                           , ViewportClient->GetCachedMouseY() );
+
+         // picking circle, hidden while drawing: it would hide the end of the stroke
+        if( bShowSizeIndicator && ( EditedPath == nullptr ) )
+        {
+            DrawCircleHUD( Canvas
+                         , ViewportClient
+                         , View
+                         , FVector2D( ViewportClient->GetCachedMouseX()
+                                    , ViewportClient->GetCachedMouseY() )
+                         , Size * 0.5f
+                         , HcColor
+                         , 1.0f );
+        }
     }
 }
 

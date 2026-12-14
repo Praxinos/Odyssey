@@ -25,6 +25,7 @@
 // Unreal
 #include "TextureResource.h"
 #include "Editor.h"
+#include "EditorModeManager.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "BaseBehaviors/MouseHoverBehavior.h"
 #include "BaseBehaviors/ClickDragBehavior.h"
@@ -583,152 +584,157 @@ UArianeEditorTool::RenderDrawingGrid( IToolsContextRenderAPI* RenderAPI )
     FLinearColor GridYAxisColor = Settings->GetGridYAxisColor().CopyWithNewOpacity( GridOpacity );
 
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    IToolsContextQueriesAPI* QueriesAPI = GetToolManager()->GetContextQueriesAPI();
-    FPrimitiveDrawInterface* PDI = RenderAPI->GetPrimitiveDrawInterface();
-    ULineBatchComponent* LineBatcher = GetWorld()->GetLineBatcher( UWorld::ELineBatcherType::World );
-    //FTransform LayerTransform = VectorLayer->GetComponentTransform();
-    //FMatrix LayerMatrix = LayerTransform.ToMatrixWithScale();;
-    FVector WorldPlanePosition;
-    FPlane DrawingPlane = GetDrawingPlane( ViewportClient, &WorldPlanePosition );
-    FQuat WorldToPlaneRotationQuat = FQuat::FindBetweenNormals( FVector::ZAxisVector, DrawingPlane.GetNormal() );
-    FMatrix WorldMatrix;
-    float AdjustedThickness = 2.0f;
-    FViewCameraState CameraState;
-    float OriX, OriY;
-    float EndX, EndY;
 
-    QueriesAPI->GetCurrentViewState( CameraState );
-
-    // Adjust line thickness relative to camera distance
-    float Distance = FVector::Dist( CameraState.Position, WorldPlanePosition );
-
-    double GridRadius = GridSize * 0.5f;
-    static uint32 StepCount = 20, StepCountHalf = StepCount / 2;
-    double Step = ( GridSize ) / StepCount;
-
-    AdjustedThickness = ( Distance / 1000.0f ) * AdjustedThickness;
-
-    switch( Editor->GetDrawingOrientation() )
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to draw in
+    if( ViewportClient )
     {
-        case EArianeDrawingOrientation::XY:
-        case EArianeDrawingOrientation::YZ:
-        case EArianeDrawingOrientation::ZX:
+        IToolsContextQueriesAPI* QueriesAPI = GetToolManager()->GetContextQueriesAPI();
+        FPrimitiveDrawInterface* PDI = RenderAPI->GetPrimitiveDrawInterface();
+        ULineBatchComponent* LineBatcher = GetWorld()->GetLineBatcher( UWorld::ELineBatcherType::World );
+        //FTransform LayerTransform = VectorLayer->GetComponentTransform();
+        //FMatrix LayerMatrix = LayerTransform.ToMatrixWithScale();;
+        FVector WorldPlanePosition;
+        FPlane DrawingPlane = GetDrawingPlane( ViewportClient, &WorldPlanePosition );
+        FQuat WorldToPlaneRotationQuat = FQuat::FindBetweenNormals( FVector::ZAxisVector, DrawingPlane.GetNormal() );
+        FMatrix WorldMatrix;
+        float AdjustedThickness = 2.0f;
+        FViewCameraState CameraState;
+        float OriX, OriY;
+        float EndX, EndY;
+
+        QueriesAPI->GetCurrentViewState( CameraState );
+
+        // Adjust line thickness relative to camera distance
+        float Distance = FVector::Dist( CameraState.Position, WorldPlanePosition );
+
+        double GridRadius = GridSize * 0.5f;
+        static uint32 StepCount = 20, StepCountHalf = StepCount / 2;
+        double Step = ( GridSize ) / StepCount;
+
+        AdjustedThickness = ( Distance / 1000.0f ) * AdjustedThickness;
+
+        switch( Editor->GetDrawingOrientation() )
         {
-            FTransform LayerTranslationTransform;
+            case EArianeDrawingOrientation::XY:
+            case EArianeDrawingOrientation::YZ:
+            case EArianeDrawingOrientation::ZX:
+            {
+                FTransform LayerTranslationTransform;
 
-            LayerTranslationTransform.SetTranslation( WorldPlanePosition );
+                LayerTranslationTransform.SetTranslation( WorldPlanePosition );
 
-            WorldMatrix = FTransform(WorldToPlaneRotationQuat).ToMatrixNoScale() * LayerTranslationTransform.ToMatrixNoScale();
-        }
-        break;
+                WorldMatrix = FTransform(WorldToPlaneRotationQuat).ToMatrixNoScale() * LayerTranslationTransform.ToMatrixNoScale();
+            }
+            break;
 
-        case EArianeDrawingOrientation::View :
-        {
+            case EArianeDrawingOrientation::View :
+            {
 
-/* Commented out: CameraState isn't up to date at first. We need to click at least once in the viewport, which is not
- * what we want. we use FSceneView instead
-            FVector CamForward = CameraState.Orientation.GetForwardVector();
-            FVector CamUp = CameraState.Orientation.GetUpVector();
-            FVector CamRight = CameraState.Orientation.GetRightVector();
-            FMatrix ViewAlignedRot = FMatrix( CamUp, CamRight, -CamForward, FVector::ZeroVector );
-            FTransform LayerTranslationTransform;
+    /* Commented out: CameraState isn't up to date at first. We need to click at least once in the viewport, which is not
+     * what we want. we use FSceneView instead
+                FVector CamForward = CameraState.Orientation.GetForwardVector();
+                FVector CamUp = CameraState.Orientation.GetUpVector();
+                FVector CamRight = CameraState.Orientation.GetRightVector();
+                FMatrix ViewAlignedRot = FMatrix( CamUp, CamRight, -CamForward, FVector::ZeroVector );
+                FTransform LayerTranslationTransform;
 
-            LayerTranslationTransform.SetTranslation( VectorLayer->GetComponentLocation() );
+                LayerTranslationTransform.SetTranslation( VectorLayer->GetComponentLocation() );
 
-            WorldMatrix = ViewAlignedRot * LayerTranslationTransform.ToMatrixNoScale();
-*/
-            FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                                    , ViewportClient->GetScene()
-                                                                                    , ViewportClient->EngineShowFlags ) );
-            // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-            FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+                WorldMatrix = ViewAlignedRot * LayerTranslationTransform.ToMatrixNoScale();
+    */
+                FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                        , ViewportClient->GetScene()
+                                                                                        , ViewportClient->EngineShowFlags ) );
+                // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+                FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
 
-            FVector CamForward = View->GetViewDirection();
-            FVector CamUp = View->GetViewUp();
-            FVector CamRight = View->GetViewRight();
-            FMatrix ViewAlignedRot = FMatrix( CamUp, CamRight, -CamForward, FVector::ZeroVector );
-            FTransform LayerTranslationTransform;
+                FVector CamForward = View->GetViewDirection();
+                FVector CamUp = View->GetViewUp();
+                FVector CamRight = View->GetViewRight();
+                FMatrix ViewAlignedRot = FMatrix( CamUp, CamRight, -CamForward, FVector::ZeroVector );
+                FTransform LayerTranslationTransform;
 
-            LayerTranslationTransform.SetTranslation( WorldPlanePosition );
+                LayerTranslationTransform.SetTranslation( WorldPlanePosition );
 
-            WorldMatrix = FTransform(ViewAlignedRot).ToMatrixNoScale() * LayerTranslationTransform.ToMatrixNoScale();
-            // --- End
-        }
-        break;
+                WorldMatrix = FTransform(ViewAlignedRot).ToMatrixNoScale() * LayerTranslationTransform.ToMatrixNoScale();
+                // --- End
+            }
+            break;
 
-        default :
-        break;
-    }
-
-    if( Settings->GetGridWithBackground() )
-    {
-        const FSceneView* SceneView = RenderAPI->GetSceneView();
-        FVector BackgroundCenter = WorldMatrix.GetOrigin();
-        double BackgroundSize = GridSize;
-
-        if( SceneView->IsPerspectiveProjection() )
-        {
-            // Scaling the rectangle from the camera moves each corner along its own view ray: it covers exactly
-            // the same pixels but lies slightly further, so the drawings lying on the plane win the depth test
-            const double DepthOffsetScale = 1.001;
-            FVector ViewOrigin = SceneView->ViewMatrices.GetViewOrigin();
-
-            BackgroundCenter = ViewOrigin + ( BackgroundCenter - ViewOrigin ) * DepthOffsetScale;
-            BackgroundSize *= DepthOffsetScale;
+            default :
+            break;
         }
 
-        // Drawn before the lines so they stay on top
-        DrawRectangleMesh( PDI
-                         , BackgroundCenter
-                         , WorldMatrix.GetUnitAxis( EAxis::X )
-                         , WorldMatrix.GetUnitAxis( EAxis::Y )
-                         , GridBackgroundColor.ToFColor( true ) // the vertex color is sRGB
-                         , BackgroundSize
-                         , BackgroundSize
-                         , GridBackgroundMaterial->GetRenderProxy()
-                         , SDPG_World );
-    }
+        if( Settings->GetGridWithBackground() )
+        {
+            const FSceneView* SceneView = RenderAPI->GetSceneView();
+            FVector BackgroundCenter = WorldMatrix.GetOrigin();
+            double BackgroundSize = GridSize;
 
-    // vertical lines
-    OriX = -GridRadius;
-    OriY = -GridRadius;
-    EndY =  GridRadius;
-    for ( uint32 i = 0; i <= StepCount; i++ )
-    {
-        EndX = OriX;
+            if( SceneView->IsPerspectiveProjection() )
+            {
+                // Scaling the rectangle from the camera moves each corner along its own view ray: it covers exactly
+                // the same pixels but lies slightly further, so the drawings lying on the plane win the depth test
+                const double DepthOffsetScale = 1.001;
+                FVector ViewOrigin = SceneView->ViewMatrices.GetViewOrigin();
 
-        FVector Origin = FVector( OriX, OriY, 0.0f );
-        FVector EndPos = FVector( EndX, EndY, 0.0f );
+                BackgroundCenter = ViewOrigin + ( BackgroundCenter - ViewOrigin ) * DepthOffsetScale;
+                BackgroundSize *= DepthOffsetScale;
+            }
 
-        PDI->DrawTranslucentLine( WorldMatrix.TransformPosition( Origin )
-                                , WorldMatrix.TransformPosition( EndPos )
-                                , ( i == StepCountHalf ) ? GridXAxisColor : GridLineColor
-                                , SDPG_Foreground // SDPG_World
-                                , AdjustedThickness
-                                , 0.0f ); // Lifetime 1 frame
+            // Drawn before the lines so they stay on top
+            DrawRectangleMesh( PDI
+                             , BackgroundCenter
+                             , WorldMatrix.GetUnitAxis( EAxis::X )
+                             , WorldMatrix.GetUnitAxis( EAxis::Y )
+                             , GridBackgroundColor.ToFColor( true ) // the vertex color is sRGB
+                             , BackgroundSize
+                             , BackgroundSize
+                             , GridBackgroundMaterial->GetRenderProxy()
+                             , SDPG_World );
+        }
 
-        OriX += Step;
-    }
+        // vertical lines
+        OriX = -GridRadius;
+        OriY = -GridRadius;
+        EndY =  GridRadius;
+        for ( uint32 i = 0; i <= StepCount; i++ )
+        {
+            EndX = OriX;
 
-    // horizontal lines
-    OriX = -GridRadius;
-    OriY = -GridRadius;
-    EndX =  GridRadius;
-    for ( uint32 i = 0; i <= StepCount; i++ )
-    {
-        EndY = OriY;
+            FVector Origin = FVector( OriX, OriY, 0.0f );
+            FVector EndPos = FVector( EndX, EndY, 0.0f );
 
-        FVector Origin = FVector( OriX, OriY, 0.0f );
-        FVector EndPos = FVector( EndX, EndY, 0.0f );
+            PDI->DrawTranslucentLine( WorldMatrix.TransformPosition( Origin )
+                                    , WorldMatrix.TransformPosition( EndPos )
+                                    , ( i == StepCountHalf ) ? GridXAxisColor : GridLineColor
+                                    , SDPG_Foreground // SDPG_World
+                                    , AdjustedThickness
+                                    , 0.0f ); // Lifetime 1 frame
 
-        PDI->DrawTranslucentLine( WorldMatrix.TransformPosition( Origin )
-                                , WorldMatrix.TransformPosition( EndPos )
-                                , ( i == StepCountHalf ) ? GridYAxisColor : GridLineColor
-                                , SDPG_Foreground // SDPG_World
-                                , AdjustedThickness
-                                , 0.0f ); // Lifetime 1 frame
+            OriX += Step;
+        }
 
-        OriY += Step;
+        // horizontal lines
+        OriX = -GridRadius;
+        OriY = -GridRadius;
+        EndX =  GridRadius;
+        for ( uint32 i = 0; i <= StepCount; i++ )
+        {
+            EndY = OriY;
+
+            FVector Origin = FVector( OriX, OriY, 0.0f );
+            FVector EndPos = FVector( EndX, EndY, 0.0f );
+
+            PDI->DrawTranslucentLine( WorldMatrix.TransformPosition( Origin )
+                                    , WorldMatrix.TransformPosition( EndPos )
+                                    , ( i == StepCountHalf ) ? GridYAxisColor : GridLineColor
+                                    , SDPG_Foreground // SDPG_World
+                                    , AdjustedThickness
+                                    , 0.0f ); // Lifetime 1 frame
+
+            OriY += Step;
+        }
     }
 }
 
@@ -927,43 +933,52 @@ UArianeEditorTool::ReadStylusInput( eStylusEventFence iUntilEventType )
     }
 
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    UE::StylusInput::FStylusInputPacket packet;
 
-    while (mPacketQueue.Dequeue(packet))
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to work in
+    if( ViewportClient )
     {
-        FArianePointerState arianePointerState = StylusPacketToArianePointerState(packet);
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        UE::StylusInput::FStylusInputPacket packet;
 
-        if (packet.Type == UE::StylusInput::EPacketType::StylusDown && CanDraw())
+        while (mPacketQueue.Dequeue(packet))
         {
-            //MouseDown
-            bIsStylusDown = true;
-            HandleMouseDown(ViewportClient, View, PressedKey, arianePointerState);
-            mEventsConsumedSinceLastUp++;
+            FArianePointerState arianePointerState = StylusPacketToArianePointerState(packet);
 
-            if (iUntilEventType == eStylusEventFence::kStylusDown)
-                return;
-        }
-        else if (packet.Type == UE::StylusInput::EPacketType::StylusUp && CanDraw())
-        {
-            //MouseUp
-            HandleMouseUp(ViewportClient, View, PressedKey, arianePointerState);
-            bIsStylusDown = false;
-            mEventsConsumedSinceLastUp = 0;
-            StopStylusInputRecord();
+            if (packet.Type == UE::StylusInput::EPacketType::StylusDown && CanDraw())
+            {
+                //MouseDown
+                bIsStylusDown = true;
+                HandleMouseDown(ViewportClient, View, PressedKey, arianePointerState);
+                mEventsConsumedSinceLastUp++;
 
-            if (iUntilEventType == eStylusEventFence::kStylusUp)
-                return;
+                if (iUntilEventType == eStylusEventFence::kStylusDown)
+                    return;
+            }
+            else if (packet.Type == UE::StylusInput::EPacketType::StylusUp && CanDraw())
+            {
+                //MouseUp
+                HandleMouseUp(ViewportClient, View, PressedKey, arianePointerState);
+                bIsStylusDown = false;
+                mEventsConsumedSinceLastUp = 0;
+                StopStylusInputRecord();
+
+                if (iUntilEventType == eStylusEventFence::kStylusUp)
+                    return;
+            }
+            else if (bIsStylusDown && CanDraw())
+            {
+                HandleMouseDrag(ViewportClient, View, PressedKey, arianePointerState);
+                mEventsConsumedSinceLastUp++;
+            }
         }
-        else if (bIsStylusDown && CanDraw())
-        {
-            HandleMouseDrag(ViewportClient, View, PressedKey, arianePointerState);
-            mEventsConsumedSinceLastUp++;
-        }
+    }
+    else
+    {
+        ClearQueue();
     }
     return;
 }
@@ -1073,9 +1088,10 @@ UArianeEditorTool::IsSelectionDisplayVisible() const
 FEditorViewportClient*
 UArianeEditorTool::GetActiveViewportClient()
 {
-    // The level viewport the editor considers active (SLevelEditor::GetActiveViewport). Not GEditor->GetActiveViewport():
-    // during a PIE in the viewport, its client is the game one. Null when every level viewport is closed (editor closing)
-    return GCurrentLevelEditingViewportClient;
+    // The level viewport the mode works in: the last one focused. Not GEditor->GetActiveViewport(): during a PIE
+    // in the viewport, its client is the game one. Not GCurrentLevelEditingViewportClient: the Sequencer clears it
+    // while capturing a thumbnail on save. Null when that viewport is closed
+    return GLevelEditorModeTools().GetFocusedViewportClient();
 }
 
 // IHoverBehaviorTarget interface override
@@ -1110,16 +1126,20 @@ UArianeEditorTool::OnUpdateHover( const FInputDeviceRay& DevicePos )
         bIsFocused = true;
 
         FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                                , ViewportClient->GetScene()
-                                                                                , ViewportClient->EngineShowFlags ) );
-        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
 
-        OnMouseHover( ViewportClient
-                    , View
-                    , FArianePointerState( DevicePos.ScreenPosition.X
-                                         , DevicePos.ScreenPosition.Y ) );
+        if( ViewportClient )
+        {
+            FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                    , ViewportClient->GetScene()
+                                                                                    , ViewportClient->EngineShowFlags ) );
+            // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+            FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+
+            OnMouseHover( ViewportClient
+                        , View
+                        , FArianePointerState( DevicePos.ScreenPosition.X
+                                             , DevicePos.ScreenPosition.Y ) );
+        }
     }
 
     return bContinueHover;
@@ -1302,19 +1322,24 @@ UArianeEditorTool::OnClickPress( const FInputDeviceRay& PressPos )
     else
     {
         FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                                , ViewportClient->GetScene()
-                                                                                , ViewportClient->EngineShowFlags ) );
-        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-        FArianePointerState Pointerstate = FArianePointerState( PressPos.ScreenPosition.X
-                                                              , PressPos.ScreenPosition.Y );
 
-        if (CanDraw())
-            HandleMouseDown( ViewportClient
-                           , View
-                           , PressedKey
-                           , Pointerstate);
+        // Null when the focused viewport was closed, or before any viewport got the focus: no view to work in
+        if( ViewportClient )
+        {
+            FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                    , ViewportClient->GetScene()
+                                                                                    , ViewportClient->EngineShowFlags ) );
+            // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+            FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+            FArianePointerState Pointerstate = FArianePointerState( PressPos.ScreenPosition.X
+                                                                  , PressPos.ScreenPosition.Y );
+
+            if (CanDraw())
+                HandleMouseDown( ViewportClient
+                               , View
+                               , PressedKey
+                               , Pointerstate);
+        }
     }
 }
 
@@ -1329,19 +1354,24 @@ UArianeEditorTool::OnClickDrag( const FInputDeviceRay& DragPos )
     else
     {
         FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                                , ViewportClient->GetScene()
-                                                                                , ViewportClient->EngineShowFlags ) );
-        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-        FArianePointerState Pointerstate = FArianePointerState( DragPos.ScreenPosition.X
-                                                              , DragPos.ScreenPosition.Y);
 
-        if (CanDraw())
-            HandleMouseDrag( ViewportClient
-                           , View
-                           , PressedKey
-                           , Pointerstate );
+        // Null when the focused viewport was closed, or before any viewport got the focus: no view to work in
+        if( ViewportClient )
+        {
+            FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                    , ViewportClient->GetScene()
+                                                                                    , ViewportClient->EngineShowFlags ) );
+            // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+            FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+            FArianePointerState Pointerstate = FArianePointerState( DragPos.ScreenPosition.X
+                                                                  , DragPos.ScreenPosition.Y);
+
+            if (CanDraw())
+                HandleMouseDrag( ViewportClient
+                               , View
+                               , PressedKey
+                               , Pointerstate );
+        }
     }
 }
 
@@ -1356,19 +1386,24 @@ UArianeEditorTool::OnClickRelease(const FInputDeviceRay& ReleasePos)
     else
     {
         FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                                , ViewportClient->GetScene()
-                                                                                , ViewportClient->EngineShowFlags ) );
-        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-        FArianePointerState Pointerstate = FArianePointerState( ReleasePos.ScreenPosition.X
-                                                              , ReleasePos.ScreenPosition.Y );
 
-        if (CanDraw())
-            HandleMouseUp( ViewportClient
-                         , View
-                         , PressedKey
-                         , Pointerstate);
+        // Null when the focused viewport was closed, or before any viewport got the focus: no view to work in
+        if( ViewportClient )
+        {
+            FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                    , ViewportClient->GetScene()
+                                                                                    , ViewportClient->EngineShowFlags ) );
+            // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+            FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+            FArianePointerState Pointerstate = FArianePointerState( ReleasePos.ScreenPosition.X
+                                                                  , ReleasePos.ScreenPosition.Y );
+
+            if (CanDraw())
+                HandleMouseUp( ViewportClient
+                             , View
+                             , PressedKey
+                             , Pointerstate);
+        }
     }
 }
 
@@ -1480,10 +1515,11 @@ UArianeEditorTool::OnTerminateDragSequence()
     // the gesture is ended like a release at the last known position, so that the tool closes its transaction
     // In stylus mode, the up is only due if the stylus down was handled
     bool bIsGestureDown = ( bIsRecordingStylus == false ) || bIsStylusDown;
+    FEditorViewportClient* ViewportClient = GetActiveViewportClient();
 
-    if( bIsGestureDown && CanDraw() )
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to end the gesture in
+    if( bIsGestureDown && CanDraw() && ViewportClient )
     {
-        FEditorViewportClient* ViewportClient = GetActiveViewportClient();
         FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
                                                                                 , ViewportClient->GetScene()
                                                                                 , ViewportClient->EngineShowFlags ) );
@@ -2266,19 +2302,24 @@ void
 UArianeEditorTool::DrawRadiusAdjustmentHUD( FCanvas* Canvas )
 {
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    const FLinearColor HcColor = GetHighlightColor();
-    const FVector2D Center = ScreenToHUD( ViewportClient, MousePositionAtDown );
-    const double Radius = GetRadiusHUD( ViewportClient, View, MousePositionAtDown );
 
-    // Not the virtual call: PathDrawingTool's override ignores the center and draws under the cursor
-    UArianeEditorTool::DrawCircleHUD( Canvas, ViewportClient, View, Center, Radius, HcColor, 1.0f );
-    DrawLineHUD( Canvas, ViewportClient, View, Center - FVector2D( Radius, 0.0 ), Center + FVector2D( Radius, 0.0 ), FLinearColor::Gray, 1.0f );
-    DrawLineHUD( Canvas, ViewportClient, View, Center - FVector2D( 0.0, Radius ), Center + FVector2D( 0.0, Radius ), FLinearColor::Gray, 1.0f );
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to draw in
+    if( ViewportClient )
+    {
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        const FLinearColor HcColor = GetHighlightColor();
+        const FVector2D Center = ScreenToHUD( ViewportClient, MousePositionAtDown );
+        const double Radius = GetRadiusHUD( ViewportClient, View, MousePositionAtDown );
+
+        // Not the virtual call: PathDrawingTool's override ignores the center and draws under the cursor
+        UArianeEditorTool::DrawCircleHUD( Canvas, ViewportClient, View, Center, Radius, HcColor, 1.0f );
+        DrawLineHUD( Canvas, ViewportClient, View, Center - FVector2D( Radius, 0.0 ), Center + FVector2D( Radius, 0.0 ), FLinearColor::Gray, 1.0f );
+        DrawLineHUD( Canvas, ViewportClient, View, Center - FVector2D( 0.0, Radius ), Center + FVector2D( 0.0, Radius ), FLinearColor::Gray, 1.0f );
+    }
 }
 
 void

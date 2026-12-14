@@ -792,45 +792,50 @@ void
 UArianeEditorPaintBucketTool::DrawToolHUD ( FCanvas* HUDCanvas, IToolsContextRenderAPI* RenderAPI )
 {
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    FLinearColor FgColor = GetForegroundColor();
-    FLinearColor BgColor = GetBackgroundColor();
-    FLinearColor HcColor = GetHighlightColor();
 
-    if( Worker.IsBusy() )
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to draw in
+    if( ViewportClient )
     {
-        DrawProgressBarHUD( HUDCanvas, ViewportClient, BgColor, HcColor );
-    }
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        FLinearColor FgColor = GetForegroundColor();
+        FLinearColor BgColor = GetBackgroundColor();
+        FLinearColor HcColor = GetHighlightColor();
 
-    // a new graph arrived: pick with the current view at the last known cursor position
-    if( bNeedsPick && bGraphReady )
-    {
-        FVector RayOrigin;
-        FVector RayDirection;
-
-        View->DeprojectFVector2D( LastCursorViewportPosition, RayOrigin, RayDirection );
-
-        PickedCycle = Graph->PickCycle( RayOrigin, RayDirection );
-        bNeedsPick = false;
-    }
-
-    if( CanDraw() && bGraphReady )
-    {
-        DrawExtensionHUD( HUDCanvas, RenderAPI, ViewportClient, View, HcColor );
-
-        if( PickedCycle )
+        if( Worker.IsBusy() )
         {
-            DrawGraphCycleHUD( HUDCanvas, RenderAPI, ViewportClient, View, HcColor, PickedCycle );
+            DrawProgressBarHUD( HUDCanvas, ViewportClient, BgColor, HcColor );
         }
 
-        //FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
+        // a new graph arrived: pick with the current view at the last known cursor position
+        if( bNeedsPick && bGraphReady )
+        {
+            FVector RayOrigin;
+            FVector RayDirection;
+
+            View->DeprojectFVector2D( LastCursorViewportPosition, RayOrigin, RayDirection );
+
+            PickedCycle = Graph->PickCycle( RayOrigin, RayDirection );
+            bNeedsPick = false;
+        }
+
+        if( CanDraw() && bGraphReady )
+        {
+            DrawExtensionHUD( HUDCanvas, RenderAPI, ViewportClient, View, HcColor );
+
+            if( PickedCycle )
+            {
+                DrawGraphCycleHUD( HUDCanvas, RenderAPI, ViewportClient, View, HcColor, PickedCycle );
+            }
+
+            //FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
 
 
-        //DrawCircleHUD ( HUDCanvas, ViewportClient, View, HUDPosition, ( double ) Size * 0.5f, HcColor, 1.0f );
+            //DrawCircleHUD ( HUDCanvas, ViewportClient, View, HUDPosition, ( double ) Size * 0.5f, HcColor, 1.0f );
+        }
     }
 }
 

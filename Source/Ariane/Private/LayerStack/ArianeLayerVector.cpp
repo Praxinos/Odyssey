@@ -498,10 +498,12 @@ UArianeLayerVector::PostEditImport()
 
 // While the Sequencer displays a key, Drawing is the key's one (outer: the section), which a duplication doesn't copy.
 // The copy would share it with the original: SetDrawing on one would detach it from the other
+// A paste calls PostEditImport twice: once after declaring the layer (no properties yet, Drawing is null),
+// once after importing its properties. Drawing is also null until OnRegister creates the default one
 void
 UArianeLayerVector::OwnDrawing()
 {
-    if( Drawing->GetOuter() != this )
+    if( ( Drawing != nullptr ) && ( Drawing->GetOuter() != this ) )
     {
         Drawing = DuplicateObject<UArianeDrawing>( Drawing, this );
     }

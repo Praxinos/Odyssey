@@ -196,61 +196,66 @@ UArianeEditorUVMappingTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAP
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    FLinearColor FgColor = GetForegroundColor();
-    FLinearColor BgColor = GetBackgroundColor();
-    FLinearColor HcColor = GetHighlightColor();
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(GetCurrentLayer());
-    FArianeEditorHUD::FDrawingFlags HUDDrawingFlags = FArianeEditorHUD::FDrawingFlags().SetCycleContour();
 
-    if( VectorLayer )
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to draw in
+    if( ViewportClient )
     {
-        // the selection is read every frame instead of being cached, so no selection or hierarchy delegate is needed
-        TArray<FArianeObject*> TraversalRoots = VectorLayer->GetDrawing()->GetSelectedObjects();
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        FLinearColor FgColor = GetForegroundColor();
+        FLinearColor BgColor = GetBackgroundColor();
+        FLinearColor HcColor = GetHighlightColor();
+        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(GetCurrentLayer());
+        FArianeEditorHUD::FDrawingFlags HUDDrawingFlags = FArianeEditorHUD::FDrawingFlags().SetCycleContour();
 
-        // same fallback as OnMouseUp: without selection, the whole drawing is remapped
-        if( TraversalRoots.Num() == 0 )
+        if( VectorLayer )
         {
-            TraversalRoots.Add( VectorLayer->GetDrawing()->GetRootGroup() );
-        }
+            // the selection is read every frame instead of being cached, so no selection or hierarchy delegate is needed
+            TArray<FArianeObject*> TraversalRoots = VectorLayer->GetDrawing()->GetSelectedObjects();
 
-        for( FArianeObject* TraversalRoot : TraversalRoots )
-        {
-            FArianeObject::Traverse( TraversalRoot
-                                   , FArianeObject::ETraversalPolicy::AllChildren
-                                   , [ this
-                                     , TraversalRoot
-                                     , Canvas
-                                     , ViewportClient
-                                     , View
-                                     , FgColor
-                                     , BgColor
-                                     , HcColor
-                                     , HUDDrawingFlags ]( FArianeObject* Object ) -> FArianeObject::ETraversalReturnValue
+            // same fallback as OnMouseUp: without selection, the whole drawing is remapped
+            if( TraversalRoots.Num() == 0 )
             {
-                // a selected descendant is the root of its own traversal: it is drawn from there, not twice
-                if( ( Object != TraversalRoot ) && Object->IsSelected() )
+                TraversalRoots.Add( VectorLayer->GetDrawing()->GetRootGroup() );
+            }
+
+            for( FArianeObject* TraversalRoot : TraversalRoots )
+            {
+                FArianeObject::Traverse( TraversalRoot
+                                       , FArianeObject::ETraversalPolicy::AllChildren
+                                       , [ this
+                                         , TraversalRoot
+                                         , Canvas
+                                         , ViewportClient
+                                         , View
+                                         , FgColor
+                                         , BgColor
+                                         , HcColor
+                                         , HUDDrawingFlags ]( FArianeObject* Object ) -> FArianeObject::ETraversalReturnValue
                 {
-                    return FArianeObject::ETraversalReturnValue::IgnoreChildren;
-                }
+                    // a selected descendant is the root of its own traversal: it is drawn from there, not twice
+                    if( ( Object != TraversalRoot ) && Object->IsSelected() )
+                    {
+                        return FArianeObject::ETraversalReturnValue::IgnoreChildren;
+                    }
 
-                if( Object->GetClass() == FArianeCycle::StaticClass() )
-                {
-                    FArianeCycle* Cycle = static_cast<FArianeCycle*>( Object );
+                    if( Object->GetClass() == FArianeCycle::StaticClass() )
+                    {
+                        FArianeCycle* Cycle = static_cast<FArianeCycle*>( Object );
 
-                    DrawCycleHUD( Canvas, ViewportClient, View, Cycle, FgColor, BgColor, HcColor, 2.0f, HUDDrawingFlags );
-                }
+                        DrawCycleHUD( Canvas, ViewportClient, View, Cycle, FgColor, BgColor, HcColor, 2.0f, HUDDrawingFlags );
+                    }
 
-                return FArianeObject::ETraversalReturnValue::Continue;
-            } );
+                    return FArianeObject::ETraversalReturnValue::Continue;
+                } );
+            }
         }
-    }
 
-    DrawMappingRectHUD( Canvas, ViewportClient, View, HcColor );
+        DrawMappingRectHUD( Canvas, ViewportClient, View, HcColor );
+    }
 }
 
 void

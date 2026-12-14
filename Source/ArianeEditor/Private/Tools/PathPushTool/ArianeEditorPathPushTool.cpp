@@ -676,27 +676,32 @@ UArianeEditorPathPushTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI
 {
     //UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
     FEditorViewportClient* ViewportClient = GetActiveViewportClient();
-    FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
-                                                                            , ViewportClient->GetScene()
-                                                                            , ViewportClient->EngineShowFlags ) );
-    // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
-    FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
-    //FLinearColor FgColor = GetForegroundColor();
-    //FLinearColor BgColor = GetBackgroundColor();
-    FLinearColor HcColor = GetHighlightColor();
-    //FArianeEditorHUD::FDrawingFlags HUDDrawingFlags = Editor->GetHUDDrawingFlags();
-    FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
-                                       , ViewportClient->GetCachedMouseY() );
-    FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
 
-        // picking circle
-    DrawCircleHUD( Canvas
-                 , ViewportClient
-                 , View
-                 , HUDPosition
-                 , PickingRadius
-                 , HcColor
-                 , 1.0f );
+    // Null when the focused viewport was closed, or before any viewport got the focus: no view to draw in
+    if( ViewportClient )
+    {
+        FSceneViewFamilyContext ViewFamily( FSceneViewFamily::ConstructionValues( ViewportClient->Viewport
+                                                                                , ViewportClient->GetScene()
+                                                                                , ViewportClient->EngineShowFlags ) );
+        // Note: View is not allocated, it will be destroyed by Unreal at the end of the scope
+        FSceneView* View = ViewportClient->CalcSceneView( &ViewFamily );
+        //FLinearColor FgColor = GetForegroundColor();
+        //FLinearColor BgColor = GetBackgroundColor();
+        FLinearColor HcColor = GetHighlightColor();
+        //FArianeEditorHUD::FDrawingFlags HUDDrawingFlags = Editor->GetHUDDrawingFlags();
+        FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
+                                           , ViewportClient->GetCachedMouseY() );
+        FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
+
+            // picking circle
+        DrawCircleHUD( Canvas
+                     , ViewportClient
+                     , View
+                     , HUDPosition
+                     , PickingRadius
+                     , HcColor
+                     , 1.0f );
+    }
 }
 
 bool
