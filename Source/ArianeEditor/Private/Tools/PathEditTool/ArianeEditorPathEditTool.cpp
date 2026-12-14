@@ -651,18 +651,17 @@ UArianeEditorPathEditTool::OnMouseHover( FEditorViewportClient* ViewportClient
     {
         FVector2D MousePosition = FVector2D( ViewportClient->GetCachedMouseX()
                                            , ViewportClient->GetCachedMouseY() );
-        FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
 
         HoveredPoints.Empty();
         HoveredSegments.Empty();
 
-        PointQuadTree->PickPoints( HUDPosition
+        PointQuadTree->PickPoints( MousePosition
                                  , PickingRadius
                                  , HoveredPoints );
 
         SegmentQuadTree->PickSegments( ViewportClient
                                      , View
-                                     , HUDPosition
+                                     , MousePosition
                                      , SMALL_CIRCLE_RADIUS // PickingRadius does not make sense when deleting a vertex, soi we use a fixed-size circle instead
                                      , HoveredSegments );
     }
@@ -837,14 +836,11 @@ UArianeEditorPathEditTool::OnMouseUpSliceSegments( FEditorViewportClient* Viewpo
                                                  , const FVector2D& ScreenMousePositionP1
                                                  , const TArray<FArianeSegment*>& Segments )
 {
-    FVector2D HUDMousePositionP0 = ScreenToHUD( ViewportClient, ScreenMousePositionP0 );
-    FVector2D HUDMousePositionP1 = ScreenToHUD( ViewportClient, ScreenMousePositionP1 );
-
     auto FractionFilterFunction = [ ViewportClient
                                   , View
-                                  , HUDMousePositionP0
-                                  , HUDMousePositionP1 ]( FArianeSegment* Segment
-                                                        , const FArianeSegment::FFraction& Fraction ) -> bool
+                                  , ScreenMousePositionP0
+                                  , ScreenMousePositionP1 ]( FArianeSegment* Segment
+                                                           , const FArianeSegment::FFraction& Fraction ) -> bool
     {
         FArianeObject* Owner = Segment->GetOwner();
         const FTransform& OwnerTransform = Owner->GetTransform();
@@ -852,12 +848,17 @@ UArianeEditorPathEditTool::OnMouseUpSliceSegments( FEditorViewportClient* Viewpo
         const FVector& LocalP1 = Fraction.Steps[1]->Point->GetPosition();
         FVector WorldP0 = OwnerTransform.TransformPosition( LocalP0 );
         FVector WorldP1 = OwnerTransform.TransformPosition( LocalP1 );
-        FVector2D HUDP0, HUDP1;
+        FVector2D ScreenP0, ScreenP1;
 
-        bool bProjected =  WorldToHUD( ViewportClient, View, WorldP0, HUDP0 )
-                        && WorldToHUD( ViewportClient, View, WorldP1, HUDP1 );
+        bool bProjected =  WorldToScreen( View, WorldP0, ScreenP0 )
+                        && WorldToScreen( View, WorldP1, ScreenP1 );
 
-        if( bProjected && FArianeCore::IntersectSegment( HUDP0, HUDP1, HUDMousePositionP0, HUDMousePositionP1, nullptr, nullptr ) )
+        if( bProjected && FArianeCore::IntersectSegment( ScreenP0
+                                                       , ScreenP1
+                                                       , ScreenMousePositionP0
+                                                       , ScreenMousePositionP1
+                                                       , nullptr
+                                                       , nullptr ) )
         {
             return true;
         }
@@ -895,7 +896,6 @@ UArianeEditorPathEditTool::OnMouseUpAddPoint( FEditorViewportClient* ViewportCli
                                             , const FVector2D& ScreenMousePosition
                                             , const TArray<FArianeSegment*>& Segments )
 {
-    FVector2D HUDMousePosition = ScreenToHUD( ViewportClient, ScreenMousePosition );
     FVector CamUp = View->GetViewUp();
     FVector RayOrigin, RayDirection;
 
@@ -903,8 +903,8 @@ UArianeEditorPathEditTool::OnMouseUpAddPoint( FEditorViewportClient* ViewportCli
 
     auto FractionFilterFunction = [ ViewportClient
                                   , View
-                                  , HUDMousePosition]( FArianeSegment* Segment
-                                                     , const FArianeSegment::FFraction& Fraction ) -> bool
+                                  , ScreenMousePosition]( FArianeSegment* Segment
+                                                        , const FArianeSegment::FFraction& Fraction ) -> bool
     {
         FArianeObject* Owner = Segment->GetOwner();
         const FTransform& OwnerTransform = Owner->GetTransform();
@@ -912,15 +912,15 @@ UArianeEditorPathEditTool::OnMouseUpAddPoint( FEditorViewportClient* ViewportCli
         const FVector& LocalP1 = Fraction.Steps[1]->Point->GetPosition();
         FVector WorldP0 = OwnerTransform.TransformPosition( LocalP0 );
         FVector WorldP1 = OwnerTransform.TransformPosition( LocalP1 );
-        FVector2D HUDP0, HUDP1;
+        FVector2D ScreenP0, ScreenP1;
 
-        bool bProjected =  WorldToHUD( ViewportClient, View, WorldP0, HUDP0 )
-                        && WorldToHUD( ViewportClient, View, WorldP1, HUDP1 );
-        double HUDDistance;
+        bool bProjected =  WorldToHUD( ViewportClient, View, WorldP0, ScreenP0 )
+                        && WorldToHUD( ViewportClient, View, WorldP1, ScreenP1 );
+        double ScreenDistance;
 
-        FArianeCore::DistanceToSegmentConstrained( HUDMousePosition, HUDP0, HUDP1, HUDDistance );
+        FArianeCore::DistanceToSegmentConstrained( ScreenMousePosition, ScreenP0, ScreenP1, ScreenDistance );
 
-        if( bProjected && ( HUDDistance < SMALL_CIRCLE_RADIUS ) )
+        if( bProjected && ( ScreenDistance < SMALL_CIRCLE_RADIUS ) )
         {
             return true;
         }
@@ -1436,10 +1436,10 @@ UArianeEditorPathEditTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI
         // Draw a minus sign
         if( HoveredPoints.Num() )
         {
-            FVector2D MinusP0 = FVector2D( HUDPosition.X + PickingRadius
-                                         , HUDPosition.Y - PickingRadius );
-            FVector2D MinusP1 = FVector2D( HUDPosition.X + PickingRadius + 8
-                                         , HUDPosition.Y - PickingRadius );
+            FVector2D MinusP0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS
+                                         , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
+            FVector2D MinusP1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 8
+                                         , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
 
             DrawLineHUD( Canvas, ViewportClient, View, MinusP0, MinusP1, HcColor, 1.0f );
         }
@@ -1448,14 +1448,14 @@ UArianeEditorPathEditTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI
         {
             //if( HoveredSegments.Num() )
             {
-                FVector2D PlusLine0P0 = FVector2D( HUDPosition.X + PickingRadius
-                                                 , HUDPosition.Y - PickingRadius );
-                FVector2D PlusLine0P1 = FVector2D( HUDPosition.X + PickingRadius + 8
-                                                 , HUDPosition.Y - PickingRadius );
-                FVector2D PlusLine1P0 = FVector2D( HUDPosition.X + PickingRadius + 4
-                                                 , HUDPosition.Y - PickingRadius - 4 );
-                FVector2D PlusLine1P1 = FVector2D( HUDPosition.X + PickingRadius + 4
-                                                 , HUDPosition.Y - PickingRadius + 4 );
+                FVector2D PlusLine0P0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS
+                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
+                FVector2D PlusLine0P1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 8
+                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS );
+                FVector2D PlusLine1P0 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 4
+                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS - 4 );
+                FVector2D PlusLine1P1 = FVector2D( HUDPosition.X + SMALL_CIRCLE_RADIUS + 4
+                                                 , HUDPosition.Y - SMALL_CIRCLE_RADIUS + 4 );
 
                 DrawLineHUD( Canvas, ViewportClient, View, PlusLine0P0, PlusLine0P1, HcColor, 1.0f );
                 DrawLineHUD( Canvas, ViewportClient, View, PlusLine1P0, PlusLine1P1, HcColor, 1.0f );
