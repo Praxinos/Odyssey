@@ -54,6 +54,12 @@ FInteractiveStoryboardBoardEditorViewModel::GetFocusDepth() const
     return Focus.Num() - 1;
 }
 
+UInteractiveStoryboardBoard*
+FInteractiveStoryboardBoardEditorViewModel::GetFocusBoard( int32 Depth ) const
+{
+    return Focus.IsValidIndex( Depth ) ? Focus[Depth].Board.Get() : nullptr;
+}
+
 FText
 FInteractiveStoryboardBoardEditorViewModel::GetFocusName( int32 Depth ) const
 {

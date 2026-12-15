@@ -70,9 +70,10 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  * panel. The Graph tab is unique: it shows the graph of the focused
  * board, and each visited board keeps its graph and its view. The
  * toolbar shows the path of the entered boards, to go back to one of
- * them. The visited boards are not registered as edited by the
- * editor, so they can still be opened in their own editor; they are
- * saved with the root board when they are modified.
+ * them; a star follows the name of a modified board of the path.
+ * The visited boards are not registered as edited by the editor, so
+ * they can still be opened in their own editor; they are saved with
+ * the root board when they are modified.
  *
  * The undo is shared by all the boards. After an undo or a redo
  * which changed boards but not the focused board, the editor focuses
@@ -119,6 +120,15 @@ public:
 
     /** Return the list of the nodes of the Board tab. */
     TSharedPtr<SInteractiveStoryboardBoardNodeList> GetBoardNodeList() const;
+
+    /**
+     * Return the text of a board of the path of the toolbar: its name
+     * (see FInteractiveStoryboardBoardEditorViewModel::GetFocusName()),
+     * followed by a star when the board is modified and not saved.
+     *
+     * @param Depth     Depth of the board, from 0 (the root board) to the depth of the focused board.
+     */
+    FText GetCrumbText( int32 Depth ) const;
 
     /**
      * Open a node of the focused board, like a double click on it:
@@ -212,9 +222,6 @@ private:
 
     /** Make the path of the toolbar match the boards entered from the root board. */
     void RefreshBreadcrumb();
-
-    /** Return the name of a board of the path of the toolbar. */
-    FText GetCrumbText( int32 Depth ) const;
 
     /** Focus again a board of the path of the toolbar. */
     void HandleCrumbClicked( const int32& Depth );

@@ -1050,4 +1050,85 @@ FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardLastWayTest::RunTest
     return true;
 }
 
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationModifiedRootCrumbTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.ModifiedRootBoardHasStarInPath", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationModifiedRootCrumbTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        Boards.Root->GetPackage()->SetDirtyFlag( true );
+
+        TestEqual( TEXT( "A star follows the name of the modified root board" ), Toolkit->GetCrumbText( 0 ).ToString(), FString( TEXT( "TestBoard*" ) ) );
+    }
+
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationSavedRootCrumbTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.SavedRootBoardHasNoStarInPath", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationSavedRootCrumbTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        // The star leaves when the board is saved
+        Boards.Root->GetPackage()->SetDirtyFlag( true );
+        Boards.Root->GetPackage()->SetDirtyFlag( false );
+
+        TestEqual( TEXT( "The root board without changes to save has its name alone" ), Toolkit->GetCrumbText( 0 ).ToString(), FString( TEXT( "TestBoard" ) ) );
+    }
+
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationModifiedSubCrumbTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.ModifiedEnteredBoardHasStarInPath", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationModifiedSubCrumbTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    FInteractiveStoryboardBoardEditorOperations::RenamePanel( *Boards.Root, Boards.A, FText::FromString( TEXT( "Intro" ) ) );
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) && TestTrue( TEXT( "The board played by a panel is entered" ), Toolkit->GetViewModel()->FocusSubBoard( PanelKey( Boards.A ) ) ) )
+    {
+        // The entered board is named after its panel in the path: the star is about the entered board, not about the board of the panel
+        Boards.Root->GetPackage()->SetDirtyFlag( false );
+        Boards.Sub->GetPackage()->SetDirtyFlag( true );
+
+        TestEqual( TEXT( "A star follows the name of the modified entered board" ), Toolkit->GetCrumbText( 1 ).ToString(), FString( TEXT( "Intro*" ) ) );
+        TestEqual( TEXT( "The root board without changes to save has its name alone" ), Toolkit->GetCrumbText( 0 ).ToString(), FString( TEXT( "TestBoard" ) ) );
+    }
+
+    Boards.Destroy();
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
