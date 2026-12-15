@@ -73,6 +73,15 @@ public:
     int32 GetFocusDepth() const;
 
     /**
+     * Return a board of the focus: the root board (depth 0), or a
+     * board entered from it.
+     *
+     * @param Depth     Depth of the board, from 0 to GetFocusDepth().
+     * @return          The board, null if no board of the focus has this depth or if the board is destroyed.
+     */
+    UInteractiveStoryboardBoard* GetFocusBoard( int32 Depth ) const;
+
+    /**
      * Return the name of a board of the focus: the name of the root
      * board (depth 0), or the name displayed for the panel a board
      * was entered from.

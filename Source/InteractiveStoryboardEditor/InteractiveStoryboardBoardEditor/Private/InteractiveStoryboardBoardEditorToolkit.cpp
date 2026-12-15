@@ -526,7 +526,7 @@ FInteractiveStoryboardBoardEditorToolkit::RefreshBreadcrumb()
     if( !Breadcrumb.IsValid() )
         return;
 
-    // The names are read at each frame: a renamed panel is followed
+    // The texts are read at each frame: a renamed panel and a modified or saved board are followed
     Breadcrumb->ClearCrumbs();
     const int32 FocusDepth = ViewModel->GetFocusDepth();
     for( int32 Depth = 0; Depth <= FocusDepth; ++Depth )
@@ -538,7 +538,14 @@ FInteractiveStoryboardBoardEditorToolkit::RefreshBreadcrumb()
 FText
 FInteractiveStoryboardBoardEditorToolkit::GetCrumbText( int32 Depth ) const
 {
-    return ViewModel->GetFocusName( Depth );
+    const FText Name = ViewModel->GetFocusName( Depth );
+
+    // Like the tab of an asset editor: the star tells the board has changes to save
+    const UInteractiveStoryboardBoard* CrumbBoard = ViewModel->GetFocusBoard( Depth );
+    if( CrumbBoard && CrumbBoard->GetPackage()->IsDirty() )
+        return FText::Format( INVTEXT( "{0}*" ), Name );
+
+    return Name;
 }
 
 void
