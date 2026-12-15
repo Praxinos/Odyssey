@@ -95,12 +95,9 @@ FindContextAction( const UEdGraph& Graph, const TCHAR* MenuDescription, const UE
 
     for( int32 ActionIndex = 0; ActionIndex < ContextMenuBuilder.GetNumActions(); ActionIndex++ )
     {
-        const TArray<TSharedPtr<FEdGraphSchemaAction>>& Actions = ContextMenuBuilder.GetAction( ActionIndex ).Actions;
-        for( const TSharedPtr<FEdGraphSchemaAction>& Action : Actions )
-        {
-            if( Action.IsValid() && Action->GetMenuDescription().ToString() == MenuDescription )
-                return Action;
-        }
+        const TSharedPtr<FEdGraphSchemaAction>& Action = ContextMenuBuilder.GetSchemaAction( ActionIndex );
+        if( Action.IsValid() && Action->GetMenuDescription().ToString() == MenuDescription )
+            return Action;
     }
 
     return nullptr;
