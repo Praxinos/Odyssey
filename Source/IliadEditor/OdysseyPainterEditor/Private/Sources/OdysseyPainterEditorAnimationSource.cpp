@@ -113,11 +113,11 @@ FOdysseyPainterEditorAnimationSource::ActivatePlayer(UOdysseyAnimationPlayer* iP
     iPlayer->SetRenderType(renderType);
     iPlayer->OnCurrentFrameChanged().AddRaw(this, &FOdysseyPainterEditorAnimationSource::OnCurrentFrameChanged);
 
-    if (!mRasterEditPreview)
+    if (!RasterEditPreview)
     {
-        mRasterEditPreview = MakeShared<FOdysseyRasterEditPreview>(MakeShared<FOdysseyRenderPreview>());
+        RasterEditPreview = MakeShared<FOdysseyRasterEditPreview>(MakeShared<FOdysseyRenderPreview>());
     }
-    iPlayer->SetRenderPreview(mRasterEditPreview->GetPreview());
+    iPlayer->SetRenderPreview(RasterEditPreview->GetPreview());
 }
 
 void

@@ -70,7 +70,7 @@ FOdysseyAnimationCellImageRasterImport::Read( UOdysseyAnimationCellImageRaster* 
             {
                 case FOdysseyFile::Animation::CHUNK_CELLIMAGERASTER_RASTERBLOCK :
                 {
-                    iAnimationCellImageRaster->mLegacyPixels = Odyssey::ReadLegacyRasterBlock(Ar, *iAnimationCellImageRaster);
+                    iAnimationCellImageRaster->LegacyPixels = Odyssey::ReadLegacyRasterBlock(Ar, *iAnimationCellImageRaster);
                 }
                 break;
 

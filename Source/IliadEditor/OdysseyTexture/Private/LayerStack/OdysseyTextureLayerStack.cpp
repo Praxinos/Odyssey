@@ -345,10 +345,10 @@ UOdysseyTextureLayerStack::InactivateTextureFastUpdate()
     FCoreUObjectDelegates::OnPreObjectPropertyChanged.RemoveAll(this);
     UPackage::PreSavePackageWithContextEvent.RemoveAll(this);
     UPackage::PackageSavedWithContextEvent.RemoveAll(this);
-    if (mRenderPreview)
+    if (RenderPreview)
     {
-        mRenderPreview->OnInvalidated().Remove(mRenderPreviewInvalidatedHandle);
-        mRenderPreview.Reset();
+        RenderPreview->OnInvalidated().Remove(RenderPreviewInvalidatedHandle);
+        RenderPreview.Reset();
     }
     CompressTexture();
     texture->UpdateResource();
@@ -419,19 +419,19 @@ UOdysseyTextureLayerStack::CompressTexture()
 void
 UOdysseyTextureLayerStack::SetRenderPreview(TSharedPtr<FOdysseyRenderPreview> Preview)
 {
-    if (mRenderPreview == Preview)
+    if (RenderPreview == Preview)
     {
         return;
     }
     const bool bHadOverrides = HasPreviewOverrides();
-    if (mRenderPreview)
+    if (RenderPreview)
     {
-        mRenderPreview->OnInvalidated().Remove(mRenderPreviewInvalidatedHandle);
+        RenderPreview->OnInvalidated().Remove(RenderPreviewInvalidatedHandle);
     }
-    mRenderPreview = MoveTemp(Preview);
-    if (mRenderPreview)
+    RenderPreview = MoveTemp(Preview);
+    if (RenderPreview)
     {
-        mRenderPreviewInvalidatedHandle = mRenderPreview->OnInvalidated().AddUObject(this, &UOdysseyTextureLayerStack::OnRenderPreviewInvalidated);
+        RenderPreviewInvalidatedHandle = RenderPreview->OnInvalidated().AddUObject(this, &UOdysseyTextureLayerStack::OnRenderPreviewInvalidated);
     }
     if (bHadOverrides || HasPreviewOverrides())
     {
@@ -442,11 +442,11 @@ UOdysseyTextureLayerStack::SetRenderPreview(TSharedPtr<FOdysseyRenderPreview> Pr
 bool
 UOdysseyTextureLayerStack::HasPreviewOverrides() const
 {
-    if (!mRenderPreview)
+    if (!RenderPreview)
         return false;
 
     // The preview may also replace nodes of other assets.
-    const TMap<FGuid, FOdysseyRenderOverride>& overrides = mRenderPreview->GetContext().Overrides;
+    const TMap<FGuid, FOdysseyRenderOverride>& overrides = RenderPreview->GetContext().Overrides;
     const TArray<FOdysseyRenderingCompositionEntry> composition = GetRenderingComposition(EOdysseyRenderingType::Editor, 0);
     for (const FOdysseyRenderingCompositionEntry& entry : composition)
     {
@@ -482,9 +482,9 @@ UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& Rects)
     FTextureCompilingManager::Get().FinishCompilation({ texture });
 
     const FOdysseyRenderContext* RenderContext = nullptr;
-    if (mRenderPreview)
+    if (RenderPreview)
     {
-        RenderContext = &mRenderPreview->GetContext();
+        RenderContext = &RenderPreview->GetContext();
     }
     for (const FIntRect& Rect : Rects)
     {

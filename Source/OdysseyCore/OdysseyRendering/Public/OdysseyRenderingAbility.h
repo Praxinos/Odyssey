@@ -114,5 +114,5 @@ private:
     FGuid mRenderingId;
 
     /** The revision GetRenderingCompositionEntry() reports; starts at 1 and only grows, through Revise(). */
-    uint64 mRenderingRevision;
+    uint64 RenderingRevision;
 };

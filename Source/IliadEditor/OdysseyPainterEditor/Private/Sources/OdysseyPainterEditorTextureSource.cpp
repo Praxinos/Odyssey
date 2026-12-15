@@ -75,8 +75,8 @@ FOdysseyPainterEditorTextureSource::Activate(FOdysseyPainterEditor* iEditor)
     if ( layerStack )
     {
         layerStack->ActivateTextureFastUpdate();
-        mRasterEditPreview = MakeShared<FOdysseyRasterEditPreview>(MakeShared<FOdysseyRenderPreview>());
-        layerStack->SetRenderPreview(mRasterEditPreview->GetPreview());
+        RasterEditPreview = MakeShared<FOdysseyRasterEditPreview>(MakeShared<FOdysseyRenderPreview>());
+        layerStack->SetRenderPreview(RasterEditPreview->GetPreview());
     }
 
     FOdysseyPainterEditorSource::Activate(iEditor);
@@ -90,7 +90,7 @@ FOdysseyPainterEditorTextureSource::Inactivate()
     UOdysseyTextureLayerStack* layerStack = GetLayerStack();
     if ( layerStack )
         layerStack->InactivateTextureFastUpdate();
-    mRasterEditPreview.Reset();
+    RasterEditPreview.Reset();
 
     FOdysseyPainterEditorSource::Inactivate();
 }

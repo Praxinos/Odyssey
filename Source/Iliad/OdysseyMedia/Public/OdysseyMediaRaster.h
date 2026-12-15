@@ -38,6 +38,6 @@ public:
     TSharedPtr<FOdysseyRasterContent> GetContent() const;
 
 private:
-    FGuid mContentId;
+    FGuid ContentId;
     TWeakPtr<FOdysseyRasterContent> mContent;
 };
