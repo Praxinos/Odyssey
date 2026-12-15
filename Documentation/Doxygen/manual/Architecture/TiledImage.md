@@ -56,7 +56,7 @@ It is a facade over the components of `Private/TileManager/`:
    -> CreateOrUpdateTiles -> writer (render graph): draw the source into a GPU atlas, test the empty tiles,
       enqueue a readback
  Tick (game thread)
-   -> writer PollReadBacks: a ready readback is processed by a render command: empty tile -> slot freed;
+   -> writer PollReadbacks: a ready readback is processed by a render command: empty tile -> slot freed;
       otherwise hash -> data store -> FOdysseyTileData (uncompressed, in RAM); the creation texture goes to the GPU cache
    -> compress on the thread pool -> append to the session disk file
    -> EvictTiles (LRU): uncompressed buffers above MaxUncompressedSize, then compressed buffers above MaxCompressedSize

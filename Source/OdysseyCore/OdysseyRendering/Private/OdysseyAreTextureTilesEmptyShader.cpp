@@ -42,14 +42,14 @@ IMPLEMENT_GLOBAL_SHADER(FOdysseyAreTextureTilesEmptyShader, "/OdysseyShaders/Pri
 namespace Odyssey::Shaders {
 
 void
-AddAreTextureTilesEmptyPass(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type InFeatureLevel, FRDGTextureRef InTexture, const TArray<FIntPoint>& InTileOriginsInPixels, uint32 InTileSize, TSharedPtr<FRHIGPUBufferReadback> InReadBack)
+AddAreTextureTilesEmptyPass(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type InFeatureLevel, FRDGTextureRef InTexture, const TArray<FIntPoint>& InTileOriginsInPixels, uint32 InTileSize, TSharedPtr<FRHIGPUBufferReadback> InReadback)
 {
     SCOPE_CYCLE_COUNTER(STAT_OdysseyAreTextureTilesEmptyShader_Execute);
     DECLARE_GPU_STAT(OdysseyAreTextureTilesEmptyShader);
     RDG_EVENT_SCOPE(GraphBuilder, "OdysseyAreTextureTilesEmptyShader");
     RDG_EVENT_SCOPE_STAT(GraphBuilder, OdysseyAreTextureTilesEmptyShader, "OdysseyAreTextureTilesEmptyShader");
 
-    if (InTileOriginsInPixels.IsEmpty() || !InReadBack.IsValid())
+    if (InTileOriginsInPixels.IsEmpty() || !InReadback.IsValid())
         return;
 
     TShaderMapRef<FOdysseyAreTextureTilesEmptyShader> ComputeShader(GetGlobalShaderMap(InFeatureLevel));
@@ -123,7 +123,7 @@ AddAreTextureTilesEmptyPass(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type In
 
     AddEnqueueCopyPass(
         GraphBuilder,
-        InReadBack.Get(),
+        InReadback.Get(),
         ResultBuffer,
         sizeof(uint32) * InTileOriginsInPixels.Num()
     );

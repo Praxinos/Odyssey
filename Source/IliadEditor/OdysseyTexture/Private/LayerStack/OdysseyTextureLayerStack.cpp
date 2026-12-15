@@ -102,7 +102,7 @@ void RoundFloatImageForBlock(FImage& Image, ::ULIS::eFormat BlockFormat)
 }
 
 /** Reads an area of the render target back into the same area of a block, converted to its format. Waits for the GPU. */
-void ReadBackRect(UTextureRenderTarget2D* RenderTarget, const FIntRect& Rect, ::ULIS::FBlock& Destination)
+void ReadbackRect(UTextureRenderTarget2D* RenderTarget, const FIntRect& Rect, ::ULIS::FBlock& Destination)
 {
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(RenderTarget, OutImage, Rect))
@@ -500,7 +500,7 @@ UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& Rects)
     TSharedPtr<::ULIS::FBlock> dst = mTextureFastUpdateSurface->Block();
     for (const FIntRect& Rect : Rects)
     {
-        ReadBackRect(RenderTarget, Rect, *dst);
+        ReadbackRect(RenderTarget, Rect, *dst);
     }
 
     mTextureFastUpdateSurface->Invalidate(::ULISUtils::ToULISRectIs(Rects));
@@ -522,7 +522,7 @@ UOdysseyTextureLayerStack::RenderFinalPixels(const TConstArrayView<FIntRect> Rec
 
     for (const FIntRect& Rect : Rects)
     {
-        ReadBackRect(RenderTarget, Rect, OutDestination);
+        ReadbackRect(RenderTarget, Rect, OutDestination);
     }
 }
 

@@ -141,7 +141,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheModuleSessionTest, "Odyssey.Im
 /** The module starts the cache session of this process, in a directory of its own under Saved/Temp/OdysseyTileManager. */
 bool FOdysseyTileCacheModuleSessionTest::RunTest(const FString& Parameters)
 {
-    const FString CachePath = FOdysseyTileManager::GetCacheOnDiskPath();
+    const FString CachePath = FOdysseyTileManager::GetDiskCachePath();
     if (!TestFalse(TEXT("The module started the session"), CachePath.IsEmpty()))
     {
         return false;

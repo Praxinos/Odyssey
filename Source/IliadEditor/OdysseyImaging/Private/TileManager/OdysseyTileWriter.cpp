@@ -33,12 +33,12 @@ namespace UE::Odyssey::TileWriter::Private
      * Waits for the empty test of a tile, then returns whether the tile is empty. Blocks the render thread until the GPU has
      * completed the readback copy. Render thread.
      */
-    bool IsTileEmpty(FRHICommandListImmediate& InRHICmdList, FRHIGPUMask InGPUMask, const FOdysseyTile::FPartialBufferReadBack& InIsEmptyReadBack)
+    bool IsTileEmpty(FRHICommandListImmediate& InRHICmdList, FRHIGPUMask InGPUMask, const FOdysseyTile::FPartialBufferReadback& InIsEmptyReadback)
     {
-        InIsEmptyReadBack.ReadBack->Wait(InRHICmdList, InGPUMask);
-        const uint32* Data = static_cast<uint32*>(InIsEmptyReadBack.ReadBack->Lock(InIsEmptyReadBack.ResultSize));
-        const bool bIsEmpty = Data[InIsEmptyReadBack.ResultIndex] != 0;
-        InIsEmptyReadBack.ReadBack->Unlock();
+        InIsEmptyReadback.Readback->Wait(InRHICmdList, InGPUMask);
+        const uint32* Data = static_cast<uint32*>(InIsEmptyReadback.Readback->Lock(InIsEmptyReadback.ResultSize));
+        const bool bIsEmpty = Data[InIsEmptyReadback.ResultIndex] != 0;
+        InIsEmptyReadback.Readback->Unlock();
         return bIsEmpty;
     }
 
@@ -46,29 +46,29 @@ namespace UE::Odyssey::TileWriter::Private
      * Waits for the readback of the atlas of a tile, then copies the rows of the tile out of it into a new buffer. Blocks the
      * render thread until the GPU has completed the readback copy. Render thread.
      */
-    FSharedBuffer CopyTilePixels(FRHICommandListImmediate& InRHICmdList, FRHIGPUMask InGPUMask, const FOdysseyTile::FPartialTextureReadBack& InPixelsReadBack)
+    FSharedBuffer CopyTilePixels(FRHICommandListImmediate& InRHICmdList, FRHIGPUMask InGPUMask, const FOdysseyTile::FPartialTextureReadback& InPixelsReadback)
     {
-        InPixelsReadBack.ReadBack->Wait(InRHICmdList, InGPUMask);
+        InPixelsReadback.Readback->Wait(InRHICmdList, InGPUMask);
 
         // Lock() is safe once the wait has returned.
         int32 Width = 0;
         int32 Height = 0;
-        const void* Data = InPixelsReadBack.ReadBack->Lock(Width, &Height);
-        const uint64 BytesPerTextureRow = uint64(Width) * InPixelsReadBack.BytesPerPixel;
+        const void* Data = InPixelsReadback.Readback->Lock(Width, &Height);
+        const uint64 BytesPerTextureRow = uint64(Width) * InPixelsReadback.BytesPerPixel;
 
-        const uint64 BufferSize = InPixelsReadBack.TileSize * InPixelsReadBack.TileSize * InPixelsReadBack.BytesPerPixel;
+        const uint64 BufferSize = InPixelsReadback.TileSize * InPixelsReadback.TileSize * InPixelsReadback.BytesPerPixel;
         FUniqueBuffer TileBuffer = FUniqueBuffer::Alloc(BufferSize);
-        for (uint32 Row = 0; Row < InPixelsReadBack.TileSize; ++Row)
+        for (uint32 Row = 0; Row < InPixelsReadback.TileSize; ++Row)
         {
             const uint8* Source =
                 static_cast<const uint8*>(Data)
-                + (InPixelsReadBack.PositionInPixels.Y + Row) * BytesPerTextureRow
-                + InPixelsReadBack.PositionInPixels.X * InPixelsReadBack.BytesPerPixel;
-            uint8* Destination = static_cast<uint8*>(TileBuffer.GetData()) + Row * InPixelsReadBack.TileSize * InPixelsReadBack.BytesPerPixel;
-            FMemory::Memcpy(Destination, Source, InPixelsReadBack.TileSize * InPixelsReadBack.BytesPerPixel);
+                + (InPixelsReadback.PositionInPixels.Y + Row) * BytesPerTextureRow
+                + InPixelsReadback.PositionInPixels.X * InPixelsReadback.BytesPerPixel;
+            uint8* Destination = static_cast<uint8*>(TileBuffer.GetData()) + Row * InPixelsReadback.TileSize * InPixelsReadback.BytesPerPixel;
+            FMemory::Memcpy(Destination, Source, InPixelsReadback.TileSize * InPixelsReadback.BytesPerPixel);
         }
 
-        InPixelsReadBack.ReadBack->Unlock();
+        InPixelsReadback.Readback->Unlock();
         return TileBuffer.MoveToShared();
     }
 }
@@ -229,7 +229,7 @@ FOdysseyTileWriter::AllocateTiles(TArrayView<FTileToCreate> InOutTilesToCreate)
         TSharedPtr<FOdysseyTile> Tile = Table.AllocatePendingTile();
         TileToCreate.Tile = Tile;
 
-        PendingTilesToReadBack.Add(Tile);
+        PendingTilesToReadback.Add(Tile);
 
         FOdysseyCreatedTile CreatedTile;
         CreatedTile.Id = Tile->Id;
@@ -257,14 +257,14 @@ FOdysseyTileWriter::CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdLi
         const uint32 NumTilesInAtlas = FMath::Min(MaxTilesPerAtlas, NumTiles - FirstTileIndex);
         const TArrayView<FTileToCreate> AtlasTiles = InOutTilesToCreate.Slice(static_cast<int32>(FirstTileIndex), static_cast<int32>(NumTilesInAtlas));
         const FDrawnAtlas DrawnAtlas = DrawAtlas(GraphBuilder, InRHICmdList, SourceTexture, AtlasTiles, InTileSize, InPixelFormat);
-        AddReadBacks(GraphBuilder, DrawnAtlas, AtlasTiles, InTileSize, InPixelFormat);
+        AddReadbacks(GraphBuilder, DrawnAtlas, AtlasTiles, InTileSize, InPixelFormat);
     }
 
     GraphBuilder.Execute();
 
     PublishCreationTextures(InOutTilesToCreate);
 
-    // Without this flush, the readback buffers are not read properly and ReadBack->Wait() can hang indefinitely.
+    // Without this flush, the readback buffers are not read properly and Readback->Wait() can hang indefinitely.
     InRHICmdList.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
 }
 
@@ -340,26 +340,26 @@ FOdysseyTileWriter::DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourc
 }
 
 void
-FOdysseyTileWriter::AddReadBacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat)
+FOdysseyTileWriter::AddReadbacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat)
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::AddReadBacks);
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::AddReadbacks);
 
     // Every tile of the atlas shares the empty test and the readback of the atlas, each at its own index or position.
     const uint32 NumTilesInAtlas = static_cast<uint32>(InAtlasTiles.Num());
-    const TSharedRef<FRHIGPUBufferReadback> GPUIsEmptyReadBack = MakeShared<FRHIGPUBufferReadback>(TEXT("FOdysseyTileWriter::GPUIsEmptyReadBack"));
+    const TSharedRef<FRHIGPUBufferReadback> GPUIsEmptyReadback = MakeShared<FRHIGPUBufferReadback>(TEXT("FOdysseyTileWriter::GPUIsEmptyReadback"));
     Odyssey::Shaders::AddAreTextureTilesEmptyPass(
         InGraphBuilder,
         GMaxRHIFeatureLevel,
         InAtlas.AtlasTexture,
         InAtlas.TilePositionsInAtlas,
         InTileSize,
-        GPUIsEmptyReadBack
+        GPUIsEmptyReadback
     );
 
-    const TSharedPtr<FRHIGPUTextureReadback> GPUReadBack = MakeShared<FRHIGPUTextureReadback>(TEXT("FOdysseyTileWriter::GPUReadBack"));
+    const TSharedPtr<FRHIGPUTextureReadback> GPUReadback = MakeShared<FRHIGPUTextureReadback>(TEXT("FOdysseyTileWriter::GPUReadback"));
     AddEnqueueCopyPass(
         InGraphBuilder,
-        GPUReadBack.Get(),
+        GPUReadback.Get(),
         InAtlas.AtlasTexture
     );
 
@@ -369,18 +369,18 @@ FOdysseyTileWriter::AddReadBacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas&
     {
         const FTileToCreate& TileToCreate = InAtlasTiles[TileIndex];
 
-        FOdysseyTile::FPartialBufferReadBack IsEmptyReadBack;
-        IsEmptyReadBack.ReadBack = GPUIsEmptyReadBack;
-        IsEmptyReadBack.ResultSize = NumTilesInAtlas * sizeof(uint32);
-        IsEmptyReadBack.ResultIndex = TileIndex;
-        TileToCreate.Tile->GPUIsEmptyReadBackPromise->SetValue(IsEmptyReadBack);
+        FOdysseyTile::FPartialBufferReadback IsEmptyReadback;
+        IsEmptyReadback.Readback = GPUIsEmptyReadback;
+        IsEmptyReadback.ResultSize = NumTilesInAtlas * sizeof(uint32);
+        IsEmptyReadback.ResultIndex = TileIndex;
+        TileToCreate.Tile->GPUIsEmptyReadbackPromise->SetValue(IsEmptyReadback);
 
-        FOdysseyTile::FPartialTextureReadBack PixelsReadBack;
-        PixelsReadBack.ReadBack = GPUReadBack;
-        PixelsReadBack.PositionInPixels = InAtlas.Atlas->GetTilePosition(TileIndex);
-        PixelsReadBack.BytesPerPixel = BytesPerPixel;
-        PixelsReadBack.TileSize = InTileSize;
-        TileToCreate.Tile->GPUReadBackPromise->SetValue(PixelsReadBack);
+        FOdysseyTile::FPartialTextureReadback PixelsReadback;
+        PixelsReadback.Readback = GPUReadback;
+        PixelsReadback.PositionInPixels = InAtlas.Atlas->GetTilePosition(TileIndex);
+        PixelsReadback.BytesPerPixel = BytesPerPixel;
+        PixelsReadback.TileSize = InTileSize;
+        TileToCreate.Tile->GPUReadbackPromise->SetValue(PixelsReadback);
     }
 }
 
@@ -397,110 +397,110 @@ FOdysseyTileWriter::PublishCreationTextures(TConstArrayView<FTileToCreate> InTil
 }
 
 void
-FOdysseyTileWriter::PollReadBacks()
+FOdysseyTileWriter::PollReadbacks()
 {
-    for (const TSharedPtr<FOdysseyTile>& Tile : PendingTilesToReadBack)
+    for (const TSharedPtr<FOdysseyTile>& Tile : PendingTilesToReadback)
     {
-        TryStartReadBack(Tile);
+        TryStartReadback(Tile);
     }
-    RemoveStartedReadBacks();
+    RemoveStartedReadbacks();
 }
 
 void
-FOdysseyTileWriter::StartAllReadBacks()
+FOdysseyTileWriter::StartAllReadbacks()
 {
-    for (const TSharedPtr<FOdysseyTile>& Tile : PendingTilesToReadBack)
+    for (const TSharedPtr<FOdysseyTile>& Tile : PendingTilesToReadback)
     {
-        StartReadBack(Tile);
+        StartReadback(Tile);
     }
-    RemoveStartedReadBacks();
+    RemoveStartedReadbacks();
 }
 
 int64
-FOdysseyTileWriter::GetNumPendingReadBacks() const
+FOdysseyTileWriter::GetNumPendingReadbacks() const
 {
-    return PendingTilesToReadBack.Num();
+    return PendingTilesToReadback.Num();
 }
 
 void
-FOdysseyTileWriter::TryStartReadBack(TSharedPtr<FOdysseyTile> InTile)
+FOdysseyTileWriter::TryStartReadback(TSharedPtr<FOdysseyTile> InTile)
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::TryStartReadBack);
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::TryStartReadback);
 
     FScopeLock TileLock(&InTile->Mutex);
-    if (InTile->GPUReadBackState != FOdysseyTile::EGPUReadBackState::Idle)
+    if (InTile->GPUReadbackState != FOdysseyTile::EGPUReadbackState::Idle)
     {
         return;
     }
 
-    if (!InTile->GPUIsEmptyReadBack.IsReady() || !InTile->GPUReadBack.IsReady())
+    if (!InTile->GPUIsEmptyReadback.IsReady() || !InTile->GPUReadback.IsReady())
     {
         return;
     }
 
-    const FOdysseyTile::FPartialBufferReadBack& IsEmptyReadBack = InTile->GPUIsEmptyReadBack.Get();
-    if (!IsEmptyReadBack.ReadBack.IsValid() || !IsEmptyReadBack.ReadBack->IsReady())
+    const FOdysseyTile::FPartialBufferReadback& IsEmptyReadback = InTile->GPUIsEmptyReadback.Get();
+    if (!IsEmptyReadback.Readback.IsValid() || !IsEmptyReadback.Readback->IsReady())
     {
         return;
     }
 
-    const FOdysseyTile::FPartialTextureReadBack& PixelsReadBack = InTile->GPUReadBack.Get();
-    if (!PixelsReadBack.ReadBack.IsValid() || !PixelsReadBack.ReadBack->IsReady())
+    const FOdysseyTile::FPartialTextureReadback& PixelsReadback = InTile->GPUReadback.Get();
+    if (!PixelsReadback.Readback.IsValid() || !PixelsReadback.Readback->IsReady())
     {
         return;
     }
 
     // The readback is claimed before the unlock, so no other start can claim it between the unlock and the enqueue.
-    InTile->GPUReadBackState = FOdysseyTile::EGPUReadBackState::InProgress;
+    InTile->GPUReadbackState = FOdysseyTile::EGPUReadbackState::InProgress;
     TileLock.Unlock();
-    EnqueueReadBack(InTile);
+    EnqueueReadback(InTile);
 }
 
 void
-FOdysseyTileWriter::StartReadBack(TSharedPtr<FOdysseyTile> InTile)
+FOdysseyTileWriter::StartReadback(TSharedPtr<FOdysseyTile> InTile)
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::StartReadBack);
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::StartReadback);
 
-    // Started tiles leave PendingTilesToReadBack in bulk, at the next RemoveStartedReadBacks().
+    // Started tiles leave PendingTilesToReadback in bulk, at the next RemoveStartedReadbacks().
     {
         FScopeLock TileLock(&InTile->Mutex);
-        if (InTile->GPUReadBackState != FOdysseyTile::EGPUReadBackState::Idle)
+        if (InTile->GPUReadbackState != FOdysseyTile::EGPUReadbackState::Idle)
         {
             return;
         }
 
-        InTile->GPUReadBackState = FOdysseyTile::EGPUReadBackState::InProgress;
+        InTile->GPUReadbackState = FOdysseyTile::EGPUReadbackState::InProgress;
     }
 
     // The command is queued without the tile mutex: it may run inline and take the store and table locks, which precede it.
-    EnqueueReadBack(InTile);
+    EnqueueReadback(InTile);
 }
 
 void
-FOdysseyTileWriter::EnqueueReadBack(TSharedPtr<FOdysseyTile> InTile)
+FOdysseyTileWriter::EnqueueReadback(TSharedPtr<FOdysseyTile> InTile)
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::EnqueueReadBack);
-    ENQUEUE_RENDER_COMMAND(FOdysseyTileWriter_StartReadBack)(
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::EnqueueReadback);
+    ENQUEUE_RENDER_COMMAND(FOdysseyTileWriter_StartReadback)(
         [
             this,
             InTile
         ](FRHICommandListImmediate& RHICmdList) mutable -> void
         {
-            TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::StartReadBack_RenderThread);
+            TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::StartReadback_RenderThread);
 
             const FRHIGPUMask GPUMask = RHICmdList.GetGPUMask();
 
-            const FOdysseyTile::FPartialBufferReadBack& IsEmptyReadBack = InTile->GPUIsEmptyReadBack.Get();
-            const bool bIsEmpty = UE::Odyssey::TileWriter::Private::IsTileEmpty(RHICmdList, GPUMask, IsEmptyReadBack);
+            const FOdysseyTile::FPartialBufferReadback& IsEmptyReadback = InTile->GPUIsEmptyReadback.Get();
+            const bool bIsEmpty = UE::Odyssey::TileWriter::Private::IsTileEmpty(RHICmdList, GPUMask, IsEmptyReadback);
             if (bIsEmpty)
             {
                 Table.ReleaseEmptyTile(*InTile);
                 return;
             }
 
-            const FOdysseyTile::FPartialTextureReadBack& PixelsReadBack = InTile->GPUReadBack.Get();
-            const FSharedBuffer TileBuffer = UE::Odyssey::TileWriter::Private::CopyTilePixels(RHICmdList, GPUMask, PixelsReadBack);
-            PublishTileData(*InTile, TileBuffer, PixelsReadBack.TileSize);
+            const FOdysseyTile::FPartialTextureReadback& PixelsReadback = InTile->GPUReadback.Get();
+            const FSharedBuffer TileBuffer = UE::Odyssey::TileWriter::Private::CopyTilePixels(RHICmdList, GPUMask, PixelsReadback);
+            PublishTileData(*InTile, TileBuffer, PixelsReadback.TileSize);
         }
     );
 }
@@ -508,7 +508,7 @@ FOdysseyTileWriter::EnqueueReadBack(TSharedPtr<FOdysseyTile> InTile)
 void
 FOdysseyTileWriter::PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, uint32 InTileSize)
 {
-    // The store scope encloses GPUCache.Add, giving the declaration's guarantee; GPUCache.Add precedes CompleteReadBack
+    // The store scope encloses GPUCache.Add, giving the declaration's guarantee; GPUCache.Add precedes CompleteReadback
     // under the tile mutex, so a reader of this tile sees either the creation texture or the cached data.
     const FMemoryView TileView = InTileBuffer.GetView();
     const FIoHash Hash = FIoHashBuilder::HashBuffer(TileView);
@@ -521,17 +521,17 @@ FOdysseyTileWriter::PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& I
     const FTextureRHIRef CreationTextureRHI = CreationHandle->GetTextureRHI();
     const EPixelFormat CreationFormat = CreationTextureRHI->GetFormat();
     GPUCache.Add({ &TileData.Get(), InTileSize, CreationFormat }, CreationHandle);
-    InTile.CompleteReadBack(TileData);
+    InTile.CompleteReadback(TileData);
 }
 
 void
-FOdysseyTileWriter::RemoveStartedReadBacks()
+FOdysseyTileWriter::RemoveStartedReadbacks()
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::RemoveStartedReadBacks);
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::RemoveStartedReadbacks);
     // Only the game thread moves a tile out of Idle, so a tile found started stays started.
-    PendingTilesToReadBack.RemoveAll([](const TSharedPtr<FOdysseyTile>& Tile) -> bool
+    PendingTilesToReadback.RemoveAll([](const TSharedPtr<FOdysseyTile>& Tile) -> bool
     {
         FScopeLock TileLock(&Tile->Mutex);
-        return Tile->GPUReadBackState != FOdysseyTile::EGPUReadBackState::Idle;
+        return Tile->GPUReadbackState != FOdysseyTile::EGPUReadbackState::Idle;
     });
 }

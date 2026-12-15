@@ -43,7 +43,7 @@ class UTexture;
  *   2. Tick (game thread) polls the readbacks; once one is ready, a render command processes it: an empty tile frees its
  *      slot in FOdysseyTileTable (Generation + 1); otherwise its pixels are hashed and deduplicated by FOdysseyTileDataStore,
  *      or become a new FOdysseyTileData, and the creation texture moves to FOdysseyTileGPUCache;
- *   3. thread pool: the data is compressed, then queued to the disk cache of the session (FOdysseyTileDiskCacheFile, in
+ *   3. thread pool: the data is compressed, then queued to the disk cache of the manager (FOdysseyTileDiskCacheFile, in
  *      the directory of FOdysseyTileDiskCacheDirectory);
  *   4. Tick: FOdysseyTileDataEviction releases the uncompressed buffers beyond MaxUncompressedSize, then the compressed
  *      buffers already on disk beyond MaxCompressedSize (least recently used first); they are reloaded when needed.
@@ -57,22 +57,22 @@ class UTexture;
  *   - store lock -> disk file queue lock (QueueMutex of FOdysseyTileDiskCacheFile).
  * The store lock and the table lock are never held together.
  *
- * Known limitation: tiles are never released during a session; only their buffers are evicted.
+ * Known limitation: tiles are never released during an editor session; only their buffers are evicted.
  */
 class FOdysseyTileManager
     : public FTickableEditorObject
 {
 public:
     static FOdysseyTileManager& Get();
-    /** Returns the path of the session's disk cache file; empty before Initialize(). */
-    static FString GetCacheOnDiskPath();
+    /** Returns the path of the manager's disk cache file; empty before Initialize(). */
+    static FString GetDiskCachePath();
 
 private:
     /**
-     * Returns the disk cache of the session. Any thread. The session must be started (Initialize()); it stays valid,
+     * Returns the disk cache of the manager. Any thread. The manager must be started (Initialize()); it stays valid,
      * closed, after Finalize().
      */
-    static FOdysseyTileDiskCacheFile& GetCacheOnDiskFile();
+    static FOdysseyTileDiskCacheFile& GetDiskCacheFile();
 
 public:
     //Public structs/classes
@@ -88,10 +88,10 @@ private:
     using FTile = FOdysseyTile;
 
 public:
-    /** Starts the session and creates its disk cache. Does nothing once started or finalized. Game thread. */
+    /** Starts the manager and creates its disk cache. Does nothing once started or finalized. Game thread. */
     void Initialize();
     /**
-     * Ends the session: blocks until the pending tiles are written, then releases its disk and GPU caches. Does nothing
+     * Ends the manager: blocks until the pending tiles are written, then releases its disk and GPU caches. Does nothing
      * unless started. Game thread.
      */
     void Finalize();
@@ -215,7 +215,7 @@ private:
         /** Distinct tile data entries after deduplication by content hash. */
         int64 NumUniqueTileData = 0;
         /** Tiles whose GPU readback has not completed yet. */
-        int64 NumPendingReadBacks = 0;
+        int64 NumPendingReadbacks = 0;
     };
 
     /** Returns a snapshot of the tile counts. Game thread only. */
@@ -237,16 +237,16 @@ private:
 #endif
 
     // The members are declared in the order of their dependencies, so that each one is destroyed before those it uses.
-    // The disk cache comes last on purpose: TileDataStore reaches it only through GetCacheOnDiskFile(), and Finalize()
+    // The disk cache comes last on purpose: TileDataStore reaches it only through GetDiskCacheFile(), and Finalize()
     // closes it before the members are destroyed.
 
     /** The counters of the caches and of the activity of the tile manager. */
     FOdysseyTileManagerStats Stats;
-    /** The residency of every tile data of the session; TileDataStore and Eviction point to it. */
+    /** The residency of every tile data of the manager; TileDataStore and Eviction point to it. */
     FOdysseyTileResidency Residency;
-    /** Every tile data of the session, deduplicated by content. */
-    FOdysseyTileDataStore TileDataStore{ FOdysseyTileServices{ &Stats, &Residency, &FOdysseyTileManager::GetCacheOnDiskFile } };
-    /** The slots of the tiles of the session. */
+    /** Every tile data of the manager, deduplicated by content. */
+    FOdysseyTileDataStore TileDataStore{ FOdysseyTileServices{ &Stats, &Residency, &FOdysseyTileManager::GetDiskCacheFile } };
+    /** The slots of the tiles of the manager. */
     FOdysseyTileTable Table;
     /** The tile textures kept on the GPU. */
     FOdysseyTileGPUCache GPUCache{ Stats };
@@ -256,8 +256,8 @@ private:
     FOdysseyTileWriter Writer{ Table, TileDataStore, GPUCache, Reader };
     /** Evicts tile buffers from RAM under the budgets of UOdysseyTileManagerSettings. */
     FOdysseyTileDataEviction Eviction{ Residency, Stats };
-    /** The stages of the session's lifetime. */
-    enum class ESessionState : uint8
+    /** The stages of the manager's lifetime. */
+    enum class ELifecycle : uint8
     {
         /** Initialize() has not run. */
         NotStarted,
@@ -267,12 +267,12 @@ private:
         Finalized,
     };
 
-    /** The current stage of the session; Initialize() and Finalize() change it on the game thread. */
-    ESessionState SessionState = ESessionState::NotStarted;
-    TUniquePtr<FOdysseyTileDiskCacheDirectory> CacheSession;
+    /** The current stage of the manager; Initialize() and Finalize() change it on the game thread. */
+    ELifecycle Lifecycle = ELifecycle::NotStarted;
+    TUniquePtr<FOdysseyTileDiskCacheDirectory> DiskCacheDirectory;
     /**
-     * File the tile buffers are cached to and reloaded from. Created with CacheSession, closed by Finalize(); destroyed
-     * before CacheSession.
+     * File the tile buffers are cached to and reloaded from. Created with DiskCacheDirectory, closed by Finalize(); destroyed
+     * before DiskCacheDirectory.
      */
     TUniquePtr<FOdysseyTileDiskCacheFile> CacheFile;
 };

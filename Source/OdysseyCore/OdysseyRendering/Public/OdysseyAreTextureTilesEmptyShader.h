@@ -17,7 +17,7 @@ namespace Odyssey::Shaders {
      * @param InTexture The texture holding the tiles.
      * @param InTileOriginsInPixels The top-left corners of the tiles, in texture pixels.
      * @param InTileSize The size of a tile, in pixels; pixels outside the texture are ignored.
-     * @param InReadBack Receives one uint32 per tile, in the order of InTileOriginsInPixels: 1 when the tile is empty, 0 otherwise.
+     * @param InReadback Receives one uint32 per tile, in the order of InTileOriginsInPixels: 1 when the tile is empty, 0 otherwise.
      *                   Read it once the readback is ready (FRHIGPUBufferReadback::IsReady()).
      */
     ODYSSEYRENDERING_API void AddAreTextureTilesEmptyPass(
@@ -26,7 +26,7 @@ namespace Odyssey::Shaders {
         FRDGTextureRef InTexture,
         const TArray<FIntPoint>& InTileOriginsInPixels,
         uint32 InTileSize,
-        TSharedPtr<FRHIGPUBufferReadback> InReadBack
+        TSharedPtr<FRHIGPUBufferReadback> InReadback
     );
 
 }
