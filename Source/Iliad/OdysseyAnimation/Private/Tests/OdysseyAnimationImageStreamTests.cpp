@@ -144,15 +144,15 @@ bool FOdysseyAnimationImageStreamAcquireTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageStreamNearestTest, "Odyssey.Animation.Stream.NearestGivesReadImage", Odyssey::AnimationTests::EditorFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageStreamSkipTest, "Odyssey.Animation.Stream.SkipGivesReadImage", Odyssey::AnimationTests::EditorFlags)
 /** A reader that does not wait gets the texture of an image whose block is already read. */
-bool FOdysseyAnimationImageStreamNearestTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationImageStreamSkipTest::RunTest(const FString& Parameters)
 {
     const TUniquePtr<FOdysseyAnimationCookedImages> CookedImages = Odyssey::AnimationImageStreamTests::MakeCookedImages(2);
     FOdysseyAnimationImageStream Stream(*CookedImages);
     const int32 Requested[] = { 1 };
     Stream.Request(Requested);
-    const TSharedPtr<const FOdysseyAnimationImageTexture> Texture = Stream.Acquire(1, EOdysseyAnimationLateImageBehaviour::Nearest);
+    const TSharedPtr<const FOdysseyAnimationImageTexture> Texture = Stream.Acquire(1, EOdysseyAnimationLateImageBehaviour::Skip);
     Odyssey::AnimationImageStreamTests::CheckShowsImage(*this, Texture, 1);
     return true;
 }
