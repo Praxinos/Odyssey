@@ -3,8 +3,6 @@
 
 #pragma once
 
-#ifdef WITH_EDITOR
-
 #include "CoreMinimal.h"
 #include "Selection.h"
 
@@ -54,5 +52,3 @@ namespace OdysseyLayerStackSelection {
      */
     ODYSSEYLAYERSTACK_API void DeselectGarbageObjects();
 }
-
-#endif

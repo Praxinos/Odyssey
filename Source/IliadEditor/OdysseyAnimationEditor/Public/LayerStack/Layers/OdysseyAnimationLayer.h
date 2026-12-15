@@ -62,8 +62,6 @@ public:
 
 #if WITH_EDITOR
     FSimpleMulticastDelegate& OnLighttableChanged();
-#endif
-#if WITH_EDITOR
     /** Return true if the Cells' names and exposure count are displayed. */
     UFUNCTION(BlueprintPure, Category="Odyssey|Layer")
     bool ShouldDisplayCellNames() const;
@@ -278,8 +276,6 @@ public:
     virtual int GetRowHeight(FName iSubRowName) const override;
     virtual bool IsRowVisible(FName iSubRowName) const override;
     virtual void PostTransacted(const FTransactionObjectEvent& iTransactionEvent) override;
-#endif
-#if WITH_EDITOR
 private:
     /** Builds the surrounding animation keys using the request's frame. */
     bool BuildLighttableRenderPipeline(FRenderFunction& oRenderFunction,

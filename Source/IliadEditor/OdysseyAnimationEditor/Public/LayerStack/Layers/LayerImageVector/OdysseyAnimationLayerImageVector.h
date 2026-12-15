@@ -19,10 +19,6 @@ class FInbetweenerBreakdown;
 class FOdysseyVectorTagInbetweener;
 #endif
 
-#if !WITH_EDITOR
-class IOdysseyVectorLayer {};
-#endif
-
 UCLASS(BlueprintType)
 class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationLayerImageVector
     : public UOdysseyAnimationLayer

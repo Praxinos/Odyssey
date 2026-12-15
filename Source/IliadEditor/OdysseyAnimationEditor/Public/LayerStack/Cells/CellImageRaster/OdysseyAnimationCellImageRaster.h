@@ -14,8 +14,6 @@
 #include "OdysseyAnimationCellImageRaster.generated.h"
 
 class UOdysseyTiledImage;
-#if WITH_EDITOR
-#endif
 
 UCLASS(BlueprintType)
 class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationCellImageRaster
