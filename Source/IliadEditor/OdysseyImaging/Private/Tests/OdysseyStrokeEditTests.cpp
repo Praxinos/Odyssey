@@ -1,7 +1,7 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyStrokeEdit.h"
+#include "Editing/OdysseyStrokeEdit.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,7 +10,7 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/NotNull.h"
 
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
 #include "Tests/OdysseyImagingTestUtils.h"
@@ -312,7 +312,7 @@ bool FOdysseyStrokeEditBatchesTest::RunTest(const FString& Parameters)
 
     // How many tiles one compose takes is a tuning of the stroke edit: compose until no tile is left, each call composing
     // at least one tile, so that the loop is bounded by the number of tiles.
-    const int32 TileSize = static_cast<int32>(Test->Image->GetTileSize());
+    const int32 TileSize = Test->Image->GetTileSize();
     const int32 TilesX = FMath::DivideAndRoundUp(Size.X, TileSize);
     const int32 TilesY = FMath::DivideAndRoundUp(Size.Y, TileSize);
     const int32 NumTiles = TilesX * TilesY;

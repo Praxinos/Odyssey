@@ -13,7 +13,7 @@
 #include "OdysseyBezierShape.h"
 
 #include "OdysseyMediaRaster.h"
-#include "OdysseyRasterBlockEdit.h"
+#include "Editing/OdysseyRasterBlockEdit.h"
 #include "OdysseyRasterContent.h"
 #include "OdysseyHUDElement.h"
 #include "OdysseyHUDHandle.h"

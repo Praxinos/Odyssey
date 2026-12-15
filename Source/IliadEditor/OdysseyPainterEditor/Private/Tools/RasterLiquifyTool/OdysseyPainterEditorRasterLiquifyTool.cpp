@@ -19,7 +19,7 @@
 #include "OdysseyPainterEditorSettings.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyMediaProvider.h"
-#include "OdysseyRasterBlockEdit.h"
+#include "Editing/OdysseyRasterBlockEdit.h"
 #include "OdysseyPainterEditorCommands.h"
 #include "ScopedTransaction.h"
 #include "OdysseyPainterEditorRasterSelection.h"

@@ -14,7 +14,6 @@
 #include "OdysseyAnimationCookedImages.h"
 #include "OdysseyAnimationCooker.h"
 #include "OdysseyAnimationImage.h"
-#include "OdysseyAnimationImageState.h"
 #include "OdysseyAnimationRun.h"
 #include "OdysseyAnimationRunTable.h"
 
@@ -278,9 +277,9 @@ bool FOdysseyAnimationCookerSavedAlphaTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookerStaleTest, "Odyssey.Animation.Cook.Images.StaleImageIsAnError", Odyssey::AnimationTests::EditorFlags)
-/** An animation with a stale image is an error, and cooks no image. */
-bool FOdysseyAnimationCookerStaleTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookerDirtyTest, "Odyssey.Animation.Cook.Images.DirtyImageIsAnError", Odyssey::AnimationTests::EditorFlags)
+/** An animation with a dirty image is an error, and cooks no image. */
+bool FOdysseyAnimationCookerDirtyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationCookerTests;
 
@@ -294,8 +293,8 @@ bool FOdysseyAnimationCookerStaleTest::RunTest(const FString& Parameters)
     const FIntPoint Size(2, 2);
     const TArray<FColor> Pixels = MakePixels(0, Size, 255);
     TArray<FOdysseyAnimationImage> Images;
-    FOdysseyAnimationImage StaleImage = MakeImage(Pixels, Size, EOdysseyAnimationImageState::Stale);
-    Images.Add(MoveTemp(StaleImage));
+    FOdysseyAnimationImage DirtyImage = MakeImage(Pixels, Size, EOdysseyAnimationImageState::Dirty);
+    Images.Add(MoveTemp(DirtyImage));
     const FOdysseyAnimationRunTable RunTable = MakeRunTable(1);
     const TUniquePtr<FOdysseyAnimationCookedImages> CookedImages = Cook(Platform, Images, RunTable, TC_EditorIcon);
     const int32 NumImages = CookedImages->Num();

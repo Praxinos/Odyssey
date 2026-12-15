@@ -295,13 +295,13 @@ bool FOdysseyLegacyAnimationSavedLoadTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyLegacyAnimationStaleTagTest, "Odyssey.TiledImageMigration.Animation.StaleImagesGetNoTag", UE::OdysseyTiledImageMigration::Tests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyLegacyAnimationDirtyTagTest, "Odyssey.TiledImageMigration.Animation.DirtyImagesGetNoTag", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
 /**
  * An animation with an image to render again gets no tag: a save that renders nothing, as a commandlet without GPU
  * does, leaves the package legacy. The tags are gathered as a save gathers them, without saving.
  */
-bool FOdysseyLegacyAnimationStaleTagTest::RunTest(const FString& Parameters)
+bool FOdysseyLegacyAnimationDirtyTagTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
@@ -325,9 +325,9 @@ bool FOdysseyLegacyAnimationStaleTagTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    Animation->MarkImagesToRender();
-    const TMap<FName, UObject::FAssetRegistryTag> TagsOfStaleImages = GatherExtraSaveTags(Animation);
-    TestFalse(TEXT("The tag is not gathered with images to render again"), TagsOfStaleImages.Contains(AnimationImagesTag));
+    Animation->MarkImagesDirty();
+    const TMap<FName, UObject::FAssetRegistryTag> TagsOfDirtyImages = GatherExtraSaveTags(Animation);
+    TestFalse(TEXT("The tag is not gathered with images to render again"), TagsOfDirtyImages.Contains(AnimationImagesTag));
     return true;
 }
 

@@ -21,11 +21,11 @@ public:
      * transparent. Supports the BGRA8, RGBA8, RGBA16, RGBAF and GF formats.
      * The ULIS context of the format of the block must have finished its work on the block.
      * @param Block The block holding the pixels.
-     * @param Tiles The tile coordinates, in tiles of Layout.GetTileSize() pixels; tile I fills slot I of Layout.
-     * @param Layout The layout of the atlas; it has at least as many slots as Tiles.
+     * @param TileCoords The tile coordinates, in tiles of Layout.GetTileSize() pixels; tile I fills slot I of Layout.
+     * @param Layout The layout of the atlas; it has at least as many slots as TileCoords.
      * @return An invalid upload when the format is not supported.
      */
-    static FOdysseyBlockTileUpload Create(const ::ULIS::FBlock& Block, TConstArrayView<FIntPoint> Tiles, FOdysseyTileAtlasLayout Layout);
+    static FOdysseyBlockTileUpload Create(const ::ULIS::FBlock& Block, TConstArrayView<FIntPoint> TileCoords, FOdysseyTileAtlasLayout Layout);
 
     /** Returns true when the upload holds pixels. */
     bool IsValid() const;

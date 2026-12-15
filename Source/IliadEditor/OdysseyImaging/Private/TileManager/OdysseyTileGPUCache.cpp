@@ -10,7 +10,7 @@
 #include "RHICommandList.h"
 #include "RHIResources.h"
 
-#include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileUtils.h"
 #include "TileManager/OdysseyTileAtlasTexture.h"
 #include "TileManager/OdysseyTileManagerStats.h"
 #include "TileManager/OdysseyTileTextureHandle.h"

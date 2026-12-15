@@ -47,7 +47,7 @@ FOdysseyLegacyContentRule CreateRasterStorageRule()
 FOdysseyLegacyContentRule CreateAnimationImagesRule()
 {
     const UClass* const AnimationClass = UOdysseyAnimation::StaticClass();
-    // Images saved by another renderer load stale: the value tells them apart without loading the package.
+    // Images saved by another renderer load dirty: the value tells them apart without loading the package.
     const FGuid RendererVersion = FOdysseyFrameRendererVersion::GetCurrent();
     FOdysseyLegacyContentRule Rule;
     Rule.OwnerClasses = { AnimationClass };

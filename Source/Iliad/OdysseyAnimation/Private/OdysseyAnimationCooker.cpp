@@ -12,7 +12,6 @@
 #include "OdysseyAnimationCookedImages.h"
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageCompressor.h"
-#include "OdysseyAnimationImageState.h"
 #include "OdysseyAnimationLog.h"
 #include "OdysseyAnimationRunTable.h"
 
@@ -119,7 +118,7 @@ FOdysseyAnimationCooker::FindSavedImagesStatus(const TConstArrayView<FOdysseyAni
     {
         if (Image.GetState() != EOdysseyAnimationImageState::UpToDate)
         {
-            return EOdysseyAnimationSavedImagesStatus::StaleImage;
+            return EOdysseyAnimationSavedImagesStatus::DirtyImage;
         }
     }
     return EOdysseyAnimationSavedImagesStatus::UpToDate;
@@ -138,7 +137,7 @@ FOdysseyAnimationCooker::CanCook(const FStringView OwnerName, const TConstArrayV
             UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked: some of its frames have no saved image. Open and save it in the editor.", OwnerName.Len(), OwnerName.GetData());
             return false;
 
-        case EOdysseyAnimationSavedImagesStatus::StaleImage:
+        case EOdysseyAnimationSavedImagesStatus::DirtyImage:
             UE_LOGF(LogOdysseyAnimation, Error, "%.*ls cannot be cooked: its saved images do not show its content. Open and save it in the editor.", OwnerName.Len(), OwnerName.GetData());
             return false;
     }

@@ -21,7 +21,7 @@
 #include "OdysseyPainterEditorRasterDrawingTool.h"
 #include "OdysseyPainterEditorRasterSelection.h"
 #include "OdysseyPainterEditorSource.h"
-#include "OdysseyRasterBlockEdit.h"
+#include "Editing/OdysseyRasterBlockEdit.h"
 #include "OdysseyRasterContentBlocks.h"
 
 #include "ULISEventBuilder.h"

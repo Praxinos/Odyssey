@@ -79,6 +79,6 @@ private:
 
 private:
     TSharedPtr<FOdysseyVectorCell> mVectorCell = nullptr;
-    mutable TSharedPtr<FOdysseyVectorContent> mVectorContent;
+    mutable TSharedPtr<FOdysseyVectorContent> VectorContent;
     FOdysseyVectorImportV2 mImporterV2;
 };

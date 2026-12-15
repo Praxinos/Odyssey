@@ -15,7 +15,7 @@
 #include "OdysseyAnimationLayerImageVector.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationPlayer.h"
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyLayerStackSelection.h"
 #include "OdysseyAnimationCellsSelection.h"
@@ -113,11 +113,11 @@ FOdysseyPainterEditorAnimationSource::ActivatePlayer(UOdysseyAnimationPlayer* iP
     iPlayer->SetRenderType(renderType);
     iPlayer->OnCurrentFrameChanged().AddRaw(this, &FOdysseyPainterEditorAnimationSource::OnCurrentFrameChanged);
 
-    if (!mRasterEditPreview)
+    if (!RasterEditPreview)
     {
-        mRasterEditPreview = MakeShared<FOdysseyRasterEditPreview>(MakeShared<FOdysseyRenderPreview>());
+        RasterEditPreview = MakeShared<FOdysseyRasterEditPreview>(MakeShared<FOdysseyRenderPreview>());
     }
-    iPlayer->SetRenderPreview(mRasterEditPreview->GetPreview());
+    iPlayer->SetRenderPreview(RasterEditPreview->GetPreview());
 }
 
 void

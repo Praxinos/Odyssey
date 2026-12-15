@@ -90,10 +90,10 @@ FOdysseyVectorContent&
 UOdysseyAnimationCellImageVector::GetVectorContent() const
 {
     // A new vector cell, e.g. created when loading or duplicating, gets a new content.
-    if (!mVectorContent || mVectorContent->GetCell() != mVectorCell)
+    if (!VectorContent || VectorContent->GetCell() != mVectorCell)
     {
         UOdysseyAnimationCellImageVector* MutableThis = const_cast<UOdysseyAnimationCellImageVector*>(this);
-        mVectorContent = MakeShared<FOdysseyVectorContent>(MutableThis->GetRenderingId(), mVectorCell,
+        VectorContent = MakeShared<FOdysseyVectorContent>(MutableThis->GetRenderingId(), mVectorCell,
             [MutableThis]()
             {
                 FOdysseyVectorContent::FDescription Description;
@@ -114,13 +114,13 @@ UOdysseyAnimationCellImageVector::GetVectorContent() const
                 MutableThis->RenderingChanged(Rects);
             });
     }
-    return *mVectorContent;
+    return *VectorContent;
 }
 
 void
 UOdysseyAnimationCellImageVector::BeginDestroy()
 {
-    mVectorContent.Reset();
+    VectorContent.Reset();
     Super::BeginDestroy();
 }
 

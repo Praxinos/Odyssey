@@ -21,7 +21,7 @@
 #include "OdysseyLayerStack.h"
 #include "OdysseyMediaRaster.h"
 #include "OdysseyRasterContent.h"
-#include "OdysseyRasterBlockEdit.h"
+#include "Editing/OdysseyRasterBlockEdit.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorRasterSelection.h"
 #include "OdysseyPainterEditorSource.h"

@@ -75,5 +75,5 @@ public:
 
 private:
     /** Shows the uncommitted raster edits in the players of this source. */
-    TSharedPtr<FOdysseyRasterEditPreview> mRasterEditPreview;
+    TSharedPtr<FOdysseyRasterEditPreview> RasterEditPreview;
 };

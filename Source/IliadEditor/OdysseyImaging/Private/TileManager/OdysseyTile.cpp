@@ -22,11 +22,11 @@ FOdysseyTile::Initialize()
     CreationTexture = CreationTexturePromise->GetFuture().Share();
     TileData = TileDataPromise.GetFuture();
 
-    GPUReadBackPromise = MakeUnique<TPromise<FPartialTextureReadBack>>();
-    GPUReadBack = GPUReadBackPromise->GetFuture();
-    GPUIsEmptyReadBackPromise = MakeUnique<TPromise<FPartialBufferReadBack>>();
-    GPUIsEmptyReadBack = GPUIsEmptyReadBackPromise->GetFuture();
-    GPUReadBackState = EGPUReadBackState::Idle;
+    GPUReadbackPromise = MakeUnique<TPromise<FPartialTextureReadback>>();
+    GPUReadback = GPUReadbackPromise->GetFuture();
+    GPUIsEmptyReadbackPromise = MakeUnique<TPromise<FPartialBufferReadback>>();
+    GPUIsEmptyReadback = GPUIsEmptyReadbackPromise->GetFuture();
+    GPUReadbackState = EGPUReadbackState::Idle;
 }
 
 void
@@ -36,18 +36,18 @@ FOdysseyTile::Initialize(TSharedPtr<FOdysseyTileData> InTileData)
     TileData = TileDataPromise.GetFuture();
     TileDataPromise.SetValue(InTileData);
 
-    GPUReadBackState = EGPUReadBackState::Done;
+    GPUReadbackState = EGPUReadbackState::Done;
 }
 
 void
-FOdysseyTile::CompleteReadBack(const TSharedPtr<FOdysseyTileData>& InTileData)
+FOdysseyTile::CompleteReadback(const TSharedPtr<FOdysseyTileData>& InTileData)
 {
     CreationTexture = {};
     CreationTexturePromise.Reset();
     TileDataPromise.SetValue(InTileData);
-    GPUIsEmptyReadBack.Reset();
-    GPUIsEmptyReadBackPromise.Reset();
-    GPUReadBack.Reset();
-    GPUReadBackPromise.Reset();
-    GPUReadBackState = EGPUReadBackState::Done;
+    GPUIsEmptyReadback.Reset();
+    GPUIsEmptyReadbackPromise.Reset();
+    GPUReadback.Reset();
+    GPUReadbackPromise.Reset();
+    GPUReadbackState = EGPUReadbackState::Done;
 }

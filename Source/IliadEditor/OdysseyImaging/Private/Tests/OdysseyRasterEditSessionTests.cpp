@@ -1,7 +1,7 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -265,7 +265,7 @@ bool FOdysseyRasterEditSessionEditedTilesTest::RunTest(const FString& Parameters
     const FIntRect LastErased(70, 70, 75, 75);
     ClearTarget(*Session, FirstErased);
     ClearTarget(*Session, LastErased);
-    const int32 TileSize = static_cast<int32>(Image->GetTileSize());
+    const int32 TileSize = Image->GetTileSize();
     const TArray<FIntRect> Expected = { FIntRect(0, 0, TileSize, TileSize), FIntRect(TileSize, TileSize, TestSize, TestSize) };
     const TArray<FIntRect> EditedRects = Session->GetEditedRects();
     TestEqual(TEXT("The session remembers one rect per edited tile"), EditedRects.Num(), Expected.Num());

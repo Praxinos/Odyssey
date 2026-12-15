@@ -14,7 +14,7 @@ FOdysseyMediaRaster::FOdysseyMediaRaster()
 }
 
 FOdysseyMediaRaster::FOdysseyMediaRaster(const FGuid& iContentId, TWeakPtr<FOdysseyRasterContent> iContent)
-    : mContentId(iContentId)
+    : ContentId(iContentId)
     , mContent(MoveTemp(iContent))
 {
 }
@@ -22,7 +22,7 @@ FOdysseyMediaRaster::FOdysseyMediaRaster(const FGuid& iContentId, TWeakPtr<FOdys
 const FGuid&
 FOdysseyMediaRaster::GetContentId() const
 {
-    return mContentId;
+    return ContentId;
 }
 
 TSharedPtr<FOdysseyRasterContent>

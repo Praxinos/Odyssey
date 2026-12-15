@@ -9,7 +9,20 @@
 #include "PixelFormat.h"
 #include "TextureCompressorModule.h"
 
-#include "OdysseyAnimationCookAlpha.h"
+
+/**
+ * Says whether the cooked images of an animation keep their alpha channel.
+ *
+ * The choice holds for every image of an animation: its images share one block format.
+ */
+enum class EOdysseyAnimationCookAlpha : uint8
+{
+    /** Every image is opaque: the blocks store no alpha. */
+    Dropped,
+
+    /** At least one image has transparency: the blocks of every image store alpha. */
+    Kept
+};
 
 /** Names the block format the images of an animation are compressed to for one target platform. */
 struct FOdysseyAnimationCookFormat

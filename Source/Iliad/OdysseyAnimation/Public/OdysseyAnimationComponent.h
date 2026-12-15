@@ -9,8 +9,7 @@
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
-#include "OdysseyAnimationOffScreenBehaviour.h"
-#include "OdysseyAnimationViewerState.h"
+#include "OdysseyAnimationViewers.h"
 
 #include "OdysseyAnimationComponent.generated.h"
 
@@ -30,6 +29,17 @@ enum class EOdysseyAnimationComponentMeasurement
 {
     Height,
     Width
+};
+
+/** Names what an animation component does with its player while it is not on screen, in a game. */
+UENUM(BlueprintType)
+enum class EOdysseyAnimationOffScreenBehaviour : uint8
+{
+    /** The player keeps its time but renders no image, until the component is back on screen. */
+    Suspend,
+
+    /** The player keeps rendering its images, e.g. when its render target is also shown by a widget or by another material. */
+    Update
 };
 
 USTRUCT(BlueprintType)

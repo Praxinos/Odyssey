@@ -13,8 +13,8 @@
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 
-#include "OdysseyTileManager.h"
-#include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileManager.h"
+#include "TileManager/OdysseyTileUtils.h"
 
 #include "ULISLoaderModule.h"
 
@@ -301,7 +301,7 @@ bool SetFromBlock(UOdysseyTiledImage& Image, const ::ULIS::FBlock& Block, EOdyss
 {
     check(IsInGameThread());
     TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::TiledImage::SetFromBlock);
-    const int32 TileSize = int32(Image.GetTileSize());
+    const int32 TileSize = Image.GetTileSize();
     if (!Odyssey::TileUtils::IsValidTileSize(TileSize))
     {
         UE_LOGF(LogOdysseyTiledImageBlock, Error, "Cannot set the tiled image %ls from a block: invalid tile size %d.", *GetNameSafe(&Image), TileSize);

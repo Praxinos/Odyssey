@@ -1,7 +1,7 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
-#include "OdysseyTileManager.h"
+#include "TileManager/OdysseyTileManager.h"
 
 #include "Async/Async.h"
 #include "Async/ParallelFor.h"
@@ -22,8 +22,8 @@
 #include "TextureResource.h"
 
 #include "OdysseyAreTextureTilesEmptyShader.h"
-#include "OdysseyTileManagerSettings.h"
-#include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileManagerSettings.h"
+#include "TileManager/OdysseyTileUtils.h"
 #include "TileManager/OdysseyTileManagerLog.h"
 #include "TileManager/OdysseyTilePixels.h"
 
@@ -35,7 +35,7 @@ TRACE_DECLARE_MEMORY_COUNTER(OdysseyTileManager_Disk, TEXT("Odyssey/TileManager/
 TRACE_DECLARE_MEMORY_COUNTER(OdysseyTileManager_GPUCache, TEXT("Odyssey/TileManager/GPU cache"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_LiveSlots, TEXT("Odyssey/TileManager/Live tile slots"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_UniqueTileData, TEXT("Odyssey/TileManager/Unique tile data"));
-TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_PendingReadBacks, TEXT("Odyssey/TileManager/Pending readbacks"));
+TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_PendingReadbacks, TEXT("Odyssey/TileManager/Pending readbacks"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_GPUUploads, TEXT("Odyssey/TileManager/GPU uploads"));
 TRACE_DECLARE_INT_COUNTER(OdysseyTileManager_TileTextureRequests, TEXT("Odyssey/TileManager/Tile texture requests"));
 
@@ -57,24 +57,24 @@ FOdysseyTileManager::Get()
 
 //static
 FString
-FOdysseyTileManager::GetCacheOnDiskPath()
+FOdysseyTileManager::GetDiskCachePath()
 {
     const FOdysseyTileManager& Manager = Get();
-    if (!Manager.CacheSession)
+    if (!Manager.DiskCacheDirectory)
     {
-        UE_LOGF(LogOdysseyTileManager, Warning, "GetCacheOnDiskPath: the tile manager session is not started; returning an empty path.");
+        UE_LOGF(LogOdysseyTileManager, Warning, "GetDiskCachePath: the tile manager is not started; returning an empty path.");
         return FString();
     }
-    return Manager.CacheSession->GetCacheFilePath();
+    return Manager.DiskCacheDirectory->GetCacheFilePath();
 }
 
 //static
 FOdysseyTileDiskCacheFile&
-FOdysseyTileManager::GetCacheOnDiskFile()
+FOdysseyTileManager::GetDiskCacheFile()
 {
     // No lock: CacheFile is set once on the game thread before any task reaching here is launched, and is never reset.
     const FOdysseyTileManager& Manager = Get();
-    checkf(Manager.CacheFile, TEXT("The tile manager session is not started: FOdysseyImagingModule::StartupModule must call Initialize() before any tile is created."));
+    checkf(Manager.CacheFile, TEXT("The tile manager is not started: FOdysseyImagingModule::StartupModule must call Initialize() before any tile is created."));
     return *Manager.CacheFile;
 }
 
@@ -82,35 +82,35 @@ void
 FOdysseyTileManager::Initialize()
 {
     check(IsInGameThread());
-    if (SessionState == ESessionState::Started)
+    if (Lifecycle == ELifecycle::Started)
     {
         return;
     }
 
-    if (SessionState == ESessionState::Finalized)
+    if (Lifecycle == ELifecycle::Finalized)
     {
-        UE_LOGF(LogOdysseyTileManager, Warning, "Initialize: the tile manager session is finalized and cannot start again.");
+        UE_LOGF(LogOdysseyTileManager, Warning, "Initialize: the tile manager is finalized and cannot start again.");
         return;
     }
 
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::Initialize);
 
-    CacheSession = MakeUnique<FOdysseyTileDiskCacheDirectory>(
+    DiskCacheDirectory = MakeUnique<FOdysseyTileDiskCacheDirectory>(
         FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Temp"), TEXT("OdysseyTileManager")));
-    CacheSession->Initialize();
-    const FString& CacheFilePath = CacheSession->GetCacheFilePath();
+    DiskCacheDirectory->Initialize();
+    const FString& CacheFilePath = DiskCacheDirectory->GetCacheFilePath();
     CacheFile = MakeUnique<FOdysseyTileDiskCacheFile>(CacheFilePath);
     const UOdysseyTileManagerSettings* Settings = UOdysseyTileManagerSettings::Get();
     const uint64 MaxGPUBytes = Settings->GetMaxGPUBytes();
     GPUCache.SetBudget(MaxGPUBytes);
-    SessionState = ESessionState::Started;
+    Lifecycle = ELifecycle::Started;
 }
 
 void
 FOdysseyTileManager::Finalize()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::Finalize);
-    if (SessionState != ESessionState::Started)
+    if (Lifecycle != ELifecycle::Started)
     {
         return;
     }
@@ -119,10 +119,10 @@ FOdysseyTileManager::Finalize()
     CacheFile->Close();
     FlushRenderingCommands();
     GPUCache.SetBudget(0);
-    CacheSession->Finalize();
+    DiskCacheDirectory->Finalize();
     // Stops the Tick, which would set the GPU budget again and evict into the closed disk cache; direct calls to
     // EvictTiles() are not blocked.
-    SessionState = ESessionState::Finalized;
+    Lifecycle = ELifecycle::Finalized;
 }
 
 TArray<FOdysseyTileManager::FCreatedTile>
@@ -277,7 +277,7 @@ FOdysseyTileManager::GetTileCompressedBuffer(FOdysseyTileId InTileId, FCompresse
         return true;
     }
 
-    Writer.StartReadBack(Tile);
+    Writer.StartReadback(Tile);
 
     //Tile->TileData is a future, so it will block current thread until GPU Readback is done
     TSharedPtr<FTileData> TileData = Tile->TileData.Get();
@@ -300,7 +300,7 @@ FOdysseyTileManager::GetTileHash(FOdysseyTileId InTileId, FIoHash& OutHash)
         return false;
     }
 
-    Writer.StartReadBack(Tile);
+    Writer.StartReadback(Tile);
 
     //Tile->TileData is a future, so it will block current thread until GPU Readback is done
     TSharedPtr<FTileData> TileData = Tile->TileData.Get();
@@ -330,7 +330,7 @@ FOdysseyTileManager::WaitUntilAllTilesAreCached()
 
     check(IsInGameThread());
     // Tick cannot advance the pipeline while this thread waits. Queue every remaining readback first.
-    Writer.StartAllReadBacks();
+    Writer.StartAllReadbacks();
 
     Table.ForEachTile([](const TSharedPtr<FTile>& Tile) -> void
     {
@@ -353,7 +353,7 @@ FOdysseyTileManager::WaitUntilAllTilesAreCached()
 bool
 FOdysseyTileManager::IsTickable() const
 {
-    return SessionState != ESessionState::Finalized;
+    return Lifecycle != ELifecycle::Finalized;
 }
 
 void
@@ -361,7 +361,7 @@ FOdysseyTileManager::Tick(float DeltaTime)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::Tick);
 
-    Writer.PollReadBacks();
+    Writer.PollReadbacks();
 
     EvictTiles();
     TraceStats();
@@ -380,7 +380,7 @@ FOdysseyTileManager::CreateTileCounts()
         const FOdysseyTileDataStore::FScope StoreScope(TileDataStore);
         Counts.NumUniqueTileData = StoreScope.Num();
     }
-    Counts.NumPendingReadBacks = Writer.GetNumPendingReadBacks();
+    Counts.NumPendingReadbacks = Writer.GetNumPendingReadbacks();
     return Counts;
 }
 
@@ -400,7 +400,7 @@ FOdysseyTileManager::TraceStats()
     TRACE_COUNTER_SET(OdysseyTileManager_GPUCache, Stats.GetSizeOnGPU());
     TRACE_COUNTER_SET(OdysseyTileManager_LiveSlots, Counts.NumLiveSlots);
     TRACE_COUNTER_SET(OdysseyTileManager_UniqueTileData, Counts.NumUniqueTileData);
-    TRACE_COUNTER_SET(OdysseyTileManager_PendingReadBacks, Counts.NumPendingReadBacks);
+    TRACE_COUNTER_SET(OdysseyTileManager_PendingReadbacks, Counts.NumPendingReadbacks);
     TRACE_COUNTER_SET(OdysseyTileManager_GPUUploads, int64(Stats.GetGPUUploadCount()));
     TRACE_COUNTER_SET(OdysseyTileManager_TileTextureRequests, int64(Stats.GetTileTextureRequestCount()));
 #endif
@@ -425,7 +425,7 @@ FOdysseyTileManager::LogStats()
     UE_LOGF(LogOdysseyTileManager, Display, "  Disk: %lld tiles, %.1f MB",
         Stats.GetNumTilesOnDisk(), Stats.GetSizeOnDisk() / BytesPerMB);
     UE_LOGF(LogOdysseyTileManager, Display, "  Tile slots: %lld live of %lld; unique tile data: %lld; pending readbacks: %lld; GPU uploads: %llu",
-        Counts.NumLiveSlots, Counts.NumSlots, Counts.NumUniqueTileData, Counts.NumPendingReadBacks, Stats.GetGPUUploadCount());
+        Counts.NumLiveSlots, Counts.NumSlots, Counts.NumUniqueTileData, Counts.NumPendingReadbacks, Stats.GetGPUUploadCount());
     UE_LOGF(LogOdysseyTileManager, Display, "  Tile texture requests: %llu", Stats.GetTileTextureRequestCount());
 }
 

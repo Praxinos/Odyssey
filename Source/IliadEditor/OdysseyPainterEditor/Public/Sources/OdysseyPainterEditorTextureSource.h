@@ -52,5 +52,5 @@ public:
 
 private:
     /** Shows the uncommitted raster edits in the edited texture. */
-    TSharedPtr<FOdysseyRasterEditPreview> mRasterEditPreview;
+    TSharedPtr<FOdysseyRasterEditPreview> RasterEditPreview;
 };

@@ -188,8 +188,8 @@ private:
 
     EOdysseyTextureLayerStackTextureUpdateMode mTextureUpdateMode = EOdysseyTextureLayerStackTextureUpdateMode::OnTick;
     FOdysseyInvalidTileMap mInvalidTileMap;
-    TSharedPtr<FOdysseyRenderPreview> mRenderPreview;
-    FDelegateHandle mRenderPreviewInvalidatedHandle;
+    TSharedPtr<FOdysseyRenderPreview> RenderPreview;
+    FDelegateHandle RenderPreviewInvalidatedHandle;
     /** True when a property change rebuilds the texture resource from the source: the next tick uploads the displayed pixels. */
     bool bUploadDisplayedPixels = false;
 

@@ -14,8 +14,6 @@
 #include "OdysseyAnimationCellImageRaster.generated.h"
 
 class UOdysseyTiledImage;
-#if WITH_EDITOR
-#endif
 
 UCLASS(BlueprintType)
 class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationCellImageRaster
@@ -75,8 +73,8 @@ private:
 
 private:
     /** Pixels read from assets saved before the tiled image storage. Moved into the tiled image after loading. */
-    TSharedPtr<::ULIS::FBlock> mLegacyPixels;
-    mutable TSharedPtr<FOdysseyRasterContent> mRasterContent;
+    TSharedPtr<::ULIS::FBlock> LegacyPixels;
+    mutable TSharedPtr<FOdysseyRasterContent> RasterContent;
 #endif
 
 #if WITH_EDITORONLY_DATA

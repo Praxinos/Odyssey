@@ -24,7 +24,7 @@ class FOdysseyTileTable;
 
 /**
  * Creates new tile versions from a write source, and publishes the data of each once its readback completes. Called on the game
- * thread; its render commands run on the render thread. Owns no lock: PendingTilesToReadBack is game thread only.
+ * thread; its render commands run on the render thread. Owns no lock: PendingTilesToReadback is game thread only.
  */
 class FOdysseyTileWriter
 {
@@ -43,19 +43,19 @@ public:
     );
 
     /** Starts the readback of every pending tile whose GPU copies are ready. Game thread. */
-    void PollReadBacks();
+    void PollReadbacks();
 
-    /** Starts the readback of every pending tile, ready or not, so that each completes without a further PollReadBacks(). Game thread. */
-    void StartAllReadBacks();
+    /** Starts the readback of every pending tile, ready or not, so that each completes without a further PollReadbacks(). Game thread. */
+    void StartAllReadbacks();
 
     /** Returns the number of tiles whose readback has not started. Game thread. */
-    int64 GetNumPendingReadBacks() const;
+    int64 GetNumPendingReadbacks() const;
 
     /**
      * Starts the readback of InTile unless it has started; once it completes, the tile data is published, or its slot
      * freed when the tile is empty. The caller must not hold the mutex of InTile. Game thread.
      */
-    void StartReadBack(TSharedPtr<FOdysseyTile> InTile);
+    void StartReadback(TSharedPtr<FOdysseyTile> InTile);
 
 private:
 #if WITH_DEV_AUTOMATION_TESTS
@@ -121,7 +121,7 @@ private:
     static void DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourceTexture, FRDGTextureRef InAtlasTexture, const FTileToCreate& InTileToCreate, uint32 InTileSize);
 
     /** Adds the empty test and the readback of InAtlas, and sets both readback promises of each of InAtlasTiles. Render thread. */
-    static void AddReadBacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat);
+    static void AddReadbacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat);
 
     /** Sets the creation texture promise of each of InTilesToCreate; call once the render graph has executed. Render thread. */
     static void PublishCreationTextures(TConstArrayView<FTileToCreate> InTilesToCreate);
@@ -133,13 +133,13 @@ private:
     void PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, uint32 InTileSize);
 
     /** Starts the readback of InTile if it has not started and its GPU copies are ready. Game thread. */
-    void TryStartReadBack(TSharedPtr<FOdysseyTile> InTile);
+    void TryStartReadback(TSharedPtr<FOdysseyTile> InTile);
 
     /** Queues the readback command of InTile, whose readback the caller has claimed. Do not hold the mutex of InTile. Game thread. */
-    void EnqueueReadBack(TSharedPtr<FOdysseyTile> InTile);
+    void EnqueueReadback(TSharedPtr<FOdysseyTile> InTile);
 
-    /** Removes from PendingTilesToReadBack the tiles whose readback has started. Game thread. */
-    void RemoveStartedReadBacks();
+    /** Removes from PendingTilesToReadback the tiles whose readback has started. Game thread. */
+    void RemoveStartedReadbacks();
 
 private:
     /** Allocates the new versions, and frees the slot of an empty one. */
@@ -151,5 +151,5 @@ private:
     /** Provides the old pixels of the tiles the areas cover partially. */
     const FOdysseyTileReader& Reader;
     /** The tiles whose readback has not started, in creation order. */
-    TArray<TSharedPtr<FOdysseyTile>> PendingTilesToReadBack;
+    TArray<TSharedPtr<FOdysseyTile>> PendingTilesToReadback;
 };

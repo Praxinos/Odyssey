@@ -66,7 +66,7 @@ public:
      * @param ImageIndex The index of the image among the cooked images
      * @param Behaviour What to do while the block of the image is being read
      * @return The texture, which keeps showing the image until a later call returns the same texture for another
-     *         image; or null when ImageIndex names no image, when the read is running and Behaviour is Nearest, or
+     *         image; or null when ImageIndex names no image, when the read is running and Behaviour is Skip, or
      *         when the read failed, which is logged as an error
      */
     [[nodiscard]] TSharedPtr<const FOdysseyAnimationImageTexture> Acquire(int32 ImageIndex, EOdysseyAnimationLateImageBehaviour Behaviour);

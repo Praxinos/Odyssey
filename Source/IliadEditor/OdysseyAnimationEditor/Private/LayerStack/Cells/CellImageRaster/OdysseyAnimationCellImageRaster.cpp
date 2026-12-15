@@ -18,7 +18,7 @@
 #include "OdysseyAnimationCellImageRasterImport.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyLegacyMigrationNotifier.h"
-#include "OdysseyLegacyRasterBlock.h"
+#include "Legacy/OdysseyLegacyRasterBlock.h"
 #include "UObject/ObjectSaveContext.h"
 #include "ScopedTransaction.h"
 
@@ -57,7 +57,7 @@ bool
 UOdysseyAnimationCellImageRaster::UpdateContent()
 {
     FOdysseyRasterContent& Content = GetRasterContent();
-    const bool bMigrated = Content.MigrateLegacy(Texture, mLegacyPixels);
+    const bool bMigrated = Content.MigrateLegacy(Texture, LegacyPixels);
     Content.EnsureImage();
     return bMigrated;
 }
@@ -66,10 +66,10 @@ FOdysseyRasterContent&
 UOdysseyAnimationCellImageRaster::GetRasterContent() const
 {
     UOdysseyAnimationCellImageRaster* MutableThis = const_cast<UOdysseyAnimationCellImageRaster*>(this);
-    if (!mRasterContent)
+    if (!RasterContent)
     {
         // As the former render texture, 8-bit raster blocks of cells hold sRGB encoded colors; the tiles hold them decoded.
-        mRasterContent = MakeShared<FOdysseyRasterContent>(*MutableThis, MutableThis->GetRenderingId(), MutableThis->TiledImage,
+        RasterContent = MakeShared<FOdysseyRasterContent>(*MutableThis, MutableThis->GetRenderingId(), MutableThis->TiledImage,
             [MutableThis]()
             {
                 FOdysseyRasterContent::FDescription Description;
@@ -91,7 +91,7 @@ UOdysseyAnimationCellImageRaster::GetRasterContent() const
                 return Layer && Layer->IsAlphaLocked();
             });
     }
-    return *mRasterContent;
+    return *RasterContent;
 }
 
 ::ULIS::eFormat
@@ -123,7 +123,7 @@ UOdysseyAnimationCellImageRaster::PostDuplicate(EDuplicateMode::Type DuplicateMo
 void
 UOdysseyAnimationCellImageRaster::BeginDestroy()
 {
-    mRasterContent.Reset();
+    RasterContent.Reset();
     Super::BeginDestroy();
 }
 
@@ -157,7 +157,7 @@ UOdysseyAnimationCellImageRaster::OldSerialize(FArchive& Ar)
         if (!FOdysseyAnimationCellImageRasterImport::Read( this, Ar ))
         {
             //Old Style No Chunk Loading
-            mLegacyPixels = Odyssey::ReadLegacyRasterBlock(Ar, *this);
+            LegacyPixels = Odyssey::ReadLegacyRasterBlock(Ar, *this);
         }
         // PostLoad is not called after OldSerialize: the cell moves its legacy pixels now.
         UpdateContent();

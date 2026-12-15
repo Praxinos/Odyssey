@@ -48,7 +48,6 @@ inline bool SetTwoRuns(FAutomationTestBase& Test, const TNotNull<UOdysseyAnimati
 #include "Misc/NotNull.h"
 
 #include "OdysseyAnimationCompression.h"
-#include "OdysseyAnimationCookAlpha.h"
 #include "OdysseyAnimationCookFormat.h"
 #include "OdysseyAnimationCookFormatResolver.h"
 

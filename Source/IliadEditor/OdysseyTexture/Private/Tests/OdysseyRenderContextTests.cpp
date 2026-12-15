@@ -459,7 +459,7 @@ bool FOdysseyTextureRenderContextStackReplacementTest::RunTest(const FString& Pa
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextDisplayOnlyCurrentLayerTest, "Odyssey.Texture.RenderContext.DisplayOnlyCurrentLayerDimsEditorRendersOnly", Odyssey::RenderContextTests::Flags)
 
 /**
- * "Display only current layer" dims the other layers in editor renders only: final renders, such as baked animation frames,
+ * "Display only current layer" dims the other layers in editor renders only: final renders, such as saved animation frames,
  * show every layer at its own opacity.
  */
 bool FOdysseyTextureRenderContextDisplayOnlyCurrentLayerTest::RunTest(const FString& Parameters)

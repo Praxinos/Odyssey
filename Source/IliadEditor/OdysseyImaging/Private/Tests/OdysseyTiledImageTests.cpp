@@ -27,9 +27,9 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 
-#include "OdysseyTileManager.h"
-#include "OdysseyTileUtils.h"
-#include "OdysseyTileManagerSettings.h"
+#include "TileManager/OdysseyTileManager.h"
+#include "TileManager/OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileManagerSettings.h"
 #include "Tests/OdysseyImagingTestUtils.h"
 #include "TileManager/OdysseyTileManagerLog.h"
 
@@ -86,20 +86,20 @@ struct FOdysseyTileManagerTestAccess
         TSharedPtr<FOdysseyTileManager::FTile> Tile;
         if (Manager.Table.FindTile(Id, Tile) == EOdysseyTileLookup::Found)
         {
-            Manager.Writer.TryStartReadBack(Tile);
+            Manager.Writer.TryStartReadback(Tile);
         }
     }
     /** Moves the tile writer's pending readbacks whose GPU copies are ready to started. */
-    static void PollReadBacks()
+    static void PollReadbacks()
     {
         FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
-        Manager.Writer.PollReadBacks();
+        Manager.Writer.PollReadbacks();
     }
     /** Returns the number of tiles whose readback has not started. */
-    static int64 NumPendingReadBacks()
+    static int64 NumPendingReadbacks()
     {
         const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
-        return Manager.Writer.GetNumPendingReadBacks();
+        return Manager.Writer.GetNumPendingReadbacks();
     }
     /** Returns the number of live slots in the tile table. */
     static int64 NumLiveSlots()
@@ -376,12 +376,12 @@ bool FOdysseyTiledImageEmptyTileTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageSaveStartsReadBacksTest, "Odyssey.Imaging.TiledImage.SaveStartsPendingReadBacks", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTiledImageSaveStartsReadbacksTest, "Odyssey.Imaging.TiledImage.SaveStartsPendingReadbacks", TestFlags)
 /**
  * A save right after a copy starts the readbacks itself, through the facade, while they are still pending; each readback
  * runs once: the empty tile frees its slot once, and the content tile survives the save.
  */
-bool FOdysseyTiledImageSaveStartsReadBacksTest::RunTest(const FString& Parameters)
+bool FOdysseyTiledImageSaveStartsReadbacksTest::RunTest(const FString& Parameters)
 {
     constexpr int32 TileSize = 32;
     constexpr uint8 Seed = 89;
@@ -410,10 +410,10 @@ bool FOdysseyTiledImageSaveStartsReadBacksTest::RunTest(const FString& Parameter
     const bool bSaved = SaveImage(Image.Get(), Saved, Versions);
     TestTrue(TEXT("Save the image"), bSaved);
 
-    FOdysseyTileManagerTestAccess::PollReadBacks();
+    FOdysseyTileManagerTestAccess::PollReadbacks();
     Manager.WaitUntilAllTilesAreCached();
-    const int64 NumPendingReadBacks = FOdysseyTileManagerTestAccess::NumPendingReadBacks();
-    TestEqual(TEXT("No readback is left pending"), NumPendingReadBacks, int64(0));
+    const int64 NumPendingReadbacks = FOdysseyTileManagerTestAccess::NumPendingReadbacks();
+    TestEqual(TEXT("No readback is left pending"), NumPendingReadbacks, int64(0));
     const int64 LiveSlotsAfter = FOdysseyTileManagerTestAccess::NumLiveSlots();
     TestEqual(TEXT("The empty tile frees its slot exactly once"), LiveSlotsAfter, LiveSlotsBefore + 1);
 
@@ -501,7 +501,7 @@ bool FOdysseyTiledImageValidationTest::RunTest(const FString& Parameters)
     Image->Initialize(MAX_int32, EOdysseyTiledImageFormat::RGBA8);
     Image->Initialize(32, static_cast<EOdysseyTiledImageFormat>(255));
     TestEqual(TEXT("Invalid initialization preserves valid format"), Image->GetFormat(), EOdysseyTiledImageFormat::RGBA16F);
-    TestEqual(TEXT("Invalid initialization preserves valid tile size"), Image->GetTileSize(), uint32(32));
+    TestEqual(TEXT("Invalid initialization preserves valid tile size"), Image->GetTileSize(), 32);
     return true;
 }
 
@@ -675,7 +675,7 @@ bool FOdysseyTileCacheFailureTest::RunTest(const FString& Parameters)
 
     // No seam injects a cache file: the cache of this session is hidden, and put back on scope exit.
     IFileManager& Files = IFileManager::Get();
-    const FString CachePath = Manager.GetCacheOnDiskPath();
+    const FString CachePath = Manager.GetDiskCachePath();
     const FString BackupPath = CachePath + TEXT(".test-backup");
     if (!TestTrue(TEXT("Temporarily hide this session's cache"), Files.Move(*BackupPath, *CachePath)))
     {
@@ -710,7 +710,7 @@ bool FOdysseyTileCacheRecoveryTest::RunTest(const FString& Parameters)
     Manager.EvictAllTiles();
 
     // No seam injects a cache file: the cache of this session is made read-only, and writable again on scope exit.
-    const FString CachePath = Manager.GetCacheOnDiskPath();
+    const FString CachePath = Manager.GetDiskCachePath();
     FPlatformFileManager& PlatformFileManager = FPlatformFileManager::Get();
     IPlatformFile& PlatformFile = PlatformFileManager.GetPlatformFile();
     const bool bMadeReadOnly = PlatformFile.SetReadOnly(*CachePath, true);
@@ -773,7 +773,7 @@ bool FOdysseyTileFailedDiskWriteTest::RunTest(const FString& Parameters)
     const int64 BaselineUncompressed = Stats.GetNumTilesUncompressed();
     const int64 BaselineCompressed = Stats.GetNumTilesCompressed();
 
-    const FString CachePath = Manager.GetCacheOnDiskPath();
+    const FString CachePath = Manager.GetDiskCachePath();
     FPlatformFileManager& PlatformFileManager = FPlatformFileManager::Get();
     IPlatformFile& PlatformFile = PlatformFileManager.GetPlatformFile();
     if (!TestTrue(TEXT("Make cache read-only"), PlatformFile.SetReadOnly(*CachePath, true)))
@@ -1065,7 +1065,7 @@ bool FOdysseyGPUCacheMismatchedCreationTextureTest::RunTest(const FString& Param
         Gate->Wait(2000); // Bound a regression's stall rather than hanging the automation process.
     });
 
-    const int64 PendingReadBacksBefore = FOdysseyTileManagerTestAccess::NumPendingReadBacks();
+    const int64 PendingReadbacksBefore = FOdysseyTileManagerTestAccess::NumPendingReadbacks();
     const TArray<FOdysseyTileManager::FCreatedTile> Tiles = Manager.CreateOrUpdateTiles(
         Source.Get(), FIntRect(0, 0, 32, 32), FIntPoint::ZeroValue, 32, PF_R8G8B8A8);
     if (!TestEqual(TEXT("One tile created"), Tiles.Num(), 1))
@@ -1114,7 +1114,7 @@ bool FOdysseyGPUCacheMismatchedCreationTextureTest::RunTest(const FString& Param
     TestEqual(TEXT("The creation texture keeps its tile size"), CreationSize, FIntPoint(32, 32));
 
     // The creation texture is ready, but no Tick polled the readback yet.
-    TestEqual(TEXT("The readback has not started"), FOdysseyTileManagerTestAccess::NumPendingReadBacks(), PendingReadBacksBefore + 1);
+    TestEqual(TEXT("The readback has not started"), FOdysseyTileManagerTestAccess::NumPendingReadbacks(), PendingReadbacksBefore + 1);
     const FGPUHandle ReadyOtherSize = GetHandle(Id, 16, PF_R8G8B8A8);
     const FGPUHandle ReadyOtherFormat = GetHandle(Id, 32, PF_B8G8R8A8);
     const FGPUHandle ReadyMatching = GetHandle(Id, 32, PF_R8G8B8A8);

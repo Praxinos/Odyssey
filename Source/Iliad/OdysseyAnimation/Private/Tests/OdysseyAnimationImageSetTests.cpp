@@ -10,16 +10,14 @@
 
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageSet.h"
-#include "OdysseyAnimationImageState.h"
 #include "OdysseyAnimationRunChanges.h"
-#include "OdysseyAnimationRunImageStatus.h"
 #include "OdysseyAnimationRunTable.h"
 #include "OdysseyRenderingAbility.h"
 #include "OdysseyRenderingCompositionEntry.h"
 
 #include "OdysseyAnimationTestUtils.h"
 
-/** An image set tells which runs of frames still show their saved image, trusts loaded images, and keeps stale the images it cannot render. */
+/** An image set tells which runs of frames still show their saved image, trusts loaded images, and keeps dirty the images it cannot render. */
 namespace Odyssey::AnimationImageSetTests
 {
 /** The width and the height of the images of the tests, in pixels. */
@@ -305,9 +303,9 @@ bool FOdysseyAnimationImageSetInitializeReferencesMixedRunTest::RunTest(const FS
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateStaleTest, "Odyssey.Animation.ImageSet.Update.UnrenderedRunKeepsStaleImage", Odyssey::AnimationTests::EditorFlags)
-/** A revised run left unrendered keeps its previous pixels, in an image that is stale. */
-bool FOdysseyAnimationImageSetUpdateStaleTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateDirtyTest, "Odyssey.Animation.ImageSet.Update.UnrenderedRunKeepsDirtyImage", Odyssey::AnimationTests::EditorFlags)
+/** A revised run left unrendered keeps its previous pixels, in an image that is dirty. */
+bool FOdysseyAnimationImageSetUpdateDirtyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     FCellSource Source({2, 3});
@@ -330,14 +328,14 @@ bool FOdysseyAnimationImageSetUpdateStaleTest::RunTest(const FString& Parameters
     const FOdysseyAnimationImage& FirstImage = Images[UpdatedRunsView[0].ImageIndex];
     const FOdysseyAnimationImage& SecondImage = Images[UpdatedRunsView[1].ImageIndex];
     TestTrue(TEXT("The unrendered run keeps its previous pixels"), FirstImage.GetPixelsHash() == FirstHash);
-    TestTrue(TEXT("The image of the unrendered run is stale"), FirstImage.GetState() == EOdysseyAnimationImageState::Stale);
+    TestTrue(TEXT("The image of the unrendered run is dirty"), FirstImage.GetState() == EOdysseyAnimationImageState::Dirty);
     TestTrue(TEXT("The image of the unchanged run is up to date"), SecondImage.GetState() == EOdysseyAnimationImageState::UpToDate);
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateStaleStatusTest, "Odyssey.Animation.ImageSet.Update.StaleImageIsReportedStale", Odyssey::AnimationTests::EditorFlags)
-/** The run of a stale image is reported stale, so that it is rendered when rendering is possible again. */
-bool FOdysseyAnimationImageSetUpdateStaleStatusTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateDirtyStatusTest, "Odyssey.Animation.ImageSet.Update.DirtyImageIsReportedDirty", Odyssey::AnimationTests::EditorFlags)
+/** The run of a dirty image is reported dirty, so that it is rendered when rendering is possible again. */
+bool FOdysseyAnimationImageSetUpdateDirtyStatusTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     FCellSource Source({2, 3});
@@ -346,13 +344,13 @@ bool FOdysseyAnimationImageSetUpdateStaleStatusTest::RunTest(const FString& Para
     const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
     Source.Revise(0);
     const FOdysseyAnimationRunTable UpdatedRuns = UpdateRuns(Set, Source, Runs, {0, 0});
-    TestStatuses(*this, Set, Source, UpdatedRuns, {EOdysseyAnimationRunImageStatus::Stale, EOdysseyAnimationRunImageStatus::Matched});
+    TestStatuses(*this, Set, Source, UpdatedRuns, {EOdysseyAnimationRunImageStatus::Dirty, EOdysseyAnimationRunImageStatus::Matched});
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateSharedStaleTest, "Odyssey.Animation.ImageSet.Update.SharedImageGoesStaleForEachRun", Odyssey::AnimationTests::EditorFlags)
-/** An image two runs share goes stale for both when one of them is revised and left unrendered. */
-bool FOdysseyAnimationImageSetUpdateSharedStaleTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateSharedDirtyTest, "Odyssey.Animation.ImageSet.Update.SharedImageGoesDirtyForEachRun", Odyssey::AnimationTests::EditorFlags)
+/** An image two runs share goes dirty for both when one of them is revised and left unrendered. */
+bool FOdysseyAnimationImageSetUpdateSharedDirtyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     FCellSource Source({2, 3});
@@ -367,12 +365,12 @@ bool FOdysseyAnimationImageSetUpdateSharedStaleTest::RunTest(const FString& Para
         return false;
     }
 
-    TestStatuses(*this, Set, Source, UpdatedRuns, {EOdysseyAnimationRunImageStatus::Stale, EOdysseyAnimationRunImageStatus::Stale});
+    TestStatuses(*this, Set, Source, UpdatedRuns, {EOdysseyAnimationRunImageStatus::Dirty, EOdysseyAnimationRunImageStatus::Dirty});
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateRenderedTest, "Odyssey.Animation.ImageSet.Update.RenderedStaleImageIsUpToDate", Odyssey::AnimationTests::EditorFlags)
-/** Rendering the run of a stale image replaces it by an up to date image of the rendered pixels. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateRenderedTest, "Odyssey.Animation.ImageSet.Update.RenderedDirtyImageIsUpToDate", Odyssey::AnimationTests::EditorFlags)
+/** Rendering the run of a dirty image replaces it by an up to date image of the rendered pixels. */
 bool FOdysseyAnimationImageSetUpdateRenderedTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
@@ -381,8 +379,8 @@ bool FOdysseyAnimationImageSetUpdateRenderedTest::RunTest(const FString& Paramet
     const FOdysseyAnimationRunTable NoRun;
     const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
     Source.Revise(0);
-    const FOdysseyAnimationRunTable StaleRuns = UpdateRuns(Set, Source, Runs, {0, 0});
-    const FOdysseyAnimationRunTable RenderedRuns = UpdateRuns(Set, Source, StaleRuns, {120, 0});
+    const FOdysseyAnimationRunTable DirtyRuns = UpdateRuns(Set, Source, Runs, {0, 0});
+    const FOdysseyAnimationRunTable RenderedRuns = UpdateRuns(Set, Source, DirtyRuns, {120, 0});
     TestStatuses(*this, Set, Source, RenderedRuns, {EOdysseyAnimationRunImageStatus::Matched, EOdysseyAnimationRunImageStatus::Matched});
     const TConstArrayView<FOdysseyAnimationImage> Images = Set.GetImages();
     if (!TestEqual(TEXT("Image count"), Images.Num(), 2))
@@ -421,8 +419,8 @@ bool FOdysseyAnimationImageSetSerializeUpToDateTest::RunTest(const FString& Para
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetSerializeRendererTest, "Odyssey.Animation.ImageSet.Serialize.OtherRendererMakesImagesStale", Odyssey::AnimationTests::EditorFlags)
-/** Images saved with the revision of another renderer load stale. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetSerializeRendererTest, "Odyssey.Animation.ImageSet.Serialize.OtherRendererMakesImagesDirty", Odyssey::AnimationTests::EditorFlags)
+/** Images saved with the revision of another renderer load dirty. */
 bool FOdysseyAnimationImageSetSerializeRendererTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
@@ -441,8 +439,8 @@ bool FOdysseyAnimationImageSetSerializeRendererTest::RunTest(const FString& Para
         return false;
     }
 
-    TestTrue(TEXT("The first loaded image is stale"), Images[0].GetState() == EOdysseyAnimationImageState::Stale);
-    TestTrue(TEXT("The second loaded image is stale"), Images[1].GetState() == EOdysseyAnimationImageState::Stale);
+    TestTrue(TEXT("The first loaded image is dirty"), Images[0].GetState() == EOdysseyAnimationImageState::Dirty);
+    TestTrue(TEXT("The second loaded image is dirty"), Images[1].GetState() == EOdysseyAnimationImageState::Dirty);
     return true;
 }
 
@@ -519,17 +517,17 @@ bool FOdysseyAnimationImageSetSerializeAlphaTest::RunTest(const FString& Paramet
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetMarkStaleTest, "Odyssey.Animation.ImageSet.MarkStale.EveryRunIsReportedStale", Odyssey::AnimationTests::EditorFlags)
-/** Once every image is made stale, every run of the unchanged source is reported stale. */
-bool FOdysseyAnimationImageSetMarkStaleTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetMarkDirtyTest, "Odyssey.Animation.ImageSet.MarkDirty.EveryRunIsReportedDirty", Odyssey::AnimationTests::EditorFlags)
+/** Once every image is made dirty, every run of the unchanged source is reported dirty. */
+bool FOdysseyAnimationImageSetMarkDirtyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageSetTests;
     const FCellSource Source({2, 3});
     FOdysseyAnimationImageSet Set;
     const FOdysseyAnimationRunTable NoRun;
     const FOdysseyAnimationRunTable Runs = UpdateRuns(Set, Source, NoRun, {40, 80});
-    Set.MarkImagesStale();
-    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Stale, EOdysseyAnimationRunImageStatus::Stale});
+    Set.MarkImagesDirty();
+    TestStatuses(*this, Set, Source, Runs, {EOdysseyAnimationRunImageStatus::Dirty, EOdysseyAnimationRunImageStatus::Dirty});
     return true;
 }
 #endif

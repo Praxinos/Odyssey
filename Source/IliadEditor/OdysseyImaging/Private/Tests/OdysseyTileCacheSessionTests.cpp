@@ -1,7 +1,7 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyTileDiskCacheDirectory.h"
+#include "TileManager/OdysseyTileDiskCacheDirectory.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +16,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
-#include "OdysseyTileManager.h"
+#include "TileManager/OdysseyTileManager.h"
 
 struct FOdysseyTileCacheSessionTestAccess
 {
@@ -141,7 +141,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileCacheModuleSessionTest, "Odyssey.Im
 /** The module starts the cache session of this process, in a directory of its own under Saved/Temp/OdysseyTileManager. */
 bool FOdysseyTileCacheModuleSessionTest::RunTest(const FString& Parameters)
 {
-    const FString CachePath = FOdysseyTileManager::GetCacheOnDiskPath();
+    const FString CachePath = FOdysseyTileManager::GetDiskCachePath();
     if (!TestFalse(TEXT("The module started the session"), CachePath.IsEmpty()))
     {
         return false;

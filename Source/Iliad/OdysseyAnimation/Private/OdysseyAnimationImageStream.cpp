@@ -135,7 +135,7 @@ FOdysseyAnimationImageStream::Acquire(const int32 ImageIndex, const EOdysseyAnim
     FOdysseyAnimationCookedImageRead& Read = *Slot->Read;
     if (Read.IsPending())
     {
-        if (Behaviour == EOdysseyAnimationLateImageBehaviour::Nearest)
+        if (Behaviour == EOdysseyAnimationLateImageBehaviour::Skip)
         {
             return nullptr;
         }

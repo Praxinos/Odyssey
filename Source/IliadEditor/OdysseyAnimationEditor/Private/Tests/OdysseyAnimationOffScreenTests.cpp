@@ -19,9 +19,8 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationActor.h"
 #include "OdysseyAnimationComponent.h"
-#include "OdysseyAnimationOffScreenBehaviour.h"
 #include "OdysseyAnimationPlayer.h"
-#include "OdysseyAnimationViewerState.h"
+#include "OdysseyAnimationViewers.h"
 
 #include "OdysseyAnimationEditorTestUtils.h"
 

@@ -1,7 +1,7 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #include "Engine/TextureRenderTarget2D.h"
@@ -14,7 +14,7 @@
 #include "OdysseyBlendShader.h"
 #include "OdysseyTiledImageRendering.h"
 #include "OdysseyRenderContext.h"
-#include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileUtils.h"
 #include "OdysseyTiledImage.h"
 
 namespace
@@ -37,7 +37,7 @@ FOdysseyRasterEditSession::FOdysseyRasterEditSession(const FGuid& InRenderingId,
     , Image(&InImage)
     , Target(&InTarget)
     , Original(InOriginal)
-    , EditedTiles(static_cast<int>(InImage.GetTileSize()), InTarget.SizeX, InTarget.SizeY)
+    , EditedTiles(InImage.GetTileSize(), InTarget.SizeX, InTarget.SizeY)
 {
 }
 

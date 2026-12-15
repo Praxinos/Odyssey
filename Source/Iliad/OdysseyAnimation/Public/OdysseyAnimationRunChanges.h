@@ -6,8 +6,26 @@
 #include "CoreMinimal.h"
 
 #if WITH_EDITOR
-#include "OdysseyAnimationRunImageStatus.h"
 #include "OdysseyRenderingCompositionEntry.h"
+
+/** Tells whether a saved image shows a run of frames of an animation, or why none is known to. */
+enum class EOdysseyAnimationRunImageStatus : uint8
+{
+    /** An up to date image is known to be rendered from the content of the run: the run reuses it. */
+    Matched,
+
+    /** The image the frames showed is up to date, and known to be rendered from another content or at another size. */
+    ReferenceDiffers,
+
+    /** The image the frames showed is up to date, and nothing tells which content it was rendered from. */
+    NoReference,
+
+    /** The image the frames showed is dirty. */
+    Dirty,
+
+    /** The frames showed no image. */
+    NoImage
+};
 
 /** Describes, for each run of consecutive frames of an animation showing one image, the saved image it reuses or why its image is to be rendered. */
 struct FOdysseyAnimationRunChanges

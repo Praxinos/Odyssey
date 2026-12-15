@@ -15,10 +15,10 @@
 
 #include "OdysseyColorConversionPass.h"
 #include "OdysseyTextureHelper.h"
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyTiledImageRendering.h"
 #include "OdysseySurfaceTexture2DEditable.h"
-#include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileUtils.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
 #include "ULISLoaderModule.h"

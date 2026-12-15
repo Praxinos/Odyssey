@@ -4,7 +4,7 @@
 #include "Tools/RasterEraserTool/OdysseyPainterEditorRasterEraserTool.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "OdysseyMediaRaster.h"
-#include "OdysseyRasterBlockEdit.h"
+#include "Editing/OdysseyRasterBlockEdit.h"
 #include "OdysseyRasterContent.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorSource.h"

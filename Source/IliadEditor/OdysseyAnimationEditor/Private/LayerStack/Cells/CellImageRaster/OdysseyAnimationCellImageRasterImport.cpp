@@ -5,7 +5,7 @@
 
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyFile.h"
-#include "OdysseyLegacyRasterBlock.h"
+#include "Legacy/OdysseyLegacyRasterBlock.h"
 
 bool
 FOdysseyAnimationCellImageRasterImport::Read( UOdysseyAnimationCellImageRaster* iAnimationCellImageRaster
@@ -70,7 +70,7 @@ FOdysseyAnimationCellImageRasterImport::Read( UOdysseyAnimationCellImageRaster* 
             {
                 case FOdysseyFile::Animation::CHUNK_CELLIMAGERASTER_RASTERBLOCK :
                 {
-                    iAnimationCellImageRaster->mLegacyPixels = Odyssey::ReadLegacyRasterBlock(Ar, *iAnimationCellImageRaster);
+                    iAnimationCellImageRaster->LegacyPixels = Odyssey::ReadLegacyRasterBlock(Ar, *iAnimationCellImageRaster);
                 }
                 break;
 

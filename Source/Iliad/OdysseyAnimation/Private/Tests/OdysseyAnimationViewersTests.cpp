@@ -8,7 +8,6 @@
 
 #include "OdysseyAnimationPlayer.h"
 #include "OdysseyAnimationViewers.h"
-#include "OdysseyAnimationViewerState.h"
 
 #include "OdysseyAnimationTestUtils.h"
 

@@ -572,7 +572,7 @@ UOdysseyLayer::BuildRenderChildrenPipeline(
     bool bIsParentCurrentLayer = currentLayer == this || parents.Contains(currentLayer);
 
     const FOdysseyLayerStackRenderContext* LayerContext = RenderContext ? RenderContext->GetExtension<FOdysseyLayerStackRenderContext>() : nullptr;
-    // "Display only current layer" is an editor display option: final renders, such as baked animation frames, are never dimmed.
+    // "Display only current layer" is an editor display option: final renders, such as saved animation frames, are never dimmed.
     const bool bIsEditorRender = RenderContext && (RenderContext->Type & EOdysseyRenderingType::Editor);
     const bool bDimOtherLayers = bIsEditorRender && layerStack->GetDisplayOnlyCurrentLayer() && (!LayerContext || LayerContext->bUseDisplayOnlyCurrentLayer);
     TArray<FChildRenderParams> childrenRenderParams;

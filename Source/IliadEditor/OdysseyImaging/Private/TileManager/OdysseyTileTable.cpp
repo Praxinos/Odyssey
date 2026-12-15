@@ -58,7 +58,7 @@ FOdysseyTileTable::ReleaseEmptyTile(FOdysseyTile& InTile)
     FScopeLock Lock(&FreeTilesMutex);
     FScopeLock TileLock(&InTile.Mutex);
 
-    InTile.CompleteReadBack(nullptr);
+    InTile.CompleteReadback(nullptr);
 
     FOdysseyTileId TileId = InTile.Id;
     TileId.Generation++;

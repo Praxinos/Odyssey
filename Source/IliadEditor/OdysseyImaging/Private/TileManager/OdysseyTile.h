@@ -35,11 +35,11 @@ public:
      * Publishes the data the readback found, null for an empty tile, and releases the creation texture and the readbacks.
      * Call once, after Initialize(), holding Mutex.
      */
-    void CompleteReadBack(const TSharedPtr<FOdysseyTileData>& InTileData);
+    void CompleteReadback(const TSharedPtr<FOdysseyTileData>& InTileData);
 
 public:
     /** The stages of the readback of a version. */
-    enum class EGPUReadBackState
+    enum class EGPUReadbackState
     {
         /** The readback has not started. */
         Idle,
@@ -50,10 +50,10 @@ public:
     };
 
     /** Where the empty test of the version lies in a readback shared by an atlas. */
-    struct FPartialBufferReadBack
+    struct FPartialBufferReadback
     {
         /** The readback of the empty tests of the atlas. */
-        TSharedPtr<FRHIGPUBufferReadback> ReadBack;
+        TSharedPtr<FRHIGPUBufferReadback> Readback;
         /** The size of the results of the atlas, in bytes. */
         uint32 ResultSize;
         /** The index of the result of the version. */
@@ -61,10 +61,10 @@ public:
     };
 
     /** Where the pixels of the version lie in a readback shared by an atlas. */
-    struct FPartialTextureReadBack
+    struct FPartialTextureReadback
     {
         /** The readback of the atlas. */
-        TSharedPtr<FRHIGPUTextureReadback> ReadBack;
+        TSharedPtr<FRHIGPUTextureReadback> Readback;
         /** The top-left pixel of the version in the atlas. */
         FIntPoint PositionInPixels;
         /** The size of a pixel, in bytes. */
@@ -85,19 +85,19 @@ public:
 
     /**
      * How far the readback of the version went. Guarded by Mutex after Initialize(). Leaves Idle on the game thread only,
-     * and reaches Done on the render thread, in CompleteReadBack().
+     * and reaches Done on the render thread, in CompleteReadback().
      */
-    EGPUReadBackState GPUReadBackState = EGPUReadBackState::Idle;
+    EGPUReadbackState GPUReadbackState = EGPUReadbackState::Idle;
 
     /** Fulfilled with where the empty test of the version lies, once recorded. */
-    TUniquePtr<TPromise<FPartialBufferReadBack>> GPUIsEmptyReadBackPromise;
+    TUniquePtr<TPromise<FPartialBufferReadback>> GPUIsEmptyReadbackPromise;
     /** Where the empty test of the version lies. */
-    TFuture<FPartialBufferReadBack> GPUIsEmptyReadBack;
+    TFuture<FPartialBufferReadback> GPUIsEmptyReadback;
 
     /** Fulfilled with where the pixels of the version lie, once recorded. */
-    TUniquePtr<TPromise<FPartialTextureReadBack>> GPUReadBackPromise;
+    TUniquePtr<TPromise<FPartialTextureReadback>> GPUReadbackPromise;
     /** Where the pixels of the version lie. */
-    TFuture<FPartialTextureReadBack> GPUReadBack;
+    TFuture<FPartialTextureReadback> GPUReadback;
     /** Fulfills TileData. */
     TPromise<TSharedPtr<FOdysseyTileData>> TileDataPromise;
     /** The data of the version, null for an empty tile. */

@@ -39,7 +39,10 @@ enum class EOdysseyTiledImageFormat : uint8
  * Colors and coordinates:
  * - tiles hold linear colors (see EOdysseyTiledImageFormat);
  * - a tile whose alpha is 0 everywhere is empty and is not kept, whatever its RGB values;
- * - pixel positions are not bounded: pixels outside the canvas of the owner are kept.
+ * - pixel positions are not bounded: pixels outside the canvas of the owner are kept;
+ * - a tile coordinate (TileCoord) is a pixel position divided by the tile size;
+ * - a Position parameter is where the top-left pixel of an area lands, and an Offset parameter is added to every
+ *   pixel position of the source.
  *
  * Undo: Modify() records the tile ids; the tile data is immutable in FOdysseyTileManager. Each editing function states
  * whether it calls Modify().
@@ -67,7 +70,7 @@ public:
      * Sets the tile size and format, and removes every tile. The flags are left as they are: the creator of the image sets them,
      * e.g. RF_Transactional when its tiles are undoable through Modify().
      */
-    void Initialize(int TileSize, EOdysseyTiledImageFormat Format);
+    void Initialize(int32 TileSize, EOdysseyTiledImageFormat Format);
 
     EOdysseyTiledImageFormat GetFormat() const;
 
@@ -107,7 +110,7 @@ public:
     void ReplaceTilesFromPixels(FIntPoint Position, FIntPoint Size, FMemoryView Pixels);
 
     /** Returns the size of the square tiles, in pixels. */
-    uint32 GetTileSize() const;
+    int32 GetTileSize() const;
 
     /** Removes every tile, keeping the tile size and format. Calls Modify(), so the removal is undoable within a transaction. */
     void RemoveAllTiles();
@@ -134,12 +137,12 @@ public:
      * Prepare on the game thread, invoke on the render thread in an existing graph: renders tiles of the image into the slots
      * of an atlas, tile I into slot I, without scaling or blending; a tile without pixels is cleared to transparent.
      * Later edits of the image do not change the render, as with BuildRenderFunction().
-     * @param InTiles The tile coordinates, in tiles of this image.
-     * @param Layout The layout of the atlas, whose tile size is the one of this image, with at least as many slots as InTiles.
+     * @param InTileCoords The tile coordinates, in tiles of this image.
+     * @param Layout The layout of the atlas, whose tile size is the one of this image, with at least as many slots as InTileCoords.
      * @return An empty function when the tile size of the layout differs or the layout has too few slots.
      */
     using FAtlasRenderFunction = TFunction<void(FRDGBuilder&, FRDGTextureRef)>;
-    FAtlasRenderFunction BuildAtlasRenderFunction(TConstArrayView<FIntPoint> InTiles, FOdysseyTileAtlasLayout Layout) const;
+    FAtlasRenderFunction BuildAtlasRenderFunction(TConstArrayView<FIntPoint> InTileCoords, FOdysseyTileAtlasLayout Layout) const;
 
     /**
      * Creates a linear render target whose pixel format is the tile pixel format,

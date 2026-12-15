@@ -14,6 +14,6 @@ enum class EOdysseyAnimationLateImageBehaviour : uint8
     /** Blocks until the image is loaded: every frame shows its own image. */
     Wait,
 
-    /** Keeps showing the last image it showed, and asks again later: playback does not wait for the image. */
-    Nearest
+    /** Does not wait for the image: keeps showing the last image it showed, and moves on. */
+    Skip
 };

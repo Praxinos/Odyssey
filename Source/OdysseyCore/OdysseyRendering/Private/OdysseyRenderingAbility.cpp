@@ -53,7 +53,7 @@ IOdysseyRenderingAbility::OnRenderingChangedDelegate()
 
 IOdysseyRenderingAbility::IOdysseyRenderingAbility()
     : mRenderingId(FGuid::NewGuid())
-    , mRenderingRevision(1)
+    , RenderingRevision(1)
 {
 
 }
@@ -66,7 +66,7 @@ IOdysseyRenderingAbility::Revise(EOdysseyRenderingChangeFlags iFlags)
         return;
     }
 
-    ++mRenderingRevision;
+    ++RenderingRevision;
 }
 
 void
@@ -137,7 +137,7 @@ FOdysseyRenderingCompositionEntry
 IOdysseyRenderingAbility::GetRenderingCompositionEntry() const
 {
     const FGuid RenderingId = GetRenderingId();
-    return FOdysseyRenderingCompositionEntry(RenderingId, mRenderingRevision);
+    return FOdysseyRenderingCompositionEntry(RenderingId, RenderingRevision);
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -9,9 +9,18 @@
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
-#include "OdysseyAnimationViewerState.h"
 
 class UObject;
+
+/** Names whether something that shows the images of a reader of an animation is on screen. */
+enum class EOdysseyAnimationViewerState : uint8
+{
+    /** The viewer was drawn on screen lately: the images it shows are seen. */
+    OnScreen,
+
+    /** The viewer is hidden, out of every view or occluded: the images it shows are not seen. */
+    OffScreen
+};
 
 /** Records the objects that show the images of one reader of an animation, and whether each one is on screen. */
 class ODYSSEYANIMATION_API FOdysseyAnimationViewers

@@ -16,7 +16,6 @@
 #include "OdysseyAnimationImageStream.h"
 #include "OdysseyAnimationLateImageBehaviour.h"
 #include "OdysseyAnimationViewers.h"
-#include "OdysseyAnimationViewerState.h"
 #include "OdysseyInvalidTileMap.h"
 #include "OdysseyRenderingAbility.h"
 
@@ -449,10 +448,10 @@ private:
     FFrameTime mDisplayedFrame; //Displayed frame when playing / Scrubbing / Paused (always in animation bounds)
     TArray<FGuid>   mImageRenderingComposition;
     /** The EOdysseyRenderingType flags of the render the render target holds: a render of other flags renders the whole frame again. */
-    uint64 mRenderedType = EOdysseyRenderingType::Render;
+    uint64 RenderedType = EOdysseyRenderingType::Render;
     FOdysseyInvalidTileMap mInvalidTileMap;
-    TSharedPtr<FOdysseyRenderPreview> mRenderPreview;
-    FDelegateHandle mRenderPreviewInvalidatedHandle;
+    TSharedPtr<FOdysseyRenderPreview> RenderPreview;
+    FDelegateHandle RenderPreviewInvalidatedHandle;
 
     /** The binding of OnRenderingChanged() to IOdysseyRenderingAbility::OnRenderingChangedDelegate(); valid between StartUpdating() and StopUpdating(). */
     FDelegateHandle RenderingChangedHandle;

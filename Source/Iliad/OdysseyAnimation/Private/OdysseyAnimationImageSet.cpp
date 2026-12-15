@@ -150,7 +150,7 @@ FOdysseyAnimationImageSet::UpdateRuns(const TNotNull<UObject*> Owner, const FOdy
     // After every run took its image: the state is the one of the image, whichever run reused it meanwhile.
     for (const int32 UnrenderedImageIndex : UnrenderedImageIndexes)
     {
-        Images[UnrenderedImageIndex].MarkStale();
+        Images[UnrenderedImageIndex].MarkDirty();
     }
 
     KeepImagesOf(Runs);
@@ -161,11 +161,11 @@ FOdysseyAnimationImageSet::UpdateRuns(const TNotNull<UObject*> Owner, const FOdy
 }
 
 void
-FOdysseyAnimationImageSet::MarkImagesStale()
+FOdysseyAnimationImageSet::MarkImagesDirty()
 {
     for (FOdysseyAnimationImage& Image : Images)
     {
-        Image.MarkStale();
+        Image.MarkDirty();
     }
 }
 #endif
@@ -200,7 +200,7 @@ FOdysseyAnimationImageSet::Serialize(FArchive& Ar, UObject* Owner)
     {
         for (FOdysseyAnimationImage& Image : Images)
         {
-            Image.MarkStale();
+            Image.MarkDirty();
         }
     }
 }
@@ -256,7 +256,7 @@ FOdysseyAnimationImageSet::FindRunStatus(const int32 ReusedImageIndex, const int
     const FOdysseyAnimationImage& PreviousImage = Images[PreviousImageIndex];
     if (PreviousImage.GetState() != EOdysseyAnimationImageState::UpToDate)
     {
-        return EOdysseyAnimationRunImageStatus::Stale;
+        return EOdysseyAnimationRunImageStatus::Dirty;
     }
 
     const FIntPoint PreviousSize = PreviousImage.GetSize();

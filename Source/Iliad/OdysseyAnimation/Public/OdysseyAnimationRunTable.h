@@ -5,10 +5,19 @@
 
 #include "CoreMinimal.h"
 
-#include "OdysseyAnimationReadDirection.h"
 #include "OdysseyAnimationRun.h"
 
 #include "OdysseyAnimationRunTable.generated.h"
+
+/** Names the way a reader goes through the frames of an animation. */
+enum class EOdysseyAnimationReadDirection : uint8
+{
+    /** Towards the last frame. */
+    Forward,
+
+    /** Towards the first frame. */
+    Backward
+};
 
 /** Maps each frame of an animation to the run of consecutive frames showing its image. */
 USTRUCT()

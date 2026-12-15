@@ -15,7 +15,6 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationCookedImages.h"
 #include "OdysseyAnimationImageTexture.h"
-#include "OdysseyAnimationReadDirection.h"
 #include "OdysseyAnimationRenderContext.h"
 #include "OdysseyAnimationRunTable.h"
 
@@ -552,9 +551,9 @@ UOdysseyAnimationPlayer::UpdateTexture()
     const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = Animation->GetRenderingComposition(renderType, frame.GetFrame().Value);
     TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
     // e.g. the editor display options are shown when stopped, not while playing.
-    if ( imageRenderingComposition != mImageRenderingComposition || renderType != mRenderedType )
+    if ( imageRenderingComposition != mImageRenderingComposition || renderType != RenderedType )
     {
-        FOdysseyRenderContext RenderContext = mRenderPreview ? mRenderPreview->GetContext() : FOdysseyRenderContext();
+        FOdysseyRenderContext RenderContext = RenderPreview ? RenderPreview->GetContext() : FOdysseyRenderContext();
         RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
         if (!AcquireCookedImage(RenderContext))
         {
@@ -563,7 +562,7 @@ UOdysseyAnimationPlayer::UpdateTexture()
         }
 
         mImageRenderingComposition = imageRenderingComposition;
-        mRenderedType = renderType;
+        RenderedType = renderType;
 
         RenderTarget->WaitForPendingInitOrStreaming();
         {
@@ -581,7 +580,7 @@ UOdysseyAnimationPlayer::UpdateTexture()
 
     if (!mInvalidTileMap.InvalidTiles().IsEmpty())
     {
-        FOdysseyRenderContext RenderContext = mRenderPreview ? mRenderPreview->GetContext() : FOdysseyRenderContext();
+        FOdysseyRenderContext RenderContext = RenderPreview ? RenderPreview->GetContext() : FOdysseyRenderContext();
         RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
         if (!AcquireCookedImage(RenderContext))
         {
@@ -697,18 +696,18 @@ UOdysseyAnimationPlayer::GetReadRange() const
 void
 UOdysseyAnimationPlayer::SetRenderPreview(TSharedPtr<FOdysseyRenderPreview> Preview)
 {
-    if (mRenderPreview == Preview)
+    if (RenderPreview == Preview)
     {
         return;
     }
-    if (mRenderPreview)
+    if (RenderPreview)
     {
-        mRenderPreview->OnInvalidated().Remove(mRenderPreviewInvalidatedHandle);
+        RenderPreview->OnInvalidated().Remove(RenderPreviewInvalidatedHandle);
     }
-    mRenderPreview = MoveTemp(Preview);
-    if (mRenderPreview)
+    RenderPreview = MoveTemp(Preview);
+    if (RenderPreview)
     {
-        mRenderPreviewInvalidatedHandle = mRenderPreview->OnInvalidated().AddUObject(this, &UOdysseyAnimationPlayer::OnRenderPreviewInvalidated);
+        RenderPreviewInvalidatedHandle = RenderPreview->OnInvalidated().AddUObject(this, &UOdysseyAnimationPlayer::OnRenderPreviewInvalidated);
     }
     OnRenderPreviewInvalidated({});
 }

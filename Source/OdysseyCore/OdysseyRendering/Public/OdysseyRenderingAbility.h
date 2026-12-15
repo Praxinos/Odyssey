@@ -4,13 +4,41 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "OdysseyRenderingChangeFlags.h"
-#include "OdysseyRenderingChangeType.h"
 #include "OdysseyRenderingCompositionEntry.h"
 #include "OdysseyRenderingType.h"
 #include "UObject/Interface.h"
 
 #include "OdysseyRenderingAbility.generated.h"
+
+/** What a change of a rendering ability is about, for IOdysseyRenderingAbility::RenderingChanged() and its listeners. */
+enum class EOdysseyRenderingChangeType : uint8
+{
+    /** What the ability itself draws changed: the ability takes a new revision, unless the change is editor-only. */
+    Pixels,
+
+    /**
+     * The nodes the ability is rendered from changed, e.g. the cell a layer shows on a frame or the children of a
+     * layer: the nodes each frame lists tell the change, so the ability keeps its revision.
+     */
+    Composition,
+};
+
+/** Qualifies a change of what a rendering ability renders, for IOdysseyRenderingAbility::RenderingChanged(). */
+enum class EOdysseyRenderingChangeFlags : uint8
+{
+    /** A finished change of what every render shows. */
+    None = 0,
+
+    /** The change is in progress, e.g. a value being dragged. */
+    Interactive = 1 << 0,
+
+    /**
+     * A change of display state, e.g. a display option or an out of pegs transform: the image of a plain
+     * EOdysseyRenderingType::Render render is unchanged, so the ability keeps its revision.
+     */
+    EditorOnly = 1 << 1,
+};
+ENUM_CLASS_FLAGS(EOdysseyRenderingChangeFlags);
 
 class ODYSSEYRENDERING_API FOdysseyRenderingChangedEvent
 {
@@ -114,5 +142,5 @@ private:
     FGuid mRenderingId;
 
     /** The revision GetRenderingCompositionEntry() reports; starts at 1 and only grows, through Revise(). */
-    uint64 mRenderingRevision;
+    uint64 RenderingRevision;
 };
