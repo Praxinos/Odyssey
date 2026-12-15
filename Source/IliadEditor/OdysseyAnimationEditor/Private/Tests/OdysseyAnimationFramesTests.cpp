@@ -1185,9 +1185,9 @@ bool FOdysseyAnimationFramesCompressedFileTest::RunTest(const FString& Parameter
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesForceBakingTest, "Odyssey.Animation.Frames.ForceBaking.RendersEveryImage", Odyssey::AnimationEditorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesMarkImagesDirtyTest, "Odyssey.Animation.Frames.MarkImagesDirty.RendersEveryImage", Odyssey::AnimationEditorTests::Flags)
 /** Asking an unchanged animation to render its images again makes the next save render each of them. */
-bool FOdysseyAnimationFramesForceBakingTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationFramesMarkImagesDirtyTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
@@ -1200,7 +1200,7 @@ bool FOdysseyAnimationFramesForceBakingTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    SavedAnimation->MarkImagesToRender();
+    SavedAnimation->MarkImagesDirty();
     const int32 NumRenderedBefore = SavedAnimation->GetNumRenderedImages();
     const bool bSavedAgain = Animation.Save();
     TestTrue(TEXT("Second save"), bSavedAgain);
@@ -1260,9 +1260,9 @@ bool FOdysseyAnimationFramesDuplicateRenderTest::RunTest(const FString& Paramete
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesForceBakingDirtyTest, "Odyssey.Animation.Frames.ForceBaking.DirtiesPackage", Odyssey::AnimationEditorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesMarkImagesDirtyModifiesPackageTest, "Odyssey.Animation.Frames.MarkImagesDirty.DirtiesPackage", Odyssey::AnimationEditorTests::Flags)
 /** Asking a saved animation to render its images again leaves its package to save. */
-bool FOdysseyAnimationFramesForceBakingDirtyTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationFramesMarkImagesDirtyModifiesPackageTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
@@ -1281,7 +1281,7 @@ bool FOdysseyAnimationFramesForceBakingDirtyTest::RunTest(const FString& Paramet
         return false;
     }
 
-    SavedAnimation->MarkImagesToRender();
+    SavedAnimation->MarkImagesDirty();
     TestTrue(TEXT("The package is dirty after the request"), Package->IsDirty());
     return true;
 }

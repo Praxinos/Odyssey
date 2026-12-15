@@ -18,8 +18,8 @@ enum class EOdysseyAnimationRunImageStatus : uint8
     /** The image the frames showed is up to date, and nothing tells which content it was rendered from. */
     NoReference,
 
-    /** The image the frames showed is stale. */
-    Stale,
+    /** The image the frames showed is dirty. */
+    Dirty,
 
     /** The frames showed no image. */
     NoImage

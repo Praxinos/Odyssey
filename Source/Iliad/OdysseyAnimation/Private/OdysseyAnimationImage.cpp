@@ -58,7 +58,7 @@ FOdysseyAnimationImage::CreateFromLegacyFrame(const TNotNull<UObject*> Owner, co
     Texture->Source.UnlockMip(0);
 
     // Nothing tells which renderer and which content the texture was rendered from.
-    return Create(Owner, FIntPoint(SizeX, SizeY), MoveTemp(Pixels), EOdysseyAnimationImageState::Stale);
+    return Create(Owner, FIntPoint(SizeX, SizeY), MoveTemp(Pixels), EOdysseyAnimationImageState::Dirty);
 }
 
 FIntPoint
@@ -143,9 +143,9 @@ FOdysseyAnimationImage::DropReferences()
 }
 
 void
-FOdysseyAnimationImage::MarkStale()
+FOdysseyAnimationImage::MarkDirty()
 {
-    State = EOdysseyAnimationImageState::Stale;
+    State = EOdysseyAnimationImageState::Dirty;
     References.Reset();
 }
 
@@ -159,7 +159,7 @@ FOdysseyAnimationImage::Serialize(FArchive& Ar, UObject* Owner)
     if (Ar.IsLoading())
     {
         // A state this version does not know is not trusted.
-        State = EOdysseyAnimationImageState::Stale;
+        State = EOdysseyAnimationImageState::Dirty;
         if (SavedState == static_cast<uint8>(EOdysseyAnimationImageState::UpToDate))
         {
             State = EOdysseyAnimationImageState::UpToDate;

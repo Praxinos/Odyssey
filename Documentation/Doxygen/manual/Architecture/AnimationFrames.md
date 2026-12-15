@@ -8,7 +8,7 @@ the editor saves keep them up to date, the cook compresses them, and a reader of
 - A **run** is a series of consecutive frames showing one image (`FOdysseyAnimationRun`, `FOdysseyAnimationRunTable`).
 - An **image** holds the BGRA8 sRGB pixels of one distinct render, once (`FOdysseyAnimationImage`). Runs that render
   the same pixels share one image (`FOdysseyAnimationImageSet`).
-- An image is **up to date** when its pixels are those its content renders, and **stale** when they may differ
+- An image is **up to date** when its pixels are those its content renders, and **dirty** when they may differ
   (`EOdysseyAnimationImageState`). The state is saved with the image.
 - The pixels are editor-only bulk data loaded on demand: the editor keeps no frame texture.
 - An image tells whether one of its pixels is not opaque (`FOdysseyAnimationImage::HasAlpha()`). This is found once,
@@ -46,8 +46,8 @@ Ids and revisions are not saved. When an animation is loaded, `UOdysseyAnimation
 each run records the composition its frames have at that moment as a reference of its image. This is valid because the content is then the one the images were saved with.
 
 - The initialization runs after the `PostLoad` of every object of the content: vector cells redraw, and so revise, in theirs.
-- Stale images, runs whose frames do not share one composition, and runs saved for another frame range get no reference.
-- Images saved by another renderer (`FOdysseyFrameRendererVersion`) load stale.
+- Dirty images, runs whose frames do not share one composition, and runs saved for another frame range get no reference.
+- Images saved by another renderer (`FOdysseyFrameRendererVersion`) load dirty.
 
 ## Save
 
@@ -57,16 +57,16 @@ each run records the composition its frames have at that moment as a reference o
 | Save | Changed run |
 |---|---|
 | Editor save or autosave with a GPU | Rendered; its image is up to date |
-| Procedural save, save without a GPU, failed readback | Keeps its previous pixels; its image is stale |
+| Procedural save, save without a GPU, failed readback | Keeps its previous pixels; its image is dirty |
 | Any save of an animation without editable content | Images and runs are left as they are |
 
-An image two runs share is stale for both. A save of an unchanged animation renders nothing, including the first
+An image two runs share is dirty for both. A save of an unchanged animation renders nothing, including the first
 save after a load.
 
 ## Cook
 
 `UOdysseyAnimation::BeginCacheForCookedPlatformData()` never renders. It runs the same comparison, and an animation
-whose content changed since its images were saved, or that has a stale or a missing image, logs an error and cooks no
+whose content changed since its images were saved, or that has a dirty or a missing image, logs an error and cooks no
 image. `FOdysseyAnimationCooker` then compresses each image to the block format of the platform
 (`FOdysseyAnimationCookFormatResolver`, `FOdysseyAnimationCookedImages`).
 
@@ -80,7 +80,7 @@ reuse its image.
 ## Animations saved with frame textures
 
 An animation saved before the images and runs holds one texture per frame. `UOdysseyAnimation::PostLoad()` turns
-each texture into a stale image, and leaves a frame whose texture it cannot read without image, so a cook refuses
+each texture into a dirty image, and leaves a frame whose texture it cannot read without image, so a cook refuses
 the animation until an editor save renders its images.
 
 - At load, `UOdysseyAnimation::OnLegacyFramesLoaded()` reports the animation, and the OdysseyTiledImageMigration
@@ -88,10 +88,10 @@ the animation until an editor save renders its images.
   (`FOdysseyLegacyMigrationNotifier`).
 - At save, the OdysseyTiledImageMigration module adds the `OdysseyAnimationImages` asset registry tag to a package
   whose animations all pass `UOdysseyAnimation::AreAllImagesUpToDate()`. Its value is the revision of the renderer
-  (`FOdysseyFrameRendererVersion`). A save that leaves an image stale or missing adds no tag.
+  (`FOdysseyFrameRendererVersion`). A save that leaves an image dirty or missing adds no tag.
 - The conversion of the Tools menu lists the packages holding an animation without the tag of this renderer,
   without loading them, and saves them. This covers the raster cells of the animation, which the load converts to
-  tiled images. An animation whose images a later save left stale, or that another renderer saved, is listed again.
+  tiled images. An animation whose images a later save left dirty, or that another renderer saved, is listed again.
 
 ## Playback off screen
 
@@ -116,7 +116,7 @@ rendering, for a render target that something else also shows.
 
 A palette or a brush texture edited while the animation is not loaded changes what its vector cells render, and
 the references initialized at load then trust images that are wrong. The **Force Animation Baking** entry in the Asset Actions sub-menu of
-the animation assets, and the `Odyssey.Animation.ForceBaking` console command, make every image stale for the
-next save to render it again (`UOdysseyAnimation::MarkImagesToRender()`).
+the animation assets, and the `Odyssey.Animation.ForceBaking` console command, make every image dirty for the
+next save to render it again (`UOdysseyAnimation::MarkImagesDirty()`).
 
 A palette refreshed while the animation is loaded redraws the vector cells before it saves the animation.

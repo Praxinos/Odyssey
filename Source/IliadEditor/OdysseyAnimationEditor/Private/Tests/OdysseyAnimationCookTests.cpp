@@ -390,8 +390,8 @@ bool FOdysseyAnimationCookEditorSaveTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLegacyFrameTest, "Odyssey.Animation.Frames.Legacy.TextureBecomesStaleImage", Odyssey::AnimationEditorTests::Flags)
-/** A frame saved as a texture by older editors becomes a stale image with its pixels, which outlive the release of the texture. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLegacyFrameTest, "Odyssey.Animation.Frames.Legacy.TextureBecomesDirtyImage", Odyssey::AnimationEditorTests::Flags)
+/** A frame saved as a texture by older editors becomes a dirty image with its pixels, which outlive the release of the texture. */
 bool FOdysseyAnimationLegacyFrameTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationCookTests;
@@ -427,7 +427,7 @@ bool FOdysseyAnimationLegacyFrameTest::RunTest(const FString& Parameters)
     const FIntPoint ImageSize = Image->GetSize();
     const EOdysseyAnimationImageState ImageState = Image->GetState();
     TestTrue(TEXT("Legacy size"), ImageSize == FIntPoint(Width, Height));
-    TestTrue(TEXT("A legacy image is stale"), ImageState == EOdysseyAnimationImageState::Stale);
+    TestTrue(TEXT("A legacy image is dirty"), ImageState == EOdysseyAnimationImageState::Dirty);
 
     // Released as the migration does, with no garbage collection: the texture must cost nothing from now on.
     Odyssey::TextureHelper::ReleaseLegacyTexture(Texture);
@@ -635,9 +635,9 @@ bool FOdysseyAnimationCookUnsavedExposureTest::RunTest(const FString& Parameters
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookForceBakingRequestTest, "Odyssey.Animation.Cook.ForceBakingRequestIsAnError", Odyssey::AnimationEditorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookMarkImagesDirtyRequestTest, "Odyssey.Animation.Cook.MarkImagesDirtyRequestIsAnError", Odyssey::AnimationEditorTests::Flags)
 /** An animation asked to render its images again, and not saved since, is an error, and cooks no image. */
-bool FOdysseyAnimationCookForceBakingRequestTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationCookMarkImagesDirtyRequestTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationCookTests;
     FScopedDisableValidateOnSave DisableValidation;
@@ -656,7 +656,7 @@ bool FOdysseyAnimationCookForceBakingRequestTest::RunTest(const FString& Paramet
         return false;
     }
 
-    SavedAnimation->MarkImagesToRender();
+    SavedAnimation->MarkImagesDirty();
     AddExpectedError(TEXT("its saved images do not show its content"), EAutomationExpectedErrorFlags::Contains, 1);
 
     SavedAnimation->BeginCacheForCookedPlatformData(Windows);

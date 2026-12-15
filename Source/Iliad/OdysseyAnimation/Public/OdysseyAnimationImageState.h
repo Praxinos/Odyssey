@@ -13,6 +13,6 @@ enum class EOdysseyAnimationImageState : uint8
     UpToDate,
 
     /** The image may differ from what the content renders: it is rendered again at the next save. */
-    Stale
+    Dirty
 };
 #endif

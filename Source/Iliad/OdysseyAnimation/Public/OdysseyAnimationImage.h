@@ -39,7 +39,7 @@ public:
     [[nodiscard]] static FOdysseyAnimationImage Create(TNotNull<UObject*> Owner, FIntPoint Size, FSharedBuffer Pixels, EOdysseyAnimationImageState State);
 
     /**
-     * @brief Creates a stale image from a frame saved as a texture before images were saved as pixels
+     * @brief Creates a dirty image from a frame saved as a texture before images were saved as pixels
      *
      * @param Owner The object that serializes the image
      * @param LegacyFrame A frame whose texture source holds a BGRA8 image
@@ -77,8 +77,8 @@ public:
     /** Forgets every rendering composition recorded by AddReference(). */
     void DropReferences();
 
-    /** Makes the image stale, with no recorded rendering composition. */
-    void MarkStale();
+    /** Makes the image dirty, with no recorded rendering composition. */
+    void MarkDirty();
 
     /** Serializes the image; with an Owner, the pixels load on demand instead of with the package. A loaded image has no recorded rendering composition. */
     void Serialize(FArchive& Ar, UObject* Owner);
@@ -94,7 +94,7 @@ private:
     FIntPoint Size = FIntPoint::ZeroValue;
 
     /** Value of GetState(). */
-    EOdysseyAnimationImageState State = EOdysseyAnimationImageState::Stale;
+    EOdysseyAnimationImageState State = EOdysseyAnimationImageState::Dirty;
 
     /** Value of HasAlpha(); found when the image is created, for the pixels never change afterwards. */
     bool bHasAlpha = false;

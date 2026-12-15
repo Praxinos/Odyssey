@@ -44,13 +44,13 @@ FOdysseyAnimationEditorModule::StartupModule()
         &FOdysseyAnimationEditorModule::OnNewActorsDropped
     );
 
-    ForceBakingAction.Start();
+    MarkImagesDirtyAction.Start();
 }
 
 void
 FOdysseyAnimationEditorModule::ShutdownModule()
 {
-    ForceBakingAction.Stop();
+    MarkImagesDirtyAction.Stop();
 
     OdysseyAnimationCellsSelection::Shutdown();
     FOdysseyAnimationLayerStackEditorCommands::Unregister();

@@ -33,7 +33,7 @@ public:
      * @brief Initializes the references of the loaded images: records, for each run, that the content of its frames renders its image
      *
      * Called once the source is loaded and before it is edited: the content is then the one the images were saved
-     * with. A run records nothing when its image is stale, when its frames do not share one rendering composition,
+     * with. A run records nothing when its image is dirty, when its frames do not share one rendering composition,
      * or when the runs do not cover the frame range of the source.
      *
      * @param Source The source the animation renders
@@ -58,7 +58,7 @@ public:
      * @brief Gives each run its image and removes the images no run shows
      *
      * A run that reuses no image and has no rendered pixels keeps the image its first frame showed before, which
-     * becomes stale for every run showing it.
+     * becomes dirty for every run showing it.
      *
      * @param Owner The object that serializes the images
      * @param Changes The value FindChangedRuns() returned for this set, unchanged since
@@ -68,14 +68,14 @@ public:
      */
     FOdysseyAnimationRunTable UpdateRuns(TNotNull<UObject*> Owner, const FOdysseyAnimationRunChanges& Changes, TConstArrayView<FSharedBuffer> RenderedPixels);
 
-    /** Makes every image stale: FindChangedRuns() then reuses none, and each is rendered when rendering is possible. */
-    void MarkImagesStale();
+    /** Makes every image dirty: FindChangedRuns() then reuses none, and each is rendered when rendering is possible. */
+    void MarkImagesDirty();
 #endif
 
     /**
      * Serializes the images, each as FOdysseyAnimationImage::Serialize() does, with the revision of the renderer they were rendered with.
      *
-     * Images loaded with the revision of another renderer are stale.
+     * Images loaded with the revision of another renderer are dirty.
      */
     void Serialize(FArchive& Ar, UObject* Owner);
 

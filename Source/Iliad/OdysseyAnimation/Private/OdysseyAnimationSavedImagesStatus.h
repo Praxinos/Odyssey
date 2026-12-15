@@ -15,5 +15,5 @@ enum class EOdysseyAnimationSavedImagesStatus : uint8
     MissingImage,
 
     /** The pixels of a saved image may differ from those its content renders. */
-    StaleImage
+    DirtyImage
 };

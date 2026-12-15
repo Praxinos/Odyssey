@@ -730,9 +730,9 @@ UOdysseyAnimation::GetNumRenderedImages() const
 }
 
 void
-UOdysseyAnimation::MarkImagesToRender()
+UOdysseyAnimation::MarkImagesDirty()
 {
-    Images.MarkImagesStale();
+    Images.MarkImagesDirty();
     MarkPackageDirty();
 }
 
@@ -795,8 +795,8 @@ UOdysseyAnimation::AreImagesOfContent() const
         const bool bIsMatched = Run.Status == EOdysseyAnimationRunImageStatus::Matched && Run.ReusedImageIndex == SavedRun.ImageIndex;
         // An image nothing vouches for is the one saved with the content as long as the package was not edited.
         const bool bIsTrusted = Run.Status == EOdysseyAnimationRunImageStatus::NoReference && !bIsEdited;
-        // The cooker reports the stale and the missing images.
-        const bool bIsLeftToCooker = Run.Status == EOdysseyAnimationRunImageStatus::Stale || Run.Status == EOdysseyAnimationRunImageStatus::NoImage;
+        // The cooker reports the dirty and the missing images.
+        const bool bIsLeftToCooker = Run.Status == EOdysseyAnimationRunImageStatus::Dirty || Run.Status == EOdysseyAnimationRunImageStatus::NoImage;
         if (!bIsMatched && !bIsTrusted && !bIsLeftToCooker)
         {
             return false;

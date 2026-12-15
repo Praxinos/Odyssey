@@ -48,7 +48,7 @@ FOdysseyLegacyAnimationLoadHandler::CreateEditorData(UOdysseyAnimation* Animatio
 void
 FOdysseyLegacyAnimationLoadHandler::ReportLegacyFrames(UOdysseyAnimation* Animation)
 {
-    // Its images are stale until an editor save renders them: a cook refuses the animation meanwhile.
+    // Its images are dirty until an editor save renders them: a cook refuses the animation meanwhile.
     UPackage* const Package = Animation->GetPackage();
     FOdysseyLegacyMigrationNotifier::Add(Package);
 }

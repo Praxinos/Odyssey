@@ -262,7 +262,7 @@ bool FOdysseyHoldsLegacyContentTest::RunTest(const FString& Parameters)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHoldsLegacyContentRendererTest, "Odyssey.TiledImageMigration.HoldsLegacyContent.AnimationOfAnotherRendererIsLegacy", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
-/** An animation tagged by another renderer is legacy: its images load stale, and a cook refuses it. */
+/** An animation tagged by another renderer is legacy: its images load dirty, and a cook refuses it. */
 bool FOdysseyHoldsLegacyContentRendererTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;

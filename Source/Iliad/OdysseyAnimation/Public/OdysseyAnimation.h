@@ -76,7 +76,7 @@ public:
      */
     static FOnLegacyEditorDataLoaded& OnLegacyEditorDataLoaded();
 
-    /** Broadcast when an animation saved with one texture per frame is loaded: its images are stale until it is saved. */
+    /** Broadcast when an animation saved with one texture per frame is loaded: its images are dirty until it is saved. */
     DECLARE_MULTICAST_DELEGATE_OneParam(FOnLegacyFramesLoaded, UOdysseyAnimation*);
 
     /** Returns the delegate broadcast at the end of PostLoad, once the frame textures of the animation became images. */
@@ -134,7 +134,7 @@ public:
      */
     TArray<FSoftObjectPath> TakeLegacyToolCollections();
 
-    /** Returns the distinct images the editor saves write, each up to date or stale; the runs of GetRunTable() index them. */
+    /** Returns the distinct images the editor saves write, each up to date or dirty; the runs of GetRunTable() index them. */
     TConstArrayView<FOdysseyAnimationImage> GetImages() const;
 #endif
 
@@ -143,11 +143,11 @@ public:
     int32 GetNumRenderedImages() const;
 
     /**
-     * Makes every image stale, for the next save to render it again, and marks the package dirty.
+     * Marks every image dirty, for the next save to render it again, and marks the package as modified.
      *
      * For a content that changed without this animation knowing, such as a palette edited while it was not loaded.
      */
-    void MarkImagesToRender();
+    void MarkImagesDirty();
 
     /**
      * Returns true when every frame has a saved image, and the last save or load left none of them to render again:
@@ -189,7 +189,7 @@ public:
      * Renders the images of the runs whose content changed since they were rendered or loaded, and writes the runs.
      *
      * An autosave renders as any save does. A procedural save and a save without a GPU render nothing: the image of a
-     * changed run is saved stale.
+     * changed run is saved dirty.
      */
     virtual void PreSave(FObjectPreSaveContext SaveContext) override;
 
@@ -332,7 +332,7 @@ private:
 #endif
 
 #if WITH_EDITORONLY_DATA
-    /** Turns each frame saved as a texture, before images were saved as pixels, into a stale image shown by one run, and drops the textures. */
+    /** Turns each frame saved as a texture, before images were saved as pixels, into a dirty image shown by one run, and drops the textures. */
     void MigrateLegacyFrameTextures();
 
     /** Serializes Images in the archive of a package file that keeps editor-only data; no other archive carries them. */
