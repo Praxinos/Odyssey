@@ -16,11 +16,13 @@
 #include "Graph/InteractiveStoryboardBoardGraphNode.h"
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardEditorOperations.h"
+#include "InteractiveStoryboardBoardEditorTransactions.h"
 #include "InteractiveStoryboardPanel.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardGraphSchema"
 
 using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorOperations;
+using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorTransactions;
 
 namespace
 {
@@ -39,6 +41,18 @@ GetPinEndpoint( const UEdGraphPin& Pin )
 {
     const UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Pin.GetOwningNodeUnchecked() );
     return BoardNode ? BoardNode->GetPinEndpoint( Pin ) : FInteractiveStoryboardEndpoint();
+}
+
+/** Return the name of the transaction removing the links of a pin, in a board. */
+FText
+GetBreakPinLinksTransaction( const UInteractiveStoryboardBoard& Board, const UEdGraphPin& Pin )
+{
+    // The pin of a value of the board has the name of its node
+    const UEdGraphNode* Node = Pin.GetOwningNodeUnchecked();
+    const FText NodeName = Node ? Node->GetNodeTitle( ENodeTitleType::FullTitle ) : FText::GetEmpty();
+    const FName PanelValue = Node && Node->IsA<UInteractiveStoryboardBoardGraphNode_Panel>() ? Pin.PinName : FName();
+
+    return FInteractiveStoryboardBoardEditorTransactions::BreakPinLinks( Board, NodeName, PanelValue );
 }
 
 /** Return a position of a node of the graph, from a location in the graph panel. */
@@ -84,11 +98,12 @@ struct FSchemaAction_NewPanel
     virtual UEdGraphNode* PerformAction( UEdGraph* ParentGraph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode = true ) override
     {
         UInteractiveStoryboardBoardGraph* BoardGraph = Cast<UInteractiveStoryboardBoardGraph>( ParentGraph );
-        if( !BoardGraph )
+        const UInteractiveStoryboardBoard* Board = BoardGraph ? BoardGraph->GetBoard() : nullptr;
+        if( !Board )
             return nullptr;
 
         // The graph editor opens no transaction around the actions of its context menu
-        const FScopedTransaction Transaction( LOCTEXT( "transaction.add-panel", "Add Panel" ) );
+        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddPanel( *Board, PanelClass ) );
         return UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *BoardGraph, PanelClass, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
@@ -110,11 +125,12 @@ struct FSchemaAction_NewInputValue
     virtual UEdGraphNode* PerformAction( UEdGraph* ParentGraph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode = true ) override
     {
         UInteractiveStoryboardBoardGraph* BoardGraph = Cast<UInteractiveStoryboardBoardGraph>( ParentGraph );
-        if( !BoardGraph )
+        const UInteractiveStoryboardBoard* Board = BoardGraph ? BoardGraph->GetBoard() : nullptr;
+        if( !Board )
             return nullptr;
 
         // The graph editor opens no transaction around the actions of its context menu
-        const FScopedTransaction Transaction( LOCTEXT( "transaction.add-input", "Add Input Value" ) );
+        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddInputValue( *Board ) );
         return UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( *BoardGraph, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
@@ -133,11 +149,12 @@ struct FSchemaAction_NewOutputValue
     virtual UEdGraphNode* PerformAction( UEdGraph* ParentGraph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode = true ) override
     {
         UInteractiveStoryboardBoardGraph* BoardGraph = Cast<UInteractiveStoryboardBoardGraph>( ParentGraph );
-        if( !BoardGraph )
+        const UInteractiveStoryboardBoard* Board = BoardGraph ? BoardGraph->GetBoard() : nullptr;
+        if( !Board )
             return nullptr;
 
         // The graph editor opens no transaction around the actions of its context menu
-        const FScopedTransaction Transaction( LOCTEXT( "transaction.add-output", "Add Output Value" ) );
+        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddOutputValue( *Board ) );
         return UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( *BoardGraph, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
@@ -349,15 +366,23 @@ UInteractiveStoryboardBoardGraphSchema::TryCreateConnection( UEdGraphPin* A, UEd
 void
 UInteractiveStoryboardBoardGraphSchema::BreakNodeLinks( UEdGraphNode& TargetNode ) const //override
 {
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.break-node-links", "Break Node Links" ) );
+    const UInteractiveStoryboardBoard* Board = GetNodeBoard( &TargetNode );
+    if( !Board )
+        return;
+
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::BreakNodeLinks( *Board, TargetNode.GetNodeTitle( ENodeTitleType::FullTitle ) ) );
     UnlinkNode( TargetNode );
 }
 
 void
 UInteractiveStoryboardBoardGraphSchema::BreakPinLinks( UEdGraphPin& TargetPin, bool bSendsNodeNotifcation ) const //override
 {
+    const UInteractiveStoryboardBoard* Board = GetNodeBoard( TargetPin.GetOwningNodeUnchecked() );
+    if( !Board )
+        return;
+
     // The graph editor does not always open a transaction (Alt + click on a pin, for example)
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.break-pin-links", "Break Pin Links" ) );
+    const FScopedTransaction Transaction( GetBreakPinLinksTransaction( *Board, TargetPin ) );
     UnlinkPin( TargetPin );
 }
 
@@ -367,8 +392,14 @@ UInteractiveStoryboardBoardGraphSchema::BreakSinglePinLink( UEdGraphPin* SourceP
     if( !SourcePin || !TargetPin )
         return;
 
+    // A source has one link at most: the link is the link of the output pin
+    const UEdGraphPin& OutputPin = SourcePin->Direction == EGPD_Output ? *SourcePin : *TargetPin;
+    const UInteractiveStoryboardBoard* Board = GetNodeBoard( OutputPin.GetOwningNodeUnchecked() );
+    if( !Board )
+        return;
+
     // The graph editor does not always open a transaction (Alt + click on a wire, for example)
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.break-pin-link", "Break Pin Link" ) );
+    const FScopedTransaction Transaction( GetBreakPinLinksTransaction( *Board, OutputPin ) );
     UnlinkPins( *SourcePin, *TargetPin );
 }
 

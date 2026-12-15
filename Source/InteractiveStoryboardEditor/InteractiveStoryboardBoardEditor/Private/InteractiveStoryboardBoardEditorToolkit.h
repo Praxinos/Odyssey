@@ -74,6 +74,15 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  * editor, so they can still be opened in their own editor; they are
  * saved with the root board when they are modified.
  *
+ * The undo is shared by all the boards. After an undo or a redo
+ * which changed boards but not the focused board, the editor focuses
+ * one of the changed boards it already visited, to show what
+ * changed (see FInteractiveStoryboardBoardEditorViewModel::FocusEditedBoard()).
+ * When several board editors are opened, the editor the user works
+ * in is the only one to do so. The names of the transactions of the
+ * editor tell the edited board and node (see
+ * FInteractiveStoryboardBoardEditorTransactions).
+ *
  * @note For now, the Preview tab and the Palette tab are placeholders.
  */
 class FInteractiveStoryboardBoardEditorToolkit
@@ -222,8 +231,29 @@ private:
     /** Rename a node, after its title is edited in place. */
     void HandleNodeTitleCommitted( const FText& NewTitle, ETextCommit::Type CommitType, UEdGraphNode* Node );
 
-    /** Refresh the tabs after an undo or a redo changed the board. */
+    /**
+     * Refresh the tabs after an undo or a redo changed boards, and
+     * focus one of these boards if the focused board is not one of
+     * them (see ShouldFollowUndo()).
+     */
     void RefreshAfterUndo();
+
+    /**
+     * Return true if the tab of the editor is in front in the window
+     * the user works in.
+     */
+    bool IsActiveEditor() const;
+
+    /**
+     * Return true if the editor must focus a board changed by an undo
+     * or a redo: when it is the editor the user works in, or when the
+     * user works in no board editor (the undo then comes from
+     * elsewhere, like the Undo History).
+     */
+    bool ShouldFollowUndo() const;
+
+    /** Return the names displayed for the selected nodes, or for the selected panels only. */
+    TArray<FText> GetSelectedNodeNames( bool bPanelsOnly ) const;
 
     /** Remove the selected nodes from the board. */
     void DeleteSelectedNodes();
@@ -277,7 +307,11 @@ private:
     /** Start the edition in place of the name of the node selected in the list of the Board tab. */
     void RenameSelectedNodeInList();
 
-    /** Rename a node, after its name is edited in place in the list of the Board tab. */
+    /**
+     * Rename a node of the focused board, in a transaction named
+     * after it: after its name is edited in place in the list of the
+     * Board tab, or its title in the graph.
+     */
     void HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName );
 
 public:
@@ -298,6 +332,10 @@ public:
 
     /** Id of the Details tab. */
     static const FName DetailsTabId;
+
+private:
+    /** Opened board editors. */
+    static TArray<FInteractiveStoryboardBoardEditorToolkit*> OpenEditors;
 
 private:
     /** Board the editor is opened on: the root of the visited boards. */
@@ -323,6 +361,14 @@ private:
 
     /** Path of the boards entered from the root board, in the toolbar. */
     TSharedPtr<SBreadcrumbTrail<int32>> Breadcrumb;
+
+    /**
+     * Boards changed by the undo or the redo being notified: set when
+     * the editor is asked if the transaction matters to it (see
+     * MatchesContext(), which is const), used right after by
+     * PostUndo() or PostRedo().
+     */
+    mutable TArray<TWeakObjectPtr<UInteractiveStoryboardBoard>> TransactedBoards;
 
     /** True while a command is about the root board only: the visited boards are then not saveable objects. */
     bool bIsRootBoardOnly { false };

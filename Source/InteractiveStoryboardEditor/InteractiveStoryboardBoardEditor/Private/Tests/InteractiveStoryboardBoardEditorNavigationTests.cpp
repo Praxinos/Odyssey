@@ -30,21 +30,6 @@ namespace InteractiveStoryboard
 namespace BoardEditorTests
 {
 
-/** Open the board editor on a board, and return it, or null if it did not open. */
-inline FInteractiveStoryboardBoardEditorToolkit*
-OpenTestBoardEditor( UInteractiveStoryboardBoard* Board )
-{
-    UAssetEditorSubsystem* AssetEditorSubsystem = GetAssetEditorSubsystem();
-    if( !AssetEditorSubsystem || !IInteractiveStoryboardBoardEditorModule::Get().OpenBoardEditor( EToolkitMode::Standalone, nullptr, Board ) )
-        return nullptr;
-
-    IAssetEditorInstance* AssetEditor = AssetEditorSubsystem->FindEditorForAsset( Board, /* bFocusIfOpen */ false );
-    if( !AssetEditor || AssetEditor->GetEditorName() != FInteractiveStoryboardBoardEditorToolkit::ToolkitName )
-        return nullptr;
-
-    return static_cast<FInteractiveStoryboardBoardEditorToolkit*>( static_cast<FAssetEditorToolkit*>( AssetEditor ) );
-}
-
 /**
  * The boards of FTestBoards, with a third board:
  *
@@ -853,6 +838,214 @@ FInteractiveStoryboardBoardEditorNavigationVisitedBoardNotRegisteredTest::RunTes
         TestNotNull( TEXT( "The root board stays registered as edited" ), GetAssetEditorSubsystem()->FindEditorForAsset( Boards.Root, /* bFocusIfOpen */ false ) );
     }
 
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.EntersVisitedBoardAgain", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FDeepTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
+        ViewModel.FocusSubBoard( PanelKey( Boards.C ) );
+        ViewModel.FocusDepth( 0 );
+
+        TestTrue( TEXT( "A board left for the root board is focused again" ), ViewModel.FocusVisitedBoard( *Boards.Deep ) );
+        TestTrue( TEXT( "The focused board is the visited board" ), ViewModel.GetBoard() == Boards.Deep );
+        TestEqual( TEXT( "The board is entered through the boards it was entered through" ), ViewModel.GetFocusDepth(), 2 );
+        TestEqual( TEXT( "Nothing is selected" ), ViewModel.GetSelectedNodes().Num(), 0 );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationFocusUnvisitedBoardTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.FocusVisitedBoardNeedsVisitedBoard", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationFocusUnvisitedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+
+        TestFalse( TEXT( "A board never focused is not focused" ), ViewModel.FocusVisitedBoard( *Boards.Sub ) );
+        TestFalse( TEXT( "The focused board is not focused again" ), ViewModel.FocusVisitedBoard( *Boards.Root ) );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Root );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardInvalidTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.FocusVisitedBoardNeedsSameWay", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardInvalidTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UInteractiveStoryboardBoard* Other = CreateTestBoard();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
+        ViewModel.FocusDepth( 0 );
+
+        // The panel the board was entered through plays another board (the panel B still plays the board)
+        Boards.A->SetBoard( Other );
+
+        TestFalse( TEXT( "A visited board is not entered through a panel which plays another board" ), ViewModel.FocusVisitedBoard( *Boards.Sub ) );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Root );
+    }
+    DestroyTestBoard( Other );
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationEditedFocusedBoardTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.EditedFocusedBoardKeepsFocus", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationEditedFocusedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
+
+        TestFalse( TEXT( "The focus does not change when the focused board is one of the edited boards" ), ViewModel.FocusEditedBoard( { Boards.Root, Boards.Sub } ) );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Sub );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationEditedEnteredBoardTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.EditedBoardOfFocusIsFocused", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationEditedEnteredBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FDeepTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
+        ViewModel.FocusSubBoard( PanelKey( Boards.C ) );
+
+        TestTrue( TEXT( "The focus changes when the focused board is not one of the edited boards" ), ViewModel.FocusEditedBoard( { Boards.Root, Boards.Sub } ) );
+        TestTrue( TEXT( "The edited board the closest to the left board is focused" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The panel the left board was entered from is selected" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.C ) } );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationEditedVisitedBoardTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.EditedVisitedBoardIsFocused", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationEditedVisitedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
+        ViewModel.FocusDepth( 0 );
+
+        TestTrue( TEXT( "The focus changes when a visited board is edited" ), ViewModel.FocusEditedBoard( { Boards.Sub } ) );
+        TestTrue( TEXT( "The edited board is focused" ), ViewModel.GetBoard() == Boards.Sub );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationEditedUnvisitedBoardTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.EditedUnvisitedBoardKeepsFocus", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationEditedUnvisitedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+
+        TestFalse( TEXT( "The focus does not change when the edited board was never focused" ), ViewModel.FocusEditedBoard( { Boards.Sub } ) );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Root );
+    }
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardLastWayTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.EntersVisitedBoardAgainThroughLastPanel", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardLastWayTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UInteractiveStoryboardBoard* Other = CreateTestBoard();
+    {
+        // The board is entered through the panel A, then through the panel B
+        FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
+        ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
+        ViewModel.FocusDepth( 0 );
+        ViewModel.FocusSubBoard( PanelKey( Boards.B ) );
+        ViewModel.FocusDepth( 0 );
+
+        // The first panel cannot be used anymore
+        Boards.A->SetBoard( Other );
+
+        TestTrue( TEXT( "A visited board is focused again" ), ViewModel.FocusVisitedBoard( *Boards.Sub ) );
+        TestTrue( TEXT( "The focused board is the visited board" ), ViewModel.GetBoard() == Boards.Sub );
+
+        ViewModel.FocusDepth( 0 );
+        TestTrue( TEXT( "The board was entered through the panel it was last entered through" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.B ) } );
+    }
+    DestroyTestBoard( Other );
     Boards.Destroy();
     return true;
 }
