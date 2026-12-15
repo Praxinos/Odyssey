@@ -27,6 +27,7 @@ SInteractiveStoryboardBoardNodeList::Construct( const FArguments& InArgs, const 
     ViewModel = InViewModel;
     Commands = InArgs._Commands;
     OnRenameNode = InArgs._OnRenameNode;
+    OnOpenNode = InArgs._OnOpenNode;
 
     ViewModel->OnSelectionChanged().AddSP( this, &SInteractiveStoryboardBoardNodeList::HandleViewModelSelectionChanged );
 
@@ -55,6 +56,7 @@ SInteractiveStoryboardBoardNodeList::Construct( const FArguments& InArgs, const 
             .SelectionMode( ESelectionMode::Multi )
             .OnGenerateRow( this, &SInteractiveStoryboardBoardNodeList::HandleGenerateRow )
             .OnSelectionChanged( this, &SInteractiveStoryboardBoardNodeList::HandleListSelectionChanged )
+            .OnMouseButtonDoubleClick( this, &SInteractiveStoryboardBoardNodeList::HandleItemDoubleClicked )
             .OnContextMenuOpening( this, &SInteractiveStoryboardBoardNodeList::HandleContextMenuOpening )
             .OnItemScrolledIntoView( this, &SInteractiveStoryboardBoardNodeList::HandleItemScrolledIntoView )
         ]
@@ -153,6 +155,18 @@ SInteractiveStoryboardBoardNodeList::RenameSelectedNode()
     return true;
 }
 
+bool
+SInteractiveStoryboardBoardNodeList::OpenNode( const FInteractiveStoryboardBoardEditorNodeKey& Node )
+{
+    const TSharedPtr<FNodeItem>* Item = Items.FindByPredicate( [&Node]( const TSharedPtr<FNodeItem>& ListedItem ) { return ListedItem->Node == Node; } );
+    if( !Item )
+        return false;
+
+    HandleItemDoubleClicked( *Item );
+
+    return true;
+}
+
 FReply
 SInteractiveStoryboardBoardNodeList::OnKeyDown( const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent ) //override
 {
@@ -226,6 +240,17 @@ SInteractiveStoryboardBoardNodeList::HandleViewModelSelectionChanged()
     if( !SelectedItems.IsEmpty() )
     {
         ListView->RequestScrollIntoView( SelectedItems[0] );
+    }
+}
+
+void
+SInteractiveStoryboardBoardNodeList::HandleItemDoubleClicked( TSharedPtr<FNodeItem> Item )
+{
+    if( Item.IsValid() )
+    {
+        // The list may be refreshed while the node is opened: the item must not be used after
+        const FInteractiveStoryboardBoardEditorNodeKey Node = Item->Node;
+        OnOpenNode.ExecuteIfBound( Node );
     }
 }
 

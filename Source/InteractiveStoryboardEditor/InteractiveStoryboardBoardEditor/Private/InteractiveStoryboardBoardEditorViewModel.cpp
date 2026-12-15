@@ -4,9 +4,12 @@
 #include "InteractiveStoryboardBoardEditorViewModel.h"
 
 #include "Misc/Guid.h"
+#include "UObject/UnrealType.h"
+#include "UObject/UObjectGlobals.h"
 
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardEditorOperations.h"
+#include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardPanel.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorViewModel"
@@ -19,18 +22,156 @@ namespace InteractiveStoryboard
 FInteractiveStoryboardBoardEditorViewModel::~FInteractiveStoryboardBoardEditorViewModel()
 {
     FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().Remove( BoardEditedHandle );
+    FCoreUObjectDelegates::OnObjectPropertyChanged.Remove( ObjectPropertyChangedHandle );
 }
 
-FInteractiveStoryboardBoardEditorViewModel::FInteractiveStoryboardBoardEditorViewModel( UInteractiveStoryboardBoard& InBoard )
-    : Board( &InBoard )
+FInteractiveStoryboardBoardEditorViewModel::FInteractiveStoryboardBoardEditorViewModel( UInteractiveStoryboardBoard& InRootBoard )
 {
+    FFocusStep RootStep;
+    RootStep.Board = &InRootBoard;
+    Focus.Add( RootStep );
+
     BoardEditedHandle = FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().AddRaw( this, &FInteractiveStoryboardBoardEditorViewModel::HandleBoardEdited );
+    ObjectPropertyChangedHandle = FCoreUObjectDelegates::OnObjectPropertyChanged.AddRaw( this, &FInteractiveStoryboardBoardEditorViewModel::HandleObjectPropertyChanged );
+}
+
+UInteractiveStoryboardBoard*
+FInteractiveStoryboardBoardEditorViewModel::GetRootBoard() const
+{
+    return Focus[0].Board.Get();
 }
 
 UInteractiveStoryboardBoard*
 FInteractiveStoryboardBoardEditorViewModel::GetBoard() const
 {
-    return Board.Get();
+    return Focus.Last().Board.Get();
+}
+
+int32
+FInteractiveStoryboardBoardEditorViewModel::GetFocusDepth() const
+{
+    return Focus.Num() - 1;
+}
+
+FText
+FInteractiveStoryboardBoardEditorViewModel::GetFocusName( int32 Depth ) const
+{
+    if( !Focus.IsValidIndex( Depth ) )
+        return FText::GetEmpty();
+
+    if( Depth == 0 )
+    {
+        const UInteractiveStoryboardBoard* RootBoard = GetRootBoard();
+        return RootBoard ? FText::FromString( RootBoard->GetName() ) : FText::GetEmpty();
+    }
+
+    // The name of the panel in its board: two panels of a board may play the same board
+    const UInteractiveStoryboardBoard* ParentBoard = Focus[Depth - 1].Board.Get();
+    UInteractiveStoryboardPanel* Panel = ParentBoard ? ParentBoard->FindPanel( Focus[Depth].PanelId ) : nullptr;
+
+    return Panel ? ParentBoard->GetPanelDisplayName( Panel ) : FText::GetEmpty();
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::CanFocusSubBoard( const FInteractiveStoryboardBoardEditorNodeKey& Node, FText* OutReason ) const
+{
+    const UInteractiveStoryboardBoardPanel* BoardPanel = Cast<UInteractiveStoryboardBoardPanel>( FindPanel( Node ) );
+    if( !BoardPanel )
+    {
+        if( OutReason )
+        {
+            *OutReason = LOCTEXT( "focus.not-board-panel", "Only a board panel can be entered" );
+        }
+        return false;
+    }
+
+    const UInteractiveStoryboardBoard* SubBoard = BoardPanel->GetBoard();
+    if( !SubBoard )
+    {
+        if( OutReason )
+        {
+            *OutReason = LOCTEXT( "focus.no-board", "The panel plays no board" );
+        }
+        return false;
+    }
+
+    if( IsInFocus( *SubBoard ) )
+    {
+        if( OutReason )
+        {
+            *OutReason = FText::Format( LOCTEXT( "focus.cycle", "The board {0} is already entered: a board cannot be entered from itself" ), FText::FromString( SubBoard->GetName() ) );
+        }
+        return false;
+    }
+
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::FocusSubBoard( const FInteractiveStoryboardBoardEditorNodeKey& Node, FText* OutReason )
+{
+    if( !CanFocusSubBoard( Node, OutReason ) )
+        return false;
+
+    FFocusStep SubStep;
+    SubStep.Board = CastChecked<UInteractiveStoryboardBoardPanel>( FindPanel( Node ) )->GetBoard();
+    SubStep.PanelId = Node.PanelId;
+
+    TArray<FFocusStep> NewFocus = Focus;
+    NewFocus.Add( SubStep );
+    SetFocus( MoveTemp( NewFocus ), {} );
+
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::FocusDepth( int32 Depth )
+{
+    if( Depth < 0 || Depth >= GetFocusDepth() )
+        return false;
+
+    // The panel the left board was entered from shows where the user comes from
+    const FInteractiveStoryboardBoardEditorNodeKey LeftPanel = FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Focus[Depth + 1].PanelId );
+
+    TArray<FFocusStep> NewFocus = Focus;
+    NewFocus.SetNum( Depth + 1 );
+    SetFocus( MoveTemp( NewFocus ), { LeftPanel } );
+
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::ValidateFocus()
+{
+    for( int32 Depth = 1; Depth < Focus.Num(); ++Depth )
+    {
+        const UInteractiveStoryboardBoard* ParentBoard = Focus[Depth - 1].Board.Get();
+        const UInteractiveStoryboardBoard* SubBoard = Focus[Depth].Board.Get();
+        const UInteractiveStoryboardBoardPanel* BoardPanel = ParentBoard ? Cast<UInteractiveStoryboardBoardPanel>( ParentBoard->FindPanel( Focus[Depth].PanelId ) ) : nullptr;
+        if( BoardPanel && SubBoard && BoardPanel->GetBoard() == SubBoard )
+            continue;
+
+        // A panel still in its board, but playing another board, shows where the user comes from
+        TArray<FInteractiveStoryboardBoardEditorNodeKey> NewSelection;
+        if( BoardPanel )
+        {
+            NewSelection.Add( FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Focus[Depth].PanelId ) );
+        }
+
+        TArray<FFocusStep> NewFocus = Focus;
+        NewFocus.SetNum( Depth );
+        SetFocus( MoveTemp( NewFocus ), NewSelection );
+
+        return true;
+    }
+
+    return false;
+}
+
+FSimpleMulticastDelegate&
+FInteractiveStoryboardBoardEditorViewModel::OnFocusChanged()
+{
+    return FocusChangedEvent;
 }
 
 bool
@@ -380,12 +521,53 @@ FInteractiveStoryboardBoardEditorViewModel::FindPanel( const FInteractiveStorybo
     return BoardPtr->FindPanel( Node.PanelId );
 }
 
+bool
+FInteractiveStoryboardBoardEditorViewModel::IsInFocus( const UInteractiveStoryboardBoard& InBoard ) const
+{
+    return Focus.ContainsByPredicate( [&InBoard]( const FFocusStep& Step ) { return Step.Board.Get() == &InBoard; } );
+}
+
+void
+FInteractiveStoryboardBoardEditorViewModel::SetFocus( TArray<FFocusStep> NewFocus, const TArray<FInteractiveStoryboardBoardEditorNodeKey>& NewSelection )
+{
+    check( !NewFocus.IsEmpty() );
+    Focus = MoveTemp( NewFocus );
+
+    // The keys of the nodes of the left board mean nothing in the focused board
+    SelectedNodes.Reset();
+    for( const FInteractiveStoryboardBoardEditorNodeKey& Node : NewSelection )
+    {
+        if( IsBoardNode( Node ) )
+        {
+            SelectedNodes.AddUnique( Node );
+        }
+    }
+
+    // The views must show the focused board before they show its selection
+    FocusChangedEvent.Broadcast();
+    SelectionChangedEvent.Broadcast();
+}
+
 void
 FInteractiveStoryboardBoardEditorViewModel::HandleBoardEdited( UInteractiveStoryboardBoard& EditedBoard )
 {
-    if( !bIsEditing && &EditedBoard == GetBoard() )
+    if( bIsEditing || !IsInFocus( EditedBoard ) )
+        return;
+
+    // A change of focus already sets the selection
+    if( !ValidateFocus() )
     {
         ValidateSelection();
+    }
+}
+
+void
+FInteractiveStoryboardBoardEditorViewModel::HandleObjectPropertyChanged( UObject* Object, FPropertyChangedEvent& PropertyChangedEvent )
+{
+    // The panel a board was entered from may be edited by another editor, where its board is focused
+    if( Object && Object->IsA<UInteractiveStoryboardBoardPanel>() && PropertyChangedEvent.ChangeType != EPropertyChangeType::Interactive )
+    {
+        ValidateFocus();
     }
 }
 

@@ -4,11 +4,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/Guid.h"
 #include "Templates/SubclassOf.h"
 #include "UObject/WeakObjectPtr.h"
 
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
 
+struct FPropertyChangedEvent;
 class UInteractiveStoryboardBoard;
 class UInteractiveStoryboardPanel;
 
@@ -26,9 +28,19 @@ namespace InteractiveStoryboard
  * set the selection here, and listen to its changes. The selection
  * is a list of node keys, so it stays valid when a view is rebuilt.
  *
+ * The editor shows one board at a time, the focused board: the root
+ * board it was opened on, or a board played by a board panel, entered
+ * from the board of this panel (see FocusSubBoard()). The focus is
+ * the path of the boards entered from the root board. Everything
+ * below (nodes, selection, editions) is about the focused board,
+ * called "the board".
+ *
  * The selection only holds nodes of the board: the nodes removed
  * from the board leave the selection, after an edition by the board
  * editor (by itself) or after an undo (see ValidateSelection()).
+ * The focus leaves the boards which are not played anymore by the
+ * panels they were entered from, in the same way, and after an
+ * edition of a property of a board panel (see ValidateFocus()).
  *
  * The editions never open a transaction: the commands of the editor
  * do (see FInteractiveStoryboardBoardEditorOperations).
@@ -36,18 +48,85 @@ namespace InteractiveStoryboard
 class FInteractiveStoryboardBoardEditorViewModel
 {
 public:
-    /** Stop listening to the editions of the board. */
+    /** Stop listening to the editions of the boards. */
     ~FInteractiveStoryboardBoardEditorViewModel();
 
-    /** Create the view-model of a board, listening to its editions by the board editor. */
-    explicit FInteractiveStoryboardBoardEditorViewModel( UInteractiveStoryboardBoard& InBoard );
+    /**
+     * Create the view-model of a root board, focused, listening to
+     * the editions of the boards by the board editor, and to the
+     * editions of the properties of the board panels (Details panel).
+     */
+    explicit FInteractiveStoryboardBoardEditorViewModel( UInteractiveStoryboardBoard& InRootBoard );
 
     FInteractiveStoryboardBoardEditorViewModel( const FInteractiveStoryboardBoardEditorViewModel& ) = delete;
     FInteractiveStoryboardBoardEditorViewModel& operator=( const FInteractiveStoryboardBoardEditorViewModel& ) = delete;
 
 public:
-    /** Return the edited board, or null if the board is destroyed. */
+    /** Return the board the editor was opened on, or null if the board is destroyed. */
+    UInteractiveStoryboardBoard* GetRootBoard() const;
+
+    /** Return the focused board, shown and edited, or null if the board is destroyed. */
     UInteractiveStoryboardBoard* GetBoard() const;
+
+    /** Return the number of boards entered from the root board: 0 when the root board is focused. */
+    int32 GetFocusDepth() const;
+
+    /**
+     * Return the name of a board of the focus: the name of the root
+     * board (depth 0), or the name displayed for the panel a board
+     * was entered from.
+     *
+     * @param Depth     Depth of the board, from 0 to GetFocusDepth().
+     * @return          The name, empty if no board of the focus has this depth.
+     */
+    FText GetFocusName( int32 Depth ) const;
+
+    /**
+     * Return true if the board played by a node of the board can be
+     * focused.
+     *
+     * The node must be a board panel playing a board which is not
+     * already in the focus: a board cannot be entered from itself.
+     *
+     * @param OutReason     If not null, tells why the node cannot be entered.
+     */
+    bool CanFocusSubBoard( const FInteractiveStoryboardBoardEditorNodeKey& Node, FText* OutReason = nullptr ) const;
+
+    /**
+     * Focus the board played by a board panel of the board.
+     *
+     * The selection is emptied.
+     *
+     * @param OutReason     If not null, tells why the node cannot be entered.
+     * @return              True if the focus changed (see CanFocusSubBoard()): OnFocusChanged() then
+     *                      OnSelectionChanged() are broadcast.
+     */
+    bool FocusSubBoard( const FInteractiveStoryboardBoardEditorNodeKey& Node, FText* OutReason = nullptr );
+
+    /**
+     * Focus again a board the focused board was entered from.
+     *
+     * The panel the left board was entered from is selected.
+     *
+     * @param Depth     Depth of the board to focus, from 0 (the root board) to GetFocusDepth() - 1.
+     * @return          True if the focus changed: OnFocusChanged() then OnSelectionChanged() are broadcast.
+     */
+    bool FocusDepth( int32 Depth );
+
+    /**
+     * Leave the boards which are not played anymore by the panels
+     * they were entered from: the last board still entered from its
+     * panel is focused.
+     *
+     * To call after a change of a board not done by the board editor,
+     * like an undo.
+     *
+     * @return  True if the focus changed: OnFocusChanged() then OnSelectionChanged() are broadcast.
+     */
+    bool ValidateFocus();
+
+    /** Return the event broadcast when another board is focused, before the event of the selection. */
+    FSimpleMulticastDelegate& OnFocusChanged();
 
     /** Return true if a key designates a node of the board. */
     bool IsBoardNode( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
@@ -191,15 +270,43 @@ public:
     int32 DuplicateSelectedPanels( const FIntPoint& Offset );
 
 private:
+    /** A board of the focus. */
+    struct FFocusStep
+    {
+        /** Board focused at this step. */
+        TWeakObjectPtr<UInteractiveStoryboardBoard> Board;
+
+        /** Id of the panel of the board of the previous step the board was entered from; not valid for the root board. */
+        FGuid PanelId;
+    };
+
+private:
     /** Return the panel designated by a key, or null. */
     UInteractiveStoryboardPanel* FindPanel( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
 
-    /** Validate the selection after an edition of the board by the board editor. */
+    /** Return true if a board is the root board, or a board entered from it. */
+    bool IsInFocus( const UInteractiveStoryboardBoard& InBoard ) const;
+
+    /**
+     * Set the focus and the selection, and broadcast their events.
+     *
+     * @param NewFocus      Boards from the root board to the board to focus.
+     * @param NewSelection  Nodes of the board to focus to select.
+     */
+    void SetFocus( TArray<FFocusStep> NewFocus, const TArray<FInteractiveStoryboardBoardEditorNodeKey>& NewSelection );
+
+    /** Validate the focus and the selection after an edition of a board of the focus by the board editor. */
     void HandleBoardEdited( UInteractiveStoryboardBoard& EditedBoard );
 
+    /** Validate the focus after an edition of a property of a board panel: the panel may play another board. */
+    void HandleObjectPropertyChanged( UObject* Object, FPropertyChangedEvent& PropertyChangedEvent );
+
 private:
-    /** Edited board. */
-    TWeakObjectPtr<UInteractiveStoryboardBoard> Board;
+    /** Boards from the root board to the focused board; never empty. */
+    TArray<FFocusStep> Focus;
+
+    /** Event broadcast when another board is focused. */
+    FSimpleMulticastDelegate FocusChangedEvent;
 
     /** Selected nodes, in the order of their selection. */
     TArray<FInteractiveStoryboardBoardEditorNodeKey> SelectedNodes;
@@ -209,6 +316,9 @@ private:
 
     /** Handle of the registration to the editions of the boards by the board editor. */
     FDelegateHandle BoardEditedHandle;
+
+    /** Handle of the registration to the editions of the properties of the objects. */
+    FDelegateHandle ObjectPropertyChangedHandle;
 
     /** True while the view-model edits the board in several steps: the selection is validated once, at the end. */
     bool bIsEditing { false };

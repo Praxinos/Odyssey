@@ -154,4 +154,30 @@ FInteractiveStoryboardBoardEditorNodeListRenameRequestTest::RunTest( const FStri
     return true;
 }
 
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNodeListOpenNodeTest, "Odyssey.InteractiveStoryboard.BoardEditor.NodeList.OpenAsksForListedNode", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNodeListOpenNodeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    {
+        const TSharedRef<FInteractiveStoryboardBoardEditorViewModel> ViewModel = MakeShared<FInteractiveStoryboardBoardEditorViewModel>( *Boards.Root );
+        TArray<FInteractiveStoryboardBoardEditorNodeKey> OpenedNodes;
+        const TSharedRef<SInteractiveStoryboardBoardNodeList> NodeList = SNew( SInteractiveStoryboardBoardNodeList, ViewModel )
+            .OnOpenNode_Lambda( [&OpenedNodes]( const FInteractiveStoryboardBoardEditorNodeKey& Node ) { OpenedNodes.Add( Node ); } );
+
+        TestTrue( TEXT( "A listed node is opened" ), NodeList->OpenNode( PanelKey( Boards.B ) ) );
+        TestFalse( TEXT( "A node which is not listed is not opened" ), NodeList->OpenNode( InputKey( TEXT( "Unknown" ) ) ) );
+        TestTrue( TEXT( "The list asks once to open the listed node" ), OpenedNodes == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.B ) } );
+    }
+    Boards.Destroy();
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
