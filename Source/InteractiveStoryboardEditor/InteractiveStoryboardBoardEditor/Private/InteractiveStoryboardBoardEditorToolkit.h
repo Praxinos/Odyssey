@@ -282,7 +282,12 @@ private:
     /** Create the list of the nodes of the Board tab, with its commands. */
     void CreateBoardNodeList();
 
-    /** Follow a change of the graph of a visited board: the focus and the list of the nodes of the Board tab. */
+    /**
+     * Follow a change of the graph of a visited board: the focus and
+     * the list of the nodes of the Board tab. When the focused graph
+     * asks to select nodes (a node created from the graph), they are
+     * selected in the view-model.
+     */
     void HandleVisitedGraphChanged( const FEdGraphEditAction& Action );
 
     /** Create the menu of the Add button of the Board tab: the values and the panels to add to the focused board. */

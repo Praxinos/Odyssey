@@ -25,7 +25,8 @@ class UInteractiveStoryboardPanel;
  * - An output pin has one connection at most: a new connection
  *   replaces the previous one
  * - The context menu of the graph adds an input value, an output
- *   value, or a panel of any kind to the board
+ *   value, or a panel of any kind to the board, and selects the
+ *   new node
  * - The context menu of a node deletes, renames or duplicates the
  *   node, or breaks its links
  *
@@ -52,9 +53,10 @@ public:
      * @param PanelClass    Class of the panel, not abstract.
      * @param FromPin       Pin the user dragged a connection from, linked to the new panel if possible; else null.
      * @param Location      Position of the new node in the graph.
+     * @param bSelectNewNode If true, the views of the graph are asked to select the new node (see UEdGraph::SelectNodeSet()).
      * @return              The node of the new panel, or null if no panel is added.
      */
-    static UEdGraphNode* AddPanelNode( UInteractiveStoryboardBoardGraph& Graph, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, UEdGraphPin* FromPin, const FVector2f& Location );
+    static UEdGraphNode* AddPanelNode( UInteractiveStoryboardBoardGraph& Graph, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode );
 
     /**
      * Add an input value to the board of a graph, from the context menu of the graph.
@@ -64,9 +66,10 @@ public:
      * @param Graph         Graph of the board.
      * @param FromPin       Pin the user dragged a connection from, linked to the new value if possible; else null.
      * @param Location      Position of the new node in the graph.
+     * @param bSelectNewNode If true, the views of the graph are asked to select the new node (see UEdGraph::SelectNodeSet()).
      * @return              The node of the new input value, or null if no value is added.
      */
-    static UEdGraphNode* AddInputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location );
+    static UEdGraphNode* AddInputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode );
 
     /**
      * Add an output value to the board of a graph, from the context menu of the graph.
@@ -76,9 +79,10 @@ public:
      * @param Graph         Graph of the board.
      * @param FromPin       Pin the user dragged a connection from, linked to the new value if possible; else null.
      * @param Location      Position of the new node in the graph.
+     * @param bSelectNewNode If true, the views of the graph are asked to select the new node (see UEdGraph::SelectNodeSet()).
      * @return              The node of the new output value, or null if no value is added.
      */
-    static UEdGraphNode* AddOutputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location );
+    static UEdGraphNode* AddOutputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode );
 
     /**
      * Remove from the board the links of a pin: the link of an output

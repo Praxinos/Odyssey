@@ -4,6 +4,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "EdGraph/EdGraph.h"
+#include "EdGraph/EdGraphSchema.h"
 #include "Editor.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Guid.h"
@@ -76,6 +78,32 @@ OpenTestBoardEditor( UInteractiveStoryboardBoard* RootBoard )
         return nullptr;
 
     return static_cast<FInteractiveStoryboardBoardEditorToolkit*>( static_cast<FAssetEditorToolkit*>( AssetEditor ) );
+}
+
+/**
+ * Return the action of the context menu of a graph with a name, or null.
+ *
+ * FromPin is the pin the user dragged a connection from to open the
+ * menu, or null for a menu opened in the empty space of the graph.
+ */
+inline TSharedPtr<FEdGraphSchemaAction>
+FindContextAction( const UEdGraph& Graph, const TCHAR* MenuDescription, const UEdGraphPin* FromPin = nullptr )
+{
+    FGraphContextMenuBuilder ContextMenuBuilder( &Graph );
+    ContextMenuBuilder.FromPin = FromPin;
+    Graph.GetSchema()->GetGraphContextActions( ContextMenuBuilder );
+
+    for( int32 ActionIndex = 0; ActionIndex < ContextMenuBuilder.GetNumActions(); ActionIndex++ )
+    {
+        const TArray<TSharedPtr<FEdGraphSchemaAction>>& Actions = ContextMenuBuilder.GetAction( ActionIndex ).Actions;
+        for( const TSharedPtr<FEdGraphSchemaAction>& Action : Actions )
+        {
+            if( Action.IsValid() && Action->GetMenuDescription().ToString() == MenuDescription )
+                return Action;
+        }
+    }
+
+    return nullptr;
 }
 
 /** Return the endpoint of a value of a panel. */

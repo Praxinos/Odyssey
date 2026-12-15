@@ -84,6 +84,21 @@ ConnectToNewNode( UEdGraphPin* FromPin, UEdGraphNode* NewNode )
     }
 }
 
+/**
+ * Ask the views of a graph to select a new node.
+ *
+ * The graph knows no selection: the board editor gets the request from
+ * the changes of the graph, and selects the node in its view-model.
+ */
+void
+SelectNewNode( UEdGraph& Graph, const UEdGraphNode* NewNode )
+{
+    if( NewNode )
+    {
+        Graph.SelectNodeSet( { NewNode }, /* bFromUI */ true );
+    }
+}
+
 /** Action of the context menu of the graph adding a panel to the board. */
 struct FSchemaAction_NewPanel
     : public FEdGraphSchemaAction
@@ -104,7 +119,7 @@ struct FSchemaAction_NewPanel
 
         // The graph editor opens no transaction around the actions of its context menu
         const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddPanel( *Board, PanelClass ) );
-        return UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *BoardGraph, PanelClass, FromPin, Location );
+        return UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *BoardGraph, PanelClass, FromPin, Location, bSelectNewNode );
     }
     //~ End FEdGraphSchemaAction
 
@@ -131,7 +146,7 @@ struct FSchemaAction_NewInputValue
 
         // The graph editor opens no transaction around the actions of its context menu
         const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddInputValue( *Board ) );
-        return UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( *BoardGraph, FromPin, Location );
+        return UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( *BoardGraph, FromPin, Location, bSelectNewNode );
     }
     //~ End FEdGraphSchemaAction
 };
@@ -155,7 +170,7 @@ struct FSchemaAction_NewOutputValue
 
         // The graph editor opens no transaction around the actions of its context menu
         const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddOutputValue( *Board ) );
-        return UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( *BoardGraph, FromPin, Location );
+        return UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( *BoardGraph, FromPin, Location, bSelectNewNode );
     }
     //~ End FEdGraphSchemaAction
 };
@@ -165,7 +180,7 @@ struct FSchemaAction_NewOutputValue
 const FName UInteractiveStoryboardBoardGraphSchema::PinCategory( TEXT( "InteractiveStoryboardFlow" ) );
 
 UEdGraphNode*
-UInteractiveStoryboardBoardGraphSchema::AddPanelNode( UInteractiveStoryboardBoardGraph& Graph, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, UEdGraphPin* FromPin, const FVector2f& Location )
+UInteractiveStoryboardBoardGraphSchema::AddPanelNode( UInteractiveStoryboardBoardGraph& Graph, TSubclassOf<UInteractiveStoryboardPanel> PanelClass, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode )
 {
     UInteractiveStoryboardBoard* Board = Graph.GetBoard();
     if( !Board )
@@ -175,12 +190,16 @@ UInteractiveStoryboardBoardGraphSchema::AddPanelNode( UInteractiveStoryboardBoar
     const UInteractiveStoryboardPanel* Panel = FInteractiveStoryboardBoardEditorOperations::AddPanel( *Board, PanelClass, ToNodePosition( Location ) );
     UEdGraphNode* NewNode = Graph.FindPanelNode( Panel );
     ConnectToNewNode( FromPin, NewNode );
+    if( bSelectNewNode )
+    {
+        SelectNewNode( Graph, NewNode );
+    }
 
     return NewNode;
 }
 
 UEdGraphNode*
-UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location )
+UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode )
 {
     UInteractiveStoryboardBoard* Board = Graph.GetBoard();
     if( !Board )
@@ -190,12 +209,16 @@ UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( UInteractiveStoryboar
     const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( *Board, ToNodePosition( Location ) );
     UEdGraphNode* NewNode = Graph.FindInputValueNode( Value );
     ConnectToNewNode( FromPin, NewNode );
+    if( bSelectNewNode )
+    {
+        SelectNewNode( Graph, NewNode );
+    }
 
     return NewNode;
 }
 
 UEdGraphNode*
-UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location )
+UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( UInteractiveStoryboardBoardGraph& Graph, UEdGraphPin* FromPin, const FVector2f& Location, bool bSelectNewNode )
 {
     UInteractiveStoryboardBoard* Board = Graph.GetBoard();
     if( !Board )
@@ -205,6 +228,10 @@ UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( UInteractiveStoryboa
     const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue( *Board, ToNodePosition( Location ) );
     UEdGraphNode* NewNode = Graph.FindOutputValueNode( Value );
     ConnectToNewNode( FromPin, NewNode );
+    if( bSelectNewNode )
+    {
+        SelectNewNode( Graph, NewNode );
+    }
 
     return NewNode;
 }
