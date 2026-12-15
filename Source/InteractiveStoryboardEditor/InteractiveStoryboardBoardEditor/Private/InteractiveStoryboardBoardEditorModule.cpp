@@ -16,20 +16,20 @@ class FInteractiveStoryboardBoardEditorModule
 {
 public:
     //~ Begin IInteractiveStoryboardBoardEditorModule
-    virtual bool OpenBoardEditor( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& ToolkitHost, UInteractiveStoryboardBoard* Board ) override;
+    virtual bool OpenBoardEditor( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& ToolkitHost, UInteractiveStoryboardBoard* RootBoard ) override;
     virtual FName GetBoardEditorName() const override;
     //~ End IInteractiveStoryboardBoardEditorModule
 };
 
 bool
-FInteractiveStoryboardBoardEditorModule::OpenBoardEditor( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& ToolkitHost, UInteractiveStoryboardBoard* Board ) //override
+FInteractiveStoryboardBoardEditorModule::OpenBoardEditor( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& ToolkitHost, UInteractiveStoryboardBoard* RootBoard ) //override
 {
-    if( !Board )
+    if( !RootBoard )
         return false;
 
     // The toolkit is kept alive by the toolkit manager, until its editor is closed
     TSharedRef<FInteractiveStoryboardBoardEditorToolkit> Toolkit = MakeShared<FInteractiveStoryboardBoardEditorToolkit>();
-    Toolkit->Initialize( Mode, ToolkitHost, Board );
+    Toolkit->Initialize( Mode, ToolkitHost, RootBoard );
 
     return true;
 }

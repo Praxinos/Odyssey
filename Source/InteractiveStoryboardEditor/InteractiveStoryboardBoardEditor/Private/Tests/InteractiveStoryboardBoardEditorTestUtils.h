@@ -63,15 +63,15 @@ DestroyTestBoard( UInteractiveStoryboardBoard* Board )
     Board->MarkAsGarbage();
 }
 
-/** Open the board editor on a board, and return it, or null if it did not open. */
+/** Open the board editor on a root board, and return it, or null if it did not open. */
 inline FInteractiveStoryboardBoardEditorToolkit*
-OpenTestBoardEditor( UInteractiveStoryboardBoard* Board )
+OpenTestBoardEditor( UInteractiveStoryboardBoard* RootBoard )
 {
     UAssetEditorSubsystem* AssetEditorSubsystem = GetAssetEditorSubsystem();
-    if( !AssetEditorSubsystem || !IInteractiveStoryboardBoardEditorModule::Get().OpenBoardEditor( EToolkitMode::Standalone, nullptr, Board ) )
+    if( !AssetEditorSubsystem || !IInteractiveStoryboardBoardEditorModule::Get().OpenBoardEditor( EToolkitMode::Standalone, nullptr, RootBoard ) )
         return nullptr;
 
-    IAssetEditorInstance* AssetEditor = AssetEditorSubsystem->FindEditorForAsset( Board, /* bFocusIfOpen */ false );
+    IAssetEditorInstance* AssetEditor = AssetEditorSubsystem->FindEditorForAsset( RootBoard, /* bFocusIfOpen */ false );
     if( !AssetEditor || AssetEditor->GetEditorName() != FInteractiveStoryboardBoardEditorToolkit::ToolkitName )
         return nullptr;
 

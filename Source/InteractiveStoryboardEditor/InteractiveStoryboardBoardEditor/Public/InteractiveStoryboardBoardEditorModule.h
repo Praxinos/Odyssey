@@ -42,10 +42,10 @@ public:
      *
      * @param Mode          Standalone or world-centric editor.
      * @param ToolkitHost   Host of a world-centric editor, else null.
-     * @param Board         Board to edit.
-     * @return              True if the editor is opened, false if Board is null.
+     * @param RootBoard     Root board: the board to edit.
+     * @return              True if the editor is opened, false if RootBoard is null.
      */
-    virtual bool OpenBoardEditor( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& ToolkitHost, UInteractiveStoryboardBoard* Board ) = 0;
+    virtual bool OpenBoardEditor( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& ToolkitHost, UInteractiveStoryboardBoard* RootBoard ) = 0;
 
     /**
      * Return the name of the board editors.

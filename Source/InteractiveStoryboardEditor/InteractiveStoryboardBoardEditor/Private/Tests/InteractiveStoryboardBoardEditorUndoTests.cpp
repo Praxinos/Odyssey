@@ -89,7 +89,7 @@ FInteractiveStoryboardBoardEditorUndoFocusesParentBoardTest::RunTest( const FStr
         TestTrue( TEXT( "The edition of the root board is undone" ), GEditor->UndoTransaction() );
 
         TestTrue( TEXT( "The undo changed the root board" ), Boards.Root->GetInputValues() == TArray<FName> { TEXT( "Start" ) } );
-        TestTrue( TEXT( "The root board, changed by the undo, is focused instead of the board entered from it" ), Toolkit->GetViewModel()->GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The root board, changed by the undo, is focused instead of the board entered from it" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Root );
     }
 
     Boards.Destroy();
@@ -121,7 +121,7 @@ FInteractiveStoryboardBoardEditorUndoFocusesVisitedBoardTest::RunTest( const FSt
         TestTrue( TEXT( "The edition of the visited board is undone" ), GEditor->UndoTransaction() );
 
         TestTrue( TEXT( "The undo changed the visited board" ), Boards.Sub->GetInputValues() == TArray<FName> { TEXT( "In" ) } );
-        TestTrue( TEXT( "The visited board, changed by the undo, is focused instead of the root board" ), Toolkit->GetViewModel()->GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The visited board, changed by the undo, is focused instead of the root board" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Sub );
     }
 
     Boards.Destroy();
@@ -157,7 +157,7 @@ FInteractiveStoryboardBoardEditorUndoKeepsFocusedBoardTest::RunTest( const FStri
         TestTrue( TEXT( "The edition of the two boards is undone" ), GEditor->UndoTransaction() );
 
         TestTrue( TEXT( "The undo changed the root board" ), Boards.Root->GetInputValues() == TArray<FName> { TEXT( "Start" ) } );
-        TestTrue( TEXT( "The focused board, changed by the undo, stays focused" ), Toolkit->GetViewModel()->GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The focused board, changed by the undo, stays focused" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Sub );
     }
 
     Boards.Destroy();
@@ -193,7 +193,7 @@ FInteractiveStoryboardBoardEditorUndoFocusesBoardOfPanelTest::RunTest( const FSt
         TestTrue( TEXT( "The edition of the panel is undone" ), GEditor->UndoTransaction() );
 
         TestTrue( TEXT( "The undo changed the panel" ), Boards.B->GetBoard() == Boards.Sub );
-        TestTrue( TEXT( "The board of the panel changed by the undo is focused" ), Toolkit->GetViewModel()->GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The board of the panel changed by the undo is focused" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Root );
     }
 
     Boards.Destroy();
@@ -225,7 +225,7 @@ FInteractiveStoryboardBoardEditorUndoKeepsFocusForUnvisitedBoardTest::RunTest( c
         TestTrue( TEXT( "The edition of the board is undone" ), GEditor->UndoTransaction() );
 
         TestTrue( TEXT( "The undo changed the board" ), Boards.Sub->GetInputValues() == TArray<FName> { TEXT( "In" ) } );
-        TestTrue( TEXT( "The root board stays focused: the changed board was never focused" ), Toolkit->GetViewModel()->GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The root board stays focused: the changed board was never focused" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Root );
     }
 
     Boards.Destroy();
@@ -257,7 +257,7 @@ FInteractiveStoryboardBoardEditorUndoRedoFocusesBoardTest::RunTest( const FStrin
         TestTrue( TEXT( "The edition of the root board is redone" ), GEditor->RedoTransaction() );
 
         TestTrue( TEXT( "The redo changed the root board" ), Boards.Root->GetInputValues() == TArray<FName> { TEXT( "Start" ), TEXT( "Input" ) } );
-        TestTrue( TEXT( "The root board, changed by the redo, is focused instead of the board entered from it" ), Toolkit->GetViewModel()->GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The root board, changed by the redo, is focused instead of the board entered from it" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Root );
     }
 
     Boards.Destroy();
@@ -297,8 +297,8 @@ FInteractiveStoryboardBoardEditorUndoAllEditorsFollowTest::RunTest( const FStrin
 
         TestTrue( TEXT( "The edition of the board visited by the two editors is undone" ), GEditor->UndoTransaction() );
 
-        TestTrue( TEXT( "The first editor focuses the board changed by the undo" ), Toolkit->GetViewModel()->GetBoard() == Boards.Sub );
-        TestTrue( TEXT( "The other editor focuses the board changed by the undo" ), OtherToolkit->GetViewModel()->GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The first editor focuses the board changed by the undo" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Sub );
+        TestTrue( TEXT( "The other editor focuses the board changed by the undo" ), OtherToolkit->GetViewModel()->GetFocusedBoard() == Boards.Sub );
     }
 
     DestroyTestBoard( OtherRoot );
