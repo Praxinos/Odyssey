@@ -9,15 +9,26 @@
 #include "Misc/NotNull.h"
 #include "Templates/UniquePtr.h"
 
-#include "OdysseyAnimationCookAlpha.h"
-#include "OdysseyAnimationSavedImagesStatus.h"
+#include "OdysseyAnimationCookFormat.h"
 
 class FOdysseyAnimationCookFormatResolver;
 class FOdysseyAnimationCookedImages;
 class FOdysseyAnimationImage;
 class ITargetPlatform;
-struct FOdysseyAnimationCookFormat;
 struct FOdysseyAnimationRunTable;
+
+/** Whether the saved images of an animation show its frames, as its last save or load left them. */
+enum class EOdysseyAnimationSavedImagesStatus : uint8
+{
+    /** Every frame shows a saved image whose pixels are those its content renders. */
+    UpToDate,
+
+    /** A frame has no saved image. */
+    MissingImage,
+
+    /** The pixels of a saved image may differ from those its content renders. */
+    DirtyImage
+};
 
 /**
  * Builds the cooked images of an animation for a target platform.

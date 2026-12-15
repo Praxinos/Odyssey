@@ -16,11 +16,9 @@
 #include "UObject/Package.h"
 
 #include "OdysseyAnimationCompression.h"
-#include "OdysseyAnimationCookAlpha.h"
 #include "OdysseyAnimationCookFormat.h"
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageCompressor.h"
-#include "OdysseyAnimationImageState.h"
 
 #include "OdysseyAnimationTestUtils.h"
 

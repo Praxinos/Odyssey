@@ -11,10 +11,19 @@
 #include "Misc/NotNull.h"
 #include "Serialization/EditorBulkData.h"
 
-#include "OdysseyAnimationImageState.h"
 #include "OdysseyRenderingCompositionEntry.h"
 
 struct FOdysseyAnimationFrame;
+
+/** Tells whether a saved image of an animation shows what the editable content of the animation renders. */
+enum class EOdysseyAnimationImageState : uint8
+{
+    /** The image was rendered from the content it is saved with. */
+    UpToDate,
+
+    /** The image may differ from what the content renders: it is rendered again at the next save. */
+    Dirty
+};
 
 /**
  * Keeps the pixels of one distinct rendered image of an animation, with its state.

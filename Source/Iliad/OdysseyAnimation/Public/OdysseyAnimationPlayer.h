@@ -16,7 +16,6 @@
 #include "OdysseyAnimationImageStream.h"
 #include "OdysseyAnimationLateImageBehaviour.h"
 #include "OdysseyAnimationViewers.h"
-#include "OdysseyAnimationViewerState.h"
 #include "OdysseyInvalidTileMap.h"
 #include "OdysseyRenderingAbility.h"
 

@@ -10,9 +10,7 @@
 
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageSet.h"
-#include "OdysseyAnimationImageState.h"
 #include "OdysseyAnimationRunChanges.h"
-#include "OdysseyAnimationRunImageStatus.h"
 #include "OdysseyAnimationRunTable.h"
 #include "OdysseyRenderingAbility.h"
 #include "OdysseyRenderingCompositionEntry.h"

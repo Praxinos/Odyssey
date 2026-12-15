@@ -9,7 +9,6 @@
 #include "Misc/NotNull.h"
 
 #include "OdysseyAnimationCompression.h"
-#include "OdysseyAnimationCookAlpha.h"
 #include "OdysseyAnimationCookFormat.h"
 
 class ITargetPlatform;

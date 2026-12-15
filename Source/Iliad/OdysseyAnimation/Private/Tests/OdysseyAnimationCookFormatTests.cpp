@@ -7,7 +7,6 @@
 #include "PixelFormat.h"
 
 #include "OdysseyAnimationCompression.h"
-#include "OdysseyAnimationCookAlpha.h"
 #include "OdysseyAnimationCookFormat.h"
 
 #include "OdysseyAnimationTestUtils.h"
