@@ -63,7 +63,7 @@ FInteractiveStoryboardBoardEditorToolkit::~FInteractiveStoryboardBoardEditorTool
         ViewModel->OnSelectionChanged().RemoveAll( this );
     }
 
-    for( const FGraphView& GraphView : GraphViews )
+    for( const FGraphView& GraphView : VisitedGraphViews )
     {
         if( GraphView.Graph )
         {
@@ -74,14 +74,14 @@ FInteractiveStoryboardBoardEditorToolkit::~FInteractiveStoryboardBoardEditorTool
 }
 
 void
-FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InToolkitHost, UInteractiveStoryboardBoard* InBoard )
+FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InToolkitHost, UInteractiveStoryboardBoard* InRootBoard )
 {
-    check( InBoard );
-    Board = InBoard;
+    check( InRootBoard );
+    RootBoard = InRootBoard;
     OpenEditors.AddUnique( this );
 
     // The focus is broadcast before the selection: the tabs show the focused board, then its selection
-    ViewModel = MakeShared<FInteractiveStoryboardBoardEditorViewModel>( *InBoard );
+    ViewModel = MakeShared<FInteractiveStoryboardBoardEditorViewModel>( *InRootBoard );
     ViewModel->OnFocusChanged().AddRaw( this, &FInteractiveStoryboardBoardEditorToolkit::HandleViewModelFocusChanged );
     ViewModel->OnSelectionChanged().AddRaw( this, &FInteractiveStoryboardBoardEditorToolkit::HandleViewModelSelectionChanged );
 
@@ -107,14 +107,14 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
     DetailsView = PropertyEditorModule.CreateDetailView( DetailsViewArgs );
     DetailsView->SetObjects( ViewModel->GetDetailsObjects() );
 
-    // The board is restored by an undo or a redo: the tabs must then be refreshed
+    // The visited boards are restored by an undo or a redo: the tabs must then be refreshed
     if( GEditor )
     {
         GEditor->RegisterForUndo( this );
     }
 
     const TSharedRef<FTabManager::FLayout> Layout = CreateLayout();
-    InitAssetEditor( Mode, InToolkitHost, ToolkitName, Layout, /* bCreateDefaultStandaloneMenu */ true, /* bCreateDefaultToolbar */ true, InBoard );
+    InitAssetEditor( Mode, InToolkitHost, ToolkitName, Layout, /* bCreateDefaultStandaloneMenu */ true, /* bCreateDefaultToolbar */ true, InRootBoard );
 
     ExtendToolbar();
 }
@@ -128,7 +128,7 @@ FInteractiveStoryboardBoardEditorToolkit::GetViewModel() const
 UInteractiveStoryboardBoardGraph*
 FInteractiveStoryboardBoardEditorToolkit::GetFocusedGraph() const
 {
-    return Graph;
+    return FocusedGraph;
 }
 
 TSharedPtr<SInteractiveStoryboardBoardNodeList>
@@ -220,10 +220,10 @@ FInteractiveStoryboardBoardEditorToolkit::GetSaveableObjects( TArray<UObject*>& 
         return;
 
     // The visited boards are not registered as edited by the editor: the ones it may have modified are saved with the root board
-    for( const FGraphView& GraphView : GraphViews )
+    for( const FGraphView& GraphView : VisitedGraphViews )
     {
         UInteractiveStoryboardBoard* VisitedBoard = GraphView.Board;
-        if( VisitedBoard && VisitedBoard != Board && VisitedBoard->GetPackage()->IsDirty() )
+        if( VisitedBoard && VisitedBoard != RootBoard && VisitedBoard->GetPackage()->IsDirty() )
         {
             OutObjects.AddUnique( VisitedBoard );
         }
@@ -249,9 +249,9 @@ FInteractiveStoryboardBoardEditorToolkit::FindInContentBrowser_Execute() //overr
 void
 FInteractiveStoryboardBoardEditorToolkit::AddReferencedObjects( FReferenceCollector& Collector ) //override
 {
-    Collector.AddReferencedObject( Board );
-    Collector.AddReferencedObject( Graph );
-    for( FGraphView& GraphView : GraphViews )
+    Collector.AddReferencedObject( RootBoard );
+    Collector.AddReferencedObject( FocusedGraph );
+    for( FGraphView& GraphView : VisitedGraphViews )
     {
         Collector.AddReferencedObject( GraphView.Board );
         Collector.AddReferencedObject( GraphView.Graph );
@@ -402,10 +402,10 @@ FInteractiveStoryboardBoardEditorToolkit::CreateGraphCommands()
 }
 
 TSharedRef<SGraphEditor>
-FInteractiveStoryboardBoardEditorToolkit::CreateGraphEditor( UInteractiveStoryboardBoardGraph& InGraph )
+FInteractiveStoryboardBoardEditorToolkit::CreateGraphEditor( UInteractiveStoryboardBoardGraph& InVisitedGraph )
 {
     SGraphEditor::FGraphEditorEvents GraphEvents;
-    GraphEvents.OnSelectionChanged = SGraphEditor::FOnSelectionChanged::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleGraphSelectionChanged );
+    GraphEvents.OnSelectionChanged = SGraphEditor::FOnSelectionChanged::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleFocusedGraphSelectionChanged );
     GraphEvents.OnVerifyTextCommit = FOnNodeVerifyTextCommit::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleVerifyNodeTitle );
     GraphEvents.OnTextCommitted = FOnNodeTextCommitted::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleNodeTitleCommitted );
     GraphEvents.OnNodeDoubleClicked = FSingleNodeEvent::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleNodeDoubleClicked );
@@ -417,21 +417,21 @@ FInteractiveStoryboardBoardEditorToolkit::CreateGraphEditor( UInteractiveStorybo
         .AdditionalCommands( GraphCommands )
         .IsEditable( true )
         .Appearance( GraphAppearance )
-        .GraphToEdit( &InGraph )
+        .GraphToEdit( &InVisitedGraph )
         .GraphEvents( GraphEvents );
 }
 
 void
 FInteractiveStoryboardBoardEditorToolkit::ShowFocusedGraph()
 {
-    UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetFocusedBoard();
     if( !FocusedBoard )
         return;
 
-    FGraphView* GraphView = GraphViews.FindByPredicate( [FocusedBoard]( const FGraphView& View ) { return View.Board == FocusedBoard; } );
-    if( !GraphView )
+    FGraphView* FocusedGraphView = VisitedGraphViews.FindByPredicate( [FocusedBoard]( const FGraphView& VisitedGraphView ) { return VisitedGraphView.Board == FocusedBoard; } );
+    if( !FocusedGraphView )
     {
-        // The editions of the board and of its panels by the editor must be captured by the transactions, to be undone
+        // The editions of the focused board and of its panels by the editor must be captured by the transactions, to be undone
         FocusedBoard->SetFlags( RF_Transactional );
         const TArray<UInteractiveStoryboardPanel*> Panels = FocusedBoard->GetPanels();
         for( UInteractiveStoryboardPanel* Panel : Panels )
@@ -442,19 +442,19 @@ FInteractiveStoryboardBoardEditorToolkit::ShowFocusedGraph()
             }
         }
 
-        FGraphView NewGraphView;
-        NewGraphView.Board = FocusedBoard;
-        NewGraphView.Graph = UInteractiveStoryboardBoardGraph::CreateForBoard( *FocusedBoard );
-        NewGraphView.GraphEditor = CreateGraphEditor( *NewGraphView.Graph );
+        FGraphView NewFocusedGraphView;
+        NewFocusedGraphView.Board = FocusedBoard;
+        NewFocusedGraphView.Graph = UInteractiveStoryboardBoardGraph::CreateForBoard( *FocusedBoard );
+        NewFocusedGraphView.GraphEditor = CreateGraphEditor( *NewFocusedGraphView.Graph );
         // A graph is rebuilt after any change of its board, whatever its origin: the focus and the list of the nodes follow it
-        NewGraphView.GraphChangedHandle = NewGraphView.Graph->AddOnGraphChangedHandler( FOnGraphChanged::FDelegate::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleGraphChanged ) );
+        NewFocusedGraphView.GraphChangedHandle = NewFocusedGraphView.Graph->AddOnGraphChangedHandler( FOnGraphChanged::FDelegate::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleVisitedGraphChanged ) );
 
-        GraphView = &GraphViews.Add_GetRef( NewGraphView );
+        FocusedGraphView = &VisitedGraphViews.Add_GetRef( NewFocusedGraphView );
     }
 
-    Graph = GraphView->Graph;
-    GraphEditor = GraphView->GraphEditor;
-    GraphEditorBox->SetContent( GraphEditor.ToSharedRef() );
+    FocusedGraph = FocusedGraphView->Graph;
+    FocusedGraphEditor = FocusedGraphView->GraphEditor;
+    GraphEditorBox->SetContent( FocusedGraphEditor.ToSharedRef() );
 }
 
 void
@@ -482,7 +482,7 @@ void
 FInteractiveStoryboardBoardEditorToolkit::OpenNode( const FInteractiveStoryboardBoardEditorNodeKey& Node )
 {
     // Only the board panels are opened for now
-    const UInteractiveStoryboardBoardGraphNode_Panel* PanelNode = Graph ? Cast<UInteractiveStoryboardBoardGraphNode_Panel>( Graph->FindNode( Node ) ) : nullptr;
+    const UInteractiveStoryboardBoardGraphNode_Panel* PanelNode = FocusedGraph ? Cast<UInteractiveStoryboardBoardGraphNode_Panel>( FocusedGraph->FindNode( Node ) ) : nullptr;
     if( !PanelNode || !Cast<UInteractiveStoryboardBoardPanel>( PanelNode->GetPanel() ) )
         return;
 
@@ -546,7 +546,7 @@ FInteractiveStoryboardBoardEditorToolkit::HandleCrumbClicked( const int32& Depth
 }
 
 void
-FInteractiveStoryboardBoardEditorToolkit::HandleGraphSelectionChanged( const TSet<UObject*>& SelectedNodes )
+FInteractiveStoryboardBoardEditorToolkit::HandleFocusedGraphSelectionChanged( const TSet<UObject*>& SelectedNodes )
 {
     if( bIsSyncingSelection )
         return;
@@ -573,18 +573,18 @@ FInteractiveStoryboardBoardEditorToolkit::HandleViewModelSelectionChanged()
         DetailsView->SetObjects( ViewModel->GetDetailsObjects() );
     }
 
-    if( bIsSyncingSelection || !GraphEditor.IsValid() || !Graph )
+    if( bIsSyncingSelection || !FocusedGraphEditor.IsValid() || !FocusedGraph )
         return;
 
     // The changes of the selection of the graph editor done here must not come back to the view-model
     TGuardValue<bool> SyncGuard( bIsSyncingSelection, true );
-    GraphEditor->ClearSelectionSet();
+    FocusedGraphEditor->ClearSelectionSet();
     const TArray<FInteractiveStoryboardBoardEditorNodeKey>& SelectedKeys = ViewModel->GetSelectedNodes();
     for( const FInteractiveStoryboardBoardEditorNodeKey& SelectedKey : SelectedKeys )
     {
-        if( UInteractiveStoryboardBoardGraphNode* Node = Graph->FindNode( SelectedKey ) )
+        if( UInteractiveStoryboardBoardGraphNode* Node = FocusedGraph->FindNode( SelectedKey ) )
         {
-            GraphEditor->SetNodeSelection( Node, /* bSelect */ true );
+            FocusedGraphEditor->SetNodeSelection( Node, /* bSelect */ true );
         }
     }
 }
@@ -615,7 +615,7 @@ FInteractiveStoryboardBoardEditorToolkit::HandleNodeTitleCommitted( const FText&
 void
 FInteractiveStoryboardBoardEditorToolkit::RefreshAfterUndo()
 {
-    for( const FGraphView& GraphView : GraphViews )
+    for( const FGraphView& GraphView : VisitedGraphViews )
     {
         if( GraphView.Graph )
         {
@@ -697,7 +697,7 @@ FInteractiveStoryboardBoardEditorToolkit::GetSelectedNodeNames( bool bPanelsOnly
 void
 FInteractiveStoryboardBoardEditorToolkit::DeleteSelectedNodes()
 {
-    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetFocusedBoard();
     if( !FocusedBoard )
         return;
 
@@ -715,13 +715,13 @@ void
 FInteractiveStoryboardBoardEditorToolkit::RenameSelectedNode()
 {
     const TArray<FInteractiveStoryboardBoardEditorNodeKey>& SelectedKeys = ViewModel->GetSelectedNodes();
-    if( SelectedKeys.Num() != 1 || !GraphEditor.IsValid() || !Graph )
+    if( SelectedKeys.Num() != 1 || !FocusedGraphEditor.IsValid() || !FocusedGraph )
         return;
 
-    if( const UInteractiveStoryboardBoardGraphNode* Node = Graph->FindNode( SelectedKeys[0] ) )
+    if( const UInteractiveStoryboardBoardGraphNode* Node = FocusedGraph->FindNode( SelectedKeys[0] ) )
     {
         // Bring the title of the node into view, and start its edition in place
-        GraphEditor->IsNodeTitleVisible( Node, /* bRequestRename */ true );
+        FocusedGraphEditor->IsNodeTitleVisible( Node, /* bRequestRename */ true );
     }
 }
 
@@ -734,7 +734,7 @@ FInteractiveStoryboardBoardEditorToolkit::CanRenameSelectedNode() const
 void
 FInteractiveStoryboardBoardEditorToolkit::DuplicateSelectedPanels()
 {
-    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetFocusedBoard();
     if( !FocusedBoard )
         return;
 
@@ -744,7 +744,7 @@ FInteractiveStoryboardBoardEditorToolkit::DuplicateSelectedPanels()
     const TArray<FInteractiveStoryboardBoardEditorNodeKey> SelectedKeys = ViewModel->GetSelectedNodes();
     for( const FInteractiveStoryboardBoardEditorNodeKey& SelectedKey : SelectedKeys )
     {
-        UInteractiveStoryboardBoardGraphNode* Node = Graph ? Graph->FindNode( SelectedKey ) : nullptr;
+        UInteractiveStoryboardBoardGraphNode* Node = FocusedGraph ? FocusedGraph->FindNode( SelectedKey ) : nullptr;
         if( Node && SelectedKey.Kind == EInteractiveStoryboardBoardEditorNodeKind::Panel )
         {
             Node->StorePosition();
@@ -763,9 +763,9 @@ FInteractiveStoryboardBoardEditorToolkit::CanDuplicateSelectedPanels() const
 void
 FInteractiveStoryboardBoardEditorToolkit::SelectAllNodes()
 {
-    if( GraphEditor.IsValid() )
+    if( FocusedGraphEditor.IsValid() )
     {
-        GraphEditor->SelectAllNodes();
+        FocusedGraphEditor->SelectAllNodes();
     }
 }
 
@@ -805,7 +805,7 @@ FInteractiveStoryboardBoardEditorToolkit::CreateBoardNodeList()
 }
 
 void
-FInteractiveStoryboardBoardEditorToolkit::HandleGraphChanged( const FEdGraphEditAction& Action )
+FInteractiveStoryboardBoardEditorToolkit::HandleVisitedGraphChanged( const FEdGraphEditAction& Action )
 {
     // The panel a board was entered from may be gone, or play another board
     ViewModel->ValidateFocus();
@@ -854,7 +854,7 @@ FInteractiveStoryboardBoardEditorToolkit::CreateAddNodeMenu()
 void
 FInteractiveStoryboardBoardEditorToolkit::AddInputValue()
 {
-    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetFocusedBoard();
     if( !FocusedBoard )
         return;
 
@@ -865,7 +865,7 @@ FInteractiveStoryboardBoardEditorToolkit::AddInputValue()
 void
 FInteractiveStoryboardBoardEditorToolkit::AddOutputValue()
 {
-    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetFocusedBoard();
     if( !FocusedBoard )
         return;
 
@@ -876,7 +876,7 @@ FInteractiveStoryboardBoardEditorToolkit::AddOutputValue()
 void
 FInteractiveStoryboardBoardEditorToolkit::AddPanel( UClass* PanelClass )
 {
-    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetFocusedBoard();
     if( !FocusedBoard )
         return;
 
@@ -889,9 +889,9 @@ FInteractiveStoryboardBoardEditorToolkit::FindNewNodePosition() const
 {
     FVector2f ViewLocation = FVector2f::ZeroVector;
     float ZoomAmount = 1.f;
-    if( GraphEditor.IsValid() )
+    if( FocusedGraphEditor.IsValid() )
     {
-        GraphEditor->GetViewLocation( ViewLocation, ZoomAmount );
+        FocusedGraphEditor->GetViewLocation( ViewLocation, ZoomAmount );
     }
 
     // The margin from the corner of the view is a size on screen
@@ -900,7 +900,7 @@ FInteractiveStoryboardBoardEditorToolkit::FindNewNodePosition() const
 
     // Several nodes added in a row must not hide each other
     const FIntPoint Step( 30, 30 );
-    while( Graph && Graph->Nodes.ContainsByPredicate( [&Position]( const UEdGraphNode* Node ) { return Node && Node->NodePosX == Position.X && Node->NodePosY == Position.Y; } ) )
+    while( FocusedGraph && FocusedGraph->Nodes.ContainsByPredicate( [&Position]( const UEdGraphNode* Node ) { return Node && Node->NodePosX == Position.X && Node->NodePosY == Position.Y; } ) )
     {
         Position += Step;
     }
@@ -920,7 +920,7 @@ FInteractiveStoryboardBoardEditorToolkit::RenameSelectedNodeInList()
 void
 FInteractiveStoryboardBoardEditorToolkit::HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName )
 {
-    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetFocusedBoard();
     if( !FocusedBoard || !ViewModel->CanRenameNode( Node, NewName ) )
         return;
 

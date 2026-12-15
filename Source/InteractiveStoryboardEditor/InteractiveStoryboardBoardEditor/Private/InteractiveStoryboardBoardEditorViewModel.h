@@ -32,11 +32,10 @@ namespace InteractiveStoryboard
  * board it was opened on, or a board played by a board panel, entered
  * from the board of this panel (see FocusSubBoard()). The focus is
  * the path of the boards entered from the root board. Everything
- * below (nodes, selection, editions) is about the focused board,
- * called "the board".
+ * below (nodes, selection, editions) is about the focused board.
  *
- * The selection only holds nodes of the board: the nodes removed
- * from the board leave the selection, after an edition by the board
+ * The selection only holds nodes of the focused board: the nodes removed
+ * from it leave the selection, after an edition by the board
  * editor (by itself) or after an undo (see ValidateSelection()).
  * The focus leaves the boards which are not played anymore by the
  * panels they were entered from, in the same way, and after an
@@ -68,7 +67,7 @@ public:
     UInteractiveStoryboardBoard* GetRootBoard() const;
 
     /** Return the focused board, shown and edited, or null if the board is destroyed. */
-    UInteractiveStoryboardBoard* GetBoard() const;
+    UInteractiveStoryboardBoard* GetFocusedBoard() const;
 
     /** Return the number of boards entered from the root board: 0 when the root board is focused. */
     int32 GetFocusDepth() const;
@@ -84,7 +83,7 @@ public:
     FText GetFocusName( int32 Depth ) const;
 
     /**
-     * Return true if the board played by a node of the board can be
+     * Return true if the board played by a node of the focused board can be
      * focused.
      *
      * The node must be a board panel playing a board which is not
@@ -95,7 +94,7 @@ public:
     bool CanFocusSubBoard( const FInteractiveStoryboardBoardEditorNodeKey& Node, FText* OutReason = nullptr ) const;
 
     /**
-     * Focus the board played by a board panel of the board.
+     * Focus the board played by a board panel of the focused board.
      *
      * The selection is emptied.
      *
@@ -157,38 +156,38 @@ public:
     /** Return the event broadcast when another board is focused, before the event of the selection. */
     FSimpleMulticastDelegate& OnFocusChanged();
 
-    /** Return true if a key designates a node of the board. */
-    bool IsBoardNode( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
+    /** Return true if a key designates a node of the focused board. */
+    bool IsFocusedBoardNode( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
 
     /**
-     * Return the nodes of the board, in the order of the flow: its
+     * Return the nodes of the focused board, in the order of the flow: its
      * input values, its panels, then its output values.
      */
     TArray<FInteractiveStoryboardBoardEditorNodeKey> GetNodes() const;
 
     /**
-     * Return the name displayed for a node of the board: the name of
+     * Return the name displayed for a node of the focused board: the name of
      * a value, or the name the board displays for a panel (with an
      * index when several panels have the same name).
      *
-     * @return  The name, empty if the key designates no node of the board.
+     * @return  The name, empty if the key designates no node of the focused board.
      */
     FText GetNodeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
 
     /**
-     * Return the name of a node of the board to edit when the node is
+     * Return the name of a node of the focused board to edit when the node is
      * renamed: the name of a value, or the name of a panel alone
      * (without the index added by the board).
      *
-     * @return  The name, empty if the key designates no node of the board.
+     * @return  The name, empty if the key designates no node of the focused board.
      */
     FText GetNodeEditableName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
 
     /**
-     * Return the name of the type of a node of the board: Input,
+     * Return the name of the type of a node of the focused board: Input,
      * Output, or the name of the class of a panel.
      *
-     * @return  The name, empty if the key designates no node of the board.
+     * @return  The name, empty if the key designates no node of the focused board.
      */
     FText GetNodeTypeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
 
@@ -198,7 +197,7 @@ public:
     /**
      * Set the selected nodes.
      *
-     * The keys which designate no node of the board, and the keys
+     * The keys which designate no node of the focused board, and the keys
      * given twice, are ignored.
      *
      * @return  True if the selection changed: OnSelectionChanged() is then broadcast.
@@ -206,10 +205,10 @@ public:
     bool SetSelectedNodes( const TArray<FInteractiveStoryboardBoardEditorNodeKey>& Nodes );
 
     /**
-     * Remove from the selection the nodes which are not in the board
+     * Remove from the selection the nodes which are not in the focused board
      * anymore.
      *
-     * To call after a change of the board not done by the board
+     * To call after a change of the focused board not done by the board
      * editor, like an undo.
      *
      * @return  True if the selection changed: OnSelectionChanged() is then broadcast.
@@ -221,14 +220,14 @@ public:
 
     /**
      * Return the objects whose properties the Details tab shows:
-     * - the board, when no node is selected
+     * - the focused board, when no node is selected
      * - the selected panels, when panels are selected
      * - nothing, when only input values or output values are selected
      */
     TArray<UObject*> GetDetailsObjects() const;
 
     /**
-     * Add an input value with a default name to the board (see
+     * Add an input value with a default name to the focused board (see
      * FInteractiveStoryboardBoardEditorOperations::AddNewInputValue()),
      * and select it.
      *
@@ -238,7 +237,7 @@ public:
     bool AddInputValue( const FIntPoint& Position );
 
     /**
-     * Add an output value with a default name to the board (see
+     * Add an output value with a default name to the focused board (see
      * FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue()),
      * and select it.
      *
@@ -248,7 +247,7 @@ public:
     bool AddOutputValue( const FIntPoint& Position );
 
     /**
-     * Add a new panel to the board, and select it.
+     * Add a new panel to the focused board, and select it.
      *
      * @param PanelClass    Class of the panel, not abstract.
      * @param Position      Position of the node of the panel in the graph.
@@ -258,7 +257,7 @@ public:
     bool AddPanel( TSubclassOf<UInteractiveStoryboardPanel> PanelClass, const FIntPoint& Position );
 
     /**
-     * Return true if a node of the board can get a new name.
+     * Return true if a node of the focused board can get a new name.
      *
      * A panel accepts any name, the empty name included (its content
      * is then displayed). A value needs a name which is not empty,
@@ -270,7 +269,7 @@ public:
     bool CanRenameNode( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName, FText* OutReason = nullptr ) const;
 
     /**
-     * Rename a node of the board.
+     * Rename a node of the focused board.
      *
      * A renamed value stays selected under its new name.
      *
@@ -281,7 +280,7 @@ public:
     bool RenameNode( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName, FText* OutReason = nullptr );
 
     /**
-     * Remove the selected nodes from the board, with their links.
+     * Remove the selected nodes from the focused board, with their links.
      *
      * @return  The number of removed nodes.
      */
@@ -310,7 +309,7 @@ private:
     };
 
 private:
-    /** Return the panel designated by a key, or null. */
+    /** Return the panel of the focused board designated by a key, or null. */
     UInteractiveStoryboardPanel* FindPanel( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const;
 
     /** Return true if a board is the root board, or a board entered from it. */
@@ -359,7 +358,7 @@ private:
     /** Handle of the registration to the editions of the properties of the objects. */
     FDelegateHandle ObjectPropertyChangedHandle;
 
-    /** True while the view-model edits the board in several steps: the selection is validated once, at the end. */
+    /** True while the view-model edits the focused board in several steps: the selection is validated once, at the end. */
     bool bIsEditing { false };
 };
 

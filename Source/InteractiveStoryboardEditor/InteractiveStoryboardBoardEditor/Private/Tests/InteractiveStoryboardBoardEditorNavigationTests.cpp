@@ -84,11 +84,11 @@ FInteractiveStoryboardBoardEditorNavigationEntersSubBoardTest::RunTest( const FS
     {
         FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
 
-        TestTrue( TEXT( "The root board is focused first" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The root board is focused first" ), ViewModel.GetFocusedBoard() == Boards.Root );
         TestEqual( TEXT( "No board is entered first" ), ViewModel.GetFocusDepth(), 0 );
 
         TestTrue( TEXT( "A board panel is entered" ), ViewModel.FocusSubBoard( PanelKey( Boards.A ) ) );
-        TestTrue( TEXT( "The board played by the panel is focused" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The board played by the panel is focused" ), ViewModel.GetFocusedBoard() == Boards.Sub );
         TestEqual( TEXT( "One board is entered" ), ViewModel.GetFocusDepth(), 1 );
         TestTrue( TEXT( "The root board stays the root board" ), ViewModel.GetRootBoard() == Boards.Root );
         TestTrue( TEXT( "The nodes are the nodes of the focused board" ), ViewModel.GetNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { InputKey( TEXT( "In" ) ), OutputKey( TEXT( "OutA" ) ), OutputKey( TEXT( "OutB" ) ) } );
@@ -165,7 +165,7 @@ FInteractiveStoryboardBoardEditorNavigationReturnsToParentTest::RunTest( const F
         ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
 
         TestTrue( TEXT( "The root board is focused again" ), ViewModel.FocusDepth( 0 ) );
-        TestTrue( TEXT( "The focused board is the root board" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The focused board is the root board" ), ViewModel.GetFocusedBoard() == Boards.Root );
         TestEqual( TEXT( "No board is entered anymore" ), ViewModel.GetFocusDepth(), 0 );
         TestTrue( TEXT( "The panel the left board was entered from is selected" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.A ) } );
     }
@@ -192,7 +192,7 @@ FInteractiveStoryboardBoardEditorNavigationFocusDepthRangeTest::RunTest( const F
         TestFalse( TEXT( "The focused board is not focused again" ), ViewModel.FocusDepth( 1 ) );
         TestFalse( TEXT( "A depth after the focused board is refused" ), ViewModel.FocusDepth( 2 ) );
         TestFalse( TEXT( "A depth before the root board is refused" ), ViewModel.FocusDepth( -1 ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Sub );
     }
     Boards.Destroy();
     return true;
@@ -226,7 +226,7 @@ FInteractiveStoryboardBoardEditorNavigationRefusesCycleTest::RunTest( const FStr
         TestFalse( TEXT( "A panel playing the root board is not entered from a board entered from the root board" ), ViewModel.FocusSubBoard( PanelKey( BackToRoot ), &Reason ) );
         TestFalse( TEXT( "The refusal has a reason" ), Reason.IsEmpty() );
         TestFalse( TEXT( "A panel playing the focused board is not entered" ), ViewModel.FocusSubBoard( PanelKey( BackToSub ) ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Sub );
         TestEqual( TEXT( "The number of entered boards is unchanged" ), ViewModel.GetFocusDepth(), 1 );
     }
     Boards.Destroy();
@@ -260,7 +260,7 @@ FInteractiveStoryboardBoardEditorNavigationRefusesOtherNodesTest::RunTest( const
         TestFalse( TEXT( "A panel which is not a board panel is not entered" ), ViewModel.FocusSubBoard( PanelKey( ScenePanel ), &Reason ) );
         TestFalse( TEXT( "The refusal has a reason" ), Reason.IsEmpty() );
         TestFalse( TEXT( "A panel which is not in the board is not entered" ), ViewModel.FocusSubBoard( FInteractiveStoryboardBoardEditorNodeKey::MakePanel( FGuid::NewGuid() ) ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Root );
     }
     Boards.Destroy();
     return true;
@@ -284,7 +284,7 @@ FInteractiveStoryboardBoardEditorNavigationRemovedPanelTest::RunTest( const FStr
 
         FInteractiveStoryboardBoardEditorOperations::RemovePanel( *Boards.Root, Boards.A );
 
-        TestTrue( TEXT( "The board of the removed panel is left for its parent board" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The board of the removed panel is left for its parent board" ), ViewModel.GetFocusedBoard() == Boards.Root );
         TestEqual( TEXT( "No board is entered anymore" ), ViewModel.GetFocusDepth(), 0 );
         TestEqual( TEXT( "Nothing is selected" ), ViewModel.GetSelectedNodes().Num(), 0 );
     }
@@ -313,7 +313,7 @@ FInteractiveStoryboardBoardEditorNavigationChangedPanelTest::RunTest( const FStr
         Boards.A->SetBoard( Other );
 
         TestTrue( TEXT( "The focus is not valid anymore" ), ViewModel.ValidateFocus() );
-        TestTrue( TEXT( "The board not played anymore by its panel is left for its parent board" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The board not played anymore by its panel is left for its parent board" ), ViewModel.GetFocusedBoard() == Boards.Root );
         TestTrue( TEXT( "The panel the left board was entered from is selected" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.A ) } );
         TestFalse( TEXT( "The focus is valid again" ), ViewModel.ValidateFocus() );
     }
@@ -480,11 +480,11 @@ FInteractiveStoryboardBoardEditorNavigationReturnsToIntermediateTest::RunTest( c
         FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
         ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
         ViewModel.FocusSubBoard( PanelKey( Boards.C ) );
-        TestTrue( TEXT( "A board is entered from an entered board" ), ViewModel.GetBoard() == Boards.Deep );
+        TestTrue( TEXT( "A board is entered from an entered board" ), ViewModel.GetFocusedBoard() == Boards.Deep );
         TestEqual( TEXT( "Two boards are entered" ), ViewModel.GetFocusDepth(), 2 );
 
         TestTrue( TEXT( "The board entered first is focused again" ), ViewModel.FocusDepth( 1 ) );
-        TestTrue( TEXT( "The focused board is the board entered first" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The focused board is the board entered first" ), ViewModel.GetFocusedBoard() == Boards.Sub );
         TestEqual( TEXT( "One board stays entered" ), ViewModel.GetFocusDepth(), 1 );
         TestTrue( TEXT( "The panel the left board was entered from is selected" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.C ) } );
     }
@@ -510,7 +510,7 @@ FInteractiveStoryboardBoardEditorNavigationReturnsToRootTest::RunTest( const FSt
         ViewModel.FocusSubBoard( PanelKey( Boards.C ) );
 
         TestTrue( TEXT( "The root board is focused again" ), ViewModel.FocusDepth( 0 ) );
-        TestTrue( TEXT( "The focused board is the root board" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The focused board is the root board" ), ViewModel.GetFocusedBoard() == Boards.Root );
         TestTrue( TEXT( "The panel of the root board the left boards were entered from is selected" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.A ) } );
     }
     Boards.Destroy();
@@ -536,7 +536,7 @@ FInteractiveStoryboardBoardEditorNavigationRemovedFirstPanelTest::RunTest( const
 
         FInteractiveStoryboardBoardEditorOperations::RemovePanel( *Boards.Root, Boards.A );
 
-        TestTrue( TEXT( "All the boards entered through the removed panel are left for the root board" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "All the boards entered through the removed panel are left for the root board" ), ViewModel.GetFocusedBoard() == Boards.Root );
         TestEqual( TEXT( "No board is entered anymore" ), ViewModel.GetFocusDepth(), 0 );
     }
     Boards.Destroy();
@@ -562,7 +562,7 @@ FInteractiveStoryboardBoardEditorNavigationRemovedSecondPanelTest::RunTest( cons
 
         FInteractiveStoryboardBoardEditorOperations::RemovePanel( *Boards.Sub, Boards.C );
 
-        TestTrue( TEXT( "The board of the removed panel is left for the board of the panel" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The board of the removed panel is left for the board of the panel" ), ViewModel.GetFocusedBoard() == Boards.Sub );
         TestEqual( TEXT( "The board entered first stays entered" ), ViewModel.GetFocusDepth(), 1 );
     }
     Boards.Destroy();
@@ -619,7 +619,7 @@ FInteractiveStoryboardBoardEditorNavigationRefusesDeepCycleTest::RunTest( const 
         ViewModel.FocusSubBoard( PanelKey( Boards.C ) );
 
         TestFalse( TEXT( "A panel playing a board entered before the focused board is not entered" ), ViewModel.FocusSubBoard( PanelKey( BackToSub ) ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Deep );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Deep );
     }
     Boards.Destroy();
     return true;
@@ -706,7 +706,7 @@ FInteractiveStoryboardBoardEditorNavigationPanelPropertyTest::RunTest( const FSt
         FPropertyChangedEvent PropertyChangedEvent( nullptr );
         FCoreUObjectDelegates::OnObjectPropertyChanged.Broadcast( Boards.A, PropertyChangedEvent );
 
-        TestTrue( TEXT( "The board not played anymore by its panel is left for its parent board" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The board not played anymore by its panel is left for its parent board" ), ViewModel.GetFocusedBoard() == Boards.Root );
         TestEqual( TEXT( "No board is entered anymore" ), ViewModel.GetFocusDepth(), 0 );
     }
     DestroyTestBoard( Other );
@@ -732,7 +732,7 @@ FInteractiveStoryboardBoardEditorNavigationOpenNodeTest::RunTest( const FString&
     {
         Toolkit->OpenNode( PanelKey( Boards.A ) );
 
-        TestTrue( TEXT( "The board played by the opened board panel is focused" ), Toolkit->GetViewModel()->GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The board played by the opened board panel is focused" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Sub );
     }
 
     Boards.Destroy();
@@ -757,7 +757,7 @@ FInteractiveStoryboardBoardEditorNavigationOpenValueTest::RunTest( const FString
     {
         Toolkit->OpenNode( InputKey( TEXT( "Start" ) ) );
 
-        TestTrue( TEXT( "The root board stays focused" ), Toolkit->GetViewModel()->GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The root board stays focused" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Root );
     }
 
     Boards.Destroy();
@@ -783,7 +783,7 @@ FInteractiveStoryboardBoardEditorNavigationListOpensNodeTest::RunTest( const FSt
     {
         NodeList->OpenNode( PanelKey( Boards.A ) );
 
-        TestTrue( TEXT( "The board played by the board panel opened in the list is focused" ), Toolkit->GetViewModel()->GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The board played by the board panel opened in the list is focused" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Sub );
     }
 
     Boards.Destroy();
@@ -861,7 +861,7 @@ FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardTest::RunTest( const
         ViewModel.FocusDepth( 0 );
 
         TestTrue( TEXT( "A board left for the root board is focused again" ), ViewModel.FocusVisitedBoard( *Boards.Deep ) );
-        TestTrue( TEXT( "The focused board is the visited board" ), ViewModel.GetBoard() == Boards.Deep );
+        TestTrue( TEXT( "The focused board is the visited board" ), ViewModel.GetFocusedBoard() == Boards.Deep );
         TestEqual( TEXT( "The board is entered through the boards it was entered through" ), ViewModel.GetFocusDepth(), 2 );
         TestEqual( TEXT( "Nothing is selected" ), ViewModel.GetSelectedNodes().Num(), 0 );
     }
@@ -886,7 +886,7 @@ FInteractiveStoryboardBoardEditorNavigationFocusUnvisitedBoardTest::RunTest( con
 
         TestFalse( TEXT( "A board never focused is not focused" ), ViewModel.FocusVisitedBoard( *Boards.Sub ) );
         TestFalse( TEXT( "The focused board is not focused again" ), ViewModel.FocusVisitedBoard( *Boards.Root ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Root );
     }
     Boards.Destroy();
     return true;
@@ -914,7 +914,7 @@ FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardInvalidTest::RunTest
         Boards.A->SetBoard( Other );
 
         TestFalse( TEXT( "A visited board is not entered through a panel which plays another board" ), ViewModel.FocusVisitedBoard( *Boards.Sub ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Root );
     }
     DestroyTestBoard( Other );
     Boards.Destroy();
@@ -938,7 +938,7 @@ FInteractiveStoryboardBoardEditorNavigationEditedFocusedBoardTest::RunTest( cons
         ViewModel.FocusSubBoard( PanelKey( Boards.A ) );
 
         TestFalse( TEXT( "The focus does not change when the focused board is one of the edited boards" ), ViewModel.FocusEditedBoard( { Boards.Root, Boards.Sub } ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Sub );
     }
     Boards.Destroy();
     return true;
@@ -962,7 +962,7 @@ FInteractiveStoryboardBoardEditorNavigationEditedEnteredBoardTest::RunTest( cons
         ViewModel.FocusSubBoard( PanelKey( Boards.C ) );
 
         TestTrue( TEXT( "The focus changes when the focused board is not one of the edited boards" ), ViewModel.FocusEditedBoard( { Boards.Root, Boards.Sub } ) );
-        TestTrue( TEXT( "The edited board the closest to the left board is focused" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The edited board the closest to the left board is focused" ), ViewModel.GetFocusedBoard() == Boards.Sub );
         TestTrue( TEXT( "The panel the left board was entered from is selected" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.C ) } );
     }
     Boards.Destroy();
@@ -987,7 +987,7 @@ FInteractiveStoryboardBoardEditorNavigationEditedVisitedBoardTest::RunTest( cons
         ViewModel.FocusDepth( 0 );
 
         TestTrue( TEXT( "The focus changes when a visited board is edited" ), ViewModel.FocusEditedBoard( { Boards.Sub } ) );
-        TestTrue( TEXT( "The edited board is focused" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The edited board is focused" ), ViewModel.GetFocusedBoard() == Boards.Sub );
     }
     Boards.Destroy();
     return true;
@@ -1009,7 +1009,7 @@ FInteractiveStoryboardBoardEditorNavigationEditedUnvisitedBoardTest::RunTest( co
         FInteractiveStoryboardBoardEditorViewModel ViewModel( *Boards.Root );
 
         TestFalse( TEXT( "The focus does not change when the edited board was never focused" ), ViewModel.FocusEditedBoard( { Boards.Sub } ) );
-        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetBoard() == Boards.Root );
+        TestTrue( TEXT( "The focused board is unchanged" ), ViewModel.GetFocusedBoard() == Boards.Root );
     }
     Boards.Destroy();
     return true;
@@ -1040,7 +1040,7 @@ FInteractiveStoryboardBoardEditorNavigationFocusVisitedBoardLastWayTest::RunTest
         Boards.A->SetBoard( Other );
 
         TestTrue( TEXT( "A visited board is focused again" ), ViewModel.FocusVisitedBoard( *Boards.Sub ) );
-        TestTrue( TEXT( "The focused board is the visited board" ), ViewModel.GetBoard() == Boards.Sub );
+        TestTrue( TEXT( "The focused board is the visited board" ), ViewModel.GetFocusedBoard() == Boards.Sub );
 
         ViewModel.FocusDepth( 0 );
         TestTrue( TEXT( "The board was entered through the panel it was last entered through" ), ViewModel.GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey> { PanelKey( Boards.B ) } );

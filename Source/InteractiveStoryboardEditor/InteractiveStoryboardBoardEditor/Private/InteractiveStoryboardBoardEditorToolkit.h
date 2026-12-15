@@ -38,30 +38,30 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  *
  * The editor is made of five tabs:
  * - Preview: preview of the selected node
- * - Graph: the board as a graph of nodes (input values, output values,
- *   panels) and of links
+ * - Graph: the focused board as a graph of nodes (input values, output
+ *   values, panels) and of links
  * - Palette: elements to add to the content of the selected node
- * - Board: list of the nodes of the board
- * - Details: properties of the selected node, or of the board when no
- *   node is selected
+ * - Board: list of the nodes of the focused board
+ * - Details: properties of the selected node, or of the focused board
+ *   when no node is selected
  *
  * Each tab is unique and has a fixed id: its content changes with the
  * selection, so the saved layouts stay valid whatever the kinds of
  * nodes.
  *
- * The graph is a transient view of the board (see
+ * A graph is a transient view of a board (see
  * UInteractiveStoryboardBoardGraph): the boards stay the only source
  * of truth, and are the only objects saved.
  *
  * The selection is shared by the tabs through a view-model (see
  * FInteractiveStoryboardBoardEditorViewModel). The commands of the
- * graph (delete, rename, duplicate) edit the board through the
+ * graph (delete, rename, duplicate) edit the focused board through the
  * view-model, inside a transaction, so they can be undone; the tabs
  * are refreshed after an undo or a redo.
  *
  * The Board tab has the same commands on the nodes selected in its
  * list, and an Add button to add an input value, an output value or
- * a panel: the new node is placed in the visible part of the graph,
+ * a panel: the new node is placed in the visible part of the focused graph,
  * and selected.
  *
  * The editor shows one board at a time, the board focused by the
@@ -107,9 +107,9 @@ public:
      *
      * @param Mode          Standalone or world-centric editor.
      * @param InToolkitHost Host of a world-centric editor, else null.
-     * @param InBoard       Board to edit, not null.
+     * @param InRootBoard   Root board: the board to edit, not null.
      */
-    void Initialize( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InToolkitHost, UInteractiveStoryboardBoard* InBoard );
+    void Initialize( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InToolkitHost, UInteractiveStoryboardBoard* InRootBoard );
 
     /** Return the state shared by the tabs: the focused board and the selection. */
     TSharedRef<FInteractiveStoryboardBoardEditorViewModel> GetViewModel() const;
@@ -187,7 +187,7 @@ private:
     void CreateGraphCommands();
 
     /** Create the graph editor of the graph of a visited board. */
-    TSharedRef<SGraphEditor> CreateGraphEditor( UInteractiveStoryboardBoardGraph& InGraph );
+    TSharedRef<SGraphEditor> CreateGraphEditor( UInteractiveStoryboardBoardGraph& InVisitedGraph );
 
     /**
      * Show the graph of the focused board in the Graph tab.
@@ -219,10 +219,10 @@ private:
     /** Focus again a board of the path of the toolbar. */
     void HandleCrumbClicked( const int32& Depth );
 
-    /** Give the selection of the graph editor to the view-model. */
-    void HandleGraphSelectionChanged( const TSet<UObject*>& SelectedNodes );
+    /** Give the selection of the focused graph editor to the view-model. */
+    void HandleFocusedGraphSelectionChanged( const TSet<UObject*>& SelectedNodes );
 
-    /** Show the selection of the view-model in the Details tab and in the graph editor. */
+    /** Show the selection of the view-model in the Details tab and in the focused graph editor. */
     void HandleViewModelSelectionChanged();
 
     /** Return true if the title edited in place of a node is a valid name for the node. */
@@ -255,7 +255,7 @@ private:
     /** Return the names displayed for the selected nodes, or for the selected panels only. */
     TArray<FText> GetSelectedNodeNames( bool bPanelsOnly ) const;
 
-    /** Remove the selected nodes from the board. */
+    /** Remove the selected nodes from the focused board. */
     void DeleteSelectedNodes();
 
     /** Return true if nodes are selected. */
@@ -273,7 +273,7 @@ private:
     /** Return true if panels are selected. */
     bool CanDuplicateSelectedPanels() const;
 
-    /** Select all the nodes of the graph. */
+    /** Select all the nodes of the focused graph. */
     void SelectAllNodes();
 
     /** Create the Board tab. */
@@ -283,23 +283,23 @@ private:
     void CreateBoardNodeList();
 
     /** Follow a change of the graph of a visited board: the focus and the list of the nodes of the Board tab. */
-    void HandleGraphChanged( const FEdGraphEditAction& Action );
+    void HandleVisitedGraphChanged( const FEdGraphEditAction& Action );
 
-    /** Create the menu of the Add button of the Board tab: the values and the panels to add to the board. */
+    /** Create the menu of the Add button of the Board tab: the values and the panels to add to the focused board. */
     TSharedRef<SWidget> CreateAddNodeMenu();
 
-    /** Add an input value to the board, and select it. */
+    /** Add an input value to the focused board, and select it. */
     void AddInputValue();
 
-    /** Add an output value to the board, and select it. */
+    /** Add an output value to the focused board, and select it. */
     void AddOutputValue();
 
-    /** Add a panel to the board, and select it. */
+    /** Add a panel to the focused board, and select it. */
     void AddPanel( UClass* PanelClass );
 
     /**
      * Return a position for a node added without a position chosen by
-     * the user: in the top left corner of the visible part of the
+     * the user: in the top left corner of the visible part of the focused
      * graph, moved until no node is at this position.
      */
     FIntPoint FindNewNodePosition() const;
@@ -310,7 +310,7 @@ private:
     /**
      * Rename a node of the focused board, in a transaction named
      * after it: after its name is edited in place in the list of the
-     * Board tab, or its title in the graph.
+     * Board tab, or its title in the focused graph.
      */
     void HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName );
 
@@ -339,13 +339,13 @@ private:
 
 private:
     /** Board the editor is opened on: the root of the visited boards. */
-    TObjectPtr<UInteractiveStoryboardBoard> Board;
+    TObjectPtr<UInteractiveStoryboardBoard> RootBoard;
 
     /** Graphs of the visited boards, with their views. */
-    TArray<FGraphView> GraphViews;
+    TArray<FGraphView> VisitedGraphViews;
 
     /** Graph of the focused board, shown by the Graph tab. */
-    TObjectPtr<UInteractiveStoryboardBoardGraph> Graph;
+    TObjectPtr<UInteractiveStoryboardBoardGraph> FocusedGraph;
 
     /** Focused board and selection shared by the tabs, and editions of the selection. */
     TSharedPtr<FInteractiveStoryboardBoardEditorViewModel> ViewModel;
@@ -354,7 +354,7 @@ private:
     TSharedPtr<FUICommandList> GraphCommands;
 
     /** Graph editor of the focused board, shown by the Graph tab. */
-    TSharedPtr<SGraphEditor> GraphEditor;
+    TSharedPtr<SGraphEditor> FocusedGraphEditor;
 
     /** Content of the Graph tab, holding the graph editor of the focused board. */
     TSharedPtr<SBox> GraphEditorBox;
@@ -373,7 +373,7 @@ private:
     /** True while a command is about the root board only: the visited boards are then not saveable objects. */
     bool bIsRootBoardOnly { false };
 
-    /** True while the selection is copied between the graph editor and the view-model, to not copy it back. */
+    /** True while the selection is copied between the focused graph editor and the view-model, to not copy it back. */
     bool bIsSyncingSelection { false };
 
     /** Commands of the list of the Board tab: delete, rename, duplicate. */

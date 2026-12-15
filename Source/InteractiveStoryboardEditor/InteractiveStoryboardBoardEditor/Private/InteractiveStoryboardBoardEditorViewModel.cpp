@@ -43,7 +43,7 @@ FInteractiveStoryboardBoardEditorViewModel::GetRootBoard() const
 }
 
 UInteractiveStoryboardBoard*
-FInteractiveStoryboardBoardEditorViewModel::GetBoard() const
+FInteractiveStoryboardBoardEditorViewModel::GetFocusedBoard() const
 {
     return Focus.Last().Board.Get();
 }
@@ -144,7 +144,7 @@ FInteractiveStoryboardBoardEditorViewModel::FocusDepth( int32 Depth )
 bool
 FInteractiveStoryboardBoardEditorViewModel::FocusVisitedBoard( const UInteractiveStoryboardBoard& VisitedBoard )
 {
-    if( &VisitedBoard == GetBoard() )
+    if( &VisitedBoard == GetFocusedBoard() )
         return false;
 
     const int32 Depth = Focus.IndexOfByPredicate( [&VisitedBoard]( const FFocusStep& Step ) { return Step.Board.Get() == &VisitedBoard; } );
@@ -165,7 +165,7 @@ FInteractiveStoryboardBoardEditorViewModel::FocusVisitedBoard( const UInteractiv
 bool
 FInteractiveStoryboardBoardEditorViewModel::FocusEditedBoard( const TArray<UInteractiveStoryboardBoard*>& EditedBoards )
 {
-    const UInteractiveStoryboardBoard* FocusedBoard = GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
     if( FocusedBoard && EditedBoards.Contains( FocusedBoard ) )
         return false;
 
@@ -215,20 +215,20 @@ FInteractiveStoryboardBoardEditorViewModel::OnFocusChanged()
 }
 
 bool
-FInteractiveStoryboardBoardEditorViewModel::IsBoardNode( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
+FInteractiveStoryboardBoardEditorViewModel::IsFocusedBoardNode( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
 {
-    const UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    const UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return false;
 
     switch( Node.Kind )
     {
         case EInteractiveStoryboardBoardEditorNodeKind::InputValue:
-            return BoardPtr->IsInputValue( Node.Value );
+            return FocusedBoard->IsInputValue( Node.Value );
         case EInteractiveStoryboardBoardEditorNodeKind::OutputValue:
-            return BoardPtr->IsOutputValue( Node.Value );
+            return FocusedBoard->IsOutputValue( Node.Value );
         case EInteractiveStoryboardBoardEditorNodeKind::Panel:
-            return BoardPtr->FindPanel( Node.PanelId ) != nullptr;
+            return FocusedBoard->FindPanel( Node.PanelId ) != nullptr;
     }
 
     return false;
@@ -239,16 +239,16 @@ FInteractiveStoryboardBoardEditorViewModel::GetNodes() const
 {
     TArray<FInteractiveStoryboardBoardEditorNodeKey> Nodes;
 
-    const UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    const UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return Nodes;
 
-    for( const FName& InputValue : BoardPtr->GetInputValues() )
+    for( const FName& InputValue : FocusedBoard->GetInputValues() )
     {
         Nodes.Add( FInteractiveStoryboardBoardEditorNodeKey::MakeInputValue( InputValue ) );
     }
 
-    const TArray<UInteractiveStoryboardPanel*> Panels = BoardPtr->GetPanels();
+    const TArray<UInteractiveStoryboardPanel*> Panels = FocusedBoard->GetPanels();
     for( const UInteractiveStoryboardPanel* Panel : Panels )
     {
         if( Panel )
@@ -257,7 +257,7 @@ FInteractiveStoryboardBoardEditorViewModel::GetNodes() const
         }
     }
 
-    for( const FName& OutputValue : BoardPtr->GetOutputValues() )
+    for( const FName& OutputValue : FocusedBoard->GetOutputValues() )
     {
         Nodes.Add( FInteractiveStoryboardBoardEditorNodeKey::MakeOutputValue( OutputValue ) );
     }
@@ -268,19 +268,19 @@ FInteractiveStoryboardBoardEditorViewModel::GetNodes() const
 FText
 FInteractiveStoryboardBoardEditorViewModel::GetNodeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
 {
-    if( !IsBoardNode( Node ) )
+    if( !IsFocusedBoardNode( Node ) )
         return FText::GetEmpty();
 
     if( Node.Kind != EInteractiveStoryboardBoardEditorNodeKind::Panel )
         return FText::FromName( Node.Value );
 
-    return GetBoard()->GetPanelDisplayName( FindPanel( Node ) );
+    return GetFocusedBoard()->GetPanelDisplayName( FindPanel( Node ) );
 }
 
 FText
 FInteractiveStoryboardBoardEditorViewModel::GetNodeEditableName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
 {
-    if( !IsBoardNode( Node ) )
+    if( !IsFocusedBoardNode( Node ) )
         return FText::GetEmpty();
 
     if( Node.Kind != EInteractiveStoryboardBoardEditorNodeKind::Panel )
@@ -292,7 +292,7 @@ FInteractiveStoryboardBoardEditorViewModel::GetNodeEditableName( const FInteract
 FText
 FInteractiveStoryboardBoardEditorViewModel::GetNodeTypeName( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
 {
-    if( !IsBoardNode( Node ) )
+    if( !IsFocusedBoardNode( Node ) )
         return FText::GetEmpty();
 
     switch( Node.Kind )
@@ -320,7 +320,7 @@ FInteractiveStoryboardBoardEditorViewModel::SetSelectedNodes( const TArray<FInte
     TArray<FInteractiveStoryboardBoardEditorNodeKey> NewSelectedNodes;
     for( const FInteractiveStoryboardBoardEditorNodeKey& Node : Nodes )
     {
-        if( IsBoardNode( Node ) )
+        if( IsFocusedBoardNode( Node ) )
         {
             NewSelectedNodes.AddUnique( Node );
         }
@@ -338,7 +338,7 @@ FInteractiveStoryboardBoardEditorViewModel::SetSelectedNodes( const TArray<FInte
 bool
 FInteractiveStoryboardBoardEditorViewModel::ValidateSelection()
 {
-    // SetSelectedNodes() ignores the nodes which are not in the board anymore
+    // SetSelectedNodes() ignores the nodes which are not in the focused board anymore
     const TArray<FInteractiveStoryboardBoardEditorNodeKey> Nodes = SelectedNodes;
     return SetSelectedNodes( Nodes );
 }
@@ -354,13 +354,13 @@ FInteractiveStoryboardBoardEditorViewModel::GetDetailsObjects() const
 {
     TArray<UObject*> Objects;
 
-    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return Objects;
 
     if( SelectedNodes.IsEmpty() )
     {
-        Objects.Add( BoardPtr );
+        Objects.Add( FocusedBoard );
         return Objects;
     }
 
@@ -378,11 +378,11 @@ FInteractiveStoryboardBoardEditorViewModel::GetDetailsObjects() const
 bool
 FInteractiveStoryboardBoardEditorViewModel::AddInputValue( const FIntPoint& Position )
 {
-    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return false;
 
-    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( *BoardPtr, Position );
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( *FocusedBoard, Position );
     SetSelectedNodes( { FInteractiveStoryboardBoardEditorNodeKey::MakeInputValue( Value ) } );
 
     return true;
@@ -391,11 +391,11 @@ FInteractiveStoryboardBoardEditorViewModel::AddInputValue( const FIntPoint& Posi
 bool
 FInteractiveStoryboardBoardEditorViewModel::AddOutputValue( const FIntPoint& Position )
 {
-    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return false;
 
-    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue( *BoardPtr, Position );
+    const FName Value = FInteractiveStoryboardBoardEditorOperations::AddNewOutputValue( *FocusedBoard, Position );
     SetSelectedNodes( { FInteractiveStoryboardBoardEditorNodeKey::MakeOutputValue( Value ) } );
 
     return true;
@@ -404,11 +404,11 @@ FInteractiveStoryboardBoardEditorViewModel::AddOutputValue( const FIntPoint& Pos
 bool
 FInteractiveStoryboardBoardEditorViewModel::AddPanel( TSubclassOf<UInteractiveStoryboardPanel> PanelClass, const FIntPoint& Position )
 {
-    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return false;
 
-    const UInteractiveStoryboardPanel* Panel = FInteractiveStoryboardBoardEditorOperations::AddPanel( *BoardPtr, PanelClass, Position );
+    const UInteractiveStoryboardPanel* Panel = FInteractiveStoryboardBoardEditorOperations::AddPanel( *FocusedBoard, PanelClass, Position );
     if( !Panel )
         return false;
 
@@ -420,17 +420,17 @@ FInteractiveStoryboardBoardEditorViewModel::AddPanel( TSubclassOf<UInteractiveSt
 bool
 FInteractiveStoryboardBoardEditorViewModel::CanRenameNode(const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName, FText* OutReason ) const
 {
-    const UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    const UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return false;
 
     const FName NewValue( *NewName.ToString().TrimStartAndEnd() );
     switch( Node.Kind )
     {
         case EInteractiveStoryboardBoardEditorNodeKind::InputValue:
-            return FInteractiveStoryboardBoardEditorOperations::CanRenameInputValue( *BoardPtr, Node.Value, NewValue, OutReason );
+            return FInteractiveStoryboardBoardEditorOperations::CanRenameInputValue( *FocusedBoard, Node.Value, NewValue, OutReason );
         case EInteractiveStoryboardBoardEditorNodeKind::OutputValue:
-            return FInteractiveStoryboardBoardEditorOperations::CanRenameOutputValue( *BoardPtr, Node.Value, NewValue, OutReason );
+            return FInteractiveStoryboardBoardEditorOperations::CanRenameOutputValue( *FocusedBoard, Node.Value, NewValue, OutReason );
         case EInteractiveStoryboardBoardEditorNodeKind::Panel:
             return FindPanel( Node ) != nullptr;
     }
@@ -441,13 +441,13 @@ FInteractiveStoryboardBoardEditorViewModel::CanRenameNode(const FInteractiveStor
 bool
 FInteractiveStoryboardBoardEditorViewModel::RenameNode( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName, FText* OutReason )
 {
-    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return false;
 
     const FString TrimmedName = NewName.ToString().TrimStartAndEnd();
     if( Node.Kind == EInteractiveStoryboardBoardEditorNodeKind::Panel )
-        return FInteractiveStoryboardBoardEditorOperations::RenamePanel( *BoardPtr, FindPanel( Node ), FText::FromString( TrimmedName ) );
+        return FInteractiveStoryboardBoardEditorOperations::RenamePanel( *FocusedBoard, FindPanel( Node ), FText::FromString( TrimmedName ) );
 
     const bool bIsInput = Node.Kind == EInteractiveStoryboardBoardEditorNodeKind::InputValue;
     const FName NewValue( *TrimmedName );
@@ -464,8 +464,8 @@ FInteractiveStoryboardBoardEditorViewModel::RenameNode( const FInteractiveStoryb
     {
         TGuardValue<bool> EditingGuard( bIsEditing, true );
         bIsRenamed = bIsInput
-            ? FInteractiveStoryboardBoardEditorOperations::RenameInputValue( *BoardPtr, Node.Value, NewValue, OutReason )
-            : FInteractiveStoryboardBoardEditorOperations::RenameOutputValue( *BoardPtr, Node.Value, NewValue, OutReason );
+            ? FInteractiveStoryboardBoardEditorOperations::RenameInputValue( *FocusedBoard, Node.Value, NewValue, OutReason )
+            : FInteractiveStoryboardBoardEditorOperations::RenameOutputValue( *FocusedBoard, Node.Value, NewValue, OutReason );
     }
 
     if( bIsRenamed )
@@ -479,8 +479,8 @@ FInteractiveStoryboardBoardEditorViewModel::RenameNode( const FInteractiveStoryb
 int32
 FInteractiveStoryboardBoardEditorViewModel::DeleteSelectedNodes()
 {
-    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return 0;
 
     int32 DeletedCount = 0;
@@ -494,13 +494,13 @@ FInteractiveStoryboardBoardEditorViewModel::DeleteSelectedNodes()
             switch( Node.Kind )
             {
                 case EInteractiveStoryboardBoardEditorNodeKind::InputValue:
-                    bIsDeleted = FInteractiveStoryboardBoardEditorOperations::RemoveInputValue( *BoardPtr, Node.Value );
+                    bIsDeleted = FInteractiveStoryboardBoardEditorOperations::RemoveInputValue( *FocusedBoard, Node.Value );
                     break;
                 case EInteractiveStoryboardBoardEditorNodeKind::OutputValue:
-                    bIsDeleted = FInteractiveStoryboardBoardEditorOperations::RemoveOutputValue( *BoardPtr, Node.Value );
+                    bIsDeleted = FInteractiveStoryboardBoardEditorOperations::RemoveOutputValue( *FocusedBoard, Node.Value );
                     break;
                 case EInteractiveStoryboardBoardEditorNodeKind::Panel:
-                    bIsDeleted = FInteractiveStoryboardBoardEditorOperations::RemovePanel( *BoardPtr, FindPanel( Node ) );
+                    bIsDeleted = FInteractiveStoryboardBoardEditorOperations::RemovePanel( *FocusedBoard, FindPanel( Node ) );
                     break;
             }
 
@@ -519,8 +519,8 @@ FInteractiveStoryboardBoardEditorViewModel::DeleteSelectedNodes()
 int32
 FInteractiveStoryboardBoardEditorViewModel::DuplicateSelectedPanels( const FIntPoint& Offset )
 {
-    UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr )
+    UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard )
         return 0;
 
     TArray<UInteractiveStoryboardPanel*> Panels;
@@ -535,7 +535,7 @@ FInteractiveStoryboardBoardEditorViewModel::DuplicateSelectedPanels( const FIntP
     TArray<UInteractiveStoryboardPanel*> Duplicates;
     {
         TGuardValue<bool> EditingGuard( bIsEditing, true );
-        Duplicates = FInteractiveStoryboardBoardEditorOperations::DuplicatePanels( *BoardPtr, Panels, Offset );
+        Duplicates = FInteractiveStoryboardBoardEditorOperations::DuplicatePanels( *FocusedBoard, Panels, Offset );
     }
 
     if( Duplicates.IsEmpty() )
@@ -554,11 +554,11 @@ FInteractiveStoryboardBoardEditorViewModel::DuplicateSelectedPanels( const FIntP
 UInteractiveStoryboardPanel*
 FInteractiveStoryboardBoardEditorViewModel::FindPanel( const FInteractiveStoryboardBoardEditorNodeKey& Node ) const
 {
-    const UInteractiveStoryboardBoard* BoardPtr = GetBoard();
-    if( !BoardPtr || Node.Kind != EInteractiveStoryboardBoardEditorNodeKind::Panel )
+    const UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
+    if( !FocusedBoard || Node.Kind != EInteractiveStoryboardBoardEditorNodeKind::Panel )
         return nullptr;
 
-    return BoardPtr->FindPanel( Node.PanelId );
+    return FocusedBoard->FindPanel( Node.PanelId );
 }
 
 bool
@@ -589,7 +589,7 @@ FInteractiveStoryboardBoardEditorViewModel::SetFocus( TArray<FFocusStep> NewFocu
     Focus = MoveTemp( NewFocus );
 
     // The focus is the last way to enter the focused board; the destroyed boards are forgotten
-    const UInteractiveStoryboardBoard* FocusedBoard = GetBoard();
+    const UInteractiveStoryboardBoard* FocusedBoard = GetFocusedBoard();
     VisitedFocuses.RemoveAll( [FocusedBoard]( const TArray<FFocusStep>& Visited ) { return !Visited.Last().Board.IsValid() || Visited.Last().Board.Get() == FocusedBoard; } );
     VisitedFocuses.Add( Focus );
 
@@ -597,7 +597,7 @@ FInteractiveStoryboardBoardEditorViewModel::SetFocus( TArray<FFocusStep> NewFocu
     SelectedNodes.Reset();
     for( const FInteractiveStoryboardBoardEditorNodeKey& Node : NewSelection )
     {
-        if( IsBoardNode( Node ) )
+        if( IsFocusedBoardNode( Node ) )
         {
             SelectedNodes.AddUnique( Node );
         }
