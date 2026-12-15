@@ -226,26 +226,25 @@ struct FAlteredPathRecord
 
 static void
 CutPath( FOdysseyVectorPath* iPath
-       , const ::ULIS::FVec2D& iCutLineP0
-       , const ::ULIS::FVec2D& iCutLineP1
+       , const FVector2D& iCutLineP0
+       , const FVector2D& iCutLineP1
        , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
        , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
        , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray )
 {
     BLMatrix2D& inverseWorldMatrix = iPath->GetInverseWorldMatrix();
-    BLPoint localP0 = inverseWorldMatrix.map_point( iCutLineP0.x, iCutLineP0.y );
-    BLPoint localP1 = inverseWorldMatrix.map_point( iCutLineP1.x, iCutLineP1.y );
+    BLPoint localP0 = inverseWorldMatrix.map_point( iCutLineP0.X, iCutLineP0.Y );
+    BLPoint localP1 = inverseWorldMatrix.map_point( iCutLineP1.X, iCutLineP1.Y );
     double xmin = ::ULIS::FMath::Min( localP0.x, localP1.x );
     double ymin = ::ULIS::FMath::Min( localP0.y, localP1.y );
     double xmax = ::ULIS::FMath::Max( localP0.x, localP1.x );
     double ymax = ::ULIS::FMath::Max( localP0.y, localP1.y );
-    ::ULIS::FRectD rect = ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
-    ::ULIS::FRectD isxRect;
+    FBox2D rect = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 
-    if( FOdysseyVector::IntersectRegions<double>( rect, iPath->GetBBox( false, false ), &isxRect ) )
+    if( rect.Overlap( iPath->GetBBox( false, false ) ).GetArea() > 0 )
     {
-        iPath->Cut( ::ULIS::FVec2D( localP0.x, localP0.y )
-                  , ::ULIS::FVec2D( localP1.x, localP1.y )
+        iPath->Cut( FVector2D( localP0.x, localP0.y )
+                  , FVector2D( localP1.x, localP1.y )
                   , oAddedVertexArray
                   , oAddedSegmentArray
                   , oRemovedSegmentArray );
@@ -431,9 +430,9 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpAddPoint( FOdysseyVectorGroupP
     {
         BLPoint point = pickedSegment->GetOwner()->GetInverseWorldMatrix().map_point( iPointInTexture.x
                                                                                    , iPointInTexture.y );
-        ::ULIS::FVec2D projectedPoint;
-        double projectedPointT = pickedSegment->ProjectConstrained( ::ULIS::FVec2D( point.x
-                                                                                  , point.y )
+        FVector2D projectedPoint = FVector2D::ZeroVector;
+        double projectedPointT = pickedSegment->ProjectConstrained( FVector2D( point.x
+                                                                             , point.y )
                                                                     , projectedPoint );
         std::vector<FOdysseyVectorVertex*> newVertexArray;
         std::vector<FOdysseyVectorSegment*> newSegmentArray;
@@ -763,7 +762,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownVector( FOdysseyVectorGroupP
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        mPointInTextureAtDown = ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y );
+        mPointInTextureAtDown = FVector2D( iPointInTexture.x, iPointInTexture.y );
 
         mPathEditHUD->SetCutLineP0( iPointInTexture.x, iPointInTexture.y );
         mPathEditHUD->SetCutLineP1( iPointInTexture.x, iPointInTexture.y );
@@ -797,14 +796,14 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseHoverVector( FOdysseyVectorGroup
 void
 UOdysseyPainterEditorVectorPathEditTool::DragVertexHandle( FOdysseyVectorVertex *iVertex
                                                          , double iOriginalRadius
-                                                         , const ::ULIS::FVec2D& iPointInTexture
+                                                         , const FVector2D& iPointInTexture
                                                          , bool iWidenAllAlong )
 {
     FOdysseyVectorPath* path = iVertex->GetOwnerAsPath();
-    ::ULIS::FVec2D localMouse = FOdysseyVector::MapPoint( path->GetInverseWorldMatrix()
-                                                        , iPointInTexture );
-    double ratio = ( ::ULIS::FVec2D( iVertex->GetX() - localMouse.x
-                                   , iVertex->GetY() - localMouse.y ).Distance() ) / iVertex->GetRadius();
+    FVector2D localMouse = FOdysseyVector::MapPoint( path->GetInverseWorldMatrix()
+                                                   , iPointInTexture );
+    double ratio = ( FVector2D( iVertex->GetX() - localMouse.X
+                              , iVertex->GetY() - localMouse.Y ).Length() ) / iVertex->GetRadius();
 
     if( iWidenAllAlong )
     {
@@ -853,14 +852,14 @@ void
 UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupPaint* iScene
                                                           , const FOdysseyPoint& iPointInTexture )
 {
-    double deltaX = iPointInTexture.x - mPointInTextureAtDown.x;
-    double deltaY = iPointInTexture.y - mPointInTextureAtDown.y;
+    double deltaX = iPointInTexture.x - mPointInTextureAtDown.X;
+    double deltaY = iPointInTexture.y - mPointInTextureAtDown.Y;
 
 /*
-    static ::ULIS::FRectI oldInvalidatedArea = { 0, 0, 0, 0 };
-    ::ULIS::FRectD localInvalidatedArea = { 0, 0, 0, 0 };
-    ::ULIS::FRectI invalidatedArea;
-    ::ULIS::FRectI totalInvalidatedArea;
+    static FIntRect oldInvalidatedArea;
+    FBox2D localInvalidatedArea = FBox2D( ForceInit );
+    FIntRect invalidatedArea;
+    FIntRect totalInvalidatedArea;
     BLPoint worldAreaP1;
     BLPoint worldAreaP2;
 
@@ -886,10 +885,10 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
             if( snappedPointArray[0]->GetClass() == FOdysseyVectorVertex::StaticClass() )
             {
                 FOdysseyVectorVertex* snappedVertex = static_cast<FOdysseyVectorVertex*>(snappedPointArray[0]);
-                ::ULIS::FVec2D snappedVertexWorldCoords = snappedVertex->GetWorldCoords();
+                FVector2D snappedVertexWorldCoords = snappedVertex->GetWorldCoords();
 
-                pointInTextureX = snappedVertexWorldCoords.x;
-                pointInTextureY = snappedVertexWorldCoords.y;
+                pointInTextureX = snappedVertexWorldCoords.X;
+                pointInTextureY = snappedVertexWorldCoords.Y;
             }
         }
         */
@@ -902,7 +901,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
 
                 DragVertexHandle( vertex
                                 , mPickedVertexRadiusArray[i]
-                                , ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y )
+                                , FVector2D( iPointInTexture.x, iPointInTexture.y )
                                 , WidenAllAlong && ( mPickedVertexArray.size() == 1 ) );
             }
         }
@@ -914,8 +913,8 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
                 FOdysseyVectorVertex *vertex = mPickedVertexArray[i];
 
                 DragVertex( vertex
-                          , mPickedVertexPositionArray[i].x
-                          , mPickedVertexPositionArray[i].y
+                          , mPickedVertexPositionArray[i].X
+                          , mPickedVertexPositionArray[i].Y
                           // we don't use iPointInTexture.deltaPosition because for some reason,
                           // the readings are not good when a key is pressed.
                           , deltaX
@@ -931,8 +930,8 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
                 FOdysseyVectorHandleSegment *handle = mPickedHandleArray[i];
 
                 DragSegmentHandle( handle
-                                 , mPickedHandlePositionArray[i].x
-                                 , mPickedHandlePositionArray[i].y
+                                 , mPickedHandlePositionArray[i].X
+                                 , mPickedHandlePositionArray[i].Y
                                  // we don't use iPointInTexture.deltaPosition because for some reason,
                                  // the readings are not good when a key is pressed.
                                  , deltaX
@@ -967,7 +966,7 @@ UOdysseyPainterEditorVectorPathEditTool::PickObjects( FOdysseyVectorGroupPaint* 
 {
     FOdysseyVectorCell* vectorCell = iScene->GetCell();
     std::vector<FOdysseyVectorObject*> pickedObjectArray;
-    ::ULIS::FRectD roi;
+    FBox2D roi = FBox2D( ForceInit );
 
     // needed for valid GUndo pointer
     GEditor->BeginTransaction(LOCTEXT("vector-path-edit-tool.transaction.select-object","Vector Path Edit Tool"));

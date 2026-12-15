@@ -119,13 +119,13 @@ UOdysseyPainterEditorVectorCutTool::OnMouseDownVector( FOdysseyVectorGroupPaint*
         switch( Shapes.GetActiveShapeType() )
         {
             case EOdysseyShapeType::kLine :
-                mPointArray.resize( 2 );
+                mPointArray.resize( 2, FVector2D::ZeroVector );
 
-                mPointArray[0] = mPointArray[1] = ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y );
+                mPointArray[0] = mPointArray[1] = FVector2D( iPointInTexture.x, iPointInTexture.y );
             break;
 
             default:
-                mPointArray.push_back( ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y ) );
+                mPointArray.push_back( FVector2D( iPointInTexture.x, iPointInTexture.y ) );
             break;
         }
     }
@@ -139,19 +139,19 @@ void
 UOdysseyPainterEditorVectorCutTool::OnMouseDragVector( FOdysseyVectorGroupPaint* iScene
                                                      , const FOdysseyPoint& iPointInTexture )
 {
-    //::ULIS::FRectI redrawRegion = { 0, 0, 0, 0 };
+    //FIntRect redrawRegion;
 
     if ( ( mIsLayerHovered )
       && ( iPointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE ) )
     {
-        ::ULIS::FVec2D point = { iPointInTexture.x, iPointInTexture.y };
+        FVector2D point = { iPointInTexture.x, iPointInTexture.y };
 
         switch( Shapes.GetActiveShapeType() )
         {
             case EOdysseyShapeType::kRectangle:
             case EOdysseyShapeType::kEllipse :
             {
-                ::ULIS::FVec2D downPoint = mPointArray[0];
+                FVector2D downPoint = mPointArray[0];
 
                 mPointArray.clear();
                 mPointArray.push_back( downPoint );
@@ -176,10 +176,10 @@ UOdysseyPainterEditorVectorCutTool::OnMouseDragVector( FOdysseyVectorGroupPaint*
     //iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
 }
 
-::ULIS::FRectD
+FBox2D
 UOdysseyPainterEditorVectorCutTool::GenerateMask( bool iStroke )
 {
-    ::ULIS::FRectD roi = ::ULIS::FRectD::FromXYWH( 0, 0, 0, 0 );
+    FBox2D roi = FBox2D( ForceInit );
 
     mPickHUD->ClearMask();
 
@@ -189,22 +189,22 @@ UOdysseyPainterEditorVectorCutTool::GenerateMask( bool iStroke )
         {
             case EOdysseyShapeType::kRectangle:
             {
-                double xmin = ::ULIS::FMath::Min( mPointArray[0].x, mPointArray[1].x );
-                double ymin = ::ULIS::FMath::Min( mPointArray[0].y, mPointArray[1].y );
-                double xmax = ::ULIS::FMath::Max( mPointArray[0].x, mPointArray[1].x );
-                double ymax = ::ULIS::FMath::Max( mPointArray[0].y, mPointArray[1].y );
-                ::ULIS::FRectD rect = ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+                double xmin = ::ULIS::FMath::Min( mPointArray[0].X, mPointArray[1].X );
+                double ymin = ::ULIS::FMath::Min( mPointArray[0].Y, mPointArray[1].Y );
+                double xmax = ::ULIS::FMath::Max( mPointArray[0].X, mPointArray[1].X );
+                double ymax = ::ULIS::FMath::Max( mPointArray[0].Y, mPointArray[1].Y );
+                FBox2D rect = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 
                 return mPickHUD->GenerateRectangleMask( rect, iStroke );
             }
 
             case EOdysseyShapeType::kEllipse:
             {
-                ::ULIS::FVec2D diagonal = ::ULIS::FVec2D( mPointArray[1] - mPointArray[0] );
+                FVector2D diagonal = FVector2D( mPointArray[1] - mPointArray[0] );
 
-                return mPickHUD->GenerateCircleMask( mPointArray[0].x
-                                                   , mPointArray[0].y
-                                                   , diagonal.Distance()
+                return mPickHUD->GenerateCircleMask( mPointArray[0].X
+                                                   , mPointArray[0].Y
+                                                   , diagonal.Length()
                                                    , iStroke );
             }
 
@@ -230,7 +230,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVectorObjectMode( FOdysseyVectorGro
                                                              , const FKey& iKey )
 {
     std::vector<FOdysseyVectorObject*> pickedObjectArray;
-    ::ULIS::FRectD roi;
+    FBox2D roi = FBox2D( ForceInit );
 
     // deselect all if control key is not pressed
     if( FSlateApplication::Get().GetModifierKeys().IsControlDown() == false )
@@ -302,7 +302,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVectorObjectMode( FOdysseyVectorGro
 
 void
 UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
-                                            , const ::ULIS::FRectD& iErasureArea
+                                            , const FBox2D& iErasureArea
                                             , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
                                             , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
                                             , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
@@ -328,11 +328,9 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
               if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
               {
                   FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-                  ::ULIS::FRectD pathWorldBBox = path->GetBBox( false, true );
+                  FBox2D pathWorldBBox = path->GetBBox( false, true );
 
-                  if( FOdysseyVector::IntersectRegions<double>( pathWorldBBox
-                                                              , iErasureArea
-                                                              , nullptr ) )
+                  if( pathWorldBBox.Overlap( iErasureArea ).GetArea() > 0 )
                   {
                       if( path->Erase( oAddedObjectArray
                                       , oAddedVertexArray
@@ -393,7 +391,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVector( FOdysseyVectorGroupPaint* i
         return false;
 
     FOdysseyVectorCell* vectorCell = iScene->GetCell();
-    ::ULIS::FRectD roi;
+    FBox2D roi = FBox2D( ForceInit );
 
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( ( mIsLayerHovered )
@@ -420,7 +418,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVector( FOdysseyVectorGroupPaint* i
     return true;
 }
 
-std::vector<::ULIS::FVec2D>&
+std::vector<FVector2D>&
 UOdysseyPainterEditorVectorCutTool::GetPointArray()
 {
     return mPointArray;

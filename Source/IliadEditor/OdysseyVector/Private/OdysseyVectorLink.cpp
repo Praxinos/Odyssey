@@ -34,29 +34,29 @@ FOdysseyVectorLink::GetPoint( int iPointNum )
 double
 FOdysseyVectorLink::GetStraightDistance()
 {
-    ::ULIS::FVec2D vec = { mPoint[1]->GetX() - mPoint[0]->GetX(),
-                           mPoint[1]->GetY() - mPoint[0]->GetY() };
+    FVector2D vec = { mPoint[1]->GetX() - mPoint[0]->GetX(),
+                      mPoint[1]->GetY() - mPoint[0]->GetY() };
 
-    return vec.Distance();
+    return vec.Length();
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorLink::GetVector( FOdysseyVectorPoint* iPoint, bool iNormalize )
 {
-    ::ULIS::FVec2D vec = GetVector( iNormalize );
+    FVector2D vec = GetVector( iNormalize );
 
     return ( iPoint == mPoint[0] ) ? vec : -vec;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorLink::GetVector( bool iNormalize )
 {
-    ::ULIS::FVec2D vec = ::ULIS::FVec2D( mPoint[1]->GetX() - mPoint[0]->GetX()
-                                       , mPoint[1]->GetY() - mPoint[0]->GetY() );
+    FVector2D vec = FVector2D( mPoint[1]->GetX() - mPoint[0]->GetX()
+                             , mPoint[1]->GetY() - mPoint[0]->GetY() );
 
     if ( iNormalize == true )
     {
-        if ( vec.DistanceSquared() )
+        if ( vec.SquaredLength() )
         {
             vec.Normalize();
         }
@@ -65,13 +65,13 @@ FOdysseyVectorLink::GetVector( bool iNormalize )
     return vec;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorLink::GetPointAt ( double t )
 {
-    ::ULIS::FVec2D vec = ::ULIS::FVec2D( mPoint[1]->GetX() - mPoint[0]->GetX()
-                                       , mPoint[1]->GetY() - mPoint[0]->GetY() );
-    ::ULIS::FVec2D pointAt = ::ULIS::FVec2D( mPoint[0]->GetX() + ( vec.x * t )
-                                           , mPoint[0]->GetY() + ( vec.y * t ) );
+    FVector2D vec = FVector2D( mPoint[1]->GetX() - mPoint[0]->GetX()
+                             , mPoint[1]->GetY() - mPoint[0]->GetY() );
+    FVector2D pointAt = FVector2D( mPoint[0]->GetX() + ( vec.X * t )
+                                 , mPoint[0]->GetY() + ( vec.Y * t ) );
 
     return pointAt;
 }

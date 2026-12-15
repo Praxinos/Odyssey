@@ -236,42 +236,42 @@ FOdysseyVectorObject::UpdateShape( uint32 iUpdateFlags )
 void
 FOdysseyVectorObject::UpdateBBox()
 {
-    mBBox = ::ULIS::FRectD( 0, 0, 0, 0 );
+    mBBox = FBox2D( ForceInit );
 }
 
 void
 FOdysseyVectorObject::MakeInDepthBBox()
 {
-    ::ULIS::FRectD childrenBBox = ::ULIS::FRectD( 0, 0, 0, 0 );
+    FBox2D childrenBBox = FBox2D( ForceInit );
 
-    mInDepthBBox = ::ULIS::FRectD( 0, 0, 0, 0 );
+    mInDepthBBox = FBox2D( ForceInit );
 
     for( FOdysseyVectorObject* child : mChildrenList )
     {
-        ::ULIS::FRectD bbox = child->GetBBox( true, false );
-        ::ULIS::FVec2D p0 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), ::ULIS::FVec2D( bbox.x         , bbox.y          ) );
-        ::ULIS::FVec2D p1 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), ::ULIS::FVec2D( bbox.x + bbox.w, bbox.y          ) );
-        ::ULIS::FVec2D p2 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), ::ULIS::FVec2D( bbox.x + bbox.w, bbox.y + bbox.h ) );
-        ::ULIS::FVec2D p3 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), ::ULIS::FVec2D( bbox.x         , bbox.y + bbox.h ) );
-        ::ULIS::FRectD relativeBBox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                                , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                                , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                                , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+        FBox2D bbox = child->GetBBox( true, false );
+        FVector2D p0 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), FVector2D( bbox.Min.X         , bbox.Min.Y          ) );
+        FVector2D p1 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), FVector2D( bbox.Max.X, bbox.Min.Y          ) );
+        FVector2D p2 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), FVector2D( bbox.Max.X, bbox.Max.Y ) );
+        FVector2D p3 = FOdysseyVector::MapPoint( child->GetLocalMatrix(), FVector2D( bbox.Min.X         , bbox.Max.Y ) );
+        FBox2D relativeBBox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.X, p1.X, p2.X, p3.X )
+                                               , ::ULIS::FMath::Min4( p0.Y, p1.Y, p2.Y, p3.Y ) )
+                                    , FVector2D( ::ULIS::FMath::Max4( p0.X, p1.X, p2.X, p3.X )
+                                               , ::ULIS::FMath::Max4( p0.Y, p1.Y, p2.Y, p3.Y ) ) );
 
-        if( relativeBBox.Area() )
+        if( relativeBBox.GetArea() )
         {
-            childrenBBox = childrenBBox.Area() ? ( childrenBBox | relativeBBox ) : relativeBBox;
+            childrenBBox = childrenBBox.GetArea() ? ( childrenBBox + relativeBBox ) : relativeBBox;
         }
     }
 
-    if( childrenBBox.Area() )
+    if( childrenBBox.GetArea() )
     {
         mInDepthBBox = childrenBBox;
     }
 
-    if( mBBox.Area() )
+    if( mBBox.GetArea() )
     {
-        mInDepthBBox = mInDepthBBox.Area() ?  mInDepthBBox | mBBox : mBBox;
+        mInDepthBBox = mInDepthBBox.GetArea() ?  mInDepthBBox + mBBox : mBBox;
     }
 }
 
@@ -782,17 +782,17 @@ FOdysseyVectorObject::UpdateMatrix()
 
 //static
 /*
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorObject::GetBoundingBoxFromList( std::list<FOdysseyVectorObject*>& iObjectList )
 {
-    ::ULIS::FRectD bbox;
+    FBox2D bbox = FBox2D( ForceInit );
     int init = 0;
 
     for( FOdysseyVectorObject *obj : iObjectList )
     {
-        ::ULIS::FRectD objBBox = obj->GetBBox( true );
+        FBox2D objBBox = obj->GetBBox( true );
 
-        bbox = ( init == 0 ) ? objBBox : bbox | objBBox;
+        bbox = ( init == 0 ) ? objBBox : bbox + objBBox;
 
         init = 1;
     }
@@ -873,21 +873,21 @@ FOdysseyVectorObject::GetAncestorByClass( uint32 iClass, bool iAsBaseObjectClass
     return nullptr;
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorObject::GetBBox( bool iInDepth, bool iWorld )
 {
-    ::ULIS::FRectD bbox = iInDepth ? mInDepthBBox : mBBox;
+    FBox2D bbox = iInDepth ? mInDepthBBox : mBBox;
 
     if ( iWorld == true )
     {
-        BLPoint p0 = mWorldMatrix.map_point( bbox.x         , bbox.y          );
-        BLPoint p1 = mWorldMatrix.map_point( bbox.x + bbox.w, bbox.y          );
-        BLPoint p2 = mWorldMatrix.map_point( bbox.x + bbox.w, bbox.y + bbox.h );
-        BLPoint p3 = mWorldMatrix.map_point( bbox.x         , bbox.y + bbox.h );
-        ::ULIS::FRectD worldBBox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                             , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                             , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                             , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+        BLPoint p0 = mWorldMatrix.map_point( bbox.Min.X, bbox.Min.Y );
+        BLPoint p1 = mWorldMatrix.map_point( bbox.Max.X, bbox.Min.Y );
+        BLPoint p2 = mWorldMatrix.map_point( bbox.Max.X, bbox.Max.Y );
+        BLPoint p3 = mWorldMatrix.map_point( bbox.Min.X, bbox.Max.Y );
+        FBox2D worldBBox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                            , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                                 , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                            , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
 
         return worldBBox;
     }
@@ -922,7 +922,7 @@ FOdysseyVectorObject::GetLastChild()
 void
 FOdysseyVectorObject::DrawChildren( BLContext* iBLContext
                                   , FOdysseyVectorEngine* iEngine
-                                  , const ::ULIS::FRectD& iInvalidationArea
+                                  , const FBox2D& iInvalidationArea
                                   , double iCombinedOpacity
                                   , uint64 iFlags )
 {
@@ -935,7 +935,7 @@ FOdysseyVectorObject::DrawChildren( BLContext* iBLContext
 void
 FOdysseyVectorObject::DrawTags( BLContext* iBLContext
                               , FOdysseyVectorEngine* iEngine
-                              , const ::ULIS::FRectD& iInvalidationArea
+                              , const FBox2D& iInvalidationArea
                               , double iCombinedOpacity
                               , uint64 iFlags )
 {
@@ -948,7 +948,7 @@ FOdysseyVectorObject::DrawTags( BLContext* iBLContext
 void
 FOdysseyVectorObject::Draw( BLContext* iBLContext
                           , FOdysseyVectorEngine* iEngine
-                          , const ::ULIS::FRectD& iInvalidationArea
+                          , const FBox2D& iInvalidationArea
                           , double iAncestorsOpacity
                           , uint64 iFlags )
 {
@@ -1160,7 +1160,7 @@ FOdysseyVectorObject::BringForward()
 }
 
 bool
-FOdysseyVectorObject::PickShape( const ::ULIS::FRectD &iRoi
+FOdysseyVectorObject::PickShape( const FBox2D &iRoi
                                , const BLImage& iMaskImage )
 {
     return false;
@@ -1168,7 +1168,7 @@ FOdysseyVectorObject::PickShape( const ::ULIS::FRectD &iRoi
 
 FOdysseyVectorObject*
 FOdysseyVectorObject::Pick( FOdysseyVectorGroup* iSelectionSpace
-                          , const ::ULIS::FRectD &iRoi
+                          , const FBox2D &iRoi
                           , const BLImage& iMaskImage )
 {
     if( HasAncestor( iSelectionSpace ) )
@@ -1596,13 +1596,13 @@ FOdysseyVectorObject::FlipObjects( const std::list<FOdysseyVectorObject*>& iObje
                                  , double iXFactor
                                  , double iYFactor )
 {
-    ::ULIS::FVec2D axisPosition = GetPositionFromObjects( iObjectList );
+    FVector2D axisPosition = GetPositionFromObjects( iObjectList );
     BLMatrix2D inverseAxisMatrix;
     BLMatrix2D axisMatrix;
     BLMatrix2D flippingMatrix;
 
     axisMatrix.reset();
-    axisMatrix.translate( axisPosition.x, axisPosition.y );
+    axisMatrix.translate( axisPosition.X, axisPosition.Y );
 
     BLMatrix2D::invert( inverseAxisMatrix, axisMatrix );
 
@@ -1760,8 +1760,8 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
 
             for( FOdysseyVectorBucket* bucket : bucketList )
             {
-                ::ULIS::FVec2D& bucketCoords = bucket->GetCoords();
-                BLPoint bucketWorldCoords = parentWorldMatrix.map_point( bucketCoords.x, bucketCoords.y );
+                FVector2D& bucketCoords = bucket->GetCoords();
+                BLPoint bucketWorldCoords = parentWorldMatrix.map_point( bucketCoords.X, bucketCoords.Y );
 
                 // TODO: that's a lot of conversion, kowing that both PickCycle
                 // and FOdysseyVectorBucket() convert to their own space.
@@ -1799,7 +1799,7 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
 }
 
 // static
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorObject::GetPositionFromObjects( const std::list<FOdysseyVectorObject*>& iObjectList )
 {
     BLPoint averagePosition = BLPoint( 0.0f, 0.0f );
@@ -1808,9 +1808,9 @@ FOdysseyVectorObject::GetPositionFromObjects( const std::list<FOdysseyVectorObje
     {
         for( FOdysseyVectorObject* obj : iObjectList )
         {
-            ::ULIS::FRectD bbox = obj->GetBBox( false, true );
-            BLPoint middle = BLPoint( bbox.x + bbox.w * 0.5f
-                                    , bbox.y + bbox.h * 0.5f );
+            FBox2D bbox = obj->GetBBox( false, true );
+            FVector2D center = bbox.GetCenter();
+            BLPoint middle = BLPoint( center.X, center.Y );
 
             averagePosition.x += middle.x;
             averagePosition.y += middle.y;
@@ -1820,5 +1820,5 @@ FOdysseyVectorObject::GetPositionFromObjects( const std::list<FOdysseyVectorObje
         averagePosition.y /= iObjectList.size();
     }
 
-    return ::ULIS::FVec2D( averagePosition.x, averagePosition.y );
+    return FVector2D( averagePosition.x, averagePosition.y );
 }

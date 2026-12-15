@@ -71,7 +71,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCycle
          * @brief Gets this cycle's bounding box
          * @return the bounding box as a rectangle
          */
-        ::ULIS::FRectD GetBBox( bool iWorld );
+        FBox2D GetBBox( bool iWorld );
 
         /**
          * @brief Get the attached bucket, if any.
@@ -158,6 +158,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorCycle
         std::vector<FOdysseyVectorSection*> mInnerSectionArray;
         std::list<FOdysseyVectorCycle*> mChildrenList;
         FOdysseyVectorCycle* mParentCycle;
-        ::ULIS::FRectD mBBox;
+        FBox2D mBBox = FBox2D( ForceInit );
         bool mPropagated;
 };

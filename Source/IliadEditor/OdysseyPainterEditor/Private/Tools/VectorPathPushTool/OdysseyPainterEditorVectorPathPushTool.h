@@ -17,7 +17,7 @@ typedef struct _FPushedPoint
      FOdysseyVectorPoint* point;
      double distance;
      FOdysseyVectorSegment* smoothingGuideSegment;
-     ::ULIS::FVec2D originalCoords;
+     FVector2D originalCoords = FVector2D::ZeroVector;
 
      _FPushedPoint( FOdysseyVectorPoint* iPoint
                   , double iDistance

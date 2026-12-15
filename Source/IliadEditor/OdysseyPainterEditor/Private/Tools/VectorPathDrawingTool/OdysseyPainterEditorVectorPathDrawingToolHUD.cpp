@@ -83,49 +83,49 @@ FOdysseyPainterEditorVectorPathDrawingToolHUD::DrawEdge( BLContext* iBLContext
                                                        , FTracerEdge* iCurrEdge
                                                        , FTracerEdge* iNextEdge )
 {
-    ::ULIS::FVec2D prevEdgeVector = ( iPrevEdge ) ? iPrevEdge->vector : ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D currEdgeVector = ( iCurrEdge ) ? iCurrEdge->vector : ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D nextEdgeVector = ( iNextEdge ) ? iNextEdge->vector : ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D prevEdgePerpendicularVector;
-    ::ULIS::FVec2D nextEdgePerpendicularVector;
-    ::ULIS::FVec2D combinedVector = currEdgeVector;
+    FVector2D prevEdgeVector = ( iPrevEdge ) ? iPrevEdge->vector : FVector2D( 0.0f, 0.0f );
+    FVector2D currEdgeVector = ( iCurrEdge ) ? iCurrEdge->vector : FVector2D( 0.0f, 0.0f );
+    FVector2D nextEdgeVector = ( iNextEdge ) ? iNextEdge->vector : FVector2D( 0.0f, 0.0f );
+    FVector2D prevEdgePerpendicularVector = FVector2D::ZeroVector;
+    FVector2D nextEdgePerpendicularVector = FVector2D::ZeroVector;
+    FVector2D combinedVector = currEdgeVector;
     BLPoint pt[4];
 
     if( iPrevEdge )
     {
         combinedVector = prevEdgeVector + currEdgeVector;
 
-        if( combinedVector.DistanceSquared() )
+        if( combinedVector.SquaredLength() )
         {
             combinedVector.Normalize();
         }
     }
 
-    prevEdgePerpendicularVector = ::ULIS::FVec2D( -combinedVector.y, combinedVector.x ) * iCurrEdge->radius0;
+    prevEdgePerpendicularVector = FVector2D( -combinedVector.Y, combinedVector.X ) * iCurrEdge->radius0;
 
     if( iNextEdge )
     {
         combinedVector = currEdgeVector + nextEdgeVector;
 
-        if( combinedVector.DistanceSquared() )
+        if( combinedVector.SquaredLength() )
         {
             combinedVector.Normalize();
         }
     }
 
-    nextEdgePerpendicularVector = ::ULIS::FVec2D( -combinedVector.y, combinedVector.x ) * iCurrEdge->radius1;
+    nextEdgePerpendicularVector = FVector2D( -combinedVector.Y, combinedVector.X ) * iCurrEdge->radius1;
 
-    pt[0] = BLPoint( iCurrEdge->p0.x + prevEdgePerpendicularVector.x
-                   , iCurrEdge->p0.y + prevEdgePerpendicularVector.y );
+    pt[0] = BLPoint( iCurrEdge->p0.X + prevEdgePerpendicularVector.X
+                   , iCurrEdge->p0.Y + prevEdgePerpendicularVector.Y );
 
-    pt[1] = BLPoint( iCurrEdge->p1.x + nextEdgePerpendicularVector.x
-                   , iCurrEdge->p1.y + nextEdgePerpendicularVector.y );
+    pt[1] = BLPoint( iCurrEdge->p1.X + nextEdgePerpendicularVector.X
+                   , iCurrEdge->p1.Y + nextEdgePerpendicularVector.Y );
 
-    pt[2] = BLPoint( iCurrEdge->p1.x - nextEdgePerpendicularVector.x
-                   , iCurrEdge->p1.y - nextEdgePerpendicularVector.y );
+    pt[2] = BLPoint( iCurrEdge->p1.X - nextEdgePerpendicularVector.X
+                   , iCurrEdge->p1.Y - nextEdgePerpendicularVector.Y );
 
-    pt[3] = BLPoint( iCurrEdge->p0.x - prevEdgePerpendicularVector.x
-                   , iCurrEdge->p0.y - prevEdgePerpendicularVector.y );
+    pt[3] = BLPoint( iCurrEdge->p0.X - prevEdgePerpendicularVector.X
+                   , iCurrEdge->p0.Y - prevEdgePerpendicularVector.Y );
 
     iBLContext->fill_polygon( pt, 4 );
 
@@ -237,8 +237,8 @@ FOdysseyPainterEditorVectorPathDrawingToolHUD::Draw( BLContext* iBLContext )
             int i = n - 1;
 
             iBLContext->set_stroke_width( pointBuffer[i].radius * 2.0f );
-            iBLContext->stroke_line( pointBuffer[i].coords.x, pointBuffer[i].coords.y
-                                  , pointBuffer[n].coords.x, pointBuffer[n].coords.y );
+            iBLContext->stroke_line( pointBuffer[i].coords.X, pointBuffer[i].coords.Y
+                                  , pointBuffer[n].coords.X, pointBuffer[n].coords.Y );
         }
 
         iBLContext->set_fill_style( BLRgba32( pathcolor.R, pathcolor.G, pathcolor.B, pathcolor.A ) );

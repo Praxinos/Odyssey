@@ -42,7 +42,7 @@ FOdysseyVectorEngine::Invalidate( FOdysseyVectorGroupPaint* iScene, uint64 iExtr
 
         if( iExtraInvalidationFlags & INVALIDATE_CLEAR_ALL )
         {
-            mInvalidatedRect = ::ULIS::FRectD( 0.0f, 0.0f, 0.0f, 0.0f );
+            mInvalidatedRect = FBox2D( ForceInit );
         }
 
         mOnInvalidateDelegate.Broadcast( iScene, iExtraInvalidationFlags );
@@ -72,35 +72,25 @@ FOdysseyVectorEngine::GetBLPointPool( uint32 iSize )
     return mBLPointPool;
 }
 
-::ULIS::FRectI
-FOdysseyVectorEngine::SanitizeRect( const ::ULIS::FRectD& iRenderRect
+FIntRect
+FOdysseyVectorEngine::SanitizeRect( const FBox2D& iRenderRect
                                   , uint32 iScreenWidth
                                   , uint32 iScreenHeight )
 {
-    ::ULIS::FRectI screen = ::ULIS::FRectI( 0, 0, iScreenWidth, iScreenHeight );
-    ::ULIS::FRectI sanitizedRect;
-    ::ULIS::FRectI retRect;
-    ::ULIS::FRectI renderRectI = ::ULIS::FRectI::FromXYWH( iRenderRect.x
-                                                         , iRenderRect.y
-                                                         , ceil ( iRenderRect.w )
-                                                         , ceil ( iRenderRect.h ) );
-
-    FOdysseyVector::IntersectRegions( renderRectI
-                                    , screen
-                                    , &sanitizedRect );
+    FIntRect screen = FIntRect( 0, 0, iScreenWidth, iScreenHeight );
+    FIntRect retRect = screen;
 
     // note: if the region is 0, we also redraw everything
-    retRect = ( iRenderRect.Area() == 0.0f ) ? screen : sanitizedRect;
-
-    // sanitize
-    if( retRect.x < 0.0f )
+    if( iRenderRect.GetArea() != 0.0f )
     {
-        retRect.x = 0.0f;
-    }
+        int32 x = FMath::TruncToInt32( iRenderRect.Min.X );
+        int32 y = FMath::TruncToInt32( iRenderRect.Min.Y );
+        FVector2D size = iRenderRect.GetSize();
 
-    if( retRect.y < 0.0f )
-    {
-        retRect.y = 0.0f;
+        retRect = FIntRect( x, y, x + FMath::CeilToInt32( size.X ), y + FMath::CeilToInt32( size.Y ) );
+
+        // Clip() also gives a zero area rect when outside the screen, and keeps Min >= 0
+        retRect.Clip( screen );
     }
 
     return retRect;
@@ -157,26 +147,26 @@ FOdysseyVectorEngine::GetDrawingMutex()
 }
 */
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorEngine::Render( BLContext* iBLContext
-                            , const ::ULIS::FRectD& iRedrawRect
+                            , const FBox2D& iRedrawRect
                             , FOdysseyVectorCell* iCell
                             , uint64 iDrawingFlags )
 {
     // The thumbnail generator sometimes tries to render on cells that were removed from the layer.
     // this is a quickfix.
     if( iCell->GetLayer() == nullptr )
-        return ::ULIS::FRectD( 0.0f, 0.0f, 0.0f, 0.0F );
+        return FBox2D( ForceInit );
 
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyVectorEngine::Render);
     BLImage* image = iBLContext->target_image();
-    ::ULIS::FRectD sanitizedRect;
-    ::ULIS::FRectD screen;
+    FBox2D sanitizedRect = FBox2D( ForceInit );
+    FBox2D screen = FBox2D( ForceInit );
 
     // for some unknown reason there was a case where the proxy, at the loading of the file, called this func
     // and image was nullptr. check it.
     if( image == nullptr )
-        return ::ULIS::FRectD( 0.0f, 0.0f, 0.0f, 0.0F );
+        return FBox2D( ForceInit );
 
     mDrawingMutex.lock();
 
@@ -206,7 +196,7 @@ FOdysseyVectorEngine::Render( BLContext* iBLContext
 
     if( scene->IsVisible( false ) )
     {
-        if( sanitizedRect.Area() )
+        if( sanitizedRect.GetArea() )
         {
             BLRgba32 blFillColor;
             FColor fillColor = ( iDrawingFlags & FOdysseyVectorEngine::DRAWING_IGNORECOLOR ) ? scene->GetMonochromeColor()
@@ -223,17 +213,17 @@ FOdysseyVectorEngine::Render( BLContext* iBLContext
 
             iBLContext->set_fill_style( blFillColor );
 
-            iBLContext->clip_to_rect( BLRect( sanitizedRect.x - 1
-                                            , sanitizedRect.y - 1
-                                            , sanitizedRect.w + 2
-                                            , sanitizedRect.h + 2 ) );
+            iBLContext->clip_to_rect( BLRect( sanitizedRect.Min.X - 1
+                                            , sanitizedRect.Min.Y - 1
+                                            , sanitizedRect.GetSize().X + 2
+                                            , sanitizedRect.GetSize().Y + 2 ) );
             // Note: we enlarge the block 1 pixel because when FOdysseyVectorBlock renders,
             // the rect seems to be 1 pixel larger. If we don't do this, then the block
             // isn't filled fully and this creates an artefact on the screen.
-            iBLContext->fill_rect( BLRect( sanitizedRect.x - 1
-                                        , sanitizedRect.y - 1
-                                        , sanitizedRect.w + 2
-                                        , sanitizedRect.h + 2 ) );
+            iBLContext->fill_rect( BLRect( sanitizedRect.Min.X - 1
+                                        , sanitizedRect.Min.Y - 1
+                                        , sanitizedRect.GetSize().X + 2
+                                        , sanitizedRect.GetSize().Y + 2 ) );
 
             scene->Draw( iBLContext, this, sanitizedRect, 1.0f, iDrawingFlags );
 
@@ -298,7 +288,7 @@ FOdysseyVectorEngine::Render( BLContext* iBLContext
     // reset invalidation region
     // ( refresh the whole screen at next iteration unless this is set
     // to some value ).
-    //mInvalidatedRect = ::ULIS::FRectD( 0, 0, 0, 0 );
+    //mInvalidatedRect = FBox2D( ForceInit );
     // this resets the rect to its default size
     iCell->SetPendingRedraw( false );
 
@@ -751,7 +741,7 @@ static inline void TraceHorizontalLine ( const FHorizontalLine *hline
 
 void
 FOdysseyVectorEngine::FillQuad( BLContext* iBLContext
-                              , const ::ULIS::FVec2D* iPoint
+                              , const FVector2D* iPoint
                               , const double* iU
                               , const double* iV
                               , double iOpacity
@@ -767,25 +757,25 @@ FOdysseyVectorEngine::FillQuad( BLContext* iBLContext
     if( iOpacity )
     {
         const BLMatrix2D& user_transform = iBLContext->user_transform();
-        BLPoint worldPoint[4] = { user_transform.map_point( iPoint[0].x, iPoint[0].y )
-                                , user_transform.map_point( iPoint[1].x, iPoint[1].y )
-                                , user_transform.map_point( iPoint[2].x, iPoint[2].y )
-                                , user_transform.map_point( iPoint[3].x, iPoint[3].y ) };
-        ::ULIS::FVec2I intPt[4] = { { (int32)worldPoint[0].x, (int32)worldPoint[0].y }
+        BLPoint worldPoint[4] = { user_transform.map_point( iPoint[0].X, iPoint[0].Y )
+                                , user_transform.map_point( iPoint[1].X, iPoint[1].Y )
+                                , user_transform.map_point( iPoint[2].X, iPoint[2].Y )
+                                , user_transform.map_point( iPoint[3].X, iPoint[3].Y ) };
+        FIntPoint intPt[4] = { { (int32)worldPoint[0].x, (int32)worldPoint[0].y }
                                   , { (int32)worldPoint[1].x, (int32)worldPoint[1].y }
                                   , { (int32)worldPoint[2].x, (int32)worldPoint[2].y }
                                   , { (int32)worldPoint[3].x, (int32)worldPoint[3].y } };
-        int32 xmin = intPt[0].x;
-        int32 xmax = intPt[0].x;
-        int32 ymin = intPt[0].y;
-        int32 ymax = intPt[0].y;
+        int32 xmin = intPt[0].X;
+        int32 xmax = intPt[0].X;
+        int32 ymin = intPt[0].Y;
+        int32 ymax = intPt[0].Y;
 
         for( int i = 1; i < 4; i++ )
         {
-            if( intPt[i].x < xmin ) xmin = intPt[i].x;
-            if( intPt[i].x > xmax ) xmax = intPt[i].x;
-            if( intPt[i].y < ymin ) ymin = intPt[i].y;
-            if( intPt[i].y > ymax ) ymax = intPt[i].y;
+            if( intPt[i].X < xmin ) xmin = intPt[i].X;
+            if( intPt[i].X > xmax ) xmax = intPt[i].X;
+            if( intPt[i].Y < ymin ) ymin = intPt[i].Y;
+            if( intPt[i].Y > ymax ) ymax = intPt[i].Y;
         }
 
         // don't draw if quad is outside the screen
@@ -811,7 +801,7 @@ FOdysseyVectorEngine::FillQuad( BLContext* iBLContext
 
 void
 FOdysseyVectorEngine::FillTriangle( BLContext* iBLContext
-                                  , const ::ULIS::FVec2D* iPoint
+                                  , const FVector2D* iPoint
                                   , const double* iU
                                   , const double* iV
                                   , double iOpacity
@@ -827,23 +817,23 @@ FOdysseyVectorEngine::FillTriangle( BLContext* iBLContext
     if( iOpacity )
     {
         const BLMatrix2D& user_transform = iBLContext->user_transform();
-        BLPoint worldPoint[3] = { user_transform.map_point( iPoint[0].x, iPoint[0].y )
-                                , user_transform.map_point( iPoint[1].x, iPoint[1].y )
-                                , user_transform.map_point( iPoint[2].x, iPoint[2].y ) };
-        ::ULIS::FVec2I intPt[3] = { { (int32)worldPoint[0].x, (int32)worldPoint[0].y }
+        BLPoint worldPoint[3] = { user_transform.map_point( iPoint[0].X, iPoint[0].Y )
+                                , user_transform.map_point( iPoint[1].X, iPoint[1].Y )
+                                , user_transform.map_point( iPoint[2].X, iPoint[2].Y ) };
+        FIntPoint intPt[3] = { { (int32)worldPoint[0].x, (int32)worldPoint[0].y }
                                   , { (int32)worldPoint[1].x, (int32)worldPoint[1].y }
                                   , { (int32)worldPoint[2].x, (int32)worldPoint[2].y } };
-        int32 xmin = intPt[0].x;
-        int32 xmax = intPt[0].x;
-        int32 ymin = intPt[0].y;
-        int32 ymax = intPt[0].y;
+        int32 xmin = intPt[0].X;
+        int32 xmax = intPt[0].X;
+        int32 ymin = intPt[0].Y;
+        int32 ymax = intPt[0].Y;
 
         for( int i = 1; i < 3; i++ )
         {
-            if( intPt[i].x < xmin ) xmin = intPt[i].x;
-            if( intPt[i].x > xmax ) xmax = intPt[i].x;
-            if( intPt[i].y < ymin ) ymin = intPt[i].y;
-            if( intPt[i].y > ymax ) ymax = intPt[i].y;
+            if( intPt[i].X < xmin ) xmin = intPt[i].X;
+            if( intPt[i].X > xmax ) xmax = intPt[i].X;
+            if( intPt[i].Y < ymin ) ymin = intPt[i].Y;
+            if( intPt[i].Y > ymax ) ymax = intPt[i].Y;
         }
 
         // don't draw if quad is outside the screen
@@ -868,7 +858,7 @@ FOdysseyVectorEngine::FillTriangle( BLContext* iBLContext
 }
 
 void
-FOdysseyVectorEngine::TracePolygon( const ::ULIS::FVec2I* iPoint
+FOdysseyVectorEngine::TracePolygon( const FIntPoint* iPoint
                                   , const double* iU
                                   , const double* iV
                                   , uint32 pointCount
@@ -882,7 +872,7 @@ FOdysseyVectorEngine::TracePolygon( const ::ULIS::FVec2I* iPoint
                                   , int32  iBrushBitsPerPixel
                                   , uint64 iPolygonDrawingFlags )
 {
-    int32 ymin = iPoint[0].y,
+    int32 ymin = iPoint[0].Y,
           ymax = ymin;
 
     for( uint32 i = 0; i < pointCount; i++ )
@@ -893,19 +883,19 @@ FOdysseyVectorEngine::TracePolygon( const ::ULIS::FVec2I* iPoint
         double vi = iV ? iV[i] : 0.0f;
         double vn = iV ? iV[n] : 0.0f;
 
-        if ( iPoint[i].y < ymin ) ymin = iPoint[i].y;
-        if ( iPoint[i].y > ymax ) ymax = iPoint[i].y;
+        if ( iPoint[i].Y < ymin ) ymin = iPoint[i].Y;
+        if ( iPoint[i].Y > ymax ) ymax = iPoint[i].Y;
 
         // always draw in the same direction (left to right ) to avoid bad overlapping
-        if( iPoint[i].x < iPoint[n].x )
+        if( iPoint[i].X < iPoint[n].X )
         {
-            TraceLine ( iPoint[i].x, iPoint[i].y, ui, vi
-                      , iPoint[n].x, iPoint[n].y, un, vn, mRenderData.size.w, mRenderData.size.h );
+            TraceLine ( iPoint[i].X, iPoint[i].Y, ui, vi
+                      , iPoint[n].X, iPoint[n].Y, un, vn, mRenderData.size.w, mRenderData.size.h );
         }
         else
         {
-            TraceLine ( iPoint[n].x, iPoint[n].y, un, vn
-                      , iPoint[i].x, iPoint[i].y, ui, vi, mRenderData.size.w, mRenderData.size.h );
+            TraceLine ( iPoint[n].X, iPoint[n].Y, un, vn
+                      , iPoint[i].X, iPoint[i].Y, ui, vi, mRenderData.size.w, mRenderData.size.h );
         }
     }
 
@@ -931,8 +921,8 @@ FOdysseyVectorEngine::TracePolygon( const ::ULIS::FVec2I* iPoint
                 {
                     // this is to prevent overlapping in semi-transparent drawings.
                     // Note: this could be made useless by using a Z-buffer, but we'll save this option for later.
-                    //if( ( i == iPoint[0].y )
-                    // && ( i == iPoint[3].y )
+                    //if( ( i == iPoint[0].Y )
+                    // && ( i == iPoint[3].Y )
                     // && ( iPolygonDrawingFlags & FPolygonDrawingFlags::SKIPFIRSTHLINE ) )
                     //{
                     //    continue;
@@ -1154,7 +1144,7 @@ FOdysseyVectorEngine::DrawLineAA( int32 x0
 void
 FOdysseyVectorScene::DrawShape( BLContext* iBLContext, double iCombinedOpacity, uint64 iDrawingFlags )
 {
-    static ::ULIS::FRectD zeroRectangle; // static variables are always zeroed by default
+    static FBox2D zeroRectangle = FBox2D( ForceInit );
     BLRgba32 blFillColor;
     FColor fillColor = ( iDrawingFlags & FOdysseyVectorEngine::DRAWING_IGNORECOLOR ) ? mGroupPaintParam.MonochromeColor
                                                                                      : mBackgroundBucket.GetColor();
@@ -1178,7 +1168,7 @@ FOdysseyVectorScene::DrawShape( BLContext* iBLContext, double iCombinedOpacity, 
 
     // TODO: possible optimization: only erase the invalidated part.
     // however, fill_rect can do the trick only if the matrix is set to identity.
-    //::ULIS::FRectI& rect = GetEngine()->GetInvalidatedRect();
+    //FIntRect& rect = GetEngine()->GetInvalidatedRect();
     //iBLContext->fill_rect( rect.x, rect.y, rect.w, rect.h );
 
     FOdysseyVectorGroupPaint::DrawShape( iBLContext, iCombinedOpacity, iDrawingFlags );

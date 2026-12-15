@@ -188,14 +188,14 @@ UOdysseyPainterEditorVectorMatchingTool::OnMouseDragVector( FOdysseyVectorGroupP
         {
             FInbetweenerPoint* gridPoint = mPickedPointArray[i];
             float ratio = ( PickingRadius && MatchingInfluence == eMatchingInfluence::Radial ) ? 1.0f - ( float ) ( mWorldDistanceArray[i] / PickingRadius ) : 1.0f;
-            ::ULIS::FVec2D targetPosition = gridPoint->GetTargetPosition();
+            FVector2D targetPosition = gridPoint->GetTargetPosition();
             BLPoint localDiff = gridPoint->GetGrid()->GetBreakdown()->GetTargetInverseWorldMatrix().map_vector( iPointInTexture.deltaPosition.X
                                                                                                              , iPointInTexture.deltaPosition.Y );
 
-            targetPosition.x += ( localDiff.x * ratio );
-            targetPosition.y += ( localDiff.y * ratio );
+            targetPosition.X += ( localDiff.x * ratio );
+            targetPosition.Y += ( localDiff.y * ratio );
 
-            gridPoint->SetTargetPosition( targetPosition.x, targetPosition.y, true );
+            gridPoint->SetTargetPosition( targetPosition.X, targetPosition.Y, true );
 
             if( RigidifySelectionOnly )
             {

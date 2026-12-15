@@ -14,13 +14,13 @@ class ODYSSEYVECTOR_API FInbetweenerHandleTrajectory
         virtual ~FInbetweenerHandleTrajectory(){};
         FInbetweenerHandleTrajectory( FInbetweenerTrajectory* iTrajectory );
 
-        void Set( const ::ULIS::FVec2D& iDirection, double iLengthRatio );
+        void Set( const FVector2D& iDirection, double iLengthRatio );
         FInbetweenerTrajectory* GetTrajectory();
-        const ::ULIS::FVec2D& GetDirection();
+        const FVector2D& GetDirection();
         double GetLengthRatio();
 
     protected:
         FInbetweenerTrajectory* mTrajectory;
-        ::ULIS::FVec2D mDirection;
+        FVector2D mDirection = FVector2D::ZeroVector;
         double mLengthRatio;
 };

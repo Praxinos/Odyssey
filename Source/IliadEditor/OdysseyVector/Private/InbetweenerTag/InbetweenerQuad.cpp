@@ -113,12 +113,10 @@ FInbetweenerQuad::Link()
 bool
 FInbetweenerQuad::HitTest( double iLocalX, double iLocalY )
 {
-    ::ULIS::FRectD rect = ::ULIS::FRectD( mPoint[0]->GetSourcePosition().x
-                                        , mPoint[0]->GetSourcePosition().y
-                                        , mPoint[1]->GetSourcePosition().x - mPoint[0]->GetSourcePosition().x
-                                        , mPoint[3]->GetSourcePosition().y - mPoint[0]->GetSourcePosition().y );
+    FBox2D rect = FBox2D( mPoint[0]->GetSourcePosition()
+                        , FVector2D( mPoint[1]->GetSourcePosition().X, mPoint[3]->GetSourcePosition().Y ) );
 
-    return rect.HitTest( ::ULIS::FVec2D( iLocalX, iLocalY ) );
+    return rect.IsInsideOrOn( FVector2D( iLocalX, iLocalY ) );
 }
 
 bool
@@ -139,23 +137,23 @@ FInbetweenerQuad::GetPinV()
     return mPinV;
 }
 
-::ULIS::FRectD
+FBox2D
 FInbetweenerQuad::GetBBox( eInbetweenerPointPositionType iPositionType )
 {
-    ::ULIS::FVec2D p0Position = mPoint[0]->GetPosition( iPositionType );
-    ::ULIS::FVec2D p1Position = mPoint[1]->GetPosition( iPositionType );
-    ::ULIS::FVec2D p2Position = mPoint[2]->GetPosition( iPositionType );
-    ::ULIS::FVec2D p3Position = mPoint[3]->GetPosition( iPositionType );
+    FVector2D p0Position = mPoint[0]->GetPosition( iPositionType );
+    FVector2D p1Position = mPoint[1]->GetPosition( iPositionType );
+    FVector2D p2Position = mPoint[2]->GetPosition( iPositionType );
+    FVector2D p3Position = mPoint[3]->GetPosition( iPositionType );
 
-    double xmin = ::ULIS::FMath::Min4( p0Position.x, p1Position.x, p2Position.x, p3Position.x );
-    double xmax = ::ULIS::FMath::Max4( p0Position.x, p1Position.x, p2Position.x, p3Position.x );
-    double ymin = ::ULIS::FMath::Min4( p0Position.y, p1Position.y, p2Position.y, p3Position.y );
-    double ymax = ::ULIS::FMath::Max4( p0Position.y, p1Position.y, p2Position.y, p3Position.y );
+    double xmin = ::ULIS::FMath::Min4( p0Position.X, p1Position.X, p2Position.X, p3Position.X );
+    double xmax = ::ULIS::FMath::Max4( p0Position.X, p1Position.X, p2Position.X, p3Position.X );
+    double ymin = ::ULIS::FMath::Min4( p0Position.Y, p1Position.Y, p2Position.Y, p3Position.Y );
+    double ymax = ::ULIS::FMath::Max4( p0Position.Y, p1Position.Y, p2Position.Y, p3Position.Y );
 
-    return ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+    return FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerQuad::GetPinPosition()
 {
     return mPinPosition;
@@ -172,7 +170,7 @@ FInbetweenerQuad::Unlink()
     mFlags &= (~LINKED);
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerQuad::GetPoint( eInbetweenerPointPositionType iPositionType
                           , double iU
                           , double iV )
@@ -181,12 +179,12 @@ FInbetweenerQuad::GetPoint( eInbetweenerPointPositionType iPositionType
          + ( mPoint[3]->GetPosition( iPositionType ) * ( 1.0f - iU ) + mPoint[2]->GetPosition(iPositionType) * iU ) * iV;  // bottom edge
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerQuad::BiasedCentroid( eInbetweenerPointPositionType iPositionType )
 {
     if ( bPinned )
     {
-        ::ULIS::FVec2D biasedCentroid = ::ULIS::FVec2D( 0.0f, 0.0f );
+        FVector2D biasedCentroid = FVector2D( 0.0f, 0.0f );
         double weight = 10000.0f;
 
         for ( uint32 i = 0; i < 4; ++i )
@@ -214,10 +212,10 @@ FInbetweenerQuad::BiasedCentroid( eInbetweenerPointPositionType iPositionType )
 double
 FInbetweenerQuad::GetSourceArea()
 {
-    ::ULIS::FVec2D p0SourcePos = mPoint[0]->GetSourcePosition();
-    ::ULIS::FVec2D p1SourcePos = mPoint[1]->GetSourcePosition();
-    ::ULIS::FVec2D p2SourcePos = mPoint[2]->GetSourcePosition();
-    ::ULIS::FVec2D p3SourcePos = mPoint[3]->GetSourcePosition();
+    FVector2D p0SourcePos = mPoint[0]->GetSourcePosition();
+    FVector2D p1SourcePos = mPoint[1]->GetSourcePosition();
+    FVector2D p2SourcePos = mPoint[2]->GetSourcePosition();
+    FVector2D p3SourcePos = mPoint[3]->GetSourcePosition();
 
     return FOdysseyVector::Cross2D( ( p1SourcePos - p0SourcePos )
                                   , ( p2SourcePos - p1SourcePos ) );
@@ -227,7 +225,7 @@ FInbetweenerQuad::GetSourceArea()
 void
 FInbetweenerQuad::ComputeCentroid( eInbetweenerPointPositionType iPositionType )
 {
-    mCentroid[iPositionType] = ::ULIS::FVec2D( 0.0f, 0.0f );
+    mCentroid[iPositionType] = FVector2D( 0.0f, 0.0f );
 
     for ( uint32 i = 0; i < 4; ++i )
     {
@@ -247,7 +245,7 @@ FInbetweenerQuad::ComputeCentroids()
 /*
     for ( uint32 i = 0; i < 4; ++i)
     {
-        mCentroid[i] = ::ULIS::FVec2D( 0.0f, 0.0f );
+        mCentroid[i] = FVector2D( 0.0f, 0.0f );
     }
 
     for ( uint32 j = 0; j < 4; j++ )

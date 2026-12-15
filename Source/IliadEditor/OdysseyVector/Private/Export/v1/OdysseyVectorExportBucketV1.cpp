@@ -53,10 +53,10 @@ FOdysseyVectorExportV1::WriteBucketPosition( FOdysseyVectorBucket& iBucket, FArc
                             , Ar
                             , [&iBucket](FArchive &Ar) -> void
     {
-        ::ULIS::FVec2D position = iBucket.GetCoords();
+        FVector2D position = iBucket.GetCoords();
 
-        Ar << position.x;
-        Ar << position.y;
+        Ar << position.X;
+        Ar << position.Y;
     } );
 }
 

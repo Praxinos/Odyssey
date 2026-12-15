@@ -30,14 +30,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorTag
         FOdysseyVectorTag( FOdysseyVectorObject* iOwnerObject );
         virtual void Draw( BLContext* iBLContext
                          , FOdysseyVectorEngine* iEngine
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , uint64 iDrawingFlags ) = 0;
         // when drawn as a shared tag
         virtual void Draw( FOdysseyVectorCell* iCurrentCell
                          , BLContext* iBLContext
                          , FOdysseyVectorEngine* iEngine
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , uint64 iDrawingFlags ) = 0;
         virtual void Update( uint32 iUpdateFlags

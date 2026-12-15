@@ -192,7 +192,7 @@ class ODYSSEYVECTOR_API FSnapshotPoint
     {
         bool inited;
 
-        ULIS::FVec2D coords;
+        FVector2D coords = FVector2D::ZeroVector;
 
         State() { inited = false; }
     };
@@ -295,9 +295,9 @@ class ODYSSEYVECTOR_API FSnapshotBucket : public FSnapshotPoint
         FColor gradientColor0;
         FColor gradientColor1;
         double radialRadius;
-        ::ULIS::FVec2D radialOffset;
-        ::ULIS::FVec2D linearP0;
-        ::ULIS::FVec2D linearP1;
+        FVector2D radialOffset = FVector2D::ZeroVector;
+        FVector2D linearP0 = FVector2D::ZeroVector;
+        FVector2D linearP1 = FVector2D::ZeroVector;
         UOdysseyPaletteEntry* paletteEntry;
 
         State() { inited = false; }
@@ -344,7 +344,7 @@ class ODYSSEYVECTOR_API FSnapshotSegmentCubic
     struct State
     {
         bool inited;
-        ULIS::FVec2D handleCoords[2];
+        FVector2D handleCoords[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 
         State() { inited = false; }
     };
@@ -393,7 +393,7 @@ class ODYSSEYVECTOR_API FSnapshotTrajectory
     struct State
     {
         bool inited;
-        ::ULIS::FVec2D handleDirection[2];
+        FVector2D handleDirection[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         double handleLengthRatio[2];
         std::vector<float> waypointSpacingBuffer;
 
@@ -552,7 +552,7 @@ class ODYSSEYVECTOR_API FSnapshotInbetweenerChart
     {
         bool inited;
         std::vector<float> spacing;
-        ::ULIS::FVec2D HUDBezier[3];
+        FVector2D HUDBezier[3] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
 
         State() { inited = false; }
     };
@@ -599,7 +599,7 @@ class ODYSSEYVECTOR_API FSnapshotInbetweenerBreakdown
     {
         bool inited;
         uint32 target;
-        std::vector<::ULIS::FVec2D> gridGeometry;
+        std::vector<FVector2D> gridGeometry;
         double translationX;
         double translationY;
         double rotation;

@@ -161,8 +161,8 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDownVector( FOdysseyVectorGro
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        mDownMouseX = mOldPointInTexture.x = iPointInTexture.x;
-        mDownMouseY = mOldPointInTexture.y = iPointInTexture.y;
+        mDownMouseX = mOldPointInTexture.X = iPointInTexture.x;
+        mDownMouseY = mOldPointInTexture.Y = iPointInTexture.y;
 
         mPickedArea = FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_NONE;
 
@@ -195,8 +195,8 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDownVector( FOdysseyVectorGro
                     }
                     GEditor->EndTransaction();
 
-                    mPointPosition.x = mPickedBucket->GetX();
-                    mPointPosition.y = mPickedBucket->GetY();
+                    mPointPosition.X = mPickedBucket->GetX();
+                    mPointPosition.Y = mPickedBucket->GetY();
                 break;
 
                 case FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_LINEAR_HANDLE0 :
@@ -244,20 +244,20 @@ UOdysseyPainterEditorVectorPaintBucketTool::GetRotationAngle( FOdysseyVectorBuck
     FOdysseyVectorObject* ownerObject = iBucket->GetOwner();
     BLMatrix2D& inverseMatrix = ownerObject->GetInverseWorldMatrix();
     double rotation = iBucket->GetRotation();
-    ::ULIS::FVec2D bucketVector = ::ULIS::FVec2D( cos( rotation ), sin( rotation ) );
+    FVector2D bucketVector = FVector2D( cos( rotation ), sin( rotation ) );
     BLPoint pt = inverseMatrix.map_point( iPointInTexture.x, iPointInTexture.y );
-    ::ULIS::FVec2D& pivot = iBucket->GetCoords();
-    ::ULIS::FVec2D ptVector;
+    FVector2D& pivot = iBucket->GetCoords();
+    FVector2D ptVector = FVector2D::ZeroVector;
     double angle = 0.0f;
 
-    ptVector.x = pt.x - pivot.x;
-    ptVector.y = pt.y - pivot.y;
+    ptVector.X = pt.x - pivot.X;
+    ptVector.Y = pt.y - pivot.Y;
 
-    if( ptVector.DistanceSquared() )
+    if( ptVector.SquaredLength() )
     {
         ptVector.Normalize();
 
-        angle = fabs( acos( bucketVector.DotProduct( ptVector ) ) );
+        angle = fabs( acos( FVector2D::DotProduct( bucketVector, ptVector ) ) );
 
         return FOdysseyVector::Cross2D( bucketVector, ptVector ) >= 0.0f ? angle : - angle;
     }
@@ -278,8 +278,8 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
             FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(bucketOwner);
             BLMatrix2D& inverseWorldMatrix = paintGroup->GetInverseWorldMatrix();
             BLPoint localPoint = inverseWorldMatrix.map_point( iPointInTexture.x, iPointInTexture.y );
-            BLPoint localVector = inverseWorldMatrix.map_vector( iPointInTexture.x - mOldPointInTexture.x
-                                                              , iPointInTexture.y - mOldPointInTexture.y );
+            BLPoint localVector = inverseWorldMatrix.map_vector( iPointInTexture.x - mOldPointInTexture.X
+                                                              , iPointInTexture.y - mOldPointInTexture.Y );
 
             switch( mPickedArea )
             {
@@ -290,10 +290,10 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
 
                 case FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_RADIAL_AREA:
                 {
-                    ::ULIS::FVec2D offset = mPickedBucket->GetRadialOffset();
+                    FVector2D offset = mPickedBucket->GetRadialOffset();
 
-                    offset.x += localVector.x;
-                    offset.y += localVector.y;
+                    offset.X += localVector.x;
+                    offset.Y += localVector.y;
 
                     mPickedBucket->SetRadialOffset( offset );
                 }
@@ -301,9 +301,9 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
 
                 case FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_RADIAL_HANDLE:
                 {
-                    ::ULIS::FVec2D radialCoords = mPickedBucket->GetCoords() + mPickedBucket->GetRadialOffset();
-                    double distance = ::ULIS::FVec2D( localPoint.x - radialCoords.x
-                                                    , localPoint.y - radialCoords.y ).Distance();
+                    FVector2D radialCoords = mPickedBucket->GetCoords() + mPickedBucket->GetRadialOffset();
+                    double distance = FVector2D( localPoint.x - radialCoords.X
+                                               , localPoint.y - radialCoords.Y ).Length();
 
                     mPickedBucket->SetRadialRadius( distance );
                 }
@@ -311,13 +311,13 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
 
                 case FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_LINEAR_HANDLE0:
                 {
-                    mPickedBucket->SetLinearP0( ::ULIS::FVec2D( localPoint.x, localPoint.y ) );
+                    mPickedBucket->SetLinearP0( FVector2D( localPoint.x, localPoint.y ) );
                 }
                 break;
 
                 case FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_LINEAR_HANDLE1:
                 {
-                    mPickedBucket->SetLinearP1( ::ULIS::FVec2D( localPoint.x, localPoint.y ) );
+                    mPickedBucket->SetLinearP1( FVector2D( localPoint.x, localPoint.y ) );
                 }
                 break;
 
@@ -327,7 +327,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
         }
     }
 
-    mOldPointInTexture = ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y );
+    mOldPointInTexture = FVector2D( iPointInTexture.x, iPointInTexture.y );
 
     iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
@@ -775,7 +775,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::PasteBucketParam( FOdysseyVectorBuck
 {
     FOdysseyVectorGroupPaint* scene = iDestinationBucket->GetOwner()->GetScene();
     FOdysseyVectorBucket& sourceBucket = GetCopiedBucket();
-    ::ULIS::FVec2D destinationBucketCoords = iDestinationBucket->GetCoords();
+    FVector2D destinationBucketCoords = iDestinationBucket->GetCoords();
 
     // needed for valid GUndo pointer
     GEditor->BeginTransaction(LOCTEXT("vector-paint-bucket-tool.transaction.create-bucket","Paint Bucket"));
@@ -796,7 +796,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::PasteBucketParam( FOdysseyVectorBuck
 
     // we only keep the coords
     // Note: this will invalidate the engine as well.
-    iDestinationBucket->SetCoords( destinationBucketCoords.x, destinationBucketCoords.y );
+    iDestinationBucket->SetCoords( destinationBucketCoords.X, destinationBucketCoords.Y );
 
     scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
     scene->GetLayer()->RequestRedraw( scene->GetCell(), 0 );

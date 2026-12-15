@@ -46,32 +46,32 @@ FOdysseyPainterEditorVectorScenePanToolHUD::Unload()
 
 void
 FOdysseyPainterEditorVectorScenePanToolHUD::DrawFrame( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                                                     , ::ULIS::FRectI& iFrame
-                                                     , ::ULIS::FVec2I& iFrameLength
+                                                     , FIntRect& iFrame
+                                                     , FIntPoint& iFrameLength
                                                      , const FLinearColor& iFgColor
                                                      , const FLinearColor& iBgColor )
 {
-    ::ULIS::FVec2D texCoords[4] = { ::ULIS::FVec2D( iFrame.x           , iFrame.y            )
-                                  , ::ULIS::FVec2D( iFrame.x + iFrame.w, iFrame.y            )
-                                  , ::ULIS::FVec2D( iFrame.x + iFrame.w, iFrame.y + iFrame.h )
-                                  , ::ULIS::FVec2D( iFrame.x           , iFrame.y + iFrame.h ) };
+    FVector2D texCoords[4] = { FVector2D( iFrame.Min.X, iFrame.Min.Y )
+                             , FVector2D( iFrame.Max.X, iFrame.Min.Y )
+                             , FVector2D( iFrame.Max.X, iFrame.Max.Y )
+                             , FVector2D( iFrame.Min.X, iFrame.Max.Y ) };
 
-    FVector2D hudCoords[12] = { iParams.mTextureToHUD.Execute( FVector2D( texCoords[0].x, texCoords[0].y ) )
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[1].x, texCoords[1].y ) )
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[2].x, texCoords[2].y ) )
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[3].x, texCoords[3].y ) )
+    FVector2D hudCoords[12] = { iParams.mTextureToHUD.Execute( FVector2D( texCoords[0].X, texCoords[0].Y ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[1].X, texCoords[1].Y ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[2].X, texCoords[2].Y ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[3].X, texCoords[3].Y ) )
 
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[0].x + iFrameLength.x, texCoords[0].y                  ) )
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[0].x                 , texCoords[0].y + iFrameLength.y ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[0].X + iFrameLength.X, texCoords[0].Y                  ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[0].X                 , texCoords[0].Y + iFrameLength.Y ) )
 
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[1].x - iFrameLength.x, texCoords[1].y                  ) )
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[1].x                 , texCoords[1].y + iFrameLength.y ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[1].X - iFrameLength.X, texCoords[1].Y                  ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[1].X                 , texCoords[1].Y + iFrameLength.Y ) )
 
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[2].x - iFrameLength.x, texCoords[2].y                  ) )
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[2].x                 , texCoords[2].y - iFrameLength.y ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[2].X - iFrameLength.X, texCoords[2].Y                  ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[2].X                 , texCoords[2].Y - iFrameLength.Y ) )
 
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[3].x + iFrameLength.x, texCoords[3].y                  ) )
-                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[3].x                 , texCoords[3].y - iFrameLength.y ) ) };
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[3].X + iFrameLength.X, texCoords[3].Y                  ) )
+                              , iParams.mTextureToHUD.Execute( FVector2D( texCoords[3].X                 , texCoords[3].Y - iFrameLength.Y ) ) };
 
     DrawPrimitiveLine( iParams, hudCoords[0], hudCoords[4] , iFgColor, 1.0f );
     DrawPrimitiveLine( iParams, hudCoords[0], hudCoords[5] , iFgColor, 1.0f );
@@ -98,8 +98,8 @@ FOdysseyPainterEditorVectorScenePanToolHUD::DrawHUD( const FOdysseyHUDElement::F
     FLinearColor fgColor = FLinearColor( FOdysseyVectorHUD::GetForegroundColor() );
     FLinearColor bgColor = FLinearColor( FOdysseyVectorHUD::GetBackgroundColor() );
     FLinearColor hcColor = FLinearColor( FOdysseyVectorHUD::GetHighlightColor() );
-    ::ULIS::FVec2I frameLength;
-    ::ULIS::FRectI frame;
+    FIntPoint frameLength = FIntPoint::ZeroValue;
+    FIntRect frame;
     uint64 hudFlags = mScenePanTool->GetEditor()->GetVectorHUDFlags();
     //char panText[255];
     //char zoomText[255];
@@ -115,13 +115,13 @@ FOdysseyPainterEditorVectorScenePanToolHUD::DrawHUD( const FOdysseyHUDElement::F
     FVector2D infoAt = FVector2D( iParams.mCanvas->GetViewRect().Width() * 0.5f
                                 , iParams.mCanvas->GetViewRect().Height() - 20 );
 */
-    frame.x = iParams.mTextureWidth  * 0.05f;
-    frame.y = iParams.mTextureHeight * 0.05f;
-    frame.w = iParams.mTextureWidth  * 0.90f;
-    frame.h = iParams.mTextureHeight * 0.90f;
+    frame.Min.X = iParams.mTextureWidth  * 0.05f;
+    frame.Min.Y = iParams.mTextureHeight * 0.05f;
+    frame.Max.X = frame.Min.X + iParams.mTextureWidth  * 0.90f;
+    frame.Max.Y = frame.Min.Y + iParams.mTextureHeight * 0.90f;
 
-    frameLength.x = iParams.mTextureWidth  * 0.125f;
-    frameLength.y = iParams.mTextureHeight * 0.125f;
+    frameLength.X = iParams.mTextureWidth  * 0.125f;
+    frameLength.Y = iParams.mTextureHeight * 0.125f;
 
     // Draw default
     // -> nothing in object mode.

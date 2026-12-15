@@ -36,26 +36,26 @@ FInbetweenerGridARAP::RegularizeQuad( FInbetweenerQuad* iQuad
     {
         FInbetweenerPoint* point = quadPoint[i];
 
-        ::ULIS::FVec2D p_minus_pc = point->GetPosition( eInbetweenerPointPositionType::InterpPosition )
-                                  - iQuad->BiasedCentroid( eInbetweenerPointPositionType::InterpPosition ); // source pose
-        ::ULIS::FVec2D q_minus_qc = point->GetPosition( iPositionType )
-                                  - iQuad->BiasedCentroid(iPositionType); // target pose
+        FVector2D p_minus_pc = point->GetPosition( eInbetweenerPointPositionType::InterpPosition )
+                             - iQuad->BiasedCentroid( eInbetweenerPointPositionType::InterpPosition ); // source pose
+        FVector2D q_minus_qc = point->GetPosition( iPositionType )
+                             - iQuad->BiasedCentroid(iPositionType); // target pose
 
-        a += q_minus_qc.DotProduct( p_minus_pc );
-        b += q_minus_qc.DotProduct( ::ULIS::FVec2D( -p_minus_pc.y, p_minus_pc.x ) );
+        a += FVector2D::DotProduct( q_minus_qc, p_minus_pc );
+        b += FVector2D::DotProduct( q_minus_qc, FVector2D( -p_minus_pc.Y, p_minus_pc.X ) );
     }
 
     // If the quad is pinned we add the contribution of the pin to the minimization problem
     if ( iQuad->IsPinned() )
     {
-        ::ULIS::FVec2D p_minus_pc = iQuad->GetPoint( eInbetweenerPointPositionType::InterpPosition
-                                                   , iQuad->GetPinU()
-                                                   , iQuad->GetPinV() )
-                                  - iQuad->BiasedCentroid( eInbetweenerPointPositionType::InterpPosition );
-        ::ULIS::FVec2D q_minus_qc = iQuad->GetPinPosition() - iQuad->BiasedCentroid( iPositionType );
+        FVector2D p_minus_pc = iQuad->GetPoint( eInbetweenerPointPositionType::InterpPosition
+                                              , iQuad->GetPinU()
+                                              , iQuad->GetPinV() )
+                             - iQuad->BiasedCentroid( eInbetweenerPointPositionType::InterpPosition );
+        FVector2D q_minus_qc = iQuad->GetPinPosition() - iQuad->BiasedCentroid( iPositionType );
 
-        a += 10000.0 * q_minus_qc.DotProduct( p_minus_pc );
-        b += 10000.0 * q_minus_qc.DotProduct( ::ULIS::FVec2D( -p_minus_pc.y, p_minus_pc.x ) );
+        a += 10000.0 * FVector2D::DotProduct( q_minus_qc, p_minus_pc );
+        b += 10000.0 * FVector2D::DotProduct( q_minus_qc, FVector2D( -p_minus_pc.Y, p_minus_pc.X ) );
     }
 
     double mu = sqrt( ( a * a ) + ( b * b ) );
@@ -63,12 +63,12 @@ FInbetweenerGridARAP::RegularizeQuad( FInbetweenerQuad* iQuad
     double r1 = a / mu;
     double r2 = -b / mu;
     Eigen::Matrix2d R;
-    ::ULIS::FVec2D centroidInterpPosition = iQuad->BiasedCentroid( eInbetweenerPointPositionType::InterpPosition );
-    ::ULIS::FVec2D centroidTypePosition   = iQuad->BiasedCentroid( iPositionType );
-    FInbetweenerPoint::VectorType eigenCentroidInterpPosition = FInbetweenerPoint::VectorType( centroidInterpPosition.x
-                                                                                             , centroidInterpPosition.y );
-    FInbetweenerPoint::VectorType eigenCentroidTypePosition   = FInbetweenerPoint::VectorType( centroidTypePosition.x
-                                                                                             , centroidTypePosition.y );
+    FVector2D centroidInterpPosition = iQuad->BiasedCentroid( eInbetweenerPointPositionType::InterpPosition );
+    FVector2D centroidTypePosition   = iQuad->BiasedCentroid( iPositionType );
+    FInbetweenerPoint::VectorType eigenCentroidInterpPosition = FInbetweenerPoint::VectorType( centroidInterpPosition.X
+                                                                                             , centroidInterpPosition.Y );
+    FInbetweenerPoint::VectorType eigenCentroidTypePosition   = FInbetweenerPoint::VectorType( centroidTypePosition.X
+                                                                                             , centroidTypePosition.Y );
 
     R << r1, r2, -r2, r1;
 
@@ -78,12 +78,12 @@ FInbetweenerGridARAP::RegularizeQuad( FInbetweenerQuad* iQuad
     for ( uint32 i = 0; i < 4; i++ )
     {
         FInbetweenerPoint* point = quadPoint[i];
-        ::ULIS::FVec2D deformPosition = point->GetPosition( eInbetweenerPointPositionType::DeformPosition );
-        ::ULIS::FVec2D interpPosition = point->GetPosition( eInbetweenerPointPositionType::InterpPosition );
-        FInbetweenerPoint::VectorType eigenDeformPosition = FInbetweenerPoint::VectorType( deformPosition.x
-                                                                                         , deformPosition.y );
-        FInbetweenerPoint::VectorType eigenInterpPosition   = FInbetweenerPoint::VectorType( interpPosition.x
-                                                                                           , interpPosition.y );
+        FVector2D deformPosition = point->GetPosition( eInbetweenerPointPositionType::DeformPosition );
+        FVector2D interpPosition = point->GetPosition( eInbetweenerPointPositionType::InterpPosition );
+        FInbetweenerPoint::VectorType eigenDeformPosition = FInbetweenerPoint::VectorType( deformPosition.X
+                                                                                         , deformPosition.Y );
+        FInbetweenerPoint::VectorType eigenInterpPosition   = FInbetweenerPoint::VectorType( interpPosition.X
+                                                                                           , interpPosition.Y );
 
         eigenDeformPosition += ( R * eigenInterpPosition + t ) / double( point->GetQuadCount() );
 
@@ -119,15 +119,15 @@ FInbetweenerGridARAP::RegularizeQuads( eInbetweenerPointPositionType iPositionTy
         {
             if ( point.IsDeformable() )
             {
-                ::ULIS::FVec2D tgt( point.GetPosition( iPositionType ).x
-                                  , point.GetPosition( iPositionType ).y );
-                ::ULIS::FVec2D nw( point.GetPosition( eInbetweenerPointPositionType::DeformPosition ).x
-                                 , point.GetPosition( eInbetweenerPointPositionType::DeformPosition ).y );
-                double disp = ( tgt - nw ).Distance();
-                ::ULIS::FVec2D deformPosition = point.GetPosition( eInbetweenerPointPositionType::DeformPosition );
+                FVector2D tgt( point.GetPosition( iPositionType ).X
+                             , point.GetPosition( iPositionType ).Y );
+                FVector2D nw( point.GetPosition( eInbetweenerPointPositionType::DeformPosition ).X
+                            , point.GetPosition( eInbetweenerPointPositionType::DeformPosition ).Y );
+                double disp = ( tgt - nw ).Length();
+                FVector2D deformPosition = point.GetPosition( eInbetweenerPointPositionType::DeformPosition );
 
 
-                point.SetPosition( iPositionType, deformPosition.x, deformPosition.y, true );
+                point.SetPosition( iPositionType, deformPosition.X, deformPosition.Y, true );
 
                 if ( disp > maxDisp )
                 {
@@ -170,9 +170,9 @@ FInbetweenerGridARAP::Regularize( eInbetweenerPointPositionType iSourcePositionT
     {
         if( point.GetQuadCount() )
         {
-            ::ULIS::FVec2D position = point.GetPosition( iSourcePositionType );
+            FVector2D position = point.GetPosition( iSourcePositionType );
 
-            point.SetInterpPosition( position.x, position.y );
+            point.SetInterpPosition( position.X, position.Y );
             point.SetDeformPosition( 0.0f      , 0.0f       );
 
         }
@@ -206,11 +206,11 @@ FInbetweenerGridARAP::Regularize( eInbetweenerPointPositionType iSourcePositionT
     {
         if( point.GetQuadCount() )
         {
-            ::ULIS::FVec2D interpPosition = point.GetPosition( eInbetweenerPointPositionType::InterpPosition );
+            FVector2D interpPosition = point.GetPosition( eInbetweenerPointPositionType::InterpPosition );
 
             point.SetPosition( eInbetweenerPointPositionType::DeformPosition
-                             , interpPosition.x
-                             , interpPosition.y
+                             , interpPosition.X
+                             , interpPosition.Y
                              , true );
         }
     }
@@ -329,18 +329,18 @@ FInbetweenerGridARAP::MapInterpolatedPoints( FInterpolatedObject* iInterplatedOb
         BLPoint pt = conversionMatrix.map_point( originalPoint->GetX()
                                                 , originalPoint->GetY() );
 
-        int quadIndex = GetQuadIndex( ::ULIS::FVec2D( pt.x, pt.y ) );
+        int quadIndex = GetQuadIndex( FVector2D( pt.x, pt.y ) );
 
         if( quadIndex >= 0 )
         {
             FInbetweenerQuad* matchedQuad = &mQuadBuffer[quadIndex];
-            ::ULIS::FRectD quadBBox = matchedQuad->GetBBox( eInbetweenerPointPositionType::SourcePosition );
-            double quadX = pt.x - quadBBox.x;
-            double quadY = pt.y - quadBBox.y;
+            FBox2D quadBBox = matchedQuad->GetBBox( eInbetweenerPointPositionType::SourcePosition );
+            double quadX = pt.x - quadBBox.Min.X;
+            double quadY = pt.y - quadBBox.Min.Y;
             //double u = std::clamp<double>( spaceX / iSpaceBBox.w, 0.0f, 1.0f );
             //double v = std::clamp<double>( spaceY / iSpaceBBox.h, 0.0f, 1.0f );
-            double u = std::clamp<double>( quadX / quadBBox.w, 0.0f, 1.0f );
-            double v = std::clamp<double>( quadY / quadBBox.h, 0.0f, 1.0f );
+            double u = std::clamp<double>( quadX / quadBBox.GetSize().X, 0.0f, 1.0f );
+            double v = std::clamp<double>( quadY / quadBBox.GetSize().Y, 0.0f, 1.0f );
 
             // Note: we add +1 for the target position
             interpolatedPoint.SetUV( quadIndex, u, v );
@@ -417,16 +417,16 @@ FInbetweenerGridARAP::MapInterpolatedObjects()
 }
 
 void
-FInbetweenerGridARAP::IntersectNeededQuads( const ::ULIS::FRectD& iSourceBBox
+FInbetweenerGridARAP::IntersectNeededQuads( const FBox2D& iSourceBBox
                                           , double iXMin
                                           , double iYMin
                                           , double iXMax
                                           , double iYMax )
 {
-    double umin = std::clamp<double>( ( iXMin - iSourceBBox.x ) / iSourceBBox.w, 0.0f, 0.9999f );
-    double vmin = std::clamp<double>( ( iYMin - iSourceBBox.y ) / iSourceBBox.h, 0.0f, 0.9999f );
-    double umax = std::clamp<double>( ( iXMax - iSourceBBox.x ) / iSourceBBox.w, 0.0f, 0.9999f );
-    double vmax = std::clamp<double>( ( iYMax - iSourceBBox.y ) / iSourceBBox.h, 0.0f, 0.9999f );
+    double umin = std::clamp<double>( ( iXMin - iSourceBBox.Min.X ) / iSourceBBox.GetSize().X, 0.0f, 0.9999f );
+    double vmin = std::clamp<double>( ( iYMin - iSourceBBox.Min.Y ) / iSourceBBox.GetSize().Y, 0.0f, 0.9999f );
+    double umax = std::clamp<double>( ( iXMax - iSourceBBox.Min.X ) / iSourceBBox.GetSize().X, 0.0f, 0.9999f );
+    double vmax = std::clamp<double>( ( iYMax - iSourceBBox.Min.Y ) / iSourceBBox.GetSize().Y, 0.0f, 0.9999f );
     uint32 uminIdx = umin * mBreakdown->GetInbetweenerTag()->GetGridNumQuadX();
     uint32 vminIdx = vmin * mBreakdown->GetInbetweenerTag()->GetGridNumQuadY();
     uint32 umaxIdx = umax * mBreakdown->GetInbetweenerTag()->GetGridNumQuadX();
@@ -449,7 +449,7 @@ FInbetweenerGridARAP::IntersectNeededQuads( const ::ULIS::FRectD& iSourceBBox
 void
 FInbetweenerGridARAP::DiscardEmptyQuads( std::vector<FInterpolatedPath>& iPathBuffer )
 {
-    ::ULIS::FRectD tagBBox = mGridBBox;
+    FBox2D tagBBox = mGridBBox;
 
     for( FInterpolatedPath& interpolatedPath : iPathBuffer )
     {
@@ -468,10 +468,10 @@ FInbetweenerGridARAP::DiscardEmptyQuads( std::vector<FInterpolatedPath>& iPathBu
 
             for( FOdysseyVectorFraction& fraction : fractionCache )
             {
-                ::ULIS::FVec2D& p0Local = fraction.point[0]->GetCoords();
-                ::ULIS::FVec2D& p1Local = fraction.point[1]->GetCoords();
-                BLPoint pt0 = conversionMatrix.map_point( p0Local.x, p0Local.y );
-                BLPoint pt1 = conversionMatrix.map_point( p1Local.x, p1Local.y );
+                FVector2D& p0Local = fraction.point[0]->GetCoords();
+                FVector2D& p1Local = fraction.point[1]->GetCoords();
+                BLPoint pt0 = conversionMatrix.map_point( p0Local.X, p0Local.Y );
+                BLPoint pt1 = conversionMatrix.map_point( p1Local.X, p1Local.Y );
                 double xmin = ::ULIS::FMath::Min( pt0.x, pt1.x );
                 double xmax = ::ULIS::FMath::Max( pt0.x, pt1.x );
                 double ymin = ::ULIS::FMath::Min( pt0.y, pt1.y );
@@ -488,14 +488,14 @@ FInbetweenerGridARAP::DiscardEmptyQuads( std::vector<FInterpolatedPath>& iPathBu
                     FOdysseyVectorVertex* vertex1 = segment->GetVertex(1);
                     FOdysseyVectorHandleSegment* handle0 = segment->GetHandle(0);
                     FOdysseyVectorHandleSegment* handle1 = segment->GetHandle(1);
-                    ::ULIS::FVec2D& p0Local = vertex0->GetCoords();
-                    ::ULIS::FVec2D& p1Local = handle0->GetCoords();
-                    ::ULIS::FVec2D& p2Local = handle1->GetCoords();
-                    ::ULIS::FVec2D& p3Local = vertex1->GetCoords();
-                    BLPoint pt0 = conversionMatrix.map_point( p0Local.x, p0Local.y );
-                    BLPoint pt1 = conversionMatrix.map_point( p1Local.x, p1Local.y );
-                    BLPoint pt2 = conversionMatrix.map_point( p2Local.x, p2Local.y );
-                    BLPoint pt3 = conversionMatrix.map_point( p3Local.x, p3Local.y );
+                    FVector2D& p0Local = vertex0->GetCoords();
+                    FVector2D& p1Local = handle0->GetCoords();
+                    FVector2D& p2Local = handle1->GetCoords();
+                    FVector2D& p3Local = vertex1->GetCoords();
+                    BLPoint pt0 = conversionMatrix.map_point( p0Local.X, p0Local.Y );
+                    BLPoint pt1 = conversionMatrix.map_point( p1Local.X, p1Local.Y );
+                    BLPoint pt2 = conversionMatrix.map_point( p2Local.X, p2Local.Y );
+                    BLPoint pt3 = conversionMatrix.map_point( p3Local.X, p3Local.Y );
 
                     IntersectNeededQuads( tagBBox
                                         , ::ULIS::FMath::Min( pt0.x, pt1.x )

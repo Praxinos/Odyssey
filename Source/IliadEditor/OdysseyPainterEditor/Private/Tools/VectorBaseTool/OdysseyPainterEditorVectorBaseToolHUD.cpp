@@ -37,7 +37,7 @@ FPointQuadTree::~FPointQuadTree()
     }
 }
 
-FPointQuadTree::FPointQuadTree( const ::ULIS::FRectD& iRect
+FPointQuadTree::FPointQuadTree( const FBox2D& iRect
                               , uint32 iMaxPointsPerQuad
                               , std::vector<FPointQuadTreeEntry>& iPointQuadTreeEntryArray
                               , uint32 iDepth
@@ -55,7 +55,7 @@ FPointQuadTree::Draw( BLContext* iBLContext, FOdysseyVectorGroupPaint* iScene, u
     iBLContext->reset_transform();
     iBLContext->set_stroke_style( BLRgba32( 0xFF0000FF )  );
     iBLContext->set_stroke_width( 1.0f );
-    iBLContext->stroke_rect( mRect.x, mRect.y, mRect.w, mRect.h );
+    iBLContext->stroke_rect( mRect.Min.X, mRect.Min.Y, mRect.GetSize().X, mRect.GetSize().Y );
     iBLContext->restore();
 
     for( int i = 0 ; i < 4; i++ )
@@ -77,7 +77,7 @@ FPointQuadTree::Build( uint32 iMaxPointsPerQuad
 
     for( int i = 0; i < iParentPointQuadTreeEntryArray.size(); i++ )
     {
-        if( mRect.HitTest( iParentPointQuadTreeEntryArray[i].worldCoords ) )
+        if( mRect.IsInsideOrOn( iParentPointQuadTreeEntryArray[i].worldCoords ) )
         {
             mPointQuadTreeEntryArray.push_back( iParentPointQuadTreeEntryArray[i] );
         }
@@ -85,17 +85,17 @@ FPointQuadTree::Build( uint32 iMaxPointsPerQuad
 
     if( ( mPointQuadTreeEntryArray.size() > iMaxPointsPerQuad ) && ( iDepth < iMaxDepth ) )
     {
-        double minX =   mRect.x;
-        double minY =   mRect.y;
-        double maxX = ( mRect.x +   mRect.w );
-        double maxY = ( mRect.y +   mRect.h );
-        double avgX =   mRect.x + ( mRect.w * 0.5f );
-        double avgY =   mRect.y + ( mRect.h * 0.5f );
+        double minX =   mRect.Min.X;
+        double minY =   mRect.Min.Y;
+        double maxX = ( mRect.Max.X );
+        double maxY = ( mRect.Max.Y );
+        double avgX =   mRect.Min.X + ( mRect.GetSize().X * 0.5f );
+        double avgY =   mRect.Min.Y + ( mRect.GetSize().Y * 0.5f );
 
-        mChildren[0] = new FPointQuadTree( ::ULIS::FRectD::FromMinMax( minX, minY, avgX, avgY ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
-        mChildren[1] = new FPointQuadTree( ::ULIS::FRectD::FromMinMax( avgX, minY, maxX, avgY ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
-        mChildren[2] = new FPointQuadTree( ::ULIS::FRectD::FromMinMax( avgX, avgY, maxX, maxY ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
-        mChildren[3] = new FPointQuadTree( ::ULIS::FRectD::FromMinMax( minX, avgY, avgX, maxY ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
+        mChildren[0] = new FPointQuadTree( FBox2D( FVector2D( minX, minY ), FVector2D( avgX, avgY ) ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
+        mChildren[1] = new FPointQuadTree( FBox2D( FVector2D( avgX, minY ), FVector2D( maxX, avgY ) ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
+        mChildren[2] = new FPointQuadTree( FBox2D( FVector2D( avgX, avgY ), FVector2D( maxX, maxY ) ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
+        mChildren[3] = new FPointQuadTree( FBox2D( FVector2D( minX, avgY ), FVector2D( avgX, maxY ) ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
 
         mPointQuadTreeEntryArray.clear();
     }
@@ -107,21 +107,18 @@ FPointQuadTree::PickPoints( double iWorldX
                           , double iSelectionRadius
                           , std::vector<FOdysseyVectorPoint*>& oPickedPointArray )
 {
-   ::ULIS::FRectD rect = ::ULIS::FRectD( mRect.x -   iSelectionRadius,
-                                         mRect.y -   iSelectionRadius,
-                                         mRect.w + ( iSelectionRadius * 2 ),
-                                         mRect.h + ( iSelectionRadius * 2 ) );
+    FBox2D rect = mRect.ExpandBy( iSelectionRadius );
 
-    if( rect.HitTest( ::ULIS::FVec2D( iWorldX, iWorldY ) ) )
+    if( rect.IsInsideOrOn( FVector2D( iWorldX, iWorldY ) ) )
     {
         if( mChildren[0] == nullptr )
         {
             for( int i = 0; i < mPointQuadTreeEntryArray.size(); i++ )
             {
-                ::ULIS::FVec2D dif = ::ULIS::FVec2D( mPointQuadTreeEntryArray[i].worldCoords.x - iWorldX
-                                                   , mPointQuadTreeEntryArray[i].worldCoords.y - iWorldY );
+                FVector2D dif = FVector2D( mPointQuadTreeEntryArray[i].worldCoords.X - iWorldX
+                                         , mPointQuadTreeEntryArray[i].worldCoords.Y - iWorldY );
 
-                if( dif.Distance() <= iSelectionRadius )
+                if( dif.Length() <= iSelectionRadius )
                 {
                     oPickedPointArray.push_back( mPointQuadTreeEntryArray[i].point );
                 }
@@ -139,16 +136,16 @@ FPointQuadTree::PickPoints( double iWorldX
 
 static void
 MapPath( FOdysseyVectorPath* iPath
-       , const ::ULIS::FRectD& iRect
+       , const FBox2D& iRect
        , std::vector<FPointQuadTreeEntry>& oPointQuadTreeEntryArray )
 {
     for( FOdysseyVectorVertex* vertex : iPath->GetVertexList() )
     {
-        ::ULIS::FVec2D& coords = vertex->GetCoords();
-        BLPoint worldCoords = iPath->GetWorldMatrix().map_point( coords.x, coords.y );
-        ::ULIS::FVec2D screenCoords = ::ULIS::FVec2D( worldCoords.x, worldCoords.y );
+        FVector2D& coords = vertex->GetCoords();
+        BLPoint worldCoords = iPath->GetWorldMatrix().map_point( coords.X, coords.Y );
+        FVector2D screenCoords = FVector2D( worldCoords.x, worldCoords.y );
 
-        if( iRect.HitTest( screenCoords ) )
+        if( iRect.IsInsideOrOn( screenCoords ) )
         {
             oPointQuadTreeEntryArray.push_back( FPointQuadTreeEntry( vertex, screenCoords ) );
         }
@@ -157,7 +154,7 @@ MapPath( FOdysseyVectorPath* iPath
 
 static void
 MapPoints( FOdysseyVectorObject* iObject
-         , const ::ULIS::FRectD& iRect
+         , const FBox2D& iRect
          , std::vector<FPointQuadTreeEntry>& oPointQuadTreeEntryArray )
 {
     if( iObject->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
@@ -274,9 +271,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::MakePointQuadTree( bool iFocusedObjectsO
     std::vector<FPointQuadTreeEntry> pointQuadTreeEntryArray;
     uint32 width = scene->GetLayer()->GetWidth();
     uint32 height = scene->GetLayer()->GetHeight();
-    ::ULIS::FRectD screenRect = scene->GetBBox( true, true );
+    FBox2D screenRect = scene->GetBBox( true, true );
 
-    //screenRect = ::ULIS::FRectD::FromXYWH( 0, 0, width, height );
+    //screenRect = FBox2D( FVector2D::ZeroVector, FVector2D( width, height ) );
 
     pointQuadTreeEntryArray.reserve( 200 );
 
@@ -461,7 +458,7 @@ FOdysseyVectorObject*
 FOdysseyPainterEditorVectorBaseToolHUD::PickPath( FOdysseyVectorGroup* iSelectionSpace
                                                 , FOdysseyVectorPath* iPath
                                                 , const BLImage& iHUDMaskImage
-                                                , const ::ULIS::FRectD& iHUDRoi )
+                                                , const FBox2D& iHUDRoi )
 {
     const BLMatrix2D& worldMatrix = iPath->GetWorldMatrix();
     BLImageData imageData;
@@ -474,14 +471,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPath( FOdysseyVectorGroup* iSelectio
 
         for( uint32 i = 0; i < fractionCache.size(); i++ )
         {
-            ::ULIS::FVec2D& p0Coords = fractionCache[i].point[0]->GetCoords();
-            ::ULIS::FVec2D& p1Coords = fractionCache[i].point[1]->GetCoords();
-            ::ULIS::FVec2D texP0Coords = FOdysseyVector::MapPoint( worldMatrix, ::ULIS::FVec2D( p0Coords.x
-                                                                                              , p0Coords.y ) );
-            ::ULIS::FVec2D texP1Coords = FOdysseyVector::MapPoint( worldMatrix, ::ULIS::FVec2D( p1Coords.x
-                                                                                              , p1Coords.y ) );
-            FVector2D hudP0Coords = TextureToHUD( FVector2D( texP0Coords.x, texP0Coords.y ) );
-            FVector2D hudP1Coords = TextureToHUD( FVector2D( texP1Coords.x, texP1Coords.y ) );
+            FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
+            FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
+            FVector2D texP0Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p0Coords.X
+                                                                                    , p0Coords.Y ) );
+            FVector2D texP1Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p1Coords.X
+                                                                                    , p1Coords.Y ) );
+            FVector2D hudP0Coords = TextureToHUD( FVector2D( texP0Coords.X, texP0Coords.Y ) );
+            FVector2D hudP1Coords = TextureToHUD( FVector2D( texP1Coords.X, texP1Coords.Y ) );
 
             bool pointHitMask = FOdysseyVectorEngine::TraceGenericLine( hudP0Coords.X, hudP0Coords.Y, 0.0f
                                                                       , hudP1Coords.X, hudP1Coords.Y, 0.0f
@@ -513,7 +510,7 @@ FOdysseyVectorObject*
 FOdysseyPainterEditorVectorBaseToolHUD::PickObject( FOdysseyVectorGroup* iSelectionSpace
                                                   , FOdysseyVectorObject* iObj
                                                   , const BLImage& iHUDMaskImage
-                                                  , const ::ULIS::FRectD& iHUDRoi )
+                                                  , const FBox2D& iHUDRoi )
 {
     if( iObj->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
     {
@@ -529,7 +526,7 @@ void
 FOdysseyPainterEditorVectorBaseToolHUD::RecursivePick( FOdysseyVectorGroup* iSelectionSpace
                                                      , FOdysseyVectorObject* iObj
                                                      , const BLImage& iHUDMaskImage
-                                                     , const ::ULIS::FRectD& iHUDRoi
+                                                     , const FBox2D& iHUDRoi
                                                      , std::vector<FOdysseyVectorObject*>& oSelectedObjectArray )
 {
     FOdysseyVectorObject* pickedObject = ( iObj->HasAncestor( iSelectionSpace ) ) ? PickObject( iSelectionSpace
@@ -567,19 +564,19 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
 
     for( FOdysseyVectorVertex* vertex : iPath->GetVertexList() )
     {
-        ::ULIS::FVec2D perpendicularVector = FOdysseyVectorPath::GetPerpendicularVector( vertex, true );
-        BLPoint worldPerpendicularVector = worldMatrix.map_vector( perpendicularVector.x * vertex->GetRadius()
-                                                                , perpendicularVector.y * vertex->GetRadius() );
+        FVector2D perpendicularVector = FOdysseyVectorPath::GetPerpendicularVector( vertex, true );
+        BLPoint worldPerpendicularVector = worldMatrix.map_vector( perpendicularVector.X * vertex->GetRadius()
+                                                                , perpendicularVector.Y * vertex->GetRadius() );
 
         // Pick vertex
         if ( iSelectionFlags & PICK_VERTEX )
         {
-            ::ULIS::FVec2D& vertexLocalCoords = vertex->GetCoords();
+            FVector2D& vertexLocalCoords = vertex->GetCoords();
             // convert vertex coordinates to world coordinates. Easier to detect collision inside the picking circle.
-            ::ULIS::FVec2D vertexWorldCoords = FOdysseyVector::MapPoint( worldMatrix
-                                                                       , vertexLocalCoords.x
-                                                                       , vertexLocalCoords.y );
-            FVector2D vertexHUDCoords = TextureToHUD( vertexWorldCoords.x, vertexWorldCoords.y );
+            FVector2D vertexWorldCoords = FOdysseyVector::MapPoint( worldMatrix
+                                                                  , vertexLocalCoords.X
+                                                                  , vertexLocalCoords.Y );
+            FVector2D vertexHUDCoords = TextureToHUD( vertexWorldCoords.X, vertexWorldCoords.Y );
             FVector2D dif = vertexHUDCoords - hudCoords;
 
             if( dif.Length() <= iSelectionRadius )
@@ -593,16 +590,16 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
         // Pick vertex handle
         if( iSelectionFlags & PICK_HANDLE_VERTEX )
         {
-            ::ULIS::FVec2D handlelocalCoords[2];
+            FVector2D handlelocalCoords[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 
             vertex->GetHandlePosition( handlelocalCoords );
 
             for( int i = 0; i < 2; i++ )
             {
-                ::ULIS::FVec2D handleWorldCoords = FOdysseyVector::MapPoint( worldMatrix
-                                                                           , handlelocalCoords[i].x
-                                                                           , handlelocalCoords[i].y );
-                FVector2D handleHUDCoords = TextureToHUD( handleWorldCoords.x, handleWorldCoords.y );
+                FVector2D handleWorldCoords = FOdysseyVector::MapPoint( worldMatrix
+                                                                      , handlelocalCoords[i].X
+                                                                      , handlelocalCoords[i].Y );
+                FVector2D handleHUDCoords = TextureToHUD( handleWorldCoords.X, handleWorldCoords.Y );
                 FVector2D dif = handleHUDCoords - hudCoords;
 
                 if( dif.Length() <= iSelectionRadius )
@@ -625,18 +622,18 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
             // TODO: hit-test with segment's bounding box.
             FOdysseyVectorHandleSegment* handle0 = segment->GetHandle(0);
             FOdysseyVectorHandleSegment* handle1 = segment->GetHandle(1);
-            ::ULIS::FVec2D& handle0LocalCoords = handle0->GetCoords();
-            ::ULIS::FVec2D& handle1LocalCoords = handle1->GetCoords();
+            FVector2D& handle0LocalCoords = handle0->GetCoords();
+            FVector2D& handle1LocalCoords = handle1->GetCoords();
             // convert handles coordinates to world coordinates. Easier to detect collision inside
             // the picking circle.
-            ::ULIS::FVec2D handle0WorldCoords = FOdysseyVector::MapPoint( worldMatrix
-                                                                        , handle0LocalCoords.x
-                                                                        , handle0LocalCoords.y );
-            ::ULIS::FVec2D handle1WorldCoords = FOdysseyVector::MapPoint( worldMatrix
-                                                                        , handle1LocalCoords.x
-                                                                        , handle1LocalCoords.y );
-            FVector2D handle0HUDCoords = TextureToHUD( handle0WorldCoords.x, handle0WorldCoords.y );
-            FVector2D handle1HUDCoords = TextureToHUD( handle1WorldCoords.x, handle1WorldCoords.y );
+            FVector2D handle0WorldCoords = FOdysseyVector::MapPoint( worldMatrix
+                                                                   , handle0LocalCoords.X
+                                                                   , handle0LocalCoords.Y );
+            FVector2D handle1WorldCoords = FOdysseyVector::MapPoint( worldMatrix
+                                                                   , handle1LocalCoords.X
+                                                                   , handle1LocalCoords.Y );
+            FVector2D handle0HUDCoords = TextureToHUD( handle0WorldCoords.X, handle0WorldCoords.Y );
+            FVector2D handle1HUDCoords = TextureToHUD( handle1WorldCoords.X, handle1WorldCoords.Y );
             FVector2D dif0 = handle0HUDCoords - hudCoords;
             FVector2D dif1 = handle1HUDCoords - hudCoords;
 
@@ -663,7 +660,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
 bool
 FOdysseyPainterEditorVectorBaseToolHUD::Pick( FOdysseyVectorGroupPaint* iScene
                                             , const BLImage& iHUDMaskImage
-                                            , const ::ULIS::FRectD& iHUDRoi
+                                            , const FBox2D& iHUDRoi
                                             , std::vector<FOdysseyVectorObject*>& oPickedObjectArray )
 {
     uint32 pickedObjectCount = oPickedObjectArray.size();
@@ -687,7 +684,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxVertexMode()
 
     mSelectionBox.inited = false;
     mSelectionBox.aabb = true;
-    mSelectionBox.rect = ::ULIS::FRectD( 0, 0, 0, 0 );
+    mSelectionBox.rect = FBox2D( ForceInit );
     mSelectionBox.worldMatrix.reset(); /* = mScene->GetWorldMatrix()*/;
     mSelectionBox.inverseWorldMatrix.reset(); /* = mScene->GetInverseWorldMatrix()*/;
 
@@ -708,7 +705,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxVertexMode()
               {
                   FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
                   double vertexXMin, vertexYMin, vertexXMax, vertexYMax;
-                  ::ULIS::FRectD pathBBox;
+                  FBox2D pathBBox = FBox2D( ForceInit );
 
                   if( FOdysseyVectorVertex::GetMinMaxFromList( path->GetSelectedVertexList()
                                                              , false
@@ -750,10 +747,10 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxVertexMode()
         p2 = mSelectionBox.inverseWorldMatrix.map_point( xmax, ymax );
         p3 = mSelectionBox.inverseWorldMatrix.map_point( xmin, ymax );
 
-        mSelectionBox.rect = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                       , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                       , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                       , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+        mSelectionBox.rect = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                              , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                                   , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                              , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
     }
 }
 
@@ -776,7 +773,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxObjectMode( bool iForc
     {
         mSelectionBox.inited = false;
         mSelectionBox.aabb = true;
-        mSelectionBox.rect = ::ULIS::FRectD( 0, 0, 0, 0 );
+        mSelectionBox.rect = FBox2D( ForceInit );
         mSelectionBox.worldMatrix.reset(); /* = mScene->GetWorldMatrix()*/;
         mSelectionBox.inverseWorldMatrix.reset(); /* = mScene->GetInverseWorldMatrix()*/;
 
@@ -790,9 +787,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxObjectMode( bool iForc
           {
               if( scene->GetCell()->ObjectHasFocus( object, iTraversalFlags ) )
               {
-                  ::ULIS::FRectD selectedObjectBBox = object->GetBBox( true, true );
+                  FBox2D selectedObjectBBox = object->GetBBox( true, true );
 
-                  mSelectionBox.rect = mSelectionBox.inited ? mSelectionBox.rect | selectedObjectBBox
+                  mSelectionBox.rect = mSelectionBox.inited ? mSelectionBox.rect + selectedObjectBBox
                                                             : selectedObjectBBox;
 
                   mSelectionBox.inited = true;
@@ -805,18 +802,18 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxObjectMode( bool iForc
 
         if( mSelectionBox.inited )
         {
-            ::ULIS::FRectD rect = mSelectionBox.rect;
+            FBox2D rect = mSelectionBox.rect;
             BLPoint p0, p1, p2, p3;
 
-            p0 = mSelectionBox.inverseWorldMatrix.map_point( rect.x         , rect.y          );
-            p1 = mSelectionBox.inverseWorldMatrix.map_point( rect.x + rect.w, rect.y          );
-            p2 = mSelectionBox.inverseWorldMatrix.map_point( rect.x + rect.w, rect.y + rect.h );
-            p3 = mSelectionBox.inverseWorldMatrix.map_point( rect.x         , rect.y + rect.h );
+            p0 = mSelectionBox.inverseWorldMatrix.map_point( rect.Min.X, rect.Min.Y );
+            p1 = mSelectionBox.inverseWorldMatrix.map_point( rect.Max.X, rect.Min.Y );
+            p2 = mSelectionBox.inverseWorldMatrix.map_point( rect.Max.X, rect.Max.Y );
+            p3 = mSelectionBox.inverseWorldMatrix.map_point( rect.Min.X, rect.Max.Y );
 
-            mSelectionBox.rect = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                           , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                           , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                           , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+            mSelectionBox.rect = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                                  , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                                       , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                                  , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
         }
     }
 }
@@ -840,15 +837,15 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxInbetweenMode( bool iF
     {
         mSelectionBox.inited = false;
         mSelectionBox.aabb = true;
-        mSelectionBox.rect = ::ULIS::FRectD( 0, 0, 0, 0 );
+        mSelectionBox.rect = FBox2D( ForceInit );
         mSelectionBox.worldMatrix.reset(); /* = mScene->GetWorldMatrix()*/;
         mSelectionBox.inverseWorldMatrix.reset(); /* = mScene->GetInverseWorldMatrix()*/;
 
         for( FInbetweenerBreakdown* breakdown : mSelectedBreakdownList )
         {
-            ::ULIS::FRectD breakdownBBox = breakdown->GetTargetBBox( true );
+            FBox2D breakdownBBox = breakdown->GetTargetBBox( true );
 
-             mSelectionBox.rect = mSelectionBox.inited ? mSelectionBox.rect | breakdownBBox
+             mSelectionBox.rect = mSelectionBox.inited ? mSelectionBox.rect + breakdownBBox
                                                        : breakdownBBox;
 
             mSelectionBox.inited = true;
@@ -856,18 +853,18 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxInbetweenMode( bool iF
 
         if( mSelectionBox.inited )
         {
-            ::ULIS::FRectD rect = mSelectionBox.rect;
+            FBox2D rect = mSelectionBox.rect;
             BLPoint p0, p1, p2, p3;
 
-            p0 = mSelectionBox.inverseWorldMatrix.map_point( rect.x         , rect.y          );
-            p1 = mSelectionBox.inverseWorldMatrix.map_point( rect.x + rect.w, rect.y          );
-            p2 = mSelectionBox.inverseWorldMatrix.map_point( rect.x + rect.w, rect.y + rect.h );
-            p3 = mSelectionBox.inverseWorldMatrix.map_point( rect.x         , rect.y + rect.h );
+            p0 = mSelectionBox.inverseWorldMatrix.map_point( rect.Min.X, rect.Min.Y );
+            p1 = mSelectionBox.inverseWorldMatrix.map_point( rect.Max.X, rect.Min.Y );
+            p2 = mSelectionBox.inverseWorldMatrix.map_point( rect.Max.X, rect.Max.Y );
+            p3 = mSelectionBox.inverseWorldMatrix.map_point( rect.Min.X, rect.Max.Y );
 
-            mSelectionBox.rect = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                           , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                           , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                           , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+            mSelectionBox.rect = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                                  , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                                       , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                                  , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
         }
     }
 }
@@ -909,10 +906,10 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawSelectionBox( const FOdysseyHUDEleme
     {
         BLMatrix2D& worldMatrix = mSelectionBox.worldMatrix;
         // texture space
-        BLPoint pt[4] = { worldMatrix.map_point( mSelectionBox.rect.x                       , mSelectionBox.rect.y                        )
-                        , worldMatrix.map_point( mSelectionBox.rect.x + mSelectionBox.rect.w, mSelectionBox.rect.y                        )
-                        , worldMatrix.map_point( mSelectionBox.rect.x + mSelectionBox.rect.w, mSelectionBox.rect.y + mSelectionBox.rect.h )
-                        , worldMatrix.map_point( mSelectionBox.rect.x                       , mSelectionBox.rect.y + mSelectionBox.rect.h ) };
+        BLPoint pt[4] = { worldMatrix.map_point( mSelectionBox.rect.Min.X, mSelectionBox.rect.Min.Y )
+                        , worldMatrix.map_point( mSelectionBox.rect.Max.X, mSelectionBox.rect.Min.Y )
+                        , worldMatrix.map_point( mSelectionBox.rect.Max.X, mSelectionBox.rect.Max.Y )
+                        , worldMatrix.map_point( mSelectionBox.rect.Min.X, mSelectionBox.rect.Max.Y ) };
         BLPath path;
         // HUD space
         FVector2D scr[4] = { TextureToHUD( FVector2D( pt[0].x, pt[0].y ) )
@@ -956,8 +953,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawBucket( const FOdysseyHUDElement::FD
                                                   , const FLinearColor& hcColor
                                                   , uint64 iHUDFlags )
 {
-    ::ULIS::FVec2D bucketWorldCoords = FOdysseyVectorHUD::GetBucketPosition( iBucket, true );
-    FVector2D bucketHUDCoords = TextureToHUD( FVector2D( bucketWorldCoords.x, bucketWorldCoords.y ) );
+    FVector2D bucketWorldCoords = FOdysseyVectorHUD::GetBucketPosition( iBucket, true );
+    FVector2D bucketHUDCoords = TextureToHUD( FVector2D( bucketWorldCoords.X, bucketWorldCoords.Y ) );
     FColor bucketColor = iBucket->GetColor();
     FLinearColor fillColor = FLinearColor( bucketColor );
     FLinearColor propColor = iBucket->IsPropagated() ? FLinearColor( 0.0f, 1.0f, 0.0f, 1.0f ) : fgColor;
@@ -970,14 +967,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawBucket( const FOdysseyHUDElement::FD
         if( iBucket->GetColorMode() == eBucketColorMode::LinearGradient )
         {
             BLMatrix2D& worldMatrix = iBucket->GetOwner()->GetWorldMatrix();
-            ::ULIS::FVec2D handleVector = FOdysseyVectorHUD::GetBucketHandleVector( iBucket, true );
-            FVector2D handleHUDCoords = bucketHUDCoords + ( FVector2D( handleVector.x, handleVector.y ) * FOdysseyVectorHUD::HANDLE_DISTANCE );
-            ::ULIS::FVec2D localP0 = iBucket->GetLinearP0();
-            ::ULIS::FVec2D localP1 = iBucket->GetLinearP1();
-            ::ULIS::FVec2D worldHandle[2] = { FOdysseyVector::MapPoint( worldMatrix, localP0 )
-                                            , FOdysseyVector::MapPoint( worldMatrix, localP1 ) };
-            FVector2D hudHandle[2] = { WorldPointToHUD ( FVector2D( worldHandle[0].x,  worldHandle[0].y ) )
-                                     , WorldPointToHUD ( FVector2D( worldHandle[1].x,  worldHandle[1].y ) ) };
+            FVector2D handleVector = FOdysseyVectorHUD::GetBucketHandleVector( iBucket, true );
+            FVector2D handleHUDCoords = bucketHUDCoords + ( FVector2D( handleVector.X, handleVector.Y ) * FOdysseyVectorHUD::HANDLE_DISTANCE );
+            FVector2D localP0 = iBucket->GetLinearP0();
+            FVector2D localP1 = iBucket->GetLinearP1();
+            FVector2D worldHandle[2] = { FOdysseyVector::MapPoint( worldMatrix, localP0 )
+                                       , FOdysseyVector::MapPoint( worldMatrix, localP1 ) };
+            FVector2D hudHandle[2] = { WorldPointToHUD ( FVector2D( worldHandle[0].X,  worldHandle[0].Y ) )
+                                     , WorldPointToHUD ( FVector2D( worldHandle[1].X,  worldHandle[1].Y ) ) };
             FLinearColor linearColor0 = FLinearColor( iBucket->GetGradientColor0() );
             FLinearColor linearColor1 = FLinearColor( iBucket->GetGradientColor1() );
 
@@ -1008,10 +1005,10 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawBucket( const FOdysseyHUDElement::FD
 
         if( iBucket->GetColorMode() == eBucketColorMode::RadialGradient )
         {
-            ::ULIS::FVec2D radialWorldCoords = FOdysseyVectorHUD::GetBucketRadialPosition( iBucket, true );
-            FVector2D radialHUDCoords = TextureToHUD( FVector2D( radialWorldCoords.x, radialWorldCoords.y ) );
-            ::ULIS::FVec2D radialHandleWorldCoords = FOdysseyVectorHUD::GetBucketRadialHandlePosition( iBucket, true );
-            FVector2D radialHandleHUDCoords = TextureToHUD( FVector2D( radialHandleWorldCoords.x, radialHandleWorldCoords.y ) );
+            FVector2D radialWorldCoords = FOdysseyVectorHUD::GetBucketRadialPosition( iBucket, true );
+            FVector2D radialHUDCoords = TextureToHUD( FVector2D( radialWorldCoords.X, radialWorldCoords.Y ) );
+            FVector2D radialHandleWorldCoords = FOdysseyVectorHUD::GetBucketRadialHandlePosition( iBucket, true );
+            FVector2D radialHandleHUDCoords = TextureToHUD( FVector2D( radialHandleWorldCoords.X, radialHandleWorldCoords.Y ) );
             double radialRadius = ( radialHandleHUDCoords - radialHUDCoords ).Length();
 
             // Bucket-to-radial line
@@ -1254,7 +1251,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawVertex( const FOdysseyHUDElement::FD
                                                   , const FLinearColor& hcColor
                                                   , uint64 iHUDFlags )
 {
-    ::ULIS::FRectD screen = ::ULIS::FRectD::FromXYWH( 0, 0, iParams.mTextureWidth, iParams.mTextureHeight );
+    FBox2D screen = FBox2D( FVector2D::ZeroVector, FVector2D( iParams.mTextureWidth, iParams.mTextureHeight ) );
     FOdysseyVectorPath* path = iVertex->GetOwnerAsPath();
     BLMatrix2D& worldMatrix = path->GetWorldMatrix();
     // TODO: compute that once and pass it as parameter for all vertices
@@ -1266,24 +1263,24 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawVertex( const FOdysseyHUDElement::FD
     static FLinearColor redColor    = FLinearColor(  1.0f,  0.0f,  0.0f, 1.0f );
     double vertexRadius = FOdysseyVectorHUD::VERTEXRADIUS;
     double handleRadius = FOdysseyVectorHUD::HANDLERADIUS;
-    ::ULIS::FRectD vertexBBox = ::ULIS::FRectD::FromMinMax( hudPoint.X - FOdysseyVectorHUD::VERTEXRADIUS
-                                                          , hudPoint.Y - FOdysseyVectorHUD::VERTEXRADIUS
-                                                          , hudPoint.X + FOdysseyVectorHUD::VERTEXRADIUS
-                                                          , hudPoint.Y + FOdysseyVectorHUD::VERTEXRADIUS );
+    FBox2D vertexBBox = FBox2D( FVector2D( hudPoint.X - FOdysseyVectorHUD::VERTEXRADIUS
+                                         , hudPoint.Y - FOdysseyVectorHUD::VERTEXRADIUS )
+                              , FVector2D( hudPoint.X + FOdysseyVectorHUD::VERTEXRADIUS
+                                         , hudPoint.Y + FOdysseyVectorHUD::VERTEXRADIUS ) );
 
     if ( iHUDFlags & FOdysseyVectorHUD::HUD_PATH_VERTEX_HANDLE )
     {
         static FLinearColor whiteColor = FLinearColor( 1.0f, 1.0f, 1.0f, 1.0f );
         static FLinearColor blackColor = FLinearColor( 0x00, 0x00, 0x00, 1.0f );
-        ::ULIS::FVec2D localHandleCoords[2];
+        FVector2D localHandleCoords[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         BLPoint texHandleCoords[2];
         FVector2D hudHandleCoords[2];
         FCanvasLineItem hudHandleLine[2];
 
         iVertex->GetHandlePosition( localHandleCoords );
 
-        texHandleCoords[0] = worldMatrix.map_point( localHandleCoords[0].x, localHandleCoords[0].y );
-        texHandleCoords[1] = worldMatrix.map_point( localHandleCoords[1].x, localHandleCoords[1].y );
+        texHandleCoords[0] = worldMatrix.map_point( localHandleCoords[0].X, localHandleCoords[0].Y );
+        texHandleCoords[1] = worldMatrix.map_point( localHandleCoords[1].X, localHandleCoords[1].Y );
 
         hudHandleCoords[0] = TextureToHUD( FVector2D( texHandleCoords[0].x, texHandleCoords[0].y ) );
         hudHandleCoords[1] = TextureToHUD( FVector2D( texHandleCoords[1].x, texHandleCoords[1].y ) );
@@ -1291,12 +1288,12 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawVertex( const FOdysseyHUDElement::FD
         hudHandleLine[0] = FCanvasLineItem( hudPoint, hudHandleCoords[0] );
         hudHandleLine[1] = FCanvasLineItem( hudPoint, hudHandleCoords[1] );
 
-        ::ULIS::FRectD bbox0 = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min( hudPoint.X, hudHandleCoords[0].X ) - handleRadius
-                                                         , ::ULIS::FMath::Min( hudPoint.Y, hudHandleCoords[0].Y ) - handleRadius
-                                                         , ::ULIS::FMath::Max( hudPoint.X, hudHandleCoords[0].X ) + handleRadius
-                                                         , ::ULIS::FMath::Max( hudPoint.Y, hudHandleCoords[0].Y ) + handleRadius );
+        FBox2D bbox0 = FBox2D( FVector2D( ::ULIS::FMath::Min( hudPoint.X, hudHandleCoords[0].X ) - handleRadius
+                                        , ::ULIS::FMath::Min( hudPoint.Y, hudHandleCoords[0].Y ) - handleRadius )
+                             , FVector2D( ::ULIS::FMath::Max( hudPoint.X, hudHandleCoords[0].X ) + handleRadius
+                                        , ::ULIS::FMath::Max( hudPoint.Y, hudHandleCoords[0].Y ) + handleRadius ) );
 
-        if( ( bbox0 & screen ).Area() )
+        if( bbox0.Overlap( screen ).GetArea() )
         {
             // Line to handle
             DrawPrimitiveLineOutlined( iParams
@@ -1313,12 +1310,12 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawVertex( const FOdysseyHUDElement::FD
                                , blackColor );
         }
 
-        ::ULIS::FRectD bbox1 = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min( hudPoint.X, hudHandleCoords[1].X ) - handleRadius
-                                                         , ::ULIS::FMath::Min( hudPoint.Y, hudHandleCoords[1].Y ) - handleRadius
-                                                         , ::ULIS::FMath::Max( hudPoint.X, hudHandleCoords[1].X ) + handleRadius
-                                                         , ::ULIS::FMath::Max( hudPoint.Y, hudHandleCoords[1].Y ) + handleRadius );
+        FBox2D bbox1 = FBox2D( FVector2D( ::ULIS::FMath::Min( hudPoint.X, hudHandleCoords[1].X ) - handleRadius
+                                        , ::ULIS::FMath::Min( hudPoint.Y, hudHandleCoords[1].Y ) - handleRadius )
+                             , FVector2D( ::ULIS::FMath::Max( hudPoint.X, hudHandleCoords[1].X ) + handleRadius
+                                        , ::ULIS::FMath::Max( hudPoint.Y, hudHandleCoords[1].Y ) + handleRadius ) );
 
-        if( ( bbox1 & screen ).Area() )
+        if( bbox1.Overlap( screen ).GetArea() )
         {
             // Line to handle
             DrawPrimitiveLineOutlined( iParams
@@ -1336,7 +1333,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawVertex( const FOdysseyHUDElement::FD
         }
     }
 
-    if( ( vertexBBox & screen ).Area() )
+    if( vertexBBox.Overlap( screen ).GetArea() )
     {
         if( iVertex->IsLocked() == false )
         {
@@ -1395,12 +1392,6 @@ FOdysseyPainterEditorVectorBaseToolHUD::FormatModifierInfo( const FText* iCtrlTe
 }
 
 FVector2D
-FOdysseyPainterEditorVectorBaseToolHUD::TextureToHUD( const ::ULIS::FVec2D& iPosition )
-{
-    return TextureToHUD( FVector2D( iPosition.x, iPosition.y ) );
-}
-
-FVector2D
 FOdysseyPainterEditorVectorBaseToolHUD::TextureToHUD( double iX
                                                     , double iY )
 {
@@ -1437,35 +1428,17 @@ FOdysseyPainterEditorVectorBaseToolHUD::WorldVectorToHUD( const FVector2D& iWorl
     return FVector2D ( point.X - origin.X, point.Y - origin.Y );
 }
 
-::ULIS::FRectD
-FOdysseyPainterEditorVectorBaseToolHUD::WorldRectToHUD( const ::ULIS::FRectD& iWorldRect )
+FBox2D
+FOdysseyPainterEditorVectorBaseToolHUD::WorldRectToHUD( const FBox2D& iWorldRect )
 {
-    FVector2D p0 = TextureToHUD( FVector2D( iWorldRect.x, iWorldRect.y ) );
-    FVector2D p1 = TextureToHUD( FVector2D( iWorldRect.x + iWorldRect.w
-                                          , iWorldRect.y + iWorldRect.h ) );
+    FVector2D p0 = TextureToHUD( FVector2D( iWorldRect.Min.X, iWorldRect.Min.Y ) );
+    FVector2D p1 = TextureToHUD( FVector2D( iWorldRect.Max.X
+                                          , iWorldRect.Max.Y ) );
 
-    return ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min( p0.X, p1.X )
-                                     , ::ULIS::FMath::Min( p0.Y, p1.Y )
-                                     , ::ULIS::FMath::Max( p0.X, p1.X )
-                                     , ::ULIS::FMath::Max( p0.Y, p1.Y ) );
-}
-
-::ULIS::FVec2D
-FOdysseyPainterEditorVectorBaseToolHUD::WorldPointToHUD( const ::ULIS::FVec2D& iWorldCoords )
-{
-    FVector2D point = WorldPointToHUD( FVector2D( iWorldCoords.x, iWorldCoords.y ) );
-
-    return ::ULIS::FVec2D( point.X, point.Y );
-}
-
-::ULIS::FVec2D
-FOdysseyPainterEditorVectorBaseToolHUD::WorldVectorToHUD( const ::ULIS::FVec2D& iWorldOriginCoords
-                                                        , const ::ULIS::FVec2D& iWorldVectorCoords )
-{
-    FVector2D vector = WorldVectorToHUD( FVector2D( iWorldOriginCoords.x, iWorldOriginCoords.y )
-                                       , FVector2D( iWorldVectorCoords.x, iWorldVectorCoords.y ) );
-
-    return ::ULIS::FVec2D ( vector.X, vector.Y );
+    return FBox2D( FVector2D( ::ULIS::FMath::Min( p0.X, p1.X )
+                            , ::ULIS::FMath::Min( p0.Y, p1.Y ) )
+                 , FVector2D( ::ULIS::FMath::Max( p0.X, p1.X )
+                            , ::ULIS::FMath::Max( p0.Y, p1.Y ) ) );
 }
 
 void
@@ -1664,7 +1637,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierCubic( const FOdyssey
                                                                 , const FLinearColor& iColor
                                                                 , float iThickness )
 {
-    ::ULIS::FVec2D p0 = ::ULIS::FVec2D( iHUDCoordsP0.X, iHUDCoordsP0.Y );
+    FVector2D p0 = FVector2D( iHUDCoordsP0.X, iHUDCoordsP0.Y );
     double stepT = 1.0f / iFractionCount;
     double t = stepT;
 
@@ -1672,15 +1645,15 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierCubic( const FOdyssey
     {
         for( uint32 i = 0; i < iFractionCount; i++ )
         {
-            ::ULIS::FVec2D p1 = ::ULIS::CubicBezierPointAtParameter( ::ULIS::FVec2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
-                                                                   , ::ULIS::FVec2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
-                                                                   , ::ULIS::FVec2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
-                                                                   , ::ULIS::FVec2D( iHUDCoordsP3.X, iHUDCoordsP3.Y )
-                                                                   , t );
+            FVector2D p1 = ::ULIS::CubicBezierPointAtParameter( FVector2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
+                                                              , FVector2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
+                                                              , FVector2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
+                                                              , FVector2D( iHUDCoordsP3.X, iHUDCoordsP3.Y )
+                                                              , t );
 
             DrawPrimitiveLine( iParams
-                             , FVector2D( p0.x, p0.y )
-                             , FVector2D( p1.x, p1.y )
+                             , FVector2D( p0.X, p0.Y )
+                             , FVector2D( p1.X, p1.Y )
                              , iColor
                              , iThickness );
 
@@ -1698,18 +1671,18 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierCubic( const FOdyssey
         pointBuffer.reserve( iFractionCount + 1 );
         lineBuffer.reserve( iFractionCount );
 
-        pointBuffer.push_back( FVector2D( p0.x, p0.y ) );
+        pointBuffer.push_back( FVector2D( p0.X, p0.Y ) );
 
         for( uint32 i = 0; i < iFractionCount; i++ )
         {
-            ::ULIS::FVec2D p1 = ::ULIS::CubicBezierPointAtParameter( ::ULIS::FVec2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
-                                                                   , ::ULIS::FVec2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
-                                                                   , ::ULIS::FVec2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
-                                                                   , ::ULIS::FVec2D( iHUDCoordsP3.X, iHUDCoordsP3.Y )
-                                                                   , t );
+            FVector2D p1 = ::ULIS::CubicBezierPointAtParameter( FVector2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
+                                                              , FVector2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
+                                                              , FVector2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
+                                                              , FVector2D( iHUDCoordsP3.X, iHUDCoordsP3.Y )
+                                                              , t );
             uint32 n = i + 1;
 
-            pointBuffer.push_back( FVector2D( p1.x, p1.y ) );
+            pointBuffer.push_back( FVector2D( p1.X, p1.Y ) );
 
             lineBuffer.emplace_back( &pointBuffer[i], &pointBuffer[n] );
 
@@ -1734,7 +1707,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierQuadratic( const FOdy
                                                                     , const FLinearColor& iColor
                                                                     , float iThickness )
 {
-    ::ULIS::FVec2D p0 = ::ULIS::FVec2D( iHUDCoordsP0.X, iHUDCoordsP0.Y );
+    FVector2D p0 = FVector2D( iHUDCoordsP0.X, iHUDCoordsP0.Y );
     double stepT = 1.0f / iFractionCount;
     double t = stepT;
 
@@ -1742,14 +1715,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierQuadratic( const FOdy
     {
         for( uint32 i = 0; i < iFractionCount; i++ )
         {
-            ::ULIS::FVec2D p1 = ::ULIS::QuadraticBezierPointAtParameter( ::ULIS::FVec2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
-                                                                       , ::ULIS::FVec2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
-                                                                       , ::ULIS::FVec2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
-                                                                       , t );
+            FVector2D p1 = ::ULIS::QuadraticBezierPointAtParameter( FVector2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
+                                                                  , FVector2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
+                                                                  , FVector2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
+                                                                  , t );
 
             DrawPrimitiveLine( iParams
-                             , FVector2D( p0.x, p0.y )
-                             , FVector2D( p1.x, p1.y )
+                             , FVector2D( p0.X, p0.Y )
+                             , FVector2D( p1.X, p1.Y )
                              , iColor
                              , iThickness );
 
@@ -1767,17 +1740,17 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierQuadratic( const FOdy
         pointBuffer.reserve( iFractionCount + 1 );
         lineBuffer.reserve( iFractionCount );
 
-        pointBuffer.push_back( FVector2D( p0.x, p0.y ) );
+        pointBuffer.push_back( FVector2D( p0.X, p0.Y ) );
 
         for( uint32 i = 0; i < iFractionCount; i++ )
         {
-            ::ULIS::FVec2D p1 = ::ULIS::QuadraticBezierPointAtParameter( ::ULIS::FVec2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
-                                                                       , ::ULIS::FVec2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
-                                                                       , ::ULIS::FVec2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
-                                                                       , t );
+            FVector2D p1 = ::ULIS::QuadraticBezierPointAtParameter( FVector2D( iHUDCoordsP0.X, iHUDCoordsP0.Y )
+                                                                  , FVector2D( iHUDCoordsP1.X, iHUDCoordsP1.Y )
+                                                                  , FVector2D( iHUDCoordsP2.X, iHUDCoordsP2.Y )
+                                                                  , t );
             uint32 n = i + 1;
 
-            pointBuffer.push_back( FVector2D( p1.x, p1.y ) );
+            pointBuffer.push_back( FVector2D( p1.X, p1.Y ) );
 
             lineBuffer.emplace_back( &pointBuffer[i], &pointBuffer[n] );
 
@@ -1926,10 +1899,10 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawCubicSegment( const FOdysseyHUDEleme
                                                         , const FLinearColor& hcColor
                                                         , uint64 iHUDFlags )
 {
-    ::ULIS::FRectD screen = ::ULIS::FRectD::FromXYWH( 0, 0, iParams.mTextureWidth, iParams.mTextureHeight );
-    ::ULIS::FRectD segmentBBox = WorldRectToHUD( iCubicSegment->GetBoundingBox( true ) );
+    FBox2D screen = FBox2D( FVector2D::ZeroVector, FVector2D( iParams.mTextureWidth, iParams.mTextureHeight ) );
+    FBox2D segmentBBox = WorldRectToHUD( iCubicSegment->GetBoundingBox( true ) );
 
-    if( ( segmentBBox & screen ).Area() )
+    if( segmentBBox.Overlap( screen ).GetArea() )
     {
         FOdysseyVectorObject* owner = iCubicSegment->GetOwner();
         BLMatrix2D& worldMatrix = owner->GetWorldMatrix();
@@ -1937,14 +1910,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawCubicSegment( const FOdysseyHUDEleme
                                           , iCubicSegment->GetVertex(1) };
         FOdysseyVectorHandleSegment* handle[2] = { iCubicSegment->GetHandle(0)
                                                  , iCubicSegment->GetHandle(1) };
-        ::ULIS::FVec2D texVertex[2] = { FOdysseyVector::MapPoint( worldMatrix, vertex[0]->GetCoords() )
-                                      , FOdysseyVector::MapPoint( worldMatrix, vertex[1]->GetCoords() ) };
-        FVector2D hudVertex[2] = { TextureToHUD( FVector2D( texVertex[0].x, texVertex[0].y ) )
-                                 , TextureToHUD( FVector2D( texVertex[1].x, texVertex[1].y ) ) };
-        ::ULIS::FVec2D texHandle[2] = { FOdysseyVector::MapPoint( worldMatrix, handle[0]->GetCoords() )
-                                      , FOdysseyVector::MapPoint( worldMatrix, handle[1]->GetCoords() ) };
-        FVector2D hudHandle[2] = { TextureToHUD( FVector2D( texHandle[0].x, texHandle[0].y ) )
-                                 , TextureToHUD( FVector2D( texHandle[1].x, texHandle[1].y ) ) };
+        FVector2D texVertex[2] = { FOdysseyVector::MapPoint( worldMatrix, vertex[0]->GetCoords() )
+                                 , FOdysseyVector::MapPoint( worldMatrix, vertex[1]->GetCoords() ) };
+        FVector2D hudVertex[2] = { TextureToHUD( FVector2D( texVertex[0].X, texVertex[0].Y ) )
+                                 , TextureToHUD( FVector2D( texVertex[1].X, texVertex[1].Y ) ) };
+        FVector2D texHandle[2] = { FOdysseyVector::MapPoint( worldMatrix, handle[0]->GetCoords() )
+                                 , FOdysseyVector::MapPoint( worldMatrix, handle[1]->GetCoords() ) };
+        FVector2D hudHandle[2] = { TextureToHUD( FVector2D( texHandle[0].X, texHandle[0].Y ) )
+                                 , TextureToHUD( FVector2D( texHandle[1].X, texHandle[1].Y ) ) };
         FVector2D hudFractionP0 = hudVertex[0];
 
         DrawPrimitiveBezierCubic( iParams
@@ -2012,15 +1985,15 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawSectionArray( const FOdysseyHUDEleme
     for( FOdysseyVectorSection* section : iSectionArray )
     {
          BLMatrix2D& worldMatrix = section->GetOwner()->GetWorldMatrix();
-        ::ULIS::FVec2D* bezier = section->GetBezier();
-        ::ULIS::FVec2D texBezier[4] = { FOdysseyVector::MapPoint( worldMatrix, bezier[0] )
-                                      , FOdysseyVector::MapPoint( worldMatrix, bezier[1] )
-                                      , FOdysseyVector::MapPoint( worldMatrix, bezier[2] )
-                                      , FOdysseyVector::MapPoint( worldMatrix, bezier[3] ) };
-        FVector2D hudbezier[4] = { TextureToHUD( FVector2D( texBezier[0].x, texBezier[0].y ) )
-                                 , TextureToHUD( FVector2D( texBezier[1].x, texBezier[1].y ) )
-                                 , TextureToHUD( FVector2D( texBezier[2].x, texBezier[2].y ) )
-                                 , TextureToHUD( FVector2D( texBezier[3].x, texBezier[3].y ) ) };
+        FVector2D* bezier = section->GetBezier();
+        FVector2D texBezier[4] = { FOdysseyVector::MapPoint( worldMatrix, bezier[0] )
+                                 , FOdysseyVector::MapPoint( worldMatrix, bezier[1] )
+                                 , FOdysseyVector::MapPoint( worldMatrix, bezier[2] )
+                                 , FOdysseyVector::MapPoint( worldMatrix, bezier[3] ) };
+        FVector2D hudbezier[4] = { TextureToHUD( FVector2D( texBezier[0].X, texBezier[0].Y ) )
+                                 , TextureToHUD( FVector2D( texBezier[1].X, texBezier[1].Y ) )
+                                 , TextureToHUD( FVector2D( texBezier[2].X, texBezier[2].Y ) )
+                                 , TextureToHUD( FVector2D( texBezier[3].X, texBezier[3].Y ) ) };
 
         HUDBezierCubicBuffer.emplace_back( hudbezier, section->GetSegment()->GetFractionCache().size() );
     }
@@ -2064,14 +2037,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawCycle( const FOdysseyHUDElement::FDr
     DrawSectionArray( iParams, iCycle->GetContourSectionArray(), fgColor, bgColor, iHUDFlags );
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyPainterEditorVectorBaseToolHUD::BBoxToHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                                                 , const ::ULIS::FRectD& iBBox )
+                                                 , const FBox2D& iBBox )
 {
-    FVector2D origin = WorldPointToHUD( FVector2D( iBBox.x, iBBox.y ) );
-    FVector2D size = WorldVectorToHUD( origin, FVector2D( iBBox.w, iBBox.h ) );
+    FVector2D origin = WorldPointToHUD( FVector2D( iBBox.Min.X, iBBox.Min.Y ) );
+    FVector2D size = WorldVectorToHUD( origin, FVector2D( iBBox.GetSize().X, iBBox.GetSize().Y ) );
 
-    return ::ULIS::FRectD::FromXYWH( origin.X, origin.Y, size.X, size.Y );
+    return FBox2D( FVector2D( origin.X, origin.Y ), FVector2D( origin.X + size.X, origin.Y + size.Y ) );
 }
 
 void
@@ -2145,9 +2118,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawGrid( const FOdysseyHUDElement::FDra
         for( uint32 pointIndex : inbetweenerTag->GetUsedPointIndexBuffer() )
         {
             FInbetweenerPoint& point = pointBuffer[pointIndex];
-            ::ULIS::FVec2D position = point.GetPosition( iPositionType );
-            ::ULIS::FVec2D texCoords = FOdysseyVector::MapPoint( worldMatrix, position );
-            FVector2D hudCoords = TextureToHUD( FVector2D( texCoords.x, texCoords.y ) );
+            FVector2D position = point.GetPosition( iPositionType );
+            FVector2D texCoords = FOdysseyVector::MapPoint( worldMatrix, position );
+            FVector2D hudCoords = TextureToHUD( FVector2D( texCoords.X, texCoords.Y ) );
 
             DrawPrimitiveVertex( iParams, hudCoords, 2.0f, iColor, iColor );
         }
@@ -2157,18 +2130,18 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawGrid( const FOdysseyHUDElement::FDra
         for( uint32 quadIndex : inbetweenerTag->GetUsedQuadIndexBuffer() )
         {
             FInbetweenerQuad& quad = quadBuffer[quadIndex];
-            ::ULIS::FVec2D position[4] = { quad.GetPoints()[0]->GetPosition( iPositionType )
-                                         , quad.GetPoints()[1]->GetPosition( iPositionType )
-                                         , quad.GetPoints()[2]->GetPosition( iPositionType )
-                                         , quad.GetPoints()[3]->GetPosition( iPositionType ) };
-            ::ULIS::FVec2D pointTexCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, position[0] )
-                                               , FOdysseyVector::MapPoint( worldMatrix, position[1] )
-                                               , FOdysseyVector::MapPoint( worldMatrix, position[2] )
-                                               , FOdysseyVector::MapPoint( worldMatrix, position[3] ) };
-            FVector2D pointHUDCoords[4] = { TextureToHUD( FVector2D( pointTexCoords[0].x, pointTexCoords[0].y ) )
-                                          , TextureToHUD( FVector2D( pointTexCoords[1].x, pointTexCoords[1].y ) )
-                                          , TextureToHUD( FVector2D( pointTexCoords[2].x, pointTexCoords[2].y ) )
-                                          , TextureToHUD( FVector2D( pointTexCoords[3].x, pointTexCoords[3].y ) ) };
+            FVector2D position[4] = { quad.GetPoints()[0]->GetPosition( iPositionType )
+                                    , quad.GetPoints()[1]->GetPosition( iPositionType )
+                                    , quad.GetPoints()[2]->GetPosition( iPositionType )
+                                    , quad.GetPoints()[3]->GetPosition( iPositionType ) };
+            FVector2D pointTexCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, position[0] )
+                                          , FOdysseyVector::MapPoint( worldMatrix, position[1] )
+                                          , FOdysseyVector::MapPoint( worldMatrix, position[2] )
+                                          , FOdysseyVector::MapPoint( worldMatrix, position[3] ) };
+            FVector2D pointHUDCoords[4] = { TextureToHUD( FVector2D( pointTexCoords[0].X, pointTexCoords[0].Y ) )
+                                          , TextureToHUD( FVector2D( pointTexCoords[1].X, pointTexCoords[1].Y ) )
+                                          , TextureToHUD( FVector2D( pointTexCoords[2].X, pointTexCoords[2].Y ) )
+                                          , TextureToHUD( FVector2D( pointTexCoords[3].X, pointTexCoords[3].Y ) ) };
 
             DrawPrimitiveLine( iParams, pointHUDCoords[0], pointHUDCoords[1], iColor, 1.0f );
             DrawPrimitiveLine( iParams, pointHUDCoords[1], pointHUDCoords[2], iColor, 1.0f );
@@ -2205,9 +2178,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawInbetweenerInterpolatedPathAt( const
         {
             uint32 fractionCount = interpolatedSegment.GetInterpolatedPointArray().size() - 1;
             FInterpolatedPoint* point0 = interpolatedPointArray[0];
-            ::ULIS::FVec2D* localPointPosition0 = &interpolatedPointGeometryBuffer[point0->GetIndex()].position;
-            ::ULIS::FVec2D texCoords0 = FOdysseyVector::MapPoint( worldMatrix, *localPointPosition0 );
-            FVector2D hudCoords0 = TextureToHUD( FVector2D( texCoords0.x, texCoords0.y ) );
+            FVector2D* localPointPosition0 = &interpolatedPointGeometryBuffer[point0->GetIndex()].position;
+            FVector2D texCoords0 = FOdysseyVector::MapPoint( worldMatrix, *localPointPosition0 );
+            FVector2D hudCoords0 = TextureToHUD( FVector2D( texCoords0.X, texCoords0.Y ) );
             std::vector<FVector2D> pointBuffer;
             std::vector<BatchedLine> lineBuffer;
 
@@ -2220,9 +2193,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawInbetweenerInterpolatedPathAt( const
             {
                 uint32 n = i + 1;
                 FInterpolatedPoint* point1 = interpolatedPointArray[n];
-                ::ULIS::FVec2D* localPointPosition1 = &interpolatedPointGeometryBuffer[point1->GetIndex()].position;
-                ::ULIS::FVec2D texCoords1 = FOdysseyVector::MapPoint( worldMatrix, *localPointPosition1 );
-                FVector2D hudCoords1 = TextureToHUD( FVector2D( texCoords1.x, texCoords1.y ) );
+                FVector2D* localPointPosition1 = &interpolatedPointGeometryBuffer[point1->GetIndex()].position;
+                FVector2D texCoords1 = FOdysseyVector::MapPoint( worldMatrix, *localPointPosition1 );
+                FVector2D hudCoords1 = TextureToHUD( FVector2D( texCoords1.X, texCoords1.Y ) );
 
                 pointBuffer.push_back( hudCoords1 );
                 lineBuffer.emplace_back( &pointBuffer[i], &pointBuffer[n] );
@@ -2238,14 +2211,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawInbetweenerInterpolatedPathAt( const
                                                            , interpolatedPointArray[1]
                                                            , interpolatedPointArray[2]
                                                            , interpolatedPointArray[3] };
-                ::ULIS::FVec2D texCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[0]->GetIndex()].position )
-                                              , FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[1]->GetIndex()].position )
-                                              , FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[2]->GetIndex()].position )
-                                              , FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[3]->GetIndex()].position ) };
-                FVector2D hudCoords[4] = { TextureToHUD( FVector2D( texCoords[0].x, texCoords[0].y ) )
-                                         , TextureToHUD( FVector2D( texCoords[1].x, texCoords[1].y ) )
-                                         , TextureToHUD( FVector2D( texCoords[2].x, texCoords[2].y ) )
-                                         , TextureToHUD( FVector2D( texCoords[3].x, texCoords[3].y ) ) };
+                FVector2D texCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[0]->GetIndex()].position )
+                                         , FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[1]->GetIndex()].position )
+                                         , FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[2]->GetIndex()].position )
+                                         , FOdysseyVector::MapPoint( worldMatrix, interpolatedPointGeometryBuffer[interpolatedPoint[3]->GetIndex()].position ) };
+                FVector2D hudCoords[4] = { TextureToHUD( FVector2D( texCoords[0].X, texCoords[0].Y ) )
+                                         , TextureToHUD( FVector2D( texCoords[1].X, texCoords[1].Y ) )
+                                         , TextureToHUD( FVector2D( texCoords[2].X, texCoords[2].Y ) )
+                                         , TextureToHUD( FVector2D( texCoords[3].X, texCoords[3].Y ) ) };
 
                 DrawPrimitiveBezierCubic( iParams
                                         , hudCoords[0]

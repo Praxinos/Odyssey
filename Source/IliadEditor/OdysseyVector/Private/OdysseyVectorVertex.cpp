@@ -53,12 +53,12 @@ FOdysseyVectorVertex::GetID()
     return mID;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorVertex::GetWorldCoords()
 {
-    BLPoint worldPoint = mOwner->GetWorldMatrix().map_point( mCoords.x, mCoords.y );
+    BLPoint worldPoint = mOwner->GetWorldMatrix().map_point( mCoords.X, mCoords.Y );
 
-    return ::ULIS::FVec2D( worldPoint.x, worldPoint.y );
+    return FVector2D( worldPoint.x, worldPoint.y );
 }
 
 // static
@@ -74,38 +74,38 @@ FOdysseyVectorVertex::GetMinMaxFromList( std::list<FOdysseyVectorVertex*>& iVert
     if( iVertexList.size() )
     {
         FOdysseyVectorVertex* firstVertex = iVertexList.front();
-        ::ULIS::FVec2D firstVertexCoords = iWorld ? FOdysseyVector::MapPoint( firstVertex->GetOwner()->GetWorldMatrix()
-                                                                            , firstVertex->GetCoords() )
-                                                  : firstVertex->GetCoords();
+        FVector2D firstVertexCoords = iWorld ? FOdysseyVector::MapPoint( firstVertex->GetOwner()->GetWorldMatrix()
+                                                                       , firstVertex->GetCoords() )
+                                             : firstVertex->GetCoords();
 
-        oXMin = oXMax = firstVertexCoords.x;
-        oYMin = oYMax = firstVertexCoords.y;
+        oXMin = oXMax = firstVertexCoords.X;
+        oYMin = oYMax = firstVertexCoords.Y;
 
         for( FOdysseyVectorVertex* vertex : iVertexList )
         {
-            ::ULIS::FVec2D vertexCoords = iWorld ? FOdysseyVector::MapPoint( vertex->GetOwner()->GetWorldMatrix()
-                                                                           , vertex->GetCoords() )
-                                                 : vertex->GetCoords();
+            FVector2D vertexCoords = iWorld ? FOdysseyVector::MapPoint( vertex->GetOwner()->GetWorldMatrix()
+                                                                      , vertex->GetCoords() )
+                                            : vertex->GetCoords();
 
-            if( vertexCoords.x < oXMin ) oXMin = vertexCoords.x;
-            if( vertexCoords.y < oYMin ) oYMin = vertexCoords.y;
-            if( vertexCoords.x > oXMax ) oXMax = vertexCoords.x;
-            if( vertexCoords.y > oYMax ) oYMax = vertexCoords.y;
+            if( vertexCoords.X < oXMin ) oXMin = vertexCoords.X;
+            if( vertexCoords.Y < oYMin ) oYMin = vertexCoords.Y;
+            if( vertexCoords.X > oXMax ) oXMax = vertexCoords.X;
+            if( vertexCoords.Y > oYMax ) oYMax = vertexCoords.Y;
 
             if( iWithHandles == true )
             {
                 for( FOdysseyVectorSegment* segment : vertex->GetSegmentList() )
                 {
                     FOdysseyVectorHandleSegment* handle = segment->GetHandle( vertex );
-                    ::ULIS::FVec2D handleCoords = iWorld ? FOdysseyVector::MapPoint( segment->GetOwner()->GetWorldMatrix()
-                                                                                   , handle->GetCoords() )
-                                                         : handle->GetCoords();
+                    FVector2D handleCoords = iWorld ? FOdysseyVector::MapPoint( segment->GetOwner()->GetWorldMatrix()
+                                                                              , handle->GetCoords() )
+                                                    : handle->GetCoords();
 
 
-                    if( handleCoords.x < oXMin ) oXMin = handleCoords.x;
-                    if( handleCoords.y < oYMin ) oYMin = handleCoords.y;
-                    if( handleCoords.x > oXMax ) oXMax = handleCoords.x;
-                    if( handleCoords.y > oYMax ) oYMax = handleCoords.y;
+                    if( handleCoords.X < oXMin ) oXMin = handleCoords.X;
+                    if( handleCoords.Y < oYMin ) oYMin = handleCoords.Y;
+                    if( handleCoords.X > oXMax ) oXMax = handleCoords.X;
+                    if( handleCoords.Y > oYMax ) oYMax = handleCoords.Y;
                 }
             }
         }
@@ -168,7 +168,7 @@ FindNextSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo
 
     if( iCandidateSectionList.size() )
     {
-        ::ULIS::FVec2D lastSectionVector = iLastSectionLinkInfo->GetVector();
+        FVector2D lastSectionVector = iLastSectionLinkInfo->GetVector();
         double minDot =  DBL_MAX;
         double maxDot = -DBL_MAX;
         std::vector<FSectionLinkInfo*> rightSideSection;
@@ -182,7 +182,7 @@ FindNextSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo
         {
             if( &candidateSectionInfo != iLastSectionLinkInfo )
             {
-                if( candidateSectionInfo.GetVector().DistanceSquared() )
+                if( candidateSectionInfo.GetVector().SquaredLength() )
                 {
                     double crossProduct = FOdysseyVector::Cross2D( -lastSectionVector
                                                                   , candidateSectionInfo.GetVector() );
@@ -203,8 +203,8 @@ FindNextSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo
         for( int i = 0; i < rightSideSection.size(); i++ )
         {
             FOdysseyVectorSection* section = rightSideSection[i]->section;
-            ::ULIS::FVec2D& sectionVector = rightSideSection[i]->GetVector();
-            double dot = lastSectionVector.DotProduct( sectionVector );
+            FVector2D& sectionVector = rightSideSection[i]->GetVector();
+            double dot = FVector2D::DotProduct( lastSectionVector, sectionVector );
 
             if( dot > maxDot )
             {
@@ -222,8 +222,8 @@ FindNextSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo
         for( int i = 0; i < wrongSideSection.size(); i++ )
         {
             FOdysseyVectorSection* section = wrongSideSection[i]->section;
-            ::ULIS::FVec2D& sectionVector = wrongSideSection[i]->GetVector();
-            double dot = lastSectionVector.DotProduct( sectionVector );
+            FVector2D& sectionVector = wrongSideSection[i]->GetVector();
+            double dot = FVector2D::DotProduct( lastSectionVector, sectionVector );
 
             if( dot < minDot )
             {
@@ -299,9 +299,9 @@ FOdysseyVectorVertex::GetOtherSectionLinkInfo( FSectionLinkInfo* iLastSectionLin
 void
 FOdysseyVectorVertex::Print()
 {
-    ::ULIS::FVec2D worldCoords = GetWorldCoords();
+    FVector2D worldCoords = GetWorldCoords();
 
-     UE_LOG(LogTemp, Warning, TEXT("Vertex Coords: %f %f"), worldCoords.x, worldCoords.y );
+     UE_LOG(LogTemp, Warning, TEXT("Vertex Coords: %f %f"), worldCoords.X, worldCoords.Y );
 }
 
 FSectionLinkInfo*
@@ -354,16 +354,16 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
         uint32 nextSectionVertexIndex = this->GetIndex( nextSection );
 
         // note: the vector is unused in the return value
-        return FSectionLinkInfo( nextSection, ::ULIS::FVec2D( 0.0f, 0.0f ), nextSectionVertexIndex );
+        return FSectionLinkInfo( nextSection, FVector2D( 0.0f, 0.0f ), nextSectionVertexIndex );
     }
 */
 //UE_LOG(LogTemp, Warning, TEXT("Hello World %d"), candidateSectionArray.size() );
     //if( candidateSectionArray.size() > 2 )
     if( candidateSectionArray.size() )
     {
-        ::ULIS::FVec2D lastSectionVector = iLastSection->GetVectorFromVertex( iLastSectionVertexIndex
-                                                                            , false
-                                                                            , true );
+        FVector2D lastSectionVector = iLastSection->GetVectorFromVertex( iLastSectionVertexIndex
+                                                                       , false
+                                                                       , true );
         double minDot =  DBL_MAX;
         double maxDot = -DBL_MAX;
         std::vector<FSectionLinkInfo> rightSideSection;
@@ -374,7 +374,7 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
 
         for( FSectionLinkInfo& cycleSectionInfo : candidateSectionArray )
         {
-            if( cycleSectionInfo.sectionVector.DistanceSquared() )
+            if( cycleSectionInfo.sectionVector.SquaredLength() )
             {
                 if( ( FOdysseyVector::Cross2D( -lastSectionVector, cycleSectionInfo.sectionVector ) * iOrientation >= 0.0f ) )
                 {
@@ -391,8 +391,8 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
         for( int i = 0; i < rightSideSection.size(); i++ )
         {
             FOdysseyVectorSection* section = rightSideSection[i].section;
-            ::ULIS::FVec2D sectionVector = rightSideSection[i].sectionVector;
-            double dot = lastSectionVector.DotProduct( sectionVector );
+            FVector2D sectionVector = rightSideSection[i].sectionVector;
+            double dot = FVector2D::DotProduct( lastSectionVector, sectionVector );
 
             if( dot > maxDot )
             {
@@ -410,8 +410,8 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
         for( int i = 0; i < wrongSideSection.size(); i++ )
         {
             FOdysseyVectorSection* section = wrongSideSection[i].section;
-            ::ULIS::FVec2D sectionVector = wrongSideSection[i].sectionVector;
-            double dot = lastSectionVector.DotProduct( sectionVector );
+            FVector2D sectionVector = wrongSideSection[i].sectionVector;
+            double dot = FVector2D::DotProduct( lastSectionVector, sectionVector );
 
             if( dot < minDot )
             {
@@ -459,11 +459,11 @@ FOdysseyVectorVertex::BuildExplorationPairs( std::vector<FExplorationPair>& oExp
     }
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorVertex::GetAverageVectorOnSegmentHandle( bool iNormalize )
 {
     uint32 segmentCount = GetSegmentCount();
-    ::ULIS::FVec2D averageVector( 0.0f, 0.0f );
+    FVector2D averageVector( 0.0f, 0.0f );
 
     if( segmentCount )
     {
@@ -472,10 +472,10 @@ FOdysseyVectorVertex::GetAverageVectorOnSegmentHandle( bool iNormalize )
             averageVector += segment->GetHandleVector( this, true );
         }
 
-        averageVector.x /= segmentCount;
-        averageVector.y /= segmentCount;
+        averageVector.X /= segmentCount;
+        averageVector.Y /= segmentCount;
 
-        if ( iNormalize && averageVector.DistanceSquared() )
+        if ( iNormalize && averageVector.SquaredLength() )
         {
             averageVector.Normalize();
         }
@@ -484,11 +484,11 @@ FOdysseyVectorVertex::GetAverageVectorOnSegmentHandle( bool iNormalize )
     return averageVector;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorVertex::GetAverageStraightVectorOnSegment( bool iNormalize )
 {
     uint32 segmentCount = GetSegmentCount();
-    ::ULIS::FVec2D averageVector( 0.0f, 0.0f );
+    FVector2D averageVector( 0.0f, 0.0f );
 
     if( segmentCount )
     {
@@ -497,10 +497,10 @@ FOdysseyVectorVertex::GetAverageStraightVectorOnSegment( bool iNormalize )
             averageVector += segment->GetVector( this, true );
         }
 
-        averageVector.x /= segmentCount;
-        averageVector.y /= segmentCount;
+        averageVector.X /= segmentCount;
+        averageVector.Y /= segmentCount;
 
-        if ( iNormalize && averageVector.DistanceSquared() )
+        if ( iNormalize && averageVector.SquaredLength() )
         {
             averageVector.Normalize();
         }
@@ -534,11 +534,11 @@ FOdysseyVectorVertex::ArrayToSegmentArray( const std::vector<FOdysseyVectorVerte
     }
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorVertex::GetAverageVectorOnSegment( bool iNormalize )
 {
     uint32 segmentCount = GetSegmentCount();
-    ::ULIS::FVec2D averageVector( 0.0f, 0.0f );
+    FVector2D averageVector( 0.0f, 0.0f );
 
     if( segmentCount )
     {
@@ -547,10 +547,10 @@ FOdysseyVectorVertex::GetAverageVectorOnSegment( bool iNormalize )
             averageVector += GetVectorOnSegment( segment, true );
         }
 
-        averageVector.x /= segmentCount;
-        averageVector.y /= segmentCount;
+        averageVector.X /= segmentCount;
+        averageVector.Y /= segmentCount;
 
-        if ( iNormalize && averageVector.DistanceSquared() )
+        if ( iNormalize && averageVector.SquaredLength() )
         {
             averageVector.Normalize();
         }
@@ -559,10 +559,10 @@ FOdysseyVectorVertex::GetAverageVectorOnSegment( bool iNormalize )
     return averageVector;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorVertex::GetVectorOnSegment( FOdysseyVectorSegment* iSegment, bool iNormalize )
 {
-    ::ULIS::FVec2D vec;
+    FVector2D vec = FVector2D::ZeroVector;
 
     vec = ( iSegment->GetVertex(0) == this ) ?  iSegment->GetTangentAt( 0.0f, iNormalize )
                                              : -iSegment->GetTangentAt( 1.0f, iNormalize );
@@ -575,9 +575,9 @@ FOdysseyVectorVertex::IsSmooth()
 {
     if( mSegmentList.size() == 2 )
     {
-        ::ULIS::FVec2D firstSegmentVector = GetVectorOnSegment( GetFirstSegment(), true );
-        ::ULIS::FVec2D lastSegmentVector = GetVectorOnSegment( GetLastSegment(), true );
-        double dot = firstSegmentVector.DotProduct( lastSegmentVector );
+        FVector2D firstSegmentVector = GetVectorOnSegment( GetFirstSegment(), true );
+        FVector2D lastSegmentVector = GetVectorOnSegment( GetLastSegment(), true );
+        double dot = FVector2D::DotProduct( firstSegmentVector, lastSegmentVector );
 
         if( dot < -0.9999f )
         {
@@ -606,7 +606,7 @@ FOdysseyVectorVertex::GetNearestSegment()
     return mNearestSegment;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorVertex::GetNearestSegmentIntersectionCoords()
 {
     return mNearestSegmentIntersectionCoords;
@@ -630,7 +630,7 @@ FOdysseyVectorVertex::ResetNearestSegment()
     mNearestSegment = nullptr;
     mDistanceToNearestSegment = DBL_MAX;
     mNearestSegmentT = 0.0f;
-    mNearestSegmentIntersectionCoords = 0.0f;
+    mNearestSegmentIntersectionCoords = FVector2D::ZeroVector;
     //mNearestVertex = nullptr;
 }
 
@@ -638,7 +638,7 @@ void
 FOdysseyVectorVertex::SetNearestSegment( FOdysseyVectorSegment* iNearestSegment
                                        , double iDistanceToNearestSegment
                                        , double iNearestSegmentT
-                                       , const ::ULIS::FVec2D& iNearestSegmentIntersectionCoords )
+                                       , const FVector2D& iNearestSegmentIntersectionCoords )
 {
     mNearestSegment = iNearestSegment;
     mDistanceToNearestSegment = iDistanceToNearestSegment;
@@ -708,7 +708,7 @@ FOdysseyVectorVertex::Update( FOdysseyVectorSegment* iPrevSegment
                             , uint32 iUpdateFlags )
 {
     FOdysseyVectorCell* cell = mOwner->GetCell();
-    ::ULIS::FRectD previousBBox = mJoint.GetBBox( false );
+    FBox2D previousBBox = mJoint.GetBBox( false );
 
     // update joint
     MakeJoint( iPrevSegment, iSegment );
@@ -720,7 +720,7 @@ FOdysseyVectorVertex::Update( FOdysseyVectorSegment* iPrevSegment
         // auto invalidation of the region that needs to be redrawn
         if( cell )
         {
-            cell->InvalidateRect( FOdysseyVector::MapRect( mOwner->GetWorldMatrix(), ( previousBBox | mJoint.GetBBox( false ) ) ) );
+            cell->InvalidateRect( FOdysseyVector::MapRect( mOwner->GetWorldMatrix(), ( previousBBox + mJoint.GetBBox( false ) ) ) );
         }
     }
 }
@@ -863,17 +863,17 @@ FOdysseyVectorVertex::GetFirstSection()
 }
 
 /*
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorVertex::GetVectorOnSegment( FOdysseyVectorSegment* iSegment, bool iNormalize )
 {
-    ::ULIS::FVec2D vec;
+    FVector2D vec = FVector2D::ZeroVector;
 
     vec = ( iSegment->GetVertex(0) == this ) ? iSegment->GetVertex(1)->GetCoords() -
                                                                        GetCoords()
                                               :                        GetCoords() -
                                                iSegment->GetVertex(0)->GetCoords();
 
-    if( iNormalize && vec.DistanceSquared() )
+    if( iNormalize && vec.SquaredLength() )
     {
         vec.Normalize();
     }
@@ -928,7 +928,7 @@ FOdysseyVectorVertex::IsChained()
 }
 
 void
-FOdysseyVectorVertex::GetHandlePosition( ::ULIS::FVec2D iHandlePosition[2] )
+FOdysseyVectorVertex::GetHandlePosition( FVector2D iHandlePosition[2] )
 {
     FOdysseyVectorSegment* segment = GetFirstSegment();
 
@@ -1017,7 +1017,7 @@ FOdysseyVectorVertex::GetFlags()
 }
 
 void
-FOdysseyVectorVertex::SetCoordsSilent( ::ULIS::FVec2D& iCoords )
+FOdysseyVectorVertex::SetCoordsSilent( FVector2D& iCoords )
 {
     mCoords = iCoords;
 }
@@ -1041,31 +1041,27 @@ FOdysseyVectorVertex::RemoveSection( FOdysseyVectorSection* iSection
                                     } );
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorVertex::GetBoundingBox( bool iWorld )
 {
-    ::ULIS::FRectD bbox = { 0, 0, 0, 0 };
+    FBox2D bbox = FBox2D( ForceInit );
 
     if( iWorld )
     {
-        BLPoint pt = mOwner->GetWorldMatrix().map_point( mCoords.x, mCoords.y );
+        BLPoint pt = mOwner->GetWorldMatrix().map_point( mCoords.X, mCoords.Y );
 
-        bbox.x = pt.x;
-        bbox.y = pt.y;
-        bbox.w = 1;
-        bbox.h = 1;
+        bbox = FBox2D( FVector2D( pt.x, pt.y ), FVector2D( pt.x + 1, pt.y + 1 ) );
     }
     else
     {
-        bbox.x = mCoords.x;
-        bbox.y = mCoords.y;
+        bbox = FBox2D( mCoords, mCoords );
     }
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
-        ::ULIS::FRectD rect = segment->GetBoundingBox( iWorld );
+        FBox2D rect = segment->GetBoundingBox( iWorld );
 
-        bbox = bbox | rect;
+        bbox = bbox + rect;
     }
 
     return bbox;
@@ -1196,13 +1192,13 @@ FOdysseyVectorVertex::DrawJoint( BLContext* iBLContext
         if( IsHandleAligned() == true )
         {
             const BLMatrix2D worldMatrix = iBLContext->user_transform();
-            ::ULIS::FVec2D localHandlePosition[2];
+            FVector2D localHandlePosition[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
             BLPoint worldHandlePosition[2];
 
             GetHandlePosition( localHandlePosition );
 
-            worldHandlePosition[0] = worldMatrix.map_point( localHandlePosition[0].x, localHandlePosition[0].y );
-            worldHandlePosition[1] = worldMatrix.map_point( localHandlePosition[1].x, localHandlePosition[1].y );
+            worldHandlePosition[0] = worldMatrix.map_point( localHandlePosition[0].X, localHandlePosition[0].Y );
+            worldHandlePosition[1] = worldMatrix.map_point( localHandlePosition[1].X, localHandlePosition[1].Y );
 
             iBLContext->save();
             iBLContext->reset_transform();

@@ -106,7 +106,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPrimitiveDrawingTool :
         bool UniformAtKeyDown;
 
         FOdysseyVectorPrimitive* mPrimitive;
-        ::ULIS::FVec2D mMouseDown;
+        FVector2D mMouseDown = FVector2D::ZeroVector;
         uint32 mRectangleNumber;
         uint32 mLineNumber;
         uint32 mEllipseNumber;

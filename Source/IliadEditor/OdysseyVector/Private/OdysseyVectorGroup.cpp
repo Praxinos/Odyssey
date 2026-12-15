@@ -30,13 +30,13 @@ FOdysseyVectorGroup::HasBaseClass( uint32 iBaseClassID )
 
 /*
 bool
-FOdysseyVectorGroup::PickShape( const ::ULIS::FRectD &iRoi, uint32 iSelectionFlags )
+FOdysseyVectorGroup::PickShape( const FBox2D &iRoi, uint32 iSelectionFlags )
 {
     if( iSelectionFlags & PICK_MATH_BASED )
     {
-        BLPoint pt = mInverseWorldMatrix.map_point( iRoi.x, iRoi.y );
+        BLPoint pt = mInverseWorldMatrix.map_point( iRoi.Min.X, iRoi.Min.Y );
 
-        if( mBBox.HitTest( ::ULIS::FVec2D( pt.x, pt.y ) ) )
+        if( mBBox.IsInsideOrOn( FVector2D( pt.x, pt.y ) ) )
         {
             return true;
         }
@@ -59,16 +59,16 @@ FOdysseyVectorGroup::CopyShape( uint64 iCopyFlags )
 void
 FOdysseyVectorGroup::UpdateBBox()
 {
-    mBBox = ::ULIS::FRectD( 0, 0, 0, 0 );
+    mBBox = FBox2D( ForceInit );
 
 /*
     FOdysseyVectorEngine::Traverse( this
                                   , 0
                                   , [ this ] ( FOdysseyVectorObject* object, uint64 iTraverseFlags )
     {
-        ::ULIS::FRectD bbox = object->GetBBox( true, true );
+        FBox2D bbox = object->GetBBox( true, true );
 
-        mBBox = mBBox.Area() ? ( mBBox | bbox ) : bbox;
+        mBBox = mBBox.GetArea() ? ( mBBox + bbox ) : bbox;
                                                                                    // Traverse until depth 1 only
         return ( iTraverseFlags & FOdysseyVectorEngine::TRAVERSE_PARENT_HASFOCUS ) ? FOdysseyVectorEngine::TRAVERSE_OBJECT_IGNORE_CHILDREN
                                                                                    : FOdysseyVectorEngine::TRAVERSE_OBJECT_ACCEPTED;

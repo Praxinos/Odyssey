@@ -51,7 +51,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorHandleSegment : public FOdysseyVectorPoint
         FOdysseyVectorVertex* GetAttachedVertex();
 
         // a version that does not invalidate the owner
-        void SetCoordsSilent( ::ULIS::FVec2D& iCoords );
+        void SetCoordsSilent( FVector2D& iCoords );
 
     protected:
         virtual void SetCoords( double iX, double iY ) override;

@@ -21,17 +21,17 @@ FOdysseyVectorJoint::FOdysseyVectorJoint( FOdysseyVectorVertex* iVertex )
 }
 
 // https://gamedev.net/forums/topic/647810-intersection-point-of-two-vectors/5094071/
-static bool intersectLine( const ::ULIS::FVec2D& iOrigin0
-                         , const ::ULIS::FVec2D& iDirection0
-                         , const ::ULIS::FVec2D& iOrigin1
-                         , const ::ULIS::FVec2D& iDirection1
-                         , ::ULIS::FVec2D& oOut ) {
-    ::ULIS::FVec2D c = iOrigin0 - iOrigin1;
-    double cross = ( iDirection0.y * iDirection1.x ) - ( iDirection0.x * iDirection1.y );
+static bool intersectLine( const FVector2D& iOrigin0
+                         , const FVector2D& iDirection0
+                         , const FVector2D& iOrigin1
+                         , const FVector2D& iDirection1
+                         , FVector2D& oOut ) {
+    FVector2D c = iOrigin0 - iOrigin1;
+    double cross = ( iDirection0.Y * iDirection1.X ) - ( iDirection0.X * iDirection1.Y );
 
     if ( cross )
     {
-        double t = ( ( c.x * iDirection1.y ) - ( c.y * iDirection1.x ) ) / cross;
+        double t = ( ( c.X * iDirection1.Y ) - ( c.Y * iDirection1.X ) ) / cross;
 
         oOut = iOrigin0 + ( iDirection0 * t );
 
@@ -120,12 +120,12 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
             iBLContext->set_fill_rule( BL_FILL_RULE_NON_ZERO );
             BLPath joint;
 
-            joint.move_to( mPolygonCache[0].point[0].x, mPolygonCache[0].point[0].y );
-            joint.line_to( mPolygonCache[0].point[1].x, mPolygonCache[0].point[1].y );
+            joint.move_to( mPolygonCache[0].point[0].X, mPolygonCache[0].point[0].Y );
+            joint.line_to( mPolygonCache[0].point[1].X, mPolygonCache[0].point[1].Y );
 
             for( int i = 0; i < mPolygonCache.size(); i++ )
             {
-                joint.line_to( mPolygonCache[i].point[2].x, mPolygonCache[i].point[2].y );
+                joint.line_to( mPolygonCache[i].point[2].X, mPolygonCache[i].point[2].Y );
             }
 
             joint.close();
@@ -135,8 +135,8 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
 
         //if( mPolygonCache.size() == 0 )
         {
-            ::ULIS::FVec2D& vertexCoords =  mVertex->GetCoords();
-            BLPoint vertexWorldCoords = worldMatrix.map_point( vertexCoords.x, vertexCoords.y );
+            FVector2D& vertexCoords =  mVertex->GetCoords();
+            BLPoint vertexWorldCoords = worldMatrix.map_point( vertexCoords.X, vertexCoords.Y );
 
             // this is to prevent a thin line between polygons because BLend2D draw them at sub-pixel level and this
             // might create a thin line between the polygons. So we draw a 1-3 pixel line at the edges.
@@ -144,13 +144,13 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
             iBLContext->reset_transform();
             iBLContext->set_stroke_width( 2.0f );  // 1.0 is not enough due to antialiasing
             iBLContext->stroke_line( BLPoint( vertexWorldCoords.x, vertexWorldCoords.y )
-                                           , worldMatrix.map_point( mNextEdgePoint[0].x, mNextEdgePoint[0].y ) );
+                                           , worldMatrix.map_point( mNextEdgePoint[0].X, mNextEdgePoint[0].Y ) );
             iBLContext->stroke_line( BLPoint( vertexWorldCoords.x, vertexWorldCoords.y )
-                                           , worldMatrix.map_point( mNextEdgePoint[1].x, mNextEdgePoint[1].y ) );
+                                           , worldMatrix.map_point( mNextEdgePoint[1].X, mNextEdgePoint[1].Y ) );
             iBLContext->stroke_line( BLPoint( vertexWorldCoords.x, vertexWorldCoords.y )
-                                           , worldMatrix.map_point( mPrevEdgePoint[0].x, mPrevEdgePoint[0].y ) );
+                                           , worldMatrix.map_point( mPrevEdgePoint[0].X, mPrevEdgePoint[0].Y ) );
             iBLContext->stroke_line( BLPoint( vertexWorldCoords.x, vertexWorldCoords.y )
-                                           , worldMatrix.map_point( mPrevEdgePoint[1].x, mPrevEdgePoint[1].y ) );
+                                           , worldMatrix.map_point( mPrevEdgePoint[1].X, mPrevEdgePoint[1].Y ) );
             iBLContext->restore();
         }
     }
@@ -196,17 +196,17 @@ and this is performed by this part of the code :
     uint32 *edge0Side = prevSegmentT == 1.0f ? rightOrientation : wrongOrientation; // retrieve the correct indexes
     uint32 *edge1Side = nextSegmentT == 0.0f ? rightOrientation : wrongOrientation; // retrieve the correct indexes
     // then edge0Side[side] and edge1Side[side] will retrieve the correct side
-    ::ULIS::FVec2D edge0Point = iPrevSegment->GetOffsetPoint( edge0Side[side], prevSegmentT );
-    ::ULIS::FVec2D edge1Point = iNextSegment->GetOffsetPoint( edge1Side[side], nextSegmentT );
+    FVector2D edge0Point = iPrevSegment->GetOffsetPoint( edge0Side[side], prevSegmentT );
+    FVector2D edge1Point = iNextSegment->GetOffsetPoint( edge1Side[side], nextSegmentT );
 */
 double
 FOdysseyVectorJoint::GetEdgePoints( FOdysseyVectorSegment* iPrevSegment
                                   , FOdysseyVectorSegment* iNextSegment
-                                  , ::ULIS::FVec2D iPrevEdgePoint[2]
-                                  , ::ULIS::FVec2D iNextEdgePoint[2] )
+                                  , FVector2D iPrevEdgePoint[2]
+                                  , FVector2D iNextEdgePoint[2] )
 {
-    ::ULIS::FVec2D parallelVec0 = mVertex->GetVectorOnSegment( iPrevSegment, true );
-    ::ULIS::FVec2D parallelVec1 = mVertex->GetVectorOnSegment( iNextSegment, true );
+    FVector2D parallelVec0 = mVertex->GetVectorOnSegment( iPrevSegment, true );
+    FVector2D parallelVec1 = mVertex->GetVectorOnSegment( iNextSegment, true );
     // check on which sie should the joint be
     double cross = FOdysseyVector::Cross2D( parallelVec0, parallelVec1 );
     uint32 positiveSide = cross > 0.0f ? 0 : 1;
@@ -229,29 +229,29 @@ FOdysseyVectorJoint::GetEdgePoints( FOdysseyVectorSegment* iPrevSegment
 void
 FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
                               , FOdysseyVectorSegment* iNextSegment
-                              , const ::ULIS::FVec2D& iPrevEdgePoint
-                              , const ::ULIS::FVec2D& iNextEdgePoint
+                              , const FVector2D& iPrevEdgePoint
+                              , const FVector2D& iNextEdgePoint
                               , uint32 iSide )
 {
-    ::ULIS::FVec2D& origin = mVertex->GetCoords();
+    FVector2D& origin = mVertex->GetCoords();
     double radius = mVertex->GetRadius();
     double miterLimit = mVertex->GetOwnerAsPath()->GetMiterLimit();
     // needs to be normalized for use in the intersectLine function call
-    ::ULIS::FVec2D parallelVec0 = mVertex->GetVectorOnSegment( iPrevSegment, true );
-    ::ULIS::FVec2D parallelVec1 = mVertex->GetVectorOnSegment( iNextSegment, true );
-    ::ULIS::FVec2D perpendicularVec0;
-    ::ULIS::FVec2D perpendicularVec1;
-    ::ULIS::FVec2D intersectionPoint;
+    FVector2D parallelVec0 = mVertex->GetVectorOnSegment( iPrevSegment, true );
+    FVector2D parallelVec1 = mVertex->GetVectorOnSegment( iNextSegment, true );
+    FVector2D perpendicularVec0 = FVector2D::ZeroVector;
+    FVector2D perpendicularVec1 = FVector2D::ZeroVector;
+    FVector2D intersectionPoint = FVector2D::ZeroVector;
 
     perpendicularVec0 = iPrevEdgePoint - origin;
     perpendicularVec1 = iNextEdgePoint - origin;
 
-    if( perpendicularVec0.DistanceSquared() )
+    if( perpendicularVec0.SquaredLength() )
     {
         perpendicularVec0.Normalize();
     }
 
-    if( perpendicularVec1.DistanceSquared() )
+    if( perpendicularVec1.SquaredLength() )
     {
         perpendicularVec1.Normalize();
     }
@@ -264,8 +264,8 @@ FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
                           , parallelVec1
                           , intersectionPoint ) == true )
         {
-            ::ULIS::FVec2D originToIntersection = intersectionPoint - origin;
-            double miterRatio = originToIntersection.Distance() / radius;
+            FVector2D originToIntersection = intersectionPoint - origin;
+            double miterRatio = originToIntersection.Length() / radius;
 
             mPolygonCache.resize(1);
 
@@ -275,36 +275,36 @@ FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
                 mPolygonCache.resize(2);
 
                 // first triangle
-                mPolygonCache[0].point[0].x = origin.x;
-                mPolygonCache[0].point[0].y = origin.y;
+                mPolygonCache[0].point[0].X = origin.X;
+                mPolygonCache[0].point[0].Y = origin.Y;
                 mPolygonCache[0].U[0] = 0.5f;
                 mPolygonCache[0].V[0] = 0.5f;
 
-                mPolygonCache[0].point[1].x = iPrevEdgePoint.x;
-                mPolygonCache[0].point[1].y = iPrevEdgePoint.y;
+                mPolygonCache[0].point[1].X = iPrevEdgePoint.X;
+                mPolygonCache[0].point[1].Y = iPrevEdgePoint.Y;
                 mPolygonCache[0].U[1] = 0.0f;
                 mPolygonCache[0].V[1] = (double) iSide;
 
-                mPolygonCache[0].point[2].x = intersectionPoint.x;
-                mPolygonCache[0].point[2].y = intersectionPoint.y;
+                mPolygonCache[0].point[2].X = intersectionPoint.X;
+                mPolygonCache[0].point[2].Y = intersectionPoint.Y;
                 mPolygonCache[0].U[2] = 0.5f;
                 mPolygonCache[0].V[2] = (double) iSide;
 
                 //mPolygonCache[0].pointCount = 3;
 
                 // second triangle
-                mPolygonCache[1].point[0].x = origin.x;
-                mPolygonCache[1].point[0].y = origin.y;
+                mPolygonCache[1].point[0].X = origin.X;
+                mPolygonCache[1].point[0].Y = origin.Y;
                 mPolygonCache[1].U[0] = 0.5f;
                 mPolygonCache[1].V[0] = 0.5f;
 
-                mPolygonCache[1].point[1].x = intersectionPoint.x;
-                mPolygonCache[1].point[1].y = intersectionPoint.y;
+                mPolygonCache[1].point[1].X = intersectionPoint.X;
+                mPolygonCache[1].point[1].Y = intersectionPoint.Y;
                 mPolygonCache[1].U[1] = 0.5f;
                 mPolygonCache[1].V[1] = (double) iSide;
 
-                mPolygonCache[1].point[2].x = iNextEdgePoint.x;
-                mPolygonCache[1].point[2].y = iNextEdgePoint.y;
+                mPolygonCache[1].point[2].X = iNextEdgePoint.X;
+                mPolygonCache[1].point[2].Y = iNextEdgePoint.Y;
                 mPolygonCache[1].U[2] = 1.0f;
                 mPolygonCache[1].V[2] = (double) iSide;
 
@@ -316,50 +316,50 @@ FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
                 mPolygonCache.resize(3);
 
                 // first triangle
-                mPolygonCache[0].point[0].x = origin.x;
-                mPolygonCache[0].point[0].y = origin.y;
+                mPolygonCache[0].point[0].X = origin.X;
+                mPolygonCache[0].point[0].Y = origin.Y;
                 mPolygonCache[0].U[0] = 0.5f;
                 mPolygonCache[0].V[0] = 0.5f;
 
-                mPolygonCache[0].point[1].x = iPrevEdgePoint.x;
-                mPolygonCache[0].point[1].y = iPrevEdgePoint.y;
+                mPolygonCache[0].point[1].X = iPrevEdgePoint.X;
+                mPolygonCache[0].point[1].Y = iPrevEdgePoint.Y;
                 mPolygonCache[0].U[1] = 0.0f;
                 mPolygonCache[0].V[1] = (double) iSide;
 
-                mPolygonCache[0].point[2].x = iPrevEdgePoint.x - ( parallelVec0.x * miterLimit * radius );
-                mPolygonCache[0].point[2].y = iPrevEdgePoint.y - ( parallelVec0.y * miterLimit * radius );
+                mPolygonCache[0].point[2].X = iPrevEdgePoint.X - ( parallelVec0.X * miterLimit * radius );
+                mPolygonCache[0].point[2].Y = iPrevEdgePoint.Y - ( parallelVec0.Y * miterLimit * radius );
                 mPolygonCache[0].U[2] = 0.33f;
                 mPolygonCache[0].V[2] = (double) iSide;
 
                 // third triangle
-                mPolygonCache[2].point[0].x = origin.x;
-                mPolygonCache[2].point[0].y = origin.y;
+                mPolygonCache[2].point[0].X = origin.X;
+                mPolygonCache[2].point[0].Y = origin.Y;
                 mPolygonCache[2].U[0] = 0.5f;
                 mPolygonCache[2].V[0] = 0.5f;
 
-                mPolygonCache[2].point[1].x = iNextEdgePoint.x - ( parallelVec1.x * miterLimit * radius );
-                mPolygonCache[2].point[1].y = iNextEdgePoint.y - ( parallelVec1.y * miterLimit * radius );
+                mPolygonCache[2].point[1].X = iNextEdgePoint.X - ( parallelVec1.X * miterLimit * radius );
+                mPolygonCache[2].point[1].Y = iNextEdgePoint.Y - ( parallelVec1.Y * miterLimit * radius );
                 mPolygonCache[2].U[1] = 0.66f;
                 mPolygonCache[2].V[1] = (double) iSide;
 
-                mPolygonCache[2].point[2].x = iNextEdgePoint.x;
-                mPolygonCache[2].point[2].y = iNextEdgePoint.y;
+                mPolygonCache[2].point[2].X = iNextEdgePoint.X;
+                mPolygonCache[2].point[2].Y = iNextEdgePoint.Y;
                 mPolygonCache[2].U[2] = 1.0f;
                 mPolygonCache[2].V[2] = (double) iSide;
 
                 // middle triangle
-                mPolygonCache[1].point[0].x = origin.x;
-                mPolygonCache[1].point[0].y = origin.y;
+                mPolygonCache[1].point[0].X = origin.X;
+                mPolygonCache[1].point[0].Y = origin.Y;
                 mPolygonCache[1].U[0] = 0.5f;
                 mPolygonCache[1].V[0] = 0.5f;
 
-                mPolygonCache[1].point[1].x = mPolygonCache[0].point[2].x;
-                mPolygonCache[1].point[1].y = mPolygonCache[0].point[2].y;
+                mPolygonCache[1].point[1].X = mPolygonCache[0].point[2].X;
+                mPolygonCache[1].point[1].Y = mPolygonCache[0].point[2].Y;
                 mPolygonCache[1].U[1] = mPolygonCache[0].U[2];
                 mPolygonCache[1].V[1] = mPolygonCache[0].V[2];
 
-                mPolygonCache[1].point[2].x = mPolygonCache[2].point[1].x;
-                mPolygonCache[1].point[2].y = mPolygonCache[2].point[1].y;
+                mPolygonCache[1].point[2].X = mPolygonCache[2].point[1].X;
+                mPolygonCache[1].point[2].Y = mPolygonCache[2].point[1].Y;
                 mPolygonCache[1].U[2] = mPolygonCache[2].U[1];
                 mPolygonCache[1].V[2] = mPolygonCache[2].V[1];
 
@@ -369,23 +369,23 @@ FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
         }
     }
 
-    mLength = ::ULIS::FVec2D( iNextEdgePoint - iPrevEdgePoint ).Distance();
+    mLength = FVector2D( iNextEdgePoint - iPrevEdgePoint ).Length();
 }
 
 void
 FOdysseyVectorJoint::MakeRadial( FOdysseyVectorSegment* iPrevSegment
                                , FOdysseyVectorSegment* iNextSegment
-                               , const ::ULIS::FVec2D& iPrevEdgePoint
-                               , const ::ULIS::FVec2D& iNextEdgePoint
+                               , const FVector2D& iPrevEdgePoint
+                               , const FVector2D& iNextEdgePoint
                                , uint32 iSide )
 {
-    ::ULIS::FVec2D& origin = mVertex->GetCoords();
+    FVector2D& origin = mVertex->GetCoords();
     double radius = mVertex->GetRadius();
-    ::ULIS::FVec2D perpVec0 = iPrevEdgePoint - origin;
-    ::ULIS::FVec2D perpVec1 = iNextEdgePoint - origin;
-    ::ULIS::FVec2D perpendicularVec0 = perpVec0.DistanceSquared() ? perpVec0.Normalize() : perpVec0;
-    ::ULIS::FVec2D perpendicularVec1 = perpVec1.DistanceSquared() ? perpVec1.Normalize() : perpVec1;
-    double angle = acos( std::clamp<double>( perpendicularVec0.DotProduct( perpendicularVec1 ), -1.0f, 1.0f ) );
+    FVector2D perpVec0 = iPrevEdgePoint - origin;
+    FVector2D perpVec1 = iNextEdgePoint - origin;
+    FVector2D perpendicularVec0 = perpVec0.GetSafeNormal();
+    FVector2D perpendicularVec1 = perpVec1.GetSafeNormal();
+    double angle = acos( std::clamp<double>( FVector2D::DotProduct( perpendicularVec0, perpendicularVec1 ), -1.0f, 1.0f ) );
     static const int steps = 24;
     double a = angle / steps;
     double stepU = 1.0f / steps;
@@ -400,25 +400,25 @@ FOdysseyVectorJoint::MakeRadial( FOdysseyVectorSegment* iPrevSegment
         // https://matthew-brett.github.io/teaching/rotation_2d.html
         // https://stackoverflow.com/questions/11773889/how-to-calculate-a-vector-from-an-angle-with-another-vector-in-2d
                                                  // counterclockwise
-        ::ULIS::FVec2D interpolatedVector = iSide ? ::ULIS::FVec2D( (  perpendicularVec0.x * cosa ) - ( perpendicularVec0.y * sina )
-                                                                  , (  perpendicularVec0.x * sina ) + ( perpendicularVec0.y * cosa ) )
-                                                  // clockwise
-                                                  : ::ULIS::FVec2D( (  perpendicularVec0.x * cosa ) + ( perpendicularVec0.y * sina )
-                                                                  , ( -perpendicularVec0.x * sina ) + ( perpendicularVec0.y * cosa ) );
+        FVector2D interpolatedVector = iSide ? FVector2D( (  perpendicularVec0.X * cosa ) - ( perpendicularVec0.Y * sina )
+                                                        , (  perpendicularVec0.X * sina ) + ( perpendicularVec0.Y * cosa ) )
+                                             // clockwise
+                                             : FVector2D( (  perpendicularVec0.X * cosa ) + ( perpendicularVec0.Y * sina )
+                                                        , ( -perpendicularVec0.X * sina ) + ( perpendicularVec0.Y * cosa ) );
 
         // start drawing triangles at origin
-        mPolygonCache[i].point[0].x = ( origin.x );
-        mPolygonCache[i].point[0].y = ( origin.y );
+        mPolygonCache[i].point[0].X = ( origin.X );
+        mPolygonCache[i].point[0].Y = ( origin.Y );
         mPolygonCache[i].U[0] = 0.5f;
         mPolygonCache[i].V[0] = 0.5f;
 
-        mPolygonCache[i].point[1].x = mPolygonCache[i].point[0].x + ( perpendicularVec0.x * radius );
-        mPolygonCache[i].point[1].y = mPolygonCache[i].point[0].y + ( perpendicularVec0.y * radius );
+        mPolygonCache[i].point[1].X = mPolygonCache[i].point[0].X + ( perpendicularVec0.X * radius );
+        mPolygonCache[i].point[1].Y = mPolygonCache[i].point[0].Y + ( perpendicularVec0.Y * radius );
         mPolygonCache[i].U[1] = U;
         mPolygonCache[i].V[1] = (double) iSide;
 
-        mPolygonCache[i].point[2].x = mPolygonCache[i].point[0].x + ( interpolatedVector.x * radius );
-        mPolygonCache[i].point[2].y = mPolygonCache[i].point[0].y + ( interpolatedVector.y * radius );
+        mPolygonCache[i].point[2].X = mPolygonCache[i].point[0].X + ( interpolatedVector.X * radius );
+        mPolygonCache[i].point[2].Y = mPolygonCache[i].point[0].Y + ( interpolatedVector.Y * radius );
         mPolygonCache[i].U[2] = U + stepU;
         mPolygonCache[i].V[2] = (double) iSide;
 
@@ -436,46 +436,46 @@ FOdysseyVectorJoint::MakeRadial( FOdysseyVectorSegment* iPrevSegment
 void
 FOdysseyVectorJoint::MakeLinear( FOdysseyVectorSegment* iPrevSegment
                                , FOdysseyVectorSegment* iNextSegment
-                               , const ::ULIS::FVec2D& iPrevEdgePoint
-                               , const ::ULIS::FVec2D& iNextEdgePoint
+                               , const FVector2D& iPrevEdgePoint
+                               , const FVector2D& iNextEdgePoint
                                , uint32 iSide )
 {
-    ::ULIS::FVec2D& origin = mVertex->GetCoords();
-    ::ULIS::FVec2D prevPerpendicularVec = iPrevEdgePoint - origin;
-    ::ULIS::FVec2D nextPerpendicularVec = iNextEdgePoint - origin;
+    FVector2D& origin = mVertex->GetCoords();
+    FVector2D prevPerpendicularVec = iPrevEdgePoint - origin;
+    FVector2D nextPerpendicularVec = iNextEdgePoint - origin;
     double radius = mVertex->GetRadius();
 
-    if( prevPerpendicularVec.DistanceSquared() )
+    if( prevPerpendicularVec.SquaredLength() )
     {
         prevPerpendicularVec.Normalize();
     }
 
-    if( nextPerpendicularVec.DistanceSquared() )
+    if( nextPerpendicularVec.SquaredLength() )
     {
         nextPerpendicularVec.Normalize();
     }
 
     mPolygonCache.resize(1);
 
-    mPolygonCache[0].point[0].x = ( origin.x );
-    mPolygonCache[0].point[0].y = ( origin.y );
+    mPolygonCache[0].point[0].X = ( origin.X );
+    mPolygonCache[0].point[0].Y = ( origin.Y );
     mPolygonCache[0].U[0] = 0.5f;
     mPolygonCache[0].V[0] = 0.5f;
 
-    mPolygonCache[0].point[1].x = mPolygonCache[0].point[0].x + ( prevPerpendicularVec.x * radius );
-    mPolygonCache[0].point[1].y = mPolygonCache[0].point[0].y + ( prevPerpendicularVec.y * radius );
+    mPolygonCache[0].point[1].X = mPolygonCache[0].point[0].X + ( prevPerpendicularVec.X * radius );
+    mPolygonCache[0].point[1].Y = mPolygonCache[0].point[0].Y + ( prevPerpendicularVec.Y * radius );
     mPolygonCache[0].U[1] = 0.0f;
     mPolygonCache[0].V[1] = (double) iSide;
 
-    mPolygonCache[0].point[2].x = mPolygonCache[0].point[0].x + ( nextPerpendicularVec.x * radius );
-    mPolygonCache[0].point[2].y = mPolygonCache[0].point[0].y + ( nextPerpendicularVec.y * radius );
+    mPolygonCache[0].point[2].X = mPolygonCache[0].point[0].X + ( nextPerpendicularVec.X * radius );
+    mPolygonCache[0].point[2].Y = mPolygonCache[0].point[0].Y + ( nextPerpendicularVec.Y * radius );
     mPolygonCache[0].U[2] = 1.0f;
     mPolygonCache[0].V[2] = (double) iSide;
 
     // default pointCount for joint's polygons is 5. Set it to 3.
     //mPolygonCache[0].pointCount = 3;
 
-    mLength = ::ULIS::FVec2D( iNextEdgePoint - iPrevEdgePoint ).Distance();
+    mLength = FVector2D( iNextEdgePoint - iPrevEdgePoint ).Length();
 }
 
 std::vector<FOdysseyVectorPolygon3>&
@@ -540,26 +540,26 @@ FOdysseyVectorJoint::Make( FOdysseyVectorSegment* iPrevSegment
 void
 FOdysseyVectorJoint::ResetBBox()
 {
-    ::ULIS::FVec2D& vertexCoords = mVertex->GetCoords();
+    FVector2D& vertexCoords = mVertex->GetCoords();
     double radius = mVertex->GetRadius();
-    double xmin = vertexCoords.x - radius
-         , ymin = vertexCoords.y - radius
-         , xmax = vertexCoords.x + radius
-         , ymax = vertexCoords.y + radius;
+    double xmin = vertexCoords.X - radius
+         , ymin = vertexCoords.Y - radius
+         , xmax = vertexCoords.X + radius
+         , ymax = vertexCoords.Y + radius;
 
-    mBBox = ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+    mBBox = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 }
 
 void
 FOdysseyVectorJoint::UpdateBBox()
 {
-    ::ULIS::FVec2D& vertexCoords = mVertex->GetCoords();
+    FVector2D& vertexCoords = mVertex->GetCoords();
     FOdysseyVectorPath* path = mVertex->GetOwnerAsPath();
     double radius = mVertex->GetRadius();
-    double xmin = vertexCoords.x - radius
-         , ymin = vertexCoords.y - radius
-         , xmax = vertexCoords.x + radius
-         , ymax = vertexCoords.y + radius;
+    double xmin = vertexCoords.X - radius
+         , ymin = vertexCoords.Y - radius
+         , xmax = vertexCoords.X + radius
+         , ymax = vertexCoords.Y + radius;
 
     switch( path->GetJointType() )
     {
@@ -570,10 +570,10 @@ FOdysseyVectorJoint::UpdateBBox()
             {
                 for( int j = 0; j < 3; j++ )
                 {
-                    if( mPolygonCache[i].point[j].x < xmin ) xmin = mPolygonCache[i].point[j].x;
-                    if( mPolygonCache[i].point[j].y < ymin ) ymin = mPolygonCache[i].point[j].y;
-                    if( mPolygonCache[i].point[j].x > xmax ) xmax = mPolygonCache[i].point[j].x;
-                    if( mPolygonCache[i].point[j].y > ymax ) ymax = mPolygonCache[i].point[j].y;
+                    if( mPolygonCache[i].point[j].X < xmin ) xmin = mPolygonCache[i].point[j].X;
+                    if( mPolygonCache[i].point[j].Y < ymin ) ymin = mPolygonCache[i].point[j].Y;
+                    if( mPolygonCache[i].point[j].X > xmax ) xmax = mPolygonCache[i].point[j].X;
+                    if( mPolygonCache[i].point[j].Y > ymax ) ymax = mPolygonCache[i].point[j].Y;
                 }
             }
         break;
@@ -582,25 +582,25 @@ FOdysseyVectorJoint::UpdateBBox()
         break;
     }
 
-    mBBox = ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+    mBBox = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorJoint::GetBBox( bool iWorld )
 {
     if( iWorld )
     {
         BLMatrix2D& worldMatrix = mVertex->GetOwner()->GetWorldMatrix();
-        BLPoint pt[4] = { worldMatrix.map_point( mBBox.x          , mBBox.y           )
-                        , worldMatrix.map_point( mBBox.x + mBBox.w, mBBox.y           )
-                        , worldMatrix.map_point( mBBox.x + mBBox.w, mBBox.y + mBBox.h )
-                        , worldMatrix.map_point( mBBox.x          , mBBox.y + mBBox.h ) };
+        BLPoint pt[4] = { worldMatrix.map_point( mBBox.Min.X, mBBox.Min.Y )
+                        , worldMatrix.map_point( mBBox.Max.X, mBBox.Min.Y )
+                        , worldMatrix.map_point( mBBox.Max.X, mBBox.Max.Y )
+                        , worldMatrix.map_point( mBBox.Min.X, mBBox.Max.Y ) };
         double xmin = ::ULIS::FMath::Min4( pt[0].x, pt[1].x, pt[2].x, pt[3].x )
              , ymin = ::ULIS::FMath::Min4( pt[0].y, pt[1].y, pt[2].y, pt[3].y )
              , xmax = ::ULIS::FMath::Max4( pt[0].x, pt[1].x, pt[2].x, pt[3].x )
              , ymax = ::ULIS::FMath::Max4( pt[0].y, pt[1].y, pt[2].y, pt[3].y );
 
-        return ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+        return FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
     }
 
     return mBBox;

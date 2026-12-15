@@ -19,7 +19,7 @@ class ODYSSEYVECTOR_API FInterpolatedObject
     public:
         struct PointGeometry
         {
-            ::ULIS::FVec2D position;
+            FVector2D position = FVector2D::ZeroVector;
             double radius;
         };
 

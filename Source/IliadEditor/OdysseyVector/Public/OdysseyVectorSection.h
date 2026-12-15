@@ -96,20 +96,20 @@ class ODYSSEYVECTOR_API FOdysseyVectorSection
          */
         bool IsBlocked( uint32 iVertexIndex );
 
-        ::ULIS::FVec2D& GetVector( uint32 iVertexIndex );
+        FVector2D& GetVector( uint32 iVertexIndex );
         bool IsLinked();
         void Link();
         void Unlink( bool iRestore  );
         FOdysseyVectorCycle* GetCycle( uint32 iCycleID );
         void AddCycle( FOdysseyVectorCycle* iCycle );
         FOdysseyVectorCycle* GetOtherCycle( FOdysseyVectorCycle* iCycle );
-        ::ULIS::FVec2D* GetBezier();
+        FVector2D* GetBezier();
         uint32 GetFlags();
         uint32 GetCycleCount();
         bool HasCycle( FOdysseyVectorCycle* iCycle );
-        ::ULIS::FVec2D GetPointAt( double t );
-        ::ULIS::FVec2D GetTangentAt( double t, bool iNormalize );
-        ::ULIS::FVec2D& GetVertexCoords( FOdysseyVectorVertex* iVertex );
+        FVector2D GetPointAt( double t );
+        FVector2D GetTangentAt( double t, bool iNormalize );
+        FVector2D& GetVertexCoords( FOdysseyVectorVertex* iVertex );
         void SetErased( bool iErased );
         bool IsErased();
         double GetLength();
@@ -126,9 +126,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorSection
          * @param iNormalize normalize the vector or not
          * return a vector tangent to this section, starting at this vertex.
          */
-        ::ULIS::FVec2D GetVectorFromVertex( uint32 iVertexIndex
-                                          , bool iStraight
-                                          , bool iNormalize );
+        FVector2D GetVectorFromVertex( uint32 iVertexIndex
+                                     , bool iStraight
+                                     , bool iNormalize );
 
         double GetSegmentT( uint32 iIndex );
         void Print();
@@ -145,10 +145,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorSection
         uint32 mFlags;
         uint32 mCycleCount;
         FOdysseyVectorCycle* mCycle[2]; // there are 2 cycles per section at most. No need for a complicated container.
-        ::ULIS::FVec2D mBezier[4];
+        FVector2D mBezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
         double mLength;
         // vectors at endpoint;
-        ::ULIS::FVec2D mVector[2];
+        FVector2D mVector[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         double mSegmentT[2];
 
     private:

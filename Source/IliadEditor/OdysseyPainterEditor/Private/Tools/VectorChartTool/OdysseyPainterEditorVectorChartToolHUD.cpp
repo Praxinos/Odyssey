@@ -32,7 +32,7 @@ FOdysseyPainterEditorVectorChartToolHUD::~FOdysseyPainterEditorVectorChartToolHU
 FOdysseyPainterEditorVectorChartToolHUD::FOdysseyPainterEditorVectorChartToolHUD( UOdysseyPainterEditorVectorChartTool* iChartTool )
     : FOdysseyPainterEditorVectorBaseToolHUD( iChartTool )
     , mChartTool( iChartTool )
-    , mChartRect( 200.0f, 40, 400.0f, 40 )
+    , mChartRect( FVector2D( 200.0f, 40 ), FVector2D( 600.0f, 80 ) )
 {
     if (GEngine)
         mChartFontInfo = FSlateFontInfo( GEngine->GetSmallFont(), FONT_SIZE );
@@ -127,8 +127,8 @@ FOdysseyPainterEditorVectorChartToolHUD::DrawBreakdownChart( const FOdysseyHUDEl
     FInbetweenerBreakdown* prevBreakdown = iBreakdown->GetPrevBreakdown();
     FInbetweenerBreakdown* nextBreakdown = iBreakdown->GetNextBreakdown();
     FInbetweenerChart* chart = iBreakdown->GetChart();
-    double cursorRadius = mChartRect.h *.5f;
-    float indicatorY = mChartRect.y + cursorRadius;
+    double cursorRadius = mChartRect.GetSize().Y *.5f;
+    float indicatorY = mChartRect.Min.Y + cursorRadius;
     float fontSize = mChartFontInfo.Size;
     FLinearColor chartColor = FLinearColor( inbetweenerTag->GetChartColor() );
     FLinearColor inbetweenColor = FLinearColor( inbetweenerTag->GetInbetweenColor() );
@@ -139,12 +139,12 @@ FOdysseyPainterEditorVectorChartToolHUD::DrawBreakdownChart( const FOdysseyHUDEl
     uint32 targetDrawingIndex = iBreakdown->GetTargetDrawingIndex();
     FInbetweenerDrawing* sourceDrawing = inbetweenerTag->GetDrawing( sourceDrawingIndex );
     FInbetweenerDrawing* targetDrawing = inbetweenerTag->GetDrawing( targetDrawingIndex );
-    ::ULIS::FVec2D texCoords[3] = { iHUDBezier->GetPoints()[0].GetPosition()
-                                  , iHUDBezier->GetPoints()[1].GetPosition()
-                                  , iHUDBezier->GetPoints()[2].GetPosition() };
-    FVector2D hudCoords[3] = { TextureToHUD( FVector2D( texCoords[0].x, texCoords[0].y ) )
-                             , TextureToHUD( FVector2D( texCoords[1].x, texCoords[1].y ) )
-                             , TextureToHUD( FVector2D( texCoords[2].x, texCoords[2].y ) ) };
+    FVector2D texCoords[3] = { iHUDBezier->GetPoints()[0].GetPosition()
+                             , iHUDBezier->GetPoints()[1].GetPosition()
+                             , iHUDBezier->GetPoints()[2].GetPosition() };
+    FVector2D hudCoords[3] = { TextureToHUD( FVector2D( texCoords[0].X, texCoords[0].Y ) )
+                             , TextureToHUD( FVector2D( texCoords[1].X, texCoords[1].Y ) )
+                             , TextureToHUD( FVector2D( texCoords[2].X, texCoords[2].Y ) ) };
     const UFont* font = Cast<UFont>(mChartFontInfo.FontObject);
 
     // force inbetween opacity
@@ -165,34 +165,34 @@ FOdysseyPainterEditorVectorChartToolHUD::DrawBreakdownChart( const FOdysseyHUDEl
     for( uint32 i = 0; i < iBreakdown->GetDrawingCount(); i++ )
     {
         FInbetweenerChart::Inbetween* inbetween = &iBreakdown->GetChart()->GetInbetweenBuffer()[i];
-        float indicatorX = mChartRect.x + ( inbetween->GetSpacing() * mChartRect.w );
+        float indicatorX = mChartRect.Min.X + ( inbetween->GetSpacing() * mChartRect.GetSize().X );
         double quadraticT = iHUDBezier->GetQuadraticT( inbetween->GetSpacing() );
-        ::ULIS::FVec2D texIndicatorPosition = ::ULIS::QuadraticBezierPointAtParameter( ::ULIS::FVec2D( texCoords[0].x, texCoords[0].y ),
-                                                                                       ::ULIS::FVec2D( texCoords[1].x, texCoords[1].y ),
-                                                                                       ::ULIS::FVec2D( texCoords[2].x, texCoords[2].y ),
-                                                                                       quadraticT );
-        ::ULIS::FVec2D texIndicatorTangent = ::ULIS::QuadraticBezierTangentAtParameter( ::ULIS::FVec2D( texCoords[0].x, texCoords[0].y ),
-                                                                                        ::ULIS::FVec2D( texCoords[1].x, texCoords[1].y ),
-                                                                                        ::ULIS::FVec2D( texCoords[2].x, texCoords[2].y ),
-                                                                                        quadraticT );
-        if( texIndicatorTangent.DistanceSquared() )
+        FVector2D texIndicatorPosition = ::ULIS::QuadraticBezierPointAtParameter( FVector2D( texCoords[0].X, texCoords[0].Y ),
+                                                                                  FVector2D( texCoords[1].X, texCoords[1].Y ),
+                                                                                  FVector2D( texCoords[2].X, texCoords[2].Y ),
+                                                                                  quadraticT );
+        FVector2D texIndicatorTangent = ::ULIS::QuadraticBezierTangentAtParameter( FVector2D( texCoords[0].X, texCoords[0].Y ),
+                                                                                   FVector2D( texCoords[1].X, texCoords[1].Y ),
+                                                                                   FVector2D( texCoords[2].X, texCoords[2].Y ),
+                                                                                   quadraticT );
+        if( texIndicatorTangent.SquaredLength() )
         {
             texIndicatorTangent.Normalize();
 
-            ::ULIS::FVec2D texIndicatorPerpendicular = ::ULIS::FVec2D( -texIndicatorTangent.y, texIndicatorTangent.x );
+            FVector2D texIndicatorPerpendicular = FVector2D( -texIndicatorTangent.Y, texIndicatorTangent.X );
 
             float lengthFactor = ( ( inbetween->GetSpacing() == 0.0f ) || ( inbetween->GetSpacing() == 1.0f ) ) ? 1.0f : 0.6f;
-            ::ULIS::FVec2D hudIndicatorPosition = WorldPointToHUD( texIndicatorPosition );
-            ::ULIS::FVec2D hudIndicatorTangent = WorldVectorToHUD( texIndicatorPosition, texIndicatorTangent );
-            ::ULIS::FVec2D hudIndicatorPerpendicular = ::ULIS::FVec2D( -hudIndicatorTangent.y, hudIndicatorTangent.x );
+            FVector2D hudIndicatorPosition = WorldPointToHUD( texIndicatorPosition );
+            FVector2D hudIndicatorTangent = WorldVectorToHUD( texIndicatorPosition, texIndicatorTangent );
+            FVector2D hudIndicatorPerpendicular = FVector2D( -hudIndicatorTangent.Y, hudIndicatorTangent.X );
             bool hovered = ( inbetween == mChartTool->GetHoveredInbetween() );
             bool current = ( inbetween->GetCellIndex() == iRenderedCellIndex );
 
              // Note: "* 0.1f" helps positionning the circle surrounding the numbers a bit away from the indicator
-            ::ULIS::FVec2D texFrameInfoPosition = ::ULIS::FVec2D( texIndicatorPosition.x + ( texIndicatorPerpendicular.x * 1.1f * ( FONT_SIZE + ( BREAKDOWN_INDICATOR_RADIUS ) ) )
-                                                                , texIndicatorPosition.y + ( texIndicatorPerpendicular.y * 1.1f * ( FONT_SIZE + ( BREAKDOWN_INDICATOR_RADIUS ) ) ) );
+            FVector2D texFrameInfoPosition = FVector2D( texIndicatorPosition.X + ( texIndicatorPerpendicular.X * 1.1f * ( FONT_SIZE + ( BREAKDOWN_INDICATOR_RADIUS ) ) )
+                                                      , texIndicatorPosition.Y + ( texIndicatorPerpendicular.Y * 1.1f * ( FONT_SIZE + ( BREAKDOWN_INDICATOR_RADIUS ) ) ) );
             FText glyphText = FText::AsNumber( iBreakdown->GetSourceDrawingIndex() + i + 1 );
-            ::ULIS::FVec2D texFrameNumberPosition;
+            FVector2D texFrameNumberPosition = FVector2D::ZeroVector;
             UE::Slate::FDeprecateVector2DResult glyphMesure;
             int32 glyphW, glyphH;
 
@@ -206,11 +206,11 @@ FOdysseyPainterEditorVectorChartToolHUD::DrawBreakdownChart( const FOdysseyHUDEl
 
             if( ( ( inbetween->GetSpacing() == 0.0f ) && iDrawSourceIndicator ) || ( inbetween->GetSpacing() == 1.0f ) )
             {
-                ::ULIS::FVec2D hudFrameInfoPosition = hudIndicatorPosition + ( 1.1f * hudIndicatorPerpendicular * ( BREAKDOWN_INDICATOR_RADIUS + FONT_SIZE ) );
-                ::ULIS::FVec2D hudFrameNumberPosition = ::ULIS::FVec2D( hudFrameInfoPosition.x - ( glyphW    * 0.5f )
-                                                                      , hudFrameInfoPosition.y - ( FONT_SIZE * 0.5f ) );
-                FCanvasTextItem textItem = FCanvasTextItem( FVector2D( hudFrameNumberPosition.x
-                                                                     , hudFrameNumberPosition.y )
+                FVector2D hudFrameInfoPosition = hudIndicatorPosition + ( 1.1f * hudIndicatorPerpendicular * ( BREAKDOWN_INDICATOR_RADIUS + FONT_SIZE ) );
+                FVector2D hudFrameNumberPosition = FVector2D( hudFrameInfoPosition.X - ( glyphW    * 0.5f )
+                                                            , hudFrameInfoPosition.Y - ( FONT_SIZE * 0.5f ) );
+                FCanvasTextItem textItem = FCanvasTextItem( FVector2D( hudFrameNumberPosition.X
+                                                                     , hudFrameNumberPosition.Y )
                                                           , glyphText
                                                           , mChartFontInfo
                                                           , chartColor );
@@ -219,25 +219,25 @@ FOdysseyPainterEditorVectorChartToolHUD::DrawBreakdownChart( const FOdysseyHUDEl
                 if( ( ( inbetween->GetSpacing() == 0.0f ) && prevBreakdown )
                  || ( ( inbetween->GetSpacing() == 1.0f ) && nextBreakdown ) )
                 {
-                    FVector2D lineP0 = FVector2D ( hudFrameNumberPosition.x         , hudFrameNumberPosition.y + FONT_SIZE + 2 );
-                    FVector2D lineP1 = FVector2D ( hudFrameNumberPosition.x + glyphW, hudFrameNumberPosition.y + FONT_SIZE + 2 );
+                    FVector2D lineP0 = FVector2D ( hudFrameNumberPosition.X         , hudFrameNumberPosition.Y + FONT_SIZE + 2 );
+                    FVector2D lineP1 = FVector2D ( hudFrameNumberPosition.X + glyphW, hudFrameNumberPosition.Y + FONT_SIZE + 2 );
 
                     // underline
                     DrawPrimitiveLineOutlined( iParams, lineP0, lineP1, chartColor, 1.0f );
                 }
                 else
                 {
-                    FVector2D circleCenter = FVector2D ( hudFrameInfoPosition.x, hudFrameInfoPosition.y );
+                    FVector2D circleCenter = FVector2D ( hudFrameInfoPosition.X, hudFrameInfoPosition.Y );
 
                     DrawPrimitiveCircle( iParams, circleCenter, FONT_SIZE, chartColor, 1.0f );
                 }
 
                 // draw indicator
                 DrawPrimitiveLineOutlined( iParams
-                                         , FVector2D( hudIndicatorPosition.x + ( hudIndicatorPerpendicular.x * BREAKDOWN_INDICATOR_RADIUS )
-                                                    , hudIndicatorPosition.y + ( hudIndicatorPerpendicular.y * BREAKDOWN_INDICATOR_RADIUS ) )
-                                         , FVector2D( hudIndicatorPosition.x - ( hudIndicatorPerpendicular.x * BREAKDOWN_INDICATOR_RADIUS )
-                                                    , hudIndicatorPosition.y - ( hudIndicatorPerpendicular.y * BREAKDOWN_INDICATOR_RADIUS ) )
+                                         , FVector2D( hudIndicatorPosition.X + ( hudIndicatorPerpendicular.X * BREAKDOWN_INDICATOR_RADIUS )
+                                                    , hudIndicatorPosition.Y + ( hudIndicatorPerpendicular.Y * BREAKDOWN_INDICATOR_RADIUS ) )
+                                         , FVector2D( hudIndicatorPosition.X - ( hudIndicatorPerpendicular.X * BREAKDOWN_INDICATOR_RADIUS )
+                                                    , hudIndicatorPosition.Y - ( hudIndicatorPerpendicular.Y * BREAKDOWN_INDICATOR_RADIUS ) )
                                          , chartColor
                                          , 1.0f );
 
@@ -251,21 +251,21 @@ FOdysseyPainterEditorVectorChartToolHUD::DrawBreakdownChart( const FOdysseyHUDEl
 
             if ( ( inbetween->GetSpacing() > 0.0f ) && ( inbetween->GetSpacing() < 1.0f ) )
             {
-                ::ULIS::FVec2D hudFrameInfoPosition = hudIndicatorPosition + ( 1.1f * hudIndicatorPerpendicular * ( INBETWEENER_INDICATOR_RADIUS + FONT_SIZE ) );
-                ::ULIS::FVec2D hudFrameNumberPosition = ::ULIS::FVec2D( hudFrameInfoPosition.x - ( glyphW * 0.5f )
-                                                                      , hudFrameInfoPosition.y - ( glyphH * 0.5f ) );
-                FCanvasTextItem textItem = FCanvasTextItem( FVector2D( hudFrameNumberPosition.x
-                                                                     , hudFrameNumberPosition.y )
+                FVector2D hudFrameInfoPosition = hudIndicatorPosition + ( 1.1f * hudIndicatorPerpendicular * ( INBETWEENER_INDICATOR_RADIUS + FONT_SIZE ) );
+                FVector2D hudFrameNumberPosition = FVector2D( hudFrameInfoPosition.X - ( glyphW * 0.5f )
+                                                            , hudFrameInfoPosition.Y - ( glyphH * 0.5f ) );
+                FCanvasTextItem textItem = FCanvasTextItem( FVector2D( hudFrameNumberPosition.X
+                                                                     , hudFrameNumberPosition.Y )
                                                           , glyphText
                                                           , mChartFontInfo
                                                           , hovered ? iHcColor : inbetweenColor );
 
                 // draw indicator
                 DrawPrimitiveLineOutlined( iParams
-                                         , FVector2D( hudIndicatorPosition.x + ( hudIndicatorPerpendicular.x * INBETWEENER_INDICATOR_RADIUS )
-                                                    , hudIndicatorPosition.y + ( hudIndicatorPerpendicular.y * INBETWEENER_INDICATOR_RADIUS ) )
-                                         , FVector2D( hudIndicatorPosition.x - ( hudIndicatorPerpendicular.x * INBETWEENER_INDICATOR_RADIUS )
-                                                    , hudIndicatorPosition.y - ( hudIndicatorPerpendicular.y * INBETWEENER_INDICATOR_RADIUS ) )
+                                         , FVector2D( hudIndicatorPosition.X + ( hudIndicatorPerpendicular.X * INBETWEENER_INDICATOR_RADIUS )
+                                                    , hudIndicatorPosition.Y + ( hudIndicatorPerpendicular.Y * INBETWEENER_INDICATOR_RADIUS ) )
+                                         , FVector2D( hudIndicatorPosition.X - ( hudIndicatorPerpendicular.X * INBETWEENER_INDICATOR_RADIUS )
+                                                    , hudIndicatorPosition.Y - ( hudIndicatorPerpendicular.Y * INBETWEENER_INDICATOR_RADIUS ) )
                                          , hovered ? iHcColor : inbetweenColor
                                          , hovered ? 2.0f: 1.0f );
 
@@ -387,12 +387,12 @@ FOdysseyPainterEditorVectorChartToolHUD::PickInbetween( double iWorldX
         for( uint32 i = 1; i < breakdown->GetDrawingCount() - 1; i++ )
         {
             FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer()[i];
-            ::ULIS::FVec2D indicatorPosition = ::ULIS::QuadraticBezierPointAtParameter( HUDBezier->GetPoints()[0].GetPosition(),
-                                                                                        HUDBezier->GetPoints()[1].GetPosition(),
-                                                                                        HUDBezier->GetPoints()[2].GetPosition(),
-                                                                                        chart->GetHUDBezier()->GetQuadraticT( inbetween->GetSpacing() ) );
-            double distance = ::ULIS::FVec2D( iWorldX - indicatorPosition.x
-                                            , iWorldY - indicatorPosition.y ).Distance();
+            FVector2D indicatorPosition = ::ULIS::QuadraticBezierPointAtParameter( HUDBezier->GetPoints()[0].GetPosition(),
+                                                                                   HUDBezier->GetPoints()[1].GetPosition(),
+                                                                                   HUDBezier->GetPoints()[2].GetPosition(),
+                                                                                   chart->GetHUDBezier()->GetQuadraticT( inbetween->GetSpacing() ) );
+            double distance = FVector2D( iWorldX - indicatorPosition.X
+                                       , iWorldY - indicatorPosition.Y ).Length();
 
             if( distance < ( BREAKDOWN_INDICATOR_RADIUS + ( FONT_SIZE * 0.5f ) ) )
             {
@@ -422,8 +422,8 @@ FOdysseyPainterEditorVectorChartToolHUD::PickBezierPoint( double iWorldX
 
         for( uint32 i = 0; i < 3; i++ )
         {
-            if( ::ULIS::FVec2D( iWorldX - HUDBezier->GetPoints()[i].GetPosition().x
-                              , iWorldY - HUDBezier->GetPoints()[i].GetPosition().y ).Distance() < iRadius )
+            if( FVector2D( iWorldX - HUDBezier->GetPoints()[i].GetPosition().X
+                         , iWorldY - HUDBezier->GetPoints()[i].GetPosition().Y ).Length() < iRadius )
             {
                 return &HUDBezier->GetPoints()[i];
             }
@@ -444,7 +444,7 @@ FOdysseyPainterEditorVectorChartToolHUD::PickBreakdown( double iWorldX
         FInbetweenerChart* chart = breakdown->GetChart();
         FInbetweenerChart::HUDBezier* HUDBezier = chart->GetHUDBezier();
 
-        double t = FOdysseyVector::QuadraticBezierHitTest( ::ULIS::FVec2D ( iWorldX, iWorldY )
+        double t = FOdysseyVector::QuadraticBezierHitTest( FVector2D ( iWorldX, iWorldY )
                                                          , HUDBezier->GetPoints()[0].GetPosition()
                                                          , HUDBezier->GetPoints()[1].GetPosition()
                                                          , HUDBezier->GetPoints()[2].GetPosition()
@@ -467,7 +467,7 @@ FOdysseyPainterEditorVectorChartToolHUD::MoveInbetween( FOdysseyVectorTagInbetwe
                                                       , double iWorldY
                                                       , bool iRelative )
 {
-    double newSpacing = ( iWorldX - mChartRect.x ) / mChartRect.w;
+    double newSpacing = ( iWorldX - mChartRect.Min.X ) / mChartRect.GetSize().X;
 
     iInbetweenerTag->MoveInbetween( iInbetween, newSpacing, iRelative );
 }

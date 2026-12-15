@@ -18,10 +18,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorBrushPath : public FOdysseyVectorBrushObje
     public:
         virtual ~FOdysseyVectorBrushPath();
         FOdysseyVectorBrushPath( FOdysseyVectorPath* iPath
-                               , const ::ULIS::FRectD& iBoundingBox );
+                               , const FBox2D& iBoundingBox );
 
         virtual void Draw( BLContext* iBLContext
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , FOdysseyVectorChain* iChain
                          , uint64 iDrawingFlags ) override ;

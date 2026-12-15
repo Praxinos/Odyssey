@@ -47,7 +47,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorSelectionTool : public
 
         virtual void ExtendToolbar( UToolMenu* iToolMenu ) override;
 
-        std::vector<::ULIS::FVec2D>& GetPointArray();
+        std::vector<FVector2D>& GetPointArray();
 
         EOdysseyVectorSelectionShape GetSelectionShape();
 
@@ -86,8 +86,8 @@ protected:
 
 protected:
     FOdysseyPainterEditorVectorSelectionToolHUD* mPickHUD;
-    std::vector<::ULIS::FVec2D> mPointArray;
-    ::ULIS::FVec2D mPressedMouseCoords;
+    std::vector<FVector2D> mPointArray;
+    FVector2D mPressedMouseCoords = FVector2D::ZeroVector;
 
 public:
     /**

@@ -158,8 +158,8 @@ FOdysseyVectorCycle::FitsIn( FOdysseyVectorCycle* iParentCandidate )
         FOdysseyVectorSection* section = mContourSectionArray[i];
         uint32 contourVertexIndex = mContourVertexIndexArray[i];
         FOdysseyVectorVertex* contourVertex = section->GetVertex( contourVertexIndex );
-        ::ULIS::FVec2D midPoint = section->GetPointAt( 0.5f );
-        BLPoint pt = BLPoint( midPoint.x, midPoint.y );
+        FVector2D midPoint = section->GetPointAt( 0.5f );
+        BLPoint pt = BLPoint( midPoint.X, midPoint.Y );
 
         if( section->GetOtherCycle( this ) == iParentCandidate )
         {
@@ -184,8 +184,8 @@ FOdysseyVectorCycle::FitsIn( FOdysseyVectorCycle* iParentCandidate )
         FOdysseyVectorSection* section = mContourSectionArray[i];
         uint32 contourVertexIndex = mContourVertexIndexArray[i];
         FOdysseyVectorVertex* contourVertex = section->GetVertex( contourVertexIndex );
-        ::ULIS::FVec2D vCoords = section->GetVertexCoords( contourVertex );
-        BLPoint pt = BLPoint( vCoords.x, vCoords.y );
+        FVector2D vCoords = section->GetVertexCoords( contourVertex );
+        BLPoint pt = BLPoint( vCoords.X, vCoords.Y );
         uint32 ret = iParentCandidate->mContourPath.hit_test( pt, BL_FILL_RULE_EVEN_ODD );
 
         if( ret != BL_HIT_TEST_IN )
@@ -210,9 +210,9 @@ FOdysseyVectorCycle::Build( /*std::vector<FOdysseyVectorVertex*>& iVertexArray
         FOdysseyVectorSection* firstSection = mContourSectionArray[0];
         FOdysseyVectorVertex* firstVertex = firstSection->GetVertex( mContourVertexIndexArray[0] );
         // Note: section::GetVertexCoords() return the coords in paintgroup's coordinates
-        ::ULIS::FVec2D originAt = mContourSectionArray[0]->GetVertexCoords( firstVertex );
+        FVector2D originAt = mContourSectionArray[0]->GetVertexCoords( firstVertex );
 
-        mContourPath.move_to( originAt.x, originAt.y );
+        mContourPath.move_to( originAt.X, originAt.Y );
 
         for( int i = 0; i < arraySize; i++ )
         {
@@ -220,7 +220,7 @@ FOdysseyVectorCycle::Build( /*std::vector<FOdysseyVectorVertex*>& iVertexArray
             FOdysseyVectorSection* section = mContourSectionArray[i];
             uint32 sectionVertexIndex = mContourVertexIndexArray[i];
             uint32 sectionNextVertexIndex = ( sectionVertexIndex == 0 ) ? 1 : 0;
-            ::ULIS::FVec2D* sectionBezier = section->GetBezier();
+            FVector2D* sectionBezier = section->GetBezier();
 
             section->AddCycle( this );
 
@@ -228,15 +228,15 @@ FOdysseyVectorCycle::Build( /*std::vector<FOdysseyVectorVertex*>& iVertexArray
             // that may not go the same way. We have to run through them the same way.
             if ( sectionVertexIndex < sectionNextVertexIndex )
             {
-                mContourPath.cubic_to( sectionBezier[1].x, sectionBezier[1].y
-                                    , sectionBezier[2].x, sectionBezier[2].y
-                                    , sectionBezier[3].x, sectionBezier[3].y );
+                mContourPath.cubic_to( sectionBezier[1].X, sectionBezier[1].Y
+                                    , sectionBezier[2].X, sectionBezier[2].Y
+                                    , sectionBezier[3].X, sectionBezier[3].Y );
             }
             else
             {
-                mContourPath.cubic_to( sectionBezier[2].x, sectionBezier[2].y
-                                    , sectionBezier[1].x, sectionBezier[1].y
-                                    , sectionBezier[0].x, sectionBezier[0].y );
+                mContourPath.cubic_to( sectionBezier[2].X, sectionBezier[2].Y
+                                    , sectionBezier[1].X, sectionBezier[1].Y
+                                    , sectionBezier[0].X, sectionBezier[0].Y );
             }
         }
 
@@ -247,7 +247,7 @@ FOdysseyVectorCycle::Build( /*std::vector<FOdysseyVectorVertex*>& iVertexArray
 
     mContourPath.get_bounding_box( &bbox );
 
-    mBBox = ::ULIS::FRectD::FromMinMax( bbox.x0, bbox.y0, bbox.x1, bbox.y1 );
+    mBBox = FBox2D( FVector2D( bbox.x0, bbox.y0 ), FVector2D( bbox.x1, bbox.y1 ) );
 }
 
 void
@@ -349,11 +349,11 @@ FOdysseyVectorCycle::StrokePath( BLContext* iBLContext, bool iWorld )
 
         for( int i = 0; i < mInnerSectionArray.size(); i++ )
         {
-            ::ULIS::FVec2D* bezier = mInnerSectionArray[i]->GetBezier();
-            BLPoint pt[4] = { iWorld ? worldMatrix.map_point( bezier[0].x, bezier[0].y ) : BLPoint( bezier[0].x, bezier[0].y )
-                            , iWorld ? worldMatrix.map_point( bezier[1].x, bezier[1].y ) : BLPoint( bezier[1].x, bezier[1].y )
-                            , iWorld ? worldMatrix.map_point( bezier[2].x, bezier[2].y ) : BLPoint( bezier[2].x, bezier[2].y )
-                            , iWorld ? worldMatrix.map_point( bezier[3].x, bezier[3].y ) : BLPoint( bezier[3].x, bezier[3].y ) };
+            FVector2D* bezier = mInnerSectionArray[i]->GetBezier();
+            BLPoint pt[4] = { iWorld ? worldMatrix.map_point( bezier[0].X, bezier[0].Y ) : BLPoint( bezier[0].X, bezier[0].Y )
+                            , iWorld ? worldMatrix.map_point( bezier[1].X, bezier[1].Y ) : BLPoint( bezier[1].X, bezier[1].Y )
+                            , iWorld ? worldMatrix.map_point( bezier[2].X, bezier[2].Y ) : BLPoint( bezier[2].X, bezier[2].Y )
+                            , iWorld ? worldMatrix.map_point( bezier[3].X, bezier[3].Y ) : BLPoint( bezier[3].X, bezier[3].Y ) };
             BLPath sectionPath;
 
             sectionPath.move_to ( pt[0] );
@@ -381,29 +381,29 @@ ShowCycle( std::vector<FOdysseyVectorVertex*>& vertexArray
         FOdysseyVectorVertex* vertex0 = segment->GetVertex(0);
         FOdysseyVectorVertex* vertex1 = segment->GetVertex(1);
         FOdysseyVectorObject* owner = vertex0->GetOwner();
-        BLPoint pt0 = owner->GetWorldMatrix().map_point( vertex0->GetCoords().x, vertex0->GetCoords().y );
-        BLPoint pt1 = owner->GetWorldMatrix().map_point( vertex1->GetCoords().x, vertex1->GetCoords().y );
+        BLPoint pt0 = owner->GetWorldMatrix().map_point( vertex0->GetCoords().X, vertex0->GetCoords().Y );
+        BLPoint pt1 = owner->GetWorldMatrix().map_point( vertex1->GetCoords().X, vertex1->GetCoords().Y );
 
         UE_LOG(LogTemp,Warning,TEXT("Node: vertex:%p section:%p (%p[x:%f y:%f] -- %p[x:%f y:%f])"), vertexArray[i], sectionArray[i], sectionArray[i]->GetVertex(0), pt0.x, pt0.y, sectionArray[i]->GetVertex(1), pt1.x, pt1.y );
     }
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorCycle::GetBBox( bool iWorld )
 {
     if( iWorld )
     {
         BLMatrix2D& worldMatrix = mOwner->GetWorldMatrix();
-        BLPoint pt[4] = { worldMatrix.map_point( mBBox.x          , mBBox.y           )
-                        , worldMatrix.map_point( mBBox.x + mBBox.w, mBBox.y           )
-                        , worldMatrix.map_point( mBBox.x + mBBox.w, mBBox.y + mBBox.h )
-                        , worldMatrix.map_point( mBBox.x          , mBBox.y + mBBox.h ) };
+        BLPoint pt[4] = { worldMatrix.map_point( mBBox.Min.X, mBBox.Min.Y )
+                        , worldMatrix.map_point( mBBox.Max.X, mBBox.Min.Y )
+                        , worldMatrix.map_point( mBBox.Max.X, mBBox.Max.Y )
+                        , worldMatrix.map_point( mBBox.Min.X, mBBox.Max.Y ) };
         double xmin = ::ULIS::FMath::Min4( pt[0].x, pt[1].x, pt[2].x, pt[3].x )
              , ymin = ::ULIS::FMath::Min4( pt[0].y, pt[1].y, pt[2].y, pt[3].y )
              , xmax = ::ULIS::FMath::Max4( pt[0].x, pt[1].x, pt[2].x, pt[3].x )
              , ymax = ::ULIS::FMath::Max4( pt[0].y, pt[1].y, pt[2].y, pt[3].y );
 
-        return ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+        return FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
     }
 
     return mBBox;
@@ -437,9 +437,9 @@ FOdysseyVectorCycle::Draw( BLContext* iBLContext
             {
                 case eBucketColorMode::LinearGradient :
                 {
-                    ::ULIS::FVec2D p0 = bucket->GetLinearP0();
-                    ::ULIS::FVec2D p1 = bucket->GetLinearP1();
-                    BLGradient linear( BLLinearGradientValues( p0.x, p0.y, p1.x, p1.y ) );
+                    FVector2D p0 = bucket->GetLinearP0();
+                    FVector2D p1 = bucket->GetLinearP1();
+                    BLGradient linear( BLLinearGradientValues( p0.X, p0.Y, p1.X, p1.Y ) );
                     FColor& gradientColor0 = bucket->GetGradientColor0();
                     FColor& gradientColor1 = bucket->GetGradientColor1();
                     BLRgba32 BLColor0;
@@ -470,13 +470,13 @@ FOdysseyVectorCycle::Draw( BLContext* iBLContext
 
                 case eBucketColorMode::RadialGradient :
                 {
-                    ::ULIS::FRectD bbox = mOwner->GetBBox( false, false );
-                    ::ULIS::FVec2D& radialOffset = bucket->GetRadialOffset();
-                    ::ULIS::FVec2D& bucketCoords = bucket->GetCoords();
-                    BLGradient radial( BLRadialGradientValues( bucketCoords.x + radialOffset.x
-                                                             , bucketCoords.y + radialOffset.y
-                                                             , bucketCoords.x + radialOffset.x
-                                                             , bucketCoords.y + radialOffset.y
+                    FBox2D bbox = mOwner->GetBBox( false, false );
+                    FVector2D& radialOffset = bucket->GetRadialOffset();
+                    FVector2D& bucketCoords = bucket->GetCoords();
+                    BLGradient radial( BLRadialGradientValues( bucketCoords.X + radialOffset.X
+                                                             , bucketCoords.Y + radialOffset.Y
+                                                             , bucketCoords.X + radialOffset.X
+                                                             , bucketCoords.Y + radialOffset.Y
                                                              , bucket->GetRadialRadius() ) );
                     FColor& gradientColor0 = bucket->GetGradientColor0();
                     FColor& gradientColor1 = bucket->GetGradientColor1();
@@ -555,11 +555,11 @@ FOdysseyVectorCycle::Draw( BLContext* iBLContext
 
         if( section->GetCycle(0) == this )
         {
-            ::ULIS::FVec2D* sectionBezier = section->GetBezier();
-            BLPoint pt[4] = { worldMatrix.map_point( sectionBezier[0].x, sectionBezier[0].y )
-                            , worldMatrix.map_point( sectionBezier[1].x, sectionBezier[1].y )
-                            , worldMatrix.map_point( sectionBezier[2].x, sectionBezier[2].y )
-                            , worldMatrix.map_point( sectionBezier[3].x, sectionBezier[3].y ) };
+            FVector2D* sectionBezier = section->GetBezier();
+            BLPoint pt[4] = { worldMatrix.map_point( sectionBezier[0].X, sectionBezier[0].Y )
+                            , worldMatrix.map_point( sectionBezier[1].X, sectionBezier[1].Y )
+                            , worldMatrix.map_point( sectionBezier[2].X, sectionBezier[2].Y )
+                            , worldMatrix.map_point( sectionBezier[3].X, sectionBezier[3].Y ) };
             BLPath path;
 
             path.move_to( pt[0] );

@@ -16,7 +16,7 @@
 struct FSegmentShape
 {
     FOdysseyVectorSegment* segment;
-    ::ULIS::FVec2D point[4];
+    FVector2D point[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
 
     FSegmentShape( FOdysseyVectorSegment* iSegment )
     {

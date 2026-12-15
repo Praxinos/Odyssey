@@ -26,7 +26,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathStitchToolHUD : pu
         FOdysseyVectorVertex** GetStitchableVertices();
 
     protected:
-        ::ULIS::FVec2D mPoint[2];
+        FVector2D mPoint[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         UOdysseyPainterEditorVectorPathStitchTool* mPathStitchTool;
         std::vector<FOdysseyVectorPoint*> mPickedPointArray;
         FOdysseyVectorVertex* mStitchableVertex[2];

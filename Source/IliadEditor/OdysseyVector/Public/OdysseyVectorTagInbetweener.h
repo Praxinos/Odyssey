@@ -84,7 +84,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
          */
         virtual void Draw( BLContext* iBLContext
                          , FOdysseyVectorEngine* iEngine
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , uint64 iDrawingFlags ) override;
 
@@ -101,7 +101,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         virtual void Draw( FOdysseyVectorCell* iDisplayedCell
                          , BLContext* iBLContext
                          , FOdysseyVectorEngine* iEngine
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , uint64 iDrawingFlags ) override;
 
@@ -110,7 +110,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
          * @param iLocalCoords X and Y coords at which to create the trajectory
          * @return the newly created trajectory or nullptr if coords are outside the grid.
          */
-        //FInbetweenerTrajectory* AddTrajectory( const ::ULIS::FVec2D& iLocalCoords );
+        //FInbetweenerTrajectory* AddTrajectory( const FVector2D& iLocalCoords );
 
         /**
          * @brief Add a trajectory
@@ -169,7 +169,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         void SetGridNumQuad( uint32 iNumQuadX
                            , uint32 iNumQuadY
                            , bool iSquare
-                           , const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer );
+                           , const std::vector<FVector2D>& iTargetPositionBuffer );
 
         eInbetweenerInterpolationType GetInterpolationType();
         void SetInterpolationType( eInbetweenerInterpolationType iInterpolationType );
@@ -178,7 +178,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         uint32 GetGridNumQuadX();
         uint32 GetGridNumQuadY();
         void AddRoute( FInbetweenerRoute* iRoute );
-        FInbetweenerRoute* AddRoute( const ::ULIS::FVec2D& iLocalCoords, bool iFit );
+        FInbetweenerRoute* AddRoute( const FVector2D& iLocalCoords, bool iFit );
         std::list<FInbetweenerRoute*>& GetRouteList();
         void RemoveRoute( FInbetweenerRoute* iRoute );
         void RemoveAllRoutes();
@@ -228,7 +228,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         void DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                        , FInbetweenerChart::Inbetween* iInbetween
                        , FInterpolatedPath* iInterpolatedPath
-                       //, ::ULIS::FVec2D* iPointPositionBuffer
+                       //, FVector2D* iPointPositionBuffer
                        //, const BLMatrix2D& iWorldMatrix
                        , BLContext* iBLContext
                        , FOdysseyVectorEngine* iEngine );
@@ -270,7 +270,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         double GetEaseInSpacing( double iT, double iFraction );
         bool HasConstantWidth();
         void SetConstantWidth( bool iConstantWidth );
-        static void EvalSize( ::ULIS::FRectD& iWorldBBox, uint32& iGridNumQuadX, uint32& iGridNumQuadY );
+        static void EvalSize( FBox2D& iWorldBBox, uint32& iGridNumQuadX, uint32& iGridNumQuadY );
         FOdysseyVectorCell* GetSourceCell();
         FOdysseyVectorCell* GetTargetCell();
         void ResizeFullChartHUD();
@@ -290,11 +290,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
 
         void DrawMotionGrid( uint32 iDrawingIndex
                            , BLContext* iBLContext
-                           , const ::ULIS::FRectD& iInvalidationArea
+                           , const FBox2D& iInvalidationArea
                            , double iAncestorsOpacity
                            , uint64 iDrawingFlags );
 
-        void UpdateBBox( ::ULIS::FRectD& iBBox
+        void UpdateBBox( FBox2D& iBBox
                        , eInbetweenerPointPositionType iPositionType );
         void InterpolateGeometry( uint32 iDrawingIndex );
         //void InterpolateTransform( uint32 iDrawingIndex );

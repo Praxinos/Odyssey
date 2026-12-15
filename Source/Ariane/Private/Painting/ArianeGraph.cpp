@@ -143,6 +143,27 @@
 // section lengths), so that the cycles are always found in the same order between
 // sessions, whatever the core count. This is needed by the propagation.
 //
+// Before any exploration, the sections of length 0 are "stitched". They appear when an
+// intersection falls on an edge end point, or at a T so small that both nodes of the section
+// have the same position. Such a section has a null vector, so it gives no direction to
+// follow at its nodes and would break the walk. Stitching unlinks the short section S and
+// moves every section linked to one of its nodes onto the other node: N0 and N1 become a
+// single node. The intersection node is the one kept, as the exploration starts from them.
+//
+//               \   /                                 \   /
+//                \ /                                   \ /
+//       ____ N0 ==S== N1 ____         -->       ________ N1 ________
+//                 / \                                   / \
+//                /   \                                 /   \
+//            (N0 and N1 at the same position)
+//
+// Each section keeps its nodes before stitching in OriginalNodes, so Unlink( true ) can
+// restore them (used by the eraser in section mode).
+//
+// See functions:
+//     FArianeGraph::BuildArrangement()
+//     FArianeGraph::FSection::Stitch()
+//
 // There are also orphaned sections (that lead to nowhere),
 // and we get rid of them because they would cause problems. E.g :
 //              o

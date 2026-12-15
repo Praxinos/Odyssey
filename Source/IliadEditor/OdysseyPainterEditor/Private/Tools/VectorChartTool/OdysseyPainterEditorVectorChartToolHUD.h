@@ -56,6 +56,6 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorChartToolHUD : public 
     private:
         UOdysseyPainterEditorVectorChartTool* mChartTool;
         std::list<FInbetweenerBreakdown*> mBreakdownList;
-        ::ULIS::FRectD mChartRect;
+        FBox2D mChartRect = FBox2D( ForceInit );
         FSlateFontInfo mChartFontInfo;
 };

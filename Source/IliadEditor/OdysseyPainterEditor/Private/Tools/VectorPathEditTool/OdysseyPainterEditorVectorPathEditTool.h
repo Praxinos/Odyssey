@@ -46,11 +46,11 @@ typedef struct _FSegmentAdjustment
             if( iSegment->HasBaseClass( FOdysseyVectorSegmentCubic::StaticClass() ) )
             {
                 FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(iSegment);
-                ::ULIS::FVec2D handleVector0 = cubicSegment->GetHandleVector( (uint32)0, false );
-                ::ULIS::FVec2D handleVector1 = cubicSegment->GetHandleVector( (uint32)1, false );
+                FVector2D handleVector0 = cubicSegment->GetHandleVector( (uint32)0, false );
+                FVector2D handleVector1 = cubicSegment->GetHandleVector( (uint32)1, false );
 
-                handleRatio[0] = handleVector0.Distance() / segmentLength;
-                handleRatio[1] = handleVector1.Distance() / segmentLength;
+                handleRatio[0] = handleVector0.Length() / segmentLength;
+                handleRatio[1] = handleVector1.Length() / segmentLength;
             }
         }
     }
@@ -62,8 +62,8 @@ typedef struct _FSegmentAdjustment
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
             FOdysseyVectorVertex* vertex0 = cubicSegment->GetVertex(0);
             FOdysseyVectorVertex* vertex1 = cubicSegment->GetVertex(1);
-            ::ULIS::FVec2D handleVector0 = cubicSegment->GetHandleVector( vertex0, true );
-            ::ULIS::FVec2D handleVector1 = cubicSegment->GetHandleVector( vertex1, true );
+            FVector2D handleVector0 = cubicSegment->GetHandleVector( vertex0, true );
+            FVector2D handleVector1 = cubicSegment->GetHandleVector( vertex1, true );
             double currentSegmentLength = cubicSegment->GetLength();
 
             cubicSegment->GetHandle(0)->Set( vertex0->GetCoords() + ( handleVector0 * currentSegmentLength * handleRatio[0] ) );
@@ -150,7 +150,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathEditTool : public 
 
         void DragVertexHandle( FOdysseyVectorVertex *iVertex
                              , double iOriginalRadius
-                             , const ::ULIS::FVec2D& iMouse
+                             , const FVector2D& iMouse
                              , bool iWidenAllAlong );
 
         void GetPathsFromSelection( FOdysseyVectorGroupPaint* iScene
@@ -170,15 +170,15 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathEditTool : public 
     private:
         FOdysseyPainterEditorVectorPathEditToolHUD *mPathEditHUD;
         std::vector<FOdysseyVectorVertex*> mPickedVertexArray;
-        std::vector<::ULIS::FVec2D> mPickedVertexPositionArray;
+        std::vector<FVector2D> mPickedVertexPositionArray;
         std::vector<double> mPickedVertexRadiusArray;
         std::vector<FOdysseyVectorHandleSegment*> mPickedHandleArray;
-        std::vector<::ULIS::FVec2D> mPickedHandlePositionArray;
+        std::vector<FVector2D> mPickedHandlePositionArray;
         std::vector<FSegmentAdjustment> mSegmentAdjustmentArray;
         std::vector<FOdysseyVectorPath*> mSelectedPathArray;
         uint64 mPickingFlags;
         eVectorPathEditEditionMode mEditionMode;
-        ::ULIS::FVec2D mPointInTextureAtDown;
+        FVector2D mPointInTextureAtDown = FVector2D::ZeroVector;
 
     public:
         UPROPERTY( EditAnywhere

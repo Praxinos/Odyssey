@@ -193,24 +193,21 @@ void
 UOdysseyPainterEditorVectorTransformTool::OnMouseHoverVector( FOdysseyVectorGroupPaint* iScene
                                                             , const FOdysseyPoint& iPointInTexture )
 {
-    ::ULIS::FRectD redrawRegion = { 0, 0, 0, 0 };
-    ::ULIS::FRectD imageRegion;
+    FBox2D redrawRegion = FBox2D( ForceInit );
+    FBox2D imageRegion = FBox2D( ForceInit );
 
     if( mDragging == false )
     {
         uint32 width = iScene->GetCell()->GetLayer()->GetWidth();
         uint32 height = iScene->GetCell()->GetLayer()->GetHeight();
 
-        imageRegion.x = 0;
-        imageRegion.y = 0;
-        imageRegion.w = width;
-        imageRegion.h = height;
+        imageRegion = FBox2D( FVector2D::ZeroVector, FVector2D( width, height ) );
 
         mTransformHUD->SetCursorPosition( iPointInTexture.x, iPointInTexture.y );
     }
 
 
-    if( redrawRegion.Area() )
+    if( redrawRegion.GetArea() )
     {
         //iEngine->InvalidateRect( redrawRegion );
 
@@ -291,8 +288,8 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
 
         mDragging = false;
         mScreenMouseAtDown = FSlateApplication::Get().GetCursorPos();
-        mMouseAtDown.x = iPointInTexture.x;
-        mMouseAtDown.y = iPointInTexture.y;
+        mMouseAtDown.X = iPointInTexture.x;
+        mMouseAtDown.Y = iPointInTexture.y;
 
         mPickedPivot = hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_ZAXIS ? &mTransformHUD->GetGizmo() : nullptr;
 
@@ -413,12 +410,12 @@ void
 UOdysseyPainterEditorVectorTransformTool::TransformGizmo( BLMatrix2D& iTransformationMatrix )
 {
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-    ::ULIS::FVec2D& gizmo = mTransformHUD->GetGizmo();
+    FVector2D& gizmo = mTransformHUD->GetGizmo();
 
-    if( selectionBox.rect.Area() )
+    if( selectionBox.rect.GetArea() )
     {
-        ::ULIS::FVec2D gizmoSpaceTransformedCoords = FOdysseyVector::MapPoint( iTransformationMatrix, mSpaceGizmo );
-        ::ULIS::FVec2D newWorldCoords  = FOdysseyVector::MapPoint( mSpaceMatrix, gizmoSpaceTransformedCoords );
+        FVector2D gizmoSpaceTransformedCoords = FOdysseyVector::MapPoint( iTransformationMatrix, mSpaceGizmo );
+        FVector2D newWorldCoords  = FOdysseyVector::MapPoint( mSpaceMatrix, gizmoSpaceTransformedCoords );
 
         gizmo = FOdysseyVector::MapPoint( selectionBox.inverseWorldMatrix, newWorldCoords );
     }
@@ -426,7 +423,7 @@ UOdysseyPainterEditorVectorTransformTool::TransformGizmo( BLMatrix2D& iTransform
 
 static void
 TransformPoint( FOdysseyVectorPoint* iPoint
-              , ::ULIS::FVec2D& iOriginalPosition
+              , FVector2D& iOriginalPosition
               , BLMatrix2D& iSpaceMatrix
               , BLMatrix2D& iInverseSpaceMatrix
               , BLMatrix2D& iTransformationMatrix )
@@ -457,7 +454,7 @@ TransformPoint( FOdysseyVectorPoint* iPoint
 
     if( ownerObject )
     {
-        BLPoint worldCoords = ownerObject->GetWorldMatrix().map_point( iOriginalPosition.x, iOriginalPosition.y );
+        BLPoint worldCoords = ownerObject->GetWorldMatrix().map_point( iOriginalPosition.X, iOriginalPosition.Y );
         BLPoint spaceCoords = iInverseSpaceMatrix.map_point( worldCoords.x, worldCoords.y );
         BLPoint transCoords = iTransformationMatrix.map_point( spaceCoords.x, spaceCoords.y );
         BLPoint newWorldCoords = iSpaceMatrix.map_point( transCoords.x, transCoords.y );
@@ -471,24 +468,24 @@ void
 UOdysseyPainterEditorVectorTransformTool::TranslateObjectSelection( FOdysseyVectorGroupPaint* iScene
                                                                   , const FOdysseyPoint& iPointInTexture )
 {
-    ::ULIS::FVec2D oldLocalCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, ::ULIS::FVec2D( mMouseAtDown.x
-                                                                                                 , mMouseAtDown.y ) );
-    ::ULIS::FVec2D localCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, ::ULIS::FVec2D( iPointInTexture.x
-                                                                                              , iPointInTexture.y ) );
+    FVector2D oldLocalCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, FVector2D( mMouseAtDown.X
+                                                                                       , mMouseAtDown.Y ) );
+    FVector2D localCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, FVector2D( iPointInTexture.x
+                                                                                    , iPointInTexture.y ) );
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
     uint32 hudFlags = mTransformHUD->GetFlags();
     BLMatrix2D translateMatrix;
     BLPoint translateBy(0,0);
-    ::ULIS::FVec2D localDelta = localCoords - oldLocalCoords;
+    FVector2D localDelta = localCoords - oldLocalCoords;
 
     if( hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_XAXIS )
     {
-        translateBy.x = localDelta.x;
+        translateBy.x = localDelta.X;
     }
 
     if( hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_YAXIS )
     {
-        translateBy.y = localDelta.y;
+        translateBy.y = localDelta.Y;
     }
 
     translateMatrix.reset_to_translation( translateBy.x, translateBy.y );
@@ -635,32 +632,32 @@ double
 UOdysseyPainterEditorVectorTransformTool::GetRotationAngle( const FOdysseyPoint& iPointInTexture )
 {
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-    ::ULIS::FVec2D pt[2] = { FOdysseyVector::MapPoint( mInverseSpaceMatrix, mMouseAtDown )
-                           , FOdysseyVector::MapPoint( mInverseSpaceMatrix, ::ULIS::FVec2D( iPointInTexture.x
-                                                                                          , iPointInTexture.y ) ) };
-    ::ULIS::FVec2D worldGizmo = FOdysseyVector::MapPoint( selectionBox.worldMatrix, mTransformHUD->GetGizmo() );
-    ::ULIS::FVec2D spaceGizmo = FOdysseyVector::MapPoint( mInverseSpaceMatrix, worldGizmo );
-    ::ULIS::FVec2D vector[2];
+    FVector2D pt[2] = { FOdysseyVector::MapPoint( mInverseSpaceMatrix, mMouseAtDown )
+                      , FOdysseyVector::MapPoint( mInverseSpaceMatrix, FVector2D( iPointInTexture.x
+                                                                                , iPointInTexture.y ) ) };
+    FVector2D worldGizmo = FOdysseyVector::MapPoint( selectionBox.worldMatrix, mTransformHUD->GetGizmo() );
+    FVector2D spaceGizmo = FOdysseyVector::MapPoint( mInverseSpaceMatrix, worldGizmo );
+    FVector2D vector[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
     double angle = 0.0f;
 
-    vector[0].x = pt[0].x - spaceGizmo.x;
-    vector[0].y = pt[0].y - spaceGizmo.y;
+    vector[0].X = pt[0].X - spaceGizmo.X;
+    vector[0].Y = pt[0].Y - spaceGizmo.Y;
 
-    vector[1].x = pt[1].x - spaceGizmo.x;
-    vector[1].y = pt[1].y - spaceGizmo.y;
+    vector[1].X = pt[1].X - spaceGizmo.X;
+    vector[1].Y = pt[1].Y - spaceGizmo.Y;
 
-    if( vector[0].DistanceSquared() )
+    if( vector[0].SquaredLength() )
     {
         vector[0].Normalize();
     }
 
-    if( vector[1].DistanceSquared() )
+    if( vector[1].SquaredLength() )
     {
         vector[1].Normalize();
     }
 
-    angle = ( FOdysseyVector::Cross2D( vector[0], vector[1] ) > 0.0f ) ?  acos( vector[0].DotProduct( vector[1] ) )
-                                                                       : -acos( vector[0].DotProduct( vector[1] ) ) + ( 2 * M_PI );
+    angle = ( FOdysseyVector::Cross2D( vector[0], vector[1] ) > 0.0f ) ?  acos( FVector2D::DotProduct( vector[0], vector[1] ) )
+                                                                       : -acos( FVector2D::DotProduct( vector[0], vector[1] ) ) + ( 2 * M_PI );
 
     return angle;
 }
@@ -816,7 +813,7 @@ void
 UOdysseyPainterEditorVectorTransformTool::MakeSpaceMatrix()
 {
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-    ::ULIS::FVec2D worldGizmo = FOdysseyVector::MapPoint( selectionBox.worldMatrix, mTransformHUD->GetGizmo() );
+    FVector2D worldGizmo = FOdysseyVector::MapPoint( selectionBox.worldMatrix, mTransformHUD->GetGizmo() );
     uint32 hudFlags = mTransformHUD->GetFlags();
 
     if( hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_TRANSLATE )
@@ -841,16 +838,16 @@ void
 UOdysseyPainterEditorVectorTransformTool::MakeSpaceMatrixForRotation()
 {
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-    double selectionBoxSurface = selectionBox.rect.w * selectionBox.rect.h;
+    double selectionBoxSurface = selectionBox.rect.GetSize().X * selectionBox.rect.GetSize().Y;
     BLMatrix2D spaceMatrix = selectionBox.worldMatrix;
-    ::ULIS::FVec2D& pivot = mTransformHUD->GetGizmo();
-    BLPoint worldPivot = spaceMatrix.map_point( pivot.x, pivot.y );
+    FVector2D& pivot = mTransformHUD->GetGizmo();
+    BLPoint worldPivot = spaceMatrix.map_point( pivot.X, pivot.Y );
 /*
     if( selectionBoxSurface )
     {
         spaceMatrix = selectionBox.worldMatrix;
 
-        spaceMatrix.translate( pivot.x, pivot.y );
+        spaceMatrix.translate( pivot.X, pivot.Y );
     }
 
     mSpaceMatrix = spaceMatrix;
@@ -866,7 +863,7 @@ void
 UOdysseyPainterEditorVectorTransformTool::MakeSpaceMatrixForTranslation()
 {
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-    double selectionBoxSurface = selectionBox.rect.w * selectionBox.rect.h;
+    double selectionBoxSurface = selectionBox.rect.GetSize().X * selectionBox.rect.GetSize().Y;
     BLMatrix2D spaceMatrix = selectionBox.worldMatrix;
 
     if( selectionBoxSurface )
@@ -883,44 +880,44 @@ void
 UOdysseyPainterEditorVectorTransformTool::MakeSpaceMatrixForScaling()
 {
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-    double selectionBoxSurface = selectionBox.rect.w * selectionBox.rect.h;
-    //::ULIS::FRectI redrawRegion = { 0, 0, 0, 0 };
+    double selectionBoxSurface = selectionBox.rect.GetSize().X * selectionBox.rect.GetSize().Y;
+    //FIntRect redrawRegion;
     uint32 hudFlags = mTransformHUD->GetFlags();
-    double oldX1 = selectionBox.rect.x
-         , oldY1 = selectionBox.rect.y
-         , oldX2 = selectionBox.rect.x + selectionBox.rect.w
-         , oldY2 = selectionBox.rect.y + selectionBox.rect.h;
-    ::ULIS::FVec2D pivot = ::ULIS::FVec2D( 0.0f, 0.0f );
+    double oldX1 = selectionBox.rect.Min.X
+         , oldY1 = selectionBox.rect.Min.Y
+         , oldX2 = selectionBox.rect.Max.X
+         , oldY2 = selectionBox.rect.Max.Y;
+    FVector2D pivot = FVector2D( 0.0f, 0.0f );
     BLMatrix2D spaceMatrix;
 
     switch( ScalingCenter )
     {
         case ETransformToolScalingCenter::OppositeCorner :
         {
-            ::ULIS::FVec2D oppositeCorner;
+            FVector2D oppositeCorner = FVector2D::ZeroVector;
 
             if ( hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_SCALER_TOPLEFT )
             {
-                oppositeCorner.x = oldX2;
-                oppositeCorner.y = oldY2;
+                oppositeCorner.X = oldX2;
+                oppositeCorner.Y = oldY2;
             }
 
             if ( hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_SCALER_TOPRIGHT )
             {
-                oppositeCorner.x = oldX1;
-                oppositeCorner.y = oldY2;
+                oppositeCorner.X = oldX1;
+                oppositeCorner.Y = oldY2;
             }
 
             if ( hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_SCALER_BOTTOMRIGHT )
             {
-                oppositeCorner.x = oldX1;
-                oppositeCorner.y = oldY1;
+                oppositeCorner.X = oldX1;
+                oppositeCorner.Y = oldY1;
             }
 
             if ( hudFlags & FOdysseyPainterEditorVectorTransformToolHUD::PICK_SCALER_BOTTOMLEFT )
             {
-                oppositeCorner.x = oldX2;
-                oppositeCorner.y = oldY1;
+                oppositeCorner.X = oldX2;
+                oppositeCorner.Y = oldY1;
             }
 
             pivot = oppositeCorner;
@@ -928,13 +925,13 @@ UOdysseyPainterEditorVectorTransformTool::MakeSpaceMatrixForScaling()
         break;
 
         case ETransformToolScalingCenter::BoxCenter :
-            pivot.x = oldX1 + ( oldX2 - oldX1 ) * 0.5f;
-            pivot.y = oldY1 + ( oldY2 - oldY1 ) * 0.5f;
+            pivot.X = oldX1 + ( oldX2 - oldX1 ) * 0.5f;
+            pivot.Y = oldY1 + ( oldY2 - oldY1 ) * 0.5f;
         break;
 
         case ETransformToolScalingCenter::Gizmo :
-            pivot.x = mTransformHUD->GetGizmo().x;
-            pivot.y = mTransformHUD->GetGizmo().y;
+            pivot.X = mTransformHUD->GetGizmo().X;
+            pivot.Y = mTransformHUD->GetGizmo().Y;
         break;
 
         default :
@@ -949,7 +946,7 @@ UOdysseyPainterEditorVectorTransformTool::MakeSpaceMatrixForScaling()
 
         // build a "space matrix", i.e the matrix that will serve as a "container" of all matrices that are inside.
         // objects will then have a relative matrix computed from this matrix and we will rescale that relative matrix.
-        spaceMatrix.translate( pivot.x, pivot.y );
+        spaceMatrix.translate( pivot.X, pivot.Y );
     }
 
     mSpaceMatrix = spaceMatrix;
@@ -974,15 +971,15 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
                                                               , const FOdysseyPoint& iPointInTexture )
 {
     FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-    //::ULIS::FRectI redrawRegion = { 0, 0, 0, 0 };
+    //FIntRect redrawRegion;
     uint32 hudFlags = mTransformHUD->GetFlags();
-    ::ULIS::FVec2D oldLocalCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, ::ULIS::FVec2D( mMouseAtDown.x
-                                                                                                 , mMouseAtDown.y ) );
-    ::ULIS::FVec2D localCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, ::ULIS::FVec2D( iPointInTexture.x
-                                                                                              , iPointInTexture.y ) );
-    double difx = localCoords.x - oldLocalCoords.x;
-    double dify = localCoords.y - oldLocalCoords.y;
-    double selectionBoxSurface = selectionBox.rect.w * selectionBox.rect.h;
+    FVector2D oldLocalCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, FVector2D( mMouseAtDown.X
+                                                                                       , mMouseAtDown.Y ) );
+    FVector2D localCoords = FOdysseyVector::MapPoint( mInverseSpaceMatrix, FVector2D( iPointInTexture.x
+                                                                                    , iPointInTexture.y ) );
+    double difx = localCoords.X - oldLocalCoords.X;
+    double dify = localCoords.Y - oldLocalCoords.Y;
+    double selectionBoxSurface = selectionBox.rect.GetSize().X * selectionBox.rect.GetSize().Y;
 
     if( selectionBoxSurface )
     {
@@ -992,8 +989,8 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
 
         if( Uniform )
         {
-            double ratio = ( localCoords ).Distance() / ( oldLocalCoords ).Distance();
-            double sign = oldLocalCoords.DotProduct( localCoords ) > 0.0f ? 1.0f : -1.0f;
+            double ratio = ( localCoords ).Length() / ( oldLocalCoords ).Length();
+            double sign = FVector2D::DotProduct( oldLocalCoords, localCoords ) > 0.0f ? 1.0f : -1.0f;
 
             mScalingRatioX = ratio * sign;
             mScalingRatioY = ratio * sign;
@@ -1002,8 +999,8 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
         }
         else
         {
-            double xratio = ( localCoords.x ) / ( oldLocalCoords.x );
-            double yratio = ( localCoords.y ) / ( oldLocalCoords.y );
+            double xratio = ( localCoords.X ) / ( oldLocalCoords.X );
+            double yratio = ( localCoords.Y ) / ( oldLocalCoords.Y );
 
             mScalingRatioX = xratio;
             mScalingRatioY = yratio;
@@ -1013,7 +1010,7 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
 
         if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_VERTEX )
         {
-            double selectionBoxArea = selectionBox.rect.Area();
+            double selectionBoxArea = selectionBox.rect.GetArea();
              // side note: the sqrt() is there because surface rises at the square of dimension factor. That's why we have to correct that.
             double radiusRatio = /*selectionBoxArea ? sqrt ( ( x2mx1 * y2my1 ) / selectionBoxArea ) : 1.0f*/1.0f;
 
@@ -1187,11 +1184,11 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDragVector( FOdysseyVectorGroup
         // position, unlike the mouse. And we use the simple down-up click as a selection tool.
         // See OnMouseUpVector() for details.
         if( ( mDragging == true ) // don't bother checking if we are already dragging
-         || ( ::ULIS::FVec2D( deltaPos.X, deltaPos.Y ).Distance() > 3.0f ) )
+         || ( FVector2D( deltaPos.X, deltaPos.Y ).Length() > 3.0f ) )
         {
             mDragging = true;
 
-            if( selectionBox.rect.Area() )
+            if( selectionBox.rect.GetArea() )
             {
                 if ( mPickedPivot )
                 {
@@ -1288,8 +1285,8 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseUpVector( FOdysseyVectorGroupPa
 
             // quick fix to place the gizmo at the right place
             FSelectionBox& selectionBox = mTransformHUD->GetSelectionBox();
-            ::ULIS::FVec2D& gizmo = mTransformHUD->GetGizmo();
-            BLPoint worldGizmo = selectionBox.worldMatrix.map_point( gizmo.x, gizmo.y );
+            FVector2D& gizmo = mTransformHUD->GetGizmo();
+            BLPoint worldGizmo = selectionBox.worldMatrix.map_point( gizmo.X, gizmo.Y );
             // endof quickfix
 
             iScene->GetLayer()->ResetHUD( iScene );

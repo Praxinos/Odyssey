@@ -148,8 +148,8 @@ UOdysseyPainterEditorVectorEraserTool::OnMouseDownVector( FOdysseyVectorGroupPai
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    mMin.x = mMax.x = iPointInTexture.x;
-    mMin.y = mMax.y = iPointInTexture.y;
+    mMin.X = mMax.X = iPointInTexture.x;
+    mMin.Y = mMax.Y = iPointInTexture.y;
 
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
@@ -175,18 +175,18 @@ void
 UOdysseyPainterEditorVectorEraserTool::OnMouseDragVector( FOdysseyVectorGroupPaint* iScene
                                                         , const FOdysseyPoint& iPointInTexture )
 {
-    if( iPointInTexture.x < mMin.x ) mMin.x = iPointInTexture.x;
-    if( iPointInTexture.y < mMin.y ) mMin.y = iPointInTexture.y;
-    if( iPointInTexture.x > mMax.x ) mMax.x = iPointInTexture.x;
-    if( iPointInTexture.y > mMax.y ) mMax.y = iPointInTexture.y;
+    if( iPointInTexture.x < mMin.X ) mMin.X = iPointInTexture.x;
+    if( iPointInTexture.y < mMin.Y ) mMin.Y = iPointInTexture.y;
+    if( iPointInTexture.x > mMax.X ) mMax.X = iPointInTexture.x;
+    if( iPointInTexture.y > mMax.Y ) mMax.Y = iPointInTexture.y;
 
     if( iPointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE )
     {
         mEraserHUD->SetPosition( iPointInTexture.x, iPointInTexture.y );
-        mEraserHUD->StrokeLine( ::ULIS::FVec2D( iPointInTexture.x - iPointInTexture.deltaPosition.X
-                                              , iPointInTexture.y - iPointInTexture.deltaPosition.Y )
-                              , ::ULIS::FVec2D( iPointInTexture.x
-                                              , iPointInTexture.y ) );
+        mEraserHUD->StrokeLine( FVector2D( iPointInTexture.x - iPointInTexture.deltaPosition.X
+                                         , iPointInTexture.y - iPointInTexture.deltaPosition.Y )
+                              , FVector2D( iPointInTexture.x
+                                         , iPointInTexture.y ) );
     }
 
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
@@ -194,7 +194,7 @@ UOdysseyPainterEditorVectorEraserTool::OnMouseDragVector( FOdysseyVectorGroupPai
 
 void
 UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* iScene
-                                                    , const ::ULIS::FRectD& iErasureArea
+                                                    , const FBox2D& iErasureArea
                                                     , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
                                                     , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
                                                     , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
@@ -254,11 +254,9 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
     // proceed
     for( FOdysseyVectorGroupPaint* paintGroup : oPaintGroupArray )
     {
-        ::ULIS::FRectD paintGroupWorldBBox = paintGroup->GetBBox( true, true );
+        FBox2D paintGroupWorldBBox = paintGroup->GetBBox( true, true );
 
-        if( FOdysseyVector::IntersectRegions<double>( paintGroupWorldBBox
-                                                    , iErasureArea
-                                                    , nullptr ) )
+        if( paintGroupWorldBBox.Overlap( iErasureArea ).GetArea() > 0 )
         {
             // Note: this piece of code only works in the "texture coordinates system".
             // The picking system used in the selection tool e.g works in the Viewport coordinates system
@@ -311,7 +309,7 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
 
 void
 UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iScene
-                                                 , const ::ULIS::FRectD& iErasureArea
+                                                 , const FBox2D& iErasureArea
                                                  , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
                                                  , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
                                                  , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
@@ -337,11 +335,9 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
               if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
               {
                   FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-                  ::ULIS::FRectD pathWorldBBox = path->GetBBox( false, true );
+                  FBox2D pathWorldBBox = path->GetBBox( false, true );
 
-                  if( FOdysseyVector::IntersectRegions<double>( pathWorldBBox
-                                                              , iErasureArea
-                                                              , nullptr ) )
+                  if( pathWorldBBox.Overlap( iErasureArea ).GetArea() > 0 )
                   {
                       if( mEditionMode == eVectorEraserEditionMode::Default )
                       {
@@ -426,10 +422,10 @@ UOdysseyPainterEditorVectorEraserTool::OnMouseUpVector( FOdysseyVectorGroupPaint
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    ::ULIS::FRectD erasureArea = ::ULIS::FRectD::FromMinMax( mMin.x - Radius
-                                                           , mMin.y - Radius
-                                                           , mMax.x + Radius
-                                                           , mMax.y + Radius );
+    FBox2D erasureArea = FBox2D( FVector2D( mMin.X - Radius
+                                          , mMin.Y - Radius )
+                               , FVector2D( mMax.X + Radius
+                                          , mMax.Y + Radius ) );
 
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
@@ -440,7 +436,7 @@ UOdysseyPainterEditorVectorEraserTool::OnMouseUpVector( FOdysseyVectorGroupPaint
         std::vector<FOdysseyVectorObject*> removedObjectArray;
         std::vector<FOdysseyVectorVertex*> removedVertexArray;
         std::vector<FOdysseyVectorSegment*> removedSegmentArray;
-        ::ULIS::FRectD roi;
+        FBox2D roi = FBox2D( ForceInit );
 
         mEraserHUD->BlendMask( false );
 /*

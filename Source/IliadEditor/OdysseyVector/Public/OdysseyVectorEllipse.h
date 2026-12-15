@@ -72,7 +72,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorEllipse : public FOdysseyVectorPrimitive
          */
         virtual void DrawShape( BLContext* iBLContext
                               , FOdysseyVectorEngine* iEngine
-                              , const ::ULIS::FRectD& iInvalidationArea
+                              , const FBox2D& iInvalidationArea
                               , double iCombinedOpacity
                               , uint64 iFlags ) override;
 

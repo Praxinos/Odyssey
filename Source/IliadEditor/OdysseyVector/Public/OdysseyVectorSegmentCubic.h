@@ -99,8 +99,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
          */
         virtual void Update( uint32 iUpdateFlags ) override;
 
-        virtual ::ULIS::FVec2D GetHandleVector( uint32 iHandleID, bool iNormalize ) override;
-        virtual ::ULIS::FVec2D GetHandleVector( FOdysseyVectorVertex* iVertex, bool iNormalize ) override;
+        virtual FVector2D GetHandleVector( uint32 iHandleID, bool iNormalize ) override;
+        virtual FVector2D GetHandleVector( FOdysseyVectorVertex* iVertex, bool iNormalize ) override;
 
         void UpdateBoundingBox();
 
@@ -156,8 +156,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                           , double& oXmax
                           , double& oYmax );
 
-        ::ULIS::FVec2D GetVectorAtEnd( bool iNormalize );
-        ::ULIS::FVec2D GetVectorAtStart( bool iNormalize );
+        FVector2D GetVectorAtEnd( bool iNormalize );
+        FVector2D GetVectorAtStart( bool iNormalize );
 
        /**
          * @brief Get a handle (a control point).
@@ -178,14 +178,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
          * @param t between 0.0 and 1.0.
          * @return coordinates at t.
          */
-        virtual ::ULIS::FVec2D GetPointAt( double t ) override;
+        virtual FVector2D GetPointAt( double t ) override;
 
        /**
          * @brief Get a vector tangent to the segment at parameter t.
          * @param t between 0.0 and 1.0.
          * @return vector at t.
          */
-        virtual ::ULIS::FVec2D GetTangentAt( double t, bool iNormalize ) override;
+        virtual FVector2D GetTangentAt( double t, bool iNormalize ) override;
 
        /**
          * @brief Cut the segment with a straight line segment passed as parameter.
@@ -197,8 +197,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
          * @param oNewSegmentArray
          * @return true if there was a cut, false otherwise.
          */
-        bool Cut( const ::ULIS::FVec2D& linePoint0
-                , const ::ULIS::FVec2D& linePoint1
+        bool Cut( const FVector2D& linePoint0
+                , const FVector2D& linePoint1
                 , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
                 , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray );
 
@@ -215,30 +215,30 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                                              , std::vector<FOdysseyVectorVertex*>& oNewVertexArray ) override;
 
 
-        virtual ::ULIS::FVec2D GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize ) override;
-        ::ULIS::FVec2D* GetBezier();
+        virtual FVector2D GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize ) override;
+        FVector2D* GetBezier();
 
 
         FOdysseyVectorOffsetCurveCubic* GetOffsetCurve( uint32 iID );
-        virtual ::ULIS::FVec2D GetOffsetPoint( uint32 iSide, double iT ) override;
+        virtual FVector2D GetOffsetPoint( uint32 iSide, double iT ) override;
         uint32 CompareBezier( FOdysseyVectorSegmentCubic* iOtherCubicSegment );
 
-        virtual void Split( const ::ULIS::FVec2D& iPoint
+        virtual void Split( const FVector2D& iPoint
                           , double iPoinT
                           , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
                           , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray ) override;
 
     private:
         // static
-        static void GetOffsetPoints( ::ULIS::FVec2D& iPoint0
-                                   , ::ULIS::FVec2D& iPoint1
-                                   , ::ULIS::FVec2D& iPoint2
-                                   , ::ULIS::FVec2D& iPoint3
+        static void GetOffsetPoints( FVector2D& iPoint0
+                                   , FVector2D& iPoint1
+                                   , FVector2D& iPoint2
+                                   , FVector2D& iPoint3
                                    , double iRadius0
                                    , double iRadius3
                                    , double iSampleT
-                                   , ::ULIS::FVec2D* oPointOut0
-                                   , ::ULIS::FVec2D* oPointOut1 );
+                                   , FVector2D* oPointOut0
+                                   , FVector2D* oPointOut1 );
 
         void BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoint
                                   , FOdysseyVectorPoint* iToPoint
@@ -246,7 +246,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                                   , double  iToT
                                   , double  iRadiusFrom
                                   , double  iRadiusTo
-                                  , ::ULIS::FVec2D iBezier[4]
+                                  , FVector2D iBezier[4]
                                   , uint32 iRecurseDepth
                                   , uint32 iMinRecurse
                                   , uint32 iMaxRecurse
@@ -258,7 +258,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                                  , FOdysseyVectorBezierFragment& oFragment0
                                  , FOdysseyVectorBezierFragment& oFragment1 );
         void BuildOffsetCurves();
-        void BuildOffsetCurvesRecursive( ::ULIS::FVec2D iBezier[4]
+        void BuildOffsetCurvesRecursive( FVector2D iBezier[4]
                                        , double iDotLimit
                                        , double iFromT
                                        , double iToT
@@ -276,7 +276,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
 
     protected:
         FOdysseyVectorOffsetCurveCubic mOffsetCurve[2];
-        ::ULIS::FVec2D mBezier[4];
+        FVector2D mBezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
         FOdysseyVectorHandleSegment mCtrlPoint[2];
         BLPath mBLPath;
 };

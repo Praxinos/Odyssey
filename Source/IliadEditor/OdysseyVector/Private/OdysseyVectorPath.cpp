@@ -255,12 +255,12 @@ FOdysseyVectorPath::UpdateBBox()
 
     for( FOdysseyVectorChain& chain : mChainArray )
     {
-        if( chain.mBBox.Area() )
+        if( chain.mBBox.GetArea() )
         {
-            double rx1 = chain.mBBox.x
-                 , ry1 = chain.mBBox.y
-                 , rx2 = chain.mBBox.x + chain.mBBox.w
-                 , ry2 = chain.mBBox.y + chain.mBBox.h;
+            double rx1 = chain.mBBox.Min.X
+                 , ry1 = chain.mBBox.Min.Y
+                 , rx2 = chain.mBBox.Max.X
+                 , ry2 = chain.mBBox.Max.Y;
 
             hasBBox = true;
 
@@ -275,14 +275,14 @@ FOdysseyVectorPath::UpdateBBox()
     {
         if( vertex->GetSegmentCount() )
         {
-            ::ULIS::FRectD jointBBox = vertex->GetJoint().GetBBox( false );
+            FBox2D jointBBox = vertex->GetJoint().GetBBox( false );
 
-            if( jointBBox.Area() )
+            if( jointBBox.GetArea() )
             {
-                double rx1 = jointBBox.x
-                     , ry1 = jointBBox.y
-                     , rx2 = jointBBox.x + jointBBox.w
-                     , ry2 = jointBBox.y + jointBBox.h;
+                double rx1 = jointBBox.Min.X
+                     , ry1 = jointBBox.Min.Y
+                     , rx2 = jointBBox.Max.X
+                     , ry2 = jointBBox.Max.Y;
 
                 hasBBox = true;
 
@@ -294,8 +294,8 @@ FOdysseyVectorPath::UpdateBBox()
         }
     }
 
-    mBBox = ( hasBBox ) ? ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax)
-                        : ::ULIS::FRectD( 0.0f, 0.0f, 0.0f, 0.0f );
+    mBBox = ( hasBBox ) ? FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) )
+                        : FBox2D( ForceInit );
 }
 
 bool
@@ -405,28 +405,28 @@ FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
     // cache BL Path (for drawing structure for example)
     for ( FOdysseyVectorSegment* segment : mSegmentList )
     {
-        ::ULIS::FVec2D& point0 = segment->GetVertex(0)->GetCoords();
-        ::ULIS::FVec2D& point1 = segment->GetVertex(1)->GetCoords();
+        FVector2D& point0 = segment->GetVertex(0)->GetCoords();
+        FVector2D& point1 = segment->GetVertex(1)->GetCoords();
 
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
-            ::ULIS::FVec2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-            ::ULIS::FVec2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
+            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
 
-            mBLPath.move_to( point0.x, point0.y );
-            mBLPath.cubic_to( ctrlPoint0.x
-                           , ctrlPoint0.y
-                           , ctrlPoint1.x
-                           , ctrlPoint1.y
-                           , point1.x
-                           , point1.y );
+            mBLPath.move_to( point0.X, point0.Y );
+            mBLPath.cubic_to( ctrlPoint0.X
+                           , ctrlPoint0.Y
+                           , ctrlPoint1.X
+                           , ctrlPoint1.Y
+                           , point1.X
+                           , point1.Y );
         }
     }
 }
 
 bool
-FOdysseyVectorPath::GetBBoxFromSelectedVertices( ::ULIS::FRectD& oBBox
+FOdysseyVectorPath::GetBBoxFromSelectedVertices( FBox2D& oBBox
                                                 , bool iWithHandles
                                                 , bool iWorld )
 {
@@ -440,7 +440,7 @@ FOdysseyVectorPath::GetBBoxFromSelectedVertices( ::ULIS::FRectD& oBBox
                                                , xmax
                                                , ymax ) )
     {
-        oBBox = ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+        oBBox = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 
         return true;
     }
@@ -711,12 +711,12 @@ FOdysseyVectorPath::InvalidateAllSegments()
 }
 
 // static
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorPath::GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool iNormalize )
 {
     std::list<FOdysseyVectorSegment*>& segmentList = iVertex->GetSegmentList();
-    ::ULIS::FVec2D parallel = { 0.0f, 0.0f };
-    ::ULIS::FVec2D perpendicular = { 0.0f, 0.0f };
+    FVector2D parallel = { 0.0f, 0.0f };
+    FVector2D perpendicular = { 0.0f, 0.0f };
 
     if ( segmentList.size() )
     {
@@ -729,45 +729,45 @@ FOdysseyVectorPath::GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool 
                 FOdysseyVectorSegmentCubic *cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
                 FOdysseyVectorVertex* vertex0 = cubicSegment->GetVertex(0);
                 FOdysseyVectorVertex* vertex1 = cubicSegment->GetVertex(1);
-                ::ULIS::FVec2D& point0 = vertex0->GetCoords();
-                ::ULIS::FVec2D& point1 = vertex1->GetCoords();
-                ::ULIS::FVec2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-                ::ULIS::FVec2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+                FVector2D& point0 = vertex0->GetCoords();
+                FVector2D& point1 = vertex1->GetCoords();
+                FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
+                FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
 
                 if( iVertex == vertex0 )
                 {
                     // this is less computation-heavy
-                    ::ULIS::FVec2D vec = { ctrlPoint0 - point0 };
-                    /*::ULIS::FVec2D vec =  { CubicBezierTangentAtParameter<::ULIS::FVec2D>( point0.GetCoords()
+                    FVector2D vec = { ctrlPoint0 - point0 };
+                    /*FVector2D vec =  { CubicBezierTangentAtParameter<FVector2D>( point0.GetCoords()
                                                                          , ctrlPoint0.GetCoords()
                                                                          , ctrlPoint1.GetCoords()
                                                                          , point1.GetCoords()
                                                                          , 0.0f ) };*/
 
-                    if ( vec.DistanceSquared() )
+                    if ( vec.SquaredLength() )
                     {
                         vec.Normalize();
 
-                        parallel.x += vec.x;
-                        parallel.y += vec.y;
+                        parallel.X += vec.X;
+                        parallel.Y += vec.Y;
                     }
                 }
 
                 if( iVertex == vertex1 )
                 {
-                    ::ULIS::FVec2D vec = { point1 - ctrlPoint1 };
-                    /*::ULIS::FVec2D vec =  { CubicBezierTangentAtParameter<::ULIS::FVec2D>( point0.GetCoords()
+                    FVector2D vec = { point1 - ctrlPoint1 };
+                    /*FVector2D vec =  { CubicBezierTangentAtParameter<FVector2D>( point0.GetCoords()
                                                                          , ctrlPoint0.GetCoords()
                                                                          , ctrlPoint1.GetCoords()
                                                                          , point1.GetCoords()
                                                                          , 1.0f ) };*/
 
-                    if ( vec.DistanceSquared() )
+                    if ( vec.SquaredLength() )
                     {
                         vec.Normalize();
 
-                        parallel.x += vec.x;
-                        parallel.y += vec.y;
+                        parallel.X += vec.X;
+                        parallel.Y += vec.Y;
                     }
                 }
             }
@@ -775,13 +775,13 @@ FOdysseyVectorPath::GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool 
 
         if ( iNormalize == true )
         {
-            if ( parallel.DistanceSquared() )
+            if ( parallel.SquaredLength() )
             {
                 parallel.Normalize();
             }
 
-            perpendicular.x =   parallel.y;
-            perpendicular.y = - parallel.x;
+            perpendicular.X =   parallel.Y;
+            perpendicular.Y = - parallel.X;
         }
     }
 
@@ -802,9 +802,9 @@ FOdysseyVectorPath::PickVertex( std::vector<FOdysseyVectorVertex*>& oPickedVerte
 
     for( FOdysseyVectorVertex* vertex : mVertexList )
     {
-        ::ULIS::FVec2D& localCoords = vertex->GetCoords();
+        FVector2D& localCoords = vertex->GetCoords();
         // convert vertex coordinates to world coordinates. Easier to detect collision inside the picking circle.
-        BLPoint worldCoords = mWorldMatrix.map_point( localCoords.x, localCoords.y );
+        BLPoint worldCoords = mWorldMatrix.map_point( localCoords.X, localCoords.Y );
         int32 x = (int32) worldCoords.x;
         int32 y = (int32) worldCoords.y;
 
@@ -858,7 +858,7 @@ FOdysseyVectorPath::Subdivide( std::vector<FOdysseyVectorVertex*>& oAddedVertexA
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
-        ::ULIS::FVec2D point = segment->GetPointAt( 0.5f );
+        FVector2D point = segment->GetPointAt( 0.5f );
 
         segment->Split( point, 0.5f, oAddedVertexArray, oAddedSegmentArray );
 
@@ -968,7 +968,7 @@ FOdysseyVectorPath::Erase( std::vector<FOdysseyVectorObject*>& oAddedPathArray
 }
 
 void
-FOdysseyVectorPath::SplitCut( const std::vector<::ULIS::FVec2D>& iSelectionPointArray
+FOdysseyVectorPath::SplitCut( const std::vector<FVector2D>& iSelectionPointArray
                             , std::vector<FOdysseyVectorObject*>& oAddedPathArray
                             , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
                             , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
@@ -989,8 +989,8 @@ FOdysseyVectorPath::SplitCut( const std::vector<::ULIS::FVec2D>& iSelectionPoint
         for( uint32 i = 0; i < iSelectionPointArray.size(); i++ )
         {
             uint32 n = ( i + 1 ) % iSelectionPointArray.size();
-            ::ULIS::FVec2D linePoint0 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[i] );
-            ::ULIS::FVec2D linePoint1 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[n] );
+            FVector2D linePoint0 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[i] );
+            FVector2D linePoint1 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[n] );
 
             for( FOdysseyVectorFraction& fraction : segment->GetFractionCache() )
             {
@@ -1004,13 +1004,13 @@ FOdysseyVectorPath::SplitCut( const std::vector<::ULIS::FVec2D>& iSelectionPoint
                                                     , &line1t ) )
                 {
                     double t = fraction.fromT + ( ( fraction.toT - fraction.fromT ) * line1t );
-                    ::ULIS::FVec2D coords = segment->GetPointAt( t );
+                    FVector2D coords = segment->GetPointAt( t );
 
                     // We add 2 separate intersections. // first
-                    TRecordBuffer.emplace_back( coords.x, coords.y, segment, t, nullptr );
+                    TRecordBuffer.emplace_back( coords.X, coords.Y, segment, t, nullptr );
 
                     // second
-                    TRecordBuffer.emplace_back( coords.x, coords.y, segment, t, nullptr );
+                    TRecordBuffer.emplace_back( coords.X, coords.Y, segment, t, nullptr );
 
                     sectionCount += 2;
                 }
@@ -1073,8 +1073,8 @@ FOdysseyVectorPath::SplitCut( const std::vector<::ULIS::FVec2D>& iSelectionPoint
 }
 
 void
-FOdysseyVectorPath::Cut( const ::ULIS::FVec2D& iLinePoint0
-                       , const ::ULIS::FVec2D& iLinePoint1
+FOdysseyVectorPath::Cut( const FVector2D& iLinePoint0
+                       , const FVector2D& iLinePoint1
                        , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
                        , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray
                        , std::vector<FOdysseyVectorSegment*>& oOldSegmentArray )
@@ -1120,7 +1120,7 @@ static FOdysseyVectorVertex*
 GetStitchingVertex( FOdysseyVectorVertex* iVertex
                   , FOdysseyVectorSegment* iSegment
                   , std::vector<FOdysseyVectorVertex*>& iPickedVertexArray
-                  , ::ULIS::FVec2D& oHandle )
+                  , FVector2D& oHandle )
 {
     FOdysseyVectorVertex *currentVertex = iVertex;
     FOdysseyVectorSegment *currentSegment = iSegment;
@@ -1149,10 +1149,10 @@ GetStitchingVertex( FOdysseyVectorVertex* iVertex
 typedef struct FStitchingPair
 {
     FOdysseyVectorVertex* vertex[2];
-    ::ULIS::FVec2D handle[2];
+    FVector2D handle[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 
-    FStitchingPair( FOdysseyVectorVertex* iVertex0, ::ULIS::FVec2D& iHandle0
-                  , FOdysseyVectorVertex* iVertex1, ::ULIS::FVec2D& iHandle1 )
+    FStitchingPair( FOdysseyVectorVertex* iVertex0, FVector2D& iHandle0
+                  , FOdysseyVectorVertex* iVertex1, FVector2D& iHandle1 )
     {
         // Note: ordering will ease comparisons between stitching pairs.
         vertex[0] = iVertex0 < iVertex1 ? iVertex0 : iVertex1;
@@ -1223,7 +1223,7 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
 
         if( segmentCount )
         {
-            ::ULIS::FVec2D handle[2];
+            FVector2D handle[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
             FOdysseyVectorSegment* segment0 = segmentList.front();
             FOdysseyVectorSegment* segment1 = ( segmentCount > 1  ) ? segmentList.back() : nullptr;
             FOdysseyVectorVertex* stitchingVertex[2] = { segment0 ? GetStitchingVertex( segment0->GetOtherVertex(vertex)
@@ -1311,14 +1311,14 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
     {
         FOdysseyVectorVertex* stitchingVertex0 = stitchingPairArray[i].vertex[0];
         FOdysseyVectorVertex* stitchingVertex1 = stitchingPairArray[i].vertex[1];
-        ::ULIS::FVec2D handle0 = stitchingPairArray[i].handle[0];
-        ::ULIS::FVec2D handle1 = stitchingPairArray[i].handle[1];
+        FVector2D handle0 = stitchingPairArray[i].handle[0];
+        FVector2D handle1 = stitchingPairArray[i].handle[1];
         FOdysseyVectorSegmentCubic* stitchedSegment = new FOdysseyVectorSegmentCubic( iPath
                                                                                     , stitchingVertex0
-                                                                                    , handle0.x
-                                                                                    , handle0.y
-                                                                                    , handle1.x
-                                                                                    , handle1.y
+                                                                                    , handle0.X
+                                                                                    , handle0.Y
+                                                                                    , handle1.X
+                                                                                    , handle1.Y
                                                                                     , stitchingVertex1
                                                                                     , true );
 
@@ -1375,12 +1375,12 @@ FOdysseyVectorPath::DrawSegment( BLContext* iBLContext
             {
             // for testing
     /*
-                BLPoint pt[6] = { { fractionCache[i].polygon.point[0].x, fractionCache[i].polygon.point[0].y }
-                                , { fractionCache[i].polygon.point[1].x, fractionCache[i].polygon.point[1].y }
-                                , { fractionCache[i].polygon.point[2].x, fractionCache[i].polygon.point[2].y }
-                                , { fractionCache[i].polygon.point[3].x, fractionCache[i].polygon.point[3].y }
-                                , { fractionCache[i].polygon.point[4].x, fractionCache[i].polygon.point[4].y }
-                                , { fractionCache[i].polygon.point[5].x, fractionCache[i].polygon.point[5].y } };
+                BLPoint pt[6] = { { fractionCache[i].polygon.point[0].X, fractionCache[i].polygon.point[0].Y }
+                                , { fractionCache[i].polygon.point[1].X, fractionCache[i].polygon.point[1].Y }
+                                , { fractionCache[i].polygon.point[2].X, fractionCache[i].polygon.point[2].Y }
+                                , { fractionCache[i].polygon.point[3].X, fractionCache[i].polygon.point[3].Y }
+                                , { fractionCache[i].polygon.point[4].X, fractionCache[i].polygon.point[4].Y }
+                                , { fractionCache[i].polygon.point[5].X, fractionCache[i].polygon.point[5].Y } };
     */
                 FOdysseyVectorFraction* fraction = &fractionCache[i];
                 // deprecated
@@ -1401,10 +1401,10 @@ FOdysseyVectorPath::DrawSegment( BLContext* iBLContext
     */
                 // We have to divide the hexagon into 2 quads or else it can creates artefacts
                 // due to UV Mapping when the hexagon is not "a square".
-                ::ULIS::FVec2D quad0P[4] = { fraction->polygon.point[0]
-                                           , fraction->polygon.point[1]
-                                           , fraction->polygon.point[2]
-                                           , fraction->polygon.point[3] };
+                FVector2D quad0P[4] = { fraction->polygon.point[0]
+                                      , fraction->polygon.point[1]
+                                      , fraction->polygon.point[2]
+                                      , fraction->polygon.point[3] };
                 double quad0U[4] = { iStartU + ( fraction->polygon.U[0] * difU )
                                    , iStartU + ( fraction->polygon.U[1] * difU )
                                    , iStartU + ( fraction->polygon.U[2] * difU )
@@ -1413,10 +1413,10 @@ FOdysseyVectorPath::DrawSegment( BLContext* iBLContext
                                    , fraction->polygon.V[1]
                                    , fraction->polygon.V[2]
                                    , fraction->polygon.V[3] };
-                ::ULIS::FVec2D quad1P[4] = { fraction->polygon.point[3]
-                                           , fraction->polygon.point[4]
-                                           , fraction->polygon.point[5]
-                                           , fraction->polygon.point[0] };
+                FVector2D quad1P[4] = { fraction->polygon.point[3]
+                                      , fraction->polygon.point[4]
+                                      , fraction->polygon.point[5]
+                                      , fraction->polygon.point[0] };
                 double quad1U[4] = { iStartU + ( fraction->polygon.U[3] * difU )
                                    , iStartU + ( fraction->polygon.U[4] * difU )
                                    , iStartU + ( fraction->polygon.U[5] * difU )
@@ -1469,28 +1469,19 @@ FOdysseyVectorPath::DrawSegment( BLContext* iBLContext
 void
 FOdysseyVectorPath::DrawShape( BLContext* iBLContext
                              , FOdysseyVectorEngine* iEngine
-                             , const ::ULIS::FRectD& iInvalidationArea
+                             , const FBox2D& iInvalidationArea
                              , double iCombinedOpacity
                              , uint64 iDrawingFlags )
 {
-    ::ULIS::FRectD worldBBox = GetBBox( false, true );
-    ::ULIS::FVec2D worldBBoxMin;
-    ::ULIS::FVec2D worldBBoxMax;
-    ::ULIS::FVec2D invalidationAreaMin;
-    ::ULIS::FVec2D invalidationAreaMax;
+    FBox2D worldBBox = GetBBox( false, true );
 
-    FOdysseyVector::GetRectMinMax<double>( worldBBox, worldBBoxMin, worldBBoxMax );
-    FOdysseyVector::GetRectMinMax<double>( iInvalidationArea
-                                         , invalidationAreaMin
-                                         , invalidationAreaMax );
-
-    if( worldBBox.Area() > 1.0f ) // do not draw if < 1 pixel
+    if( worldBBox.GetArea() > 1.0f ) // do not draw if < 1 pixel
     {
         // do not draw if outside screen
-        if( ( ( worldBBoxMin.x ) < invalidationAreaMax.x )
-         && ( ( worldBBoxMax.x ) > invalidationAreaMin.x )
-         && ( ( worldBBoxMin.y ) < invalidationAreaMax.y )
-         && ( ( worldBBoxMax.y ) > invalidationAreaMin.y ) )
+        if( ( ( worldBBox.Min.X ) < iInvalidationArea.Max.X )
+         && ( ( worldBBox.Max.X ) > iInvalidationArea.Min.X )
+         && ( ( worldBBox.Min.Y ) < iInvalidationArea.Max.Y )
+         && ( ( worldBBox.Max.Y ) > iInvalidationArea.Min.Y ) )
         {
             // for testing purpose (vector brush)
             if( FOdysseyVectorBrush::GetDemoBrush() )
@@ -1528,12 +1519,7 @@ FOdysseyVectorPath::DrawChain( BLContext* iBLContext
 
     BLImage* image = iBLContext->target_image();
     BLImageData& imageData = iVectorEngine->GetRenderData();
-    ::ULIS::FRectD screen;
-
-    screen.x = 0;
-    screen.y = 0;
-    screen.w = imageData.size.w;
-    screen.h = imageData.size.h;
+    FBox2D screen = FBox2D( FVector2D::ZeroVector, FVector2D( imageData.size.w, imageData.size.h ) );
 
     if( iDrawingFlags & FOdysseyVectorEngine::DRAWING_WIREFRAME )
     {
@@ -1575,8 +1561,8 @@ FOdysseyVectorPath::DrawChain( BLContext* iBLContext
                                     , &iChain ]( FOdysseyVectorVertex* vertex, FOdysseyVectorSegment* segment ) -> bool
             {
                 FOdysseyVectorVertex* otherVertex = segment->GetOtherVertex( vertex );
-                ::ULIS::FRectD segmentBBox = segment->GetBoundingBox( true );
-                ::ULIS::FRectD jointBBox = vertex->GetJoint().GetBBox( true );
+                FBox2D segmentBBox = segment->GetBoundingBox( true );
+                FBox2D jointBBox = vertex->GetJoint().GetBBox( true );
                 FOdysseyVectorJoint& joint = vertex->GetJoint();
                 double segmentLength = segment->GetLength();
                 double jointLength = joint.GetLength();
@@ -1599,10 +1585,10 @@ FOdysseyVectorPath::DrawChain( BLContext* iBLContext
                         //if ( jointEndU   < 0.0f ) jointEndU   = 0.0f;
 
                         // don't draw if joint is outside the screen
-                        if( ( ( jointBBox.x               ) < screen.w )
-                         && ( ( jointBBox.x + jointBBox.w ) > 0        )
-                         && ( ( jointBBox.y               ) < screen.h )
-                         && ( ( jointBBox.y + jointBBox.h ) > 0        ) )
+                        if( ( ( jointBBox.Min.X ) < screen.GetSize().X )
+                         && ( ( jointBBox.Max.X ) > 0        )
+                         && ( ( jointBBox.Min.Y ) < screen.GetSize().Y )
+                         && ( ( jointBBox.Max.Y ) > 0        ) )
                         {
                             vertex->DrawJoint( iBLContext
                                              , iVectorEngine
@@ -1612,10 +1598,10 @@ FOdysseyVectorPath::DrawChain( BLContext* iBLContext
                     }
 
                     // don't draw if segment is outside the screen
-                    if( ( ( segmentBBox.x                 ) < screen.w )
-                     && ( ( segmentBBox.x + segmentBBox.w ) > 0        )
-                     && ( ( segmentBBox.y                 ) < screen.h )
-                     && ( ( segmentBBox.y + segmentBBox.h ) > 0        ) )
+                    if( ( ( segmentBBox.Min.X ) < screen.GetSize().X )
+                     && ( ( segmentBBox.Max.X ) > 0        )
+                     && ( ( segmentBBox.Min.Y ) < screen.GetSize().Y )
+                     && ( ( segmentBBox.Max.Y ) > 0        ) )
                     {
                         DrawSegment( iBLContext
                                    , iVectorEngine
@@ -1650,14 +1636,14 @@ FOdysseyVectorPath::DrawChain( BLContext* iBLContext
                                     , &iDrawingFlags
                                     , &screen ]( FOdysseyVectorVertex* vertex, FOdysseyVectorSegment* segment ) -> bool
             {
-                ::ULIS::FRectD segmentBBox = segment->GetBoundingBox( true );
-                ::ULIS::FRectD jointBBox = vertex->GetJoint().GetBBox( true );
+                FBox2D segmentBBox = segment->GetBoundingBox( true );
+                FBox2D jointBBox = vertex->GetJoint().GetBBox( true );
 
                 // don't draw if segment is outside the screen
-                if( ( ( segmentBBox.x                 ) < screen.w )
-                 && ( ( segmentBBox.x + segmentBBox.w ) > 0        )
-                 && ( ( segmentBBox.y                 ) < screen.h )
-                 && ( ( segmentBBox.y + segmentBBox.h ) > 0        ) )
+                if( ( ( segmentBBox.Min.X ) < screen.GetSize().X )
+                 && ( ( segmentBBox.Max.X ) > 0        )
+                 && ( ( segmentBBox.Min.Y ) < screen.GetSize().Y )
+                 && ( ( segmentBBox.Max.Y ) > 0        ) )
                 {
                     DrawSegment( iBLContext
                                , iVectorEngine
@@ -1669,10 +1655,10 @@ FOdysseyVectorPath::DrawChain( BLContext* iBLContext
                 }
 
                 // don't draw if joint is outside the screen
-                if( ( ( jointBBox.x               ) < screen.w )
-                 && ( ( jointBBox.x + jointBBox.w ) > 0        )
-                 && ( ( jointBBox.y               ) < screen.h )
-                 && ( ( jointBBox.y + jointBBox.h ) > 0        ) )
+                if( ( ( jointBBox.Min.X ) < screen.GetSize().X )
+                 && ( ( jointBBox.Max.X ) > 0        )
+                 && ( ( jointBBox.Min.Y ) < screen.GetSize().Y )
+                 && ( ( jointBBox.Max.Y ) > 0        ) )
                 {
                     vertex->DrawJoint( iBLContext, iVectorEngine, iCombinedOpacity, iDrawingFlags );
                 }
@@ -1733,12 +1719,12 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
 
     for( FOdysseyVectorVertex* originalVertex : mVertexList )
     {
-        ::ULIS::FVec2D originalVertexCoords = originalVertex->GetCoords();
+        FVector2D originalVertexCoords = originalVertex->GetCoords();
         double originalVertexRadius = originalVertex->GetRadius();
         FOdysseyVectorVertex* newVertex;
 
-        newVertex = new FOdysseyVectorVertex( originalVertexCoords.x
-                                            , originalVertexCoords.y
+        newVertex = new FOdysseyVectorVertex( originalVertexCoords.X
+                                            , originalVertexCoords.Y
                                             , originalVertexRadius );
 
         newVertex->SetHandleAligned( originalVertex->IsHandleAligned() );
@@ -1756,7 +1742,7 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
             {
                 std::vector<FOdysseyVectorFraction>& fractionCache = originalSegment->GetFractionCache();
                 uint32 fractionCount = originalSegment->GetFractionCount();
-                std::vector<::ULIS::FVec2D> pointBuffer;
+                std::vector<FVector2D> pointBuffer;
                 FOdysseyVectorVertex* vertex0 = originalSegment->GetVertex(0);
                 FOdysseyVectorVertex* vertex1 = nullptr;
 
@@ -1766,7 +1752,7 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                 for( uint32 i = 0; i < fractionCount - 1; i++ )
                 {
                     FOdysseyVectorFraction& fraction = fractionCache[i];
-                    ::ULIS::FVec2D fractionPointCoords = fraction.point[1]->GetCoords();
+                    FVector2D fractionPointCoords = fraction.point[1]->GetCoords();
 
                     pointBuffer.push_back( fractionPointCoords );
                 }
@@ -1779,7 +1765,7 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                                           , cubicPathCopy
                                           , originalSegment
                                           , &vertex0
-                                          , &vertex1 ]( const std::vector<::ULIS::FVec2D>& bezierCurve
+                                          , &vertex1 ]( const std::vector<FVector2D>& bezierCurve
                                                       , double firstT
                                                       , double lastRecordT )
                 {
@@ -1792,8 +1778,8 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                         double radius = ( lookupTable[originalSegment->GetVertex(0)]->GetRadius() * ( 1.0f - lastRecordT ) )
                                       + ( lookupTable[originalSegment->GetVertex(1)]->GetRadius() * ( lastRecordT        ) );
 
-                        vertex1 = new FOdysseyVectorVertex( bezierCurve[3].x
-                                                          , bezierCurve[3].y
+                        vertex1 = new FOdysseyVectorVertex( bezierCurve[3].X
+                                                          , bezierCurve[3].Y
                                                           , radius );
 
                         cubicPathCopy->AddVertex( vertex1 );
@@ -1804,10 +1790,10 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
 
                     FOdysseyVectorSegmentCubic* newCubicSegment = new FOdysseyVectorSegmentCubic( cubicPathCopy
                                                                                                 , vertex0
-                                                                                                , bezierCurve[1].x
-                                                                                                , bezierCurve[1].y
-                                                                                                , bezierCurve[2].x
-                                                                                                , bezierCurve[2].y
+                                                                                                , bezierCurve[1].X
+                                                                                                , bezierCurve[1].Y
+                                                                                                , bezierCurve[2].X
+                                                                                                , bezierCurve[2].Y
                                                                                                 , vertex1
                                                                                                 , true );
 
@@ -1823,15 +1809,15 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                 FOdysseyVectorVertex* vertex1 = static_cast<FOdysseyVectorVertex*>( originalCubicSegment->GetPoint(1) );
                 FOdysseyVectorHandleSegment* originalHandle0 = originalSegment->GetHandle(0);
                 FOdysseyVectorHandleSegment* originalHandle1 = originalSegment->GetHandle(1);
-                ::ULIS::FVec2D originalHandle0Coords = originalHandle0->GetCoords();
-                ::ULIS::FVec2D originalHandle1Coords = originalHandle1->GetCoords();
+                FVector2D originalHandle0Coords = originalHandle0->GetCoords();
+                FVector2D originalHandle1Coords = originalHandle1->GetCoords();
 
                 FOdysseyVectorSegmentCubic* newCubicSegment = new FOdysseyVectorSegmentCubic( cubicPathCopy
                                                                                             , lookupTable[vertex0]
-                                                                                            , originalHandle0Coords.x
-                                                                                            , originalHandle0Coords.y
-                                                                                            , originalHandle1Coords.x
-                                                                                            , originalHandle1Coords.y
+                                                                                            , originalHandle0Coords.X
+                                                                                            , originalHandle0Coords.Y
+                                                                                            , originalHandle1Coords.X
+                                                                                            , originalHandle1Coords.Y
                                                                                             , lookupTable[vertex1]
                                                                                             , true );
 
@@ -1872,8 +1858,8 @@ FOdysseyVectorPath::Merge( FOdysseyVectorPath* iMergedPath
         {
             BLPoint pt = conversionMatrix.map_point( vertex->GetX(), vertex->GetY() );
             BLPoint rd = conversionMatrix.map_vector( 0.7071 * vertex->GetRadius(), 0.7071 * vertex->GetRadius() );
-            ::ULIS::FVec2D radius = ::ULIS::FVec2D( rd.x, rd.y );
-            FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( pt.x, pt.y, radius.Distance() );
+            FVector2D radius = FVector2D( rd.x, rd.y );
+            FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( pt.x, pt.y, radius.Length() );
 
             oAddedVertexArray.push_back( newVertex );
 
@@ -1918,14 +1904,14 @@ FOdysseyVectorPath::ApplyMatrix( BLMatrix2D& iMatrix )
 {
     for( FOdysseyVectorVertex* vertex : mVertexList )
     {
-        ::ULIS::FVec2D& point = vertex->GetCoords();
-        BLPoint localPt = iMatrix.map_point( point.x, point.y );
+        FVector2D& point = vertex->GetCoords();
+        BLPoint localPt = iMatrix.map_point( point.X, point.Y );
         BLPoint localVec = iMatrix.map_vector( 0.70710678118f * vertex->GetRadius()
                                             , 0.70710678118f * vertex->GetRadius() );
-        ::ULIS::FVec2D vec = { localVec.x, localVec.y };
+        FVector2D vec = { localVec.x, localVec.y };
 
         vertex->Set( localPt.x, localPt.y );
-        vertex->SetRadius( vec.Distance() );
+        vertex->SetRadius( vec.Length() );
     }
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
@@ -1933,10 +1919,10 @@ FOdysseyVectorPath::ApplyMatrix( BLMatrix2D& iMatrix )
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
-            ::ULIS::FVec2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-            ::ULIS::FVec2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
-            BLPoint localPt0 = iMatrix.map_point( ctrlPoint0.x, ctrlPoint0.y );
-            BLPoint localPt1 = iMatrix.map_point( ctrlPoint1.x, ctrlPoint1.y );
+            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
+            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+            BLPoint localPt0 = iMatrix.map_point( ctrlPoint0.X, ctrlPoint0.Y );
+            BLPoint localPt1 = iMatrix.map_point( ctrlPoint1.X, ctrlPoint1.Y );
             bool isAligned0 = cubicSegment->GetVertex(0)->IsHandleAligned();
             bool isAligned1 = cubicSegment->GetVertex(1)->IsHandleAligned();
 
@@ -1977,18 +1963,18 @@ FOdysseyVectorPath::SwitchSpace( FOdysseyVectorObject& iNewSpace )
 
     for( FOdysseyVectorVertex* cubicVertex : mVertexList )
     {
-        ::ULIS::FVec2D& point = cubicVertex->GetCoords();
-        BLPoint worldPt = mWorldMatrix.map_point( point.x, point.y );
+        FVector2D& point = cubicVertex->GetCoords();
+        BLPoint worldPt = mWorldMatrix.map_point( point.X, point.Y );
         BLPoint wordlVec = mWorldMatrix.map_vector( 0.70710678118f * cubicVertex->GetRadius()
                                                  , 0.70710678118f * cubicVertex->GetRadius() );
         BLPoint localPt = newSpaceInverseWorldMatrix.map_point( worldPt );
         BLPoint localVec = newSpaceInverseWorldMatrix.map_vector( wordlVec );
-        ::ULIS::FVec2D vec = { localVec.x, localVec.y };
+        FVector2D vec = { localVec.x, localVec.y };
 
-        point.x = localPt.x;
-        point.y = localPt.y;
+        point.X = localPt.x;
+        point.Y = localPt.y;
 
-        cubicVertex->SetRadius( vec.Distance() );
+        cubicVertex->SetRadius( vec.Length() );
     }
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
@@ -1996,19 +1982,19 @@ FOdysseyVectorPath::SwitchSpace( FOdysseyVectorObject& iNewSpace )
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
-            ::ULIS::FVec2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-            ::ULIS::FVec2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
+            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
             BLPoint pt;
 
-            pt = newSpaceInverseWorldMatrix.map_point( mWorldMatrix.map_point( ctrlPoint0.x, ctrlPoint0.y ) );
+            pt = newSpaceInverseWorldMatrix.map_point( mWorldMatrix.map_point( ctrlPoint0.X, ctrlPoint0.Y ) );
 
-            ctrlPoint0.x = pt.x;
-            ctrlPoint0.y = pt.y;
+            ctrlPoint0.X = pt.x;
+            ctrlPoint0.Y = pt.y;
 
-            pt = newSpaceInverseWorldMatrix.map_point( mWorldMatrix.map_point( ctrlPoint1.x, ctrlPoint1.y ) );
+            pt = newSpaceInverseWorldMatrix.map_point( mWorldMatrix.map_point( ctrlPoint1.X, ctrlPoint1.Y ) );
 
-            ctrlPoint1.x = pt.x;
-            ctrlPoint1.y = pt.y;
+            ctrlPoint1.X = pt.x;
+            ctrlPoint1.Y = pt.y;
         }
 
         InvalidateSegment( segment );
@@ -2037,13 +2023,13 @@ FOdysseyVectorPath::SharpSegments( FOdysseyVectorVertex* iVertex, bool iPreserve
 void
 FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, bool iPreserveHandleLength )
 {
-    ::ULIS::FVec2D perpendicularVector = iVertex->GetAverageStraightVectorOnSegment( true );
+    FVector2D perpendicularVector = iVertex->GetAverageStraightVectorOnSegment( true );
 
     // if the perpendicular vector is 0, use one of the segment's vector as a reference.
-    if( perpendicularVector.DistanceSquared() == 0.0f && iVertex->GetFirstSegment() )
+    if( perpendicularVector.SquaredLength() == 0.0f && iVertex->GetFirstSegment() )
     {
         perpendicularVector = iVertex->GetFirstSegment()->GetHandleVector( iVertex, true );
-        perpendicularVector = ::ULIS::FVec2D( perpendicularVector.y, -perpendicularVector.x );
+        perpendicularVector = FVector2D( perpendicularVector.Y, -perpendicularVector.X );
     }
 
     SmoothSegments( iVertex, perpendicularVector, iPreserveHandleLength );
@@ -2051,7 +2037,7 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, bool iPreserv
 
 // static
 void
-FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, ::ULIS::FVec2D iPerpendicularVector, bool iPreserveHandleLength )
+FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, FVector2D iPerpendicularVector, bool iPreserveHandleLength )
 {
     std::list<FOdysseyVectorSegment*>& segmentList = iVertex->GetSegmentList();
 
@@ -2065,62 +2051,62 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, ::ULIS::FVec2
 
                 if ( iVertex == cubicSegment->GetPoint(0) )
                 {
-                    //::ULIS::FVec2D segmentVector = iVertex->GetVectorOnSegment( cubicSegment, true );
-                    ::ULIS::FVec2D segmentVector = cubicSegment->GetVector( iVertex, true );
-                    //double dot = iPerpendicularVector.DotProduct( segmentVector );
-                    ::ULIS::FVec2D tangentVector = ::ULIS::FVec2D( -iPerpendicularVector.y, iPerpendicularVector.x );
+                    //FVector2D segmentVector = iVertex->GetVectorOnSegment( cubicSegment, true );
+                    FVector2D segmentVector = cubicSegment->GetVector( iVertex, true );
+                    //double dot = FVector2D::DotProduct( iPerpendicularVector, segmentVector );
+                    FVector2D tangentVector = FVector2D( -iPerpendicularVector.Y, iPerpendicularVector.X );
                     double distance;
 
                     // if perpendicular vector equals 0 or is orthogonal to the segment vector
-                    if ( tangentVector.DotProduct( segmentVector )  < 0.0f )
+                    if ( FVector2D::DotProduct( tangentVector, segmentVector )  < 0.0f )
                     {
                         tangentVector = -tangentVector;
                     }
 
                     if( iPreserveHandleLength )
                     {
-                        ::ULIS::FVec2D& handlePos = cubicSegment->GetHandle(0)->GetCoords();
-                        ::ULIS::FVec2D handleVec = handlePos - iVertex->GetCoords();
+                        FVector2D& handlePos = cubicSegment->GetHandle(0)->GetCoords();
+                        FVector2D handleVec = handlePos - iVertex->GetCoords();
 
-                        distance = handleVec.Distance();
+                        distance = handleVec.Length();
                     }
                     else
                     {
                         distance = cubicSegment->GetStraightDistance() * 0.35f;
                     }
 
-                    cubicSegment->GetHandle(0)->Set( iVertex->GetX() + ( tangentVector.x * distance ),
-                                                     iVertex->GetY() + ( tangentVector.y * distance ) );
+                    cubicSegment->GetHandle(0)->Set( iVertex->GetX() + ( tangentVector.X * distance ),
+                                                     iVertex->GetY() + ( tangentVector.Y * distance ) );
                 }
 
                 if ( iVertex == cubicSegment->GetPoint(1) )
                 {
-                    //::ULIS::FVec2D segmentVector = iVertex->GetVectorOnSegment( cubicSegment, true );
-                    ::ULIS::FVec2D segmentVector = cubicSegment->GetVector( iVertex, true );
-                    double dot = iPerpendicularVector.DotProduct( segmentVector );
-                    ::ULIS::FVec2D tangentVector = ::ULIS::FVec2D( iPerpendicularVector.y, -iPerpendicularVector.x );
+                    //FVector2D segmentVector = iVertex->GetVectorOnSegment( cubicSegment, true );
+                    FVector2D segmentVector = cubicSegment->GetVector( iVertex, true );
+                    double dot = FVector2D::DotProduct( iPerpendicularVector, segmentVector );
+                    FVector2D tangentVector = FVector2D( iPerpendicularVector.Y, -iPerpendicularVector.X );
                     double distance;
 
                     // if perpendicular vector equals 0 or is orthogonal to the segment vector
-                    if ( tangentVector.DotProduct( segmentVector ) < 0.0f )
+                    if ( FVector2D::DotProduct( tangentVector, segmentVector ) < 0.0f )
                     {
                         tangentVector = -tangentVector;
                     }
 
                     if( iPreserveHandleLength )
                     {
-                        ::ULIS::FVec2D& handlePos = cubicSegment->GetHandle(1)->GetCoords();
-                        ::ULIS::FVec2D handleVec = handlePos - iVertex->GetCoords();
+                        FVector2D& handlePos = cubicSegment->GetHandle(1)->GetCoords();
+                        FVector2D handleVec = handlePos - iVertex->GetCoords();
 
-                        distance = handleVec.Distance();
+                        distance = handleVec.Length();
                     }
                     else
                     {
                         distance = cubicSegment->GetStraightDistance() * 0.35f;
                     }
 
-                    cubicSegment->GetHandle(1)->Set( iVertex->GetX() + ( tangentVector.x * distance ),
-                                                     iVertex->GetY() + ( tangentVector.y * distance ) );
+                    cubicSegment->GetHandle(1)->Set( iVertex->GetX() + ( tangentVector.X * distance ),
+                                                     iVertex->GetY() + ( tangentVector.Y * distance ) );
                 }
 
                 cubicSegment->Invalidate();
@@ -2131,7 +2117,7 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, ::ULIS::FVec2
 
 
 bool
-FOdysseyVectorPath::PickShape( const ::ULIS::FRectD &iRoi
+FOdysseyVectorPath::PickShape( const FBox2D &iRoi
                              , const BLImage& iMaskImage )
 {
     BLImageData imageData;
@@ -2144,15 +2130,15 @@ FOdysseyVectorPath::PickShape( const ::ULIS::FRectD &iRoi
 
         for( uint32 i = 0; i < fractionCache.size(); i++ )
         {
-            ::ULIS::FVec2D& p0Coords = fractionCache[i].point[0]->GetCoords();
-            ::ULIS::FVec2D& p1Coords = fractionCache[i].point[1]->GetCoords();
-            ::ULIS::FVec2D texP0Coords = FOdysseyVector::MapPoint( mWorldMatrix, ::ULIS::FVec2D( p0Coords.x
-                                                                                               , p0Coords.y ) );
-            ::ULIS::FVec2D texP1Coords = FOdysseyVector::MapPoint( mWorldMatrix, ::ULIS::FVec2D( p1Coords.x
-                                                                                               , p1Coords.y ) );
+            FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
+            FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
+            FVector2D texP0Coords = FOdysseyVector::MapPoint( mWorldMatrix, FVector2D( p0Coords.X
+                                                                                     , p0Coords.Y ) );
+            FVector2D texP1Coords = FOdysseyVector::MapPoint( mWorldMatrix, FVector2D( p1Coords.X
+                                                                                     , p1Coords.Y ) );
 
-            bool pointHitMask = FOdysseyVectorEngine::TraceGenericLine( texP0Coords.x, texP0Coords.y, 0.0f
-                                                                      , texP1Coords.x, texP1Coords.y, 0.0f
+            bool pointHitMask = FOdysseyVectorEngine::TraceGenericLine( texP0Coords.X, texP0Coords.Y, 0.0f
+                                                                      , texP1Coords.X, texP1Coords.Y, 0.0f
                                                                       , [&imageData]( int32 iX, int32 iY, double iT)
             {
                 if( ( iX >= 0 && iX < imageData.size.w )
@@ -2185,30 +2171,20 @@ FOdysseyVectorPath::PickSegments( double iWorldX
                                 , std::vector<double>* oDistanceArray )
 {
     BLPoint localVector = mInverseWorldMatrix.map_vector( 0.7071f, 0.7071f );
-    ::ULIS::FVec2D factor = { localVector.x * iWorldRadius, localVector.y * iWorldRadius };
-    double localRadius = factor.Distance();
+    FVector2D factor = { localVector.x * iWorldRadius, localVector.y * iWorldRadius };
+    double localRadius = factor.Length();
     BLPoint localPoint = mInverseWorldMatrix.map_point( iWorldX, iWorldY );
-    ::ULIS::FRectD pathBBox = mBBox;
-
     // get sure we hit the box be enlarging it with the picking circle radius value.
     // otherwise we might not be able to pick points located at the box's boundaries.
-    pathBBox.x -=   localRadius;
-    pathBBox.y -=   localRadius;
-    pathBBox.w += ( localRadius * 2 );
-    pathBBox.h += ( localRadius * 2 );
+    FBox2D pathBBox = mBBox.ExpandBy( localRadius );
 
-    if( pathBBox.HitTest( ::ULIS::FVec2D( localPoint.x, localPoint.y ) ) == true )
+    if( pathBBox.IsInsideOrOn( FVector2D( localPoint.x, localPoint.y ) ) == true )
     {
         for( FOdysseyVectorSegment* segment : mSegmentList )
         {
-            ::ULIS::FRectD segmentBBox = segment->GetBoundingBox( false );
+            FBox2D segmentBBox = segment->GetBoundingBox( false ).ExpandBy( localRadius );
 
-            segmentBBox.x -=   localRadius;
-            segmentBBox.y -=   localRadius;
-            segmentBBox.w += ( localRadius * 2 );
-            segmentBBox.h += ( localRadius * 2 );
-
-            if( segmentBBox.HitTest( ::ULIS::FVec2D( localPoint.x, localPoint.y ) ) == true )
+            if( segmentBBox.IsInsideOrOn( FVector2D( localPoint.x, localPoint.y ) ) == true )
             {
                 double smallestDistance;
 
@@ -2231,13 +2207,13 @@ void
 FOdysseyVectorPath::PickSegments( std::vector<FOdysseyVectorSegment*>& oPickedSegmentArray
                                 , const BLImage& iBLMaskImage )
 {
-    ::ULIS::FRectD maskRect;
+    FBox2D maskRect = FBox2D( ForceInit );
     BLImageData maskData;
     bool picked = false;
 
     iBLMaskImage.get_data( &maskData );
 
-    maskRect = ::ULIS::FRectD( 0, 0, maskData.size.w, maskData.size.h );
+    maskRect = FBox2D( FVector2D::ZeroVector, FVector2D( maskData.size.w, maskData.size.h ) );
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
@@ -2266,11 +2242,11 @@ FOdysseyVectorPath::UpdateChain( FOdysseyVectorChain* iChain )
     {
         FOdysseyVectorSegment* prevSegment = vertex->GetOtherSegment( segment );
         FOdysseyVectorVertex* nextVertex = segment->GetOtherVertex( vertex );
-        ::ULIS::FRectD segmentBBox = segment->GetBoundingBox( false );
-        double rx1 = segmentBBox.x
-             , ry1 = segmentBBox.y
-             , rx2 = segmentBBox.x + segmentBBox.w
-             , ry2 = segmentBBox.y + segmentBBox.h;
+        FBox2D segmentBBox = segment->GetBoundingBox( false );
+        double rx1 = segmentBBox.Min.X
+             , ry1 = segmentBBox.Min.Y
+             , rx2 = segmentBBox.Max.X
+             , ry2 = segmentBBox.Max.Y;
 
         hasBBox = true;
 
@@ -2301,8 +2277,8 @@ FOdysseyVectorPath::UpdateChain( FOdysseyVectorChain* iChain )
                                  , &iChain ]( FOdysseyVectorVertex* vertex, FOdysseyVectorSegment* segment ) -> bool
         {
             FOdysseyVectorVertex* otherVertex = segment->GetOtherVertex( vertex );
-            ::ULIS::FRectD segmentBBox = segment->GetBoundingBox( true );
-            ::ULIS::FRectD jointBBox = vertex->GetJoint().GetBBox( true );
+            FBox2D segmentBBox = segment->GetBoundingBox( true );
+            FBox2D jointBBox = vertex->GetJoint().GetBBox( true );
             FOdysseyVectorJoint& joint = vertex->GetJoint();
             double segmentLength = segment->GetLength();
             double jointLength = joint.GetLength();
@@ -2386,8 +2362,8 @@ FOdysseyVectorPath::UpdateChain( FOdysseyVectorChain* iChain )
         mBrush.Unlock();
     }
 
-    iChain->mBBox = ( hasBBox ) ? ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax )
-                                : ::ULIS::FRectD( 0.0f, 0.0f, 0.0f, 0.0f );
+    iChain->mBBox = ( hasBBox ) ? FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) )
+                                : FBox2D( ForceInit );
 }
 
 void

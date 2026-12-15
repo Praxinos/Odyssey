@@ -137,12 +137,12 @@ UOdysseyPainterEditorVectorSelectionTool::OnMouseDownVector( FOdysseyVectorGroup
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        mPressedMouseCoords.x = iPointInTexture.x;
-        mPressedMouseCoords.y = iPointInTexture.y;
+        mPressedMouseCoords.X = iPointInTexture.x;
+        mPressedMouseCoords.Y = iPointInTexture.y;
 
         mPointArray.clear();
 
-        mPointArray.push_back( ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y ) );
+        mPointArray.push_back( FVector2D( iPointInTexture.x, iPointInTexture.y ) );
     }
 
     //iScene->GetLayer()->RequestRedraw( 0 );
@@ -154,29 +154,29 @@ void
 UOdysseyPainterEditorVectorSelectionTool::OnMouseDragVector( FOdysseyVectorGroupPaint* iScene
                                                            , const FOdysseyPoint& iPointInTexture )
 {
-    //::ULIS::FRectI redrawRegion = { 0, 0, 0, 0 };
+    //FIntRect redrawRegion;
 
     if( iPointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE )
     {
-        ::ULIS::FVec2D point = { iPointInTexture.x, iPointInTexture.y };
+        FVector2D point = { iPointInTexture.x, iPointInTexture.y };
 
         switch( Shapes.GetActiveShapeType() )
         {
             case EOdysseyShapeType::kRectangle:
             {
                 mPointArray.clear();
-                mPointArray.push_back( ::ULIS::FVec2D( mPressedMouseCoords.x, mPressedMouseCoords.y ) );
-                mPointArray.push_back( ::ULIS::FVec2D( iPointInTexture.x    , mPressedMouseCoords.y ) );
-                mPointArray.push_back( ::ULIS::FVec2D( iPointInTexture.x    , iPointInTexture.y     ) );
-                mPointArray.push_back( ::ULIS::FVec2D( mPressedMouseCoords.x, iPointInTexture.y     ) );
+                mPointArray.push_back( FVector2D( mPressedMouseCoords.X, mPressedMouseCoords.Y ) );
+                mPointArray.push_back( FVector2D( iPointInTexture.x    , mPressedMouseCoords.Y ) );
+                mPointArray.push_back( FVector2D( iPointInTexture.x    , iPointInTexture.y     ) );
+                mPointArray.push_back( FVector2D( mPressedMouseCoords.X, iPointInTexture.y     ) );
             }
             break;
 
             case EOdysseyShapeType::kEllipse:
             {
                 mPointArray.clear();
-                mPointArray.push_back( ::ULIS::FVec2D( mPressedMouseCoords.x, mPressedMouseCoords.y ) );
-                mPointArray.push_back( ::ULIS::FVec2D( iPointInTexture.x    , iPointInTexture.y     ) );
+                mPointArray.push_back( FVector2D( mPressedMouseCoords.X, mPressedMouseCoords.Y ) );
+                mPointArray.push_back( FVector2D( iPointInTexture.x    , iPointInTexture.y     ) );
             }
             break;
 
@@ -199,14 +199,13 @@ UOdysseyPainterEditorVectorSelectionTool::OnMouseUpVectorObjectMode( FOdysseyVec
                                                                    , const FKey& iKey )
 {
     std::vector<FOdysseyVectorObject*> pickedObjectArray;
-    ::ULIS::FRectD roi;
+    FBox2D roi = FBox2D( ForceInit );
 
     if( UOdysseyPainterEditorVectorBaseTool::DoubleClicked() == true )
     {
         FOdysseyVectorGroup* pickedGroup = nullptr;
 
-        roi.x = iPointInTexture.x;
-        roi.y = iPointInTexture.y;
+        roi = FBox2D( FVector2D( iPointInTexture.x, iPointInTexture.y ), FVector2D( iPointInTexture.x, iPointInTexture.y ) );
 
         mPickHUD->SelectObject( iScene, pickedObjectArray );
 
@@ -260,8 +259,7 @@ UOdysseyPainterEditorVectorSelectionTool::OnMouseUpVectorObjectMode( FOdysseyVec
         // no dragging occured
         if ( mPointArray.size() == 1 )
         {
-            roi.x = mPointArray[0].x;
-            roi.y = mPointArray[0].y;
+            roi = FBox2D( mPointArray[0], mPointArray[0] );
 
             mPickHUD->SelectObject( iScene, pickedObjectArray );
 
@@ -284,10 +282,10 @@ UOdysseyPainterEditorVectorSelectionTool::OnMouseUpVectorVertexMode( FOdysseyVec
     std::vector<FOdysseyVectorBucket*> pickedBucketArray;
     BLPath selectionPath;
 
-    selectionPath.move_to( mPointArray[0].x, mPointArray[0].y );
+    selectionPath.move_to( mPointArray[0].X, mPointArray[0].Y );
     for( uint32 i = 1; i < mPointArray.size(); i++ )
     {
-        selectionPath.line_to( mPointArray[i].x, mPointArray[i].y );
+        selectionPath.line_to( mPointArray[i].X, mPointArray[i].Y );
     }
     selectionPath.close();
 
@@ -433,7 +431,7 @@ UOdysseyPainterEditorVectorSelectionTool::OnMouseUpVector( FOdysseyVectorGroupPa
     return true;
 }
 
-std::vector<::ULIS::FVec2D>&
+std::vector<FVector2D>&
 UOdysseyPainterEditorVectorSelectionTool::GetPointArray()
 {
     return mPointArray;

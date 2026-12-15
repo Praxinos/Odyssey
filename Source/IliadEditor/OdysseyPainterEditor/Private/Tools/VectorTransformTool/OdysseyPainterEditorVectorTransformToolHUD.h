@@ -40,7 +40,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorTransformToolHUD : pub
         virtual void OnMouseHover( const FOdysseyPoint& iPointInTexture ) override;
 
         void SetGizmo( double iLocalX, double iLocalY );
-        ::ULIS::FVec2D& GetGizmo();
+        FVector2D& GetGizmo();
         uint32 GetFlags();
         uint32 Pick( double iWorldX, double iWorldY );
         void CenterGizmo();
@@ -58,10 +58,10 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorTransformToolHUD : pub
 
     private:
         UOdysseyPainterEditorVectorTransformTool* mTransformTool;
-        ::ULIS::FVec2D mGizmo;
+        FVector2D mGizmo = FVector2D::ZeroVector;
         uint32 mFlags;
-        ::ULIS::FVec2D mXAxis;
-        ::ULIS::FVec2D mYAxis;
+        FVector2D mXAxis = FVector2D::ZeroVector;
+        FVector2D mYAxis = FVector2D::ZeroVector;
         bool mCenterGizmo;
         bool mShowSelectionBox;
         bool mShowSelectionIfEmpty;

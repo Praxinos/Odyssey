@@ -52,7 +52,7 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
          * @param iSourcePositionBuffer source position of the points in the grid. Can be empty.
          * @param iTargetPositionBuffer target position of the points in the grid. Can be empty.
          */
-        virtual void Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
+        virtual void Make( const std::vector<FVector2D>& iTargetPositionBuffer
                          , bool iInvalidate );
 
         /**
@@ -71,7 +71,7 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
          * @param iLocalCoords coords for testing hits.
          * @return the quad index that hits the coords passed as parameter. -1 if none.
          */
-        int GetQuadIndex( const ::ULIS::FVec2D& iLocalCoords );
+        int GetQuadIndex( const FVector2D& iLocalCoords );
 
         /**
          * @brief Map paths to the grid according to the needs of the grid
@@ -95,7 +95,7 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
          * @param oGeometry returned positions
          * @param iPositionType position type (source, target, interp, deform)
          */
-        void GetGeometry( std::vector<::ULIS::FVec2D>& oGeometry
+        void GetGeometry( std::vector<FVector2D>& oGeometry
                         , eInbetweenerPointPositionType iPositionType );
 
         /**
@@ -103,13 +103,13 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
          * @param oGeometry positions to set
          * @param iPositionType position type (source, target, interp, deform)
          */
-        void SetGeometry( const std::vector<::ULIS::FVec2D>& iGeometry
+        void SetGeometry( const std::vector<FVector2D>& iGeometry
                         , eInbetweenerPointPositionType iPositionType
                         , bool iInvalidate );
 
         FInbetweenerBreakdown* GetBreakdown();
-        const ::ULIS::FRectD& GetTargetBBox();
-        const ::ULIS::FRectD& GetSourceBBox();
+        const FBox2D& GetTargetBBox();
+        const FBox2D& GetSourceBBox();
 
         void UpdateBBox( uint32 iUpdateFlags
                        , FOdysseyVectorObjectInvalidationFlags& iTagInvalidationFlags );
@@ -123,11 +123,11 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
         void Invalidate( uint32 iInvalidationFlags );
 
     protected:
-        ::ULIS::FVec2D GetCenterOfMass( eInbetweenerPointPositionType iPositionType );
-        ::ULIS::FRectD GetBBox( eInbetweenerPointPositionType iPositionType );
-        virtual ::ULIS::FVec2D DeformPoint( FInterpolatedPoint* iInterpolatedPoint
-                                          , eInbetweenerPointPositionType iPositionType );
-        static void SquareBBox( ::ULIS::FRectD& iBBox );
+        FVector2D GetCenterOfMass( eInbetweenerPointPositionType iPositionType );
+        FBox2D GetBBox( eInbetweenerPointPositionType iPositionType );
+        virtual FVector2D DeformPoint( FInterpolatedPoint* iInterpolatedPoint
+                                     , eInbetweenerPointPositionType iPositionType );
+        static void SquareBBox( FBox2D& iBBox );
 
 
     // ARAP interpolation (do not confuse with ARAP deformation)
@@ -165,15 +165,15 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
     protected:
         uint32 mInvalidationFlags;
         // center of mass of the lattice in its reference and target positions
-        ::ULIS::FVec2D mSourceCenterOfMass;
-        ::ULIS::FVec2D mTargetCenterOfMass;
+        FVector2D mSourceCenterOfMass = FVector2D::ZeroVector;
+        FVector2D mTargetCenterOfMass = FVector2D::ZeroVector;
         // Matrices for ARAP interpolation
         Eigen::SparseMatrix<double, Eigen::ColMajor> mPt;
         Eigen::SparseLU<Eigen::SparseMatrix<double, Eigen::ColMajor>, Eigen::COLAMDOrdering<int>> mLU;
         Eigen::VectorXd mW;
         double mQuadArea;
-        ::ULIS::FRectD mSourceBBox;
-        ::ULIS::FRectD mTargetBBox;
-        ::ULIS::FRectD mGridBBox;
+        FBox2D mSourceBBox = FBox2D( ForceInit );
+        FBox2D mTargetBBox = FBox2D( ForceInit );
+        FBox2D mGridBBox = FBox2D( ForceInit );
         bool bARAPPrecomputeSucceded;
 };

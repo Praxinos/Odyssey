@@ -633,9 +633,9 @@ FSnapshotInbetweenerChart::LoadState( eSnapshotState iStateType )
         // restore bezier
         if( mSnapshotFlags & FSnapshotFlags::Chart::BEZIER )
         {
-            mChart->GetHUDBezier()->GetPoints()[0].SetPosition( requestedState->HUDBezier[0].x, requestedState->HUDBezier[0].y );
-            mChart->GetHUDBezier()->GetPoints()[1].SetPosition( requestedState->HUDBezier[1].x, requestedState->HUDBezier[1].y );
-            mChart->GetHUDBezier()->GetPoints()[2].SetPosition( requestedState->HUDBezier[2].x, requestedState->HUDBezier[2].y );
+            mChart->GetHUDBezier()->GetPoints()[0].SetPosition( requestedState->HUDBezier[0].X, requestedState->HUDBezier[0].Y );
+            mChart->GetHUDBezier()->GetPoints()[1].SetPosition( requestedState->HUDBezier[1].X, requestedState->HUDBezier[1].Y );
+            mChart->GetHUDBezier()->GetPoints()[2].SetPosition( requestedState->HUDBezier[2].X, requestedState->HUDBezier[2].Y );
         }
 
         // restore spacing
@@ -1348,7 +1348,7 @@ FSnapshotPoint::LoadState( eSnapshotState iStateType )
     {
         if( mSnapshotFlags & FSnapshotFlags::Point::POSITION )
         {
-            mPoint->Set( requestedState->coords.x, requestedState->coords.y );
+            mPoint->Set( requestedState->coords.X, requestedState->coords.Y );
         }
     }
 
@@ -1759,8 +1759,8 @@ FSnapshotSegmentCubic::LoadState( eSnapshotState iStateType )
     {
         if( mSnapshotFlags & FSnapshotFlags::Segment::Cubic::HANDLES )
         {
-            mCubicSegment->GetHandle(0)->Set( requestedState->handleCoords[0].x, requestedState->handleCoords[0].y );
-            mCubicSegment->GetHandle(1)->Set( requestedState->handleCoords[1].x, requestedState->handleCoords[1].y );
+            mCubicSegment->GetHandle(0)->Set( requestedState->handleCoords[0].X, requestedState->handleCoords[0].Y );
+            mCubicSegment->GetHandle(1)->Set( requestedState->handleCoords[1].X, requestedState->handleCoords[1].Y );
         }
 
         return true;

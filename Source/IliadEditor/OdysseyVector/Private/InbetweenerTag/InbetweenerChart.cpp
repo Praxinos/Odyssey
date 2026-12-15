@@ -25,9 +25,9 @@ FInbetweenerChart::HUDBezier::IsInvalidated()
 void
 FInbetweenerChart::HUDBezier::Update()
 {
-    ::ULIS::FVec2D quadratic[3] = { mPoint[0].GetPosition()
-                                  , mPoint[1].GetPosition()
-                                  , mPoint[2].GetPosition() };
+    FVector2D quadratic[3] = { mPoint[0].GetPosition()
+                             , mPoint[1].GetPosition()
+                             , mPoint[2].GetPosition() };
 /*
     if( bLink )
     {
@@ -43,7 +43,7 @@ FInbetweenerChart::HUDBezier::Update()
     double quadraticT0 = 0.0f;
     double linearT0 = 0.0f;
     double stepT = 1.0f / FRACTIONCOUNT;
-    ::ULIS::FVec2D p0;
+    FVector2D p0 = FVector2D::ZeroVector;
     double totalFractionLength = 0.0f;
 
     double quadraticBezierLength = FOdysseyVector::GetQuadraticBezierApproximateLength( quadratic
@@ -74,7 +74,7 @@ FInbetweenerChart::HUDBezier::Update()
 }
 
 double
-FInbetweenerChart::HUDBezier::HitTest( const ::ULIS::FVec2D& iPt, uint32 iRadius )
+FInbetweenerChart::HUDBezier::HitTest( const FVector2D& iPt, uint32 iRadius )
 {
     float quadraticT = 0.0f;
     double minDistance = DBL_MAX;
@@ -84,8 +84,8 @@ FInbetweenerChart::HUDBezier::HitTest( const ::ULIS::FVec2D& iPt, uint32 iRadius
     for( uint32 i = 0; i < FRACTIONCOUNT; i++ )
     {
         uint32 n = i + 1;
-        ::ULIS::FVec2D* segPoint0 = &mFractionPointBuffer[i];
-        ::ULIS::FVec2D* segPoint1 = &mFractionPointBuffer[n];
+        FVector2D* segPoint0 = &mFractionPointBuffer[i];
+        FVector2D* segPoint1 = &mFractionPointBuffer[n];
         double distanceToSegment;
         double t = FOdysseyVector::DistanceToSegmentConstrained( iPt
                                                                , *segPoint0
@@ -178,8 +178,8 @@ FInbetweenerChart::HUDBezier::Point::GetHUDBezier()
 void
 FInbetweenerChart::HUDBezier::Point::SetPosition( double iX, double iY )
 {
-    mPosition.x = iX;
-    mPosition.y = iY;
+    mPosition.X = iX;
+    mPosition.Y = iY;
 
     if( this == &mHUDBezier->GetPoints()[0] )
     {
@@ -188,7 +188,7 @@ FInbetweenerChart::HUDBezier::Point::SetPosition( double iX, double iY )
         if( prevBreakdown )
         {
             // set coords directly or else expect an infinite loop
-            prevBreakdown->GetChart()->GetHUDBezier()->GetPoints()[2].mPosition = ::ULIS::FVec2D( iX, iY );
+            prevBreakdown->GetChart()->GetHUDBezier()->GetPoints()[2].mPosition = FVector2D( iX, iY );
 
             prevBreakdown->GetChart()->GetHUDBezier()->Invalidate();
         }
@@ -201,7 +201,7 @@ FInbetweenerChart::HUDBezier::Point::SetPosition( double iX, double iY )
         if( nextBreakdown )
         {
             // set coords directly or else expect an infinite loop
-            nextBreakdown->GetChart()->GetHUDBezier()->GetPoints()[0].mPosition = ::ULIS::FVec2D( iX, iY );
+            nextBreakdown->GetChart()->GetHUDBezier()->GetPoints()[0].mPosition = FVector2D( iX, iY );
 
             nextBreakdown->GetChart()->GetHUDBezier()->Invalidate();
         }
@@ -210,7 +210,7 @@ FInbetweenerChart::HUDBezier::Point::SetPosition( double iX, double iY )
     mHUDBezier->Invalidate();
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerChart::HUDBezier::Point::GetPosition()
 {
     return mPosition;
@@ -226,7 +226,7 @@ FInbetweenerChart::HUDBezier::GetFractionBuffer()
     return mFractionBuffer;
 }
 
-std::vector<::ULIS::FVec2D>&
+std::vector<FVector2D>&
 FInbetweenerChart::HUDBezier::GetFractionPointBuffer()
 {
     return mFractionPointBuffer;

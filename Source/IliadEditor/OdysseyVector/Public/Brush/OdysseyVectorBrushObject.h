@@ -17,7 +17,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorBrushObject
         FOdysseyVectorBrushObject();
 
         virtual void Draw( BLContext* iBLContext
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , FOdysseyVectorChain* iChain
                          , uint64 iDrawingFlags ) = 0;

@@ -25,7 +25,7 @@ typedef struct _FSelectionBox
 {
     bool inited;
     bool aabb;
-    ::ULIS::FRectD rect;
+    FBox2D rect = FBox2D( ForceInit );
     BLMatrix2D worldMatrix;
     BLMatrix2D inverseWorldMatrix;
 } FSelectionBox;
@@ -33,9 +33,9 @@ typedef struct _FSelectionBox
 typedef struct _FPointQuadTreeEntry
 {
     FOdysseyVectorPoint* point;
-    ::ULIS::FVec2D worldCoords;
+    FVector2D worldCoords = FVector2D::ZeroVector;
 
-    _FPointQuadTreeEntry( FOdysseyVectorPoint* iPoint, ::ULIS::FVec2D iWorldCoords )
+    _FPointQuadTreeEntry( FOdysseyVectorPoint* iPoint, FVector2D iWorldCoords )
     {
         point = iPoint;
         worldCoords = iWorldCoords;
@@ -46,7 +46,7 @@ class ODYSSEYPAINTEREDITOR_API FPointQuadTree
 {
     public:
        ~FPointQuadTree();
-       FPointQuadTree( const ::ULIS::FRectD& iRect
+       FPointQuadTree( const FBox2D& iRect
                      , uint32 iMaxPointsPerQuad
                      , std::vector<FPointQuadTreeEntry>& iPointQuadTreeEntryArray
                      , uint32 iDepth
@@ -66,7 +66,7 @@ class ODYSSEYPAINTEREDITOR_API FPointQuadTree
     private:
         std::vector<FPointQuadTreeEntry> mPointQuadTreeEntryArray;
         FPointQuadTree* mChildren[4];
-        ::ULIS::FRectD mRect;
+        FBox2D mRect = FBox2D( ForceInit );
 };
 
 class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public FOdysseyHUDElement, public IOdysseyVectorHUD
@@ -145,7 +145,6 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
                            , uint64 iSelectionFlags );
         FVector2D TextureToHUD( const FVector2D& iPosition );
         FVector2D TextureToHUD( double iX, double iY );
-        FVector2D TextureToHUD( const ::ULIS::FVec2D& iPosition );
 
     protected:
         void DrawInbetweens( const FOdysseyHUDElement::FDrawHUDParams& iParams
@@ -294,27 +293,27 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
                              , const std::vector<FVector2D>& iPointBuffer
                              , const FLinearColor& iColor
                              , float iThickness );
-        ::ULIS::FRectD BBoxToHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                                , const ::ULIS::FRectD& iBBox );
+        FBox2D BBoxToHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams
+                        , const FBox2D& iBBox );
 
         void DrawDummyPlane( const FOdysseyHUDElement::FDrawHUDParams& iParams );
         FOdysseyVectorObject* PickPath( FOdysseyVectorGroup* iSelectionSpace
                                       , FOdysseyVectorPath* iPath
                                       , const BLImage& iHUDMaskImage
-                                      , const ::ULIS::FRectD& iHUDRoi );
+                                      , const FBox2D& iHUDRoi );
         FOdysseyVectorObject* PickObject( FOdysseyVectorGroup* iSelectionSpace
                                         , FOdysseyVectorObject* iObj
                                         , const BLImage& iHUDMaskImage
-                                        , const ::ULIS::FRectD& iHUDRoi );
+                                        , const FBox2D& iHUDRoi );
 
         void RecursivePick( FOdysseyVectorGroup* iSelectionSpace
                           , FOdysseyVectorObject* iObj
                           , const BLImage& iHUDMaskImage
-                          , const ::ULIS::FRectD& iHUDRoi
+                          , const FBox2D& iHUDRoi
                           , std::vector<FOdysseyVectorObject*>& oSelectedObjectArray );
         bool Pick( FOdysseyVectorGroupPaint* iScene
                  , const BLImage& iHUDMaskImage
-                 , const ::ULIS::FRectD& iHUDRoi
+                 , const FBox2D& iHUDRoi
                  , std::vector<FOdysseyVectorObject*>& oPickedObjectArray );
 
     protected:
@@ -345,10 +344,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
         FVector2D WorldPointToHUD( const FVector2D& iWorldCoords );
         FVector2D WorldVectorToHUD( const FVector2D& iWorldOriginCoords
                                   , const FVector2D& iWorldVectorCoords );
-        ::ULIS::FVec2D WorldPointToHUD( const ::ULIS::FVec2D& iWorldCoords );
-        ::ULIS::FVec2D WorldVectorToHUD( const ::ULIS::FVec2D& iWorldOriginCoords
-                                       , const ::ULIS::FVec2D& iWorldVectorCoords );
-        ::ULIS::FRectD WorldRectToHUD( const ::ULIS::FRectD& iWorldRect );
+        FBox2D WorldRectToHUD( const FBox2D& iWorldRect );
         // checks if we are tryign to Pan / Rotate / Zoom the viewport or Pick
         bool CanReceiveEvents();
 

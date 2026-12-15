@@ -29,7 +29,7 @@ FOdysseyPainterEditorVectorPathEditToolHUD::Reset()
     uint64 hudFlags = mPathEditTool->GetEditor()->GetVectorHUDFlags();
 
     // reset cut line by setting both end points at the same location
-    mCutLinePoint[0] = mCutLinePoint[1] = ::ULIS::FVec2D( 0.0f, 0.0f );
+    mCutLinePoint[0] = mCutLinePoint[1] = FVector2D( 0.0f, 0.0f );
 
     MakePointQuadTree( true, hudFlags );
 
@@ -97,8 +97,10 @@ FOdysseyPainterEditorVectorPathEditToolHUD::GenerateMask( double iTexX
 
     mBLSelectionContext.restore();
 
-    mROI = ::ULIS::FRectD::FromMinMax( hudCoords.X - iRadius, hudCoords.Y - iRadius
-                                     , hudCoords.X + iRadius, hudCoords.Y + iRadius );
+    mROI = FBox2D( FVector2D( hudCoords.X - iRadius
+                            , hudCoords.Y - iRadius )
+                 , FVector2D( hudCoords.X + iRadius
+                            , hudCoords.Y + iRadius ) );
 }
 
 void
@@ -168,8 +170,8 @@ FOdysseyPainterEditorVectorPathEditToolHUD::DrawHUD( const FOdysseyHUDElement::F
         }
         else
         {
-            FVector2D lineP0 = iParams.mTextureToHUD.Execute( FVector2D( mCutLinePoint[0].x, mCutLinePoint[0].y ) );
-            FVector2D lineP1 = iParams.mTextureToHUD.Execute( FVector2D( mCutLinePoint[1].x, mCutLinePoint[1].y ) );
+            FVector2D lineP0 = iParams.mTextureToHUD.Execute( FVector2D( mCutLinePoint[0].X, mCutLinePoint[0].Y ) );
+            FVector2D lineP1 = iParams.mTextureToHUD.Execute( FVector2D( mCutLinePoint[1].X, mCutLinePoint[1].Y ) );
 
             // we are NOT over a vertex, draw a plus sign
             DrawPrimitivePlus( iParams
@@ -228,24 +230,24 @@ FOdysseyPainterEditorVectorPathEditToolHUD::SetCursorPosition( double iWorldX, d
 void
 FOdysseyPainterEditorVectorPathEditToolHUD::SetCutLineP0( double iX, double iY )
 {
-    mCutLinePoint[0].x = iX;
-    mCutLinePoint[0].y = iY;
+    mCutLinePoint[0].X = iX;
+    mCutLinePoint[0].Y = iY;
 }
 
 void
 FOdysseyPainterEditorVectorPathEditToolHUD::SetCutLineP1(  double iX, double iY )
 {
-    mCutLinePoint[1].x = iX;
-    mCutLinePoint[1].y = iY;
+    mCutLinePoint[1].X = iX;
+    mCutLinePoint[1].Y = iY;
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FOdysseyPainterEditorVectorPathEditToolHUD::GetCutLineP0()
 {
     return mCutLinePoint[0];
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FOdysseyPainterEditorVectorPathEditToolHUD::GetCutLineP1()
 {
     return mCutLinePoint[1];

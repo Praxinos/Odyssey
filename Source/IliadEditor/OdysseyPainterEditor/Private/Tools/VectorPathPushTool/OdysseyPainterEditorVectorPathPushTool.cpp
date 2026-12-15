@@ -176,22 +176,22 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDownVector( FOdysseyVectorGroupP
                 FOdysseyVectorHandleSegment* handle1 = cubicSegment->GetHandle(1);
                 FOdysseyVectorVertex* vertex0 = cubicSegment->GetVertex(0);
                 FOdysseyVectorVertex* vertex1 = cubicSegment->GetVertex(1);
-                ::ULIS::FVec2D& ctrlPoint0 = handle0->GetCoords();
-                ::ULIS::FVec2D& ctrlPoint1 = handle1->GetCoords();
-                ::ULIS::FVec2D& point0 = vertex0->GetCoords();
-                ::ULIS::FVec2D& point1 = vertex1->GetCoords();
-                BLPoint worldCtrlPoint0 = pathWorldMatrix.map_point( ctrlPoint0.x, ctrlPoint0.y );
-                BLPoint worldCtrlPoint1 = pathWorldMatrix.map_point( ctrlPoint1.x, ctrlPoint1.y );
-                BLPoint worldPoint0 = pathWorldMatrix.map_point( point0.x, point0.y );
-                BLPoint worldPoint1 = pathWorldMatrix.map_point( point1.x, point1.y );
-                double pointDistance0 = ::ULIS::FVec2D( iPointInTexture.x - worldPoint0.x
-                                                      , iPointInTexture.y - worldPoint0.y ).Distance();
-                double pointDistance1 = ::ULIS::FVec2D( iPointInTexture.x - worldPoint1.x
-                                                      , iPointInTexture.y - worldPoint1.y ).Distance();
-                double ctrlPointDistance0 = ::ULIS::FVec2D( iPointInTexture.x - worldCtrlPoint0.x
-                                                          , iPointInTexture.y - worldCtrlPoint0.y ).Distance();
-                double ctrlPointDistance1 = ::ULIS::FVec2D( iPointInTexture.x - worldCtrlPoint1.x
-                                                          , iPointInTexture.y - worldCtrlPoint1.y ).Distance();
+                FVector2D& ctrlPoint0 = handle0->GetCoords();
+                FVector2D& ctrlPoint1 = handle1->GetCoords();
+                FVector2D& point0 = vertex0->GetCoords();
+                FVector2D& point1 = vertex1->GetCoords();
+                BLPoint worldCtrlPoint0 = pathWorldMatrix.map_point( ctrlPoint0.X, ctrlPoint0.Y );
+                BLPoint worldCtrlPoint1 = pathWorldMatrix.map_point( ctrlPoint1.X, ctrlPoint1.Y );
+                BLPoint worldPoint0 = pathWorldMatrix.map_point( point0.X, point0.Y );
+                BLPoint worldPoint1 = pathWorldMatrix.map_point( point1.X, point1.Y );
+                double pointDistance0 = FVector2D( iPointInTexture.x - worldPoint0.x
+                                                 , iPointInTexture.y - worldPoint0.y ).Length();
+                double pointDistance1 = FVector2D( iPointInTexture.x - worldPoint1.x
+                                                 , iPointInTexture.y - worldPoint1.y ).Length();
+                double ctrlPointDistance0 = FVector2D( iPointInTexture.x - worldCtrlPoint0.x
+                                                     , iPointInTexture.y - worldCtrlPoint0.y ).Length();
+                double ctrlPointDistance1 = FVector2D( iPointInTexture.x - worldCtrlPoint1.x
+                                                     , iPointInTexture.y - worldCtrlPoint1.y ).Length();
 
                 if( pointDistance0 > mMaxDistance )
                 {
@@ -281,11 +281,11 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDragVector( FOdysseyVectorGroupP
                 BLPoint delta = path->GetInverseWorldMatrix().map_vector( iPointInTexture.deltaPosition.X
                                                                        , iPointInTexture.deltaPosition.Y );
 
-                point->Set( mPushedPointArray[i].originalCoords.x + ( delta.x * ratio )
-                          , mPushedPointArray[i].originalCoords.y + ( delta.y * ratio ) );
+                point->Set( mPushedPointArray[i].originalCoords.X + ( delta.x * ratio )
+                          , mPushedPointArray[i].originalCoords.Y + ( delta.y * ratio ) );
 
-                mPushedPointArray[i].originalCoords.x = point->GetX();
-                mPushedPointArray[i].originalCoords.y = point->GetY();
+                mPushedPointArray[i].originalCoords.X = point->GetX();
+                mPushedPointArray[i].originalCoords.Y = point->GetY();
             }
         }
 
@@ -303,11 +303,11 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDragVector( FOdysseyVectorGroupP
                 BLPoint delta = path->GetInverseWorldMatrix().map_vector( iPointInTexture.deltaPosition.X
                                                                        , iPointInTexture.deltaPosition.Y );
 
-                point->Set( mPushedPointArray[i].originalCoords.x + ( delta.x * ratio )
-                          , mPushedPointArray[i].originalCoords.y + ( delta.y * ratio ) );
+                point->Set( mPushedPointArray[i].originalCoords.X + ( delta.x * ratio )
+                          , mPushedPointArray[i].originalCoords.Y + ( delta.y * ratio ) );
 
-                mPushedPointArray[i].originalCoords.x = point->GetX();
-                mPushedPointArray[i].originalCoords.y = point->GetY();
+                mPushedPointArray[i].originalCoords.X = point->GetX();
+                mPushedPointArray[i].originalCoords.Y = point->GetY();
             }
         }
 

@@ -73,7 +73,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
          */
         virtual void DrawShape( BLContext* iBLContext
                               , FOdysseyVectorEngine* iEngine
-                              , const ::ULIS::FRectD& iInvalidationArea
+                              , const FBox2D& iInvalidationArea
                               , double iCombinedOpacity
                               , uint64 iFlags ) override;
 
@@ -85,7 +85,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
              PICK_MASK_BASED : picking is according to the mask image.
          * @return true if the shape is picked, false otherwise.
          */
-        //virtual bool PickShape( const ::ULIS::FRectD& iRoi, uint32 iSelectionFlags ) override;
+        //virtual bool PickShape( const FBox2D& iRoi, uint32 iSelectionFlags ) override;
 
         /**
          * @brief Copy the shape to a new object.
@@ -123,7 +123,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         void UnselectAllBuckets();
         std::list<FOdysseyVectorBucket*>& GetSelectedBucketList();
 
-        bool GetBBoxFromSelectedVertices( ::ULIS::FRectD& oBBox, bool iWorld );
+        bool GetBBoxFromSelectedVertices( FBox2D& oBBox, bool iWorld );
         void PickBucket( std::vector<FOdysseyVectorBucket*>& oPickedBucketArray
                        , const BLPath& iSelectionPath );
         FOdysseyVectorCycle* PickCycle( double iWorldX, double iWorldY );
@@ -139,13 +139,13 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
 
         void IntersectSegment( FOdysseyVectorSegment* iSegment0
                              , FOdysseyVectorSegment* iSegment1
-                             , const ::ULIS::FVec2D& iSegment1MinInParentWithTolerance
-                             , const ::ULIS::FVec2D& iSegment1MaxInParentWithTolerance
+                             , const FVector2D& iSegment1MinInParentWithTolerance
+                             , const FVector2D& iSegment1MaxInParentWithTolerance
                              , std::vector<FOdysseyVectorVertexIntersection::XRecord>& iIntersectionRecordArray );
         void IntersectVertex( FOdysseyVectorVertex* iVertex0
-                            , const ::ULIS::FVec2D& iPoint0InParent
+                            , const FVector2D& iPoint0InParent
                             , FOdysseyVectorVertex* iVertex1
-                            , const ::ULIS::FVec2D& iPoint1InParent );
+                            , const FVector2D& iPoint1InParent );
         virtual void ApplyTransformations() override;
         virtual void ApplyMatrix( BLMatrix2D& iMatrix ) override;
 

@@ -45,11 +45,11 @@ FInbetweenerBreakdown::FInbetweenerBreakdown( FOdysseyVectorTagInbetweener* iInb
     SetGrid( iInbetweenerTag->GetGridType() );
 }
 
-::ULIS::FRectD
+FBox2D
 FInbetweenerBreakdown::GetSourceBBox( bool iWorld )
 {
     FInbetweenerDrawing* drawing = mInbetweenerTag->GetDrawing( mTargetDrawingIndex );
-    ::ULIS::FRectD bbox = mGrid->GetSourceBBox();
+    FBox2D bbox = mGrid->GetSourceBBox();
 
     if ( iWorld == true )
     {
@@ -58,14 +58,14 @@ FInbetweenerBreakdown::GetSourceBBox( bool iWorld )
         worldMatrix.transform( drawing->localMatrix );
 
         {
-            BLPoint p0 = worldMatrix.map_point( bbox.x         , bbox.y          );
-            BLPoint p1 = worldMatrix.map_point( bbox.x + bbox.w, bbox.y          );
-            BLPoint p2 = worldMatrix.map_point( bbox.x + bbox.w, bbox.y + bbox.h );
-            BLPoint p3 = worldMatrix.map_point( bbox.x         , bbox.y + bbox.h );
-            ::ULIS::FRectD worldBBox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                                 , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                                 , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                                 , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+            BLPoint p0 = worldMatrix.map_point( bbox.Min.X, bbox.Min.Y );
+            BLPoint p1 = worldMatrix.map_point( bbox.Max.X, bbox.Min.Y );
+            BLPoint p2 = worldMatrix.map_point( bbox.Max.X, bbox.Max.Y );
+            BLPoint p3 = worldMatrix.map_point( bbox.Min.X, bbox.Max.Y );
+            FBox2D worldBBox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                                , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                                     , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                                , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
 
             return worldBBox;
         }
@@ -74,11 +74,11 @@ FInbetweenerBreakdown::GetSourceBBox( bool iWorld )
     return bbox;
 }
 
-::ULIS::FRectD
+FBox2D
 FInbetweenerBreakdown::GetTargetBBox( bool iWorld )
 {
     FInbetweenerDrawing* drawing = mInbetweenerTag->GetDrawing( mTargetDrawingIndex );
-    ::ULIS::FRectD bbox = mGrid->GetTargetBBox();
+    FBox2D bbox = mGrid->GetTargetBBox();
 
     if ( iWorld == true )
     {
@@ -88,14 +88,14 @@ FInbetweenerBreakdown::GetTargetBBox( bool iWorld )
 
         {
 
-            BLPoint p0 = worldMatrix.map_point( bbox.x         , bbox.y          );
-            BLPoint p1 = worldMatrix.map_point( bbox.x + bbox.w, bbox.y          );
-            BLPoint p2 = worldMatrix.map_point( bbox.x + bbox.w, bbox.y + bbox.h );
-            BLPoint p3 = worldMatrix.map_point( bbox.x         , bbox.y + bbox.h );
-            ::ULIS::FRectD worldBBox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                                 , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                                 , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                                 , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+            BLPoint p0 = worldMatrix.map_point( bbox.Min.X, bbox.Min.Y );
+            BLPoint p1 = worldMatrix.map_point( bbox.Max.X, bbox.Min.Y );
+            BLPoint p2 = worldMatrix.map_point( bbox.Max.X, bbox.Max.Y );
+            BLPoint p3 = worldMatrix.map_point( bbox.Min.X, bbox.Max.Y );
+            FBox2D worldBBox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                                , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                                     , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                                , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
 
             return worldBBox;
         }
@@ -283,11 +283,11 @@ GetEaseOutSpacing( double iStrength, double iT )
 
 //UE_LOG(LogTemp, Warning, TEXT("%f %f"), t, u );
 
-    ::ULIS::FVec2D p0 = ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D p2 = ::ULIS::FVec2D( 1.0f, 1.0f );
-    ::ULIS::FVec2D p1 = ::ULIS::FVec2D( 0.0f + ( u * 0.5f ), 0.5f + ( t * 0.5f ) );
+    FVector2D p0 = FVector2D( 0.0f, 0.0f );
+    FVector2D p2 = FVector2D( 1.0f, 1.0f );
+    FVector2D p1 = FVector2D( 0.0f + ( u * 0.5f ), 0.5f + ( t * 0.5f ) );
 
-    return ::ULIS::QuadraticBezierPointAtParameter( p0, p1, p2, iT ).y;
+    return ::ULIS::QuadraticBezierPointAtParameter( p0, p1, p2, iT ).Y;
 }
 
 static double
@@ -298,11 +298,11 @@ GetEaseInSpacing( double iStrength, double iT )
 
 //UE_LOG(LogTemp, Warning, TEXT("%f %f"), t, u );
 
-    ::ULIS::FVec2D p0 = ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D p2 = ::ULIS::FVec2D( 1.0f, 1.0f );
-    ::ULIS::FVec2D p1 = ::ULIS::FVec2D( 0.5f + ( t * 0.5f ), 0.0f + ( u * 0.5f ) );
+    FVector2D p0 = FVector2D( 0.0f, 0.0f );
+    FVector2D p2 = FVector2D( 1.0f, 1.0f );
+    FVector2D p1 = FVector2D( 0.5f + ( t * 0.5f ), 0.0f + ( u * 0.5f ) );
 
-    return ::ULIS::QuadraticBezierPointAtParameter( p0, p1, p2, iT ).y;
+    return ::ULIS::QuadraticBezierPointAtParameter( p0, p1, p2, iT ).Y;
 }
 
 void
@@ -409,7 +409,7 @@ FInbetweenerBreakdown::DrawPathsAtTarget( FOdysseyVectorGroupPaint* iDisplayedSc
     for( FInterpolatedPath& interpolatedPath : mInbetweenerTag->GetInterpolatedPathBuffer() )
     {
         uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().size();
-        ::ULIS::FVec2D* pointPositionBuffer = &interpolatedPath.GetInterpolatedPointPositionBuffer()[pointCount * mTargetDrawingIndex];
+        FVector2D* pointPositionBuffer = &interpolatedPath.GetInterpolatedPointPositionBuffer()[pointCount * mTargetDrawingIndex];
         float scaling = mInbetweenerTag->HasConstantWidth() ? 1.0f / ( GetTargetScalingX()
                                                                      * GetTargetScalingY() ) : 1.0f;
 
@@ -452,7 +452,7 @@ FInbetweenerBreakdown::DrawPathsAtSource( FOdysseyVectorGroupPaint* iDisplayedSc
     for( FInterpolatedPath& interpolatedPath : mInbetweenerTag->GetInterpolatedPathBuffer() )
     {
         uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().size();
-        ::ULIS::FVec2D* pointPositionBuffer = &interpolatedPath.GetInterpolatedPointPositionBuffer()[pointCount * sourceDrawingIndex];
+        FVector2D* pointPositionBuffer = &interpolatedPath.GetInterpolatedPointPositionBuffer()[pointCount * sourceDrawingIndex];
         float scaling = mInbetweenerTag->HasConstantWidth() ? 1.0f / ( GetSourceScalingX()
                                                                      * GetSourceScalingY() ) : 1.0f;
 

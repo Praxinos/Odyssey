@@ -62,8 +62,8 @@ class ODYSSEYVECTOR_API FInbetweenerBreakdown
         int32 GetTargetCellIndex();
         int32 GetSourceCellIndex();
         void UpdateMatrix();
-        ::ULIS::FRectD GetTargetBBox( bool iWorld );
-        ::ULIS::FRectD GetSourceBBox( bool iWorld );
+        FBox2D GetTargetBBox( bool iWorld );
+        FBox2D GetSourceBBox( bool iWorld );
         void InterpolateTransform();
         double GetTargetTranslationX();
         double GetTargetTranslationY();

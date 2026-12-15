@@ -134,7 +134,7 @@ FOdysseyPainterEditorVectorSelectionToolHUD::DrawSelectionSpace( BLContext* iBLC
     if( mBaseTool->GetWorkingCell()->GetSelectionSpace() )
     {
         FOdysseyVectorGroup* selectionSpace = mBaseTool->GetWorkingCell()->GetSelectionSpace();
-        ::ULIS::FRectD selectionSpaceBBox = selectionSpace->GetBBox( false, false );
+        FBox2D selectionSpaceBBox = selectionSpace->GetBBox( false, false );
         BLRgba32 strokeColor = { 0x80, 0x80, 0x80, 0xFF };
         BLMatrix2D& worldMatrix = selectionSpace->GetWorldMatrix();
 
@@ -148,7 +148,7 @@ FOdysseyPainterEditorVectorSelectionToolHUD::DrawSelectionSpace( BLContext* iBLC
 
         mBLSelectionContext.set_transform( worldMatrix );
         mBLSelectionContext.set_fill_style( BLRgba32( 0x00000000/*0x800000FF*/ ) );
-        mBLSelectionContext.fill_rect( selectionSpaceBBox.x, selectionSpaceBBox.y, selectionSpaceBBox.w, selectionSpaceBBox.h );
+        mBLSelectionContext.fill_rect( selectionSpaceBBox.Min.X, selectionSpaceBBox.Min.Y, selectionSpaceBBox.GetSize().X, selectionSpaceBBox.GetSize().Y );
 
         //iScene->GetEngine()->UseImage( currentImage );
         // blit with current renderer
@@ -164,7 +164,7 @@ FOdysseyPainterEditorVectorSelectionToolHUD::DrawPickingArea( const FOdysseyHUDE
                                                             , const FLinearColor& bgColor
                                                             , const FLinearColor& hcColor )
 {
-    std::vector<::ULIS::FVec2D>& pointArray = mSelectionTool->GetPointArray();
+    std::vector<FVector2D>& pointArray = mSelectionTool->GetPointArray();
 
     if( pointArray.size() > 1 )
     {
@@ -174,15 +174,15 @@ FOdysseyPainterEditorVectorSelectionToolHUD::DrawPickingArea( const FOdysseyHUDE
         {
             case EOdysseyShapeType::kEllipse:
             {
-                double xmin = ::ULIS::FMath::Min( pointArray[0].x, pointArray[1].x );
-                double ymin = ::ULIS::FMath::Min( pointArray[0].y, pointArray[1].y );
-                double xmax = ::ULIS::FMath::Max( pointArray[0].x, pointArray[1].x );
-                double ymax = ::ULIS::FMath::Max( pointArray[0].y, pointArray[1].y );
-                ::ULIS::FVec2D diagonal = ::ULIS::FVec2D( xmax, ymax ) - ::ULIS::FVec2D( xmin, ymin );
-                double radius = diagonal.Distance();
+                double xmin = ::ULIS::FMath::Min( pointArray[0].X, pointArray[1].X );
+                double ymin = ::ULIS::FMath::Min( pointArray[0].Y, pointArray[1].Y );
+                double xmax = ::ULIS::FMath::Max( pointArray[0].X, pointArray[1].X );
+                double ymax = ::ULIS::FMath::Max( pointArray[0].Y, pointArray[1].Y );
+                FVector2D diagonal = FVector2D( xmax, ymax ) - FVector2D( xmin, ymin );
+                double radius = diagonal.Length();
                 ::ULIS::TArray<::ULIS::FVec2I> points;
 
-                ::ULIS::GenerateEllipsePoints( ::ULIS::FVec2I( pointArray[0].x, pointArray[0].y ), radius, radius, points );
+                ::ULIS::GenerateEllipsePoints( ::ULIS::FVec2I( pointArray[0].X, pointArray[0].Y ), radius, radius, points );
 
                 for( uint32 i = 1; i < points.Size(); i++ )
                 {
@@ -200,8 +200,8 @@ FOdysseyPainterEditorVectorSelectionToolHUD::DrawPickingArea( const FOdysseyHUDE
                 for( int i = 0; i < pointArray.size(); i++ )
                 {
                     int n = ( i + 1 ) % pointArray.size();
-                    FVector2D p0 = iParams.mTextureToHUD.Execute( FVector2D( pointArray[n].x, pointArray[n].y ) );
-                    FVector2D p1 = iParams.mTextureToHUD.Execute( FVector2D( pointArray[i].x, pointArray[i].y ) );
+                    FVector2D p0 = iParams.mTextureToHUD.Execute( FVector2D( pointArray[n].X, pointArray[n].Y ) );
+                    FVector2D p1 = iParams.mTextureToHUD.Execute( FVector2D( pointArray[i].X, pointArray[i].Y ) );
 
                     DrawPrimitiveLine( iParams, p0, p1, hcColor, 1.0f );
                 }
@@ -242,10 +242,10 @@ FOdysseyPainterEditorVectorSelectionToolHUD::ClearMask()
 }
 
 void
-FOdysseyPainterEditorVectorSelectionToolHUD::GenerateMask( const std::vector<::ULIS::FVec2D>& iTexPointArray
+FOdysseyPainterEditorVectorSelectionToolHUD::GenerateMask( const std::vector<FVector2D>& iTexPointArray
                                                          , EOdysseyShapeType iActiveShapeType )
 {
-    ::ULIS::FRectD roi = ::ULIS::FRectD::FromXYWH( 0, 0, 0, 0 );
+    FBox2D roi = FBox2D( ForceInit );
 
     ClearMask();
 
@@ -261,9 +261,9 @@ FOdysseyPainterEditorVectorSelectionToolHUD::GenerateMask( const std::vector<::U
 
             case EOdysseyShapeType::kEllipse:
             {
-                ::ULIS::FVec2D diagonal = ::ULIS::FVec2D( iTexPointArray[1] - iTexPointArray[0] );
+                FVector2D diagonal = FVector2D( iTexPointArray[1] - iTexPointArray[0] );
 
-                GenerateCircleMask( iTexPointArray[0].x, iTexPointArray[0].y, diagonal.Distance() );
+                GenerateCircleMask( iTexPointArray[0].X, iTexPointArray[0].Y, diagonal.Length() );
             }
             break;
 
@@ -293,21 +293,23 @@ FOdysseyPainterEditorVectorSelectionToolHUD::GenerateCircleMask( double iTexX
 
     mBLSelectionContext.restore();
 
-    mROI = ::ULIS::FRectD::FromMinMax( hudCoords.X - iRadius, hudCoords.Y - iRadius
-                                     , hudCoords.X + iRadius, hudCoords.Y + iRadius );
+    mROI = FBox2D( FVector2D( hudCoords.X - iRadius
+                            , hudCoords.Y - iRadius )
+                 , FVector2D( hudCoords.X + iRadius
+                            , hudCoords.Y + iRadius ) );
 }
 
 void
-FOdysseyPainterEditorVectorSelectionToolHUD::GenerateRectangleMask( const std::vector<::ULIS::FVec2D>& iTexPointArray )
+FOdysseyPainterEditorVectorSelectionToolHUD::GenerateRectangleMask( const std::vector<FVector2D>& iTexPointArray )
 {
-    FVector2D hudCoords[4] = { mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[0].x
-                                                                                 , iTexPointArray[0].y ) )
-                             , mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[1].x
-                                                                                 , iTexPointArray[1].y ) )
-                             , mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[2].x
-                                                                                 , iTexPointArray[2].y ) )
-                             , mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[3].x
-                                                                                 , iTexPointArray[3].y ) ) };
+    FVector2D hudCoords[4] = { mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[0].X
+                                                                                 , iTexPointArray[0].Y ) )
+                             , mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[1].X
+                                                                                 , iTexPointArray[1].Y ) )
+                             , mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[2].X
+                                                                                 , iTexPointArray[2].Y ) )
+                             , mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[3].X
+                                                                                 , iTexPointArray[3].Y ) ) };
     double xmin = ::ULIS::FMath::Min4( hudCoords[0].X, hudCoords[1].X, hudCoords[2].X, hudCoords[3].X );
     double ymin = ::ULIS::FMath::Min4( hudCoords[0].Y, hudCoords[1].Y, hudCoords[2].Y, hudCoords[3].Y );
     double xmax = ::ULIS::FMath::Min4( hudCoords[0].X, hudCoords[1].X, hudCoords[2].X, hudCoords[3].X );
@@ -324,13 +326,13 @@ FOdysseyPainterEditorVectorSelectionToolHUD::GenerateRectangleMask( const std::v
 
     mBLSelectionContext.restore();
 
-    mROI = ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
+    mROI = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 }
 
 void
-FOdysseyPainterEditorVectorSelectionToolHUD::GenerateFreehandMask( const std::vector<::ULIS::FVec2D>& iTexPointArray )
+FOdysseyPainterEditorVectorSelectionToolHUD::GenerateFreehandMask( const std::vector<FVector2D>& iTexPointArray )
 {
-    ::ULIS::FRectD rect = { 0, 0, 0, 0 };
+    FBox2D rect = FBox2D( ForceInit );
     BLPath path;
 
     mBLSelectionContext.save();
@@ -342,8 +344,8 @@ FOdysseyPainterEditorVectorSelectionToolHUD::GenerateFreehandMask( const std::ve
 
     if( iTexPointArray.size() )
     {
-        FVector2D hudCoords = mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[0].x
-                                                                                , iTexPointArray[0].y ) );
+        FVector2D hudCoords = mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[0].X
+                                                                                , iTexPointArray[0].Y ) );
 
         double x1 = hudCoords.X, y1 = hudCoords.Y
              , x2 = hudCoords.X, y2 = hudCoords.Y;
@@ -352,8 +354,8 @@ FOdysseyPainterEditorVectorSelectionToolHUD::GenerateFreehandMask( const std::ve
 
         for( uint32 i = 1; i < iTexPointArray.size(); i++ )
         {
-            hudCoords = mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[i].x
-                                                                          , iTexPointArray[i].y ) );
+            hudCoords = mCurrentHUDParams.mTextureToHUD.Execute( FVector2D( iTexPointArray[i].X
+                                                                          , iTexPointArray[i].Y ) );
 
             path.line_to( hudCoords.X, hudCoords.Y );
 
@@ -380,7 +382,7 @@ FOdysseyPainterEditorVectorSelectionToolHUD::GenerateFreehandMask( const std::ve
 
         path.line_to( hudCoords.X, hudCoords.Y );
 
-        rect = ::ULIS::FRectD::FromMinMax( x1, y1, x2, y2 );
+        rect = FBox2D( FVector2D( x1, y1 ), FVector2D( x2, y2 ) );
 
         mBLSelectionContext.set_fill_alpha(1.0f);
         mBLSelectionContext.fill_path( path );

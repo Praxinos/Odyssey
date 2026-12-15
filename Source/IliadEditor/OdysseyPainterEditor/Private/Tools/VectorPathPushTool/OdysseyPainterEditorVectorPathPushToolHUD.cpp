@@ -63,8 +63,8 @@ FOdysseyPainterEditorVectorPathPushToolHUD::DrawHUD( const FOdysseyHUDElement::F
     // cursor
     DrawPrimitiveCircle( iParams
                        , hudCursor
-                       , WorldVectorToHUD( ::ULIS::FVec2D( mX, mY )
-                                         , ::ULIS::FVec2D( mPathPushTool->Radius, 0 ) ).Distance()
+                       , WorldVectorToHUD( FVector2D( mX, mY )
+                                         , FVector2D( mPathPushTool->Radius, 0 ) ).Length()
                        , hcColor
                        , 1.0f );
 

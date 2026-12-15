@@ -19,9 +19,9 @@ FOdysseyVectorPoint::FOdysseyVectorPoint( double iX, double iY )
 }
 
 void
-FOdysseyVectorPoint::Set( const ::ULIS::FVec2D& iCoords )
+FOdysseyVectorPoint::Set( const FVector2D& iCoords )
 {
-    SetCoords( iCoords.x, iCoords.y );
+    SetCoords( iCoords.X, iCoords.Y );
 }
 
 void
@@ -33,23 +33,23 @@ FOdysseyVectorPoint::Set( double iX, double iY )
 void
 FOdysseyVectorPoint::SetX( double iX )
 {
-    SetCoords( iX, mCoords.y );
+    SetCoords( iX, mCoords.Y );
 }
 
 void
 FOdysseyVectorPoint::SetY( double iY )
 {
-    SetCoords( mCoords.x, iY );
+    SetCoords( mCoords.X, iY );
 }
 
 void
 FOdysseyVectorPoint::SetCoords( double iX, double iY )
 {
-    mCoords.x = iX;
-    mCoords.y = iY;
+    mCoords.X = iX;
+    mCoords.Y = iY;
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FOdysseyVectorPoint::GetCoords()
 {
     return mCoords;
@@ -58,13 +58,13 @@ FOdysseyVectorPoint::GetCoords()
 double
 FOdysseyVectorPoint::GetX()
 {
-    return mCoords.x;
+    return mCoords.X;
 }
 
 double
 FOdysseyVectorPoint::GetY()
 {
-    return mCoords.y;
+    return mCoords.Y;
 }
 
 //static

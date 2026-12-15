@@ -96,7 +96,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
                            , uint64 iTraversalFlags );
         void GetFocusedInbetweenerTagList( std::list<FOdysseyVectorTagInbetweener*>& oFocusedInbetweenerTagList );
         void GetSelectedInbetweenerTagList( std::list<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList );
-        void InvalidateRect( const ::ULIS::FRectD& iRect );
+        void InvalidateRect( const FBox2D& iRect );
         void InvalidateRect();
         void GetSelectedVerticesFromFocusedObjects( std::vector<FOdysseyVectorVertex*>& oVertexArray );
 /*
@@ -112,7 +112,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
         void RemoveObjects( const std::list<FOdysseyVectorObject*>& iObjectList
                           , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray );
 
-        ::ULIS::FRectD GetInvalidatedRect();
+        FBox2D GetInvalidatedRect();
 
         /**
          * @brief Select all objects that lies within the selection space
@@ -155,7 +155,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
         static void RecursivePick( FOdysseyVectorGroup* iSelectionSpace
                                  , FOdysseyVectorObject* iObj
                                  , std::vector<FOdysseyVectorObject*>& iSelectedObjectArray
-                                 , const ::ULIS::FRectD& iRoi
+                                 , const FBox2D& iRoi
                                  , uint32 iSelectionFlags );
 */
     protected:
@@ -164,7 +164,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
         FOdysseyVectorGroupPaint* mScene;
         FOdysseyVectorGroup* mSelectionSpace;
         std::list<FOdysseyVectorObject*> mSelectedObjectList;
-        ::ULIS::FRectD mInvalidatedRect;
+        FBox2D mInvalidatedRect = FBox2D( ForceInit );
         BLImage* mBLMask;
         bool bPendingRedraw;
 };

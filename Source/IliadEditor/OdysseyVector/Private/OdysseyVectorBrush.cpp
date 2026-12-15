@@ -13,7 +13,7 @@ FOdysseyVectorBrush* demoBrush;
 // static
 void
 FOdysseyVectorBrush::MakeDemoBrush( const std::list<FOdysseyVectorObject*>& iObjectList
-                                  , const ::ULIS::FRectD& iBoundingBox )
+                                  , const FBox2D& iBoundingBox )
 {
     demoBrush = new FOdysseyVectorBrush( nullptr, iObjectList, iBoundingBox );
 }
@@ -26,7 +26,7 @@ FOdysseyVectorBrush::GetDemoBrush()
 
 void
 FOdysseyVectorBrush::Draw( BLContext* iBLContext
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , FOdysseyVectorChain* iChain
                          , uint64 iDrawingFlags )
@@ -43,7 +43,7 @@ FOdysseyVectorBrush::Draw( BLContext* iBLContext
 
 FOdysseyVectorBrush::FOdysseyVectorBrush( FOdysseyVectorObject* iOwner // can be NULL
                                         , const std::list<FOdysseyVectorObject*>& iObjectList
-                                        , const ::ULIS::FRectD& iBoundingBox  )
+                                        , const FBox2D& iBoundingBox  )
     : FOdysseyVectorBrush( iOwner )
 {
     width  = 0;

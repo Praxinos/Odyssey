@@ -112,7 +112,7 @@ FOdysseyVectorSection::Init( FOdysseyVectorObject* iOwner // usually the paintgr
                            , std::vector<FOdysseyVectorSection*>* oShortSectionArray )
 {
     BLMatrix2D& ownerInverseWorldMatrix = iOwner->GetInverseWorldMatrix();
-    static ::ULIS::FVec2D zeroVector = ::ULIS::FVec2D( 0.0f, 0.0f );
+    static FVector2D zeroVector = FVector2D( 0.0f, 0.0f );
 
     mSegment = iSegment;
     mSegmentT[0] = iSegmentT0;
@@ -131,26 +131,26 @@ FOdysseyVectorSection::Init( FOdysseyVectorObject* iOwner // usually the paintgr
     if( iSegment->HasBaseClass( FOdysseyVectorSegmentCubic::StaticClass() ) )
     {
         FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(iSegment);
-        ::ULIS::FVec2D* segmentBezier = cubicSegment->GetBezier();
+        FVector2D* segmentBezier = cubicSegment->GetBezier();
         FOdysseyVectorObject* segmentOwner = iSegment->GetOwner();
         BLMatrix2D& segmentOwnerWorldMatrix = segmentOwner->GetWorldMatrix();
-        BLPoint worldSegmentBezier[4] = { segmentOwnerWorldMatrix.map_point( segmentBezier[0].x, segmentBezier[0].y )
-                                        , segmentOwnerWorldMatrix.map_point( segmentBezier[1].x, segmentBezier[1].y )
-                                        , segmentOwnerWorldMatrix.map_point( segmentBezier[2].x, segmentBezier[2].y )
-                                        , segmentOwnerWorldMatrix.map_point( segmentBezier[3].x, segmentBezier[3].y ) };
+        BLPoint worldSegmentBezier[4] = { segmentOwnerWorldMatrix.map_point( segmentBezier[0].X, segmentBezier[0].Y )
+                                        , segmentOwnerWorldMatrix.map_point( segmentBezier[1].X, segmentBezier[1].Y )
+                                        , segmentOwnerWorldMatrix.map_point( segmentBezier[2].X, segmentBezier[2].Y )
+                                        , segmentOwnerWorldMatrix.map_point( segmentBezier[3].X, segmentBezier[3].Y ) };
 
         BLPoint convertedPoint[4];
 
         if( fabs( iSegmentT0 - iSegmentT1 ) < 1.0f )
         {
-            ::ULIS::FVec2D vertex0Worldcoords = iVertex0->GetWorldCoords();
-            ::ULIS::FVec2D vertex1Worldcoords = iVertex1->GetWorldCoords();
-            ::ULIS::FVec2D subBezier[4];
+            FVector2D vertex0Worldcoords = iVertex0->GetWorldCoords();
+            FVector2D vertex1Worldcoords = iVertex1->GetWorldCoords();
+            FVector2D subBezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
 
-            FOdysseyVector::BezierExtract( ::ULIS::FVec2D( worldSegmentBezier[0].x, worldSegmentBezier[0].y )
-                                         , ::ULIS::FVec2D( worldSegmentBezier[1].x, worldSegmentBezier[1].y )
-                                         , ::ULIS::FVec2D( worldSegmentBezier[2].x, worldSegmentBezier[2].y )
-                                         , ::ULIS::FVec2D( worldSegmentBezier[3].x, worldSegmentBezier[3].y )
+            FOdysseyVector::BezierExtract( FVector2D( worldSegmentBezier[0].x, worldSegmentBezier[0].y )
+                                         , FVector2D( worldSegmentBezier[1].x, worldSegmentBezier[1].y )
+                                         , FVector2D( worldSegmentBezier[2].x, worldSegmentBezier[2].y )
+                                         , FVector2D( worldSegmentBezier[3].x, worldSegmentBezier[3].y )
                                          , iSegmentT0
                                          , iSegmentT1
                                          , subBezier[0]
@@ -170,37 +170,37 @@ FOdysseyVectorSection::Init( FOdysseyVectorObject* iOwner // usually the paintgr
         }
         else
         {
-            mBezier[0].x = worldSegmentBezier[0].x;
-            mBezier[0].y = worldSegmentBezier[0].y;
+            mBezier[0].X = worldSegmentBezier[0].x;
+            mBezier[0].Y = worldSegmentBezier[0].y;
 
-            mBezier[1].x = worldSegmentBezier[1].x;
-            mBezier[1].y = worldSegmentBezier[1].y;
+            mBezier[1].X = worldSegmentBezier[1].x;
+            mBezier[1].Y = worldSegmentBezier[1].y;
 
-            mBezier[2].x = worldSegmentBezier[2].x;
-            mBezier[2].y = worldSegmentBezier[2].y;
+            mBezier[2].X = worldSegmentBezier[2].x;
+            mBezier[2].Y = worldSegmentBezier[2].y;
 
-            mBezier[3].x = worldSegmentBezier[3].x;
-            mBezier[3].y = worldSegmentBezier[3].y;
+            mBezier[3].X = worldSegmentBezier[3].x;
+            mBezier[3].Y = worldSegmentBezier[3].y;
         }
 
         // convert to desired space (the paintgroup, normally)
-        convertedPoint[0] = ownerInverseWorldMatrix.map_point( mBezier[0].x, mBezier[0].y );
-        convertedPoint[1] = ownerInverseWorldMatrix.map_point( mBezier[1].x, mBezier[1].y );
-        convertedPoint[2] = ownerInverseWorldMatrix.map_point( mBezier[2].x, mBezier[2].y );
-        convertedPoint[3] = ownerInverseWorldMatrix.map_point( mBezier[3].x, mBezier[3].y );
+        convertedPoint[0] = ownerInverseWorldMatrix.map_point( mBezier[0].X, mBezier[0].Y );
+        convertedPoint[1] = ownerInverseWorldMatrix.map_point( mBezier[1].X, mBezier[1].Y );
+        convertedPoint[2] = ownerInverseWorldMatrix.map_point( mBezier[2].X, mBezier[2].Y );
+        convertedPoint[3] = ownerInverseWorldMatrix.map_point( mBezier[3].X, mBezier[3].Y );
 
-        // copy values directly (we don't use ::ULIS::FVec2D constructor, to save some speed).
-        mBezier[0].x = convertedPoint[0].x;
-        mBezier[0].y = convertedPoint[0].y;
+        // copy values directly (we don't use FVector2D constructor, to save some speed).
+        mBezier[0].X = convertedPoint[0].x;
+        mBezier[0].Y = convertedPoint[0].y;
 
-        mBezier[1].x = convertedPoint[1].x;
-        mBezier[1].y = convertedPoint[1].y;
+        mBezier[1].X = convertedPoint[1].x;
+        mBezier[1].Y = convertedPoint[1].y;
 
-        mBezier[2].x = convertedPoint[2].x;
-        mBezier[2].y = convertedPoint[2].y;
+        mBezier[2].X = convertedPoint[2].x;
+        mBezier[2].Y = convertedPoint[2].y;
 
-        mBezier[3].x = convertedPoint[3].x;
-        mBezier[3].y = convertedPoint[3].y;
+        mBezier[3].X = convertedPoint[3].x;
+        mBezier[3].Y = convertedPoint[3].y;
 
         mLength = fabs ( iSegmentT1 - iSegmentT0 ) * iSegment->GetLength();
     }
@@ -208,38 +208,38 @@ FOdysseyVectorSection::Init( FOdysseyVectorObject* iOwner // usually the paintgr
     if( iSegment->GetClass() == FOdysseyVectorSegmentCubicGap::StaticClass() )
     {
         FOdysseyVectorSegmentCubicGap* gapCubicSegment = static_cast<FOdysseyVectorSegmentCubicGap*>(iSegment);
-        ::ULIS::FVec2D* segmentBezier = gapCubicSegment->GetBezier();
+        FVector2D* segmentBezier = gapCubicSegment->GetBezier();
 
         // Gap segments already are in paintgroup coordinates. Just copy the whole thing
         memcpy( mBezier, segmentBezier, sizeof( mBezier ) );
 
-        mLength = ::ULIS::FVec2D( mBezier[0] - mBezier[3] ).Distance();
+        mLength = FVector2D( mBezier[0] - mBezier[3] ).Length();
     }
 
     if( iSegment->GetClass() == FOdysseyVectorSegmentExtended::StaticClass() )
     {
         FOdysseyVectorSegmentExtended* extendedSegment = static_cast<FOdysseyVectorSegmentExtended*>(iSegment);
-        ::ULIS::FVec2D vertex0WorldCoords = iVertex0->GetWorldCoords();
-        ::ULIS::FVec2D vertex1WorldCoords = iVertex1->GetWorldCoords();
+        FVector2D vertex0WorldCoords = iVertex0->GetWorldCoords();
+        FVector2D vertex1WorldCoords = iVertex1->GetWorldCoords();
         BLPoint convertedPoint[2];
 
         // convert to desired space (the paintgroup, normally)
-        convertedPoint[0] = ownerInverseWorldMatrix.map_point( vertex0WorldCoords.x, vertex0WorldCoords.y );
-        convertedPoint[1] = ownerInverseWorldMatrix.map_point( vertex1WorldCoords.x, vertex1WorldCoords.y );
+        convertedPoint[0] = ownerInverseWorldMatrix.map_point( vertex0WorldCoords.X, vertex0WorldCoords.Y );
+        convertedPoint[1] = ownerInverseWorldMatrix.map_point( vertex1WorldCoords.X, vertex1WorldCoords.Y );
 
-        mBezier[0].x = convertedPoint[0].x;
-        mBezier[0].y = convertedPoint[0].y;
+        mBezier[0].X = convertedPoint[0].x;
+        mBezier[0].Y = convertedPoint[0].y;
 
-        mBezier[1].x = convertedPoint[0].x;
-        mBezier[1].y = convertedPoint[0].y;
+        mBezier[1].X = convertedPoint[0].x;
+        mBezier[1].Y = convertedPoint[0].y;
 
-        mBezier[2].x = convertedPoint[1].x;
-        mBezier[2].y = convertedPoint[1].y;
+        mBezier[2].X = convertedPoint[1].x;
+        mBezier[2].Y = convertedPoint[1].y;
 
-        mBezier[3].x = convertedPoint[1].x;
-        mBezier[3].y = convertedPoint[1].y;
+        mBezier[3].X = convertedPoint[1].x;
+        mBezier[3].Y = convertedPoint[1].y;
 
-        mLength = ::ULIS::FVec2D( mBezier[0] - mBezier[3] ).Distance();
+        mLength = FVector2D( mBezier[0] - mBezier[3] ).Length();
     }
 
     if( mLength > 0.0f )
@@ -271,45 +271,45 @@ FOdysseyVectorSection::Init( FOdysseyVectorObject* iOwner // usually the paintgr
     Link();
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FOdysseyVectorSection::GetVertexCoords( FOdysseyVectorVertex* iVertex )
 {
     return ( iVertex == mVertex[0] ) ? mBezier[0] : mBezier[3];
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSection::GetPointAt( double t )
 {
-    ::ULIS::FVec2D pointAt = ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( mBezier[0]
-                                                                                , mBezier[1]
-                                                                                , mBezier[2]
-                                                                                , mBezier[3]
-                                                                                , t );
+    FVector2D pointAt = ::ULIS::CubicBezierPointAtParameter<FVector2D>( mBezier[0]
+                                                                      , mBezier[1]
+                                                                      , mBezier[2]
+                                                                      , mBezier[3]
+                                                                      , t );
 
     return pointAt;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSection::GetTangentAt( double t, bool iNormalize )
 {
-    ::ULIS::FVec2D tangent;
+    FVector2D tangent = FVector2D::ZeroVector;
 
     // Special case when control point are located at endpoint (tangentequals 0 then).
 
     if( ( t > 0.0f ) && ( t < 1.0f ) )
     {
-        tangent = ::ULIS::CubicBezierTangentAtParameter<::ULIS::FVec2D>( mBezier[0]
-                                                                       , mBezier[1]
-                                                                       , mBezier[2]
-                                                                       , mBezier[3]
-                                                                       , t );
+        tangent = ::ULIS::CubicBezierTangentAtParameter<FVector2D>( mBezier[0]
+                                                                  , mBezier[1]
+                                                                  , mBezier[2]
+                                                                  , mBezier[3]
+                                                                  , t );
     }
 
     if( t == 0.0f )
     {
         tangent = mBezier[1] - mBezier[0];
 
-        if( tangent.DistanceSquared() == 0.0f )
+        if( tangent.SquaredLength() == 0.0f )
         {
             tangent = mBezier[2] - mBezier[0];
         }
@@ -319,7 +319,7 @@ FOdysseyVectorSection::GetTangentAt( double t, bool iNormalize )
     {
         tangent =  mBezier[3] - mBezier[2];
 
-        if( tangent.DistanceSquared() == 0.0f )
+        if( tangent.SquaredLength() == 0.0f )
         {
             tangent = mBezier[3] - mBezier[1];
         }
@@ -327,7 +327,7 @@ FOdysseyVectorSection::GetTangentAt( double t, bool iNormalize )
 
     if( iNormalize )
     {
-        if( tangent.DistanceSquared() )
+        if( tangent.SquaredLength() )
         {
             tangent.Normalize();
         }
@@ -342,7 +342,7 @@ FOdysseyVectorSection::GetFlags()
     return mFlags;
 }
 
-::ULIS::FVec2D*
+FVector2D*
 FOdysseyVectorSection::GetBezier()
 {
     return mBezier;
@@ -360,18 +360,18 @@ FOdysseyVectorSection::GetCycleCount()
     return mCycleCount;
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FOdysseyVectorSection::GetVector( uint32 iVertexIndex )
 {
     return mVector[iVertexIndex];
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSection::GetVectorFromVertex( uint32 iVertexIndex
                                           , bool iStraight
                                           , bool iNormalize )
 {
-    ::ULIS::FVec2D tangent = { 0.0f, 0.0f };
+    FVector2D tangent = { 0.0f, 0.0f };
 
     if( /*( mSegment == nullptr ) || */ iStraight == true )
     {
@@ -395,7 +395,7 @@ FOdysseyVectorSection::GetVectorFromVertex( uint32 iVertexIndex
 
     if( iNormalize )
     {
-        if( tangent.DistanceSquared() )
+        if( tangent.SquaredLength() )
         {
             tangent.Normalize();
         }
@@ -540,10 +540,10 @@ FOdysseyVectorSection::Print()
 {
     FOdysseyVectorObject* owner0 = mVertex[0]->GetOwner();
     FOdysseyVectorObject* owner1 = mVertex[1]->GetOwner();
-    BLPoint pt0 = owner0->GetWorldMatrix().map_point( mVertex[0]->GetCoords().x, mVertex[0]->GetCoords().y );
-    BLPoint pt1 = owner1->GetWorldMatrix().map_point( mVertex[1]->GetCoords().x, mVertex[1]->GetCoords().y );
-    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( mSegment->GetVertex(0)->GetCoords().x, mSegment->GetVertex(0)->GetCoords().y );
-    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( mSegment->GetVertex(1)->GetCoords().x, mSegment->GetVertex(1)->GetCoords().y );
+    BLPoint pt0 = owner0->GetWorldMatrix().map_point( mVertex[0]->GetCoords().X, mVertex[0]->GetCoords().Y );
+    BLPoint pt1 = owner1->GetWorldMatrix().map_point( mVertex[1]->GetCoords().X, mVertex[1]->GetCoords().Y );
+    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( mSegment->GetVertex(0)->GetCoords().X, mSegment->GetVertex(0)->GetCoords().Y );
+    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( mSegment->GetVertex(1)->GetCoords().X, mSegment->GetVertex(1)->GetCoords().Y );
 
     //UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]/segment[x:%f y:%f] -- [x:%f y:%f] - flags : %d"), pt0.x, pt0.y, pt1.x, pt1.y, segpt0.x, segpt0.y, segpt1.x, segpt1.y, iSection->GetFlags() );
     UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]"), pt0.x, pt0.y, pt1.x, pt1.y );

@@ -41,7 +41,7 @@ class ODYSSEYVECTOR_API FInbetweenerGridARAP : public FInbetweenerGrid
         double RegularizeQuads( eInbetweenerPointPositionType iPositionType );
         void RegularizeQuad( FInbetweenerQuad* iQuad
                            , eInbetweenerPointPositionType iPositionType );
-        void IntersectNeededQuads( const ::ULIS::FRectD& iSourceBBox
+        void IntersectNeededQuads( const FBox2D& iSourceBBox
                                  , double iXMin
                                  , double iYMin
                                  , double iXMax

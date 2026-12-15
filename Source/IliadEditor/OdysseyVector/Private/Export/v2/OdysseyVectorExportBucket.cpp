@@ -95,10 +95,10 @@ FOdysseyVectorExportV2::WriteBucketPosition( FOdysseyVectorBucket& iBucket, FArc
                             , Ar
                             , [&iBucket](FArchive &Ar) -> void
     {
-        ::ULIS::FVec2D position = iBucket.GetCoords();
+        FVector2D position = iBucket.GetCoords();
 
-        Ar << position.x;
-        Ar << position.y;
+        Ar << position.X;
+        Ar << position.Y;
     } );
 }
 
@@ -109,10 +109,10 @@ FOdysseyVectorExportV2::WriteBucketGradientLinearP0( FOdysseyVectorBucket& iBuck
                             , Ar
                             , [&iBucket](FArchive &Ar) -> void
     {
-        ::ULIS::FVec2D linearP0 = iBucket.GetLinearP0();
+        FVector2D linearP0 = iBucket.GetLinearP0();
 
-        Ar << linearP0.x;
-        Ar << linearP0.y;
+        Ar << linearP0.X;
+        Ar << linearP0.Y;
     } );
 }
 
@@ -123,10 +123,10 @@ FOdysseyVectorExportV2::WriteBucketGradientLinearP1( FOdysseyVectorBucket& iBuck
                             , Ar
                             , [&iBucket](FArchive &Ar) -> void
     {
-        ::ULIS::FVec2D linearP1 = iBucket.GetLinearP1();
+        FVector2D linearP1 = iBucket.GetLinearP1();
 
-        Ar << linearP1.x;
-        Ar << linearP1.y;
+        Ar << linearP1.X;
+        Ar << linearP1.Y;
     } );
 }
 /*
@@ -163,10 +163,10 @@ FOdysseyVectorExportV2::WriteBucketGradientRadialOffset( FOdysseyVectorBucket& i
                             , Ar
                             , [&iBucket](FArchive &Ar) -> void
     {
-        ::ULIS::FVec2D& radialOffset = iBucket.GetRadialOffset();
+        FVector2D& radialOffset = iBucket.GetRadialOffset();
 
-        Ar << radialOffset.x;
-        Ar << radialOffset.y;
+        Ar << radialOffset.X;
+        Ar << radialOffset.Y;
     } );
 }
 

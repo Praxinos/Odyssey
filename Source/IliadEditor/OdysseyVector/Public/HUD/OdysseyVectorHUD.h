@@ -46,10 +46,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorHUD
                                       , const BLRgba32& fgColor
                                       , const BLRgba32& bgColor );
 
-        static ::ULIS::FVec2D GetBucketPosition( FOdysseyVectorBucket* iBucket, bool iWorld );
-        static ::ULIS::FVec2D GetBucketRadialHandlePosition( FOdysseyVectorBucket* iBucket, bool iWorld );
-        static ::ULIS::FVec2D GetBucketRadialPosition( FOdysseyVectorBucket* iBucket, bool iWorld );
-        static ::ULIS::FVec2D GetBucketHandleVector( FOdysseyVectorBucket* iBucket, bool iWorld );
+        static FVector2D GetBucketPosition( FOdysseyVectorBucket* iBucket, bool iWorld );
+        static FVector2D GetBucketRadialHandlePosition( FOdysseyVectorBucket* iBucket, bool iWorld );
+        static FVector2D GetBucketRadialPosition( FOdysseyVectorBucket* iBucket, bool iWorld );
+        static FVector2D GetBucketHandleVector( FOdysseyVectorBucket* iBucket, bool iWorld );
 
         static constexpr  double VERTEXRADIUS = 4.0f;
         static constexpr  double HANDLERADIUS = 3.0f;

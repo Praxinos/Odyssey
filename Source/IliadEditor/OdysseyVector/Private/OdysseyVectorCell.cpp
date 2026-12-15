@@ -16,7 +16,7 @@ FOdysseyVectorCell::FOdysseyVectorCell( IOdysseyVectorCell* iCellInterface
     , mScene ( nullptr )
     , mSelectionSpace( nullptr )
     //, mInvalidTileMap( 64, iCell->GetWidth(), iCell->GetHeight() )
-    , mInvalidatedRect( 0, 0, 0, 0 )
+    , mInvalidatedRect( ForceInit )
     , mBLMask ( nullptr )
     , bPendingRedraw ( false )
 {
@@ -135,7 +135,7 @@ FOdysseyVectorCell::SetPendingRedraw( bool iPendingRedraw )
 
     if( bPendingRedraw == false )
     {
-        mInvalidatedRect = ::ULIS::FRectD( 0.0f, 0.0f, 0.0f, 0.0f );
+        mInvalidatedRect = FBox2D( ForceInit );
     }
 }
 
@@ -155,28 +155,23 @@ FOdysseyVectorCell::InvalidateRect()
 {
     if( mParent )
     {
-        mInvalidatedRect = ::ULIS::FRectD( 0.0f, 0.0f, GetLayer()->GetWidth(), GetLayer()->GetHeight() );
+        mInvalidatedRect = FBox2D( FVector2D::ZeroVector, FVector2D( GetLayer()->GetWidth(), GetLayer()->GetHeight() ) );
     }
 }
 
 void
-FOdysseyVectorCell::InvalidateRect( const ::ULIS::FRectD& iRect )
+FOdysseyVectorCell::InvalidateRect( const FBox2D& iRect )
 {
-    ::ULIS::FRectD extendedRect = iRect;
-
     // extended the rectangle a bit in order to be sure to invalidate the borders
-    extendedRect.x -= 2;
-    extendedRect.y -= 2;
-    extendedRect.w += 4;
-    extendedRect.h += 4;
+    FBox2D extendedRect = iRect.ExpandBy( 2 );
 
-    if( mInvalidatedRect.Area() == 0.0f )
+    if( mInvalidatedRect.GetArea() == 0.0f )
     {
         mInvalidatedRect = extendedRect;
     }
     else // combine the rectangles
     {
-        mInvalidatedRect = mInvalidatedRect | extendedRect;
+        mInvalidatedRect = mInvalidatedRect + extendedRect;
     }
 }
 
@@ -192,7 +187,7 @@ FOdysseyVectorCell::GetSelectionSpace()
     return mSelectionSpace;
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorCell::GetInvalidatedRect()
 {
     return mInvalidatedRect;
@@ -450,9 +445,9 @@ FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
      && ( iVertexB->GetSegmentCount() == 1 )
      && ( iVertexA->GetOwnerAsPath() == iVertexB->GetOwnerAsPath() ) )
     {
-        ::ULIS::FVec2D& vertexACoords = iVertexA->GetCoords();
-        ::ULIS::FVec2D& vertexBCoords = iVertexB->GetCoords();
-        ::ULIS::FVec2D averageCoords = ( vertexACoords + vertexBCoords ) * 0.5f;
+        FVector2D& vertexACoords = iVertexA->GetCoords();
+        FVector2D& vertexBCoords = iVertexB->GetCoords();
+        FVector2D averageCoords = ( vertexACoords + vertexBCoords ) * 0.5f;
         double vertexARadius = iVertexA->GetRadius();
         double vertexBRadius = iVertexB->GetRadius();
         double averageRadius = ( vertexARadius + vertexBRadius ) * 0.5f;
@@ -465,7 +460,7 @@ FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
             FOdysseyVectorSegmentCubic* vertexASegment = static_cast<FOdysseyVectorSegmentCubic*>(iVertexA->GetFirstSegment());
             FOdysseyVectorVertex* prevVertex = static_cast<FOdysseyVectorVertex*>(vertexASegment->GetOtherVertex( iVertexA ));
             FOdysseyVectorVertex* nextVertex = static_cast<FOdysseyVectorVertex*>(vertexBSegment->GetOtherVertex( iVertexB ));
-            FOdysseyVectorVertex* knotVertex = new FOdysseyVectorVertex( averageCoords.x, averageCoords.y, averageRadius );
+            FOdysseyVectorVertex* knotVertex = new FOdysseyVectorVertex( averageCoords.X, averageCoords.Y, averageRadius );
             FOdysseyVectorSegmentCubic* newCubicSegment[2] = { new FOdysseyVectorSegmentCubic( cubicPath
                                                                                             ,  prevVertex
                                                                                             ,  knotVertex
@@ -474,8 +469,8 @@ FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
                                                                                             ,  knotVertex
                                                                                             ,  nextVertex
                                                                                             ,  true ) };
-            ::ULIS::FVec2D vertexAToHandle = vertexASegment->GetHandle( iVertexA  )->GetCoords() - iVertexA->GetCoords();
-            ::ULIS::FVec2D vertexBToHandle = vertexBSegment->GetHandle( iVertexB  )->GetCoords() - iVertexB->GetCoords();
+            FVector2D vertexAToHandle = vertexASegment->GetHandle( iVertexA  )->GetCoords() - iVertexA->GetCoords();
+            FVector2D vertexBToHandle = vertexBSegment->GetHandle( iVertexB  )->GetCoords() - iVertexB->GetCoords();
 
             newCubicSegment[0]->GetHandle(0)->Set( vertexASegment->GetHandle(prevVertex)->GetCoords() );
             newCubicSegment[0]->GetHandle(1)->Set( knotVertex->GetCoords() + vertexAToHandle );

@@ -55,7 +55,7 @@ uint32 FInterpolatedPoint::GetMappedQuadIndex()
     return mMappedQuadIndex;
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FInterpolatedPoint::GetOriginalCoords()
 {
     return mOriginalCoords;

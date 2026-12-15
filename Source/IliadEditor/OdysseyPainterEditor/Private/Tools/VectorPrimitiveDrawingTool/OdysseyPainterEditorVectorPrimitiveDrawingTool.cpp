@@ -160,25 +160,25 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDownVector( FOdysseyVect
         UOdysseyPaletteEntry* entry = nullptr;
         BLPoint widthVector = parentObject->GetInverseWorldMatrix().map_vector( 0.7071f * StrokeWidth
                                                                              , 0.7071f * StrokeWidth );
-        ::ULIS::FVec2D width = ::ULIS::FVec2D( widthVector.x, widthVector.y );
+        FVector2D width = FVector2D( widthVector.x, widthVector.y );
 
-        mMouseDown.x = iPointInTexture.x;
-        mMouseDown.y = iPointInTexture.y;
+        mMouseDown.X = iPointInTexture.x;
+        mMouseDown.Y = iPointInTexture.y;
 
         mPrimitive = nullptr;
 
         switch( Shapes.GetActiveShapeType() )
         {
             case EOdysseyShapeType::kEllipse:
-                mPrimitive = new FOdysseyVectorEllipse( FString("Ellipse_" + FString::FromInt( mEllipseNumber++ )), 0.0f, 0.0f, width.Distance() );
+                mPrimitive = new FOdysseyVectorEllipse( FString("Ellipse_" + FString::FromInt( mEllipseNumber++ )), 0.0f, 0.0f, width.Length() );
             break;
 
             case EOdysseyShapeType::kRectangle :
-                mPrimitive = new FOdysseyVectorRectangle( FString("Rectangle_") + FString::FromInt( mRectangleNumber++ ), 0.0f, 0.0f, width.Distance() );
+                mPrimitive = new FOdysseyVectorRectangle( FString("Rectangle_") + FString::FromInt( mRectangleNumber++ ), 0.0f, 0.0f, width.Length() );
             break;
 
             case EOdysseyShapeType::kLine:
-                mPrimitive = new FOdysseyVectorLine( FString("Line_") + FString::FromInt( mLineNumber++ ), 0.0f, 0.0f, width.Distance() );
+                mPrimitive = new FOdysseyVectorLine( FString("Line_") + FString::FromInt( mLineNumber++ ), 0.0f, 0.0f, width.Length() );
             break;
 
             default:
@@ -214,15 +214,15 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::GetLineRotationAngle( FOdysseyV
                                                                      , const FOdysseyPoint& iPointInTexture )
 {
     BLPoint pt = iLine->GetInverseWorldMatrix().map_point( iPointInTexture.x, iPointInTexture.y );
-    ::ULIS::FVec2D hzVector = ::ULIS::FVec2D( 1.0f, 0.0f );
-    ::ULIS::FVec2D ptVector = ::ULIS::FVec2D( pt.x, pt.y );
+    FVector2D hzVector = FVector2D( 1.0f, 0.0f );
+    FVector2D ptVector = FVector2D( pt.x, pt.y );
     double angle = 0.0f;
 
-    if( ptVector.DistanceSquared() )
+    if( ptVector.SquaredLength() )
     {
         ptVector.Normalize();
 
-        angle = fabs( acos( hzVector.DotProduct( ptVector ) ) );
+        angle = fabs( acos( FVector2D::DotProduct( hzVector, ptVector ) ) );
 
         return FOdysseyVector::Cross2D( hzVector, ptVector ) >= 0.0f ? angle : ( M_PI * 2.0f ) - angle;
     }
@@ -239,9 +239,9 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDragVector( FOdysseyVect
     {
         if( mPrimitive )
         {
-            BLPoint bldif = mPrimitive->GetInverseWorldMatrix().map_vector( iPointInTexture.x - mMouseDown.x
-                                                                         , iPointInTexture.y - mMouseDown.y );
-            ::ULIS::FVec2D size = ::ULIS::FVec2D( bldif.x, bldif.y );
+            BLPoint bldif = mPrimitive->GetInverseWorldMatrix().map_vector( iPointInTexture.x - mMouseDown.X
+                                                                         , iPointInTexture.y - mMouseDown.Y );
+            FVector2D size = FVector2D( bldif.x, bldif.y );
 
             switch( Shapes.GetActiveShapeType() )
             {
@@ -251,11 +251,11 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDragVector( FOdysseyVect
 
                     if( Uniform )
                     {
-                        size.x = ::ULIS::FVec2D( bldif.x, bldif.y ).Distance() * 0.7071f;
-                        size.y = size.x;
+                        size.X = FVector2D( bldif.x, bldif.y ).Length() * 0.7071f;
+                        size.Y = size.X;
                     }
 
-                    ellipse->SetRadius( size.x, size.y );
+                    ellipse->SetRadius( size.X, size.Y );
                 }
                 break;
 
@@ -265,11 +265,11 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDragVector( FOdysseyVect
 
                     if( Uniform )
                     {
-                        size.x = ::ULIS::FVec2D( bldif.x, bldif.y ).Distance() * 0.7071f;
-                        size.y = size.x;
+                        size.X = FVector2D( bldif.x, bldif.y ).Length() * 0.7071f;
+                        size.Y = size.X;
                     }
 
-                    rectangle->SetSize( size.x, size.y );
+                    rectangle->SetSize( size.X, size.Y );
                 }
                 break;
 
@@ -281,7 +281,7 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDragVector( FOdysseyVect
                     {
                         BLMatrix2D& inverseMatrix = line->GetInverseWorldMatrix();
                         BLPoint pt = inverseMatrix.map_point( iPointInTexture.x, iPointInTexture.y );
-                        double distance = ::ULIS::FVec2D( pt.x, pt.y ).Distance();
+                        double distance = FVector2D( pt.x, pt.y ).Length();
                         int rotation = GetLineRotationAngle( line, iPointInTexture ) / M_PI * 180.0f;
 
                          // to force the tip of the line in the middle of the 45 degrees steps
@@ -293,7 +293,7 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDragVector( FOdysseyVect
                     }
                     else
                     {
-                        line->SetSize( size.x, size.y );
+                        line->SetSize( size.X, size.Y );
                     }
                 }
                 break;

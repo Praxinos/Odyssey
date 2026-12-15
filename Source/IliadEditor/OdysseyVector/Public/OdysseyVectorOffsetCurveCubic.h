@@ -9,8 +9,8 @@
 
 typedef struct _FOdysseyVectorBezierFragment
 {
-    ::ULIS::FVec2D bezier[4];
-    ::ULIS::FVec2D straightVector;
+    FVector2D bezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
+    FVector2D straightVector = FVector2D::ZeroVector;
     double straightLength;
     double fromT;
     double toT;
@@ -19,7 +19,7 @@ typedef struct _FOdysseyVectorBezierFragment
     {
     }
 
-    _FOdysseyVectorBezierFragment( ::ULIS::FVec2D iBezier[4], double iFromT, double iToT )
+    _FOdysseyVectorBezierFragment( FVector2D iBezier[4], double iFromT, double iToT )
     {
         memcpy( bezier, iBezier, sizeof( bezier ) );
 
@@ -52,10 +52,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorOffsetCurveCubic
          * @param iT
          * @return a position
          */
-        ::ULIS::FVec2D GetPointAt( double iT );
+        FVector2D GetPointAt( double iT );
 
     private:
-        ::ULIS::FVec2D GetFragmentPointAt( FOdysseyVectorBezierFragment* iFragment, double iT );
+        FVector2D GetFragmentPointAt( FOdysseyVectorBezierFragment* iFragment, double iT );
 
     protected:
         std::vector<FOdysseyVectorBezierFragment> mBezierFragmentArray;

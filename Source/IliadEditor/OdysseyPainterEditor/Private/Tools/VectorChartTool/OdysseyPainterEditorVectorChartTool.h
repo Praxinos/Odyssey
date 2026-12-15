@@ -91,7 +91,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorChartTool : public UOd
         FInbetweenerBreakdown* mPickedBreakdown;
         FInbetweenerChart::Inbetween* mHoveredInbetween;
         FInbetweenerChart::HUDBezier::Point* mPickedBezierPoint;
-        ::ULIS::FVec2D mMouseAtDown;
+        FVector2D mMouseAtDown = FVector2D::ZeroVector;
         float mStrength;
         FOdysseyVectorUndo* mUndo;
 

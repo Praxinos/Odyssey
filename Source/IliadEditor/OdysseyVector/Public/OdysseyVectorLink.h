@@ -36,14 +36,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorLink
          * @param iNormalize normalize the vector. True or false.
          * @return A vector.
          */
-        ::ULIS::FVec2D GetVector( FOdysseyVectorPoint* iPoint0, bool iNormalize );
+        FVector2D GetVector( FOdysseyVectorPoint* iPoint0, bool iNormalize );
 
        /**
          * @brief Get a vector going from point0 to point1.
          * @param iNormalize normalize the vector. True or false.
          * @return A vector.
          */
-        ::ULIS::FVec2D GetVector( bool iNormalize );
+        FVector2D GetVector( bool iNormalize );
 
        /**
          * @brief Get one of the endpoints.
@@ -69,7 +69,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorLink
          * @param iT the parameter between 0.0 and 1.0.
          * @return The coordinates of a point at parameter t.
          */
-        virtual ::ULIS::FVec2D GetPointAt( double iT );
+        virtual FVector2D GetPointAt( double iT );
 
        /**
          * @brief Get the distance between endpoints.

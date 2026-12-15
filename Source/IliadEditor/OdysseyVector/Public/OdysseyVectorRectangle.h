@@ -52,7 +52,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorRectangle : public FOdysseyVectorPrimitive
     private:
         virtual void DrawShape( BLContext* iBLContext
                               , FOdysseyVectorEngine* iEngine
-                              , const ::ULIS::FRectD& iInvalidationArea
+                              , const FBox2D& iInvalidationArea
                               , double iHierarchyOpacity
                               , uint64 iFlags ) override;
         virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags ) override;

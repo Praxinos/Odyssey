@@ -22,8 +22,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPrimitiveDrawingToolHU
 
     private:
         void DrawFrame( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                      , ::ULIS::FRectI& iFrame
-                      , ::ULIS::FVec2I& iFrameLength
+                      , FIntRect& iFrame
+                      , FIntPoint& iFrameLength
                       , const FLinearColor& iFgColor
                       , const FLinearColor& iBgColor );
 

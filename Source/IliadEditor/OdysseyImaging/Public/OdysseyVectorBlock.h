@@ -108,7 +108,7 @@ private:
     static void CleanupHUDBlock(uint8* iData, void* iInfo);
     void RenderHUD(::ULIS::FBlock& ioBlock );
     void OnVectorRootRequestRedraw( FOdysseyVectorGroupPaint* iIgnored, uint64 iSignalFlags );
-    void Invalidate( const ::ULIS::FRectD& iRect, bool iIsInteractive );
+    void Invalidate( const FBox2D& iRect, bool iIsInteractive );
     void SetState(eBlockState iState);
 
 private:

@@ -484,21 +484,21 @@ void cubicRoots( const double iPoly[4], double oRoots[3] )
 }
 
 //https://www.xarg.org/book/computer-graphics/line-segment-bezier-curve-intersection/
-::ULIS::FVec2D lineBezier( const ::ULIS::FVec2D& iLineP0
-                         , const ::ULIS::FVec2D& iLineP1
-                         , const ::ULIS::FVec2D iBezier[4] )
+FVector2D lineBezier( const FVector2D& iLineP0
+                    , const FVector2D& iLineP1
+                    , const FVector2D iBezier[4] )
 {
-    double Ax = 3 * (iBezier[1].x - iBezier[2].x) + iBezier[3].x - iBezier[0].x;
-    double Ay = 3 * (iBezier[1].y - iBezier[2].y) + iBezier[3].y - iBezier[0].y;
-    double Bx = 3 * (iBezier[0].x - 2 * iBezier[1].x + iBezier[2].x);
-    double By = 3 * (iBezier[0].y - 2 * iBezier[1].y + iBezier[2].y);
-    double Cx = 3 * (iBezier[1].x - iBezier[0].x);
-    double Cy = 3 * (iBezier[1].y - iBezier[0].y);
-    double Dx = iBezier[0].x;
-    double Dy = iBezier[0].y;
-    double vx = iLineP1.y - iLineP0.y;
-    double vy = iLineP0.x - iLineP1.x;
-    double d = iLineP0.x * vx + iLineP0.y * vy;
+    double Ax = 3 * (iBezier[1].X - iBezier[2].X) + iBezier[3].X - iBezier[0].X;
+    double Ay = 3 * (iBezier[1].Y - iBezier[2].Y) + iBezier[3].Y - iBezier[0].Y;
+    double Bx = 3 * (iBezier[0].X - 2 * iBezier[1].X + iBezier[2].X);
+    double By = 3 * (iBezier[0].Y - 2 * iBezier[1].Y + iBezier[2].Y);
+    double Cx = 3 * (iBezier[1].X - iBezier[0].X);
+    double Cy = 3 * (iBezier[1].Y - iBezier[0].Y);
+    double Dx = iBezier[0].X;
+    double Dy = iBezier[0].Y;
+    double vx = iLineP1.Y - iLineP0.Y;
+    double vy = iLineP0.X - iLineP1.X;
+    double d = iLineP0.X * vx + iLineP0.Y * vy;
     double poly[4] = { vx * Ax + vy * Ay
                      , vx * Bx + vy * By
                      , vx * Cx + vy * Cy
@@ -511,18 +511,18 @@ void cubicRoots( const double iPoly[4], double oRoots[3] )
     {
         if ( ( t < 0.0f ) || ( t > 1.0f ) ) continue;
 
-        return ::ULIS::FVec2D( ( ( Ax * t + Bx ) * t + Cx ) * t + Dx
-                             , ( ( Ay * t + By ) * t + Cy ) * t + Dy );
+        return FVector2D( ( ( Ax * t + Bx ) * t + Cx ) * t + Dx
+                        , ( ( Ay * t + By ) * t + Cy ) * t + Dy );
     }
 
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
 void
 FOdysseyVectorGroupPaint::IntersectVertex( FOdysseyVectorVertex* iVertex0
-                                         , const ::ULIS::FVec2D& iPoint0InParent
+                                         , const FVector2D& iPoint0InParent
                                          , FOdysseyVectorVertex* iVertex1
-                                         , const ::ULIS::FVec2D& iPoint1InParent )
+                                         , const FVector2D& iPoint1InParent )
 {
     if( iVertex0 != iVertex1 )
     {
@@ -532,8 +532,8 @@ FOdysseyVectorGroupPaint::IntersectVertex( FOdysseyVectorVertex* iVertex0
         {
             if( mGapTolerance )
             {
-                ::ULIS::FVec2D dif = ::ULIS::FVec2D( iPoint1InParent - iPoint0InParent );
-                double distance = dif.Distance();
+                FVector2D dif = FVector2D( iPoint1InParent - iPoint0InParent );
+                double distance = dif.Length();
 
                 if( distance < mGapTolerance )
                 {
@@ -552,9 +552,9 @@ IntersectGapSection( FOdysseyVectorSection* iGapSection
                    , FOdysseyVectorSegment* iSegment )
 {
     std::vector<FOdysseyVectorFraction>& segmentFractionCache = iSegment->GetFractionCache();
-    ::ULIS::FVec2D* bezier = iGapSection->GetBezier();
-    ::ULIS::FVec2D gapSectionPoint0 = bezier[0];
-    ::ULIS::FVec2D gapSectionPoint1 = bezier[3];
+    FVector2D* bezier = iGapSection->GetBezier();
+    FVector2D gapSectionPoint0 = bezier[0];
+    FVector2D gapSectionPoint1 = bezier[3];
 
     for( int j = 0; j < segmentFractionCache.size(); j++ )
     {
@@ -562,8 +562,8 @@ IntersectGapSection( FOdysseyVectorSection* iGapSection
         double gapSectionT, segmentPolySubT;
 
         // to speed things up a bit (actually I've found out that it speeds things up by 2 or by 3)
-        //if( ( gapSectionPoint0.x > segmentPoly->xMinInParent ) && ( segment0Poly->xMinInParent < segmentPoly->xMaxInParent )
-        // && ( gapSectionPoint1.x > segmentPoly->yMinInParent ) && ( segment0Poly->yMinInParent < segmentPoly->yMaxInParent ) )
+        //if( ( gapSectionPoint0.X > segmentPoly->xMinInParent ) && ( segment0Poly->xMinInParent < segmentPoly->xMaxInParent )
+        // && ( gapSectionPoint1.X > segmentPoly->yMinInParent ) && ( segment0Poly->yMinInParent < segmentPoly->yMaxInParent ) )
         //{
             // Test intersections in PaintGroup's coordinates system (struct member lineVertexInParent).
             if ( FOdysseyVector::IntersectSegment ( gapSectionPoint0
@@ -598,43 +598,43 @@ IntersectGapSection( FOdysseyVectorSection* iGapSection
 void
 FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
                                           , FOdysseyVectorSegment* iSegment1
-                                          , const ::ULIS::FVec2D& iSegment1MinInParentWithTolerance
-                                          , const ::ULIS::FVec2D& iSegment1MaxInParentWithTolerance
+                                          , const FVector2D& iSegment1MinInParentWithTolerance
+                                          , const FVector2D& iSegment1MaxInParentWithTolerance
                                           , std::vector<FOdysseyVectorVertexIntersection::XRecord>& oIntersectionRecordArray )
 {
     FOdysseyVectorVertex* segment0Vertex0 = iSegment0->GetVertex(0);
     FOdysseyVectorVertex* segment0Vertex1 = iSegment0->GetVertex(1);
     std::vector<FOdysseyVectorFraction>& segment0FractionCache = iSegment0->GetFractionCache();
-    ::ULIS::FVec2D segment0Point0InParent = iSegment0->GetFractionCacheStartPointInParent();
-    ::ULIS::FVec2D segment0Point1InParent = iSegment0->GetFractionCacheEndPointInParent();
+    FVector2D segment0Point0InParent = iSegment0->GetFractionCacheStartPointInParent();
+    FVector2D segment0Point1InParent = iSegment0->GetFractionCacheEndPointInParent();
     uint32 segment0Vertex0SegmentCount = segment0Vertex0->GetSegmentCount();
     uint32 segment0Vertex1SegmentCount = segment0Vertex1->GetSegmentCount();
 
     FOdysseyVectorVertex* segment1Vertex0 = iSegment1->GetVertex(0);
     FOdysseyVectorVertex* segment1Vertex1 = iSegment1->GetVertex(1);
     std::vector<FOdysseyVectorFraction>& segment1FractionCache = iSegment1->GetFractionCache();
-    ::ULIS::FVec2D segment1Point0InParent = iSegment1->GetFractionCacheStartPointInParent();
-    ::ULIS::FVec2D segment1Point1InParent = iSegment1->GetFractionCacheEndPointInParent();
+    FVector2D segment1Point0InParent = iSegment1->GetFractionCacheStartPointInParent();
+    FVector2D segment1Point1InParent = iSegment1->GetFractionCacheEndPointInParent();
     uint32 segment1Vertex0SegmentCount = segment1Vertex0->GetSegmentCount();
     uint32 segment1Vertex1SegmentCount = segment1Vertex1->GetSegmentCount();
 
     for ( int i = 0; i < segment0FractionCache.size(); i++ )
     {
         FOdysseyVectorFraction* segment0Poly = &segment0FractionCache[i];
-        ::ULIS::FVec2D& segment0P0Coords = segment0Poly->point[0]->GetCoords();
-        ::ULIS::FVec2D& segment0P1Coords = segment0Poly->point[1]->GetCoords();
+        FVector2D& segment0P0Coords = segment0Poly->point[0]->GetCoords();
+        FVector2D& segment0P1Coords = segment0Poly->point[1]->GetCoords();
 
-        ::ULIS::FVec2D segment0PolyVector = ( segment0P1Coords - segment0P0Coords );
-        ::ULIS::FVec2D segment0PolyVectorInParent = ( segment0Poly->pointCoordsInParent[1] - segment0Poly->pointCoordsInParent[0] );
+        FVector2D segment0PolyVector = ( segment0P1Coords - segment0P0Coords );
+        FVector2D segment0PolyVectorInParent = ( segment0Poly->pointCoordsInParent[1] - segment0Poly->pointCoordsInParent[0] );
         int p = i - 1;
         int n = i + 1;
 
         if( iSegment0 >= iSegment1 )
         {
-            if( ( segment0Poly->xMinInParent <= iSegment1MaxInParentWithTolerance.x )
-             && ( segment0Poly->xMaxInParent >= iSegment1MinInParentWithTolerance.x )
-             && ( segment0Poly->yMinInParent <= iSegment1MaxInParentWithTolerance.y )
-             && ( segment0Poly->yMaxInParent >= iSegment1MinInParentWithTolerance.y ) )
+            if( ( segment0Poly->xMinInParent <= iSegment1MaxInParentWithTolerance.X )
+             && ( segment0Poly->xMaxInParent >= iSegment1MinInParentWithTolerance.X )
+             && ( segment0Poly->yMinInParent <= iSegment1MaxInParentWithTolerance.Y )
+             && ( segment0Poly->yMaxInParent >= iSegment1MinInParentWithTolerance.Y ) )
             {
                 for( int j = 0; j < segment1FractionCache.size(); j++ )
                 {
@@ -644,16 +644,16 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
                     // test only once in case of self-intersecting segment
                     || ( ( iSegment0 == iSegment1 ) && ( segment0Poly > segment1Poly ) ) )
                   {
-                    ::ULIS::FVec2D& segment1P0Coords = segment1Poly->point[0]->GetCoords();
-                    ::ULIS::FVec2D& segment1P1Coords = segment1Poly->point[1]->GetCoords();
+                    FVector2D& segment1P0Coords = segment1Poly->point[0]->GetCoords();
+                    FVector2D& segment1P1Coords = segment1Poly->point[1]->GetCoords();
                     double segment0PolySubT, segment1PolySubT;
 
                     // to speed things up a bit (actually I've found out that it speeds things up by 2 or by 3)
                     if( ( segment0Poly->xMaxInParent >= segment1Poly->xMinInParent ) && ( segment0Poly->xMinInParent <= segment1Poly->xMaxInParent )
                      && ( segment0Poly->yMaxInParent >= segment1Poly->yMinInParent ) && ( segment0Poly->yMinInParent <= segment1Poly->yMaxInParent ) )
                     {
-                        ::ULIS::FVec2D segment1PolyVector = ( segment1P1Coords - segment1P0Coords );
-                        ::ULIS::FVec2D segment1PolyVectorInParent = ( segment1Poly->pointCoordsInParent[1] - segment1Poly->pointCoordsInParent[0] );
+                        FVector2D segment1PolyVector = ( segment1P1Coords - segment1P0Coords );
+                        FVector2D segment1PolyVectorInParent = ( segment1Poly->pointCoordsInParent[1] - segment1Poly->pointCoordsInParent[0] );
 
                         // check this is not the same sub-segment or adjacent sub-segment,
                         // i.e check they don't share a point in common
@@ -676,10 +676,10 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
                                 // Note: we cannot use segment->GetPointAt() to determine the position
                                 // of the intersection because it will not match the intersection that
                                 // we detect via linear means. Cubic segments are not linear.
-                                ::ULIS::FVec2D segment0ISXCoords = { segment0Poly->pointCoordsInParent[0].x + ( segment0PolyVectorInParent.x * segment0PolySubT )
-                                                                   , segment0Poly->pointCoordsInParent[0].y + ( segment0PolyVectorInParent.y * segment0PolySubT ) };
-                                ::ULIS::FVec2D segment1ISXCoords = { segment1Poly->pointCoordsInParent[0].x + ( segment1PolyVectorInParent.x * segment1PolySubT )
-                                                                   , segment1Poly->pointCoordsInParent[0].y + ( segment1PolyVectorInParent.y * segment1PolySubT ) };
+                                FVector2D segment0ISXCoords = { segment0Poly->pointCoordsInParent[0].X + ( segment0PolyVectorInParent.X * segment0PolySubT )
+                                                              , segment0Poly->pointCoordsInParent[0].Y + ( segment0PolyVectorInParent.Y * segment0PolySubT ) };
+                                FVector2D segment1ISXCoords = { segment1Poly->pointCoordsInParent[0].X + ( segment1PolyVectorInParent.X * segment1PolySubT )
+                                                              , segment1Poly->pointCoordsInParent[0].Y + ( segment1PolyVectorInParent.Y * segment1PolySubT ) };
                                 // find value T at intersection. This is coordinates system-independent.
                                 double segment0T = segment0Poly->fromT + ( segment0PolySubT * ( segment0Poly->toT - segment0Poly->fromT ) );
                                 double segment1T = segment1Poly->fromT + ( segment1PolySubT * ( segment1Poly->toT - segment1Poly->fromT ) );
@@ -718,8 +718,8 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
 
                                     // save in temporary struct array will allow to alloc vertices in one go.
                                     mMutex.lock();
-                                    oIntersectionRecordArray.emplace_back( segment0ISXCoords.x
-                                                                         , segment0ISXCoords.y
+                                    oIntersectionRecordArray.emplace_back( segment0ISXCoords.X
+                                                                         , segment0ISXCoords.Y
                                                                          , iSegment0
                                                                          , segment0T
                                                                          , iSegment1
@@ -743,8 +743,8 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
             if( segment1Vertex0SegmentCount == 1 )
             {
                 // to speed things up a bit (actually I've found out that it speeds things up by 2 or by 3)
-                if ( ( segment1Point0InParent.x >= ( segment0Poly->xMinInParent - mGapTolerance ) ) && ( segment1Point0InParent.x <= ( segment0Poly->xMaxInParent + mGapTolerance ) )
-                  && ( segment1Point0InParent.y >= ( segment0Poly->yMinInParent - mGapTolerance ) ) && ( segment1Point0InParent.y <= ( segment0Poly->yMaxInParent + mGapTolerance ) ) )
+                if ( ( segment1Point0InParent.X >= ( segment0Poly->xMinInParent - mGapTolerance ) ) && ( segment1Point0InParent.X <= ( segment0Poly->xMaxInParent + mGapTolerance ) )
+                  && ( segment1Point0InParent.Y >= ( segment0Poly->yMinInParent - mGapTolerance ) ) && ( segment1Point0InParent.Y <= ( segment0Poly->yMaxInParent + mGapTolerance ) ) )
                 {
                     // check distance at endpoints
                     double distance;
@@ -763,8 +763,8 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
                             // Note: we cannot use segment->GetPointAt() to determine the position
                             // of the intersection because it will not match the intersection that
                             // we detect via linear means. Cubic segments are not linear.
-                            ::ULIS::FVec2D segment0ISXCoords = { segment0Poly->pointCoordsInParent[0].x + ( segment0PolyVectorInParent.x * t )
-                                                               , segment0Poly->pointCoordsInParent[0].y + ( segment0PolyVectorInParent.y * t ) };
+                            FVector2D segment0ISXCoords = { segment0Poly->pointCoordsInParent[0].X + ( segment0PolyVectorInParent.X * t )
+                                                          , segment0Poly->pointCoordsInParent[0].Y + ( segment0PolyVectorInParent.Y * t ) };
 
                             segment1Vertex0->SetNearestSegment( iSegment0, distance, segmentT, segment0ISXCoords );
 
@@ -777,8 +777,8 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
             if( segment1Vertex1SegmentCount == 1 )
             {
                 // to speed things up a bit (actually I've found out that it speeds things up by 2 or by 3)
-                if ( ( segment1Point1InParent.x >= ( segment0Poly->xMinInParent - mGapTolerance ) ) && ( segment1Point1InParent.x <= ( segment0Poly->xMaxInParent + mGapTolerance ) )
-                  && ( segment1Point1InParent.y >= ( segment0Poly->yMinInParent - mGapTolerance ) ) && ( segment1Point1InParent.y <= ( segment0Poly->yMaxInParent + mGapTolerance ) ) )
+                if ( ( segment1Point1InParent.X >= ( segment0Poly->xMinInParent - mGapTolerance ) ) && ( segment1Point1InParent.X <= ( segment0Poly->xMaxInParent + mGapTolerance ) )
+                  && ( segment1Point1InParent.Y >= ( segment0Poly->yMinInParent - mGapTolerance ) ) && ( segment1Point1InParent.Y <= ( segment0Poly->yMaxInParent + mGapTolerance ) ) )
                 {
                     double distance;
                     double t = FOdysseyVector::DistanceToSegmentConstrained( segment1Point1InParent
@@ -796,8 +796,8 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
                             // Note: we cannot use segment->GetPointAt() to determine the position
                             // of the intersection because it will not match the intersection that
                             // we detect via linear means. Cubic segments are not linear.
-                            ::ULIS::FVec2D segment0ISXCoords = { segment0Poly->pointCoordsInParent[0].x + ( segment0PolyVectorInParent.x * t )
-                                                               , segment0Poly->pointCoordsInParent[0].y + ( segment0PolyVectorInParent.y * t ) };
+                            FVector2D segment0ISXCoords = { segment0Poly->pointCoordsInParent[0].X + ( segment0PolyVectorInParent.X * t )
+                                                          , segment0Poly->pointCoordsInParent[0].Y + ( segment0PolyVectorInParent.Y * t ) };
 
                             segment1Vertex1->SetNearestSegment( iSegment0, distance, segmentT, segment0ISXCoords );
                         }
@@ -902,8 +902,8 @@ FOdysseyVectorGroupPaint::ApplyMatrix( BLMatrix2D& iMatrix )
 {
     for( FOdysseyVectorBucket* bucket : mBucketList )
     {
-        ::ULIS::FVec2D& point = bucket->GetCoords();
-        BLPoint localPt = iMatrix.map_point( point.x, point.y );
+        FVector2D& point = bucket->GetCoords();
+        BLPoint localPt = iMatrix.map_point( point.X, point.Y );
 
         bucket->Set( localPt.x, localPt.y );
     }
@@ -976,7 +976,7 @@ FOdysseyVectorGroupPaint::ApplyBucket( FOdysseyVectorBucket* iBucket )
 {
     for( FOdysseyVectorCycle *cycle : mCycleList )
     {
-        if( cycle->HitTest( iBucket->GetCoords().x, iBucket->GetCoords().y ) )
+        if( cycle->HitTest( iBucket->GetCoords().X, iBucket->GetCoords().Y ) )
         {
             cycle->SetBucket( iBucket );
 
@@ -991,16 +991,16 @@ FOdysseyVectorGroupPaint::ApplyBucket( FOdysseyVectorBucket* iBucket )
 void
 FOdysseyVectorGroupPaint::UpdateBBox()
 {
-    ::ULIS::FRectD worldBBox = ::ULIS::FRectD( 0, 0, 0, 0 );
-    ::ULIS::FVec2D p0, p1, p2, p3;
+    FBox2D worldBBox = FBox2D( ForceInit );
+    FVector2D p0 = FVector2D::ZeroVector, p1 = FVector2D::ZeroVector, p2 = FVector2D::ZeroVector, p3 = FVector2D::ZeroVector;
 
     for( FOdysseyVectorCycle* cycle : mCycleList )
     {
-        ::ULIS::FRectD cycleBBox = cycle->GetBBox( true );
+        FBox2D cycleBBox = cycle->GetBBox( true );
 
-        if( cycleBBox.Area() )
+        if( cycleBBox.GetArea() )
         {
-            worldBBox = worldBBox.Area() ? ( worldBBox | cycleBBox ) : cycleBBox;
+            worldBBox = worldBBox.GetArea() ? ( worldBBox + cycleBBox ) : cycleBBox;
         }
     }
 
@@ -1009,25 +1009,25 @@ FOdysseyVectorGroupPaint::UpdateBBox()
     {
         if( path != &mCanvasPath )
         {
-            ::ULIS::FRectD pathBBox = path->GetBBox( false, true );
+            FBox2D pathBBox = path->GetBBox( false, true );
 
-            if( pathBBox.Area() )
+            if( pathBBox.GetArea() )
             {
-                worldBBox = worldBBox.Area() ? ( worldBBox | pathBBox ) : pathBBox;
+                worldBBox = worldBBox.GetArea() ? ( worldBBox + pathBBox ) : pathBBox;
             }
         }
     }
 */
 
-    p0 = FOdysseyVector::MapPoint( mInverseWorldMatrix, ::ULIS::FVec2D( worldBBox.x              , worldBBox.y               ) );
-    p1 = FOdysseyVector::MapPoint( mInverseWorldMatrix, ::ULIS::FVec2D( worldBBox.x + worldBBox.w, worldBBox.y               ) );
-    p2 = FOdysseyVector::MapPoint( mInverseWorldMatrix, ::ULIS::FVec2D( worldBBox.x + worldBBox.w, worldBBox.y + worldBBox.h ) );
-    p3 = FOdysseyVector::MapPoint( mInverseWorldMatrix, ::ULIS::FVec2D( worldBBox.x              , worldBBox.y + worldBBox.h ) );
+    p0 = FOdysseyVector::MapPoint( mInverseWorldMatrix, FVector2D( worldBBox.Min.X, worldBBox.Min.Y ) );
+    p1 = FOdysseyVector::MapPoint( mInverseWorldMatrix, FVector2D( worldBBox.Max.X, worldBBox.Min.Y ) );
+    p2 = FOdysseyVector::MapPoint( mInverseWorldMatrix, FVector2D( worldBBox.Max.X, worldBBox.Max.Y ) );
+    p3 = FOdysseyVector::MapPoint( mInverseWorldMatrix, FVector2D( worldBBox.Min.X, worldBBox.Max.Y ) );
 
-    mBBox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                      , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                      , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                      , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+    mBBox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.X, p1.X, p2.X, p3.X )
+                             , ::ULIS::FMath::Min4( p0.Y, p1.Y, p2.Y, p3.Y ) )
+                  , FVector2D( ::ULIS::FMath::Max4( p0.X, p1.X, p2.X, p3.X )
+                             , ::ULIS::FMath::Max4( p0.Y, p1.Y, p2.Y, p3.Y ) ) );
 }
 
 void
@@ -1092,22 +1092,22 @@ FOdysseyVectorGroupPaint::UpdateShape( uint32 iUpdateFlags )
                                 for( int i = 0; i < fractionCache.size(); i++ )
                                 {
                                     FOdysseyVectorFraction* fraction = &fractionCache[i];
-                                    ::ULIS::FVec2D& p0Coords = fraction->point[0]->GetCoords();
-                                    ::ULIS::FVec2D& p1Coords = fraction->point[1]->GetCoords();
+                                    FVector2D& p0Coords = fraction->point[0]->GetCoords();
+                                    FVector2D& p1Coords = fraction->point[1]->GetCoords();
 
-                                    BLPoint lineVertex0 = conversionMatrix.map_point( p0Coords.x, p0Coords.y );
-                                    fraction->pointCoordsInParent[0].x = lineVertex0.x;
-                                    fraction->pointCoordsInParent[0].y = lineVertex0.y;
+                                    BLPoint lineVertex0 = conversionMatrix.map_point( p0Coords.X, p0Coords.Y );
+                                    fraction->pointCoordsInParent[0].X = lineVertex0.x;
+                                    fraction->pointCoordsInParent[0].Y = lineVertex0.y;
 
-                                    BLPoint lineVertex1 = conversionMatrix.map_point( p1Coords.x, p1Coords.y );
-                                    fraction->pointCoordsInParent[1].x = lineVertex1.x;
-                                    fraction->pointCoordsInParent[1].y = lineVertex1.y;
+                                    BLPoint lineVertex1 = conversionMatrix.map_point( p1Coords.X, p1Coords.Y );
+                                    fraction->pointCoordsInParent[1].X = lineVertex1.x;
+                                    fraction->pointCoordsInParent[1].Y = lineVertex1.y;
 
                                     // this may be a bit too memory-consuming. Don't know. Keep it for now.
-                                    fraction->xMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].x, fraction->pointCoordsInParent[1].x );
-                                    fraction->yMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].y, fraction->pointCoordsInParent[1].y );
-                                    fraction->xMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].x, fraction->pointCoordsInParent[1].x );
-                                    fraction->yMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].y, fraction->pointCoordsInParent[1].y );
+                                    fraction->xMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].X, fraction->pointCoordsInParent[1].X );
+                                    fraction->yMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].Y, fraction->pointCoordsInParent[1].Y );
+                                    fraction->xMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].X, fraction->pointCoordsInParent[1].X );
+                                    fraction->yMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].Y, fraction->pointCoordsInParent[1].Y );
                                 }
 
                                 // take advantage of this loop to compute the box.
@@ -1195,47 +1195,31 @@ FOdysseyVectorGroupPaint::RemoveAllBuckets()
 void
 FOdysseyVectorGroupPaint::DrawShape( BLContext* iBLContext
                                    , FOdysseyVectorEngine* iEngine
-                                   , const ::ULIS::FRectD& iInvalidationArea
+                                   , const FBox2D& iInvalidationArea
                                    , double iCombinedOpacity
                                    , uint64 iFlags )
 {
-    ::ULIS::FRectD worldBBox = GetBBox( false, true );
-    ::ULIS::FVec2D worldBBoxMin;
-    ::ULIS::FVec2D worldBBoxMax;
-    ::ULIS::FVec2D invalidationAreaMin;
-    ::ULIS::FVec2D invalidationAreaMax;
-
-    FOdysseyVector::GetRectMinMax<double>( worldBBox, worldBBoxMin, worldBBoxMax );
-
-    FOdysseyVector::GetRectMinMax<double>( iInvalidationArea
-                                         , invalidationAreaMin
-                                         , invalidationAreaMax );
+    FBox2D worldBBox = GetBBox( false, true );
 
     // do not draw if outside screen
     if( ( bIntersectsCanvas == true )
-     || ( ( ( worldBBoxMin.x ) < invalidationAreaMax.x )
-       && ( ( worldBBoxMax.x ) > invalidationAreaMin.x )
-       && ( ( worldBBoxMin.y ) < invalidationAreaMax.y )
-       && ( ( worldBBoxMax.y ) > invalidationAreaMin.y ) ) )
+     || ( ( ( worldBBox.Min.X ) < iInvalidationArea.Max.X )
+       && ( ( worldBBox.Max.X ) > iInvalidationArea.Min.X )
+       && ( ( worldBBox.Min.Y ) < iInvalidationArea.Max.Y )
+       && ( ( worldBBox.Max.Y ) > iInvalidationArea.Min.Y ) ) )
     {
         if( ( iFlags & FOdysseyVectorEngine::DRAWING_IGNORECOLOR ) == 0 )
         {
             for( FOdysseyVectorCycle *cycle : mCycleList )
             {
-                ::ULIS::FRectD cycleWorldBBox = cycle->GetBBox( true );
-                ::ULIS::FVec2D cycleWorldBBoxMin;
-                ::ULIS::FVec2D cycleWorldBBoxMax;
+                FBox2D cycleWorldBBox = cycle->GetBBox( true );
 
-                FOdysseyVector::GetRectMinMax<double>( cycleWorldBBox
-                                                     , cycleWorldBBoxMin
-                                                     , cycleWorldBBoxMax );
-
-                if( cycleWorldBBox.Area() > 1.0f )
+                if( cycleWorldBBox.GetArea() > 1.0f )
                 {
-                    if( ( ( cycleWorldBBoxMin.x ) < invalidationAreaMax.x )
-                     && ( ( cycleWorldBBoxMax.x ) > invalidationAreaMin.x )
-                     && ( ( cycleWorldBBoxMin.y ) < invalidationAreaMax.y )
-                     && ( ( cycleWorldBBoxMax.y ) > invalidationAreaMin.y ) )
+                    if( ( ( cycleWorldBBox.Min.X ) < iInvalidationArea.Max.X )
+                     && ( ( cycleWorldBBox.Max.X ) > iInvalidationArea.Min.X )
+                     && ( ( cycleWorldBBox.Min.Y ) < iInvalidationArea.Max.Y )
+                     && ( ( cycleWorldBBox.Max.Y ) > iInvalidationArea.Min.Y ) )
                     {
                         cycle->Draw( iBLContext
                                    , iCombinedOpacity
@@ -1270,11 +1254,11 @@ FOdysseyVectorGroupPaint::DrawShape( BLContext* iBLContext
     /* Works too
             for( int i = 0; i < mSectionBuffer.size(); i++ )
             {
-                ::ULIS::FVec2D* sectionBezier = mSectionBuffer[i].GetBezier();
-                BLPoint worldPoint[4] = { mWorldMatrix.map_point( sectionBezier[0].x, sectionBezier[0].y )
-                                        , mWorldMatrix.map_point( sectionBezier[1].x, sectionBezier[1].y )
-                                        , mWorldMatrix.map_point( sectionBezier[2].x, sectionBezier[2].y )
-                                        , mWorldMatrix.map_point( sectionBezier[3].x, sectionBezier[3].y ) };
+                FVector2D* sectionBezier = mSectionBuffer[i].GetBezier();
+                BLPoint worldPoint[4] = { mWorldMatrix.map_point( sectionBezier[0].X, sectionBezier[0].Y )
+                                        , mWorldMatrix.map_point( sectionBezier[1].X, sectionBezier[1].Y )
+                                        , mWorldMatrix.map_point( sectionBezier[2].X, sectionBezier[2].Y )
+                                        , mWorldMatrix.map_point( sectionBezier[3].X, sectionBezier[3].Y ) };
                 BLPath path;
 
                 path.move_to( worldPoint[0].x, worldPoint[0].y );
@@ -1293,12 +1277,12 @@ FOdysseyVectorGroupPaint::DrawShape( BLContext* iBLContext
 
 /*
 bool
-FOdysseyVectorGroupPaint::PickShape( const ::ULIS::FRectD &iRoi, uint32 iSelectionFlags )
+FOdysseyVectorGroupPaint::PickShape( const FBox2D &iRoi, uint32 iSelectionFlags )
 {
     return FOdysseyVectorGroup::PickShape( iRoi, iSelectionFlags );
     if( iSelectionFlags & PICK_MATH_BASED )
     {
-        BLPoint pt = mInverseWorldMatrix.map_point( iRoi.x, iRoi.y );
+        BLPoint pt = mInverseWorldMatrix.map_point( iRoi.Min.X, iRoi.Min.Y );
 
         for( FOdysseyVectorCycle *cycle : mCycleList )
         {
@@ -1428,24 +1412,24 @@ void
 FOdysseyVectorGroupPaint::IntersectSegmentWithList( FOdysseyVectorSegment* iSegment
                                                   , const std::list<FOdysseyVectorSegment*>& iSegmenList )
 {
-    ::ULIS::FRectD& segmentBBoxInParent = iSegment->GetBBoxInParent();
-    ::ULIS::FVec2D segmentMinInParentWithTolerance( segmentBBoxInParent.x - mGapTolerance
-                                                  , segmentBBoxInParent.y - mGapTolerance );
-    ::ULIS::FVec2D segmentMaxInParentWithTolerance( segmentBBoxInParent.x + segmentBBoxInParent.w + mGapTolerance
-                                                  , segmentBBoxInParent.y + segmentBBoxInParent.h + mGapTolerance );
+    FBox2D& segmentBBoxInParent = iSegment->GetBBoxInParent();
+    FVector2D segmentMinInParentWithTolerance( segmentBBoxInParent.Min.X - mGapTolerance
+                                             , segmentBBoxInParent.Min.Y - mGapTolerance );
+    FVector2D segmentMaxInParentWithTolerance( segmentBBoxInParent.Max.X + mGapTolerance
+                                             , segmentBBoxInParent.Max.Y + mGapTolerance );
 
     for( FOdysseyVectorSegment *intersectSegment : iSegmenList )
     {
-        ::ULIS::FRectD& intersectSegmentBBoxInParent = intersectSegment->GetBBoxInParent();
-        ::ULIS::FVec2D intersectSegmentMinInParentWithTolerance( intersectSegmentBBoxInParent.x - mGapTolerance
-                                                               , intersectSegmentBBoxInParent.y - mGapTolerance );
-        ::ULIS::FVec2D intersectSegmentMaxInParentWithTolerance( intersectSegmentBBoxInParent.x + intersectSegmentBBoxInParent.w + mGapTolerance
-                                                               , intersectSegmentBBoxInParent.y + intersectSegmentBBoxInParent.h + mGapTolerance );
+        FBox2D& intersectSegmentBBoxInParent = intersectSegment->GetBBoxInParent();
+        FVector2D intersectSegmentMinInParentWithTolerance( intersectSegmentBBoxInParent.Min.X - mGapTolerance
+                                                          , intersectSegmentBBoxInParent.Min.Y - mGapTolerance );
+        FVector2D intersectSegmentMaxInParentWithTolerance( intersectSegmentBBoxInParent.Max.X + mGapTolerance
+                                                          , intersectSegmentBBoxInParent.Max.Y + mGapTolerance );
 
-        if( ( segmentMinInParentWithTolerance.x < intersectSegmentMaxInParentWithTolerance.x )
-         && ( segmentMaxInParentWithTolerance.x > intersectSegmentMinInParentWithTolerance.x )
-         && ( segmentMinInParentWithTolerance.y < intersectSegmentMaxInParentWithTolerance.y )
-         && ( segmentMaxInParentWithTolerance.y > intersectSegmentMinInParentWithTolerance.y ) )
+        if( ( segmentMinInParentWithTolerance.X < intersectSegmentMaxInParentWithTolerance.X )
+         && ( segmentMaxInParentWithTolerance.X > intersectSegmentMinInParentWithTolerance.X )
+         && ( segmentMinInParentWithTolerance.Y < intersectSegmentMaxInParentWithTolerance.Y )
+         && ( segmentMaxInParentWithTolerance.Y > intersectSegmentMinInParentWithTolerance.Y ) )
         {
             IntersectSegment( iSegment
                             , intersectSegment
@@ -1462,9 +1446,9 @@ FOdysseyVectorGroupPaint::IntersectSegmentWithList( FOdysseyVectorSegment* iSegm
     {
         //if( intersectSegment->GetPaintingCode() != mPaintingCode )
         {
-            ::ULIS::FRectD intersectRect = intersectSegment->GetBBoxInParent() & iSegment->GetBBoxInParent();
+            FBox2D intersectRect = intersectSegment->GetBBoxInParent().Overlap( iSegment->GetBBoxInParent() );
 
-            if( intersectRect.Area() )
+            if( intersectRect.GetArea() )
             {
                 IntersectSegment( static_cast<FOdysseyVectorSegmentCubic*>(iSegment)
                                 , static_cast<FOdysseyVectorSegmentCubic*>(intersectSegment)
@@ -1482,24 +1466,24 @@ void
 FOdysseyVectorGroupPaint::IntersectSegmentWithBuffer( FOdysseyVectorSegment* iSegment
                                                     , std::vector<FOdysseyVectorSegmentCubic>& iSegmenBuffer )
 {
-    ::ULIS::FRectD& segmentBBoxInParent = iSegment->GetBBoxInParent();
-    ::ULIS::FVec2D segmentMinInParentWithTolerance( segmentBBoxInParent.x - mGapTolerance
-                                                  , segmentBBoxInParent.y - mGapTolerance );
-    ::ULIS::FVec2D segmentMaxInParentWithTolerance( segmentBBoxInParent.x + segmentBBoxInParent.w + mGapTolerance
-                                                  , segmentBBoxInParent.y + segmentBBoxInParent.h + mGapTolerance );
+    FBox2D& segmentBBoxInParent = iSegment->GetBBoxInParent();
+    FVector2D segmentMinInParentWithTolerance( segmentBBoxInParent.Min.X - mGapTolerance
+                                             , segmentBBoxInParent.Min.Y - mGapTolerance );
+    FVector2D segmentMaxInParentWithTolerance( segmentBBoxInParent.Max.X + mGapTolerance
+                                             , segmentBBoxInParent.Max.Y + mGapTolerance );
 
     for( FOdysseyVectorSegment& intersectSegment : iSegmenBuffer )
     {
-        ::ULIS::FRectD& intersectSegmentBBoxInParent = intersectSegment.GetBBoxInParent();
-        ::ULIS::FVec2D intersectSegmentMinInParentWithTolerance( intersectSegmentBBoxInParent.x - mGapTolerance
-                                                               , intersectSegmentBBoxInParent.y - mGapTolerance );
-        ::ULIS::FVec2D intersectSegmentMaxInParentWithTolerance( intersectSegmentBBoxInParent.x + intersectSegmentBBoxInParent.w + mGapTolerance
-                                                               , intersectSegmentBBoxInParent.y + intersectSegmentBBoxInParent.h + mGapTolerance );
+        FBox2D& intersectSegmentBBoxInParent = intersectSegment.GetBBoxInParent();
+        FVector2D intersectSegmentMinInParentWithTolerance( intersectSegmentBBoxInParent.Min.X - mGapTolerance
+                                                          , intersectSegmentBBoxInParent.Min.Y - mGapTolerance );
+        FVector2D intersectSegmentMaxInParentWithTolerance( intersectSegmentBBoxInParent.Max.X + mGapTolerance
+                                                          , intersectSegmentBBoxInParent.Max.Y + mGapTolerance );
 
-        if( ( segmentMinInParentWithTolerance.x < intersectSegmentMaxInParentWithTolerance.x )
-         && ( segmentMaxInParentWithTolerance.x > intersectSegmentMinInParentWithTolerance.x )
-         && ( segmentMinInParentWithTolerance.y < intersectSegmentMaxInParentWithTolerance.y )
-         && ( segmentMaxInParentWithTolerance.y > intersectSegmentMinInParentWithTolerance.y ) )
+        if( ( segmentMinInParentWithTolerance.X < intersectSegmentMaxInParentWithTolerance.X )
+         && ( segmentMaxInParentWithTolerance.X > intersectSegmentMinInParentWithTolerance.X )
+         && ( segmentMinInParentWithTolerance.Y < intersectSegmentMaxInParentWithTolerance.Y )
+         && ( segmentMaxInParentWithTolerance.Y > intersectSegmentMinInParentWithTolerance.Y ) )
         {
             IntersectSegment( static_cast<FOdysseyVectorSegmentCubic*>(iSegment)
                             , static_cast<FOdysseyVectorSegmentCubic*>(&intersectSegment)
@@ -1513,7 +1497,7 @@ FOdysseyVectorGroupPaint::IntersectSegmentWithBuffer( FOdysseyVectorSegment* iSe
 static void
 PrintVertex( FOdysseyVectorVertex* iVertex )
 {
-    BLPoint pt = iVertex->GetOwner()->GetWorldMatrix().map_point( iVertex->GetCoords().x, iVertex->GetCoords().y );
+    BLPoint pt = iVertex->GetOwner()->GetWorldMatrix().map_point( iVertex->GetCoords().X, iVertex->GetCoords().Y );
 
     UE_LOG(LogTemp,Warning,TEXT("Vertex: [x:%f y:%f]"), pt.x, pt.y);
 }
@@ -1524,10 +1508,10 @@ PrintSection( FOdysseyVectorSection* iSection)
     FOdysseyVectorObject* owner0 = iSection->GetVertex(0)->GetOwner();
     FOdysseyVectorObject* owner1 = iSection->GetVertex(1)->GetOwner();
     FOdysseyVectorSegment* segment = iSection->GetSegment();
-    BLPoint pt0 = owner0->GetWorldMatrix().map_point( iSection->GetVertex(0)->GetCoords().x, iSection->GetVertex(0)->GetCoords().y );
-    BLPoint pt1 = owner1->GetWorldMatrix().map_point( iSection->GetVertex(1)->GetCoords().x, iSection->GetVertex(1)->GetCoords().y );
-    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( segment->GetVertex(0)->GetCoords().x, segment->GetVertex(0)->GetCoords().y );
-    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( segment->GetVertex(1)->GetCoords().x, segment->GetVertex(1)->GetCoords().y );
+    BLPoint pt0 = owner0->GetWorldMatrix().map_point( iSection->GetVertex(0)->GetCoords().X, iSection->GetVertex(0)->GetCoords().Y );
+    BLPoint pt1 = owner1->GetWorldMatrix().map_point( iSection->GetVertex(1)->GetCoords().X, iSection->GetVertex(1)->GetCoords().Y );
+    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( segment->GetVertex(0)->GetCoords().X, segment->GetVertex(0)->GetCoords().Y );
+    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( segment->GetVertex(1)->GetCoords().X, segment->GetVertex(1)->GetCoords().Y );
 
     //UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]/segment[x:%f y:%f] -- [x:%f y:%f] - flags : %d"), pt0.x, pt0.y, pt1.x, pt1.y, segpt0.x, segpt0.y, segpt1.x, segpt1.y, iSection->GetFlags() );
     UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]"), pt0.x, pt0.y, pt1.x, pt1.y );
@@ -1542,8 +1526,8 @@ PrintCycle( std::vector<FOdysseyVectorVertex*>& vertexArray
     for( int i = 0; i < vertexArray.size(); i++ )
     {
         FOdysseyVectorSegment* segment = sectionArray[i]->GetSegment();
-        BLPoint pt0 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(0)->GetCoords().x, sectionArray[i]->GetVertex(0)->GetCoords().y );
-        BLPoint pt1 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(1)->GetCoords().x, sectionArray[i]->GetVertex(1)->GetCoords().y );
+        BLPoint pt0 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(0)->GetCoords().X, sectionArray[i]->GetVertex(0)->GetCoords().Y );
+        BLPoint pt1 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(1)->GetCoords().X, sectionArray[i]->GetVertex(1)->GetCoords().Y );
 
         UE_LOG(LogTemp,Warning,TEXT("Node: vertex:%p section:%p (%p[x:%f y:%f] -- %p[x:%f y:%f])"), vertexArray[i], sectionArray[i], sectionArray[i]->GetVertex(0), pt0.x, pt0.y, sectionArray[i]->GetVertex(1), pt1.x, pt1.y );
     }
@@ -1644,13 +1628,13 @@ GetCycleNormalVector( std::vector<uint32>& iVertexIndexArray
 
         // Note: we use FOdysseyVectorSection::GetVertexCoords() because coords will be in Paintgroup's space.
 
-        ::ULIS::FVec2D& viCoords = sectioni->GetVertexCoords( vertex     );
-        ::ULIS::FVec2D& vnCoords = sectioni->GetVertexCoords( nextVertex );
+        FVector2D& viCoords = sectioni->GetVertexCoords( vertex     );
+        FVector2D& vnCoords = sectioni->GetVertexCoords( nextVertex );
 
         if( ( segment->GetClass() == FOdysseyVectorSegmentCubicGap::StaticClass() )
          || ( segment->GetClass() == FOdysseyVectorSegmentExtended::StaticClass() ) )
         {
-            z += ( ( viCoords.x - vnCoords.x ) * ( viCoords.y + vnCoords.y ) );
+            z += ( ( viCoords.X - vnCoords.X ) * ( viCoords.Y + vnCoords.Y ) );
         }
 
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
@@ -1667,10 +1651,10 @@ GetCycleNormalVector( std::vector<uint32>& iVertexIndexArray
                 double t1 = t0 + stepT;
                 // however at end points, we need the same coordinates for each section. Relying on T value does not guarantee that
                 // due to imprecision and would fake the calculation. So, we use the value stored in viCoords and vnCoords.
-                ::ULIS::FVec2D v0Coords = ( j == 0          ) ? viCoords : sectioni->GetPointAt( t0 );
-                ::ULIS::FVec2D v1Coords = ( j == subdiv - 1 ) ? vnCoords : sectioni->GetPointAt( t1 );
+                FVector2D v0Coords = ( j == 0          ) ? viCoords : sectioni->GetPointAt( t0 );
+                FVector2D v1Coords = ( j == subdiv - 1 ) ? vnCoords : sectioni->GetPointAt( t1 );
 
-                z += ( ( v0Coords.x - v1Coords.x ) * ( v0Coords.y + v1Coords.y ) );
+                z += ( ( v0Coords.X - v1Coords.X ) * ( v0Coords.Y + v1Coords.Y ) );
 
                 t0 += stepT;
             }
@@ -1679,7 +1663,7 @@ GetCycleNormalVector( std::vector<uint32>& iVertexIndexArray
 
 // https://www.khronos.org/opengl/wiki/Calculating_a_Surface_Normal
 // Newell's method
-        //z += ( ( viCoords.x - vnCoords.x ) * ( viCoords.y + vnCoords.y ) );
+        //z += ( ( viCoords.X - vnCoords.X ) * ( viCoords.Y + vnCoords.Y ) );
     }
 
     return z;
@@ -1725,32 +1709,32 @@ FOdysseyVectorGroupPaint::SetSegmentBBox( FOdysseyVectorSegment* iSegment
     if( iSegment->HasBaseClass( FOdysseyVectorSegmentCubic::StaticClass() ) )
     {
         FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(iSegment);
-        ::ULIS::FVec2D* bezier = cubicSegment->GetBezier();
-        BLPoint p[4] = { iConversionMatrix.map_point( bezier[0].x, bezier[0].y )
-                       , iConversionMatrix.map_point( bezier[1].x, bezier[1].y )
-                       , iConversionMatrix.map_point( bezier[2].x, bezier[2].y )
-                       , iConversionMatrix.map_point( bezier[3].x, bezier[3].y ) };
+        FVector2D* bezier = cubicSegment->GetBezier();
+        BLPoint p[4] = { iConversionMatrix.map_point( bezier[0].X, bezier[0].Y )
+                       , iConversionMatrix.map_point( bezier[1].X, bezier[1].Y )
+                       , iConversionMatrix.map_point( bezier[2].X, bezier[2].Y )
+                       , iConversionMatrix.map_point( bezier[3].X, bezier[3].Y ) };
         double xmin = ::ULIS::FMath::Min4( p[0].x, p[1].x, p[2].x, p[3].x )
              , ymin = ::ULIS::FMath::Min4( p[0].y, p[1].y, p[2].y, p[3].y )
              , xmax = ::ULIS::FMath::Max4( p[0].x, p[1].x, p[2].x, p[3].x )
              , ymax = ::ULIS::FMath::Max4( p[0].y, p[1].y, p[2].y, p[3].y );
 
-        iSegment->SetBBoxInParent( ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax ) );
+        iSegment->SetBBoxInParent( FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) ) );
     }
 
     if( iSegment->HasBaseClass( FOdysseyVectorSegmentExtended::StaticClass() ) )
     {
         FOdysseyVectorSegmentExtended* extendedSegment = static_cast<FOdysseyVectorSegmentExtended*>(iSegment);
-        ::ULIS::FVec2D& vertex0Coords = extendedSegment->GetVertex(0)->GetCoords();
-        ::ULIS::FVec2D& vertex1Coords = extendedSegment->GetVertex(1)->GetCoords();
-        BLPoint p[2] = { iConversionMatrix.map_point( vertex0Coords.x, vertex0Coords.y )
-                       , iConversionMatrix.map_point( vertex1Coords.x, vertex1Coords.y ) };
+        FVector2D& vertex0Coords = extendedSegment->GetVertex(0)->GetCoords();
+        FVector2D& vertex1Coords = extendedSegment->GetVertex(1)->GetCoords();
+        BLPoint p[2] = { iConversionMatrix.map_point( vertex0Coords.X, vertex0Coords.Y )
+                       , iConversionMatrix.map_point( vertex1Coords.X, vertex1Coords.Y ) };
         double xmin = ::ULIS::FMath::Min( p[0].x, p[1].x )
              , ymin = ::ULIS::FMath::Min( p[0].y, p[1].y )
              , xmax = ::ULIS::FMath::Max( p[0].x, p[1].x )
              , ymax = ::ULIS::FMath::Max( p[0].y, p[1].y );
 
-        iSegment->SetBBoxInParent( ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax ) );
+        iSegment->SetBBoxInParent( FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) ) );
     }
 }
 
@@ -1862,11 +1846,11 @@ FOdysseyVectorGroupPaint::CreateNearIntersection( FOdysseyVectorVertex *iVertex 
         {
         //if( ( nearestSegmentT > 0.0f ) && ( nearestSegmentT < 1.0f ) )
         //{
-            //::ULIS::FVec2D nearestVertexAt = nearestSegment->GetPointAt( nearestSegmentT );
-            ::ULIS::FVec2D nearestVertexAt = iVertex->GetNearestSegmentIntersectionCoords();
+            //FVector2D nearestVertexAt = nearestSegment->GetPointAt( nearestSegmentT );
+            FVector2D nearestVertexAt = iVertex->GetNearestSegmentIntersectionCoords();
 
-            mTIntersectionRecordArray.emplace_back( nearestVertexAt.x
-                                                  , nearestVertexAt.y
+            mTIntersectionRecordArray.emplace_back( nearestVertexAt.X
+                                                  , nearestVertexAt.Y
                                                   , nearestSegment
                                                   , nearestSegmentT
                                                   , iVertex );
@@ -2102,19 +2086,19 @@ FOdysseyVectorGroupPaint::MakeExtendedSegments( FOdysseyVectorVertex* iVertex
                                               , std::vector<FOdysseyVectorSegmentExtended>& iExtendedSegmentBuffer
                                               , double iGapTolerance )
 {
-    ::ULIS::FVec2D tangent = - iVertex->GetFirstSegment()->GetVectorFromVertex( iVertex, true ) * iGapTolerance;
-    ::ULIS::FVec2D perp = ::ULIS::FVec2D( -tangent.y, tangent.x );
-    ::ULIS::FVec2D vector[3] = { {  tangent.x,  tangent.y }
-                               , { -tangent.y,  tangent.x }
-                               , {  tangent.y, -tangent.x } };
+    FVector2D tangent = - iVertex->GetFirstSegment()->GetVectorFromVertex( iVertex, true ) * iGapTolerance;
+    FVector2D perp = FVector2D( -tangent.Y, tangent.X );
+    FVector2D vector[3] = { {  tangent.X,  tangent.Y }
+                               , { -tangent.Y,  tangent.X }
+                               , {  tangent.Y, -tangent.X } };
     FOdysseyVectorObject* vertexOwner = iVertex->GetOwner();
-    ::ULIS::FVec2D& vertexCoords = iVertex->GetCoords();
+    FVector2D& vertexCoords = iVertex->GetCoords();
 
     for( uint32 i = 0; i < (uint32) iScheme; i++ )
     {
 
-        FOdysseyVectorVertex& extendedVertex = iExtendedVertexBuffer.emplace_back( vertexCoords.x + vector[i].x
-                                                                                 , vertexCoords.y + vector[i].y
+        FOdysseyVectorVertex& extendedVertex = iExtendedVertexBuffer.emplace_back( vertexCoords.X + vector[i].X
+                                                                                 , vertexCoords.Y + vector[i].Y
                                                                                  , 0.0f );
         extendedVertex.SetOwner( vertexOwner );
 
@@ -2128,22 +2112,22 @@ FOdysseyVectorGroupPaint::MakeExtendedSegments( FOdysseyVectorVertex* iVertex
         for( int j = 0; j < fractionCache.size(); j++ )
         {
             FOdysseyVectorFraction* fraction = &fractionCache[j];
-            ::ULIS::FVec2D& p0Coords = fraction->point[0]->GetCoords();
-            ::ULIS::FVec2D& p1Coords = fraction->point[1]->GetCoords();
+            FVector2D& p0Coords = fraction->point[0]->GetCoords();
+            FVector2D& p1Coords = fraction->point[1]->GetCoords();
 
-            BLPoint lineVertex0 = iConversionMatrix.map_point( p0Coords.x, p0Coords.y );
-            fraction->pointCoordsInParent[0].x = lineVertex0.x;
-            fraction->pointCoordsInParent[0].y = lineVertex0.y;
+            BLPoint lineVertex0 = iConversionMatrix.map_point( p0Coords.X, p0Coords.Y );
+            fraction->pointCoordsInParent[0].X = lineVertex0.x;
+            fraction->pointCoordsInParent[0].Y = lineVertex0.y;
 
-            BLPoint lineVertex1 = iConversionMatrix.map_point( p1Coords.x, p1Coords.y );
-            fraction->pointCoordsInParent[1].x = lineVertex1.x;
-            fraction->pointCoordsInParent[1].y = lineVertex1.y;
+            BLPoint lineVertex1 = iConversionMatrix.map_point( p1Coords.X, p1Coords.Y );
+            fraction->pointCoordsInParent[1].X = lineVertex1.x;
+            fraction->pointCoordsInParent[1].Y = lineVertex1.y;
 
             // this may be a bit too memory-consuming. Don't know. Keep it for now.
-            fraction->xMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].x, fraction->pointCoordsInParent[1].x );
-            fraction->yMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].y, fraction->pointCoordsInParent[1].y );
-            fraction->xMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].x, fraction->pointCoordsInParent[1].x );
-            fraction->yMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].y, fraction->pointCoordsInParent[1].y );
+            fraction->xMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].X, fraction->pointCoordsInParent[1].X );
+            fraction->yMaxInParent = ::ULIS::FMath::Max( fraction->pointCoordsInParent[0].Y, fraction->pointCoordsInParent[1].Y );
+            fraction->xMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].X, fraction->pointCoordsInParent[1].X );
+            fraction->yMinInParent = ::ULIS::FMath::Min( fraction->pointCoordsInParent[0].Y, fraction->pointCoordsInParent[1].Y );
         }
 
         // take advantage of this loop to compute the box.
@@ -2491,7 +2475,7 @@ static bool
 GapSectionIntersects( FOdysseyVectorSection& iSection
                     , std::vector<FOdysseyVectorSection>& iGapSectionBuffer )
 {
-    ::ULIS::FVec2D* sectionBezier = iSection.GetBezier();
+    FVector2D* sectionBezier = iSection.GetBezier();
     FOdysseyVectorVertex* vertex0 = iSection.GetVertex(0);
     FOdysseyVectorVertex* vertex1 = iSection.GetVertex(1);
 
@@ -2502,7 +2486,7 @@ GapSectionIntersects( FOdysseyVectorSection& iSection
         {
             FOdysseyVectorVertex* otherVertex0 = otherSection.GetVertex(0);
             FOdysseyVectorVertex* otherVertex1 = otherSection.GetVertex(1);
-            ::ULIS::FVec2D* otherSectionBezier = otherSection.GetBezier();
+            FVector2D* otherSectionBezier = otherSection.GetBezier();
             double otherSectionT;
             double sectionT;
 
@@ -2765,8 +2749,8 @@ FOdysseyVectorGroupPaint::CopyBuckets( FOdysseyVectorGroupPaint* iDestination, b
 
      for( FOdysseyVectorBucket *bucket : mBucketList )
      {
-        ::ULIS::FVec2D bucketCoords = bucket->GetCoords();
-        BLPoint destinationBucketPosition = conversionMatrix.map_point( bucketCoords.x, bucketCoords.y );
+        FVector2D bucketCoords = bucket->GetCoords();
+        BLPoint destinationBucketPosition = conversionMatrix.map_point( bucketCoords.X, bucketCoords.Y );
         FOdysseyVectorBucket *bucketCopy = new FOdysseyVectorBucket( iDestination, 0.0f, 0.0f, bucket->IsPropagated() );
 
         bucket->Copy( bucketCopy );
@@ -2858,7 +2842,7 @@ FOdysseyVectorGroupPaint::AlterContourWidth( double iValue, bool iAbsolute )
 }
 /*
 bool
-FOdysseyVectorGroupPaint::GetBBoxFromSelectedVertices( ::ULIS::FRectD& oBBox, bool iWorld )
+FOdysseyVectorGroupPaint::GetBBoxFromSelectedVertices( FBox2D& oBBox, bool iWorld )
 {
     bool inited = false;
 
@@ -2867,11 +2851,11 @@ FOdysseyVectorGroupPaint::GetBBoxFromSelectedVertices( ::ULIS::FRectD& oBBox, bo
         if( child->GetClass() == FOdysseyVectorPath::StaticClass() )
         {
             FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(child);
-            ::ULIS::FRectD childBBox;
+            FBox2D childBBox = FBox2D( ForceInit );
 
             if( path->GetBBoxFromSelectedVertices( childBBox, true ) )
             {
-                oBBox = inited ? oBBox | childBBox
+                oBBox = inited ? oBBox + childBBox
                                : childBBox;
 
                 inited = true;
@@ -2883,19 +2867,19 @@ FOdysseyVectorGroupPaint::GetBBoxFromSelectedVertices( ::ULIS::FRectD& oBBox, bo
     {
         if( iWorld == false )
         {
-            double xmin = oBBox.x;
-            double xmax = oBBox.x + oBBox.w;
-            double ymin = oBBox.y;
-            double ymax = oBBox.y + oBBox.h;
+            double xmin = oBBox.Min.X;
+            double xmax = oBBox.Max.X;
+            double ymin = oBBox.Min.Y;
+            double ymax = oBBox.Max.Y;
             BLPoint p[4] = { mInverseWorldMatrix.map_point( xmin, ymin )
                            , mInverseWorldMatrix.map_point( xmax, ymin )
                            , mInverseWorldMatrix.map_point( xmax, ymax )
                            , mInverseWorldMatrix.map_point( xmin, ymax ) };
 
-            oBBox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p[0].x, p[1].x, p[2].x, p[3].x )
-                                              , ::ULIS::FMath::Min4( p[0].y, p[1].y, p[2].y, p[3].y )
-                                              , ::ULIS::FMath::Max4( p[0].x, p[1].x, p[2].x, p[3].x )
-                                              , ::ULIS::FMath::Max4( p[0].y, p[1].y, p[2].y, p[3].y ) );
+            oBBox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p[0].x, p[1].x, p[2].x, p[3].x )
+                                     , ::ULIS::FMath::Min4( p[0].y, p[1].y, p[2].y, p[3].y ) )
+                          , FVector2D( ::ULIS::FMath::Max4( p[0].x, p[1].x, p[2].x, p[3].x )
+                                     , ::ULIS::FMath::Max4( p[0].y, p[1].y, p[2].y, p[3].y ) ) );
         }
     }
 
@@ -2915,9 +2899,9 @@ FOdysseyVectorGroupPaint::PickBucket( std::vector<FOdysseyVectorBucket*>& oPicke
 
     for( FOdysseyVectorBucket* bucket : mBucketList )
     {
-        ::ULIS::FVec2D& localCoords = bucket->GetCoords();
+        FVector2D& localCoords = bucket->GetCoords();
         // convert bucket coordinates to world coordinates. Easier to detect collision inside the picking circle.
-        BLPoint worldCoords = mWorldMatrix.map_point( localCoords.x, localCoords.y );
+        BLPoint worldCoords = mWorldMatrix.map_point( localCoords.X, localCoords.Y );
         int32 x = (int32) worldCoords.x;
         int32 y = (int32) worldCoords.y;
 
@@ -2947,7 +2931,7 @@ FOdysseyVectorGroupPaint::PickCycle( double iWorldX, double iWorldY )
 {
     BLPoint localCoord = mInverseWorldMatrix.map_point( iWorldX, iWorldY );
 
-    if( mBBox.HitTest( ::ULIS::FVec2D( localCoord.x, localCoord.y ) ) )
+    if( mBBox.IsInsideOrOn( FVector2D( localCoord.x, localCoord.y ) ) )
     {
         for( FOdysseyVectorCycle *cycle : mCycleList )
         {
@@ -3010,19 +2994,19 @@ bool
 FOdysseyVectorGroupPaint::PickSection( FOdysseyVectorSection* iSection
                                      , const BLImageData& iMaskData )
 {
-    ::ULIS::FVec2D* bezier = iSection->GetBezier();
+    FVector2D* bezier = iSection->GetBezier();
     // Note, section are in paingroup coordinates (path's parent), not in path coordinates.
     BLMatrix2D& worldMatrix = iSection->GetOwner()->GetWorldMatrix();
-    BLPoint pt[4] = { worldMatrix.map_point( bezier[0].x, bezier[0].y )
-                    , worldMatrix.map_point( bezier[1].x, bezier[1].y )
-                    , worldMatrix.map_point( bezier[2].x, bezier[2].y )
-                    , worldMatrix.map_point( bezier[3].x, bezier[3].y ) };
-    ::ULIS::FVec2D worldBezier[4] = { ::ULIS::FVec2D( pt[0].x, pt[0].y )
-                                    , ::ULIS::FVec2D( pt[1].x, pt[1].y )
-                                    , ::ULIS::FVec2D( pt[2].x, pt[2].y )
-                                    , ::ULIS::FVec2D( pt[3].x, pt[3].y ) };
+    BLPoint pt[4] = { worldMatrix.map_point( bezier[0].X, bezier[0].Y )
+                    , worldMatrix.map_point( bezier[1].X, bezier[1].Y )
+                    , worldMatrix.map_point( bezier[2].X, bezier[2].Y )
+                    , worldMatrix.map_point( bezier[3].X, bezier[3].Y ) };
+    FVector2D worldBezier[4] = { FVector2D( pt[0].x, pt[0].y )
+                               , FVector2D( pt[1].x, pt[1].y )
+                               , FVector2D( pt[2].x, pt[2].y )
+                               , FVector2D( pt[3].x, pt[3].y ) };
 
-    ::ULIS::FRectD maskRect = ::ULIS::FRectD( 0, 0, iMaskData.size.w, iMaskData.size.h );
+    FBox2D maskRect = FBox2D( FVector2D::ZeroVector, FVector2D( iMaskData.size.w, iMaskData.size.h ) );
 
     return FOdysseyVector::PickBezier( worldBezier
                                      , maskRect
@@ -3035,11 +3019,11 @@ FOdysseyVectorGroupPaint::PickErasedSections( std::vector<FOdysseyVectorSection*
                                             , const BLImage& iBLMaskImage )
 {
     BLImageData maskData;
-    ::ULIS::FRectD maskRect;
+    FBox2D maskRect = FBox2D( ForceInit );
 
     iBLMaskImage.get_data( &maskData );
 
-//    maskRect = ::ULIS::FRectD( 0, 0, maskData.size.w, maskData.size.h );
+//    maskRect = FBox2D( FVector2D::ZeroVector, FVector2D( maskData.size.w, maskData.size.h ) );
 
     for( FOdysseyVectorSection& section : mSectionBuffer )
     {
@@ -3217,15 +3201,15 @@ FOdysseyVectorGroupPaint::PickPath( FOdysseyVectorPath* iPath
 
         for( uint32 i = 0; i < fractionCache.size(); i++ )
         {
-            ::ULIS::FVec2D& p0Coords = fractionCache[i].point[0]->GetCoords();
-            ::ULIS::FVec2D& p1Coords = fractionCache[i].point[1]->GetCoords();
-            ::ULIS::FVec2D texP0Coords = FOdysseyVector::MapPoint( worldMatrix, ::ULIS::FVec2D( p0Coords.x
-                                                                                              , p0Coords.y ) );
-            ::ULIS::FVec2D texP1Coords = FOdysseyVector::MapPoint( worldMatrix, ::ULIS::FVec2D( p1Coords.x
-                                                                                              , p1Coords.y ) );
+            FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
+            FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
+            FVector2D texP0Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p0Coords.X
+                                                                                    , p0Coords.Y ) );
+            FVector2D texP1Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p1Coords.X
+                                                                                    , p1Coords.Y ) );
 
-            bool pointHitMask = FOdysseyVectorEngine::TraceGenericLine( texP0Coords.x, texP0Coords.y, 0.0f
-                                                                      , texP1Coords.x, texP1Coords.y, 0.0f
+            bool pointHitMask = FOdysseyVectorEngine::TraceGenericLine( texP0Coords.X, texP0Coords.Y, 0.0f
+                                                                      , texP1Coords.X, texP1Coords.Y, 0.0f
                                                                       , [&imageData]( int32 iX, int32 iY, double iT)
             {
                 if( ( iX >= 0 && iX < imageData.size.w )

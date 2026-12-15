@@ -55,7 +55,7 @@ FOdysseyVectorBucket::FOdysseyVectorBucket( FOdysseyVectorObject* iOwner
     SetGradientColor1( 255, 255, 255, 255 );
     SetColorMode( eBucketColorMode::SolidColor );
     SetRadialRadius( 80.0f );
-    SetRadialOffset( ::ULIS::FVec2D( 0.0f, 0.0f ) );
+    SetRadialOffset( FVector2D( 0.0f, 0.0f ) );
 }
 
 void
@@ -79,14 +79,14 @@ FOdysseyVectorBucket::SetRadialRadius( double iRadialRadius )
     mRadialRadius = iRadialRadius;
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FOdysseyVectorBucket::GetRadialOffset()
 {
     return mRadialOffset;
 }
 
 void
-FOdysseyVectorBucket::SetRadialOffset( const ::ULIS::FVec2D& iRadialOffset )
+FOdysseyVectorBucket::SetRadialOffset( const FVector2D& iRadialOffset )
 {
     mRadialOffset = iRadialOffset;
 }
@@ -106,10 +106,10 @@ FOdysseyVectorBucket::SetColorMode( eBucketColorMode iColorMode )
     {
         if( mLinearP0 == mLinearP1 )
         {
-            ::ULIS::FRectD bbox = GetOwner()->GetBBox( false, false );
+            FBox2D bbox = GetOwner()->GetBBox( false, false );
 
-            mLinearP0 = ::ULIS::FVec2D(   bbox.x           , mCoords.y );
-            mLinearP1 = ::ULIS::FVec2D( ( bbox.x + bbox.w ), mCoords.y );
+            mLinearP0 = FVector2D(   bbox.Min.X  , mCoords.Y );
+            mLinearP1 = FVector2D( ( bbox.Max.X ), mCoords.Y );
         }
     }
 }
@@ -127,24 +127,24 @@ FOdysseyVectorBucket::GetRotation()
 }
 
 void
-FOdysseyVectorBucket::SetLinearP0( const ::ULIS::FVec2D& iP0 )
+FOdysseyVectorBucket::SetLinearP0( const FVector2D& iP0 )
 {
     mLinearP0 = iP0;
 }
 
 void
-FOdysseyVectorBucket::SetLinearP1( const ::ULIS::FVec2D& iP1 )
+FOdysseyVectorBucket::SetLinearP1( const FVector2D& iP1 )
 {
     mLinearP1 = iP1;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorBucket::GetLinearP0()
 {
     return mLinearP0;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorBucket::GetLinearP1()
 {
     return mLinearP1;

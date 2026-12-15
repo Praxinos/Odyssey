@@ -48,23 +48,23 @@ FOdysseyVectorSegmentCubicGap::Update( uint32 iUpdateFlags )
                                   , vertex0PathWorldMatrix
                                   , conversionMatrix );
 
-    pt = conversionMatrix.map_point( mBezier[0].x, mBezier[0].y );
+    pt = conversionMatrix.map_point( mBezier[0].X, mBezier[0].Y );
 
-    mBezier[0].x = pt.x;
-    mBezier[0].y = pt.y;
+    mBezier[0].X = pt.x;
+    mBezier[0].Y = pt.y;
 
-    mBezier[1].x = pt.x;
-    mBezier[1].y = pt.y;
+    mBezier[1].X = pt.x;
+    mBezier[1].Y = pt.y;
 
     FOdysseyVector::MatrixMultiply( paingroupInverseworldMatrix
                                   , vertex1PathWorldMatrix
                                   , conversionMatrix );
 
-    pt = conversionMatrix.map_point( mBezier[3].x, mBezier[3].y );
+    pt = conversionMatrix.map_point( mBezier[3].X, mBezier[3].Y );
 
-    mBezier[2].x = pt.x;
-    mBezier[2].y = pt.y;
+    mBezier[2].X = pt.x;
+    mBezier[2].Y = pt.y;
 
-    mBezier[3].x = pt.x;
-    mBezier[3].y = pt.y;
+    mBezier[3].X = pt.x;
+    mBezier[3].Y = pt.y;
 }

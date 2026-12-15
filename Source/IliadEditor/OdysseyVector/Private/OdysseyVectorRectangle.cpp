@@ -101,7 +101,7 @@ FOdysseyVectorRectangle::CopyShape( uint64 iCopyFlags )
 void
 FOdysseyVectorRectangle::DrawShape( BLContext* iBLContext
                                   , FOdysseyVectorEngine* iEngine
-                                  , const ::ULIS::FRectD& iInvalidationArea
+                                  , const FBox2D& iInvalidationArea
                                   , double iCombinedOpacity
                                   , uint64 iFlags )
 {

@@ -47,11 +47,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
         virtual uint32 GetClass() { return mStaticClass; };
         bool HasBaseClass( uint32 iBaseClassID );
 
-        static ::ULIS::FVec2D GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool iNormalize );
+        static FVector2D GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool iNormalize );
         static void SharpSegments( FOdysseyVectorVertex* iVertex, bool iPreserveHandleLength );
         static void SmoothSegments( FOdysseyVectorVertex* iVertex, bool iPreserveHandleLength );
         static void SmoothSegments( FOdysseyVectorVertex* iVertex
-                                  , ::ULIS::FVec2D iPerpendicularVector
+                                  , FVector2D iPerpendicularVector
                                   , bool iPreserveHandleLength );
         //static
         static void DeleteVertex( FOdysseyVectorPath* iPath
@@ -68,7 +68,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
         virtual void UpdateShape( uint32 iUpdateFlags ) override;
         virtual void DrawShape( BLContext* iBLContext
                               , FOdysseyVectorEngine* iEngine
-                              , const ::ULIS::FRectD& iInvalidationArea
+                              , const FBox2D& iInvalidationArea
                               , double iCombinedOpacity
                               , uint64 iFlags ) override;
         virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags ) override;
@@ -116,8 +116,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @param oNewSegmentArray array of pointers to segments that are added. Useful for undos.
          * @param oOldSegmentArray array of pointers to segments that are removed. Useful for undos.
          */
-        void Cut( const ::ULIS::FVec2D& iLinePoint0
-                , const ::ULIS::FVec2D& iLinePoint1
+        void Cut( const FVector2D& iLinePoint0
+                , const FVector2D& iLinePoint1
                 , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
                 , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray
                 , std::vector<FOdysseyVectorSegment*>& oOldSegmentArray );
@@ -154,7 +154,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @param oBBox the rectangle where to store the result
          * @param iWorld whether or not the box should be in world coordinates.
          */
-        bool GetBBoxFromSelectedVertices( ::ULIS::FRectD& oBBox
+        bool GetBBoxFromSelectedVertices( FBox2D& oBBox
                                         , bool iWithHandles
                                         , bool iWorld );
 
@@ -446,7 +446,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
                       , FOdysseyVectorChain& iChain
                       , uint64 iDrawingFlags );
         bool HasErasedSection();
-        void SplitCut( const std::vector<::ULIS::FVec2D>& iSelectionPointArray
+        void SplitCut( const std::vector<FVector2D>& iSelectionPointArray
                      , std::vector<FOdysseyVectorObject*>& oAddedPathArray
                      , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
                      , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
@@ -455,7 +455,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
                      , const BLImage& iBLMaskImage
                      , bool iSplit );
 
-        virtual bool PickShape( const ::ULIS::FRectD &iRoi
+        virtual bool PickShape( const FBox2D &iRoi
                               , const BLImage& iMaskImage ) override;
 
     protected:

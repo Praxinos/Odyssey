@@ -32,7 +32,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorJoint
 
         std::vector<FOdysseyVectorPolygon3>& GetPolygonCache();
         void UpdateBBox();
-        ::ULIS::FRectD GetBBox( bool iWorld );
+        FBox2D GetBBox( bool iWorld );
         void Make( FOdysseyVectorSegment* iPrevSegment
                  , FOdysseyVectorSegment* iNextSegment );
         void ResetBBox();
@@ -46,30 +46,30 @@ class ODYSSEYVECTOR_API FOdysseyVectorJoint
         void MakeNone();
         void MakeMiter( FOdysseyVectorSegment* iPrevSegment
                       , FOdysseyVectorSegment* iNextSegment
-                      , const ::ULIS::FVec2D& iPrevEdgePoint
-                      , const ::ULIS::FVec2D& iNextEdgePoint
+                      , const FVector2D& iPrevEdgePoint
+                      , const FVector2D& iNextEdgePoint
                       , uint32 iSide );
         void MakeLinear( FOdysseyVectorSegment* iPrevSegment
                        , FOdysseyVectorSegment* iNextSegment
-                       , const ::ULIS::FVec2D& iPrevEdgePoint
-                       , const ::ULIS::FVec2D& iNextEdgePoint
+                       , const FVector2D& iPrevEdgePoint
+                       , const FVector2D& iNextEdgePoint
                        , uint32 iSide );
         void MakeRadial( FOdysseyVectorSegment* iPrevSegment
                        , FOdysseyVectorSegment* iNextSegment
-                       , const ::ULIS::FVec2D& iPrevEdgePoint
-                       , const ::ULIS::FVec2D& iNextEdgePoint
+                       , const FVector2D& iPrevEdgePoint
+                       , const FVector2D& iNextEdgePoint
                        , uint32 iSide );
         double GetEdgePoints( FOdysseyVectorSegment* iPrevSegment
                             , FOdysseyVectorSegment* iNextSegment
-                            , ::ULIS::FVec2D iPrevEdgePoint[2]
-                            , ::ULIS::FVec2D iNextEdgePoint[2] );
+                            , FVector2D iPrevEdgePoint[2]
+                            , FVector2D iNextEdgePoint[2] );
 
     protected:
         std::vector<FOdysseyVectorPolygon3> mPolygonCache;
-        ::ULIS::FVec2D mPrevEdgePoint[2];
-        ::ULIS::FVec2D mNextEdgePoint[2];
+        FVector2D mPrevEdgePoint[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+        FVector2D mNextEdgePoint[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         FOdysseyVectorVertex* mVertex;
-        ::ULIS::FRectD mBBox;
+        FBox2D mBBox = FBox2D( ForceInit );
         double mLength;
         double mTextureStartU;
         double mTextureEndU;

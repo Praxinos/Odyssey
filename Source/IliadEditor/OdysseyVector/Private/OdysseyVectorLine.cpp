@@ -69,7 +69,7 @@ FOdysseyVectorLine::CopyShape( uint64 iCopyFlags )
 void
 FOdysseyVectorLine::DrawShape( BLContext* iBLContext
                              , FOdysseyVectorEngine* iEngine
-                             , const ::ULIS::FRectD& iInvalidationArea
+                             , const FBox2D& iInvalidationArea
                              , double iHierarchyOpacity
                              , uint64 iFlags )
 {
@@ -86,10 +86,11 @@ FOdysseyVectorLine::SetSize( double iWidth, double iHeight )
     mWidth  = iWidth;
     mHeight = iHeight;
 
-    mBBox.x = - mStrokeWidth;
-    mBBox.y = - mStrokeWidth;
-    mBBox.w = mWidth  + mStrokeWidth;
-    mBBox.h = mHeight + mStrokeWidth;
+    // same box as before the FBox2D conversion: ULIS w = mWidth + mStrokeWidth starting at - mStrokeWidth ends at mWidth
+    mBBox = FBox2D( FVector2D( - mStrokeWidth
+                             , - mStrokeWidth )
+                  , FVector2D( mWidth
+                             , mHeight ) );
 
     Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
 }

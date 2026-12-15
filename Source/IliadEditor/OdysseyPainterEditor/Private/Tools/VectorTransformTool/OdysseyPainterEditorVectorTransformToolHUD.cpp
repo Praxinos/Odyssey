@@ -59,33 +59,33 @@ FOdysseyPainterEditorVectorTransformToolHUD::OnMouseHover( const FOdysseyPoint& 
 
 static void
 GetWorldGizmo( FSelectionBox& iSelectionBox
-             , ::ULIS::FVec2D& iGizmo
-             , ::ULIS::FVec2D& oWorldPosition
-             , ::ULIS::FVec2D& oWorldXAxisStart
-             , ::ULIS::FVec2D& oWorldYAxisStart
-             , ::ULIS::FVec2D& oWorldXAxisLength
-             , ::ULIS::FVec2D& oWorldYAxisLength  )
+             , FVector2D& iGizmo
+             , FVector2D& oWorldPosition
+             , FVector2D& oWorldXAxisStart
+             , FVector2D& oWorldYAxisStart
+             , FVector2D& oWorldXAxisLength
+             , FVector2D& oWorldYAxisLength  )
 {
-    BLPoint worldGizmo = iSelectionBox.worldMatrix.map_point( iGizmo.x, iGizmo.y );
+    BLPoint worldGizmo = iSelectionBox.worldMatrix.map_point( iGizmo.X, iGizmo.Y );
     BLPoint worldXAxis = iSelectionBox.worldMatrix.map_vector( 1.0f, 0.0f );
     BLPoint worldYAxis = iSelectionBox.worldMatrix.map_vector( 0.0f, 1.0f );
-    ::ULIS::FVec2D XAxis = ::ULIS::FVec2D( worldXAxis.x, worldXAxis.y );
-    ::ULIS::FVec2D YAxis = ::ULIS::FVec2D( worldYAxis.x, worldYAxis.y );
+    FVector2D XAxis = FVector2D( worldXAxis.x, worldXAxis.y );
+    FVector2D YAxis = FVector2D( worldYAxis.x, worldYAxis.y );
 
-    oWorldPosition = ::ULIS::FVec2D( worldGizmo.x, worldGizmo.y );
+    oWorldPosition = FVector2D( worldGizmo.x, worldGizmo.y );
 
-    if( XAxis.DistanceSquared() )
+    if( XAxis.SquaredLength() )
     {
         XAxis.Normalize();
-        oWorldXAxisStart  = ::ULIS::FVec2D( worldGizmo.x, worldGizmo.y )/* + ( XAxis * FOdysseyPainterEditorVectorTransformToolHUD::GIZMO_RADIUS )*/;
+        oWorldXAxisStart  = FVector2D( worldGizmo.x, worldGizmo.y )/* + ( XAxis * FOdysseyPainterEditorVectorTransformToolHUD::GIZMO_RADIUS )*/;
         //oWorldXAxisLength = XAxis * FOdysseyPainterEditorVectorTransformToolHUD::AXIS_LENGTH;
         oWorldXAxisLength = XAxis;
     }
 
-    if( YAxis.DistanceSquared() )
+    if( YAxis.SquaredLength() )
     {
         YAxis.Normalize();
-        oWorldYAxisStart  = ::ULIS::FVec2D( worldGizmo.x, worldGizmo.y )/* + ( YAxis * FOdysseyPainterEditorVectorTransformToolHUD::GIZMO_RADIUS )*/;
+        oWorldYAxisStart  = FVector2D( worldGizmo.x, worldGizmo.y )/* + ( YAxis * FOdysseyPainterEditorVectorTransformToolHUD::GIZMO_RADIUS )*/;
         //oWorldYAxisLength = YAxis * FOdysseyPainterEditorVectorTransformToolHUD::AXIS_LENGTH;
         oWorldYAxisLength = YAxis;
     }
@@ -101,10 +101,10 @@ FSelectionBoxScaler;
 static void
 GetWorldScalers( FSelectionBox& iSelectionBox, FSelectionBoxScaler iScaler[4] )
 {
-    BLPoint handle[4] = { iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.x                       , iSelectionBox.rect.y                        )
-                        , iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.x + iSelectionBox.rect.w, iSelectionBox.rect.y                        )
-                        , iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.x + iSelectionBox.rect.w, iSelectionBox.rect.y + iSelectionBox.rect.h )
-                        , iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.x                       , iSelectionBox.rect.y + iSelectionBox.rect.h ) };
+    BLPoint handle[4] = { iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.Min.X, iSelectionBox.rect.Min.Y )
+                        , iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.Max.X, iSelectionBox.rect.Min.Y )
+                        , iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.Max.X, iSelectionBox.rect.Max.Y )
+                        , iSelectionBox.worldMatrix.map_point( iSelectionBox.rect.Min.X, iSelectionBox.rect.Max.Y ) };
 
     iScaler[0].position = handle[0];
     iScaler[0].flag     = FOdysseyPainterEditorVectorTransformToolHUD::PICK_SCALER_TOPLEFT;
@@ -155,11 +155,11 @@ FOdysseyPainterEditorVectorTransformToolHUD::DrawGizmo( const FOdysseyHUDElement
     FLinearColor gizmoColor = ( mFlags & PICK_ZAXIS ) ? hcColor : fgColor;
     FLinearColor xAxisColor = ( mFlags & PICK_XAXIS ) ? hcColor : fgColor;
     FLinearColor yAxisColor = ( mFlags & PICK_YAXIS ) ? hcColor : fgColor;
-    ::ULIS::FVec2D worldXAxisStart;
-    ::ULIS::FVec2D worldYAxisStart;
-    ::ULIS::FVec2D worldXAxisVector;
-    ::ULIS::FVec2D worldYAxisVector;
-    ::ULIS::FVec2D worldGizmo;
+    FVector2D worldXAxisStart = FVector2D::ZeroVector;
+    FVector2D worldYAxisStart = FVector2D::ZeroVector;
+    FVector2D worldXAxisVector = FVector2D::ZeroVector;
+    FVector2D worldYAxisVector = FVector2D::ZeroVector;
+    FVector2D worldGizmo = FVector2D::ZeroVector;
     FVector2D hudXAxisStart;
     FVector2D hudYAxisStart;
     FVector2D hudXAxisVector;
@@ -174,15 +174,15 @@ FOdysseyPainterEditorVectorTransformToolHUD::DrawGizmo( const FOdysseyHUDElement
                  , worldXAxisVector
                  , worldYAxisVector );
 
-    hudCoords = WorldPointToHUD( FVector2D( worldGizmo.x, worldGizmo.y ) );
-    hudXAxisStart = WorldPointToHUD( FVector2D( worldXAxisStart.x, worldXAxisStart.y ) );
-    hudYAxisStart = WorldPointToHUD( FVector2D( worldYAxisStart.x, worldYAxisStart.y ) );
+    hudCoords = WorldPointToHUD( FVector2D( worldGizmo.X, worldGizmo.Y ) );
+    hudXAxisStart = WorldPointToHUD( FVector2D( worldXAxisStart.X, worldXAxisStart.Y ) );
+    hudYAxisStart = WorldPointToHUD( FVector2D( worldYAxisStart.X, worldYAxisStart.Y ) );
     hudXAxisVector = WorldVectorToHUD( hudXAxisStart
-                                     , FVector2D( worldXAxisVector.x
-                                                , worldXAxisVector.y ) );
+                                     , FVector2D( worldXAxisVector.X
+                                                , worldXAxisVector.Y ) );
     hudYAxisVector = WorldVectorToHUD( hudYAxisStart
-                                     , FVector2D( worldYAxisVector.x
-                                                , worldYAxisVector.y ) );
+                                     , FVector2D( worldYAxisVector.X
+                                                , worldYAxisVector.Y ) );
 
     hudXAxisVector.Normalize();
     hudXAxisStart  += ( hudXAxisVector * FOdysseyPainterEditorVectorTransformToolHUD::GIZMO_RADIUS );
@@ -200,10 +200,10 @@ FOdysseyPainterEditorVectorTransformToolHUD::DrawGizmo( const FOdysseyHUDElement
                        , bgColor );
 /*
     iBLContext->set_fill_style( gizmoColor );
-    iBLContext->fill_circle( worldGizmo.x, worldGizmo.y, GIZMO_RADIUS );
+    iBLContext->fill_circle( worldGizmo.X, worldGizmo.Y, GIZMO_RADIUS );
     iBLContext->set_stroke_width( 1.0f );
     iBLContext->set_stroke_style( bgColor );
-    iBLContext->stroke_circle( worldGizmo.x, worldGizmo.y, GIZMO_RADIUS );
+    iBLContext->stroke_circle( worldGizmo.X, worldGizmo.Y, GIZMO_RADIUS );
 */
     // Axises
     DrawPrimitiveLine( iParams, hudXAxisStart, hudXAxisStart + hudXAxisVector, bgColor, 2.0f );
@@ -221,7 +221,7 @@ FOdysseyPainterEditorVectorTransformToolHUD::Pick( double iWorldX, double iWorld
     //mFlags &= (~PICK_CHANGED);
     mFlags = 0;
 
-    if( mSelectionBox.rect.Area() )
+    if( mSelectionBox.rect.GetArea() )
     {
         newFlags = PickGizmo( iWorldX, iWorldY );
 
@@ -251,8 +251,8 @@ FOdysseyPainterEditorVectorTransformToolHUD::PickScalers( double iWorldX, double
 
     for( int i = 0; i < 4; i++ )
     {
-        double distToScaler = ::ULIS::FVec2D( iWorldX - scaler[i].position.x
-                                            , iWorldY - scaler[i].position.y ).Distance();
+        double distToScaler = FVector2D( iWorldX - scaler[i].position.x
+                                       , iWorldY - scaler[i].position.y ).Length();
 
         if( distToScaler < mTransformTool->PickingRadius )
         {
@@ -270,7 +270,7 @@ FOdysseyPainterEditorVectorTransformToolHUD::PickSelectionBox( double iWorldX, d
     uint32 newFlags = 0;
 
     // inside = translate
-    if( mSelectionBox.rect.HitTest( ::ULIS::FVec2D( localPt.x, localPt.y ) ) )
+    if( mSelectionBox.rect.IsInsideOrOn( FVector2D( localPt.x, localPt.y ) ) )
     {
         newFlags = PICK_TRANSLATE;
     }
@@ -286,14 +286,14 @@ FOdysseyPainterEditorVectorTransformToolHUD::PickSelectionBox( double iWorldX, d
 uint32
 FOdysseyPainterEditorVectorTransformToolHUD::PickGizmo( double iWorldX, double iWorldY )
 {
-    ::ULIS::FVec2D worldGizmo;
-    ::ULIS::FVec2D worldXAxisStart;
-    ::ULIS::FVec2D worldYAxisStart;
-    ::ULIS::FVec2D worldXAxisVector;
-    ::ULIS::FVec2D worldYAxisVector;
+    FVector2D worldGizmo = FVector2D::ZeroVector;
+    FVector2D worldXAxisStart = FVector2D::ZeroVector;
+    FVector2D worldYAxisStart = FVector2D::ZeroVector;
+    FVector2D worldXAxisVector = FVector2D::ZeroVector;
+    FVector2D worldYAxisVector = FVector2D::ZeroVector;
     double distToXAxis = DBL_MAX;
     double distToYAxis = DBL_MAX;
-    ::ULIS::FVec2D toPivot;
+    FVector2D toPivot = FVector2D::ZeroVector;
     uint32 newFlags = 0;
     FVector2D hudMouse;
     FVector2D hudGizmo;
@@ -311,15 +311,15 @@ FOdysseyPainterEditorVectorTransformToolHUD::PickGizmo( double iWorldX, double i
                  , worldYAxisVector );
 
     hudMouse = WorldPointToHUD( FVector2D( iWorldX, iWorldY ) );
-    hudGizmo = WorldPointToHUD( FVector2D( worldGizmo.x, worldGizmo.y ) );
-    hudXAxisStart = WorldPointToHUD( FVector2D( worldXAxisStart.x, worldXAxisStart.y ) );
-    hudYAxisStart = WorldPointToHUD( FVector2D( worldYAxisStart.x, worldYAxisStart.y ) );
+    hudGizmo = WorldPointToHUD( FVector2D( worldGizmo.X, worldGizmo.Y ) );
+    hudXAxisStart = WorldPointToHUD( FVector2D( worldXAxisStart.X, worldXAxisStart.Y ) );
+    hudYAxisStart = WorldPointToHUD( FVector2D( worldYAxisStart.X, worldYAxisStart.Y ) );
     hudXAxisVector = WorldVectorToHUD( hudXAxisStart
-                                     , FVector2D( worldXAxisVector.x
-                                                , worldXAxisVector.y ) );
+                                     , FVector2D( worldXAxisVector.X
+                                                , worldXAxisVector.Y ) );
     hudYAxisVector = WorldVectorToHUD( hudYAxisStart
-                                     , FVector2D( worldYAxisVector.x
-                                                , worldYAxisVector.y ) );
+                                     , FVector2D( worldYAxisVector.X
+                                                , worldYAxisVector.Y ) );
 
     hudXAxisVector.Normalize();
     hudXAxisStart  += ( hudXAxisVector *FOdysseyPainterEditorVectorTransformToolHUD::GIZMO_RADIUS );
@@ -330,19 +330,19 @@ FOdysseyPainterEditorVectorTransformToolHUD::PickGizmo( double iWorldX, double i
     hudYAxisVector *= FOdysseyPainterEditorVectorTransformToolHUD::AXIS_LENGTH;
 
 
-    toPivot = ::ULIS::FVec2D( hudGizmo.X - hudMouse.X, hudGizmo.Y - hudMouse.Y );
+    toPivot = FVector2D( hudGizmo.X - hudMouse.X, hudGizmo.Y - hudMouse.Y );
 
-    if( toPivot.Distance() < mTransformTool->PickingRadius )
+    if( toPivot.Length() < mTransformTool->PickingRadius )
     {
         newFlags = PICK_ZAXIS;
     }
     else
     {
-        FOdysseyVector::DistanceToSegment( ::ULIS::FVec2D( hudMouse.X, hudMouse.Y )
-                                         , ::ULIS::FVec2D( hudXAxisStart.X
-                                                         , hudXAxisStart.Y )
-                                         , ::ULIS::FVec2D( hudXAxisStart.X + hudXAxisVector.X
-                                                         , hudXAxisStart.Y + hudXAxisVector.Y )
+        FOdysseyVector::DistanceToSegment( FVector2D( hudMouse.X, hudMouse.Y )
+                                         , FVector2D( hudXAxisStart.X
+                                                    , hudXAxisStart.Y )
+                                         , FVector2D( hudXAxisStart.X + hudXAxisVector.X
+                                                    , hudXAxisStart.Y + hudXAxisVector.Y )
                                          , distToXAxis );
 
         if( distToXAxis < mTransformTool->PickingRadius )
@@ -350,11 +350,11 @@ FOdysseyPainterEditorVectorTransformToolHUD::PickGizmo( double iWorldX, double i
             newFlags = PICK_XAXIS;
         }
 
-        FOdysseyVector::DistanceToSegment( ::ULIS::FVec2D( hudMouse.X, hudMouse.Y )
-                                         , ::ULIS::FVec2D( hudYAxisStart.X
-                                                         , hudYAxisStart.Y )
-                                         , ::ULIS::FVec2D( hudYAxisStart.X + hudYAxisVector.X
-                                                         , hudYAxisStart.Y + hudYAxisVector.Y )
+        FOdysseyVector::DistanceToSegment( FVector2D( hudMouse.X, hudMouse.Y )
+                                         , FVector2D( hudYAxisStart.X
+                                                    , hudYAxisStart.Y )
+                                         , FVector2D( hudYAxisStart.X + hudYAxisVector.X
+                                                    , hudYAxisStart.Y + hudYAxisVector.Y )
                                          , distToYAxis );
 
         if( distToYAxis < mTransformTool->PickingRadius )
@@ -366,7 +366,7 @@ FOdysseyPainterEditorVectorTransformToolHUD::PickGizmo( double iWorldX, double i
     return newFlags;
 }
 
-::ULIS::FVec2D&
+FVector2D&
 FOdysseyPainterEditorVectorTransformToolHUD::GetGizmo()
 {
     return mGizmo;
@@ -375,15 +375,15 @@ FOdysseyPainterEditorVectorTransformToolHUD::GetGizmo()
 void
 FOdysseyPainterEditorVectorTransformToolHUD::SetGizmo( double iLocalX, double iLocalY )
 {
-    mGizmo.x = iLocalX;
-    mGizmo.y = iLocalY;
+    mGizmo.X = iLocalX;
+    mGizmo.Y = iLocalY;
 }
 
 void
 FOdysseyPainterEditorVectorTransformToolHUD::CenterGizmo()
 {
-    SetGizmo( mSelectionBox.rect.x + ( mSelectionBox.rect.w * 0.5f )
-            , mSelectionBox.rect.y + ( mSelectionBox.rect.h * 0.5f ) );
+    SetGizmo( mSelectionBox.rect.Min.X + ( mSelectionBox.rect.GetSize().X * 0.5f )
+            , mSelectionBox.rect.Min.Y + ( mSelectionBox.rect.GetSize().Y * 0.5f ) );
 }
 
 void
@@ -438,7 +438,7 @@ FOdysseyPainterEditorVectorTransformToolHUD::DrawHUD( const FOdysseyHUDElement::
         }
     }
 
-    if( mSelectionBox.rect.Area() )
+    if( mSelectionBox.rect.GetArea() )
     {
         BLMatrix2D worldMatrix = mSelectionBox.worldMatrix;
 

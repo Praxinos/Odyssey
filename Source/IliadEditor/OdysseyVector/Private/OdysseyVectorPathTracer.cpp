@@ -81,9 +81,9 @@ FOdysseyVectorPathTracer::Flush( FOdysseyVectorVertex* iPreviousVertex
         if( ( iEndVertex == nullptr ) && mPointBuffer.size() )
         {
             BLMatrix2D& cubicPathInverseWorldMatrix = mCubicPath->GetInverseWorldMatrix();
-            ::ULIS::FVec2D lastPointCoords = mPointBuffer.back().coords;
-            BLPoint localPoint = { cubicPathInverseWorldMatrix.map_point( lastPointCoords.x
-                                                                       , lastPointCoords.y ) };
+            FVector2D lastPointCoords = mPointBuffer.back().coords;
+            BLPoint localPoint = { cubicPathInverseWorldMatrix.map_point( lastPointCoords.X
+                                                                       , lastPointCoords.Y ) };
 
             newSegment->GetVertex(1)->Set( localPoint.x, localPoint.y );
         }
@@ -160,12 +160,12 @@ FOdysseyVectorPathTracer::GetEdgeChainLength()
  *
  */
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorPathTracer::GetSamplePointAtParameter( double iEdgeChainLength, double iAt )
 {
     double cumulEdgeLength = 0.0f;
     double ti, tf = 0.0f;
-    ::ULIS::FVec2D samplePoint;
+    FVector2D samplePoint = FVector2D::ZeroVector;
 
     for( int i = 0; i < mEdgeBuffer.size(); i++ )
     {
@@ -189,94 +189,94 @@ FOdysseyVectorPathTracer::GetSamplePointAtParameter( double iEdgeChainLength, do
 }
 
 void
-FOdysseyVectorPathTracer::AdjustBezier( ::ULIS::FVec2D iBezier[4], double iEdgeChainLength )
+FOdysseyVectorPathTracer::AdjustBezier( FVector2D iBezier[4], double iEdgeChainLength )
 {
-    ::ULIS::FVec2D expectedPoint = CubicBezierPointAtParameter( iBezier[0]
-                                                              , iBezier[1]
-                                                              , iBezier[2]
-                                                              , iBezier[3]
-                                                              , 0.5f );
-    ::ULIS::FVec2D sampledPoint = GetSamplePointAtParameter( iEdgeChainLength, 0.5f );
+    FVector2D expectedPoint = ::ULIS::CubicBezierPointAtParameter( iBezier[0]
+                                                                 , iBezier[1]
+                                                                 , iBezier[2]
+                                                                 , iBezier[3]
+                                                                 , 0.5f );
+    FVector2D sampledPoint = GetSamplePointAtParameter( iEdgeChainLength, 0.5f );
 
     AdjustBezierHandle( iBezier, expectedPoint, sampledPoint, 0 );
     AdjustBezierHandle( iBezier, expectedPoint, sampledPoint, 3 );
 }
 
 void
-FOdysseyVectorPathTracer::AdjustBezierHandle( ::ULIS::FVec2D iBezier[4]
-                                            , ::ULIS::FVec2D& iExpectedPoint
-                                            , ::ULIS::FVec2D& iSampledPoint
+FOdysseyVectorPathTracer::AdjustBezierHandle( FVector2D iBezier[4]
+                                            , FVector2D& iExpectedPoint
+                                            , FVector2D& iSampledPoint
                                             , uint32 iAt )
 {
     uint32 pointID = iAt;
     uint32 handleID = ( iAt == 0 ) ? 1 : 2;
 //    double totalLinkLength = GetTotalSampleLinkLength();
 
-//     ::ULIS::FVec2D expectedPoint = CubicBezierPointAtParameter( iBezier[0]
+//     FVector2D expectedPoint = CubicBezierPointAtParameter( iBezier[0]
 //                                                               , iBezier[1]
 //                                                               , iBezier[2]
 //                                                               , iBezier[3]
 //                                                               , 0.5f );
-    //::ULIS::FVec2D sampledPoint = GetSamplePointAtParameter( totalLinkLength, 0.5f );
-    ::ULIS::FVec2D& endPoint = iBezier[pointID];
-    ::ULIS::FVec2D& handlePoint = iBezier[handleID];
-    ::ULIS::FVec2D endPointToExpectedPoint = iExpectedPoint - endPoint;
-    ::ULIS::FVec2D endPointToSampledPoint = iSampledPoint - endPoint;
-    ::ULIS::FVec2D endPointToHandlePoint = handlePoint - endPoint;
+    //FVector2D sampledPoint = GetSamplePointAtParameter( totalLinkLength, 0.5f );
+    FVector2D& endPoint = iBezier[pointID];
+    FVector2D& handlePoint = iBezier[handleID];
+    FVector2D endPointToExpectedPoint = iExpectedPoint - endPoint;
+    FVector2D endPointToSampledPoint = iSampledPoint - endPoint;
+    FVector2D endPointToHandlePoint = handlePoint - endPoint;
 
-    if ( endPointToExpectedPoint.DistanceSquared()
-      && endPointToSampledPoint.DistanceSquared()
-      && endPointToHandlePoint.DistanceSquared() )
+    if ( endPointToExpectedPoint.SquaredLength()
+      && endPointToSampledPoint.SquaredLength()
+      && endPointToHandlePoint.SquaredLength() )
     {
-        ::ULIS::FVec2D direction = endPointToHandlePoint;
+        FVector2D direction = endPointToHandlePoint;
         endPointToExpectedPoint.Normalize();
         endPointToSampledPoint.Normalize();
         endPointToHandlePoint.Normalize();
 
-        double dot0 = endPointToHandlePoint.DotProduct( endPointToExpectedPoint );
+        double dot0 = FVector2D::DotProduct( endPointToHandlePoint, endPointToExpectedPoint );
         double angle0 = acos( ULIS::FMath::Clamp<double>( dot0, -1.0f, 1.0f ) );
-        double dot1 = endPointToHandlePoint.DotProduct( endPointToSampledPoint );
+        double dot1 = FVector2D::DotProduct( endPointToHandlePoint, endPointToSampledPoint );
         double angle1 = acos( ULIS::FMath::Clamp<double>( dot1, -1.0f, 1.0f ) );
 
         if ( angle1 > 0.1f )
         {
             double ratio = angle0 / angle1;
 
-            handlePoint.x = endPoint.x + ( direction.x * ratio );
-            handlePoint.y = endPoint.y + ( direction.y * ratio );
+            handlePoint.X = endPoint.X + ( direction.X * ratio );
+            handlePoint.Y = endPoint.Y + ( direction.Y * ratio );
         }
     }
 }
 
 bool
-FOdysseyVectorPathTracer::TestBezier( ::ULIS::FVec2D iBezier[4] )
+FOdysseyVectorPathTracer::TestBezier( FVector2D iBezier[4] )
 {
     // take 3 sample points are check how far they are from the edges
-    ::ULIS::FVec2D samples[9] = { ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.10f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.20f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.30f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.40f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.50f )
+    FVector2D samples[9] = { ::ULIS::CubicBezierPointAtParameter( iBezier[0]
+                                                                , iBezier[1]
+                                                                , iBezier[2]
+                                                                , iBezier[3]
+                                                                , 0.10f )
+                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
+                                                                , iBezier[1]
+                                                                , iBezier[2]
+                                                                , iBezier[3]
+                                                                , 0.20f )
+                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
+                                                                , iBezier[1]
+                                                                , iBezier[2]
+                                                                , iBezier[3]
+                                                                , 0.30f )
+                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
+                                                                , iBezier[1]
+                                                                , iBezier[2]
+                                                                , iBezier[3]
+                                                                , 0.40f )
+                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
+                                                                , iBezier[1]
+                                                                , iBezier[2]
+                                                                , iBezier[3]
+                                                                , 0.50f )
                                 , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
                                                                      , iBezier[1]
                                                                      , iBezier[2]
@@ -341,14 +341,14 @@ FOdysseyVectorPathTracer::MakeBezier( bool iForce )
 {
     FTracerRecord* firstRecord = &mRecordBuffer.front();
     FTracerRecord* lastRecord = &mRecordBuffer.back();
-    ::ULIS::FVec2D& firstRecordCoords = firstRecord->coords;
-    ::ULIS::FVec2D& lastRecordCoords = lastRecord->coords;
+    FVector2D& firstRecordCoords = firstRecord->coords;
+    FVector2D& lastRecordCoords = lastRecord->coords;
     FTracerEdge* firstEdge = &mEdgeBuffer.front();
     FTracerEdge* lastEdge = &mEdgeBuffer.back();
     double edgeChainLength = GetEdgeChainLength();
-    ::ULIS::FVec2D firstEdgeVector = firstRecord->smooth ? mSmoothVector * edgeChainLength * 0.33f
+    FVector2D firstEdgeVector = firstRecord->smooth ? mSmoothVector * edgeChainLength * 0.33f
                                                             : firstEdge->vector * edgeChainLength * 0.33f;
-    ::ULIS::FVec2D lastEdgeVector = lastEdge->vector * edgeChainLength * 0.33f;
+    FVector2D lastEdgeVector = lastEdge->vector * edgeChainLength * 0.33f;
 
     //UE_LOG(LogTemp,Warning,TEXT("mRecordBuffer:%d mEdgeBuffer:%d %f"),mPointBuffer.size(), mRecordBuffer.size(),mEdgeBuffer.size(),edgeChainLength);
 
@@ -390,7 +390,7 @@ FOdysseyVectorPathTracer::MakeBezier( bool iForce )
             FTracerEdge* anteEdge = &mEdgeBuffer[mEdgeBuffer.size()-2];
             static double limit = 0.99939082701f; // cos( 2deg );
 
-            if( ( anteEdge->vector.DotProduct( lastEdge->vector ) < limit ) || ( TestBezier( mCandidateBezier.pt ) == false ) )
+            if( ( FVector2D::DotProduct( anteEdge->vector, lastEdge->vector ) < limit ) || ( TestBezier( mCandidateBezier.pt ) == false ) )
             {
                 return false;
             }
@@ -469,11 +469,11 @@ FOdysseyVectorVertex*
 FOdysseyVectorPathTracer::CommitVertex( bool iIsHandleAligned )
 {
     BLMatrix2D& cubicPathInverseWorldMatrix = mCubicPath->GetInverseWorldMatrix();
-    BLPoint localPoint = { cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[3].x
-                                                               , mBestBezier.pt[3].y ) };
+    BLPoint localPoint = { cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[3].X
+                                                               , mBestBezier.pt[3].Y ) };
     BLPoint localVector = cubicPathInverseWorldMatrix.map_vector( mBestBezier.lastRecordRadius * 0.7071f
                                                                , mBestBezier.lastRecordRadius * 0.7071f );
-    double localRadius = ::ULIS::FVec2D( localVector.x, localVector.y ).Distance();
+    double localRadius = FVector2D( localVector.x, localVector.y ).Length();
     FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( localPoint.x
                                                               , localPoint.y
                                                               , localRadius );
@@ -490,9 +490,9 @@ FOdysseyVectorPathTracer::SetupAlignment( FOdysseyVectorSegment* Segment0
                                         , FOdysseyVectorVertex* Vertex
                                         , FOdysseyVectorSegment* Segment1 )
 {
-    ::ULIS::FVec2D Segment0Vector = Segment0->GetVectorFromVertex( Vertex, true );
-    ::ULIS::FVec2D Segment1Vector = Segment1->GetVectorFromVertex( Vertex, true );
-    double DotProduct = Segment1Vector.DotProduct( - Segment0Vector );
+    FVector2D Segment0Vector = Segment0->GetVectorFromVertex( Vertex, true );
+    FVector2D Segment1Vector = Segment1->GetVectorFromVertex( Vertex, true );
+    double DotProduct = FVector2D::DotProduct( Segment1Vector, - Segment0Vector );
 
     if ( DotProduct > mDotLimit )
     {
@@ -511,10 +511,10 @@ FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
     if( iEndVertex != iPreviousVertex )
     {
         BLMatrix2D& cubicPathInverseWorldMatrix = mCubicPath->GetInverseWorldMatrix();
-        BLPoint localHandlePoint[2] = { cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[1].x
-                                                                            , mBestBezier.pt[1].y )
-                                      , cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[2].x
-                                                                            , mBestBezier.pt[2].y ) };
+        BLPoint localHandlePoint[2] = { cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[1].X
+                                                                            , mBestBezier.pt[1].Y )
+                                      , cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[2].X
+                                                                            , mBestBezier.pt[2].Y ) };
         FOdysseyVectorSegmentCubic* newCubicSegment = new FOdysseyVectorSegmentCubic( mCubicPath
                                                                                     , iPreviousVertex
                                                                                     , localHandlePoint[0].x
@@ -532,29 +532,29 @@ FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
             if ( (PreviousSegment) && ( SetupAlignment( PreviousSegment, iPreviousVertex, newCubicSegment ) == true ) )
             {
                 FOdysseyVectorVertex* FirstVertex = PreviousSegment->GetVertex(0); //Get FIrst Vertex
-                ::ULIS::FVec2D FirstVertexCoords = FirstVertex->GetWorldCoords();
-                ::ULIS::FVec2D PreviousVertexCoords = iPreviousVertex->GetWorldCoords();
-                ::ULIS::FVec2D EndVertexCoords = iEndVertex->GetWorldCoords();
-                ::ULIS::FVec2D Direction = EndVertexCoords - FirstVertexCoords;
+                FVector2D FirstVertexCoords = FirstVertex->GetWorldCoords();
+                FVector2D PreviousVertexCoords = iPreviousVertex->GetWorldCoords();
+                FVector2D EndVertexCoords = iEndVertex->GetWorldCoords();
+                FVector2D Direction = EndVertexCoords - FirstVertexCoords;
 
-                if (Direction.Distance())
+                if (Direction.Length())
                 {
                     Direction.Normalize();
                     FOdysseyVectorHandleSegment* PreviousSegmentHandle = PreviousSegment->GetHandle(iPreviousVertex);
                     FOdysseyVectorHandleSegment* CurrentSegmentHandle = newCubicSegment->GetHandle(iPreviousVertex);
 
-                    ::ULIS::FVec2D PreviousSegmentHandleCoords = PreviousSegmentHandle->GetCoords();
-                    ::ULIS::FVec2D CurrentSegmentHandleCoords = CurrentSegmentHandle->GetCoords();
+                    FVector2D PreviousSegmentHandleCoords = PreviousSegmentHandle->GetCoords();
+                    FVector2D CurrentSegmentHandleCoords = CurrentSegmentHandle->GetCoords();
 
-                    //UE_LOG(LogTemp,Warning,TEXT("Direction:%f %f"),Direction.x, Direction.y);
-                    //UE_LOG(LogTemp,Warning,TEXT("PreviousSegmentHandleCoords:%f %f"),PreviousSegmentHandleCoords.x, PreviousSegmentHandleCoords.y);
-                    //UE_LOG(LogTemp,Warning,TEXT("CurrentSegmentHandleCoords:%f %f"),CurrentSegmentHandleCoords.x, CurrentSegmentHandleCoords.y);
+                    //UE_LOG(LogTemp,Warning,TEXT("Direction:%f %f"),Direction.X, Direction.Y);
+                    //UE_LOG(LogTemp,Warning,TEXT("PreviousSegmentHandleCoords:%f %f"),PreviousSegmentHandleCoords.X, PreviousSegmentHandleCoords.Y);
+                    //UE_LOG(LogTemp,Warning,TEXT("CurrentSegmentHandleCoords:%f %f"),CurrentSegmentHandleCoords.X, CurrentSegmentHandleCoords.Y);
 
-                    PreviousSegmentHandleCoords = Direction * -1 *(PreviousSegmentHandleCoords - PreviousVertexCoords).Distance() + PreviousVertexCoords;
-                    CurrentSegmentHandleCoords = Direction * (CurrentSegmentHandleCoords - PreviousVertexCoords).Distance() + PreviousVertexCoords;
+                    PreviousSegmentHandleCoords = Direction * -1 *(PreviousSegmentHandleCoords - PreviousVertexCoords).Length() + PreviousVertexCoords;
+                    CurrentSegmentHandleCoords = Direction * (CurrentSegmentHandleCoords - PreviousVertexCoords).Length() + PreviousVertexCoords;
 
-                    //UE_LOG(LogTemp,Warning,TEXT("PreviousSegmentHandleCoords:%f %f"),PreviousSegmentHandleCoords.x, PreviousSegmentHandleCoords.y);
-                    //UE_LOG(LogTemp,Warning,TEXT("CurrentSegmentHandleCoords:%f %f"),CurrentSegmentHandleCoords.x, CurrentSegmentHandleCoords.y);
+                    //UE_LOG(LogTemp,Warning,TEXT("PreviousSegmentHandleCoords:%f %f"),PreviousSegmentHandleCoords.X, PreviousSegmentHandleCoords.Y);
+                    //UE_LOG(LogTemp,Warning,TEXT("CurrentSegmentHandleCoords:%f %f"),CurrentSegmentHandleCoords.X, CurrentSegmentHandleCoords.Y);
 
                     PreviousSegmentHandle->SetCoordsSilent(PreviousSegmentHandleCoords);
                     CurrentSegmentHandle->SetCoordsSilent(CurrentSegmentHandleCoords);
@@ -593,7 +593,7 @@ FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
 
         mSmoothVector = mBestBezier.pt[3] - mBestBezier.pt[2];
 
-        if( mSmoothVector.Distance() )
+        if( mSmoothVector.Length() )
         {
             mSmoothVector.Normalize();
         }
@@ -607,44 +607,44 @@ FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
     return  nullptr;
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVectorPathTracer::GetRedrawRect()
 {
     if( mPointBuffer.size() )
     {
-        double xmin = mPointBuffer[0].coords.x
-             , ymin = mPointBuffer[0].coords.y
+        double xmin = mPointBuffer[0].coords.X
+             , ymin = mPointBuffer[0].coords.Y
              , xmax = xmin
              , ymax = ymin;
         double maxRadius = mPointBuffer[0].radius;
 
         for( int i = 1; i < mPointBuffer.size(); i++ )
         {
-            if( mPointBuffer[i].coords.x < xmin ) xmin = mPointBuffer[i].coords.x;
-            if( mPointBuffer[i].coords.x > xmax ) xmax = mPointBuffer[i].coords.x;
-            if( mPointBuffer[i].coords.y < ymin ) ymin = mPointBuffer[i].coords.y;
-            if( mPointBuffer[i].coords.y > ymax ) ymax = mPointBuffer[i].coords.y;
+            if( mPointBuffer[i].coords.X < xmin ) xmin = mPointBuffer[i].coords.X;
+            if( mPointBuffer[i].coords.X > xmax ) xmax = mPointBuffer[i].coords.X;
+            if( mPointBuffer[i].coords.Y < ymin ) ymin = mPointBuffer[i].coords.Y;
+            if( mPointBuffer[i].coords.Y > ymax ) ymax = mPointBuffer[i].coords.Y;
 
             if( mPointBuffer[i].radius > maxRadius ) maxRadius = mPointBuffer[i].radius;
         }
 
         for( int i = 0; i < mRecordBuffer.size(); i++ )
         {
-            if( mRecordBuffer[i].coords.x < xmin ) xmin = mRecordBuffer[i].coords.x;
-            if( mRecordBuffer[i].coords.x > xmax ) xmax = mRecordBuffer[i].coords.x;
-            if( mRecordBuffer[i].coords.y < ymin ) ymin = mRecordBuffer[i].coords.y;
-            if( mRecordBuffer[i].coords.y > ymax ) ymax = mRecordBuffer[i].coords.y;
+            if( mRecordBuffer[i].coords.X < xmin ) xmin = mRecordBuffer[i].coords.X;
+            if( mRecordBuffer[i].coords.X > xmax ) xmax = mRecordBuffer[i].coords.X;
+            if( mRecordBuffer[i].coords.Y < ymin ) ymin = mRecordBuffer[i].coords.Y;
+            if( mRecordBuffer[i].coords.Y > ymax ) ymax = mRecordBuffer[i].coords.Y;
 
             if( mRecordBuffer[i].radius > maxRadius ) maxRadius = mRecordBuffer[i].radius;
         }
 
-        return ::ULIS::FRectD::FromMinMax( xmin - maxRadius
-                                         , ymin - maxRadius
-                                         , xmax + maxRadius
-                                         , ymax + maxRadius );
+        return FBox2D( FVector2D( xmin - maxRadius
+                                , ymin - maxRadius )
+                     , FVector2D( xmax + maxRadius
+                                , ymax + maxRadius ) );
     }
 
-    return ::ULIS::FRectD( 0, 0, 0, 0 );
+    return FBox2D( ForceInit );
 }
 
 FOdysseyVectorSegment*
@@ -668,15 +668,15 @@ FOdysseyVectorPathTracer::Trace( FOdysseyVectorVertex* iPreviousVertex
         FTracerRecord* lastRecord = mRecordBuffer.size() ? &mRecordBuffer.back() : nullptr;
         uint32 indexi = indexn - 1;
 
-        if( ::ULIS::FVec2D( lastRecord->coords.x - iWorldX
-                          , lastRecord->coords.y - iWorldY ).Distance() > mSampleDistance )
+        if( FVector2D( lastRecord->coords.X - iWorldX
+                     , lastRecord->coords.Y - iWorldY ).Length() > mSampleDistance )
         {
             uint32 edgeCount = mEdgeBuffer.size();
             FTracerEdge* lastEdge = edgeCount ? &mEdgeBuffer.back() : nullptr;
             FTracerRecord newRecord = FTracerRecord( mPointID, iWorldX, iWorldY, iRadius );
             FTracerEdge newEdge = FTracerEdge( lastRecord->id
-                                             , lastRecord->coords.x
-                                             , lastRecord->coords.y
+                                             , lastRecord->coords.X
+                                             , lastRecord->coords.Y
                                              , iWorldX
                                              , iWorldY
                                              , lastRecord->radius
@@ -687,7 +687,7 @@ FOdysseyVectorPathTracer::Trace( FOdysseyVectorVertex* iPreviousVertex
             // detect if smooth or not
             if( lastEdge )
             {
-                if ( lastEdge->vector.DotProduct( newEdge.vector ) > mDotLimit )
+                if ( FVector2D::DotProduct( lastEdge->vector, newEdge.vector ) > mDotLimit )
                 {
                     lastRecord->smooth = true;
                 }

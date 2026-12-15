@@ -96,7 +96,10 @@ FOdysseyVectorBlock::Render( ::ULIS::FBlock& ioBlock, const ::ULIS::FRectI& iRec
         BLContextCreateInfo createInfo{};
         createInfo.thread_count = FPlatformMisc::NumberOfCoresIncludingHyperthreads();
         mBLContext->begin(*mBLImage, createInfo);
-        mEngine.Render( mBLContext.Get(), iRect, mVectorCell.Get(), iDrawingFlags);
+        mEngine.Render( mBLContext.Get()
+                      , FBox2D( FVector2D( iRect.x, iRect.y ), FVector2D( iRect.x + iRect.w, iRect.y + iRect.h ) )
+                      , mVectorCell.Get()
+                      , iDrawingFlags );
         mBLContext->end();
 
         if ( iRect.Area() )
@@ -310,11 +313,12 @@ FOdysseyVectorBlock::SetState(eBlockState iState)
 */
 
 void
-FOdysseyVectorBlock::Invalidate( const ::ULIS::FRectD& iRect, bool iIsInteractive)
+FOdysseyVectorBlock::Invalidate( const FBox2D& iRect, bool iIsInteractive)
 {
-    ::ULIS::FRectD sanitizedRectD = mEngine.SanitizeRect( iRect, mWidth, mHeight );
+    FIntRect sanitizedRect = mEngine.SanitizeRect( iRect, mWidth, mHeight );
 
-    mSanitizedRect = sanitizedRectD;
+    // the raster side (ULIS blocks) still works with ULIS rectangles
+    mSanitizedRect = ::ULIS::FRectI( sanitizedRect.Min.X, sanitizedRect.Min.Y, sanitizedRect.Width(), sanitizedRect.Height() );
 
     if (!mNeedsRender)
     {

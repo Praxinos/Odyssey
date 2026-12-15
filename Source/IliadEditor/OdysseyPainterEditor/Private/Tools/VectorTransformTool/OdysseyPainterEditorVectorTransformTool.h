@@ -109,18 +109,18 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorTransformTool : public
         std::list<FInbetweenerBreakdown*> mTransformedBreakdownList;
         FOdysseyPainterEditorVectorTransformToolHUD* mTransformHUD;
         std::vector<FOdysseyVectorVertex*> mTransformedVertexArray;
-        std::vector<::ULIS::FVec2D> mTransformedVertexPositionArray;
+        std::vector<FVector2D> mTransformedVertexPositionArray;
         std::vector<FOdysseyVectorHandleSegment*> mTransformedHandleArray;
-        std::vector<::ULIS::FVec2D> mTransformedHandlePositionArray;
+        std::vector<FVector2D> mTransformedHandlePositionArray;
         FOdysseyVectorUndo* mUndo;
 
-        ::ULIS::FVec2D* mPickedPivot;
+        FVector2D* mPickedPivot;
         bool mDragging;
         FVector2D mScreenMouseAtDown;
-        ::ULIS::FVec2D mMouseAtDown;
+        FVector2D mMouseAtDown = FVector2D::ZeroVector;
         BLMatrix2D mSpaceMatrix;
         BLMatrix2D mInverseSpaceMatrix;
-        ::ULIS::FVec2D mSpaceGizmo;
+        FVector2D mSpaceGizmo = FVector2D::ZeroVector;
         std::vector<TransformedObject> mTransformedObjectBuffer;
         std::vector<TransformedBreakdown> mTransformedBreakdownBuffer;
         double mScalingRatioX;

@@ -83,74 +83,74 @@ FOdysseyVectorHUD::DrawSourceGrid( BLContext* iBLContext )
 */
 
 // static
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorHUD::GetBucketPosition( FOdysseyVectorBucket* iBucket, bool iWorld )
 {
-    ::ULIS::FVec2D& bucketCoords = iBucket->GetCoords();
+    FVector2D& bucketCoords = iBucket->GetCoords();
 
     if( iWorld )
     {
         FOdysseyVectorObject* ownerObject = iBucket->GetOwner();
         BLMatrix2D& worldMatrix = ownerObject->GetWorldMatrix();
-        BLPoint worldPosition = worldMatrix.map_point( bucketCoords.x, bucketCoords.y );
+        BLPoint worldPosition = worldMatrix.map_point( bucketCoords.X, bucketCoords.Y );
 
-        return ::ULIS::FVec2D( worldPosition.x, worldPosition.y );
+        return FVector2D( worldPosition.x, worldPosition.y );
     }
 
     return bucketCoords;
 }
 
 // static
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorHUD::GetBucketRadialHandlePosition( FOdysseyVectorBucket* iBucket, bool iWorld )
 {
-    ::ULIS::FVec2D radialHandleCoords = iBucket->GetCoords() + iBucket->GetRadialOffset();
+    FVector2D radialHandleCoords = iBucket->GetCoords() + iBucket->GetRadialOffset();
 
-    radialHandleCoords.x += iBucket->GetRadialRadius();
+    radialHandleCoords.X += iBucket->GetRadialRadius();
 
     if( iWorld )
     {
         FOdysseyVectorObject* ownerObject = iBucket->GetOwner();
         BLMatrix2D& worldMatrix = ownerObject->GetWorldMatrix();
-        BLPoint worldPosition = worldMatrix.map_point( radialHandleCoords.x, radialHandleCoords.y );
+        BLPoint worldPosition = worldMatrix.map_point( radialHandleCoords.X, radialHandleCoords.Y );
 
-        return ::ULIS::FVec2D( worldPosition.x, worldPosition.y );
+        return FVector2D( worldPosition.x, worldPosition.y );
     }
 
     return radialHandleCoords;
 }
 
 // static
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorHUD::GetBucketRadialPosition( FOdysseyVectorBucket* iBucket, bool iWorld )
 {
-    ::ULIS::FVec2D radialCoords = iBucket->GetCoords() + iBucket->GetRadialOffset();
+    FVector2D radialCoords = iBucket->GetCoords() + iBucket->GetRadialOffset();
 
     if( iWorld )
     {
         FOdysseyVectorObject* ownerObject = iBucket->GetOwner();
         BLMatrix2D& worldMatrix = ownerObject->GetWorldMatrix();
-        BLPoint worldPosition = worldMatrix.map_point( radialCoords.x, radialCoords.y );
+        BLPoint worldPosition = worldMatrix.map_point( radialCoords.X, radialCoords.Y );
 
-        return ::ULIS::FVec2D( worldPosition.x, worldPosition.y );
+        return FVector2D( worldPosition.x, worldPosition.y );
     }
 
     return radialCoords;
 }
 
 // static
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorHUD::GetBucketHandleVector( FOdysseyVectorBucket* iBucket, bool iWorld )
 {
     double a = iBucket->GetRotation();
-    ::ULIS::FVec2D handleVector = ::ULIS::FVec2D( cos( a ), sin( a ) );
+    FVector2D handleVector = FVector2D( cos( a ), sin( a ) );
 
     if( iWorld )
     {
         FOdysseyVectorObject* ownerObject = iBucket->GetOwner();
         BLMatrix2D& worldMatrix = ownerObject->GetWorldMatrix();
-        BLPoint worldVector = worldMatrix.map_vector( handleVector.x, handleVector.y );
-        ::ULIS::FVec2D normalizedVector = ::ULIS::FVec2D( worldVector.x, worldVector.y );
+        BLPoint worldVector = worldMatrix.map_vector( handleVector.X, handleVector.Y );
+        FVector2D normalizedVector = FVector2D( worldVector.x, worldVector.y );
 
         normalizedVector.Normalize();
 

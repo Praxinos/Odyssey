@@ -122,21 +122,21 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::PickRouteFromTag( FOdysseyVectorTa
     {
         for( FInbetweenerTrajectory& trajectory : route->GetTrajectoryBuffer() )
         {
-            ::ULIS::FVec2D* trajectoryLocalBezier = trajectory.GetCubicBezier();
-            ::ULIS::FVec2D trajectoryWorldBezier[4] = { FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[0] )
-                                                      , FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[1] )
-                                                      , FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[2] )
-                                                      , FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[3] ) };
+            FVector2D* trajectoryLocalBezier = trajectory.GetCubicBezier();
+            FVector2D trajectoryWorldBezier[4] = { FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[0] )
+                                                 , FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[1] )
+                                                 , FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[2] )
+                                                 , FOdysseyVector::MapPoint( ownerWorldMatrix, trajectoryLocalBezier[3] ) };
             FVector2D trajectoryHUDBezier[4] = { TextureToHUD( trajectoryWorldBezier[0] )
                                                , TextureToHUD( trajectoryWorldBezier[1] )
                                                , TextureToHUD( trajectoryWorldBezier[2] )
                                                , TextureToHUD( trajectoryWorldBezier[3] ) };
 
-            double absoluteT = FOdysseyVector::CubicBezierHitTest( ::ULIS::FVec2D( pickHUDPoint.X, pickHUDPoint.Y )
-                                                                 , ::ULIS::FVec2D( trajectoryHUDBezier[0].X, trajectoryHUDBezier[0].Y )
-                                                                 , ::ULIS::FVec2D( trajectoryHUDBezier[1].X, trajectoryHUDBezier[0].Y )
-                                                                 , ::ULIS::FVec2D( trajectoryHUDBezier[2].X, trajectoryHUDBezier[0].Y )
-                                                                 , ::ULIS::FVec2D( trajectoryHUDBezier[3].X, trajectoryHUDBezier[0].Y )
+            double absoluteT = FOdysseyVector::CubicBezierHitTest( FVector2D( pickHUDPoint.X, pickHUDPoint.Y )
+                                                                 , FVector2D( trajectoryHUDBezier[0].X, trajectoryHUDBezier[0].Y )
+                                                                 , FVector2D( trajectoryHUDBezier[1].X, trajectoryHUDBezier[0].Y )
+                                                                 , FVector2D( trajectoryHUDBezier[2].X, trajectoryHUDBezier[0].Y )
+                                                                 , FVector2D( trajectoryHUDBezier[3].X, trajectoryHUDBezier[0].Y )
                                                                  , 16
                                                                  , iPickingRadius );
             if( absoluteT >= 0.0f )
@@ -186,9 +186,9 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::PickHandleFromTag( FOdysseyVectorT
     {
         for( FInbetweenerTrajectory& trajectory : route->GetTrajectoryBuffer() )
         {
-            ::ULIS::FVec2D* cubicBezier = trajectory.GetCubicBezier();
-            ::ULIS::FVec2D p1World = FOdysseyVector::MapPoint( ownerWorldMatrix, cubicBezier[1].x, cubicBezier[1].y );
-            ::ULIS::FVec2D p2World = FOdysseyVector::MapPoint( ownerWorldMatrix, cubicBezier[2].x, cubicBezier[2].y );
+            FVector2D* cubicBezier = trajectory.GetCubicBezier();
+            FVector2D p1World = FOdysseyVector::MapPoint( ownerWorldMatrix, cubicBezier[1].X, cubicBezier[1].Y );
+            FVector2D p2World = FOdysseyVector::MapPoint( ownerWorldMatrix, cubicBezier[2].X, cubicBezier[2].Y );
             FVector2D p1HUD = TextureToHUD( p1World );
             FVector2D p2HUD = TextureToHUD( p2World );
 
@@ -245,19 +245,19 @@ PickStepFromTag( FOdysseyVectorTagInbetweener* iInbetweenerTag
     {
         for( FInbetweenerTrajectory& trajectory : route->GetTrajectoryBuffer() )
         {
-            ::ULIS::FVec2D* cubicBezier = trajectory.GetCubicBezier();
-            BLPoint p0World = ownerWorldMatrix.map_point( cubicBezier[0].x, cubicBezier[0].y );
-            BLPoint p3World = ownerWorldMatrix.map_point( cubicBezier[3].x, cubicBezier[3].y );
+            FVector2D* cubicBezier = trajectory.GetCubicBezier();
+            BLPoint p0World = ownerWorldMatrix.map_point( cubicBezier[0].X, cubicBezier[0].Y );
+            BLPoint p3World = ownerWorldMatrix.map_point( cubicBezier[3].X, cubicBezier[3].Y );
 
 
-            if( ( ::ULIS::FVec2D( p0World.x, p0World.y )
-                - ::ULIS::FVec2D( iWorldX  , iWorldY   ) ).Distance() <= iPickingRadius )
+            if( ( FVector2D( p0World.x, p0World.y )
+                - FVector2D( iWorldX  , iWorldY   ) ).Length() <= iPickingRadius )
             {
                 return trajectory.GetStep(0);
             }
 
-            if( ( ::ULIS::FVec2D( p3World.x, p3World.y )
-                - ::ULIS::FVec2D( iWorldX  , iWorldY   ) ).Distance() <= iPickingRadius )
+            if( ( FVector2D( p3World.x, p3World.y )
+                - FVector2D( iWorldX  , iWorldY   ) ).Length() <= iPickingRadius )
             {
                 return trajectory.GetStep(1);
             }
@@ -281,22 +281,22 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::PickWaypoint( FOdysseyVectorTagInb
         {
             for( FInbetweenerTrajectory& trajectory : route->GetTrajectoryBuffer() )
             {
-                ::ULIS::FVec2D* cubicBezier = trajectory.GetCubicBezier();
+                FVector2D* cubicBezier = trajectory.GetCubicBezier();
 
                 for( uint32 i = 1; i < trajectory.GetWaypointBuffer().size() - 1; i++ )
                 {
                     FInbetweenerWaypoint& waypoint = trajectory.GetWaypointBuffer()[i];
                     // spacing is linear, unlike cubic t value. We have to find the correct t value for a given spacing
                     double cubicT = trajectory.GetCubicT( waypoint.GetT() );
-                    ::ULIS::FVec2D waypointAt = ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( cubicBezier[0]
-                                                                                                   , cubicBezier[1]
-                                                                                                   , cubicBezier[2]
-                                                                                                   , cubicBezier[3]
-                                                                                                   , cubicT );
-                    BLPoint waypointWorld = ownerWorldMatrix.map_point( waypointAt.x, waypointAt.y );
+                    FVector2D waypointAt = ::ULIS::CubicBezierPointAtParameter<FVector2D>( cubicBezier[0]
+                                                                                         , cubicBezier[1]
+                                                                                         , cubicBezier[2]
+                                                                                         , cubicBezier[3]
+                                                                                         , cubicT );
+                    BLPoint waypointWorld = ownerWorldMatrix.map_point( waypointAt.X, waypointAt.Y );
 
-                    if( ( ::ULIS::FVec2D( waypointWorld.x, waypointWorld.y )
-                        - ::ULIS::FVec2D( iWorldX  , iWorldY   ) ).Distance() <= iPickingRadius )
+                    if( ( FVector2D( waypointWorld.x, waypointWorld.y )
+                        - FVector2D( iWorldX  , iWorldY   ) ).Length() <= iPickingRadius )
                     {
                         return &waypoint;
                     }
@@ -313,22 +313,22 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::DrawQuad( const FOdysseyHUDElement
                                                       , const FLinearColor& iColor
                                                       , FInbetweenerQuad* iQuad )
 {
-    ::ULIS::FRectD quadBBox = iQuad->GetBBox( eInbetweenerPointPositionType::SourcePosition );
+    FBox2D quadBBox = iQuad->GetBBox( eInbetweenerPointPositionType::SourcePosition );
     FOdysseyVectorTagInbetweener* iInbetweenerTag = iQuad->GetGrid()->GetBreakdown()->GetInbetweenerTag();
     FInbetweenerPoint** points = iQuad->GetPoints();
-    ::ULIS::FVec2D position[4] = { points[0]->GetSourcePosition()
-                                 , points[1]->GetSourcePosition()
-                                 , points[2]->GetSourcePosition()
-                                 , points[3]->GetSourcePosition() };
+    FVector2D position[4] = { points[0]->GetSourcePosition()
+                            , points[1]->GetSourcePosition()
+                            , points[2]->GetSourcePosition()
+                            , points[3]->GetSourcePosition() };
     BLMatrix2D& worldMatrix = iInbetweenerTag->GetOwner()->GetWorldMatrix();
-    ::ULIS::FVec2D pointTexCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, position[0] )
-                                       , FOdysseyVector::MapPoint( worldMatrix, position[1] )
-                                       , FOdysseyVector::MapPoint( worldMatrix, position[2] )
-                                       , FOdysseyVector::MapPoint( worldMatrix, position[3] ) };
-    FVector2D pointHUDCoords[4] = { iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[0].x, pointTexCoords[0].y ) )
-                                  , iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[1].x, pointTexCoords[1].y ) )
-                                  , iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[2].x, pointTexCoords[2].y ) )
-                                  , iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[3].x, pointTexCoords[3].y ) ) };
+    FVector2D pointTexCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, position[0] )
+                                  , FOdysseyVector::MapPoint( worldMatrix, position[1] )
+                                  , FOdysseyVector::MapPoint( worldMatrix, position[2] )
+                                  , FOdysseyVector::MapPoint( worldMatrix, position[3] ) };
+    FVector2D pointHUDCoords[4] = { iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[0].X, pointTexCoords[0].Y ) )
+                                  , iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[1].X, pointTexCoords[1].Y ) )
+                                  , iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[2].X, pointTexCoords[2].Y ) )
+                                  , iParams.mTextureToHUD.Execute( FVector2D( pointTexCoords[3].X, pointTexCoords[3].Y ) ) };
 
     DrawPrimitiveLine( iParams, pointHUDCoords[0], pointHUDCoords[1], iColor, 1.0f );
     DrawPrimitiveLine( iParams, pointHUDCoords[1], pointHUDCoords[2], iColor, 1.0f );
@@ -345,10 +345,10 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::DrawTrajectory( const FOdysseyHUDE
                                                             , FInbetweenerTrajectory* iTrajectory )
 {
     FInbetweenerQuad* quad = iTrajectory->GetQuad();
-    ::ULIS::FVec2D* cubicBezier = iTrajectory->GetCubicBezier();
+    FVector2D* cubicBezier = iTrajectory->GetCubicBezier();
     BLMatrix2D& ownerWorldMatrix = iInbetweenerTag->GetOwner()->GetWorldMatrix();
-    BLPoint p0TexCoords = ownerWorldMatrix.map_point( cubicBezier[0].x, cubicBezier[0].y );
-    BLPoint p3TexCoords = ownerWorldMatrix.map_point( cubicBezier[3].x, cubicBezier[3].y );
+    BLPoint p0TexCoords = ownerWorldMatrix.map_point( cubicBezier[0].X, cubicBezier[0].Y );
+    BLPoint p3TexCoords = ownerWorldMatrix.map_point( cubicBezier[3].X, cubicBezier[3].Y );
     FVector2D p0HUDCoords = iParams.mTextureToHUD.Execute( FVector2D( p0TexCoords.x, p0TexCoords.y ) );
     FVector2D p3HUDCoords = iParams.mTextureToHUD.Execute( FVector2D( p3TexCoords.x, p3TexCoords.y ) );
     static FLinearColor whiteColor = FLinearColor( 1.0f, 1.0f, 1.0f, 1.0f );
@@ -366,8 +366,8 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::DrawTrajectory( const FOdysseyHUDE
 
     if( iInbetweenerTag->GetInterpolationType() == eInbetweenerInterpolationType::ARAP )
     {
-        BLPoint p1TexCoords = ownerWorldMatrix.map_point( cubicBezier[1].x, cubicBezier[1].y );
-        BLPoint p2TexCoords = ownerWorldMatrix.map_point( cubicBezier[2].x, cubicBezier[2].y );
+        BLPoint p1TexCoords = ownerWorldMatrix.map_point( cubicBezier[1].X, cubicBezier[1].Y );
+        BLPoint p2TexCoords = ownerWorldMatrix.map_point( cubicBezier[2].X, cubicBezier[2].Y );
         FVector2D p1HUDCoords = iParams.mTextureToHUD.Execute( FVector2D( p1TexCoords.x, p1TexCoords.y ) );
         FVector2D p2HUDCoords = iParams.mTextureToHUD.Execute( FVector2D( p2TexCoords.x, p2TexCoords.y ) );
 
@@ -421,14 +421,14 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::DrawTrajectory( const FOdysseyHUDE
                 FInbetweenerWaypoint& waypoint = iTrajectory->GetWaypointBuffer()[i];
                 // spacing is linear, unlike cubic t value. We have to find the correct t value for a given spacing
                 double cubicT = iTrajectory->GetCubicT( waypoint.GetT() );
-                ::ULIS::FVec2D waypointAt = ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( cubicBezier[0]
-                                                                                               , cubicBezier[1]
-                                                                                               , cubicBezier[2]
-                                                                                               , cubicBezier[3]
-                                                                                               , cubicT );
-                ::ULIS::FVec2D waypointWorldCoords = FOdysseyVector::MapPoint( ownerWorldMatrix, waypointAt );
-                FVector2D waypointHUDCoords = iParams.mTextureToHUD.Execute( FVector2D( waypointWorldCoords.x
-                                                                                      , waypointWorldCoords.y ) );
+                FVector2D waypointAt = ::ULIS::CubicBezierPointAtParameter<FVector2D>( cubicBezier[0]
+                                                                                     , cubicBezier[1]
+                                                                                     , cubicBezier[2]
+                                                                                     , cubicBezier[3]
+                                                                                     , cubicT );
+                FVector2D waypointWorldCoords = FOdysseyVector::MapPoint( ownerWorldMatrix, waypointAt );
+                FVector2D waypointHUDCoords = iParams.mTextureToHUD.Execute( FVector2D( waypointWorldCoords.X
+                                                                                      , waypointWorldCoords.Y ) );
 
                 DrawPrimitiveVertex( iParams
                                    , waypointHUDCoords

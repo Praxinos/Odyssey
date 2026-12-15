@@ -91,7 +91,7 @@ FInbetweenerTrajectory::Update()
     double cubicT0 = 0.0f;
     double linearT0 = 0.0f;
     double stepT = 1.0f / FRACTIONCOUNT;
-    ::ULIS::FVec2D p0;
+    FVector2D p0 = FVector2D::ZeroVector;
     double cubicBezierLength;
     double totalFractionLength = 0.0f;
     std::vector<double> fractionLengthBuffer;
@@ -106,7 +106,7 @@ FInbetweenerTrajectory::Update()
                                                               , quadU
                                                               , quadV ) );
 
-    bezierLength = ( mCubicBezier[3] - mCubicBezier[0] ).Distance();
+    bezierLength = ( mCubicBezier[3] - mCubicBezier[0] ).Length();
 
     mCubicBezier[1] = mCubicBezier[0] + ( FOdysseyVector::MapVector( sourceLocalMatrix, mHandle[0].GetDirection() ) * mHandle[0].GetLengthRatio() * bezierLength );
     mCubicBezier[2] = mCubicBezier[3] + ( FOdysseyVector::MapVector( targetLocalMatrix, mHandle[1].GetDirection() ) * mHandle[1].GetLengthRatio() * bezierLength );
@@ -197,26 +197,26 @@ FInbetweenerTrajectory::GetCubicT( float iLinearT )
     return cubicT;
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerTrajectory::GetPointFromCubicT( float iCubicT )
 {
-    return ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( mCubicBezier[0]
-                                                              , mCubicBezier[1]
-                                                              , mCubicBezier[2]
-                                                              , mCubicBezier[3]
-                                                              , iCubicT );
+    return ::ULIS::CubicBezierPointAtParameter<FVector2D>( mCubicBezier[0]
+                                                         , mCubicBezier[1]
+                                                         , mCubicBezier[2]
+                                                         , mCubicBezier[3]
+                                                         , iCubicT );
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerTrajectory::GetPointFromLinearT( float iLinearT )
 {
     float cubicT = GetCubicT( iLinearT );
 
-    return ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( mCubicBezier[0]
-                                                              , mCubicBezier[1]
-                                                              , mCubicBezier[2]
-                                                              , mCubicBezier[3]
-                                                              , cubicT );
+    return ::ULIS::CubicBezierPointAtParameter<FVector2D>( mCubicBezier[0]
+                                                         , mCubicBezier[1]
+                                                         , mCubicBezier[2]
+                                                         , mCubicBezier[3]
+                                                         , cubicT );
 }
 
 FInbetweenerWaypoint*
@@ -256,7 +256,7 @@ FInbetweenerTrajectory::GetHandle( uint32 index )
     return &mHandle[index];
 }
 
-::ULIS::FVec2D*
+FVector2D*
 FInbetweenerTrajectory::GetCubicBezier()
 {
     return mCubicBezier;
@@ -283,8 +283,8 @@ FInbetweenerTrajectory::GetRoute()
 void
 FInbetweenerTrajectory::Reset()
 {
-    mHandle[0].Set( ::ULIS::FVec2D( 0.0f, 0.0f ), 0.0f );
-    mHandle[1].Set( ::ULIS::FVec2D( 0.0f, 0.0f ), 0.0f );
+    mHandle[0].Set( FVector2D( 0.0f, 0.0f ), 0.0f );
+    mHandle[1].Set( FVector2D( 0.0f, 0.0f ), 0.0f );
 
     for( FInbetweenerWaypoint& waypoint : mWaypointBuffer )
     {
@@ -293,7 +293,7 @@ FInbetweenerTrajectory::Reset()
 }
 
 void
-FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &iPointBuffer )
+FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &iPointBuffer )
 {
     const BLMatrix2D& sourceLocalMatrix = mBreakdown->GetSourceLocalMatrix();
     const BLMatrix2D& targetLocalMatrix = mBreakdown->GetTargetLocalMatrix();
@@ -301,18 +301,18 @@ FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &iPointBuff
     BLMatrix2D targetLocalInverseMatrix;
     double bezierLength;
     double handleRatio[2] = { 0.0f, 0.0f };
-    ::ULIS::FVec2D cubicBezier[4];
-    ::ULIS::FVec2D handleVector[2];
-    const ::ULIS::FVec2D* firstRecord = &iPointBuffer.front();
-    const ::ULIS::FVec2D* lastRecord  = &iPointBuffer.back();
+    FVector2D cubicBezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
+    FVector2D handleVector[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+    const FVector2D* firstRecord = &iPointBuffer.front();
+    const FVector2D* lastRecord  = &iPointBuffer.back();
     // Unit tangent vectors at endpoints
-    ::ULIS::FVec2D leftTangent  = (*(firstRecord + 1 )) - (*firstRecord);
-    ::ULIS::FVec2D rightTangent = (*(lastRecord  - 1 )) - (*lastRecord );
+    FVector2D leftTangent  = (*(firstRecord + 1 )) - (*firstRecord);
+    FVector2D rightTangent = (*(lastRecord  - 1 )) - (*lastRecord );
 
     BLMatrix2D::invert( sourceLocalInverseMatrix, sourceLocalMatrix );
     BLMatrix2D::invert( targetLocalInverseMatrix, targetLocalMatrix );
 
-    if( leftTangent.DistanceSquared() && rightTangent.DistanceSquared() )
+    if( leftTangent.SquaredLength() && rightTangent.SquaredLength() )
     {
         std::vector<double> uPrime;
 
@@ -339,8 +339,8 @@ FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &iPointBuff
         handleVector[0] = cubicBezier[1] - cubicBezier[0];
         handleVector[1] = cubicBezier[2] - cubicBezier[3];
 
-        double handleLength[2] = { handleVector[0].Distance()
-                                 , handleVector[1].Distance() };
+        double handleLength[2] = { handleVector[0].Length()
+                                 , handleVector[1].Length() };
 
         bezierLength = FOdysseyVector::GetCubicBezierApproximateLength( cubicBezier, 16 );
 
@@ -353,25 +353,25 @@ FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &iPointBuff
         if( handleLength[0] ) handleVector[0].Normalize();
         if( handleLength[1] ) handleVector[1].Normalize();
 
-        BLPoint vec0 = sourceLocalInverseMatrix.map_vector( handleVector[0].x, handleVector[0].y );
-        BLPoint vec1 = targetLocalInverseMatrix.map_vector( handleVector[1].x, handleVector[1].y );
+        BLPoint vec0 = sourceLocalInverseMatrix.map_vector( handleVector[0].X, handleVector[0].Y );
+        BLPoint vec1 = targetLocalInverseMatrix.map_vector( handleVector[1].X, handleVector[1].Y );
 
-        mHandle[0].Set( ::ULIS::FVec2D( vec0.x, vec0.y ), handleRatio[0] );
-        mHandle[1].Set( ::ULIS::FVec2D( vec1.x, vec1.y ), handleRatio[1] );
+        mHandle[0].Set( FVector2D( vec0.x, vec0.y ), handleRatio[0] );
+        mHandle[1].Set( FVector2D( vec1.x, vec1.y ), handleRatio[1] );
     }
 }
 
 // INRIA Style
 void
-FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &data
+FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &data
                                  , const std::vector<float> &u )
 {
     const BLMatrix2D& sourceLocalMatrix = mBreakdown->GetSourceLocalMatrix();
     const BLMatrix2D& targetLocalMatrix = mBreakdown->GetTargetLocalMatrix();
     BLMatrix2D sourceLocalInverseMatrix;
     BLMatrix2D targetLocalInverseMatrix;
-    ::ULIS::FVec2D cubicBezier[4];
-    ::ULIS::FVec2D handleVector[2];
+    FVector2D cubicBezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
+    FVector2D handleVector[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
     Eigen::Matrix4d M;  // bezier coeffs
     Eigen::MatrixXd T;  // param
     Eigen::MatrixXd D;  // data points
@@ -390,7 +390,7 @@ FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &data
     T = Eigen::MatrixXd(data.size(), 4);
     D = Eigen::MatrixXd(data.size(), 2);
     for (int i = 0; i < data.size(); ++i) {
-        D.row(i) = FInbetweenerPoint::VectorType( data[i].x, data[i].y );
+        D.row(i) = FInbetweenerPoint::VectorType( data[i].X, data[i].Y );
         T.coeffRef(i, 3) = 1.0;
         for (int j = 2; j >= 0; --j) {
             T.coeffRef(i, j) = u[i] * T.coeffRef(i, j + 1);
@@ -400,23 +400,23 @@ FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &data
     P = Eigen::MatrixXd(4, 2);
     P = (T * M).colPivHouseholderQr().solve(D);
 
-    cubicBezier[0].x = P.row(0).x();
-    cubicBezier[0].y = P.row(0).y();
+    cubicBezier[0].X = P.row(0).x();
+    cubicBezier[0].Y = P.row(0).y();
 
-    cubicBezier[1].x = P.row(1).x();
-    cubicBezier[1].y = P.row(1).y();
+    cubicBezier[1].X = P.row(1).x();
+    cubicBezier[1].Y = P.row(1).y();
 
-    cubicBezier[2].x = P.row(2).x();
-    cubicBezier[2].y = P.row(2).y();
+    cubicBezier[2].X = P.row(2).x();
+    cubicBezier[2].Y = P.row(2).y();
 
-    cubicBezier[3].x = P.row(3).x();
-    cubicBezier[3].y = P.row(3).y();
+    cubicBezier[3].X = P.row(3).x();
+    cubicBezier[3].Y = P.row(3).y();
 
     handleVector[0] = cubicBezier[1] - cubicBezier[0];
     handleVector[1] = cubicBezier[2] - cubicBezier[3];
 
-    double handleLength[2] = { handleVector[0].Distance()
-                             , handleVector[1].Distance() };
+    double handleLength[2] = { handleVector[0].Length()
+                             , handleVector[1].Length() };
 
     bezierLength = FOdysseyVector::GetCubicBezierApproximateLength( cubicBezier, 16 );
 
@@ -429,9 +429,9 @@ FInbetweenerTrajectory::FitBezier( const std::vector<::ULIS::FVec2D> &data
     if( handleLength[0] ) handleVector[0].Normalize();
     if( handleLength[1] ) handleVector[1].Normalize();
 
-    BLPoint vec0 = sourceLocalInverseMatrix.map_vector( handleVector[0].x, handleVector[0].y );
-    BLPoint vec1 = targetLocalInverseMatrix.map_vector( handleVector[1].x, handleVector[1].y );
+    BLPoint vec0 = sourceLocalInverseMatrix.map_vector( handleVector[0].X, handleVector[0].Y );
+    BLPoint vec1 = targetLocalInverseMatrix.map_vector( handleVector[1].X, handleVector[1].Y );
 
-    mHandle[0].Set( ::ULIS::FVec2D( vec0.x, vec0.y ), handleRatio[0] );
-    mHandle[1].Set( ::ULIS::FVec2D( vec1.x, vec1.y ), handleRatio[1] );
+    mHandle[0].Set( FVector2D( vec0.x, vec0.y ), handleRatio[0] );
+    mHandle[1].Set( FVector2D( vec1.x, vec1.y ), handleRatio[1] );
 }

@@ -37,7 +37,7 @@ class ODYSSEYVECTOR_API FInbetweenerTrajectory
         FInbetweenerHandleTrajectory* GetHandle( uint32 index );
         FInbetweenerQuad* GetQuad();
         void Update();
-        ::ULIS::FVec2D* GetCubicBezier();
+        FVector2D* GetCubicBezier();
         std::vector<FInbetweenerWaypoint>& GetWaypointBuffer();
         void Resize( uint32 iDrawingCount );
         FInbetweenerWaypoint* GetWaypoint( uint32 iIndex );
@@ -48,10 +48,10 @@ class ODYSSEYVECTOR_API FInbetweenerTrajectory
         FInbetweenerTrajectory* GetNext();
         FInbetweenerTrajectory* GetPrev();
         std::vector<Fraction>& GetFractionBuffer();
-        void FitBezier( const std::vector<::ULIS::FVec2D> &data );
-        ::ULIS::FVec2D GetPointFromLinearT( float iSpacingT );
-        ::ULIS::FVec2D GetPointFromCubicT( float iCubicT );
-        void FitBezier( const std::vector<::ULIS::FVec2D> &data
+        void FitBezier( const std::vector<FVector2D> &data );
+        FVector2D GetPointFromLinearT( float iSpacingT );
+        FVector2D GetPointFromCubicT( float iCubicT );
+        void FitBezier( const std::vector<FVector2D> &data
                       , const std::vector<float> &u );
         void Reset();
         double GetCubicT( float iLinearT );
@@ -64,6 +64,6 @@ class ODYSSEYVECTOR_API FInbetweenerTrajectory
         FInbetweenerBreakdown* mBreakdown;
         FInbetweenerStep* mStep[2];
         FInbetweenerHandleTrajectory mHandle[2];
-        ::ULIS::FVec2D mCubicBezier[4];
+        FVector2D mCubicBezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
         std::vector<Fraction> mFractionBuffer;
 };

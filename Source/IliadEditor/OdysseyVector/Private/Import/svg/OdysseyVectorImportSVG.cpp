@@ -112,26 +112,26 @@ static TCHAR* SkipCommaWhitespace( const TCHAR* iCommandArgs )
 }
 
 static TCHAR* ReadXY( const TCHAR* iCommandArgs
-                    , ::ULIS::FVec2D& coords
-                    , ::ULIS::FVec2D* referenceCoords )
+                    , FVector2D& coords
+                    , FVector2D* referenceCoords )
 {
     wchar_t* currentArg = (wchar_t*) iCommandArgs;
     TCHAR* currentArgChar = (TCHAR*) iCommandArgs;
 
     // wcstod is for wide chars. It should be portable on both windows and linux but I am unsure
     // about the result compared to the windows-only _tcstod function.
-    coords.x = std::wcstod( currentArg, &currentArg );
+    coords.X = std::wcstod( currentArg, &currentArg );
 
     currentArgChar = SkipCommaWhitespace( currentArgChar );
 
     // wcstod is for wide chars. It should be portable on both windows and linux but I am unsure
     // about the result compared to the windows-only _tcstod function.
-    coords.y = std::wcstod( currentArg, &currentArg );
+    coords.Y = std::wcstod( currentArg, &currentArg );
 
     if( referenceCoords )
     {
-        coords.x += referenceCoords->x;
-        coords.y += referenceCoords->y;
+        coords.X += referenceCoords->X;
+        coords.Y += referenceCoords->Y;
 
         //*referenceCoords = coords;
     }
@@ -188,8 +188,8 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandM( const TCHAR* iCom
 {
     FOdysseyVectorPath* processedPath = static_cast<FOdysseyVectorPath*>(mProcessedObject);
     TCHAR* currentArg = (TCHAR*) iCommandArgs;
-    ::ULIS::FVec2D referenceCoords = ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D absoluteCoords;
+    FVector2D referenceCoords = FVector2D( 0.0f, 0.0f );
+    FVector2D absoluteCoords = FVector2D::ZeroVector;
 
     if( ( iAbsolute == false ) && mLastVertex )
     {
@@ -198,10 +198,10 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandM( const TCHAR* iCom
 
     currentArg = ReadXY( currentArg, absoluteCoords, iAbsolute ? nullptr : &referenceCoords );
 
-    mLastVertex = new FOdysseyVectorVertex( absoluteCoords.x, absoluteCoords.y, 1.0f );
+    mLastVertex = new FOdysseyVectorVertex( absoluteCoords.X, absoluteCoords.Y, 1.0f );
     processedPath->AddVertex( mLastVertex );
 
-    UE_LOG(LogTemp, Warning, TEXT("Vertex: x:%f y:%f"), absoluteCoords.x, absoluteCoords.y );
+    UE_LOG(LogTemp, Warning, TEXT("Vertex: x:%f y:%f"), absoluteCoords.X, absoluteCoords.Y );
 
     return currentArg;
 }
@@ -214,10 +214,10 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandC( const TCHAR* iCom
     FOdysseyVectorSegmentCubic* cubicSegment;
     FOdysseyVectorPath* processedPath = static_cast<FOdysseyVectorPath*>(mProcessedObject);
     TCHAR* currentArg = (TCHAR*) iCommandArgs;
-    ::ULIS::FVec2D referenceCoords = ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D absoluteCoords1;
-    ::ULIS::FVec2D absoluteCoords2;
-    ::ULIS::FVec2D absoluteCoords3;
+    FVector2D referenceCoords = FVector2D( 0.0f, 0.0f );
+    FVector2D absoluteCoords1 = FVector2D::ZeroVector;
+    FVector2D absoluteCoords2 = FVector2D::ZeroVector;
+    FVector2D absoluteCoords3 = FVector2D::ZeroVector;
 
     if( ( iAbsolute == false ) && mLastVertex )
     {
@@ -231,15 +231,15 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandC( const TCHAR* iCom
     currentArg = ReadXY( currentArg, absoluteCoords3, iAbsolute ? nullptr : &referenceCoords );
 
     //UE_LOG(LogTemp, Warning, TEXT("x:%f y:%f"), x, y );
-    UE_LOG(LogTemp, Warning, TEXT("Cubic Segment x:%f y:%f | x:%f y:%f | x:%f y:%f"), absoluteCoords1.x, absoluteCoords1.y, absoluteCoords2.x, absoluteCoords2.y, absoluteCoords3.x, absoluteCoords3.y );
+    UE_LOG(LogTemp, Warning, TEXT("Cubic Segment x:%f y:%f | x:%f y:%f | x:%f y:%f"), absoluteCoords1.X, absoluteCoords1.Y, absoluteCoords2.X, absoluteCoords2.Y, absoluteCoords3.X, absoluteCoords3.Y );
 
-    vertex1 = new FOdysseyVectorVertex( absoluteCoords3.x, absoluteCoords3.y, 1.0f );
+    vertex1 = new FOdysseyVectorVertex( absoluteCoords3.X, absoluteCoords3.Y, 1.0f );
     cubicSegment = new FOdysseyVectorSegmentCubic( processedPath
                                                  , vertex0
-                                                 , absoluteCoords1.x
-                                                 , absoluteCoords1.y
-                                                 , absoluteCoords2.x
-                                                 , absoluteCoords2.y
+                                                 , absoluteCoords1.X
+                                                 , absoluteCoords1.Y
+                                                 , absoluteCoords2.X
+                                                 , absoluteCoords2.Y
                                                  , vertex1
                                                  , true );
 
@@ -266,34 +266,34 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandS( const TCHAR* iCom
     FOdysseyVectorSegmentCubic* cubicSegment;
     FOdysseyVectorPath* processedPath = static_cast<FOdysseyVectorPath*>(mProcessedObject);
     TCHAR* currentArg = (TCHAR*) iCommandArgs;
-    ::ULIS::FVec2D referenceCoords = ::ULIS::FVec2D( 0.0f, 0.0f );
-    ::ULIS::FVec2D absoluteCoords1;
-    ::ULIS::FVec2D absoluteCoords2;
-    ::ULIS::FVec2D absoluteCoords3;
-    ::ULIS::FVec2D diffCoords = lastHandle ? lastHandle->GetCoords() - mLastVertex->GetCoords()
-                                          : ::ULIS::FVec2D( 0.0f, 0.0f );
+    FVector2D referenceCoords = FVector2D( 0.0f, 0.0f );
+    FVector2D absoluteCoords1 = FVector2D::ZeroVector;
+    FVector2D absoluteCoords2 = FVector2D::ZeroVector;
+    FVector2D absoluteCoords3 = FVector2D::ZeroVector;
+    FVector2D diffCoords = lastHandle ? lastHandle->GetCoords() - mLastVertex->GetCoords()
+                                          : FVector2D( 0.0f, 0.0f );
 
     if( mLastVertex )
     {
         referenceCoords = mLastVertex->GetCoords();
     }
 
-    absoluteCoords1.x = referenceCoords.x - diffCoords.x;
-    absoluteCoords1.y = referenceCoords.y - diffCoords.y;
+    absoluteCoords1.X = referenceCoords.X - diffCoords.X;
+    absoluteCoords1.Y = referenceCoords.Y - diffCoords.Y;
 
     currentArg = ReadXY( currentArg, absoluteCoords2, iAbsolute ? nullptr : &referenceCoords );
     currentArg = SkipCommaWhitespace( currentArg );
     currentArg = ReadXY( currentArg, absoluteCoords3, iAbsolute ? nullptr : &referenceCoords  );
 
-    UE_LOG(LogTemp, Warning, TEXT("Short Cubic Segment x:%f y:%f | x:%f y:%f | x:%f y:%f"), absoluteCoords1.x, absoluteCoords1.y, absoluteCoords2.x, absoluteCoords2.y, absoluteCoords3.x, absoluteCoords3.y );
+    UE_LOG(LogTemp, Warning, TEXT("Short Cubic Segment x:%f y:%f | x:%f y:%f | x:%f y:%f"), absoluteCoords1.X, absoluteCoords1.Y, absoluteCoords2.X, absoluteCoords2.Y, absoluteCoords3.X, absoluteCoords3.Y );
 
-    vertex1 = new FOdysseyVectorVertex( absoluteCoords3.x, absoluteCoords3.y, 1.0f );
+    vertex1 = new FOdysseyVectorVertex( absoluteCoords3.X, absoluteCoords3.Y, 1.0f );
     cubicSegment = new FOdysseyVectorSegmentCubic( processedPath
                                                  , vertex0
-                                                 , absoluteCoords1.x
-                                                 , absoluteCoords1.y
-                                                 , absoluteCoords2.x
-                                                 , absoluteCoords2.y
+                                                 , absoluteCoords1.X
+                                                 , absoluteCoords1.Y
+                                                 , absoluteCoords2.X
+                                                 , absoluteCoords2.Y
                                                  , vertex1
                                                  , true );
 

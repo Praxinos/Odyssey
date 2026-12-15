@@ -153,10 +153,10 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPaintBucketTool : publ
         double mOldLocalMouseY;
         double mDownMouseX;
         double mDownMouseY;
-        ::ULIS::FVec2D mPointPosition;
+        FVector2D mPointPosition = FVector2D::ZeroVector;
         FOdysseyPainterEditorVectorPaintBucketToolHUD* mBucketHUD;
         FOdysseyPainterEditorVectorPaintBucketToolContextMenu* mContextMenu;
         uint32 mPickedArea;
-        ::ULIS::FVec2D mOldPointInTexture;
+        FVector2D mOldPointInTexture = FVector2D::ZeroVector;
         eVectorPaintBucketEditionMode mEditionMode;
 };

@@ -152,7 +152,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
     public:
         static uint32 TreeToList( FOdysseyVectorObject* iObject, std::list<FOdysseyVectorObject*>& iOutList );
         static uint32 TreeToArray( FOdysseyVectorObject* iObject, std::vector<FOdysseyVectorObject*>& iOutArray );
-        static ::ULIS::FRectD GetBoundingBoxFromList( std::list<FOdysseyVectorObject*>& iObjectList );
+        static FBox2D GetBoundingBoxFromList( std::list<FOdysseyVectorObject*>& iObjectList );
         static uint32 GetCommonClass( std::list<FOdysseyVectorObject*>& iObjectList );
 
         virtual ~FOdysseyVectorObject();
@@ -211,7 +211,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
          */
         virtual void Draw( BLContext* iBLContext
                          , FOdysseyVectorEngine* iEngine
-                         , const ::ULIS::FRectD& iInvalidationArea
+                         , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , uint64 iDrawingFlags );
 
@@ -224,7 +224,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
          */
         virtual void DrawChildren( BLContext* iBLContext
                                  , FOdysseyVectorEngine* iEngine
-                                 , const ::ULIS::FRectD& iInvalidationArea
+                                 , const FBox2D& iInvalidationArea
                                  , double iCombinedOpacity
                                  , uint64 iDrawingFlags );
 
@@ -253,7 +253,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
          * @param iWorld Local or world coordinates.
          * @return the bounding box.
          */
-        ::ULIS::FRectD GetBBox( bool iInDepth, bool iWorld );
+        FBox2D GetBBox( bool iInDepth, bool iWorld );
 
         /**
          * @brief Get the list of children objects.
@@ -624,7 +624,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         void RemoveTag( FOdysseyVectorTag* iTag );
         void DrawTags( BLContext* iBLContext
                      , FOdysseyVectorEngine* iEngine
-                     , const ::ULIS::FRectD& iInvalidationArea
+                     , const FBox2D& iInvalidationArea
                      , double iCombinedOpacity
                      , uint64 iFlags );
         FOdysseyVectorTag* GetTagByType( uint32 iTagClass );
@@ -658,7 +658,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
                                                                   , std::vector<FOdysseyVectorObject*>& oCubicPathArray
                                                                   , std::vector<FOdysseyVectorBucket*>& oRemovedBucketArray );
 
-        static ::ULIS::FVec2D GetPositionFromObjects( const std::list<FOdysseyVectorObject*>& iObjectList );
+        static FVector2D GetPositionFromObjects( const std::list<FOdysseyVectorObject*>& iObjectList );
         static uint64 Traverse( FOdysseyVectorObject* iObject
                               , uint64 iTraversalFlags
                               , std::function<uint64(FOdysseyVectorObject*,uint64)> iCallback );
@@ -673,7 +673,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
                                                          , UOdysseyPaletteEntry* iPaletteEntry
                                                          , std::list<FOdysseyVectorBucket*>& oBucketList );
         FOdysseyVectorObject* Pick( FOdysseyVectorGroup* iSelectionSpace
-                                  , const ::ULIS::FRectD &iRoi
+                                  , const FBox2D &iRoi
                                   , const BLImage& iMaskImage );
         FOdysseyVectorObject* GetAncestorByClassAndTag( uint32 iObjectClass
                                                       , bool iAsBaseObjectClass
@@ -686,7 +686,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags );
         virtual void DrawShape ( BLContext* iBLContext
                                , FOdysseyVectorEngine* iEngine
-                               , const ::ULIS::FRectD& iInvalidationArea
+                               , const FBox2D& iInvalidationArea
                                , double iCombinedOpacity
                                , uint64 iFlags ){};
         virtual void InvalidateChild( FOdysseyVectorObject* iChild
@@ -694,7 +694,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         void Recurse( void (FOdysseyVectorObject::*Func)() );
         void MakeInDepthBBox();
         virtual void UpdateBBox();
-        virtual bool PickShape( const ::ULIS::FRectD &iRoi
+        virtual bool PickShape( const FBox2D &iRoi
                               , const BLImage& iMaskImage );
 
     protected:
@@ -711,8 +711,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         bool bExpanded;
         bool bSystem;
         bool bVisible;
-        ::ULIS::FRectD mBBox;
-        ::ULIS::FRectD mInDepthBBox;
+        FBox2D mBBox = FBox2D( ForceInit );
+        FBox2D mInDepthBBox = FBox2D( ForceInit );
         FOdysseyVectorBucket mBackgroundBucket;
         FOdysseyVectorBucket mForegroundBucket;
         uint32 mID;

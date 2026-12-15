@@ -23,7 +23,7 @@ class ODYSSEYVECTOR_API FInterpolatedPoint
         double GetV();
         uint32 GetIndex();
         double GetRadius();
-        ::ULIS::FVec2D& GetOriginalCoords();
+        FVector2D& GetOriginalCoords();
 
         friend class FOdysseyVectorTagInbetweener;
 
@@ -35,5 +35,5 @@ class ODYSSEYVECTOR_API FInterpolatedPoint
         double mU;
         double mV;
         // save coords because we'll need to modifiy original vertices when not mapped as polyline
-        ::ULIS::FVec2D mOriginalCoords;
+        FVector2D mOriginalCoords = FVector2D::ZeroVector;
 };

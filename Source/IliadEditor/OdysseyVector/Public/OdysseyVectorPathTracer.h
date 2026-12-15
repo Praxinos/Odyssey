@@ -17,22 +17,22 @@
 
 typedef struct _FTracerPoint
 {
-    ::ULIS::FVec2D coords;
+    FVector2D coords = FVector2D::ZeroVector;
     double radius;
     uint32 id;
     bool smooth;
 
     _FTracerPoint()
     {
-        coords.x = coords.y = radius = 0.0f;
+        coords.X = coords.Y = radius = 0.0f;
         smooth = false;
     }
 
     _FTracerPoint( uint32 iID, double iX, double iY, double iRadius )
     {
         id = iID;
-        coords.x = iX;
-        coords.y = iY;
+        coords.X = iX;
+        coords.Y = iY;
         radius = iRadius;
         smooth = false;
     }
@@ -40,9 +40,9 @@ typedef struct _FTracerPoint
 
 typedef struct _FTracerEdge
 {
-    ::ULIS::FVec2D vector;
-    ::ULIS::FVec2D p0;
-    ::ULIS::FVec2D p1;
+    FVector2D vector = FVector2D::ZeroVector;
+    FVector2D p0 = FVector2D::ZeroVector;
+    FVector2D p1 = FVector2D::ZeroVector;
     double radius0;
     double radius1;
     double length;
@@ -56,18 +56,18 @@ typedef struct _FTracerEdge
     {
         id = iID;
 
-        p0.x = iX0;
-        p0.y = iY0;
+        p0.X = iX0;
+        p0.Y = iY0;
 
-        p1.x = iX1;
-        p1.y = iY1;
+        p1.X = iX1;
+        p1.Y = iY1;
 
         radius0 = iRadius0;
         radius1 = iRadius1;
 
         vector = p1 - p0;
 
-        length = vector.Distance();
+        length = vector.Length();
 
         if( length )
         {
@@ -85,7 +85,7 @@ typedef struct _FTracerBezier
     uint32 lastRecordID;
     uint32 firstEdgeID;
     uint32 lastEdgeID;
-    ::ULIS::FVec2D pt[4];
+    FVector2D pt[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
 
     _FTracerBezier()
     {
@@ -108,7 +108,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPathTracer
                                     , double iWorldY
                                     , double iRadius );
         bool MakeBezier( bool iForce );
-        bool TestBezier( ::ULIS::FVec2D iBezier[4] );
+        bool TestBezier( FVector2D iBezier[4] );
         void Init( FOdysseyVectorGroupPaint* iScene );
         std::vector<FTracerPoint>& GetPointBuffer();
         std::vector<FTracerRecord>& GetRecordBuffer();
@@ -121,16 +121,16 @@ class ODYSSEYVECTOR_API FOdysseyVectorPathTracer
         void Reset();
         void ClearPointsTo( uint32 iPointID );
         void ClearTo( uint32 iRecordID, uint32 iEdgeID );
-        void AdjustBezier( ::ULIS::FVec2D iBezier[4], double iEdgeChainLength );
-        void AdjustBezierHandle( ::ULIS::FVec2D iBezier[4]
-                               , ::ULIS::FVec2D& expectedPoint
-                               , ::ULIS::FVec2D& sampledPoint
+        void AdjustBezier( FVector2D iBezier[4], double iEdgeChainLength );
+        void AdjustBezierHandle( FVector2D iBezier[4]
+                               , FVector2D& expectedPoint
+                               , FVector2D& sampledPoint
                                , uint32 iAt );
-        ::ULIS::FVec2D GetSamplePointAtParameter( double iEdgeChainLength, double iAt );
+        FVector2D GetSamplePointAtParameter( double iEdgeChainLength, double iAt );
         double GetEdgeChainLength();
         void SetDotLimit( double iDotLimit );
         void SetTracingWidth( double iTracingWidth );
-        ::ULIS::FRectD GetRedrawRect();
+        FBox2D GetRedrawRect();
         bool SetupAlignment( FOdysseyVectorSegment* Segment0
                            , FOdysseyVectorVertex* Vertex
                            , FOdysseyVectorSegment* Segment1 );
@@ -143,7 +143,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPathTracer
         std::vector<FTracerPoint> mPointBuffer;
         std::vector<FTracerRecord> mRecordBuffer;
         std::vector<FTracerEdge> mEdgeBuffer;
-        ::ULIS::FVec2D mSmoothVector;
+        FVector2D mSmoothVector = FVector2D::ZeroVector;
         FTracerBezier mCandidateBezier;
         FTracerBezier mBestBezier;
         FTracerBezier mRawBezier;

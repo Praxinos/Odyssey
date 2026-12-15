@@ -48,11 +48,11 @@ FOdysseyVectorExportV2::WriteRouteTrajectories( FInbetweenerRoute& iRoute
         {
             FInbetweenerHandleTrajectory* handle0 = trajectory.GetHandle(0);
             FInbetweenerHandleTrajectory* handle1 = trajectory.GetHandle(1);
-            double handle0DirX = handle0->GetDirection().x;
-            double handle0DirY = handle0->GetDirection().y;
+            double handle0DirX = handle0->GetDirection().X;
+            double handle0DirY = handle0->GetDirection().Y;
             double handle0LengthRatio = handle0->GetLengthRatio();
-            double handle1DirX = handle1->GetDirection().x;
-            double handle1DirY = handle1->GetDirection().y;
+            double handle1DirX = handle1->GetDirection().X;
+            double handle1DirY = handle1->GetDirection().Y;
             double handle1LengthRatio = handle1->GetLengthRatio();
 
             Ar << handle0DirX;

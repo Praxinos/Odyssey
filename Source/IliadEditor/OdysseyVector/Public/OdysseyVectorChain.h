@@ -107,7 +107,7 @@ struct FWayFragment
     FOdysseyVectorSegment* segment;
     FWayPoint* wayPoint0;
     FWayPoint* wayPoint1;
-    ::ULIS::FVec2D bezier[4];
+    FVector2D bezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
     bool erased;
 
     FWayFragment( FOdysseyVectorSegment* iSegment
@@ -201,5 +201,5 @@ class FOdysseyVectorChain
         std::vector<FOdysseyVectorVertex*> mVertexArray;
         std::vector<FOdysseyVectorSegment*> mSegmentArray;
         double mLength;
-        ::ULIS::FRectD mBBox;
+        FBox2D mBBox = FBox2D( ForceInit );
 };

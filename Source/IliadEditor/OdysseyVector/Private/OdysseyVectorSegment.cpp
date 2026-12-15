@@ -42,32 +42,32 @@ std::vector<FOdysseyVectorFraction>&
     return mFractionCache;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetFractionCacheStartPointInParent()
 {
     if( mFractionCache.size() )
     {
         uint32 index = 0;
 
-        return ::ULIS::FVec2D( mFractionCache[index].pointCoordsInParent[0].x
-                             , mFractionCache[index].pointCoordsInParent[0].y );
+        return FVector2D( mFractionCache[index].pointCoordsInParent[0].X
+                        , mFractionCache[index].pointCoordsInParent[0].Y );
     }
 
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetFractionCacheEndPointInParent()
 {
     if( mFractionCache.size() )
     {
         uint32 index = mFractionCache.size() - 1;
 
-        return ::ULIS::FVec2D( mFractionCache[index].pointCoordsInParent[1].x
-                             , mFractionCache[index].pointCoordsInParent[1].y );
+        return FVector2D( mFractionCache[index].pointCoordsInParent[1].X
+                        , mFractionCache[index].pointCoordsInParent[1].Y );
     }
 
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
 FOdysseyVectorIntersection*
@@ -98,12 +98,12 @@ FOdysseyVectorSegment::DrawFractionCache( BLContext* iBLContext
     {
         FOdysseyVectorFraction& fraction = *it;
 
-        pointPool[j].x = fraction.polygon.point[1].x;
-        pointPool[j].y = fraction.polygon.point[1].y;
+        pointPool[j].x = fraction.polygon.point[1].X;
+        pointPool[j].y = fraction.polygon.point[1].Y;
     }
 
-    pointPool[j].x = mFractionCache.back().polygon.point[2].x;
-    pointPool[j].y = mFractionCache.back().polygon.point[2].y;
+    pointPool[j].x = mFractionCache.back().polygon.point[2].X;
+    pointPool[j].y = mFractionCache.back().polygon.point[2].Y;
 
     j++;
 
@@ -111,32 +111,32 @@ FOdysseyVectorSegment::DrawFractionCache( BLContext* iBLContext
     {
         FOdysseyVectorFraction& fraction = *it;
 
-        pointPool[j].x = fraction.polygon.point[4].x;
-        pointPool[j].y = fraction.polygon.point[4].y;
+        pointPool[j].x = fraction.polygon.point[4].X;
+        pointPool[j].y = fraction.polygon.point[4].Y;
     }
 
-    pointPool.back().x = mFractionCache.front().polygon.point[5].x;
-    pointPool.back().y = mFractionCache.front().polygon.point[5].y;
+    pointPool.back().x = mFractionCache.front().polygon.point[5].X;
+    pointPool.back().y = mFractionCache.front().polygon.point[5].Y;
 
     iBLContext->fill_polygon( &pointPool[0], pointPool.size() );
 
 #ifdef UNUSED
     for ( int i = 0; i < mFractionCache.size(); i++ )
     {
-        BLPoint pt[6] = { { mFractionCache[i].polygon.point[0].x, mFractionCache[i].polygon.point[0].y }
-                        , { mFractionCache[i].polygon.point[1].x, mFractionCache[i].polygon.point[1].y }
-                        , { mFractionCache[i].polygon.point[2].x, mFractionCache[i].polygon.point[2].y }
-                        , { mFractionCache[i].polygon.point[3].x, mFractionCache[i].polygon.point[3].y }
-                        , { mFractionCache[i].polygon.point[4].x, mFractionCache[i].polygon.point[4].y }
-                        , { mFractionCache[i].polygon.point[5].x, mFractionCache[i].polygon.point[5].y } };
+        BLPoint pt[6] = { { mFractionCache[i].polygon.point[0].X, mFractionCache[i].polygon.point[0].Y }
+                        , { mFractionCache[i].polygon.point[1].X, mFractionCache[i].polygon.point[1].Y }
+                        , { mFractionCache[i].polygon.point[2].X, mFractionCache[i].polygon.point[2].Y }
+                        , { mFractionCache[i].polygon.point[3].X, mFractionCache[i].polygon.point[3].Y }
+                        , { mFractionCache[i].polygon.point[4].X, mFractionCache[i].polygon.point[4].Y }
+                        , { mFractionCache[i].polygon.point[5].X, mFractionCache[i].polygon.point[5].Y } };
 
         // the stroke thing is very slow and slows the all thing, we have to find something better
         //iBLContext.strokePolygon( mFractionCache[i].vertex, 4 );
 /*
-        BLPoint pt[4] = { { mFractionCache[i].polygon.point[0].x, mFractionCache[i].polygon.point[0].y }
-                        , { mFractionCache[i].polygon.point[1].x, mFractionCache[i].polygon.point[1].y }
-                        , { mFractionCache[i].polygon.point[2].x, mFractionCache[i].polygon.point[2].y }
-                        , { mFractionCache[i].polygon.point[3].x, mFractionCache[i].polygon.point[3].y } };
+        BLPoint pt[4] = { { mFractionCache[i].polygon.point[0].X, mFractionCache[i].polygon.point[0].Y }
+                        , { mFractionCache[i].polygon.point[1].X, mFractionCache[i].polygon.point[1].Y }
+                        , { mFractionCache[i].polygon.point[2].X, mFractionCache[i].polygon.point[2].Y }
+                        , { mFractionCache[i].polygon.point[3].X, mFractionCache[i].polygon.point[3].Y } };
 */
         iBLContext->strokePolygon( pt, 6 );
     }
@@ -153,9 +153,9 @@ FOdysseyVectorSegment::DrawFractionCache( BLContext* iBLContext
     {
         BLPath thinLine;
 
-        thinLine.move_to( worldMatrix.map_point( mFractionCache[i].polygon.point[5].x, mFractionCache[i].polygon.point[5].y ) );
-        thinLine.line_to( worldMatrix.map_point( mFractionCache[i].polygon.point[0].x, mFractionCache[i].polygon.point[0].y ) );
-        thinLine.line_to( worldMatrix.map_point( mFractionCache[i].polygon.point[1].x, mFractionCache[i].polygon.point[1].y ) );
+        thinLine.move_to( worldMatrix.map_point( mFractionCache[i].polygon.point[5].X, mFractionCache[i].polygon.point[5].Y ) );
+        thinLine.line_to( worldMatrix.map_point( mFractionCache[i].polygon.point[0].X, mFractionCache[i].polygon.point[0].Y ) );
+        thinLine.line_to( worldMatrix.map_point( mFractionCache[i].polygon.point[1].X, mFractionCache[i].polygon.point[1].Y ) );
 
         iBLContext->stroke_path( thinLine );
     }
@@ -224,28 +224,28 @@ FOdysseyVectorSegment::GetPaintingCode()
     return mPaintingCode;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetPointAt( double t )
 {
-    ::ULIS::FVec2D unimplemented;
+    FVector2D unimplemented = FVector2D::ZeroVector;
 
     return unimplemented;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetTangentAt( double t, bool iNormalize )
 {
-    ::ULIS::FVec2D unimplemented;
+    FVector2D unimplemented = FVector2D::ZeroVector;
 
     return unimplemented;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetVectorAtStart( bool iNormalize )
 {
-    ::ULIS::FVec2D vec = GetVertex(1)->GetCoords() - GetVertex(0)->GetCoords();
+    FVector2D vec = GetVertex(1)->GetCoords() - GetVertex(0)->GetCoords();
 
-    if( iNormalize && vec.DistanceSquared() )
+    if( iNormalize && vec.SquaredLength() )
     {
         vec.Normalize();
     }
@@ -267,18 +267,18 @@ FOdysseyVectorSegment::Unlink()
     GetVertex(1)->RemoveSegment(this);
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetVectorAtEnd( bool iNormalize )
 {
     return - GetVectorAtStart( iNormalize );
 }
 
 double
-FOdysseyVectorSegment::ProjectConstrained( const ::ULIS::FVec2D& iPoint
-                                         , ::ULIS::FVec2D& oProjectedPoint )
+FOdysseyVectorSegment::ProjectConstrained( const FVector2D& iPoint
+                                         , FVector2D& oProjectedPoint )
 {
     FOdysseyVectorFraction* closestFraction = nullptr;
-    ::ULIS::FVec2D projectedPoint;
+    FVector2D projectedPoint = FVector2D::ZeroVector;
     double minDistance = DBL_MAX;
     double projectedPointT = -DBL_MAX;
 
@@ -293,8 +293,8 @@ FOdysseyVectorSegment::ProjectConstrained( const ::ULIS::FVec2D& iPoint
 
         if( distance < minDistance )
         {
-            ::ULIS::FVec2D fractionVector = ( fraction.point[1]->GetCoords()
-                                            - fraction.point[0]->GetCoords() );
+            FVector2D fractionVector = ( fraction.point[1]->GetCoords()
+                                       - fraction.point[0]->GetCoords() );
 
             minDistance = distance;
 
@@ -308,7 +308,7 @@ FOdysseyVectorSegment::ProjectConstrained( const ::ULIS::FVec2D& iPoint
 }
 
 void
-FOdysseyVectorSegment::Split( const ::ULIS::FVec2D& iPoint
+FOdysseyVectorSegment::Split( const FVector2D& iPoint
                             , double iPoinT
                             , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
                             , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray )
@@ -479,7 +479,7 @@ FOdysseyVectorSegment::Update( uint32 iUpdateFlags )
 {
     mIsInvalidated = false;
 
-    mLength = ::ULIS::FVec2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Distance();
+    mLength = FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
 }
 
 std::list<FOdysseyVectorIntersection*>&
@@ -513,37 +513,37 @@ FOdysseyVectorSegment::IsPaintingReady()
 }
 */
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetOffsetPoint( uint32 iSide, double iT )
 {
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetHandleVector( uint32 iHandleID, bool iNormalize )
 {
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetHandleVector( FOdysseyVectorVertex* iVertex, bool iNormalize )
 {
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
-::ULIS::FRectD FOdysseyVectorSegment::GetBoundingBox( bool iWorld )
+FBox2D FOdysseyVectorSegment::GetBoundingBox( bool iWorld )
 {
     if( iWorld == true )
     {
         BLMatrix2D& worldMatrix = GetOwner()->GetWorldMatrix();
-        BLPoint p0 = worldMatrix.map_point( mBBox.x          , mBBox.y           );
-        BLPoint p1 = worldMatrix.map_point( mBBox.x + mBBox.w, mBBox.y           );
-        BLPoint p2 = worldMatrix.map_point( mBBox.x + mBBox.w, mBBox.y + mBBox.h );
-        BLPoint p3 = worldMatrix.map_point( mBBox.x          , mBBox.y + mBBox.h );
-        ::ULIS::FRectD bbox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                        , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                        , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                        , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+        BLPoint p0 = worldMatrix.map_point( mBBox.Min.X          , mBBox.Min.Y           );
+        BLPoint p1 = worldMatrix.map_point( mBBox.Max.X, mBBox.Min.Y           );
+        BLPoint p2 = worldMatrix.map_point( mBBox.Max.X, mBBox.Max.Y );
+        BLPoint p3 = worldMatrix.map_point( mBBox.Min.X          , mBBox.Max.Y );
+        FBox2D bbox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                       , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                            , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                       , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
 
         return bbox;
     }
@@ -557,10 +557,10 @@ FOdysseyVectorSegment::Draw( BLContext* iBLContext, FOdysseyVectorEngine* iVecto
 
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorSegment::GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize )
 {
-    ::ULIS::FVec2D vector = ::ULIS::FVec2D( 0.0f, 0.0f );
+    FVector2D vector = FVector2D( 0.0f, 0.0f );
 
     return vector;
 }
@@ -568,17 +568,17 @@ FOdysseyVectorSegment::GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool 
 double
 FOdysseyVectorSegment::GetLength()
 {
-    //return ::ULIS::FVec2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Distance();
+    //return FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
     return mLength;
 }
 
 void
-FOdysseyVectorSegment::SetBBoxInParent( const ::ULIS::FRectD& iBBoxInParent )
+FOdysseyVectorSegment::SetBBoxInParent( const FBox2D& iBBoxInParent )
 {
     mBBoxInParent = iBBoxInParent;
 }
 
-::ULIS::FRectD&
+FBox2D&
 FOdysseyVectorSegment::GetBBoxInParent()
 {
     return mBBoxInParent;

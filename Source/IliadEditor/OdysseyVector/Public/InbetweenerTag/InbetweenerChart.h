@@ -52,12 +52,12 @@ class ODYSSEYVECTOR_API FInbetweenerChart
                     public:
                         Point( HUDBezier* iHUDBezier );
                         void SetPosition( double iX, double iY );
-                        ::ULIS::FVec2D GetPosition();
+                        FVector2D GetPosition();
                         HUDBezier* GetHUDBezier();
 
                     private:
                         HUDBezier* mHUDBezier;
-                        ::ULIS::FVec2D mPosition;
+                        FVector2D mPosition = FVector2D::ZeroVector;
                 };
 
             public:
@@ -65,16 +65,16 @@ class ODYSSEYVECTOR_API FInbetweenerChart
                 void Invalidate();
                 void Update();
                 // returns spacing T
-                double HitTest( const ::ULIS::FVec2D& iWorldPt, uint32 iWorldRadius );
+                double HitTest( const FVector2D& iWorldPt, uint32 iWorldRadius );
                 double GetQuadraticT( float iSpacingT );
                 std::vector<Fraction>& GetFractionBuffer();
-                std::vector<::ULIS::FVec2D>& GetFractionPointBuffer();
+                std::vector<FVector2D>& GetFractionPointBuffer();
                 Point *GetPoints();
                 bool IsInvalidated();
                 FInbetweenerChart* GetChart();
 
             private:
-                std::vector<::ULIS::FVec2D> mFractionPointBuffer;
+                std::vector<FVector2D> mFractionPointBuffer;
                 std::vector<Fraction> mFractionBuffer;
                 FInbetweenerChart* mChart;
                 bool bInvalidated;

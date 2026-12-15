@@ -75,8 +75,8 @@ FOdysseyPainterEditorVectorEraserToolHUD::DrawHUD( const FOdysseyHUDElement::FDr
 
     DrawPrimitiveCircle( iParams
                        , hudCursor
-                       , WorldVectorToHUD( ::ULIS::FVec2D( mX, mY )
-                                         , ::ULIS::FVec2D( mEraserTool->Radius, 0 ) ).Distance()
+                       , WorldVectorToHUD( FVector2D( mX, mY )
+                                         , FVector2D( mEraserTool->Radius, 0 ) ).Length()
                        , hcColor
                        , 1.0f );
 
@@ -115,13 +115,13 @@ FOdysseyPainterEditorVectorEraserToolHUD::FillCircle( double iX
 }
 
 void
-FOdysseyPainterEditorVectorEraserToolHUD::StrokeLine( const ::ULIS::FVec2D& iP0
-                                                    , const ::ULIS::FVec2D& iP1 )
+FOdysseyPainterEditorVectorEraserToolHUD::StrokeLine( const FVector2D& iP0
+                                                    , const FVector2D& iP1 )
 {
     mBLEraserContext.set_fill_alpha( 1.0f );
     mBLEraserContext.set_stroke_width( mEraserTool->Radius * 2 );
-    mBLEraserContext.stroke_line( iP0.x, iP0.y, iP1.x, iP1.y );
-    mBLEraserContext.fill_circle( iP1.x, iP1.y, mEraserTool->Radius );
+    mBLEraserContext.stroke_line( iP0.X, iP0.Y, iP1.X, iP1.Y );
+    mBLEraserContext.fill_circle( iP1.X, iP1.Y, mEraserTool->Radius );
 }
 
 void

@@ -45,5 +45,5 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorMatchingToolHUD : publ
 
     private:
         UOdysseyPainterEditorVectorMatchingTool* mMatchingTool;
-        ::ULIS::FRectD mChartRect;
+        FBox2D mChartRect = FBox2D( ForceInit );
 };

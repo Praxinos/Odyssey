@@ -213,7 +213,7 @@ UOdysseyPainterEditorVectorTrajectoryTool::OnMouseDownVector( FOdysseyVectorGrou
                     BLMatrix2D& ownerInverseWorldMatrix = inbetweenerTag->GetOwner()->GetInverseWorldMatrix();
                     BLPoint pt = ownerInverseWorldMatrix.map_point( iPointInTexture.x, iPointInTexture.y );
 
-                    addedRoute = inbetweenerTag->AddRoute( ::ULIS::FVec2D( pt.x, pt.y ), true );
+                    addedRoute = inbetweenerTag->AddRoute( FVector2D( pt.x, pt.y ), true );
 
                     if( addedRoute )
                     {
@@ -392,8 +392,8 @@ UOdysseyPainterEditorVectorTrajectoryTool::OnMouseDragVector( FOdysseyVectorGrou
             {
                 FInbetweenerTrajectory* trajectory = mPickedWaypoint->GetTrajectory();
                 FOdysseyVectorTagInbetweener* inbetweenerTag = trajectory->GetRoute()->GetInbetweenerTag();
-                ::ULIS::FVec2D* cubicBezier = trajectory->GetCubicBezier();
-                double cubicT = FOdysseyVector::CubicBezierHitTest( ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y )
+                FVector2D* cubicBezier = trajectory->GetCubicBezier();
+                double cubicT = FOdysseyVector::CubicBezierHitTest( FVector2D( iPointInTexture.x, iPointInTexture.y )
                                                                   , FOdysseyVector::MapPoint( inbetweenerTag->GetOwner()->GetWorldMatrix(), cubicBezier[0] )
                                                                   , FOdysseyVector::MapPoint( inbetweenerTag->GetOwner()->GetWorldMatrix(), cubicBezier[1] )
                                                                   , FOdysseyVector::MapPoint( inbetweenerTag->GetOwner()->GetWorldMatrix(), cubicBezier[2] )
@@ -421,15 +421,15 @@ UOdysseyPainterEditorVectorTrajectoryTool::OnMouseDragVector( FOdysseyVectorGrou
                 uint32 bezierHandleIndex   = ( mPickedHandle == trajectory->GetHandle(0) ) ? 1 : 2;
                 BLPoint diff = ownerInverseWorldMatrix.map_vector( deltaPositionCumul.X
                                                                 , deltaPositionCumul.Y );
-                ::ULIS::FVec2D* cubicBezier = trajectory->GetCubicBezier();
-                ::ULIS::FVec2D controlPosition = cubicBezier[bezierEndpointIndex];
-                ::ULIS::FVec2D handlePosition = cubicBezier[bezierHandleIndex];
-                ::ULIS::FVec2D direction = ( ( handlePosition + ::ULIS::FVec2D( diff.x, diff.y ) ) - controlPosition );
+                FVector2D* cubicBezier = trajectory->GetCubicBezier();
+                FVector2D controlPosition = cubicBezier[bezierEndpointIndex];
+                FVector2D handlePosition = cubicBezier[bezierHandleIndex];
+                FVector2D direction = ( ( handlePosition + FVector2D( diff.x, diff.y ) ) - controlPosition );
 
-                if( direction.DistanceSquared() )
+                if( direction.SquaredLength() )
                 {
-                    double bezierLength = ( cubicBezier[3] - cubicBezier[0] ).Distance();
-                    double length = direction.Distance();
+                    double bezierLength = ( cubicBezier[3] - cubicBezier[0] ).Length();
+                    double length = direction.Length();
                     double lengthRatio = bezierLength ? length / bezierLength : 0.0f;
 
                     direction.Normalize();

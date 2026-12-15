@@ -30,7 +30,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorCutToolHUD : public FO
          * @brief Fill the mask image with a shape defined by a array of points.
          * @param iPointArray a reference to the array of points.
          */
-        ::ULIS::FRectD GenerateFreehandMask( std::vector<::ULIS::FVec2D>& iPointArray, bool iStroke );
+        FBox2D GenerateFreehandMask( std::vector<FVector2D>& iPointArray, bool iStroke );
 
         /**
          * @brief Fill the mask image with an alpha Circle.
@@ -39,17 +39,17 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorCutToolHUD : public FO
          * @param iRadius the circle's radius.
          * @return the bounding box including the circle.
          */
-        ::ULIS::FRectD GenerateCircleMask( double iX, double iY, double iRadius, bool iStroke );
+        FBox2D GenerateCircleMask( double iX, double iY, double iRadius, bool iStroke );
 
         /**
          * @brief Fill the mask image with an alpha Rectangle.
          * @param iRect the rectangle
          * @return the bounding box including the rectangle.
          */
-        ::ULIS::FRectD GenerateRectangleMask( const ::ULIS::FRectD& iRect, bool iStroke );
+        FBox2D GenerateRectangleMask( const FBox2D& iRect, bool iStroke );
 
-        ::ULIS::FRectD GenerateLineMask( const ::ULIS::FVec2D& iPoint0
-                                       , const ::ULIS::FVec2D& iPoint1 );
+        FBox2D GenerateLineMask( const FVector2D& iPoint0
+                               , const FVector2D& iPoint1 );
 
         virtual void DrawHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams ) override;
 
@@ -69,7 +69,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorCutToolHUD : public FO
 
     protected:
         UOdysseyPainterEditorVectorCutTool* mCutTool;
-        std::vector<::ULIS::FVec2D>* mPointArray;
+        std::vector<FVector2D>* mPointArray;
         //bool mSelecting;
         BLContext mBLSelectionContext;
         BLImage mBLSelectionMask;

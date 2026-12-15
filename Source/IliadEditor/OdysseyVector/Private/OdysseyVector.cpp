@@ -65,73 +65,73 @@ FOdysseyVector::ExtractTransformations( const BLMatrix2D &iMatrix
     }
 }
 
-::ULIS::FRectD
+FBox2D
 FOdysseyVector::MapRect( const BLMatrix2D& iMatrix
-                       , const ::ULIS::FRectD& iRect )
+                       , const FBox2D& iRect )
 {
-    BLPoint p0 = iMatrix.map_point( iRect.x          , iRect.y           );
-    BLPoint p1 = iMatrix.map_point( iRect.x + iRect.w, iRect.y           );
-    BLPoint p2 = iMatrix.map_point( iRect.x + iRect.w, iRect.y + iRect.h );
-    BLPoint p3 = iMatrix.map_point( iRect.x          , iRect.y + iRect.h );
-    ::ULIS::FRectD bbox = ::ULIS::FRectD::FromMinMax( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
-                                                    , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y )
-                                                    , ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
-                                                    , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) );
+    BLPoint p0 = iMatrix.map_point( iRect.Min.X, iRect.Min.Y );
+    BLPoint p1 = iMatrix.map_point( iRect.Max.X, iRect.Min.Y );
+    BLPoint p2 = iMatrix.map_point( iRect.Max.X, iRect.Max.Y );
+    BLPoint p3 = iMatrix.map_point( iRect.Min.X, iRect.Max.Y );
+    FBox2D bbox = FBox2D( FVector2D( ::ULIS::FMath::Min4( p0.x, p1.x, p2.x, p3.x )
+                                   , ::ULIS::FMath::Min4( p0.y, p1.y, p2.y, p3.y ) )
+                        , FVector2D( ::ULIS::FMath::Max4( p0.x, p1.x, p2.x, p3.x )
+                                   , ::ULIS::FMath::Max4( p0.y, p1.y, p2.y, p3.y ) ) );
 
     return bbox;
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVector::MapPoint( const BLMatrix2D& iMatrix
-                        , const ::ULIS::FVec2D& iPoint )
+                        , const FVector2D& iPoint )
 {
-    BLPoint pt = iMatrix.map_point( iPoint.x, iPoint.y );
+    BLPoint pt = iMatrix.map_point( iPoint.X, iPoint.Y );
 
-    return ::ULIS::FVec2D( pt.x, pt.y );
+    return FVector2D( pt.x, pt.y );
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVector::MapPoint( const BLMatrix2D& iMatrix
                         , double iX
                         , double iY )
 {
-    return MapPoint( iMatrix, ::ULIS::FVec2D( iX, iY ) );
+    return MapPoint( iMatrix, FVector2D( iX, iY ) );
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVector::MapVector( const BLMatrix2D& iMatrix
-                         , const ::ULIS::FVec2D& iPoint )
+                         , const FVector2D& iPoint )
 {
-    BLPoint pt = iMatrix.map_vector( iPoint.x, iPoint.y );
+    BLPoint pt = iMatrix.map_vector( iPoint.X, iPoint.Y );
 
-    return ::ULIS::FVec2D( pt.x, pt.y );
+    return FVector2D( pt.x, pt.y );
 }
 
 double
-FOdysseyVector::Cross2D( const ::ULIS::FVec2D& iA, const ::ULIS::FVec2D &iB )
+FOdysseyVector::Cross2D( const FVector2D& iA, const FVector2D &iB )
 {
-    return ( iA.x * iB.y ) - ( iA.y * iB.x );
+    return ( iA.X * iB.Y ) - ( iA.Y * iB.X );
 }
 
 // https://stackoverflow.com/questions/35473936/find-whether-two-line-segments-intersect-or-not-in-c
 bool
-FOdysseyVector::IntersectSegment( const ::ULIS::FVec2D& line0p0
-                                , const ::ULIS::FVec2D& line0p1
-                                , const ::ULIS::FVec2D& line1p0
-                                , const ::ULIS::FVec2D& line1p1
+FOdysseyVector::IntersectSegment( const FVector2D& line0p0
+                                , const FVector2D& line0p1
+                                , const FVector2D& line1p0
+                                , const FVector2D& line1p1
                                 , double* line0t
                                 , double* line1t )
 {
-    ::ULIS::FVec2D L0Vec   = { line0p1.x - line0p0.x, line0p1.y - line0p0.y };
-    ::ULIS::FVec2D L1Vec   = { line1p0.x - line1p1.x, line1p0.y - line1p1.y }; // reverted order is normal
-    ::ULIS::FVec2D L0L1Vec = { line1p0.x - line0p0.x, line1p0.y - line0p0.y };
+    FVector2D L0Vec   = { line0p1.X - line0p0.X, line0p1.Y - line0p0.Y };
+    FVector2D L1Vec   = { line1p0.X - line1p1.X, line1p0.Y - line1p1.Y }; // reverted order is normal
+    FVector2D L0L1Vec = { line1p0.X - line0p0.X, line1p0.Y - line0p0.Y };
 
-    double det = L0Vec.x * L1Vec.y - L0Vec.y * L1Vec.x;
+    double det = L0Vec.X * L1Vec.Y - L0Vec.Y * L1Vec.X;
 
     if ( fabs(det) == 0.0f ) return false;
 
-    double r = ( L0L1Vec.x * L1Vec.y   - L0L1Vec.y * L1Vec.x   ) / det;
-    double s = (   L0Vec.x * L0L1Vec.y -   L0Vec.y * L0L1Vec.x ) / det;
+    double r = ( L0L1Vec.X * L1Vec.Y   - L0L1Vec.Y * L1Vec.X   ) / det;
+    double s = (   L0Vec.X * L0L1Vec.Y -   L0Vec.Y * L0L1Vec.X ) / det;
 
     if( line0t ) *line0t = r;
     if( line1t ) *line1t = s;
@@ -140,11 +140,11 @@ FOdysseyVector::IntersectSegment( const ::ULIS::FVec2D& line0p0
 }
 
 double
-FOdysseyVector::CubicBezierHitTest( const ::ULIS::FVec2D& iPt
-                                  , const ::ULIS::FVec2D& iBezier0
-                                  , const ::ULIS::FVec2D& iBezier1
-                                  , const ::ULIS::FVec2D& iBezier2
-                                  , const ::ULIS::FVec2D& iBezier3
+FOdysseyVector::CubicBezierHitTest( const FVector2D& iPt
+                                  , const FVector2D& iBezier0
+                                  , const FVector2D& iBezier1
+                                  , const FVector2D& iBezier2
+                                  , const FVector2D& iBezier3
                                   , uint32 iDivisions
                                   , double iMinDistance )
 {
@@ -157,16 +157,16 @@ FOdysseyVector::CubicBezierHitTest( const ::ULIS::FVec2D& iPt
     {
         double fragmentT0 = t;
         double fragmentT1 = t + step;;
-        ::ULIS::FVec2D fragmentP0 = ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( iBezier0
-                                                                                       , iBezier1
-                                                                                       , iBezier2
-                                                                                       , iBezier3
-                                                                                       , fragmentT0 );
-        ::ULIS::FVec2D fragmentP1 = ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( iBezier0
-                                                                                       , iBezier1
-                                                                                       , iBezier2
-                                                                                       , iBezier3
-                                                                                       , fragmentT1 );
+        FVector2D fragmentP0 = ::ULIS::CubicBezierPointAtParameter<FVector2D>( iBezier0
+                                                                             , iBezier1
+                                                                             , iBezier2
+                                                                             , iBezier3
+                                                                             , fragmentT0 );
+        FVector2D fragmentP1 = ::ULIS::CubicBezierPointAtParameter<FVector2D>( iBezier0
+                                                                             , iBezier1
+                                                                             , iBezier2
+                                                                             , iBezier3
+                                                                             , fragmentT1 );
         double distance;
         double relativeT = FOdysseyVector::DistanceToSegmentConstrained( iPt, fragmentP0, fragmentP1, distance );
 
@@ -184,10 +184,10 @@ FOdysseyVector::CubicBezierHitTest( const ::ULIS::FVec2D& iPt
 }
 
 double
-FOdysseyVector::QuadraticBezierHitTest( const ::ULIS::FVec2D& iPt
-                                      , const ::ULIS::FVec2D& iBezier0
-                                      , const ::ULIS::FVec2D& iBezier1
-                                      , const ::ULIS::FVec2D& iBezier2
+FOdysseyVector::QuadraticBezierHitTest( const FVector2D& iPt
+                                      , const FVector2D& iBezier0
+                                      , const FVector2D& iBezier1
+                                      , const FVector2D& iBezier2
                                       , uint32 iDivisions
                                       , double iMinDistance )
 {
@@ -200,11 +200,11 @@ FOdysseyVector::QuadraticBezierHitTest( const ::ULIS::FVec2D& iPt
     {
         double fragmentT0 = t;
         double fragmentT1 = t + step;;
-        ::ULIS::FVec2D fragmentP0 = ::ULIS::QuadraticBezierPointAtParameter<::ULIS::FVec2D>( iBezier0
+        FVector2D fragmentP0 = ::ULIS::QuadraticBezierPointAtParameter<FVector2D>( iBezier0
                                                                                           , iBezier1
                                                                                           , iBezier2
                                                                                           , fragmentT0 );
-        ::ULIS::FVec2D fragmentP1 = ::ULIS::QuadraticBezierPointAtParameter<::ULIS::FVec2D>( iBezier0
+        FVector2D fragmentP1 = ::ULIS::QuadraticBezierPointAtParameter<FVector2D>( iBezier0
                                                                                           , iBezier1
                                                                                           , iBezier2
                                                                                           , fragmentT1 );
@@ -226,21 +226,21 @@ FOdysseyVector::QuadraticBezierHitTest( const ::ULIS::FVec2D& iPt
 
 //static
 bool
-FOdysseyVector::ProjectPoint( const ::ULIS::FVec2D& iPt
-                            , const ::ULIS::FVec2D& iSegmentP0
-                            , const ::ULIS::FVec2D& iSegmentP1
-                            ,       ::ULIS::FVec2D& oProjected )
+FOdysseyVector::ProjectPoint( const FVector2D& iPt
+                            , const FVector2D& iSegmentP0
+                            , const FVector2D& iSegmentP1
+                            ,       FVector2D& oProjected )
 {
     // Return minimum distance between line segment vw and point p
-    ::ULIS::FVec2D p0p1 = iSegmentP1 - iSegmentP0;
-    double sqLength = p0p1.DistanceSquared();  // i.e. |w-v|^2 -  avoid a sqrt
+    FVector2D p0p1 = iSegmentP1 - iSegmentP0;
+    double sqLength = p0p1.SquaredLength();  // i.e. |w-v|^2 -  avoid a sqrt
 
     // Consider the line extending the segment, parameterized as v + t (w - v).
     // We find projection of point p onto the line.
     // It falls where t = [(p-v) . (w-v)] / |w-v|^2
     // We clamp t from [0,1] to handle points outside the segment vw.
-    ::ULIS::FVec2D p0pt = ( iPt - iSegmentP0 );
-    double t = p0pt.DotProduct( p0p1 ) / sqLength;
+    FVector2D p0pt = ( iPt - iSegmentP0 );
+    double t = FVector2D::DotProduct( p0pt, p0p1 ) / sqLength;
 
     if( ( t >= 0.0f ) && ( t <= 1.0f ) )
     {
@@ -254,39 +254,39 @@ FOdysseyVector::ProjectPoint( const ::ULIS::FVec2D& iPt
 
 // https://stackoverflow.com/questions/849211/shortest-distance-between-a-point-and-a-line-segment
 double
-FOdysseyVector::DistanceToSegment( const ::ULIS::FVec2D& iPt
-                                 , const ::ULIS::FVec2D& iSegmentP0
-                                 , const ::ULIS::FVec2D& iSegmentP1
+FOdysseyVector::DistanceToSegment( const FVector2D& iPt
+                                 , const FVector2D& iSegmentP0
+                                 , const FVector2D& iSegmentP1
                                  , double& oDistance )
 {
     // Return minimum distance between line segment vw and point p
-    ::ULIS::FVec2D p0p1 = iSegmentP1 - iSegmentP0;
-    double sqLength = p0p1.DistanceSquared();  // i.e. |w-v|^2 -  avoid a sqrt
+    FVector2D p0p1 = iSegmentP1 - iSegmentP0;
+    double sqLength = p0p1.SquaredLength();  // i.e. |w-v|^2 -  avoid a sqrt
 
     // Consider the line extending the segment, parameterized as v + t (w - v).
     // We find projection of point p onto the line.
     // It falls where t = [(p-v) . (w-v)] / |w-v|^2
     // We clamp t from [0,1] to handle points outside the segment vw.
-    ::ULIS::FVec2D p0pt = ( iPt - iSegmentP0 );
-    double t = p0pt.DotProduct( p0p1 ) / sqLength;
+    FVector2D p0pt = ( iPt - iSegmentP0 );
+    double t = FVector2D::DotProduct( p0pt, p0p1 ) / sqLength;
 
     oDistance = DBL_MAX;
 
     if( ( t >= 0.0f ) && ( t <= 1.0f ) )
     {
-        ::ULIS::FVec2D projected = iSegmentP0 + ( t * p0p1 );  // Projection falls on the segment
-        ::ULIS::FVec2D projp = projected - iPt;
+        FVector2D projected = iSegmentP0 + ( t * p0p1 );  // Projection falls on the segment
+        FVector2D projp = projected - iPt;
 
-        oDistance = projp.Distance();
+        oDistance = projp.Length();
     }
 
     return t;
 }
 
 double
-FOdysseyVector::DistanceToSegmentConstrained( const ::ULIS::FVec2D& iPt
-                                            , const ::ULIS::FVec2D& iSegmentP0
-                                            , const ::ULIS::FVec2D& iSegmentP1
+FOdysseyVector::DistanceToSegmentConstrained( const FVector2D& iPt
+                                            , const FVector2D& iSegmentP0
+                                            , const FVector2D& iSegmentP1
                                             , double&         oDistance )
 {
     double t = FOdysseyVector::DistanceToSegment( iPt, iSegmentP0, iSegmentP1, oDistance );
@@ -295,7 +295,7 @@ FOdysseyVector::DistanceToSegmentConstrained( const ::ULIS::FVec2D& iPt
     {
         t = 0.0f;
 
-        oDistance = ( iSegmentP0 - iPt ).Distance();
+        oDistance = ( iSegmentP0 - iPt ).Length();
     }
 
 
@@ -303,7 +303,7 @@ FOdysseyVector::DistanceToSegmentConstrained( const ::ULIS::FVec2D& iPt
     {
         t = 1.0f;
 
-        oDistance = ( iSegmentP1 - iPt ).Distance();
+        oDistance = ( iSegmentP1 - iPt ).Length();
     }
 
     return t;
@@ -325,63 +325,63 @@ FOdysseyVector::PrintMatrix( char* name, BLMatrix2D& matrix )
 }
 
 void
-FOdysseyVector::BezierExtract( const ::ULIS::FVec2D& iP0
-                             , const ::ULIS::FVec2D& iP1
-                             , const ::ULIS::FVec2D& iP2
-                             , const ::ULIS::FVec2D& iP3
+FOdysseyVector::BezierExtract( const FVector2D& iP0
+                             , const FVector2D& iP1
+                             , const FVector2D& iP2
+                             , const FVector2D& iP3
                              , double fromT
                              , double toT
-                             , ::ULIS::FVec2D& oP0
-                             , ::ULIS::FVec2D& oP1
-                             , ::ULIS::FVec2D& oP2
-                             , ::ULIS::FVec2D& oP3 )
+                             , FVector2D& oP0
+                             , FVector2D& oP1
+                             , FVector2D& oP2
+                             , FVector2D& oP3 )
 {
     oP0 = iP0;
     oP1 = iP1;
     oP2 = iP2;
     oP3 = iP3;
 
-    ::ULIS::CubicBezierInverseSplitAtParameter<::ULIS::FVec2D>( &oP0, &oP1, &oP2, &oP3, fromT );
+    ::ULIS::CubicBezierInverseSplitAtParameter<FVector2D>( &oP0, &oP1, &oP2, &oP3, fromT );
 
     toT = ( fromT == 1.0f ) ? 1.0f : ( toT - fromT ) / ( 1.0f - fromT ); // adjust t
 
-    ::ULIS::CubicBezierSplitAtParameter<::ULIS::FVec2D>( &oP0, &oP1, &oP2, &oP3, toT );
+    ::ULIS::CubicBezierSplitAtParameter<FVector2D>( &oP0, &oP1, &oP2, &oP3, toT );
 }
 
 // De Casteljau algorithm. Not the fastest but for such task we didn't need speed.
 // Very accurate though.
 bool
-FOdysseyVector::PickBezier( const ::ULIS::FVec2D iWorldBezier[4]
-                          , const ::ULIS::FRectD& iMaskRect
+FOdysseyVector::PickBezier( const FVector2D iWorldBezier[4]
+                          , const FBox2D& iMaskRect
                           , const uint8* iPixelData
                           , uint32 iStride )
 {
-    double xmin = ::ULIS::FMath::Min4( iWorldBezier[0].x, iWorldBezier[1].x
-                                     , iWorldBezier[2].x, iWorldBezier[3].x );
-    double ymin = ::ULIS::FMath::Min4( iWorldBezier[0].y, iWorldBezier[1].y
-                                     , iWorldBezier[2].y, iWorldBezier[3].y );
-    double xmax = ::ULIS::FMath::Max4( iWorldBezier[0].x, iWorldBezier[1].x
-                                     , iWorldBezier[2].x, iWorldBezier[3].x );
-    double ymax = ::ULIS::FMath::Max4( iWorldBezier[0].y, iWorldBezier[1].y
-                                     , iWorldBezier[2].y, iWorldBezier[3].y );
+    double xmin = ::ULIS::FMath::Min4( iWorldBezier[0].X, iWorldBezier[1].X
+                                     , iWorldBezier[2].X, iWorldBezier[3].X );
+    double ymin = ::ULIS::FMath::Min4( iWorldBezier[0].Y, iWorldBezier[1].Y
+                                     , iWorldBezier[2].Y, iWorldBezier[3].Y );
+    double xmax = ::ULIS::FMath::Max4( iWorldBezier[0].X, iWorldBezier[1].X
+                                     , iWorldBezier[2].X, iWorldBezier[3].X );
+    double ymax = ::ULIS::FMath::Max4( iWorldBezier[0].Y, iWorldBezier[1].Y
+                                     , iWorldBezier[2].Y, iWorldBezier[3].Y );
 
-    ::ULIS::FRectD bezierRect = ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax );
-    ::ULIS::FRectD intersectRect = bezierRect & iMaskRect;
+    FBox2D bezierRect = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
+    FBox2D intersectRect = bezierRect.Overlap( iMaskRect );
 /*
-    if( intersectRect.Area() )
+    if( intersectRect.GetArea() )
     {
 */
-        if( ( fabs( iWorldBezier[0].x - iWorldBezier[1].x ) < 1.0f )
-         && ( fabs( iWorldBezier[0].x - iWorldBezier[2].x ) < 1.0f )
-         && ( fabs( iWorldBezier[0].x - iWorldBezier[3].x ) < 1.0f )
-         && ( fabs( iWorldBezier[0].y - iWorldBezier[1].y ) < 1.0f )
-         && ( fabs( iWorldBezier[0].y - iWorldBezier[2].y ) < 1.0f )
-         && ( fabs( iWorldBezier[0].y - iWorldBezier[3].y ) < 1.0f ) )
+        if( ( fabs( iWorldBezier[0].X - iWorldBezier[1].X ) < 1.0f )
+         && ( fabs( iWorldBezier[0].X - iWorldBezier[2].X ) < 1.0f )
+         && ( fabs( iWorldBezier[0].X - iWorldBezier[3].X ) < 1.0f )
+         && ( fabs( iWorldBezier[0].Y - iWorldBezier[1].Y ) < 1.0f )
+         && ( fabs( iWorldBezier[0].Y - iWorldBezier[2].Y ) < 1.0f )
+         && ( fabs( iWorldBezier[0].Y - iWorldBezier[3].Y ) < 1.0f ) )
         {
-            int32 x = (int)iWorldBezier[0].x;
-            int32 y = (int)iWorldBezier[0].y;
+            int32 x = (int)iWorldBezier[0].X;
+            int32 y = (int)iWorldBezier[0].Y;
 
-            if( ( x >= 0 ) && ( x < (int)iMaskRect.w ) && ( y >= 0 ) && ( y < (int)iMaskRect.h ) )
+            if( ( x >= 0 ) && ( x < (int)iMaskRect.GetSize().X ) && ( y >= 0 ) && ( y < (int)iMaskRect.GetSize().Y ) )
             {
                 uint32 offset = ( y * iStride ) + x;
 
@@ -393,26 +393,26 @@ FOdysseyVector::PickBezier( const ::ULIS::FVec2D iWorldBezier[4]
         }
         else // refine
         {
-            ::ULIS::FVec2D childBezier[2][4];
+            FVector2D childBezier[2][4];
 
             memcpy( childBezier[0], iWorldBezier, sizeof( childBezier[0] ) );
             memcpy( childBezier[1], iWorldBezier, sizeof( childBezier[1] ) );
 
-            ::ULIS::CubicBezierSplitAtParameter       <::ULIS::FVec2D>( &childBezier[0][0]
-                                                                      , &childBezier[0][1]
-                                                                      , &childBezier[0][2]
-                                                                      , &childBezier[0][3]
-                                                                      , 0.5f );
+            ::ULIS::CubicBezierSplitAtParameter       <FVector2D>( &childBezier[0][0]
+                                                                 , &childBezier[0][1]
+                                                                 , &childBezier[0][2]
+                                                                 , &childBezier[0][3]
+                                                                 , 0.5f );
             if( PickBezier( childBezier[0], iMaskRect, iPixelData, iStride ) == true )
             {
                 return true;
             }
 
-            ::ULIS::CubicBezierInverseSplitAtParameter<::ULIS::FVec2D>( &childBezier[1][0]
-                                                                      , &childBezier[1][1]
-                                                                      , &childBezier[1][2]
-                                                                      , &childBezier[1][3]
-                                                                      , 0.5f );
+            ::ULIS::CubicBezierInverseSplitAtParameter<FVector2D>( &childBezier[1][0]
+                                                                 , &childBezier[1][1]
+                                                                 , &childBezier[1][2]
+                                                                 , &childBezier[1][3]
+                                                                 , 0.5f );
             if( PickBezier( childBezier[1], iMaskRect, iPixelData, iStride ) == true )
             {
                 return true;
@@ -425,18 +425,18 @@ FOdysseyVector::PickBezier( const ::ULIS::FVec2D iWorldBezier[4]
 }
 
 double
-FOdysseyVector::GetCubicBezierApproximateLength( const ::ULIS::FVec2D iBezier[4]
+FOdysseyVector::GetCubicBezierApproximateLength( const FVector2D iBezier[4]
                                                , uint32 iDivisions )
 {
     return GetCubicBezierApproximateLength( iBezier, iDivisions, nullptr );
 }
 
 double
-FOdysseyVector::GetCubicBezierApproximateLength( const ::ULIS::FVec2D iBezier[4]
+FOdysseyVector::GetCubicBezierApproximateLength( const FVector2D iBezier[4]
                                                , uint32 iDivisions
                                                , std::vector<double>* oDivisionLengthBuffer )
 {
-    ::ULIS::FVec2D p0 = iBezier[0];
+    FVector2D p0 = iBezier[0];
     double step = 1.0f / iDivisions;
     double length = 0.0f;
     double t0 = 0.0f;
@@ -447,12 +447,12 @@ FOdysseyVector::GetCubicBezierApproximateLength( const ::ULIS::FVec2D iBezier[4]
     for( uint32 i = 0; i < iDivisions; i++ )
     {
         double t1 = t0 + step;
-        ::ULIS::FVec2D p1 = ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( iBezier[0]
-                                                                               , iBezier[1]
-                                                                               , iBezier[2]
-                                                                               , iBezier[3]
-                                                                               , t1 );
-        double fractionLength = ::ULIS::FVec2D( p1 - p0 ).Distance();
+        FVector2D p1 = ::ULIS::CubicBezierPointAtParameter<FVector2D>( iBezier[0]
+                                                                     , iBezier[1]
+                                                                     , iBezier[2]
+                                                                     , iBezier[3]
+                                                                     , t1 );
+        double fractionLength = FVector2D( p1 - p0 ).Length();
 
         if( oDivisionLengthBuffer )
         {
@@ -469,19 +469,19 @@ FOdysseyVector::GetCubicBezierApproximateLength( const ::ULIS::FVec2D iBezier[4]
 }
 
 double
-FOdysseyVector::GetQuadraticBezierApproximateLength( const ::ULIS::FVec2D iBezier[4]
+FOdysseyVector::GetQuadraticBezierApproximateLength( const FVector2D iBezier[4]
                                                    , uint32 iDivisions )
 {
     return GetQuadraticBezierApproximateLength( iBezier, iDivisions, nullptr, nullptr );
 }
 
 double
-FOdysseyVector::GetQuadraticBezierApproximateLength( const ::ULIS::FVec2D iBezier[4]
+FOdysseyVector::GetQuadraticBezierApproximateLength( const FVector2D iBezier[4]
                                                    , uint32 iDivisions
                                                    , std::vector<double>* oDivisionLengthBuffer
-                                                   , std::vector<::ULIS::FVec2D>* oDivisionPointBuffer )
+                                                   , std::vector<FVector2D>* oDivisionPointBuffer )
 {
-    ::ULIS::FVec2D p0 = iBezier[0];
+    FVector2D p0 = iBezier[0];
     double step = 1.0f / iDivisions;
     double length = 0.0f;
     double t0 = 0.0f;
@@ -493,7 +493,7 @@ FOdysseyVector::GetQuadraticBezierApproximateLength( const ::ULIS::FVec2D iBezie
 
     if( oDivisionPointBuffer )
     {
-        oDivisionPointBuffer->resize( iDivisions + 1 );
+        oDivisionPointBuffer->resize( iDivisions + 1, FVector2D::ZeroVector );
 
         (*oDivisionPointBuffer)[0] = p0;
     }
@@ -502,11 +502,11 @@ FOdysseyVector::GetQuadraticBezierApproximateLength( const ::ULIS::FVec2D iBezie
     {
         uint32 n = i + 1;
         double t1 = t0 + step;
-        ::ULIS::FVec2D p1 = ::ULIS::QuadraticBezierPointAtParameter<::ULIS::FVec2D>( iBezier[0]
-                                                                                   , iBezier[1]
-                                                                                   , iBezier[2]
-                                                                                   , t1 );
-        double fractionLength = ::ULIS::FVec2D( p1 - p0 ).Distance();
+        FVector2D p1 = ::ULIS::QuadraticBezierPointAtParameter<FVector2D>( iBezier[0]
+                                                                         , iBezier[1]
+                                                                         , iBezier[2]
+                                                                         , t1 );
+        double fractionLength = FVector2D( p1 - p0 ).Length();
 
         if( oDivisionLengthBuffer )
         {
@@ -574,12 +574,12 @@ static double B3( double u )
     double     t; // Parametric value to find point for
  *
  */
-static ::ULIS::FVec2D BezierII( uint32 degree
-                              , const std::vector<::ULIS::FVec2D>& V
-                              , double t )
+static FVector2D BezierII( uint32 degree
+                         , const std::vector<FVector2D>& V
+                         , double t )
 {
-    //::ULIS::FVec2D     Q;            /* Point on curve at parameter t    */
-    //std::vector<::ULIS::FVec2D> Vtemp;/* Local copy of control points        */
+    //FVector2D     Q;            /* Point on curve at parameter t    */
+    //std::vector<FVector2D> Vtemp;/* Local copy of control points        */
 
     return ::ULIS::CubicBezierPointAtParameter( V[0], V[1], V[2], V[3], t );
 /*
@@ -595,8 +595,8 @@ static ::ULIS::FVec2D BezierII( uint32 degree
     {
         for ( uint32 j = 0; j <= ( degree - i ); j++ )
         {
-            Vtemp[j].x = ( 1.0f - t ) * Vtemp[j].x + t * Vtemp[j+1].x;
-            Vtemp[j].y = ( 1.0f - t ) * Vtemp[j].y + t * Vtemp[j+1].y;
+            Vtemp[j].X = ( 1.0f - t ) * Vtemp[j].X + t * Vtemp[j+1].X;
+            Vtemp[j].Y = ( 1.0f - t ) * Vtemp[j].Y + t * Vtemp[j+1].Y;
         }
     }
 
@@ -617,22 +617,22 @@ static ::ULIS::FVec2D BezierII( uint32 degree
     int        *splitPoint;  // Point of maximum error
 */
 static double
-ComputeMaxError( const std::vector<::ULIS::FVec2D>& iPointBuffer
-               , const ::ULIS::FVec2D* iFirstRecord
-               , const ::ULIS::FVec2D* iLastRecord
-               , const std::vector<::ULIS::FVec2D>& iBezierCurve
+ComputeMaxError( const std::vector<FVector2D>& iPointBuffer
+               , const FVector2D* iFirstRecord
+               , const FVector2D* iLastRecord
+               , const std::vector<FVector2D>& iBezierCurve
                , const std::vector<double>& u
-               , ::ULIS::FVec2D** splitPoint )
+               , FVector2D** splitPoint )
 
 {
     uint32 firstRecordIndex = iFirstRecord - &iPointBuffer[0];
     uint32 lastRecordIndex  = iLastRecord  - &iPointBuffer[0];
     double    maxDist; // Maximum error
     double    dist; // Current error
-    ::ULIS::FVec2D    P; // Point on curve
-    ::ULIS::FVec2D    v; // Vector from point to curve
+    FVector2D    P = FVector2D::ZeroVector; // Point on curve
+    FVector2D    v = FVector2D::ZeroVector; // Vector from point to curve
 
-    *splitPoint = (::ULIS::FVec2D*) &iPointBuffer[ ( iLastRecord - iFirstRecord + 1 ) / 2];
+    *splitPoint = (FVector2D*) &iPointBuffer[ ( iLastRecord - iFirstRecord + 1 ) / 2];
 
     maxDist = 0.0;
 
@@ -641,29 +641,29 @@ ComputeMaxError( const std::vector<::ULIS::FVec2D>& iPointBuffer
         P = BezierII( 3, iBezierCurve, u[j] );
         v = P - iPointBuffer[i];
 
-        dist = v.DistanceSquared();
+        dist = v.SquaredLength();
 
         if ( dist >= maxDist )
         {
             maxDist = dist;
 
-            *splitPoint = (::ULIS::FVec2D*) &iPointBuffer[i];
+            *splitPoint = (FVector2D*) &iPointBuffer[i];
         }
     }
     return (maxDist);
 }
 
-static ::ULIS::FVec2D
-ComputeCenterTangent( const std::vector<::ULIS::FVec2D>& iPointBuffer
-                    , const ::ULIS::FVec2D* iCenter )
+static FVector2D
+ComputeCenterTangent( const std::vector<FVector2D>& iPointBuffer
+                    , const FVector2D* iCenter )
 {
-    ::ULIS::FVec2D    V1, V2, tHatCenter;
+    FVector2D    V1 = FVector2D::ZeroVector, V2 = FVector2D::ZeroVector, tHatCenter = FVector2D::ZeroVector;
 
     V1 = (*(iCenter - 1)) - (*iCenter);
     V2 = (*iCenter)       - (*(iCenter + 1));
 
-    tHatCenter.x = ( V1.x + V2.x ) / 2.0f;
-    tHatCenter.y = ( V1.y + V2.y ) / 2.0f;
+    tHatCenter.X = ( V1.X + V2.X ) / 2.0f;
+    tHatCenter.Y = ( V1.Y + V2.Y ) / 2.0f;
 
     tHatCenter.Normalize();
 
@@ -678,9 +678,9 @@ ComputeCenterTangent( const std::vector<::ULIS::FVec2D>& iPointBuffer
     int        first, last; // Indices defining region
  */
 void
-FOdysseyVector::ChordLengthParameterize( const std::vector<::ULIS::FVec2D>& iPointBuffer
-                                       , const ::ULIS::FVec2D* iFirstRecord
-                                       , const ::ULIS::FVec2D* iLastRecord
+FOdysseyVector::ChordLengthParameterize( const std::vector<FVector2D>& iPointBuffer
+                                       , const FVector2D* iFirstRecord
+                                       , const FVector2D* iLastRecord
                                        , std::vector<double>& oUBuffer )
 
 {
@@ -695,7 +695,7 @@ FOdysseyVector::ChordLengthParameterize( const std::vector<::ULIS::FVec2D>& iPoi
 
     for ( uint32 i = firstRecordIndex + 1, j = 1; i <= lastRecordIndex; i++, j++ )
     {
-        oUBuffer[j] = oUBuffer[j-1] + ( iPointBuffer[i] - iPointBuffer[i-1] ).Distance();
+        oUBuffer[j] = oUBuffer[j-1] + ( iPointBuffer[i] - iPointBuffer[i-1] ).Length();
     }
 
     for ( uint32 i = firstRecordIndex + 1, j = 1; i <= lastRecordIndex; i++, j++ )
@@ -711,17 +711,17 @@ FOdysseyVector::ChordLengthParameterize( const std::vector<::ULIS::FVec2D>& iPoi
     Point2 P; //  Digitized point
     double u; //  Parameter value for "P"
  */
-static double NewtonRaphsonRootFind( const std::vector<::ULIS::FVec2D>& Q
-                                   , const ::ULIS::FVec2D& P
+static double NewtonRaphsonRootFind( const std::vector<FVector2D>& Q
+                                   , const FVector2D& P
                                    , double u )
 {
     double numerator, denominator;
-    std::vector<::ULIS::FVec2D> Q1, Q2;    // Q' and Q''
-    ::ULIS::FVec2D Q_u, Q1_u, Q2_u; // u evaluated at Q, Q', & Q''
+    std::vector<FVector2D> Q1, Q2;    // Q' and Q''
+    FVector2D Q_u = FVector2D::ZeroVector, Q1_u = FVector2D::ZeroVector, Q2_u = FVector2D::ZeroVector; // u evaluated at Q, Q', & Q''
     double uPrime;    // Improved u
 
-    Q1.resize( 3 );
-    Q2.resize( 2 );
+    Q1.resize( 3, FVector2D::ZeroVector );
+    Q2.resize( 2, FVector2D::ZeroVector );
 
     /* Compute Q(u)    */
     Q_u = BezierII( 3, Q, u );
@@ -729,15 +729,15 @@ static double NewtonRaphsonRootFind( const std::vector<::ULIS::FVec2D>& Q
     /* Generate control vertices for Q'    */
     for ( uint32 i = 0; i <= 2; i++ )
     {
-        Q1[i].x = ( Q[i+1].x - Q[i].x ) * 3.0f;
-        Q1[i].y = ( Q[i+1].y - Q[i].y ) * 3.0f;
+        Q1[i].X = ( Q[i+1].X - Q[i].X ) * 3.0f;
+        Q1[i].Y = ( Q[i+1].Y - Q[i].Y ) * 3.0f;
     }
 
     /* Generate control vertices for Q'' */
     for ( uint32 i = 0; i <= 1; i++)
     {
-        Q2[i].x = ( Q1[i+1].x - Q1[i].x ) * 2.0;
-        Q2[i].y = ( Q1[i+1].y - Q1[i].y ) * 2.0;
+        Q2[i].X = ( Q1[i+1].X - Q1[i].X ) * 2.0;
+        Q2[i].Y = ( Q1[i+1].Y - Q1[i].Y ) * 2.0;
     }
 
     /* Compute Q'(u) and Q''(u)    */
@@ -745,9 +745,9 @@ static double NewtonRaphsonRootFind( const std::vector<::ULIS::FVec2D>& Q
     Q2_u = BezierII( 1, Q2, u );
 
     /* Compute f(u)/f'(u) */
-    numerator = ( Q_u.x - P.x ) * ( Q1_u.x ) + ( Q_u.y - P.y ) * ( Q1_u.y );
-    denominator = ( Q1_u.x ) * ( Q1_u.x ) + ( Q1_u.y ) * ( Q1_u.y ) +
-                    ( Q_u.x - P.x ) * ( Q2_u.x ) + ( Q_u.y - P.y ) * ( Q2_u.y );
+    numerator = ( Q_u.X - P.X ) * ( Q1_u.X ) + ( Q_u.Y - P.Y ) * ( Q1_u.Y );
+    denominator = ( Q1_u.X ) * ( Q1_u.X ) + ( Q1_u.Y ) * ( Q1_u.Y ) +
+                    ( Q_u.X - P.X ) * ( Q2_u.X ) + ( Q_u.Y - P.Y ) * ( Q2_u.Y );
 
     if ( denominator == 0.0f ) return u;
 
@@ -767,10 +767,10 @@ static double NewtonRaphsonRootFind( const std::vector<::ULIS::FVec2D>& Q
     BezierCurve    bezCurve; //  Current fitted curve
  */
 static void
-Reparameterize( const std::vector<::ULIS::FVec2D>& iPointBuffer
-              , const ::ULIS::FVec2D* iFirstRecord
-              , const ::ULIS::FVec2D* iLastRecord
-              , const std::vector<::ULIS::FVec2D>& iBezier
+Reparameterize( const std::vector<FVector2D>& iPointBuffer
+              , const FVector2D* iFirstRecord
+              , const FVector2D* iLastRecord
+              , const std::vector<FVector2D>& iBezier
               , const std::vector<double>& iUBuffer
               , std::vector<double>& oUPrimeBuffer )
 {
@@ -798,15 +798,15 @@ Reparameterize( const std::vector<::ULIS::FVec2D>& iPointBuffer
  *
  */
 void
-FOdysseyVector::GenerateBezier( const std::vector<::ULIS::FVec2D>& iPointBuffer
-                              , const ::ULIS::FVec2D* iFirstRecord
-                              , const ::ULIS::FVec2D* iLastRecord
+FOdysseyVector::GenerateBezier( const std::vector<FVector2D>& iPointBuffer
+                              , const FVector2D* iFirstRecord
+                              , const FVector2D* iLastRecord
                               , const std::vector<double>& uPrime
-                              , const ::ULIS::FVec2D& iLeftTangent
-                              , const ::ULIS::FVec2D& iRightTangent
-                              , ::ULIS::FVec2D oBezierOut[4] )
+                              , const FVector2D& iLeftTangent
+                              , const FVector2D& iRightTangent
+                              , FVector2D oBezierOut[4] )
 {
-    ::ULIS::FVec2D     A[MAXPOINTS][2]; // Precomputed rhs for eqn
+    FVector2D     A[MAXPOINTS][2]; // Precomputed rhs for eqn
     uint32  nPts; // Number of pts in sub-curve
     double  C[2][2]; // Matrix C
     double  X[2]; //Matrix X
@@ -815,7 +815,7 @@ FOdysseyVector::GenerateBezier( const std::vector<::ULIS::FVec2D>& iPointBuffer
             det_X_C1;
     double  alpha_l, // Alpha values, left and right
             alpha_r;
-    ::ULIS::FVec2D     tmp; // Utility variable
+    FVector2D     tmp = FVector2D::ZeroVector; // Utility variable
     double  segLength;
     double  epsilon;
 
@@ -824,7 +824,7 @@ FOdysseyVector::GenerateBezier( const std::vector<::ULIS::FVec2D>& iPointBuffer
     /* Compute the A's    */
     for ( uint32 i = 0; i < nPts; i++)
     {
-        ::ULIS::FVec2D v1 = iLeftTangent
+        FVector2D v1 = iLeftTangent
                      , v2 = iRightTangent;
 
         v1 *=  B1( uPrime[i] );
@@ -844,10 +844,10 @@ FOdysseyVector::GenerateBezier( const std::vector<::ULIS::FVec2D>& iPointBuffer
 
     for ( uint32 i = 0; i < nPts; i++)
     {
-        C[0][0] += A[i][0].DotProduct( A[i][0] );
-        C[0][1] += A[i][0].DotProduct( A[i][1] );
+        C[0][0] += FVector2D::DotProduct( A[i][0], A[i][0] );
+        C[0][1] += FVector2D::DotProduct( A[i][0], A[i][1] );
         C[1][0] = C[0][1];
-        C[1][1] += A[i][1].DotProduct( A[i][1] );
+        C[1][1] += FVector2D::DotProduct( A[i][1], A[i][1] );
 
         tmp = ( (*(iFirstRecord+i))
                - ( ( (*iFirstRecord) * B0(uPrime[i]) )
@@ -856,8 +856,8 @@ FOdysseyVector::GenerateBezier( const std::vector<::ULIS::FVec2D>& iPointBuffer
                      + ( (*iLastRecord) * B3(uPrime[i]) ) ) ) ) );
 
 
-        X[0] += A[i][0].DotProduct( tmp );
-        X[1] += A[i][1].DotProduct( tmp );
+        X[0] += FVector2D::DotProduct( A[i][0], tmp );
+        X[1] += FVector2D::DotProduct( A[i][1], tmp );
     }
 
     /* Compute the determinants of C and X    */
@@ -872,7 +872,7 @@ FOdysseyVector::GenerateBezier( const std::vector<::ULIS::FVec2D>& iPointBuffer
     /* If alpha negative, use the Wu/Barsky heuristic (see text) */
     /* (if alpha is 0, you get coincident control points that lead to
      * divide by zero in any subsequent NewtonRaphsonRootFind() call. */
-    segLength = ((*iLastRecord) - (*iFirstRecord)).Distance();
+    segLength = ((*iLastRecord) - (*iFirstRecord)).Length();
     epsilon = 1.0e-6 * segLength;
 
     if ( alpha_l < epsilon || alpha_r < epsilon )
@@ -909,39 +909,39 @@ FOdysseyVector::GenerateBezier( const std::vector<::ULIS::FVec2D>& iPointBuffer
     double    error;        //  User-defined error squared
  */
 static void
-FitCubic( const std::vector<::ULIS::FVec2D>& iPointBuffer
-        , const ::ULIS::FVec2D* iFirstRecord
-        , const ::ULIS::FVec2D* iLastRecord
+FitCubic( const std::vector<FVector2D>& iPointBuffer
+        , const FVector2D* iFirstRecord
+        , const FVector2D* iLastRecord
         , double iFirstRecordT
         , double iLastRecordT
-        , const ::ULIS::FVec2D& iLeftTangent
-        , const ::ULIS::FVec2D& iRightTangent
+        , const FVector2D& iLeftTangent
+        , const FVector2D& iRightTangent
         , double iError
-        , std::function<void (const std::vector<::ULIS::FVec2D>&
+        , std::function<void (const std::vector<FVector2D>&
                             , double
                             , double )> iFunction )
 
 {
-    std::vector<::ULIS::FVec2D> bezierCurve; // Control points of fitted Bezier curve
+    std::vector<FVector2D> bezierCurve; // Control points of fitted Bezier curve
     std::vector<double> uBuffer; // Parameter values for point
     std::vector<double> uPrimeBuffer; // Improved parameter values
     double    maxError; // Maximum fitting error
-    ::ULIS::FVec2D* splitPoint; // Point to split point set at
+    FVector2D* splitPoint; // Point to split point set at
     double iterationError; // Error below which you try iterating
     uint32 maxIterations = 4; // Max times to try iterating
-    ::ULIS::FVec2D tHatCenter; // Unit tangent vector at splitPoint
+    FVector2D tHatCenter = FVector2D::ZeroVector; // Unit tangent vector at splitPoint
     int nPts; // Number of points in subset
 
     iterationError = iError * 4.0;    /* fixed issue 23 */
     nPts = ( iLastRecord - iFirstRecord ) + 1;
 
     bezierCurve.clear();
-    bezierCurve.resize(4);
+    bezierCurve.resize( 4, FVector2D::ZeroVector );
 
     //  Use heuristic if region only has two points in it
     if ( nPts == 2 )
     {
-        double dist = ((*iLastRecord) - (*iFirstRecord)).Distance() / 3.0f;
+        double dist = ((*iLastRecord) - (*iFirstRecord)).Length() / 3.0f;
 
         bezierCurve[0] = (*iFirstRecord);
         bezierCurve[3] = (*iLastRecord);
@@ -1058,21 +1058,21 @@ FitCubic( const std::vector<::ULIS::FVec2D>& iPointBuffer
     double    error;        //  User-defined error squared
  */
 void
-FOdysseyVector::FitCurve( const std::vector<::ULIS::FVec2D>& iPointBuffer
+FOdysseyVector::FitCurve( const std::vector<FVector2D>& iPointBuffer
                         , double iError
-                        , std::function<void ( const std::vector<::ULIS::FVec2D>&
+                        , std::function<void ( const std::vector<FVector2D>&
                                              , double
                                              , double )> iFunction )
 {
     if( iPointBuffer.size() >= 2 )
     {
-        const ::ULIS::FVec2D* firstRecord = &iPointBuffer.front();
-        const ::ULIS::FVec2D* lastRecord  = &iPointBuffer.back();
+        const FVector2D* firstRecord = &iPointBuffer.front();
+        const FVector2D* lastRecord  = &iPointBuffer.back();
         // Unit tangent vectors at endpoints
-        ::ULIS::FVec2D leftTangent  = (*(firstRecord + 1 )) - (*firstRecord);
-        ::ULIS::FVec2D rightTangent = (*(lastRecord  - 1 )) - (*lastRecord );
+        FVector2D leftTangent  = (*(firstRecord + 1 )) - (*firstRecord);
+        FVector2D rightTangent = (*(lastRecord  - 1 )) - (*lastRecord );
 
-        if( leftTangent.DistanceSquared() && rightTangent.DistanceSquared() )
+        if( leftTangent.SquaredLength() && rightTangent.SquaredLength() )
         {
             leftTangent.Normalize();
             rightTangent.Normalize();

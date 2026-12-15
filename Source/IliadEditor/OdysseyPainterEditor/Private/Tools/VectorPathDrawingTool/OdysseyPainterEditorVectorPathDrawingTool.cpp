@@ -276,7 +276,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDownVector( FOdysseyVectorGro
         return false;
 
     double pointRadius = PressureSensitive ? ( iPointInTexture.pressure * Radius ) : Radius;
-    ::ULIS::FVec2D vertexWorldCoords = ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y );
+    FVector2D vertexWorldCoords = FVector2D( iPointInTexture.x, iPointInTexture.y );
 
     mPathTracer.Reset();
     mStitchedVertex = nullptr;
@@ -312,12 +312,12 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDownVector( FOdysseyVectorGro
 
                 if( Snap )
                 {
-                    ::ULIS::FVec2D& localCoords = pickedVertex->GetCoords();
+                    FVector2D& localCoords = pickedVertex->GetCoords();
                     double localRadius = pickedVertex->GetRadius();
-                    BLPoint worldCoords = pickedVertex->GetOwner()->GetWorldMatrix().map_point( localCoords.x, localCoords.y );
+                    BLPoint worldCoords = pickedVertex->GetOwner()->GetWorldMatrix().map_point( localCoords.X, localCoords.Y );
 
-                    vertexWorldCoords = ::ULIS::FVec2D( worldCoords.x
-                                                      , worldCoords.y );
+                    vertexWorldCoords = FVector2D( worldCoords.x
+                                                 , worldCoords.y );
                 }
             }
         }
@@ -339,11 +339,11 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDownVector( FOdysseyVectorGro
         if( mPathDrawingMode == ePathDrawingMode::Create )
         {
             BLMatrix2D& pathInverseWorldMatrix = path->GetInverseWorldMatrix();
-            BLPoint localPoint = pathInverseWorldMatrix.map_point( vertexWorldCoords.x
-                                                                , vertexWorldCoords.y );
+            BLPoint localPoint = pathInverseWorldMatrix.map_point( vertexWorldCoords.X
+                                                                , vertexWorldCoords.Y );
             BLPoint localVector = pathInverseWorldMatrix.map_vector( pointRadius * 0.7071f
                                                                   , pointRadius * 0.7071f );
-            double localRadius = ::ULIS::FVec2D( localVector.x, localVector.y ).Distance();
+            double localRadius = FVector2D( localVector.x, localVector.y ).Length();
 
             mStitchedVertex = new FOdysseyVectorVertex( localPoint.x
                                                       , localPoint.y
@@ -401,7 +401,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDragVector( FOdysseyVectorGro
             BLMatrix2D& pathInverseWorldMatrix = path->GetInverseWorldMatrix();
             BLPoint localVector = pathInverseWorldMatrix.map_vector( pointRadius * 0.7071f
                                                                   , pointRadius * 0.7071f );
-            double localRadius = ::ULIS::FVec2D( localVector.x, localVector.y ).Distance();
+            double localRadius = FVector2D( localVector.x, localVector.y ).Length();
 
             mPathTracer.GetPointBuffer()[0].radius = pointRadius;
             mStitchedVertex->SetRadius( localRadius );
@@ -442,10 +442,10 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDragVector( FOdysseyVectorGro
 
             //vectorEngine->SetInvalidatedRect( mPathTracer.GetRedrawRect() );
 
-            iScene->GetCell()->InvalidateRect( ::ULIS::FRectD::FromMinMax( xmin
-                                                                         , ymin
-                                                                         , xmax
-                                                                         , ymax ) );
+            iScene->GetCell()->InvalidateRect( FBox2D( FVector2D( xmin
+                                                                , ymin )
+                                                     , FVector2D( xmax
+                                                                , ymax ) ) );
 
             oldMouseX = iPointInTexture.x;
             oldMouseY = iPointInTexture.y;
@@ -466,7 +466,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    ::ULIS::FVec2D vertexWorldCoords = ::ULIS::FVec2D( iPointInTexture.x, iPointInTexture.y );
+    FVector2D vertexWorldCoords = FVector2D( iPointInTexture.x, iPointInTexture.y );
 
     mTimeAtUp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
@@ -512,13 +512,13 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
                             BLMatrix2D& worldMatrix = pickedSegment->GetOwner()->GetWorldMatrix();
                             BLPoint localPoint = inverseWorldMatrix.map_point( iPointInTexture.x
                                                                             , iPointInTexture.y );
-                            ::ULIS::FVec2D vertexLocalCoords;
-                            double projectedPointT = pickedSegment->ProjectConstrained( ::ULIS::FVec2D( localPoint.x
-                                                                                                      , localPoint.y )
+                            FVector2D vertexLocalCoords = FVector2D::ZeroVector;
+                            double projectedPointT = pickedSegment->ProjectConstrained( FVector2D( localPoint.x
+                                                                                                 , localPoint.y )
                                                                                         , vertexLocalCoords );
-                            BLPoint worldPoint = worldMatrix.map_point( vertexLocalCoords.x
-                                                                     , vertexLocalCoords.y );
-                            vertexWorldCoords = ::ULIS::FVec2D( worldPoint.x, worldPoint.y );
+                            BLPoint worldPoint = worldMatrix.map_point( vertexLocalCoords.X
+                                                                     , vertexLocalCoords.Y );
+                            vertexWorldCoords = FVector2D( worldPoint.x, worldPoint.y );
                         }
                     }
                 }
@@ -534,8 +534,8 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
 
             if( newSegment )
             {
-                BLPoint vertexLocalPoint = path->GetInverseWorldMatrix().map_point( vertexWorldCoords.x
-                                                                                 , vertexWorldCoords.y );
+                BLPoint vertexLocalPoint = path->GetInverseWorldMatrix().map_point( vertexWorldCoords.X
+                                                                                 , vertexWorldCoords.Y );
 
                 // this will snap to the correct location and do nothing in the worst case scenario.
                 newSegment->GetVertex(1)->Set( vertexLocalPoint.x, vertexLocalPoint.y );
@@ -589,10 +589,10 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
 /*
     // in OnMouseDragVector() we are not guaranteed to get a viewport redraw from what I understand.
     // this means the Invalidation Rectangle is not resetted, so we force it.
-    vectorEngine->InvalidateRect( ::ULIS::FRectD( 0
-                                                , 0
-                                                , iScene->GetEngine()->GetLayer()->GetWidth()
-                                                , iScene->GetEngine()->GetLayer()->GetHeight() ) );
+    vectorEngine->InvalidateRect( FBox2D( FVector2D( 0
+                                                   , 0 )
+                                        , FVector2D( iScene->GetEngine()->GetLayer()->GetWidth()
+                                                   , iScene->GetEngine()->GetLayer()->GetHeight() ) ) );
 */
 
     return true;

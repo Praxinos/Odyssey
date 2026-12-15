@@ -37,12 +37,12 @@ FOdysseyVectorExportV1::WritePathCubicGeometrySegments( FOdysseyVectorPath& iPat
                     FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
                     uint32 p0ID = cubicSegment->GetVertex(0)->GetID();
                     uint32 p1ID = cubicSegment->GetVertex(1)->GetID();
-                    ::ULIS::FVec2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-                    ::ULIS::FVec2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
-                    double ctrlPoint0X = ctrlPoint0.x;
-                    double ctrlPoint0Y = ctrlPoint0.y;
-                    double ctrlPoint1X = ctrlPoint1.x;
-                    double ctrlPoint1Y = ctrlPoint1.y;
+                    FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
+                    FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+                    double ctrlPoint0X = ctrlPoint0.X;
+                    double ctrlPoint0Y = ctrlPoint0.Y;
+                    double ctrlPoint1X = ctrlPoint1.X;
+                    double ctrlPoint1Y = ctrlPoint1.Y;
 
                     Ar << p0ID;
                     Ar << p1ID;

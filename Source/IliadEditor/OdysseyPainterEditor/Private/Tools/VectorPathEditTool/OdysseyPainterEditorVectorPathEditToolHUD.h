@@ -32,8 +32,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathEditToolHUD : publ
                          , std::vector<FOdysseyVectorObject*>& oPickedObjectArray );
         void SetCutLineP0( double iX, double iY );
         void SetCutLineP1(  double iX, double iY );
-        ::ULIS::FVec2D& GetCutLineP0();
-        ::ULIS::FVec2D& GetCutLineP1();
+        FVector2D& GetCutLineP0();
+        FVector2D& GetCutLineP1();
 
     private:
 
@@ -54,6 +54,6 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathEditToolHUD : publ
         UOdysseyPainterEditorVectorPathEditTool* mPathEditTool;
         BLContext mBLSelectionContext;
         BLImage mBLSelectionMask;
-        ::ULIS::FVec2D mCutLinePoint[2];
-        ::ULIS::FRectD mROI;
+        FVector2D mCutLinePoint[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+        FBox2D mROI = FBox2D( ForceInit );
 };

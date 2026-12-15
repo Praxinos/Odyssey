@@ -17,13 +17,13 @@ class FOdysseyVectorBrushSegment
     public:
         ~FOdysseyVectorBrushSegment();
         FOdysseyVectorBrushSegment( FOdysseyVectorSegment* iSegment
-                                  , const ::ULIS::FRectD& iBoundingBox );
+                                  , const FBox2D& iBoundingBox );
 
         FOdysseyVectorFraction* GetSegmentFraction( FOdysseyVectorSegment* iSegment
                                                   , double iU );
 
         void Draw( BLContext* iBLContext
-                 , const ::ULIS::FRectD& iInvalidationArea
+                 , const FBox2D& iInvalidationArea
                  , double iAncestorsOpacity
                  , FOdysseyVectorChain* iChain
                  , uint64 iDrawingFlags );

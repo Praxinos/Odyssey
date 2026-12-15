@@ -121,7 +121,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorBucket : public FOdysseyVectorPoint
          * @brief Get the position of the radial gradient's center, relative to the bucket position.
          * @return a reference the relative coordinates
          */
-        ::ULIS::FVec2D& GetRadialOffset();
+        FVector2D& GetRadialOffset();
 
         /**
          * @brief Get the radius of the radial gradient
@@ -224,7 +224,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorBucket : public FOdysseyVectorPoint
          * @brief Set the position of the radial gradient's center, relative to the bucket position.
          * @param iRadialOffset a reference the relative coordinates
          */
-        void SetRadialOffset( const ::ULIS::FVec2D& iRadialOffset );
+        void SetRadialOffset( const FVector2D& iRadialOffset );
 
         /**
          * @brief Set the radius of the radial gradient
@@ -259,10 +259,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorBucket : public FOdysseyVectorPoint
          */
         void SetRotation( double iRotation );
 
-        ::ULIS::FVec2D GetLinearP0();
-        ::ULIS::FVec2D GetLinearP1();
-        void SetLinearP0( const ::ULIS::FVec2D& iP0 );
-        void SetLinearP1( const ::ULIS::FVec2D& iP1 );
+        FVector2D GetLinearP0();
+        FVector2D GetLinearP1();
+        void SetLinearP0( const FVector2D& iP0 );
+        void SetLinearP1( const FVector2D& iP1 );
 
     protected:
         FOdysseyVectorObject* mOwner;
@@ -274,10 +274,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorBucket : public FOdysseyVectorPoint
         FColor mGradientColor0;
         FColor mGradientColor1;
         double mRadialRadius; // radius in radial mode
-        ::ULIS::FVec2D mRadialOffset; // distance from the radial-gradient to the bucket.
+        FVector2D mRadialOffset = FVector2D::ZeroVector; // distance from the radial-gradient to the bucket.
         /* The Palette Entry associated with this vector object, if any*/
         UOdysseyPaletteEntry* mPaletteEntry;
         int mPaletteSet; // TODO: remove, this is unused
-        ::ULIS::FVec2D mLinearP0;
-        ::ULIS::FVec2D mLinearP1;
+        FVector2D mLinearP0 = FVector2D::ZeroVector;
+        FVector2D mLinearP1 = FVector2D::ZeroVector;
 };

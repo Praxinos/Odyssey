@@ -30,7 +30,7 @@ typedef struct _FSegmentSubLine
     : point { iPoint0, iPoint1 }
     , t { iT0, iT1 }
     {
-        length = ( iPoint1->GetCoords() - iPoint0->GetCoords() ).Distance();
+        length = ( iPoint1->GetCoords() - iPoint0->GetCoords() ).Length();
     }
 } FSegmentSubLine;
 
@@ -39,7 +39,7 @@ typedef struct _FOdysseyVectorFraction {
     // FOdysseyVectorPolygon6 using data stored in lineVertex(2] when drawn ?
     FOdysseyVectorPolygon6 polygon; // hexagons to prevent thin gap with joints
     FOdysseyVectorPoint* point[2];
-    ::ULIS::FVec2D pointCoordsInParent[2];
+    FVector2D pointCoordsInParent[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
     // TODO : compute on the fly to reduce memory footprint ?
     double xMinInParent, xMaxInParent, yMinInParent, yMaxInParent;
     float fromT; // We don't need double, at most there are 128 fractions. so 1.0/128 precision
@@ -106,8 +106,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
 
         void GetIntersectionVertices( std::vector<FOdysseyVectorVertex*>& oVertexArray );
         void GetAllVertices( std::vector<FOdysseyVectorVertex*>& oVertexArray );
-        virtual ::ULIS::FVec2D GetHandleVector( uint32 iHandleID, bool iNormalize );
-        virtual ::ULIS::FVec2D GetHandleVector( FOdysseyVectorVertex* iVertex, bool iNormalize );
+        virtual FVector2D GetHandleVector( uint32 iHandleID, bool iNormalize );
+        virtual FVector2D GetHandleVector( FOdysseyVectorVertex* iVertex, bool iNormalize );
 
        /**
          * @brief Test whether or not this segment is close to the coordinates passed as parameter
@@ -149,8 +149,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
 
         bool IsInvalidated();
 
-        virtual ::ULIS::FVec2D GetVectorAtEnd( bool iNormalize );
-        virtual ::ULIS::FVec2D GetVectorAtStart( bool iNormalize );
+        virtual FVector2D GetVectorAtEnd( bool iNormalize );
+        virtual FVector2D GetVectorAtStart( bool iNormalize );
 
        /**
          * @brief Get the vertex that belongs to this segment. Same as static_cast<FOdysseyVectorVertex*>(GetPoint(iNum))
@@ -183,25 +183,25 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
          * @brief Get the segment's bounding box.
          * @return a reference to the segment's bounding box.
          */
-        virtual ::ULIS::FRectD GetBoundingBox( bool iWorld );
+        virtual FBox2D GetBoundingBox( bool iWorld );
 
        /**
          * @brief Get coordinates on the segment at parameter t.
          * @param t between 0.0 and 1.0.
          * @return coordinates at t.
          */
-        virtual ::ULIS::FVec2D GetPointAt( double t );
+        virtual FVector2D GetPointAt( double t );
 
        /**
          * @brief Get a vector tangent to the segment at parameter t.
          * @param t between 0.0 and 1.0.
          * @return vector at t.
          */
-        virtual ::ULIS::FVec2D GetTangentAt( double t, bool iNormalize );
+        virtual FVector2D GetTangentAt( double t, bool iNormalize );
 
         FOdysseyVectorVertex* GetOtherVertex( FOdysseyVectorVertex* iVertex );
 
-        virtual ::ULIS::FVec2D GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize );
+        virtual FVector2D GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize );
         void BuildExplorationPairs( std::vector<FExplorationPair>& iExplorationPairsArray );
         virtual FOdysseyVectorHandleSegment* GetHandle( FOdysseyVectorVertex* iVertex );
         virtual FOdysseyVectorHandleSegment* GetHandle( int iCtrlPointNum );
@@ -211,25 +211,25 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
 
         virtual bool Pick( const BLImageData& iMaskData ) { return false; };
         virtual bool Pick( double iX, double iY, double iRadius ) { return false; };
-        ::ULIS::FVec2D GetFractionCacheStartPointInParent();
-        ::ULIS::FVec2D GetFractionCacheEndPointInParent();
+        FVector2D GetFractionCacheStartPointInParent();
+        FVector2D GetFractionCacheEndPointInParent();
         virtual double GetLength();
 
         virtual FOdysseyVectorSegment* Sample( double iFromT
                                              , double iToT
                                              , std::vector<FOdysseyVectorVertex*>& oNewVertexArray ){ return nullptr; };
 
-        ::ULIS::FRectD& GetBBoxInParent();
-        void SetBBoxInParent( const ::ULIS::FRectD& iBBoxInParent );
-        virtual ::ULIS::FVec2D GetOffsetPoint( uint32 iSide, double iT );
+        FBox2D& GetBBoxInParent();
+        void SetBBoxInParent( const FBox2D& iBBoxInParent );
+        virtual FVector2D GetOffsetPoint( uint32 iSide, double iT );
         FOdysseyVectorIntersection* GetClosestIntersection( FOdysseyVectorVertex* iVertex );
 
         void AddIntersectionSlot();
         void RemoveIntersection ( FOdysseyVectorIntersection* iIntersection );
         uint32 GetIntersectionSlotCount();
-        double ProjectConstrained( const ::ULIS::FVec2D& iPoint
-                                , ::ULIS::FVec2D& oProjectedPoint );
-        virtual void Split( const ::ULIS::FVec2D& iPoint
+        double ProjectConstrained( const FVector2D& iPoint
+                                , FVector2D& oProjectedPoint );
+        virtual void Split( const FVector2D& iPoint
                           , double iPoinT
                           , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
                           , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray );
@@ -260,8 +260,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
         std::vector<FOdysseyVectorFraction> mFractionCache;
         std::list<FOdysseyVectorIntersection*> mIntersectionList;
         FOdysseyVectorObject* mOwner;
-        ::ULIS::FRectD mBBox;
-        ::ULIS::FRectD mBBoxInParent;
+        FBox2D mBBox = FBox2D( ForceInit );
+        FBox2D mBBoxInParent = FBox2D( ForceInit );
         bool mIsInvalidated;
         //bool mIsPaintingReady;
         uint32 mID;

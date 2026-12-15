@@ -76,17 +76,17 @@ FInbetweenerStep::AddTrajectory( FInbetweenerTrajectory* iTrajectory )
 void
 FInbetweenerStep::SmoothTrajectories()
 {
-    ::ULIS::FVec2D combinedVector = ::ULIS::FVec2D( 0, 0 );
+    FVector2D combinedVector = FVector2D( 0, 0 );
 
     if( mTrajectoryArray.size() == 2 )
     {
         for( FInbetweenerTrajectory* trajectory : mTrajectoryArray )
         {
-            ::ULIS::FVec2D *cubicBezier = trajectory->GetCubicBezier();
-            ::ULIS::FVec2D directionVector = ( trajectory->GetStep(0) == this ) ? cubicBezier[3] - cubicBezier[0]
-                                                                                : cubicBezier[0] - cubicBezier[3];
+            FVector2D *cubicBezier = trajectory->GetCubicBezier();
+            FVector2D directionVector = ( trajectory->GetStep(0) == this ) ? cubicBezier[3] - cubicBezier[0]
+                                                                           : cubicBezier[0] - cubicBezier[3];
 
-            if( directionVector.DistanceSquared() )
+            if( directionVector.SquaredLength() )
             {
                 directionVector.Normalize();
 
@@ -94,18 +94,18 @@ FInbetweenerStep::SmoothTrajectories()
             }
         }
 
-        if( combinedVector.DistanceSquared() )
+        if( combinedVector.SquaredLength() )
         {
             combinedVector.Normalize();
 
             for( FInbetweenerTrajectory* trajectory : mTrajectoryArray )
             {
-                ::ULIS::FVec2D perpendicularVector = ::ULIS::FVec2D( -combinedVector.y, combinedVector.x );
-                ::ULIS::FVec2D *cubicBezier = trajectory->GetCubicBezier();
-                ::ULIS::FVec2D directionVector = ( trajectory->GetStep(0) == this ) ? cubicBezier[3] - cubicBezier[0]
-                                                                                    : cubicBezier[0] - cubicBezier[3];
+                FVector2D perpendicularVector = FVector2D( -combinedVector.Y, combinedVector.X );
+                FVector2D *cubicBezier = trajectory->GetCubicBezier();
+                FVector2D directionVector = ( trajectory->GetStep(0) == this ) ? cubicBezier[3] - cubicBezier[0]
+                                                                               : cubicBezier[0] - cubicBezier[3];
 
-                if ( directionVector.DotProduct( perpendicularVector ) < 0.0f )
+                if ( FVector2D::DotProduct( directionVector, perpendicularVector ) < 0.0f )
                 {
                     perpendicularVector = -perpendicularVector;
                 }

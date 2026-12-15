@@ -19,7 +19,7 @@ FOdysseyVectorSegmentExtended::FOdysseyVectorSegmentExtended( FOdysseyVectorObje
 {
     mIsInvalidated = false;
 
-    mLength = ::ULIS::FVec2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Distance();
+    mLength = FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
 
     mFractionCache.clear();
     mFractionCache.emplace_back( GetVertex(0), 0.0f, GetVertex(1), 1.0f, mLength );
@@ -42,10 +42,10 @@ FOdysseyVectorSegmentExtended::DrawStructure( BLContext* iBLContext
                                             , bool iWorld )
 {
     BLMatrix2D& worldMatrix = iParentObject->GetWorldMatrix();
-    ::ULIS::FVec2D vertex0Coords = GetVertex(0)->GetCoords();
-    ::ULIS::FVec2D vertex1Coords = GetVertex(1)->GetCoords();
-    BLPoint point0 = iWorld ? worldMatrix.map_point( vertex0Coords.x, vertex0Coords.y ) : BLPoint( vertex0Coords.x, vertex0Coords.y );
-    BLPoint point1 = iWorld ? worldMatrix.map_point( vertex1Coords.x, vertex1Coords.y ) : BLPoint( vertex1Coords.x, vertex1Coords.y );
+    FVector2D vertex0Coords = GetVertex(0)->GetCoords();
+    FVector2D vertex1Coords = GetVertex(1)->GetCoords();
+    BLPoint point0 = iWorld ? worldMatrix.map_point( vertex0Coords.X, vertex0Coords.Y ) : BLPoint( vertex0Coords.X, vertex0Coords.Y );
+    BLPoint point1 = iWorld ? worldMatrix.map_point( vertex1Coords.X, vertex1Coords.Y ) : BLPoint( vertex1Coords.X, vertex1Coords.Y );
     BLPath path;
 
     path.move_to( point0 );

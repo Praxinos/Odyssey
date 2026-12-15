@@ -90,10 +90,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorEngine
         void RenderHUD( BLContext* iBLContext
                       , FOdysseyVectorGroupPaint* iScene );
 
-        ::ULIS::FRectD Render( BLContext* iBLContext
-                             , const ::ULIS::FRectD& iRedrawRect
-                             , FOdysseyVectorCell* iCell
-                             , uint64 iDrawingFlags );
+        FBox2D Render( BLContext* iBLContext
+                     , const FBox2D& iRedrawRect
+                     , FOdysseyVectorCell* iCell
+                     , uint64 iDrawingFlags );
 
         static bool TraceGenericLine( int32 iX0, int32 iY0, double iT0
                                     , int32 iX1, int32 iY1, double iT1
@@ -111,7 +111,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorEngine
                        , uint32 iImageHeight );
 
         void FillQuad( BLContext* iBLContext
-                     , const ::ULIS::FVec2D* iPoint
+                     , const FVector2D* iPoint
                      , const double* iU
                      , const double* iV
                      , double iOpacity
@@ -125,7 +125,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorEngine
                      , uint64 iPolygonDrawingFlags );
 
         void FillTriangle( BLContext* iBLContext
-                         , const ::ULIS::FVec2D* iPoint
+                         , const FVector2D* iPoint
                          , const double* iU
                          , const double* iV
                          , double iOpacity
@@ -151,14 +151,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorEngine
                        , const FColor& iColor );
 
         uint64 GetInvalidationFlags();
-        ::ULIS::FRectI SanitizeRect( const ::ULIS::FRectD& iRenderRect
-                                   , uint32 iScreenWidth
-                                   , uint32 iScreenHeight );
+        FIntRect SanitizeRect( const FBox2D& iRenderRect
+                             , uint32 iScreenWidth
+                             , uint32 iScreenHeight );
 
         std::vector<BLPoint>& GetBLPointPool( uint32 iSize );
 
     protected:
-        void TracePolygon( const  ::ULIS::FVec2I* iPoint
+        void TracePolygon( const  FIntPoint* iPoint
                          , const  double* iU
                          , const  double* iV
                          , uint32 pointCount

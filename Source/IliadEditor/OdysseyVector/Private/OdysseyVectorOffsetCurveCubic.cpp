@@ -29,17 +29,17 @@ FOdysseyVectorOffsetCurveCubic::GetBezierFragmentArray()
     return mBezierFragmentArray;
 }
 
-inline ::ULIS::FVec2D
+inline FVector2D
 FOdysseyVectorOffsetCurveCubic::GetFragmentPointAt( FOdysseyVectorBezierFragment* iFragment, double iT )
 {
-    return ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( iFragment->bezier[0]
-                                                              , iFragment->bezier[1]
-                                                              , iFragment->bezier[2]
-                                                              , iFragment->bezier[3]
-                                                              , ( iT - iFragment->fromT ) / ( iFragment->toT - iFragment->fromT ) );
+    return ::ULIS::CubicBezierPointAtParameter<FVector2D>( iFragment->bezier[0]
+                                                         , iFragment->bezier[1]
+                                                         , iFragment->bezier[2]
+                                                         , iFragment->bezier[3]
+                                                         , ( iT - iFragment->fromT ) / ( iFragment->toT - iFragment->fromT ) );
 }
 
-::ULIS::FVec2D
+FVector2D
 FOdysseyVectorOffsetCurveCubic::GetPointAt( double iT )
 {
     int fragmentCount = mBezierFragmentArray.size();
@@ -72,13 +72,13 @@ FOdysseyVectorOffsetCurveCubic::GetPointAt( double iT )
             mLastFragment = &mBezierFragmentArray[i];
             mNextFragment = &mBezierFragmentArray[n];
 
-            return ::ULIS::CubicBezierPointAtParameter<::ULIS::FVec2D>( mBezierFragmentArray[i].bezier[0]
-                                                                      , mBezierFragmentArray[i].bezier[1]
-                                                                      , mBezierFragmentArray[i].bezier[2]
-                                                                      , mBezierFragmentArray[i].bezier[3]
-                                                                      , ( iT - mBezierFragmentArray[i].fromT ) / ( mBezierFragmentArray[i].toT - mBezierFragmentArray[i].fromT ) );
+            return ::ULIS::CubicBezierPointAtParameter<FVector2D>( mBezierFragmentArray[i].bezier[0]
+                                                                 , mBezierFragmentArray[i].bezier[1]
+                                                                 , mBezierFragmentArray[i].bezier[2]
+                                                                 , mBezierFragmentArray[i].bezier[3]
+                                                                 , ( iT - mBezierFragmentArray[i].fromT ) / ( mBezierFragmentArray[i].toT - mBezierFragmentArray[i].fromT ) );
         }
     }
 
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }

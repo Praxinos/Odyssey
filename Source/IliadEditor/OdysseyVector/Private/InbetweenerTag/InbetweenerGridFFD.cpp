@@ -56,18 +56,18 @@ FInbetweenerGridFFD::MapInterpolatedPaths( std::vector<FInterpolatedPath>& iPath
             BLPoint pt = conversionMatrix.map_point( originalPoint->GetX()
                                                   , originalPoint->GetY() );
 
-            int quadIndex = GetQuadIndex( ::ULIS::FVec2D( pt.x, pt.y ) );
+            int quadIndex = GetQuadIndex( FVector2D( pt.x, pt.y ) );
 
             if( quadIndex >= 0 )
             {
                 FInbetweenerQuad* matchedQuad = &mQuadBuffer[quadIndex];
-                ::ULIS::FRectD quadBBox = matchedQuad->GetBBox( eInbetweenerPointPositionType::SourcePosition );
-                double quadX = pt.x - quadBBox.x;
-                double quadY = pt.y - quadBBox.y;
+                FBox2D quadBBox = matchedQuad->GetBBox( eInbetweenerPointPositionType::SourcePosition );
+                double quadX = pt.x - quadBBox.Min.X;
+                double quadY = pt.y - quadBBox.Min.Y;
                 //double u = std::clamp<double>( spaceX / iSpaceBBox.w, 0.0f, 1.0f );
                 //double v = std::clamp<double>( spaceY / iSpaceBBox.h, 0.0f, 1.0f );
-                double u = std::clamp<double>( quadX / quadBBox.w, 0.0f, 1.0f );
-                double v = std::clamp<double>( quadY / quadBBox.h, 0.0f, 1.0f );
+                double u = std::clamp<double>( quadX / quadBBox.GetSize().X, 0.0f, 1.0f );
+                double v = std::clamp<double>( quadY / quadBBox.GetSize().Y, 0.0f, 1.0f );
 
                 // Note: we add +1 for the target position
                 interpolatedPoint.SetUV( quadIndex, u, v );

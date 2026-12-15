@@ -17,7 +17,7 @@ FInbetweenerHandleTrajectory::FInbetweenerHandleTrajectory( FInbetweenerTrajecto
 }
 
 void
-FInbetweenerHandleTrajectory::Set( const ::ULIS::FVec2D& iDirection
+FInbetweenerHandleTrajectory::Set( const FVector2D& iDirection
                                  , double iLengthRatio )
 {
     FOdysseyVectorTagInbetweener* inbetweenerTag = mTrajectory->GetRoute()->GetInbetweenerTag();
@@ -56,7 +56,7 @@ FInbetweenerHandleTrajectory::Set( const ::ULIS::FVec2D& iDirection
                                                                                    .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
 }
 
-const ::ULIS::FVec2D&
+const FVector2D&
 FInbetweenerHandleTrajectory::GetDirection()
 {
     return mDirection;

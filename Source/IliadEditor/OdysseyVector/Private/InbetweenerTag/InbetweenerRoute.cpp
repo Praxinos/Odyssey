@@ -107,9 +107,9 @@ FInbetweenerRoute::Fit( uint32 iFitFrom )
             std::vector<FInbetweenerChart::Inbetween>& divisionBuffer = breakdown->GetChart()->GetInbetweenBuffer();
             int32 divisionCount = divisionBuffer.size();
             FInbetweenerGrid* grid = breakdown->GetGrid();
-            std::vector<::ULIS::FVec2D> pointBuffer;
+            std::vector<FVector2D> pointBuffer;
             std::vector<float> linearTBuffer;
-            ::ULIS::FVec2D gridPoint;
+            FVector2D gridPoint = FVector2D::ZeroVector;
 
             breakdown->GetChart()->GetSpacing( linearTBuffer );
 

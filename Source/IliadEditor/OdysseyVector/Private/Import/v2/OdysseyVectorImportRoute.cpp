@@ -56,8 +56,8 @@ FOdysseyVectorImportV2::ReadRoute( FInbetweenerRoute& iRoute
                         Ar << handle1DirY;
                         Ar << handle1LengthRatio;
 
-                        trajectory.GetHandle(0)->Set( ::ULIS::FVec2D( handle0DirX, handle0DirY ), handle0LengthRatio );
-                        trajectory.GetHandle(1)->Set( ::ULIS::FVec2D( handle1DirX, handle1DirY ), handle1LengthRatio );
+                        trajectory.GetHandle(0)->Set( FVector2D( handle0DirX, handle0DirY ), handle0LengthRatio );
+                        trajectory.GetHandle(1)->Set( FVector2D( handle1DirX, handle1DirY ), handle1LengthRatio );
                     }
                 }
                 break;

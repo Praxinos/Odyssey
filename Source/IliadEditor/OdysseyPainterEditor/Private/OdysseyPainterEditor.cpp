@@ -2465,10 +2465,10 @@ FOdysseyPainterEditor::AddInbetweenerTag( FOdysseyPainterEditor* iEditor
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
-static std::vector<::ULIS::FVec2D>&
+static std::vector<FVector2D>&
 GetCopiedInbetweenerGridGeometry()
 {
-    static std::vector<::ULIS::FVec2D> inbetweenerGridGeometry;
+    static std::vector<FVector2D> inbetweenerGridGeometry;
 
     return inbetweenerGridGeometry;
 }
@@ -2515,7 +2515,7 @@ FOdysseyPainterEditor::PasteInbetweenerGrid( FOdysseyPainterEditor* iEditor
 {
     std::list<FOdysseyVectorTag*> selectedTagList;
     std::list<FInbetweenerBreakdown*> selectedBreakdownList;
-    std::vector<::ULIS::FVec2D>& copiedGridGeometry = GetCopiedInbetweenerGridGeometry();
+    std::vector<FVector2D>& copiedGridGeometry = GetCopiedInbetweenerGridGeometry();
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                                  , selectedTagList );

@@ -66,10 +66,10 @@ FOdysseyVectorExportV2::WriteTagInbetweenerBreakdownsGeometry( FOdysseyVectorTag
 
             for( FInbetweenerPoint& point : gridPointbuffer )
             {
-                double sourceX = point.GetSourcePosition().x;
-                double sourceY = point.GetSourcePosition().y;
-                double targetX = point.GetTargetPosition().x;
-                double targetY = point.GetTargetPosition().y;
+                double sourceX = point.GetSourcePosition().X;
+                double sourceY = point.GetSourcePosition().Y;
+                double targetX = point.GetTargetPosition().X;
+                double targetY = point.GetTargetPosition().Y;
 
                 Ar << sourceX;
                 Ar << sourceY;

@@ -48,7 +48,7 @@ FWayFragment::FWayFragment( FOdysseyVectorSegment* iSegment
     if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
     {
         FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
-        ::ULIS::FVec2D* cubicSegmentBezier = cubicSegment->GetBezier();
+        FVector2D* cubicSegmentBezier = cubicSegment->GetBezier();
 
         if( t0 < t1 )
         {
@@ -127,7 +127,7 @@ FOdysseyVectorChain::FOdysseyVectorChain( FOdysseyVectorPath* iPath
                                         , FOdysseyVectorVertex* iUnchainedVertex )
     : mPath( iPath )
     , mLength( 0.0f )
-    , mBBox( 0.0f, 0.0f, 0.0f, 0.0f )
+    , mBBox( ForceInit )
 {
     FOdysseyVectorVertex* currentVertex = iUnchainedVertex;
     FOdysseyVectorSegment* currentSegment = currentVertex->GetFirstSegment();
@@ -222,19 +222,19 @@ bool
 FOdysseyVectorChain::PickSection( FOdysseyVectorSection* iSection
                                 , const BLImageData& iMaskData )
 {
-    ::ULIS::FVec2D* bezier = iSection->GetBezier();
+    FVector2D* bezier = iSection->GetBezier();
     // Note, section are in paingroup coordinates (path's parent), not in path coordinates.
     BLMatrix2D& worldMatrix = iSection->GetOwner()->GetWorldMatrix();
-    BLPoint pt[4] = { worldMatrix.map_point( bezier[0].x, bezier[0].y )
-                    , worldMatrix.map_point( bezier[1].x, bezier[1].y )
-                    , worldMatrix.map_point( bezier[2].x, bezier[2].y )
-                    , worldMatrix.map_point( bezier[3].x, bezier[3].y ) };
-    ::ULIS::FVec2D worldBezier[4] = { ::ULIS::FVec2D( pt[0].x, pt[0].y )
-                                    , ::ULIS::FVec2D( pt[1].x, pt[1].y )
-                                    , ::ULIS::FVec2D( pt[2].x, pt[2].y )
-                                    , ::ULIS::FVec2D( pt[3].x, pt[3].y ) };
+    BLPoint pt[4] = { worldMatrix.map_point( bezier[0].X, bezier[0].Y )
+                    , worldMatrix.map_point( bezier[1].X, bezier[1].Y )
+                    , worldMatrix.map_point( bezier[2].X, bezier[2].Y )
+                    , worldMatrix.map_point( bezier[3].X, bezier[3].Y ) };
+    FVector2D worldBezier[4] = { FVector2D( pt[0].x, pt[0].y )
+                               , FVector2D( pt[1].x, pt[1].y )
+                               , FVector2D( pt[2].x, pt[2].y )
+                               , FVector2D( pt[3].x, pt[3].y ) };
 
-    ::ULIS::FRectD maskRect = ::ULIS::FRectD( 0, 0, iMaskData.size.w, iMaskData.size.h );
+    FBox2D maskRect = FBox2D( FVector2D::ZeroVector, FVector2D( iMaskData.size.w, iMaskData.size.h ) );
 
     return FOdysseyVector::PickBezier( worldBezier
                                      , maskRect
@@ -389,11 +389,11 @@ FOdysseyVectorChain::EraseSections( std::vector<FWayPoint>& oWayPointBuffer
                 {
                     double t = section->GetSegmentT( nextVertexIndex );
                     double radius = ( t * segmentVertex1->GetRadius() ) + ( ( 1.0f - t ) * segmentVertex0->GetRadius() );
-                    ::ULIS::FVec2D& vertexCoords = nextVertex->GetCoords();
+                    FVector2D& vertexCoords = nextVertex->GetCoords();
                     // owner is the paintgroup
                     BLMatrix2D& ownerWorldMatrix = nextVertex->GetOwner()->GetWorldMatrix();
-                    BLPoint vertexWorldCoords = ownerWorldMatrix.map_point( vertexCoords.x
-                                                                         , vertexCoords.y );
+                    BLPoint vertexWorldCoords = ownerWorldMatrix.map_point( vertexCoords.X
+                                                                         , vertexCoords.Y );
                     BLPoint vertexPathCoords  = pathInverseWorldMatrix.map_point( vertexWorldCoords.x
                                                                                , vertexWorldCoords.y );
                     FOdysseyVectorVertex* derivedVertex = new FOdysseyVectorVertex( vertexPathCoords.x
@@ -566,12 +566,12 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
 
             if( ( vertexAdditionFlags & eVertexAdditionFlags::CreateDerivedVertex ) == eVertexAdditionFlags::CreateDerivedVertex )
             {
-                ::ULIS::FVec2D& coords = wayPoint.vertex->GetCoords();
+                FVector2D& coords = wayPoint.vertex->GetCoords();
                 double radius = wayPoint.vertex->GetRadius();
                 bool handleAligned = wayPoint.vertex->IsHandleAligned();
 
                 // replaces the current original vertex. The latter is already saved in oRemovedVertexArray
-                wayPoint.vertex = new FOdysseyVectorVertex( coords.x, coords.y, radius );
+                wayPoint.vertex = new FOdysseyVectorVertex( coords.X, coords.Y, radius );
                 wayPoint.vertex->SetHandleAligned( handleAligned );
 
                 // a new vertex for each former vertex
@@ -625,10 +625,10 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
                 // in a second pass this is needed for segment chains that loop.
                 FOdysseyVectorSegmentCubic* newSegment = new FOdysseyVectorSegmentCubic( currentPath
                                                                                        , destVertex0
-                                                                                       , currFragment->bezier[1].x
-                                                                                       , currFragment->bezier[1].y
-                                                                                       , currFragment->bezier[2].x
-                                                                                       , currFragment->bezier[2].y
+                                                                                       , currFragment->bezier[1].X
+                                                                                       , currFragment->bezier[1].Y
+                                                                                       , currFragment->bezier[2].X
+                                                                                       , currFragment->bezier[2].Y
                                                                                        , destVertex1
                                                                                        , true );
 
@@ -726,7 +726,7 @@ FOdysseyVectorChain::TraceLine( int32 iX0
     uint32 cumul = 0;
     uint32 hitCount = 0;
     uint8 lastAlphaValue = GetAlpha( iX0, iY0, iImageData );
-    ::ULIS::FVec2D bezier[4];
+    FVector2D bezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
     double lastT = iT0;
 
     if ( ddx > ddy )
@@ -739,10 +739,10 @@ FOdysseyVectorChain::TraceLine( int32 iX0
             {
                 double radius = ( t * iRadius1 ) + ( ( 1.0f - t ) * iRadius0 );
                 // coords will always be right outside the erasure area
-                ::ULIS::FVec2D newVertexAt = alphaValue ? iSegment->GetPointAt( lastT )
-                                                        : iSegment->GetPointAt( t );
-                FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( newVertexAt.x
-                                                                          , newVertexAt.y
+                FVector2D newVertexAt = alphaValue ? iSegment->GetPointAt( lastT )
+                                                   : iSegment->GetPointAt( t );
+                FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( newVertexAt.X
+                                                                          , newVertexAt.Y
                                                                           , radius );
                 uint32 waypointID = oWayPointBuffer.size();
                 uint32 flag = FWayPoint::BordersErasureArea;
@@ -785,10 +785,10 @@ FOdysseyVectorChain::TraceLine( int32 iX0
             {
                 double radius = ( t * iRadius1 ) + ( ( 1.0f - t ) * iRadius0 );
                 // coords will always be right outside the erasure area
-                ::ULIS::FVec2D newVertexAt = alphaValue ? iSegment->GetPointAt( lastT )
-                                                        : iSegment->GetPointAt( t );
-                FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( newVertexAt.x
-                                                                          , newVertexAt.y
+                FVector2D newVertexAt = alphaValue ? iSegment->GetPointAt( lastT )
+                                                   : iSegment->GetPointAt( t );
+                FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( newVertexAt.X
+                                                                          , newVertexAt.Y
                                                                           , radius );
                 uint32 waypointID = oWayPointBuffer.size();
                 uint32 flag = FWayPoint::BordersErasureArea;
@@ -831,8 +831,8 @@ FOdysseyVectorChain::VertexToWaypoint( BLImageData* iImageData
                                      , std::vector<FWayPoint>& oWayPointBuffer )
 {
     BLMatrix2D& worldMatrix = mPath->GetWorldMatrix();
-    ::ULIS::FVec2D& coords = iVertex->GetCoords();
-    BLPoint point = worldMatrix.map_point( coords.x, coords.y );
+    FVector2D& coords = iVertex->GetCoords();
+    BLPoint point = worldMatrix.map_point( coords.X, coords.Y );
     uint8 alpha = GetAlpha( point.x, point.y, iImageData );
 
     if( alpha == 0 ) // vertex in dark zone, keep it
@@ -899,11 +899,11 @@ FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
             for( auto it = fractionCache.begin(); it != fractionCache.end(); ++it )
             {
                 FOdysseyVectorFraction& fraction = *it;
-                ::ULIS::FVec2D& p0Coords = fraction.point[0]->GetCoords();
-                ::ULIS::FVec2D& p1Coords = fraction.point[1]->GetCoords();
+                FVector2D& p0Coords = fraction.point[0]->GetCoords();
+                FVector2D& p1Coords = fraction.point[1]->GetCoords();
 
-                BLPoint p0 = worldMatrix.map_point( p0Coords.x, p0Coords.y );
-                BLPoint p1 = worldMatrix.map_point( p1Coords.x, p1Coords.y );
+                BLPoint p0 = worldMatrix.map_point( p0Coords.X, p0Coords.Y );
+                BLPoint p1 = worldMatrix.map_point( p1Coords.X, p1Coords.Y );
 
                 chainVertex = TraceLine( p0.x
                                        , p0.y
@@ -926,11 +926,11 @@ FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
             for( auto it = fractionCache.rbegin(); it != fractionCache.rend(); ++it )
             {
                 FOdysseyVectorFraction& fraction = *it;
-                ::ULIS::FVec2D& p0Coords = fraction.point[0]->GetCoords();
-                ::ULIS::FVec2D& p1Coords = fraction.point[1]->GetCoords();
+                FVector2D& p0Coords = fraction.point[0]->GetCoords();
+                FVector2D& p1Coords = fraction.point[1]->GetCoords();
 
-                BLPoint p0 = worldMatrix.map_point( p0Coords.x, p0Coords.y );
-                BLPoint p1 = worldMatrix.map_point( p1Coords.x, p1Coords.y );
+                BLPoint p0 = worldMatrix.map_point( p0Coords.X, p0Coords.Y );
+                BLPoint p1 = worldMatrix.map_point( p1Coords.X, p1Coords.Y );
 
                 chainVertex = TraceLine( p1.x
                                        , p1.y

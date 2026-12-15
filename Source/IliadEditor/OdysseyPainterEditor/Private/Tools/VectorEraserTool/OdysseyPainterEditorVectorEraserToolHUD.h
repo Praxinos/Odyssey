@@ -29,7 +29,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorEraserToolHUD : public
          */
         void ClearMask();
 
-        void StrokeLine( const ::ULIS::FVec2D& iP0, const ::ULIS::FVec2D& iP1 );
+        void StrokeLine( const FVector2D& iP0, const FVector2D& iP1 );
         void FillCircle( double iX, double iY );
         BLImage* GetMask();
 

@@ -18,8 +18,8 @@ FInbetweenerPoint::FInbetweenerPoint( FInbetweenerGrid* iGrid
     mGrid = iGrid;
 
     // Note: this will be ignored for breakdowns that are not the first breakdown
-    mSourcePosition.x = iSourcePositionX;
-    mSourcePosition.y = iSourcePositionY;
+    mSourcePosition.X = iSourcePositionX;
+    mSourcePosition.Y = iSourcePositionY;
 
     mGrid->Invalidate( FInbetweenerGrid::INVALIDATE_SOURCE );
 }
@@ -98,8 +98,8 @@ FInbetweenerPoint::SetTargetPosition( double iX, double iY, bool iInvalidate )
     FInbetweenerBreakdown* nextBreakdown = mGrid->GetBreakdown()->GetNextBreakdown();
     uint32 pointIndex = GetIndex();
 
-    mTargetPosition.x = iX;
-    mTargetPosition.y = iY;
+    mTargetPosition.X = iX;
+    mTargetPosition.Y = iY;
 
     // this invalidation is not hierarchical.
     mGrid->Invalidate( FInbetweenerGrid::INVALIDATE_TARGET );
@@ -122,24 +122,24 @@ FInbetweenerPoint::SetTargetPosition( double iX, double iY, bool iInvalidate )
 void
 FInbetweenerPoint::SetInterpPosition( double iX, double iY )
 {
-    mInterpPosition.x = iX;
-    mInterpPosition.y = iY;
+    mInterpPosition.X = iX;
+    mInterpPosition.Y = iY;
 }
 
 void
 FInbetweenerPoint::SetDeformPosition( double iX, double iY )
 {
-    mDeformPosition.x = iX;
-    mDeformPosition.y = iY;
+    mDeformPosition.X = iX;
+    mDeformPosition.Y = iY;
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerPoint::GetSourcePosition()
 {
     return GetPosition( eInbetweenerPointPositionType::SourcePosition );
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerPoint::GetTargetPosition()
 {
     return GetPosition( eInbetweenerPointPositionType::TargetPosition );
@@ -219,7 +219,7 @@ FInbetweenerPoint::GetV()
     return mV;
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerPoint::GetPosition( eInbetweenerPointPositionType iPositionType )
 {
     switch( iPositionType )
@@ -259,7 +259,7 @@ FInbetweenerPoint::GetPosition( eInbetweenerPointPositionType iPositionType )
         break;
     }
 
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
 void
@@ -276,11 +276,11 @@ FInbetweenerPoint::SetPosition( eInbetweenerPointPositionType iPositionType
         break;
 */
         case eInbetweenerPointPositionType::InterpPosition :
-            mInterpPosition = ::ULIS::FVec2D( iX, iY );
+            mInterpPosition = FVector2D( iX, iY );
         break;
 
         case eInbetweenerPointPositionType::DeformPosition :
-            mDeformPosition = ::ULIS::FVec2D( iX, iY );
+            mDeformPosition = FVector2D( iX, iY );
         break;
 
         case eInbetweenerPointPositionType::TargetPosition :

@@ -9,7 +9,7 @@ FOdysseyVectorBrushPath::~FOdysseyVectorBrushPath()
 }
 
 FOdysseyVectorBrushPath::FOdysseyVectorBrushPath( FOdysseyVectorPath* iPath
-                                                , const ::ULIS::FRectD& iBoundingBox )
+                                                , const FBox2D& iBoundingBox )
 {
     for( FOdysseyVectorSegment* segment : iPath->GetSegmentList() )
     {
@@ -19,7 +19,7 @@ FOdysseyVectorBrushPath::FOdysseyVectorBrushPath( FOdysseyVectorPath* iPath
 
 void
 FOdysseyVectorBrushPath::Draw( BLContext* iBLContext
-                             , const ::ULIS::FRectD& iInvalidationArea
+                             , const FBox2D& iInvalidationArea
                              , double iAncestorsOpacity
                              , FOdysseyVectorChain* iChain
                              , uint64 iDrawingFlags )

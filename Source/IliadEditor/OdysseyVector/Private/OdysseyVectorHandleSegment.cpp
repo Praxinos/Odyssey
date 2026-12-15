@@ -63,7 +63,7 @@ FOdysseyVectorHandleSegment::GetOwner()
 }
 
 void
-FOdysseyVectorHandleSegment::SetCoordsSilent( ::ULIS::FVec2D& iCoords )
+FOdysseyVectorHandleSegment::SetCoordsSilent( FVector2D& iCoords )
 {
     mCoords = iCoords;
 }
@@ -85,21 +85,21 @@ FOdysseyVectorHandleSegment::SetCoords( double iX, double iY )
 
         if( mAttachedVertex->IsHandleAligned() )
         {
-            ::ULIS::FVec2D handleVector = mCoords - mAttachedVertex->GetCoords();
+            FVector2D handleVector = mCoords - mAttachedVertex->GetCoords();
             FOdysseyVectorSegment* otherSegment = mAttachedVertex->GetOtherSegment( mOwnerSegment );
 
             if( otherSegment )
             {
                 FOdysseyVectorHandleSegment* otherHandle = otherSegment->GetHandle( mAttachedVertex );
-                ::ULIS::FVec2D otherHandleVector = otherHandle->GetCoords() - mAttachedVertex->GetCoords();
+                FVector2D otherHandleVector = otherHandle->GetCoords() - mAttachedVertex->GetCoords();
 
-                if( handleVector.DistanceSquared() )
+                if( handleVector.SquaredLength() )
                 {
                     handleVector.Normalize();
 
-                    ::ULIS::FVec2D alignedCoords = mAttachedVertex->GetCoords() - ( otherHandleVector.Distance() * handleVector );
+                    FVector2D alignedCoords = mAttachedVertex->GetCoords() - ( otherHandleVector.Length() * handleVector );
 
-                    otherHandle->FOdysseyVectorPoint::SetCoords( alignedCoords.x, alignedCoords.y );
+                    otherHandle->FOdysseyVectorPoint::SetCoords( alignedCoords.X, alignedCoords.Y );
 
                     otherSegment->Invalidate();
                 }

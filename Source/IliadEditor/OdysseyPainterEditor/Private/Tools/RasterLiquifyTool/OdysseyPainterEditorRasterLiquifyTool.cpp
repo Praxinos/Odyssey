@@ -629,43 +629,43 @@ UOdysseyPainterEditorRasterLiquifyTool::ApplyFlow( FAlteredImage& iAlteredImage
                 // we handle masking by ourselves because we don't use a paintengine
                  && ( ( mskBlockPixelsGF == nullptr ) || ( mskBlockPixelsGF[dstOffset] ) ) )
                 {
-                    ::ULIS::FVec2D targetCoords = ::ULIS::FVec2D( (double) x + ( toTarget.X * adjustment )
-                                                                , (double) y + ( toTarget.Y * adjustment ) );
-                    double deltaX = targetCoords.x - floorf(targetCoords.x);
-                    double deltaY = targetCoords.y - floorf(targetCoords.y);
+                    FVector2D targetCoords = FVector2D( (double) x + ( toTarget.X * adjustment )
+                                                      , (double) y + ( toTarget.Y * adjustment ) );
+                    double deltaX = targetCoords.X - floorf(targetCoords.X);
+                    double deltaY = targetCoords.Y - floorf(targetCoords.Y);
 
-                    targetCoords.x = ((int32)targetCoords.x);
-                    targetCoords.y = ((int32)targetCoords.y);
+                    targetCoords.X = ((int32)targetCoords.X);
+                    targetCoords.Y = ((int32)targetCoords.Y);
 
                     // truncate vector if not in editing area
-                    if( screen.HitTest( targetCoords ) == false )
+                    if( screen.HitTest( ::ULIS::FVec2I( targetCoords.X, targetCoords.Y ) ) == false )
                     {
                         switch( BorderPolicy )
                         {
                             case EOdysseyLiquifyBorderPolicy::Clamp :
                             {
-                                if( targetCoords.x >= screen.w )
+                                if( targetCoords.X >= screen.w )
                                 {
                                     double ratio = ( screen.w - x ) / toTarget.X;
-                                    targetCoords = ::ULIS::FVec2D( screen.w - 1, y + targetCoords.y * ratio );
+                                    targetCoords = FVector2D( screen.w - 1, y + targetCoords.Y * ratio );
                                 }
 
-                                if( targetCoords.x < 0 )
+                                if( targetCoords.X < 0 )
                                 {
                                     double ratio = ( - x ) / toTarget.X;
-                                    targetCoords = ::ULIS::FVec2D( 0, y + toTarget.Y * ratio );
+                                    targetCoords = FVector2D( 0, y + toTarget.Y * ratio );
                                 }
 
-                                if( targetCoords.y >= screen.h )
+                                if( targetCoords.Y >= screen.h )
                                 {
                                     double ratio = ( screen.h - y ) / toTarget.Y;
-                                    targetCoords = ::ULIS::FVec2D( x + toTarget.X * ratio, screen.h - 1 );
+                                    targetCoords = FVector2D( x + toTarget.X * ratio, screen.h - 1 );
                                 }
 
-                                if( targetCoords.y < 0 )
+                                if( targetCoords.Y < 0 )
                                 {
                                     double ratio = ( - y ) / toTarget.Y;
-                                    targetCoords = ::ULIS::FVec2D( x + toTarget.X * ratio, 0 );
+                                    targetCoords = FVector2D( x + toTarget.X * ratio, 0 );
                                 }
                             }
                             break;
@@ -675,22 +675,22 @@ UOdysseyPainterEditorRasterLiquifyTool::ApplyFlow( FAlteredImage& iAlteredImage
                         }
                     }
 
-                    uint32 srcOffset = ( ((int32)targetCoords.y) * assetWidth ) + ((int32)targetCoords.x);
+                    uint32 srcOffset = ( ((int32)targetCoords.Y) * assetWidth ) + ((int32)targetCoords.X);
                     uint8 (*dstBlockPixels32)[4] = (uint8(*)[4]) dstBlockPixels;
 
-                    if( ( targetCoords.x >= 0 )
+                    if( ( targetCoords.X >= 0 )
                         // substract 1 pixel from width for bilinear filtering
-                     && ( targetCoords.x < ( assetWidth  ) )
-                     && ( targetCoords.y >= 0 )
+                     && ( targetCoords.X < ( assetWidth  ) )
+                     && ( targetCoords.Y >= 0 )
                         // substract 1 pixel from height for bilinear filtering
-                     && ( targetCoords.y < ( assetHeight ) ) )
+                     && ( targetCoords.Y < ( assetHeight ) ) )
                     {
                         uint8 (*srcBlockPixels32)[4] = (uint8(*)[4]) srcBlockPixels;
 
                         // Do the bilinear interpolation thing for every component of the pixel
                         if( iBilinearFiltered
-                         && ( targetCoords.x < ( assetWidth  - 1 ) )
-                         && ( targetCoords.y < ( assetHeight - 1 ) ) )
+                         && ( targetCoords.X < ( assetWidth  - 1 ) )
+                         && ( targetCoords.Y < ( assetHeight - 1 ) ) )
                         {
                             uint32 SRCOFFSETTOPLEFT     = srcOffset
                                  , SRCOFFSETTOPRIGHT    = SRCOFFSETTOPLEFT + 1

@@ -120,7 +120,7 @@ FOdysseyVectorImportV2::ReadBucket( FOdysseyVectorBucket& iBucket, uint64 iChunk
                     Ar << x;
                     Ar << y;
 
-                    iBucket.SetLinearP0( ::ULIS::FVec2D( x, y ) );
+                    iBucket.SetLinearP0( FVector2D( x, y ) );
                 }
                 break;
 
@@ -132,7 +132,7 @@ FOdysseyVectorImportV2::ReadBucket( FOdysseyVectorBucket& iBucket, uint64 iChunk
                     Ar << x;
                     Ar << y;
 
-                    iBucket.SetLinearP1( ::ULIS::FVec2D( x, y ) );
+                    iBucket.SetLinearP1( FVector2D( x, y ) );
                 }
                 break;
 
@@ -199,7 +199,7 @@ FOdysseyVectorImportV2::ReadBucket( FOdysseyVectorBucket& iBucket, uint64 iChunk
                     Ar << offsetX;
                     Ar << offsetY;
 
-                    iBucket.SetRadialOffset( ::ULIS::FVec2D( offsetX, offsetY ) );
+                    iBucket.SetRadialOffset( FVector2D( offsetX, offsetY ) );
                 }
                 break;
 

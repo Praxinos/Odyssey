@@ -18,16 +18,16 @@ FOdysseyVectorExportV2::WriteBreakdownChartHUBBezier( FInbetweenerBreakdown& iBr
                             , [&iBreakdown](FArchive &Ar) -> void
     {
         FInbetweenerChart::HUDBezier* quadraticBezier = iBreakdown.GetChart()->GetHUDBezier();
-        ::ULIS::FVec2D pt[3] = { quadraticBezier->GetPoints()[0].GetPosition()
-                               , quadraticBezier->GetPoints()[1].GetPosition()
-                               , quadraticBezier->GetPoints()[2].GetPosition() };
+        FVector2D pt[3] = { quadraticBezier->GetPoints()[0].GetPosition()
+                          , quadraticBezier->GetPoints()[1].GetPosition()
+                          , quadraticBezier->GetPoints()[2].GetPosition() };
 
-        Ar << pt[0].x;
-        Ar << pt[0].y;
-        Ar << pt[1].x;
-        Ar << pt[1].y;
-        Ar << pt[2].x;
-        Ar << pt[2].y;
+        Ar << pt[0].X;
+        Ar << pt[0].Y;
+        Ar << pt[1].X;
+        Ar << pt[1].Y;
+        Ar << pt[2].X;
+        Ar << pt[2].Y;
     } );
 }
 
@@ -73,10 +73,10 @@ FOdysseyVectorExportV2::WriteBreakdownGridGeometry( FInbetweenerBreakdown& iBrea
 
         for( FInbetweenerPoint& point : gridPointbuffer )
         {
-            double sourceX = point.GetSourcePosition().x;
-            double sourceY = point.GetSourcePosition().y;
-            double targetX = point.GetTargetPosition().x;
-            double targetY = point.GetTargetPosition().y;
+            double sourceX = point.GetSourcePosition().X;
+            double sourceY = point.GetSourcePosition().Y;
+            double targetX = point.GetTargetPosition().X;
+            double targetY = point.GetTargetPosition().Y;
 
             Ar << sourceX;
             Ar << sourceY;

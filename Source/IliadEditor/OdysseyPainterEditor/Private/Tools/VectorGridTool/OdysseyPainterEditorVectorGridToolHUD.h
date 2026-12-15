@@ -55,7 +55,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorGridToolHUD : public F
                       , double iWorldY
                       , double iWorldRadius
                       , std::vector<FGridNode*>& oNodeArray  );
-        void PickNodes( ::ULIS::FRectD& iWorldRect, std::vector<FGridNode*>& oNodeArray );
+        void PickNodes( FBox2D& iWorldRect, std::vector<FGridNode*>& oNodeArray );
         void ClearSelection();
         void GetSelection( std::vector<FGridNode*>& oNodeArray );
         void MakeGrid( uint64 iHUDFlags );
@@ -82,8 +82,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorGridToolHUD : public F
 
     private:
         UOdysseyPainterEditorVectorGridTool* mGridTool;
-        ::ULIS::FVec2D mWorldSelStart; // selection rectangle is in world coordinates (to be aligned with world axis)
-        ::ULIS::FVec2D mWorldSelDrag; // selection rectangle is in world coordinates (to be aligned with world axis)
+        FVector2D mWorldSelStart = FVector2D::ZeroVector; // selection rectangle is in world coordinates (to be aligned with world axis)
+        FVector2D mWorldSelDrag = FVector2D::ZeroVector; // selection rectangle is in world coordinates (to be aligned with world axis)
         std::vector<FGridNode> mNodeArray;
         std::vector<FGridCell> mCellArray;
         uint32 mNodeCountX;

@@ -263,7 +263,7 @@ UOdysseyPainterEditorVectorGridTool::OnMouseDragVector( FOdysseyVectorGroupPaint
         {
             FSelectionBox& selectionBox = mGridHUD->GetSelectionBox();
 
-            if( selectionBox.rect.Area() )
+            if( selectionBox.rect.GetArea() )
             {
                 BLPoint spaceDif = selectionBox.inverseWorldMatrix.map_vector( iPointInTexture.deltaPosition.X
                                                                             , iPointInTexture.deltaPosition.Y );

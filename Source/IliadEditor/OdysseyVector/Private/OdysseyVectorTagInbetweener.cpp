@@ -126,7 +126,7 @@ FOdysseyVectorTagInbetweener::Copy( FOdysseyVectorObject* iDestOwnerObject )
          && ( breakdownTargetDrawingIndex < newTagDefaultBreakdown->GetTargetDrawingIndex() ) )
         {
             FInbetweenerBreakdown* newBreakdown = newTag->AddBreakdown( breakdown->GetTargetDrawingIndex(), false, false );
-            std::vector<::ULIS::FVec2D> targetPositionBuffer;
+            std::vector<FVector2D> targetPositionBuffer;
             std::vector<float> spacingBuffer;
 
             breakdown->GetGrid()->GetGeometry( targetPositionBuffer, eInbetweenerPointPositionType::TargetPosition );
@@ -408,7 +408,7 @@ FOdysseyVectorTagInbetweener::RemoveAllRoutes()
 }
 
 FInbetweenerRoute*
-FOdysseyVectorTagInbetweener::AddRoute( const ::ULIS::FVec2D& iLocalCoords, bool iFit )
+FOdysseyVectorTagInbetweener::AddRoute( const FVector2D& iLocalCoords, bool iFit )
 {
     FInbetweenerGrid* referenceGrid = mBreakdownList.front()->GetGrid();
     int quadIndex = referenceGrid->GetQuadIndex( iLocalCoords );
@@ -426,14 +426,14 @@ FOdysseyVectorTagInbetweener::AddRoute( const ::ULIS::FVec2D& iLocalCoords, bool
     {
         FInbetweenerQuad* quad = &referenceGrid->GetQuadBuffer()[quadIndex];
         FInbetweenerPoint** quadPoint = quad->GetPoints();
-        ::ULIS::FVec2D p0Coords = quadPoint[0]->GetSourcePosition();
-        ::ULIS::FVec2D p1Coords = quadPoint[1]->GetSourcePosition();
-        ::ULIS::FVec2D p2Coords = quadPoint[2]->GetSourcePosition();
-        ::ULIS::FVec2D p3Coords = quadPoint[3]->GetSourcePosition();
-        double difX = p1Coords.x - p0Coords.x;
-        double difY = p2Coords.y - p1Coords.y;
-        double quadU = difX ? ( iLocalCoords.x - p0Coords.x ) / difX : 0.0f;
-        double quadV = difY ? ( iLocalCoords.y - p0Coords.y ) / difY : 0.0f;
+        FVector2D p0Coords = quadPoint[0]->GetSourcePosition();
+        FVector2D p1Coords = quadPoint[1]->GetSourcePosition();
+        FVector2D p2Coords = quadPoint[2]->GetSourcePosition();
+        FVector2D p3Coords = quadPoint[3]->GetSourcePosition();
+        double difX = p1Coords.X - p0Coords.X;
+        double difY = p2Coords.Y - p1Coords.Y;
+        double quadU = difX ? ( iLocalCoords.X - p0Coords.X ) / difX : 0.0f;
+        double quadV = difY ? ( iLocalCoords.Y - p0Coords.Y ) / difY : 0.0f;
         FInbetweenerRoute* route = new FInbetweenerRoute( this
                                                         , quadIndex
                                                         , quadU
@@ -543,8 +543,8 @@ FOdysseyVectorTagInbetweener::ResetLayout( bool iFreeMemNow )
     //FInbetweenerBreakdown* newDefaultBreakdown = new FInbetweenerBreakdown( this );
     uint32 currentTargetDrawingIndex = mBreakdownList.back()->GetTargetDrawingIndex();
 
-    std::vector<::ULIS::FVec2D> sourceGeometry;
-    std::vector<::ULIS::FVec2D> targetGeometry;
+    std::vector<FVector2D> sourceGeometry;
+    std::vector<FVector2D> targetGeometry;
 
     mBreakdownList.front()->GetGrid()->GetGeometry( sourceGeometry, eInbetweenerPointPositionType::SourcePosition );
     mBreakdownList.back() ->GetGrid()->GetGeometry( targetGeometry, eInbetweenerPointPositionType::TargetPosition );
@@ -591,8 +591,8 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
                                           , bool iCopyGeometry
                                           , bool iFitNewTrajectories )
 {
-    std::vector<::ULIS::FVec2D> curBreakdownSourceGeometry;
-    std::vector<::ULIS::FVec2D> curBreakdownInterpGeometry;
+    std::vector<FVector2D> curBreakdownSourceGeometry;
+    std::vector<FVector2D> curBreakdownInterpGeometry;
     std::list<FInbetweenerBreakdown*>::iterator curBreakdownIterator = GetBreakdownItem( iDrawingIndex, true );
 
     if( curBreakdownIterator!= mBreakdownList.end() )
@@ -638,9 +638,9 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
         if( iNewBreakdown == nullptr )
         {
             double quadraticT = curChart->GetHUDBezier()->GetQuadraticT( inbetween->GetSpacing() );
-            ::ULIS::FVec2D quadratic[2][3] = { { curChart->GetHUDBezier()->GetPoints()[0].GetPosition()
-                                               , curChart->GetHUDBezier()->GetPoints()[1].GetPosition()
-                                               , curChart->GetHUDBezier()->GetPoints()[2].GetPosition() }
+            FVector2D quadratic[2][3] = { { curChart->GetHUDBezier()->GetPoints()[0].GetPosition()
+                                          , curChart->GetHUDBezier()->GetPoints()[1].GetPosition()
+                                          , curChart->GetHUDBezier()->GetPoints()[2].GetPosition() }
                                              , { curChart->GetHUDBezier()->GetPoints()[0].GetPosition()
                                                , curChart->GetHUDBezier()->GetPoints()[1].GetPosition()
                                                , curChart->GetHUDBezier()->GetPoints()[2].GetPosition() } };
@@ -655,13 +655,13 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
                                                           , &quadratic[1][2]
                                                           , quadraticT );
 
-            newChart->GetHUDBezier()->GetPoints()[0].SetPosition( quadratic[0][0].x, quadratic[0][0].y );
-            newChart->GetHUDBezier()->GetPoints()[1].SetPosition( quadratic[0][1].x, quadratic[0][1].y );
-            newChart->GetHUDBezier()->GetPoints()[2].SetPosition( quadratic[0][2].x, quadratic[0][2].y );
+            newChart->GetHUDBezier()->GetPoints()[0].SetPosition( quadratic[0][0].X, quadratic[0][0].Y );
+            newChart->GetHUDBezier()->GetPoints()[1].SetPosition( quadratic[0][1].X, quadratic[0][1].Y );
+            newChart->GetHUDBezier()->GetPoints()[2].SetPosition( quadratic[0][2].X, quadratic[0][2].Y );
 
-            curChart->GetHUDBezier()->GetPoints()[0].SetPosition( quadratic[1][0].x, quadratic[1][0].y );
-            curChart->GetHUDBezier()->GetPoints()[1].SetPosition( quadratic[1][1].x, quadratic[1][1].y );
-            curChart->GetHUDBezier()->GetPoints()[2].SetPosition( quadratic[1][2].x, quadratic[1][2].y );
+            curChart->GetHUDBezier()->GetPoints()[0].SetPosition( quadratic[1][0].X, quadratic[1][0].Y );
+            curChart->GetHUDBezier()->GetPoints()[1].SetPosition( quadratic[1][1].X, quadratic[1][1].Y );
+            curChart->GetHUDBezier()->GetPoints()[2].SetPosition( quadratic[1][2].X, quadratic[1][2].Y );
         }
 
         // Note: this will also alloc memory for trajectories etc...
@@ -854,7 +854,7 @@ FOdysseyVectorTagInbetweener::RemoveBreakdown( FInbetweenerBreakdown* iBreakdown
             uint32 totalDrawingCount = ( removedBreakdownDrawingCount + nextBreakdownDrawingCount );
             float leftRatio = ( float ) removedBreakdownDrawingCount / totalDrawingCount;
             float rightRatio = ( float ) nextBreakdownDrawingCount / totalDrawingCount;
-            std::vector<::ULIS::FVec2D> breakdownSourceGeometry;
+            std::vector<FVector2D> breakdownSourceGeometry;
             std::vector<float> removedBreakdownSpacing;
             std::vector<float> nextBreakdownSpacing;
             uint32 newInbetweenIndex, i;
@@ -1085,7 +1085,7 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
         {
             for( FInbetweenerBreakdown* breakdown : mBreakdownList )
             {
-                std::vector<::ULIS::FVec2D> targetGeometry;
+                std::vector<FVector2D> targetGeometry;
 
                 breakdown->GetGrid()->GetGeometry( targetGeometry, eInbetweenerPointPositionType::TargetPosition );
                 // Note: we cannot call Invalidate in Make() (hence the "false" arg), so we set the flags manually.
@@ -1273,9 +1273,9 @@ FOdysseyVectorTagInbetweener::ResizeFullChartHUD()
 {
 /*
     uint32 currentsize = mFullChartHUDBezierBuffer.size();
-    ::ULIS::FVec2D startAt = currentsize ? mFullChartHUDBezierBuffer.back().GetPoints()[2].GetPosition()
-                                         : ::ULIS::FVec2D( FInbetweenerChart::DEFAULT_POSITION_P0_X
-                                                         , FInbetweenerChart::DEFAULT_POSITION_P0_Y );
+    FVector2D startAt = currentsize ? mFullChartHUDBezierBuffer.back().GetPoints()[2].GetPosition()
+                                    : FVector2D( FInbetweenerChart::DEFAULT_POSITION_P0_X
+                                               , FInbetweenerChart::DEFAULT_POSITION_P0_Y );
 
     mFullChartHUDBezierBuffer.resize( GetBreakdownCount(), this );
 
@@ -1283,14 +1283,14 @@ FOdysseyVectorTagInbetweener::ResizeFullChartHUD()
     {
         FInbetweenerChart::HUDBezier& quadraticBezier = mFullChartHUDBezierBuffer[i];
 
-        quadraticBezier.GetPoints()[0].SetPosition( startAt.x
-                                                  , startAt.y );
+        quadraticBezier.GetPoints()[0].SetPosition( startAt.X
+                                                  , startAt.Y );
 
-        quadraticBezier.GetPoints()[1].SetPosition( startAt.x + ( FInbetweenerChart::DEFAULT_POSITION_P1_X - FInbetweenerChart::DEFAULT_POSITION_P0_X )
-                                                  , startAt.y );
+        quadraticBezier.GetPoints()[1].SetPosition( startAt.X + ( FInbetweenerChart::DEFAULT_POSITION_P1_X - FInbetweenerChart::DEFAULT_POSITION_P0_X )
+                                                  , startAt.Y );
 
-        quadraticBezier.GetPoints()[2].SetPosition( startAt.x + ( FInbetweenerChart::DEFAULT_POSITION_P2_X - FInbetweenerChart::DEFAULT_POSITION_P0_X )
-                                                  , startAt.y );
+        quadraticBezier.GetPoints()[2].SetPosition( startAt.X + ( FInbetweenerChart::DEFAULT_POSITION_P2_X - FInbetweenerChart::DEFAULT_POSITION_P0_X )
+                                                  , startAt.Y );
 
         startAt = quadraticBezier.GetPoints()[2].GetPosition();
     }
@@ -1373,10 +1373,10 @@ FOdysseyVectorTagInbetweener::DeformGridAtInbetween( FInbetweenerChart::Inbetwee
         {
             if( point.GetQuadCount() )
             {
-                ::ULIS::FVec2D targetPosition = point.GetTargetPosition();
-                ::ULIS::FVec2D sourcePosition = point.GetSourcePosition();
-                ::ULIS::FVec2D diff = ( targetPosition - sourcePosition );
-                ::ULIS::FVec2D step = diff * t;
+                FVector2D targetPosition = point.GetTargetPosition();
+                FVector2D sourcePosition = point.GetSourcePosition();
+                FVector2D diff = ( targetPosition - sourcePosition );
+                FVector2D step = diff * t;
 
                 // TODO: protect the access by using methods
                 point.mInterpPosition = sourcePosition + step;
@@ -1495,7 +1495,7 @@ FOdysseyVectorTagInbetweener::InterpolateDeform()
 void
 FOdysseyVectorTagInbetweener::DrawMotionGrid( uint32 iDrawingIndex
                                             , BLContext* iBLContext
-                                            , const ::ULIS::FRectD& iInvalidationArea
+                                            , const FBox2D& iInvalidationArea
                                             , double iAncestorsOpacity
                                             , uint64 iDrawingFlags )
 {
@@ -1512,14 +1512,14 @@ FOdysseyVectorTagInbetweener::DrawMotionGrid( uint32 iDrawingIndex
     for( FInbetweenerQuad& quad : mGrid->GetQuadBuffer() )
     {
         FInbetweenerPoint** gridPoint = quad.GetPoints();
-        BLPoint pt[4] = { worldMatrix.map_point( gridPoint[0]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).x
-                                              , gridPoint[0]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).y )
-                        , worldMatrix.map_point( gridPoint[1]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).x
-                                              , gridPoint[1]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).y )
-                        , worldMatrix.map_point( gridPoint[2]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).x
-                                              , gridPoint[2]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).y )
-                        , worldMatrix.map_point( gridPoint[3]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).x
-                                              , gridPoint[3]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).y ) };
+        BLPoint pt[4] = { worldMatrix.map_point( gridPoint[0]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).X
+                                              , gridPoint[0]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).Y )
+                        , worldMatrix.map_point( gridPoint[1]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).X
+                                              , gridPoint[1]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).Y )
+                        , worldMatrix.map_point( gridPoint[2]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).X
+                                              , gridPoint[2]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).Y )
+                        , worldMatrix.map_point( gridPoint[3]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).X
+                                              , gridPoint[3]->GetPosition( eInbetweenerPointPositionType::InterpPosition ).Y ) };
 
         iBLContext->stroke_line( pt[0], pt[1] );
         iBLContext->stroke_line( pt[1], pt[2] );
@@ -1534,7 +1534,7 @@ FOdysseyVectorTagInbetweener::DrawMotionGrid( uint32 iDrawingIndex
 void
 FOdysseyVectorTagInbetweener::Draw( BLContext* iBLContext
                                   , FOdysseyVectorEngine* iEngine
-                                  , const ::ULIS::FRectD& iInvalidationArea
+                                  , const FBox2D& iInvalidationArea
                                   , double iAncestorsOpacity
                                   , uint64 iDrawingFlags )
 {
@@ -1546,7 +1546,7 @@ void
 FOdysseyVectorTagInbetweener::Draw( FOdysseyVectorCell* iDisplayedCell
                                   , BLContext* iBLContext
                                   , FOdysseyVectorEngine* iEngine
-                                  , const ::ULIS::FRectD& iInvalidationArea
+                                  , const FBox2D& iInvalidationArea
                                   , double iAncestorsOpacity
                                   , uint64 iDrawingFlags )
 {
@@ -1596,14 +1596,14 @@ FOdysseyVectorTagInbetweener::Draw( FOdysseyVectorCell* iDisplayedCell
     }
 }
 
-static ::ULIS::FVec2D
-GetPerpendicularVector( const ::ULIS::FVec2D* iP0
-                      , const ::ULIS::FVec2D& iP1
-                      , const ::ULIS::FVec2D* iP2 )
+static FVector2D
+GetPerpendicularVector( const FVector2D* iP0
+                      , const FVector2D& iP1
+                      , const FVector2D* iP2 )
 {
-   ::ULIS::FVec2D p0p1 = ::ULIS::FVec2D( 0.0f, 0.0f );
-   ::ULIS::FVec2D p1p2 = ::ULIS::FVec2D( 0.0f, 0.0f );
-   ::ULIS::FVec2D average;
+   FVector2D p0p1 = FVector2D( 0.0f, 0.0f );
+   FVector2D p1p2 = FVector2D( 0.0f, 0.0f );
+   FVector2D average = FVector2D::ZeroVector;
 
     if( iP0 )
     {
@@ -1617,14 +1617,14 @@ GetPerpendicularVector( const ::ULIS::FVec2D* iP0
 
     average = ( p0p1 + p1p2 );
 
-    if( average.DistanceSquared() )
+    if( average.SquaredLength() )
     {
         average.Normalize();
 
-        return ::ULIS::FVec2D( -average.y, average.x );
+        return FVector2D( -average.Y, average.X );
     }
 
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
 void
@@ -1669,8 +1669,8 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
             FOdysseyVectorSegment* segment = interpolatedSegment.GetOriginalSegment();
             std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
             uint32 segmentPointCount = interpolatedSegment.mInterpolatedPointArray.size();
-            ::ULIS::FVec2D perpi;
-            ::ULIS::FVec2D perpn;
+            FVector2D perpi = FVector2D::ZeroVector;
+            FVector2D perpn = FVector2D::ZeroVector;
 
             for( uint32 i = 0; i < segmentPointCount - 1; i++ )
             {
@@ -1681,10 +1681,10 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                 FInterpolatedPoint* pointi = interpolatedSegment.mInterpolatedPointArray[i];
                 FInterpolatedPoint* pointn = interpolatedSegment.mInterpolatedPointArray[n];
                 FInterpolatedPoint* pointq = ( q == segmentPointCount ) ? nullptr : interpolatedSegment.mInterpolatedPointArray[q];
-                ::ULIS::FVec2D* localPointPositionp = pointp ? &interpolatedPointGeometryBuffer[pointp->mIndex].position : nullptr;
-                ::ULIS::FVec2D* localPointPositioni = &interpolatedPointGeometryBuffer[pointi->mIndex].position;
-                ::ULIS::FVec2D* localPointPositionn = &interpolatedPointGeometryBuffer[pointn->mIndex].position;
-                ::ULIS::FVec2D* localPointPositionq = pointq ? &interpolatedPointGeometryBuffer[pointq->mIndex].position : nullptr;
+                FVector2D* localPointPositionp = pointp ? &interpolatedPointGeometryBuffer[pointp->mIndex].position : nullptr;
+                FVector2D* localPointPositioni = &interpolatedPointGeometryBuffer[pointi->mIndex].position;
+                FVector2D* localPointPositionn = &interpolatedPointGeometryBuffer[pointn->mIndex].position;
+                FVector2D* localPointPositionq = pointq ? &interpolatedPointGeometryBuffer[pointq->mIndex].position : nullptr;
 
                 if( 1/*bWithThickness*/ )
                 {
@@ -1698,18 +1698,18 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                                                   ,  localPointPositionq );
                     double radiusi = pointi->GetRadius() * scaling;
                     double radiusn = pointn->GetRadius() * scaling;
-                    BLPoint pt[6] = { worldMatrix.map_point( localPointPositioni->x
-                                                          , localPointPositioni->y )
-                                    , worldMatrix.map_point( localPointPositioni->x + ( perpi.x * radiusi )
-                                                          , localPointPositioni->y + ( perpi.y * radiusi ) )
-                                    , worldMatrix.map_point( localPointPositionn->x + ( perpn.x * radiusn )
-                                                          , localPointPositionn->y + ( perpn.y * radiusn ) )
-                                    , worldMatrix.map_point( localPointPositionn->x
-                                                          , localPointPositionn->y )
-                                    , worldMatrix.map_point( localPointPositionn->x - ( perpn.x * radiusn )
-                                                          , localPointPositionn->y - ( perpn.y * radiusn ) )
-                                    , worldMatrix.map_point( localPointPositioni->x - ( perpi.x * radiusi )
-                                                          , localPointPositioni->y - ( perpi.y * radiusi ) ) };
+                    BLPoint pt[6] = { worldMatrix.map_point( localPointPositioni->X
+                                                          , localPointPositioni->Y )
+                                    , worldMatrix.map_point( localPointPositioni->X + ( perpi.X * radiusi )
+                                                          , localPointPositioni->Y + ( perpi.Y * radiusi ) )
+                                    , worldMatrix.map_point( localPointPositionn->X + ( perpn.X * radiusn )
+                                                          , localPointPositionn->Y + ( perpn.Y * radiusn ) )
+                                    , worldMatrix.map_point( localPointPositionn->X
+                                                          , localPointPositionn->Y )
+                                    , worldMatrix.map_point( localPointPositionn->X - ( perpn.X * radiusn )
+                                                          , localPointPositionn->Y - ( perpn.Y * radiusn ) )
+                                    , worldMatrix.map_point( localPointPositioni->X - ( perpi.X * radiusi )
+                                                          , localPointPositioni->Y - ( perpi.Y * radiusi ) ) };
 
                                         // HUDs pass nullptr as the displayedScene
                     if( brush.pixels )
@@ -1721,7 +1721,7 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
 
                          // We have to divide the hexagon into 2 quads or else it can creates artefacts
                         // due to UV Mapping when the hexagon is not "a square".
-                        ::ULIS::FVec2D quad0P[4] = { { pt[0].x, pt[0].y }
+                        FVector2D quad0P[4] = { { pt[0].x, pt[0].y }
                                                    , { pt[1].x, pt[1].y }
                                                    , { pt[2].x, pt[2].y }
                                                    , { pt[3].x, pt[3].y } };
@@ -1733,7 +1733,7 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                                            , fraction->polygon.V[1]
                                            , fraction->polygon.V[2]
                                            , fraction->polygon.V[3] };
-                        ::ULIS::FVec2D quad1P[4] = { { pt[3].x, pt[3].y }
+                        FVector2D quad1P[4] = { { pt[3].x, pt[3].y }
                                                    , { pt[4].x, pt[4].y }
                                                    , { pt[5].x, pt[5].y }
                                                    , { pt[0].x, pt[0].y } };
@@ -1789,10 +1789,10 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                 }
                 /*else
                 {
-                    BLPoint pt[2] = { worldMatrix.map_point( localPointPositioni->x
-                                                          , localPointPositioni->y )
-                                    , worldMatrix.map_point( localPointPositionn->x
-                                                          , localPointPositionn->y ) };
+                    BLPoint pt[2] = { worldMatrix.map_point( localPointPositioni->X
+                                                          , localPointPositioni->Y )
+                                    , worldMatrix.map_point( localPointPositionn->X
+                                                          , localPointPositionn->Y ) };
 
                     iBLContext->stroke_line( pt[0].x, pt[0].y, pt[1].x, pt[1].y );
                 }*/
@@ -2053,12 +2053,12 @@ FOdysseyVectorTagInbetweener::GetGridNumQuadY()
 
 // static
 void
-FOdysseyVectorTagInbetweener::EvalSize( ::ULIS::FRectD& iWorldBBox
+FOdysseyVectorTagInbetweener::EvalSize( FBox2D& iWorldBBox
                                        , uint32& oGridNumQuadX
                                        , uint32& oGridNumQuadY )
 {
-    oGridNumQuadX = std::clamp<uint32>( iWorldBBox.w / 24, 1, 32 );
-    oGridNumQuadY = std::clamp<uint32>( iWorldBBox.h / 24, 1, 32 );
+    oGridNumQuadX = std::clamp<uint32>( iWorldBBox.GetSize().X / 24, 1, 32 );
+    oGridNumQuadY = std::clamp<uint32>( iWorldBBox.GetSize().Y / 24, 1, 32 );
 }
 
 void
@@ -2097,7 +2097,7 @@ void
 FOdysseyVectorTagInbetweener::SetGridNumQuad( uint32 iGridNumQuadX
                                             , uint32 iGridNumQuadY
                                             , bool iSquare
-                                            , const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer )
+                                            , const std::vector<FVector2D>& iTargetPositionBuffer )
 {
     iGridNumQuadY = iSquare ? iGridNumQuadX : iGridNumQuadY;
 
@@ -2229,14 +2229,14 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedGroupPaint.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
-                                    ::ULIS::FVec2D* commitPosition = &interpolatedGroupPaint.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
-                                    ::ULIS::FVec2D worldBucketPosition = FOdysseyVector::MapPoint( commitWorldMatrix, *commitPosition );
-                                    ::ULIS::FVec2D localBucketPosition = FOdysseyVector::MapPoint( paintgroup->GetInverseWorldMatrix(), worldBucketPosition );
+                                    FVector2D* commitPosition = &interpolatedGroupPaint.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
+                                    FVector2D worldBucketPosition = FOdysseyVector::MapPoint( commitWorldMatrix, *commitPosition );
+                                    FVector2D localBucketPosition = FOdysseyVector::MapPoint( paintgroup->GetInverseWorldMatrix(), worldBucketPosition );
 
                                     if( originalPoint->GetClass() == FOdysseyVectorBucket::StaticClass() )
                                     {
                                         FOdysseyVectorBucket* originalBucket = static_cast<FOdysseyVectorBucket*>(originalPoint);
-                                        ::ULIS::FVec2D originalBucketPosition = originalBucket->GetCoords();
+                                        FVector2D originalBucketPosition = originalBucket->GetCoords();
 
                                         originalBucket->Set( localBucketPosition );
 
@@ -2290,8 +2290,8 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedPath.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
-                                    ::ULIS::FVec2D* commitPosition = &interpolatedPath.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
-                                    ::ULIS::FVec2D swapPosition = interpolatedPoint->mOriginalPoint->GetCoords();
+                                    FVector2D* commitPosition = &interpolatedPath.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
+                                    FVector2D swapPosition = interpolatedPoint->mOriginalPoint->GetCoords();
 
                                     if( originalPoint->GetClass() == FOdysseyVectorVertex::StaticClass() )
                                     {
@@ -2304,8 +2304,8 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                         *commitRadius = swapRadius;
                                     }
 
-                                    interpolatedPoint->mOriginalPoint->Set( commitPosition->x
-                                                                          , commitPosition->y );
+                                    interpolatedPoint->mOriginalPoint->Set( commitPosition->X
+                                                                          , commitPosition->Y );
 
                                     *commitPosition = swapPosition;
                                 }
@@ -2345,7 +2345,7 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedGroupPaint.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
-                                    ::ULIS::FVec2D* commitPosition = &interpolatedGroupPaint.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
+                                    FVector2D* commitPosition = &interpolatedGroupPaint.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
 
                                     if( originalPoint->GetClass() == FOdysseyVectorBucket::StaticClass() )
                                     {
@@ -2379,7 +2379,7 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedPath.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
-                                    ::ULIS::FVec2D* commitPosition = &interpolatedPath.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
+                                    FVector2D* commitPosition = &interpolatedPath.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
 
                                     if( originalPoint->GetClass() == FOdysseyVectorVertex::StaticClass() )
                                     {
@@ -2391,8 +2391,8 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                     }
 
                                     // restore position that was saved in pre-process
-                                    interpolatedPoint->mOriginalPoint->Set( commitPosition->x
-                                                                          , commitPosition->y );
+                                    interpolatedPoint->mOriginalPoint->Set( commitPosition->X
+                                                                          , commitPosition->Y );
                                 }
                             }
                         }

@@ -21,7 +21,7 @@ FOdysseyPainterEditorVectorMatchingToolHUD::~FOdysseyPainterEditorVectorMatching
 
 FOdysseyPainterEditorVectorMatchingToolHUD::FOdysseyPainterEditorVectorMatchingToolHUD( UOdysseyPainterEditorVectorMatchingTool* iMatchingTool )
     : FOdysseyPainterEditorVectorBaseToolHUD( iMatchingTool )
-    , mChartRect( 200.0f, 40, 400.0f, 40 )
+    , mChartRect( FVector2D( 200.0f, 40 ), FVector2D( 600.0f, 80 ) )
 {
     mMatchingTool = iMatchingTool;
 }
@@ -85,8 +85,8 @@ FOdysseyPainterEditorVectorMatchingToolHUD::DrawHUD( const FOdysseyHUDElement::F
 
     DrawPrimitiveCircle( iParams
                        , hudCursor
-                       , WorldVectorToHUD( ::ULIS::FVec2D( mX, mY )
-                                         , ::ULIS::FVec2D( mMatchingTool->PickingRadius, 0 ) ).Distance()
+                       , WorldVectorToHUD( FVector2D( mX, mY )
+                                         , FVector2D( mMatchingTool->PickingRadius, 0 ) ).Length()
                        , hcColor
                        , 1.0f );
 
@@ -116,10 +116,10 @@ FOdysseyPainterEditorVectorMatchingToolHUD::PickTargetPoints( FInbetweenerBreakd
 
     for( FInbetweenerPoint& point : iBreakdown->GetGrid()->GetPointBuffer() )
     {
-        BLPoint pt = worldMatrix.map_point( point.GetTargetPosition().x
-                                         , point.GetTargetPosition().y );
-        ::ULIS::FVec2D vec = ::ULIS::FVec2D( pt.x - iWorldX, pt.y - iWorldY );
-        double distance = vec.Distance();
+        BLPoint pt = worldMatrix.map_point( point.GetTargetPosition().X
+                                         , point.GetTargetPosition().Y );
+        FVector2D vec = FVector2D( pt.x - iWorldX, pt.y - iWorldY );
+        double distance = vec.Length();
 
         if( distance <= iRadius )
         {

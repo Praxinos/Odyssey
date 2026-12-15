@@ -86,5 +86,5 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorTrajectoryToolHUD : pu
 
     private:
         UOdysseyPainterEditorVectorTrajectoryTool* mTrajectoryTool;
-        ::ULIS::FRectD mTrajectoryRect;
+        FBox2D mTrajectoryRect = FBox2D( ForceInit );
 };

@@ -24,16 +24,16 @@ class ODYSSEYVECTOR_API FInbetweenerQuad
         uint32 GetNeighbours( FInbetweenerQuad* oNeighbours[4] );
         void ComputeCentroids();
         void ComputeCentroid( eInbetweenerPointPositionType iPositionType );
-        ::ULIS::FVec2D BiasedCentroid( eInbetweenerPointPositionType iPositionType );
-        ::ULIS::FVec2D GetPoint( eInbetweenerPointPositionType iPositionType
-                               , double iU
-                               , double iV );
+        FVector2D BiasedCentroid( eInbetweenerPointPositionType iPositionType );
+        FVector2D GetPoint( eInbetweenerPointPositionType iPositionType
+                          , double iU
+                          , double iV );
         FInbetweenerGrid* GetGrid();
-        ::ULIS::FVec2D GetPinPosition();
+        FVector2D GetPinPosition();
         double GetPinU();
         double GetPinV();
         bool IsPinned();
-        ::ULIS::FRectD GetBBox( eInbetweenerPointPositionType iPositionType );
+        FBox2D GetBBox( eInbetweenerPointPositionType iPositionType );
         double GetSourceArea();
         bool HitTest( double iLocalX, double iLocalY );
 
@@ -47,8 +47,8 @@ class ODYSSEYVECTOR_API FInbetweenerQuad
         uint32 mFlags;
         FInbetweenerGrid* mGrid;
         FInbetweenerPoint* mPoint[4];
-        ::ULIS::FVec2D mCentroid[4];
-        ::ULIS::FVec2D mPinPosition;
+        FVector2D mCentroid[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
+        FVector2D mPinPosition = FVector2D::ZeroVector;
         bool bPinned;
         double mPinU;
         double mPinV;

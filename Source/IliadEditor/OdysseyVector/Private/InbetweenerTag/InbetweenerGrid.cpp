@@ -32,40 +32,40 @@ FInbetweenerGrid::GetBreakdown()
     return mBreakdown;
 }
 
-::ULIS::FRectD
+FBox2D
 FInbetweenerGrid::GetBBox( eInbetweenerPointPositionType iPositionType )
 {
-    ::ULIS::FVec2D center = ::ULIS::FVec2D( 0.0f, 0.0f );
+    FVector2D center = FVector2D( 0.0f, 0.0f );
     uint32 pointCount = 0;
     double xmin = DBL_MAX, ymin = DBL_MAX, xmax = -DBL_MAX, ymax = -DBL_MAX;
 
     for ( FInbetweenerPoint& point : mPointBuffer )
     {
-        ::ULIS::FVec2D pointPosition = point.GetPosition( iPositionType );
+        FVector2D pointPosition = point.GetPosition( iPositionType );
 
         if( point.GetQuadCount() )
         {
-            if( pointPosition.x < xmin ) xmin = pointPosition.x;
-            if( pointPosition.y < ymin ) ymin = pointPosition.y;
-            if( pointPosition.x > xmax ) xmax = pointPosition.x;
-            if( pointPosition.y > ymax ) ymax = pointPosition.y;
+            if( pointPosition.X < xmin ) xmin = pointPosition.X;
+            if( pointPosition.Y < ymin ) ymin = pointPosition.Y;
+            if( pointPosition.X > xmax ) xmax = pointPosition.X;
+            if( pointPosition.Y > ymax ) ymax = pointPosition.Y;
         }
 
     }
 
-    return ( ( xmin < xmax ) && ( ymin < ymax ) ) ? ::ULIS::FRectD::FromMinMax( xmin, ymin, xmax, ymax )
-                                                  : ::ULIS::FRectD::FromXYWH( 0, 0, 0, 0 );
+    return ( ( xmin < xmax ) && ( ymin < ymax ) ) ? FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) )
+                                                  : FBox2D( ForceInit );
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerGrid::GetCenterOfMass( eInbetweenerPointPositionType iPositionType )
 {
-    ::ULIS::FVec2D center = ::ULIS::FVec2D( 0.0f, 0.0f );
+    FVector2D center = FVector2D( 0.0f, 0.0f );
     uint32 pointCount = 0;
 
     for ( FInbetweenerPoint& point : mPointBuffer )
     {
-        ::ULIS::FVec2D pointPosition = point.GetPosition( iPositionType );
+        FVector2D pointPosition = point.GetPosition( iPositionType );
 
         if( point.GetQuadCount() )
         {
@@ -75,7 +75,7 @@ FInbetweenerGrid::GetCenterOfMass( eInbetweenerPointPositionType iPositionType )
         }
     }
 
-    return pointCount ? ( center / pointCount ) : ::ULIS::FVec2D( 0.0f, 0.0f );
+    return pointCount ? ( center / pointCount ) : FVector2D( 0.0f, 0.0f );
 }
 
 void
@@ -138,46 +138,34 @@ void FInbetweenerGrid::ResetDeformation( bool iInvalidate )
 {
     for( uint32 i = 0; i < mPointBuffer.size(); i++ )
     {
-        ::ULIS::FVec2D sourcePosition = mPointBuffer[i].GetSourcePosition();
+        FVector2D sourcePosition = mPointBuffer[i].GetSourcePosition();
 
-        mPointBuffer[i].SetTargetPosition( sourcePosition.x
-                                         , sourcePosition.y
+        mPointBuffer[i].SetTargetPosition( sourcePosition.X
+                                         , sourcePosition.Y
                                          , iInvalidate  );
     }
 }
 
 void FInbetweenerGrid::Make( bool iInvalidate )
 {
-    std::vector<::ULIS::FVec2D> targetPositionBuffer; // stays empty
+    std::vector<FVector2D> targetPositionBuffer; // stays empty
 
     Make( targetPositionBuffer, iInvalidate );
 }
 
 //static
 void
-SquareGridBBox( ::ULIS::FRectD& iBBox )
+SquareGridBBox( FBox2D& iBBox )
 {
-    ::ULIS::FRectD tmpBox = iBBox;
-    double difw, difh;
+    FVector2D size = iBBox.GetSize();
+    double side = FMath::Max( size.X, size.Y );
 
-    if ( iBBox.h > iBBox.w )
-    {
-        iBBox.w = iBBox.h;
-    }
-    else
-    {
-        iBBox.h = iBBox.w;
-    }
-
-    difw = iBBox.w - tmpBox.w;
-    difh = iBBox.h - tmpBox.h;
-
-    iBBox.x -= ( difw * 0.5f );
-    iBBox.y -= ( difh * 0.5f );
+    // grows the short side on both ends so the box stays centered
+    iBBox = iBBox.ExpandBy( ( FVector2D( side, side ) - size ) * 0.5f );
 }
 
 void
-FInbetweenerGrid::Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
+FInbetweenerGrid::Make( const std::vector<FVector2D>& iTargetPositionBuffer
                       , bool iInvalidate )
 {
     uint32 numQuadX = mBreakdown->GetInbetweenerTag()->GetGridNumQuadX();
@@ -194,10 +182,7 @@ FInbetweenerGrid::Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
     }
 
     // add some margin to prevent point that would be outside the box due to precision errors
-    mGridBBox.x -= 0.01f;
-    mGridBBox.y -= 0.01f;
-    mGridBBox.w += 0.02f;
-    mGridBBox.h += 0.02f;
+    mGridBBox = mGridBBox.ExpandBy( 0.01f );
 
     //mTargetBBox = mSourceBBox;
 
@@ -208,10 +193,10 @@ FInbetweenerGrid::Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
 
     if( numQuadX && numQuadY )
     {
-        double x = mGridBBox.x;
-        double y = mGridBBox.y;
-        double stepx = mGridBBox.w / numQuadX;
-        double stepy = mGridBBox.h / numQuadY;
+        double x = mGridBBox.Min.X;
+        double y = mGridBBox.Min.Y;
+        double stepx = mGridBBox.GetSize().X / numQuadX;
+        double stepy = mGridBBox.GetSize().Y / numQuadY;
         uint32 numVertexX = numQuadX + 1;
         uint32 numVertexY = numQuadY + 1;
         uint32 pointID = 0;
@@ -225,8 +210,8 @@ FInbetweenerGrid::Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
             for( uint32 j = 0; j < numVertexX; j++ )
             {
                 uint32 offset = ( i * numVertexX ) + j;
-                double u = std::clamp<double>( ( x - mGridBBox.x ) / mGridBBox.w, 0.0f, 1.0f );
-                double v = std::clamp<double>( ( y - mGridBBox.y ) / mGridBBox.h, 0.0f, 1.0f );
+                double u = std::clamp<double>( ( x - mGridBBox.Min.X ) / mGridBBox.GetSize().X, 0.0f, 1.0f );
+                double v = std::clamp<double>( ( y - mGridBBox.Min.Y ) / mGridBBox.GetSize().Y, 0.0f, 1.0f );
 
                 FInbetweenerPoint& point = mPointBuffer.emplace_back( this, x, y, u, v );
 
@@ -236,15 +221,15 @@ FInbetweenerGrid::Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
             }
 
             y += stepy;
-            x = mGridBBox.x;
+            x = mGridBBox.Min.X;
         }
 
         if( iTargetPositionBuffer.size() /*== mPointBuffer.size()*/ )
         {
             for( uint32 i = 0; i < mPointBuffer.size(); i++ )
             {
-                mPointBuffer[i].SetTargetPosition( iTargetPositionBuffer[i].x
-                                                 , iTargetPositionBuffer[i].y
+                mPointBuffer[i].SetTargetPosition( iTargetPositionBuffer[i].X
+                                                 , iTargetPositionBuffer[i].Y
                                                  , iInvalidate  );
             }
         }
@@ -269,7 +254,7 @@ FInbetweenerGrid::Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
             }
         }
 
-        mQuadArea = ( mGridBBox.w * mGridBBox.h ) / mQuadBuffer.size();
+        mQuadArea = ( mGridBBox.GetSize().X * mGridBBox.GetSize().Y ) / mQuadBuffer.size();
 
 /*
         if( iInvalidate )
@@ -281,19 +266,19 @@ FInbetweenerGrid::Make( const std::vector<::ULIS::FVec2D>& iTargetPositionBuffer
     }
 }
 
-const ::ULIS::FRectD&
+const FBox2D&
 FInbetweenerGrid::GetTargetBBox()
 {
     return mTargetBBox;
 }
 
-const ::ULIS::FRectD&
+const FBox2D&
 FInbetweenerGrid::GetSourceBBox()
 {
     return mSourceBBox;
 }
 
-::ULIS::FVec2D
+FVector2D
 FInbetweenerGrid::DeformPoint( FInterpolatedPoint* iInterpolatedPoint, eInbetweenerPointPositionType iPositionType )
 {
     FInbetweenerQuad* mappedQuad = &mQuadBuffer[iInterpolatedPoint->GetMappedQuadIndex()];
@@ -305,7 +290,7 @@ FInbetweenerGrid::DeformPoint( FInterpolatedPoint* iInterpolatedPoint, eInbetwee
                                    , iInterpolatedPoint->GetV() );
     }
 
-    return ::ULIS::FVec2D( 0.0f, 0.0f );
+    return FVector2D( 0.0f, 0.0f );
 }
 
 void
@@ -325,7 +310,7 @@ FInbetweenerGrid::DeformPoints( FInterpolatedObject* iInterpolatedObject
     for( uint32 i = 0; i < pointCount; i++ )
     {
         FInterpolatedPoint* interpolatedPoint = &iInterpolatedObject->GetInterpolatedPointBuffer()[i];
-        ::ULIS::FVec2D deformedPoint = DeformPoint( interpolatedPoint, iPositionType );
+        FVector2D deformedPoint = DeformPoint( interpolatedPoint, iPositionType );
 
         // Point will be in owner coords. convert it in path coords
         // note: owner and path could be the same, in which case coords remain the same
@@ -347,13 +332,13 @@ FInbetweenerGrid::DeformObjects( FInbetweenerChart::Inbetween *iInbetween
 }
 
 int
-FInbetweenerGrid::GetQuadIndex( const ::ULIS::FVec2D& iLocalCoords )
+FInbetweenerGrid::GetQuadIndex( const FVector2D& iLocalCoords )
 {
-    ::ULIS::FRectD bbox = mGridBBox;
-    double difX = iLocalCoords.x - bbox.x;
-    double difY = iLocalCoords.y - bbox.y;
-    double u = difX / bbox.w;
-    double v = difY / bbox.h;
+    FBox2D bbox = mGridBBox;
+    double difX = iLocalCoords.X - bbox.Min.X;
+    double difY = iLocalCoords.Y - bbox.Min.Y;
+    double u = difX / bbox.GetSize().X;
+    double v = difY / bbox.GetSize().Y;
     FInbetweenerQuad* quad = nullptr;
     uint32 numQuadX = mBreakdown->GetInbetweenerTag()->GetGridNumQuadX();
     uint32 numQuadY = mBreakdown->GetInbetweenerTag()->GetGridNumQuadY();
@@ -375,18 +360,18 @@ FInbetweenerGrid::GetQuadIndex( const ::ULIS::FVec2D& iLocalCoords )
 }
 
 void
-FInbetweenerGrid::SetGeometry( const std::vector<::ULIS::FVec2D>& iGeometry
+FInbetweenerGrid::SetGeometry( const std::vector<FVector2D>& iGeometry
                              , eInbetweenerPointPositionType iPositionType
                              , bool iInvalidate )
 {
     for( uint32 i = 0; i < mPointBuffer.size(); i++ )
     {
-        mPointBuffer[i].SetPosition( iPositionType, iGeometry[i].x, iGeometry[i].y, iInvalidate );
+        mPointBuffer[i].SetPosition( iPositionType, iGeometry[i].X, iGeometry[i].Y, iInvalidate );
     }
 }
 
 void
-FInbetweenerGrid::GetGeometry( std::vector<::ULIS::FVec2D>& oGeometry
+FInbetweenerGrid::GetGeometry( std::vector<FVector2D>& oGeometry
                              , eInbetweenerPointPositionType iPositionType )
 {
     oGeometry.clear( );
@@ -426,12 +411,12 @@ FInbetweenerGrid::ComputePStar( FInbetweenerPoint* iTriangle[3]
     D << 1, 0, -1, 0, 1, -1;
     int i, j, k;
 
-    P( 0, 0 ) = iTriangle[0]->GetPosition( iPositionType ).x;
-    P( 0, 1 ) = iTriangle[0]->GetPosition( iPositionType ).y;
-    P( 1, 0 ) = iTriangle[1]->GetPosition( iPositionType ).x;
-    P( 1, 1 ) = iTriangle[1]->GetPosition( iPositionType ).y;
-    P( 2, 0 ) = iTriangle[2]->GetPosition( iPositionType ).x;
-    P( 2, 1 ) = iTriangle[2]->GetPosition( iPositionType ).y;
+    P( 0, 0 ) = iTriangle[0]->GetPosition( iPositionType ).X;
+    P( 0, 1 ) = iTriangle[0]->GetPosition( iPositionType ).Y;
+    P( 1, 0 ) = iTriangle[1]->GetPosition( iPositionType ).X;
+    P( 1, 1 ) = iTriangle[1]->GetPosition( iPositionType ).Y;
+    P( 2, 0 ) = iTriangle[2]->GetPosition( iPositionType ).X;
+    P( 2, 1 ) = iTriangle[2]->GetPosition( iPositionType ).Y;
 
     PStar = ( D * P ).inverse() * D;
 
@@ -610,17 +595,17 @@ void FInbetweenerGrid::ComputeJAM( FInbetweenerPoint* iTriangle[3]
                                  , Eigen::Matrix2d& oA )
 {
     // target pose
-    const ::ULIS::FVec2D &qi = iTriangle[0]->GetTargetPosition()
+    const FVector2D &qi = iTriangle[0]->GetTargetPosition()
                        , &qj = iTriangle[1]->GetTargetPosition()
                        , &qk = iTriangle[2]->GetTargetPosition();
     // reference pose
-    const ::ULIS::FVec2D &pti = iTriangle[0]->GetSourcePosition()
+    const FVector2D &pti = iTriangle[0]->GetSourcePosition()
                        , &ptj = iTriangle[1]->GetSourcePosition()
                        , &ptk = iTriangle[2]->GetSourcePosition();
     Eigen::Matrix2d P, Q;
 
-    Q << qi.x - qk.x, qi.y - qk.y, qj.x - qk.x, qj.y - qk.y;
-    P << pti.x - ptk.x, pti.y - ptk.y, ptj.x - ptk.x, ptj.y - ptk.y;
+    Q << qi.X - qk.X, qi.Y - qk.Y, qj.X - qk.X, qj.Y - qk.Y;
+    P << pti.X - ptk.X, pti.Y - ptk.Y, ptj.X - ptk.X, ptj.Y - ptk.Y;
 
     if ( iInverseOrientation )
     {
@@ -772,10 +757,10 @@ FInbetweenerGrid::ComputeARAPInterpolation( FInbetweenerChart::Inbetween* iInbet
     if ( validRouteArray.size() == 0 )
     {
         // get grid center of mass in their respective boundary space
-        BLPoint sourceCenterOfMass = mBreakdown->GetSourceLocalMatrix().map_point( mSourceCenterOfMass.x
-                                                                                , mSourceCenterOfMass.y );
-        BLPoint targetCenterOfMass = mBreakdown->GetTargetLocalMatrix().map_point( mTargetCenterOfMass.x
-                                                                                , mTargetCenterOfMass.y );
+        BLPoint sourceCenterOfMass = mBreakdown->GetSourceLocalMatrix().map_point( mSourceCenterOfMass.X
+                                                                                , mSourceCenterOfMass.Y );
+        BLPoint targetCenterOfMass = mBreakdown->GetTargetLocalMatrix().map_point( mTargetCenterOfMass.X
+                                                                                , mTargetCenterOfMass.Y );
         // convert to inbetween space
         BLPoint inbetweenSourceCenterOfMass = iInbetween->GetDrawing()->inverseMatrix.map_point( sourceCenterOfMass.x, sourceCenterOfMass.y );
         BLPoint inbetweenTargetCenterOfMass = iInbetween->GetDrawing()->inverseMatrix.map_point( targetCenterOfMass.x, targetCenterOfMass.y );
@@ -789,12 +774,12 @@ FInbetweenerGrid::ComputeARAPInterpolation( FInbetweenerChart::Inbetween* iInbet
     for ( FInbetweenerRoute* route : validRouteArray )
     {
         FInbetweenerTrajectory* trajectory = &route->GetTrajectoryBuffer()[mBreakdown->GetIndex()];
-        ::ULIS::FVec2D* cubicBezier = trajectory->GetCubicBezier();
+        FVector2D* cubicBezier = trajectory->GetCubicBezier();
         uint32 waypointIndex = iInbetween->GetIndex() ;
         double waypointT = trajectory->GetWaypointBuffer()[waypointIndex].GetT();
-        ::ULIS::FVec2D coords = trajectory->GetPointFromLinearT( waypointT );
+        FVector2D coords = trajectory->GetPointFromLinearT( waypointT );
 
-        BLPoint inbetweenCoords = iInbetween->GetDrawing()->inverseMatrix.map_point( coords.x, coords.y );
+        BLPoint inbetweenCoords = iInbetween->GetDrawing()->inverseMatrix.map_point( coords.X, coords.Y );
 
         PTAD( idx, 0 ) = inbetweenCoords.x;
         PTAD( idx, 1 ) = inbetweenCoords.y;

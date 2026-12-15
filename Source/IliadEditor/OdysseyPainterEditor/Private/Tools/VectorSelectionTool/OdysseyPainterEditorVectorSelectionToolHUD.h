@@ -30,7 +30,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorSelectionToolHUD : pub
          * @brief Fill the mask image with a shape defined by a array of points.
          * @param iPointArray a reference to the array of points.
          */
-        void GenerateFreehandMask( const std::vector<::ULIS::FVec2D>& iTexPointArray );
+        void GenerateFreehandMask( const std::vector<FVector2D>& iTexPointArray );
 
         /**
          * @brief Fill the mask image with an alpha Circle.
@@ -46,8 +46,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorSelectionToolHUD : pub
          * @param iRect the rectangle
          * @return the bounding box including the rectangle.
          */
-        void GenerateRectangleMask( const std::vector<::ULIS::FVec2D>& iTexPointArray );
-        void GenerateMask( const std::vector<::ULIS::FVec2D>& iTexPointArray
+        void GenerateRectangleMask( const std::vector<FVector2D>& iTexPointArray );
+        void GenerateMask( const std::vector<FVector2D>& iTexPointArray
                          , EOdysseyShapeType iActiveShapeType );
         virtual void DrawHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams ) override;
         void SelectObject( FOdysseyVectorGroupPaint* iScene
@@ -69,9 +69,9 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorSelectionToolHUD : pub
 
     protected:
         UOdysseyPainterEditorVectorSelectionTool* mSelectionTool;
-        std::vector<::ULIS::FVec2D>* mPointArray;
+        std::vector<FVector2D>* mPointArray;
         //bool mSelecting;
         BLContext mBLSelectionContext;
         BLImage mBLSelectionMask;
-        ::ULIS::FRectD mROI;
+        FBox2D mROI = FBox2D( ForceInit );
 };

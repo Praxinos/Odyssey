@@ -55,10 +55,10 @@ struct ODYSSEYVECTOR_API FOdysseyVectorBrush
     bool Revert;
 
     static void MakeDemoBrush( const std::list<FOdysseyVectorObject*>& iObjectList
-                             , const ::ULIS::FRectD& iBoundingBox );
+                             , const FBox2D& iBoundingBox );
     static FOdysseyVectorBrush* GetDemoBrush();
     void Draw( BLContext* iBLContext
-             , const ::ULIS::FRectD& iInvalidationArea
+             , const FBox2D& iInvalidationArea
              , double iAncestorsOpacity
              , FOdysseyVectorChain* iChain
              , uint64 iDrawingFlags );
@@ -104,7 +104,7 @@ struct ODYSSEYVECTOR_API FOdysseyVectorBrush
 
     FOdysseyVectorBrush( FOdysseyVectorObject* iOwner // can be NULL
                        , const std::list<FOdysseyVectorObject*>& iObjectList
-                       , const ::ULIS::FRectD& iBoundingBox );
+                       , const FBox2D& iBoundingBox );
 
 
     void SetTexture( UTexture2D* iTexture );

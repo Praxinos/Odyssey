@@ -92,7 +92,7 @@ struct ODYSSEYVECTOR_API FSectionLinkInfo
         sectionVertexIndex = iSectionVertexIndex;
     }
 
-   ::ULIS::FVec2D& GetVector()
+   FVector2D& GetVector()
    {
         return section->GetVector( sectionVertexIndex );
    }
@@ -137,27 +137,27 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          * @param iNormalize normalize the result.
          * @return the average straight vector.
          */
-        ::ULIS::FVec2D GetAverageStraightVectorOnSegment( bool iNormalize );
+        FVector2D GetAverageStraightVectorOnSegment( bool iNormalize );
 
         /**
          * @brief Get the average vector of all vectors leaving from this vertex for each segment connected to this vertex.
          * @param iNormalize normalize the result.
          * @return the average vector.
          */
-        ::ULIS::FVec2D GetAverageVectorOnSegment( bool iNormalize );
+        FVector2D GetAverageVectorOnSegment( bool iNormalize );
 
         /**
          * @brief Get the average vector of all vectors leaving from this vertex for each handle connected to this vertex.
          * @param iNormalize normalize the result.
          * @return the average vector.
          */
-        ::ULIS::FVec2D GetAverageVectorOnSegmentHandle( bool iNormalize );
+        FVector2D GetAverageVectorOnSegmentHandle( bool iNormalize );
 
         /**
          * @brief Get the bounding volume form by this vertex and its segments.
          * @return the bounding volume form by this vertex and its segments.
          */
-        ::ULIS::FRectD GetBoundingBox( bool iWorld );
+        FBox2D GetBoundingBox( bool iWorld );
 
         /**
          * @brief Get a pointer to the first segment stored in the list. Equals to a call to GetSegmentList().front().
@@ -260,7 +260,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          */
         virtual uint32 GetIndex( FOdysseyVectorSection* iSection );
 
-        virtual ::ULIS::FVec2D GetVectorOnSegment( FOdysseyVectorSegment* iSegment, bool iNormalize );
+        virtual FVector2D GetVectorOnSegment( FOdysseyVectorSegment* iSegment, bool iNormalize );
 
         /**
          * @brief Get the next section to go through. Used by OdysseyGroupPaint for finding cycles.
@@ -309,14 +309,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
 
         bool HasSegment( FOdysseyVectorSegment* iSegment );
 
-        ::ULIS::FVec2D GetNearestSegmentIntersectionCoords();
+        FVector2D GetNearestSegmentIntersectionCoords();
         double GetNearestSegmentT();
         double GetDistanceToNearestSegment();
         FOdysseyVectorSegment* GetNearestSegment();
         void SetNearestSegment( FOdysseyVectorSegment* iNearestSegment
                               , double iDistanceToNearestSegment
                               , double iNearestSegmentT
-                              , const ::ULIS::FVec2D& iNearestSegmentIntersectionCoords );
+                              , const FVector2D& iNearestSegmentIntersectionCoords );
         void ResetNearestSegment();
 
         FOdysseyVectorVertex* GetNearestVertex();
@@ -374,7 +374,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
                                      , double& oXMax
                                      , double& oYMax );
 
-        ::ULIS::FVec2D GetWorldCoords();
+        FVector2D GetWorldCoords();
 
         void AlterRadius( FOdysseyVectorVertex* iInitiatorVertex
                         , FOdysseyVectorSegment* iFromSegment
@@ -392,7 +392,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         FOdysseyVectorJoint& GetJoint();
         double GetJointLength();
         uint32 GetFlags();
-        void GetHandlePosition( ::ULIS::FVec2D iHandlePosition[2] );
+        void GetHandlePosition( FVector2D iHandlePosition[2] );
         bool HasErasedSectionsOnly();
         void SetOwner( FOdysseyVectorObject* iOwner );
         FOdysseyVectorObject* GetOwner();
@@ -423,7 +423,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         void Update( FOdysseyVectorSegment* iPrevSegment, FOdysseyVectorSegment* iSegment, uint32 iUpdateFlags );
 
         // a version that does not invalidate the owner
-        void SetCoordsSilent( ::ULIS::FVec2D& iCoords );
+        void SetCoordsSilent( FVector2D& iCoords );
         uint32 GetErasedSectionCount( eVertexSectionTypeQuery iQuery
                                     , FOdysseyVectorObject* iOwner
                                     , FOdysseyVectorSegment* iSegment );
@@ -455,7 +455,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
 
         double mDistanceToNearestSegment;
         double mNearestSegmentT;
-        ::ULIS::FVec2D mNearestSegmentIntersectionCoords;
+        FVector2D mNearestSegmentIntersectionCoords = FVector2D::ZeroVector;
         FOdysseyVectorSegment* mNearestSegment;
 
         double mDistanceToNearestVertex;

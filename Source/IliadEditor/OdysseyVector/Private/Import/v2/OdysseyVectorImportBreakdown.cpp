@@ -86,8 +86,8 @@ FOdysseyVectorImportV2::ReadBreakdown( FInbetweenerBreakdown& iBreakdown
                     uint32 numQuadY = iBreakdown.GetInbetweenerTag()->GetGridNumQuadY();
 
                     std::vector<FInbetweenerPoint>& gridPointbuffer = iBreakdown.GetGrid()->GetPointBuffer();
-                    std::vector<::ULIS::FVec2D> sourcePosition;
-                    std::vector<::ULIS::FVec2D> targetPosition;
+                    std::vector<FVector2D> sourcePosition;
+                    std::vector<FVector2D> targetPosition;
 
                     if( numQuadX && numQuadY )
                     {

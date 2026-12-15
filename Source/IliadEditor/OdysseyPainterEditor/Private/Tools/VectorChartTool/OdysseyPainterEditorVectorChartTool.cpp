@@ -200,8 +200,8 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDownVector( FOdysseyVectorGroupPain
     mPickedBezierPoint = nullptr;
     mStrength = 0.0f;
 
-    mMouseAtDown.x = iPointInTexture.x;
-    mMouseAtDown.y = iPointInTexture.y;
+    mMouseAtDown.X = iPointInTexture.x;
+    mMouseAtDown.Y = iPointInTexture.y;
 
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
@@ -327,8 +327,8 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
                 if( mPickedInbetween )
                 {
                     FOdysseyVectorTagInbetweener* inbetweenerTag = mPickedInbetween->GetChart()->GetBreakdown()->GetInbetweenerTag();
-                    double newT = mPickedInbetween->GetChart()->GetHUDBezier()->HitTest( ::ULIS::FVec2D( pointInTexture.x
-                                                                                                       , pointInTexture.y )
+                    double newT = mPickedInbetween->GetChart()->GetHUDBezier()->HitTest( FVector2D( pointInTexture.x
+                                                                                                  , pointInTexture.y )
                                                                                        , INT_MAX );
 
                     inbetweenerTag->MoveInbetween( mPickedInbetween
@@ -341,7 +341,7 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
             {
                 if ( mPickedInbetween )
                 {
-                    double newT = mPickedInbetween->GetChart()->GetHUDBezier()->HitTest( ::ULIS::FVec2D( pointInTexture.x
+                    double newT = mPickedInbetween->GetChart()->GetHUDBezier()->HitTest( FVector2D( pointInTexture.x
                                                                                                         , pointInTexture.y )
                                                                                         , INT_MAX );
 
@@ -358,7 +358,7 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
                 // applies to the current breakdown, not only the one next to a click.
                 if ( mPickedBreakdown )
                 {
-                    if( pointInTexture.x < mMouseAtDown.x )
+                    if( pointInTexture.x < mMouseAtDown.X )
                     {
                         mPickedBreakdown->EaseIn( mStrength, Factor );
 
@@ -366,7 +366,7 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
                                                                                           : mStrength - 0.2f, 0.0f, 1.0f );
                     }
 
-                    if( pointInTexture.x > mMouseAtDown.x )
+                    if( pointInTexture.x > mMouseAtDown.X )
                     {
                         mPickedBreakdown->EaseOut( mStrength, Factor );
 
@@ -389,14 +389,14 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
 
             if( EditionMode == eVectorChartEditionMode::Reshape )
             {
-                ::ULIS::FVec2D deltaPosition = ::ULIS::FVec2D( pointInTexture.deltaPosition.X
-                                                             , pointInTexture.deltaPosition.Y );
+                FVector2D deltaPosition = FVector2D( pointInTexture.deltaPosition.X
+                                                   , pointInTexture.deltaPosition.Y );
 
                 if( mPickedBezierPoint )
                 {
-                    ::ULIS::FVec2D newPos = mPickedBezierPoint->GetPosition() + deltaPosition;
+                    FVector2D newPos = mPickedBezierPoint->GetPosition() + deltaPosition;
 
-                    mPickedBezierPoint->SetPosition( newPos.x, newPos.y );
+                    mPickedBezierPoint->SetPosition( newPos.X, newPos.Y );
                 }
                 else
                 {
@@ -407,17 +407,17 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
                     for( FInbetweenerBreakdown* breakdown : inbetweenerTag->GetBreakdownList() )
                     {
                         FInbetweenerChart::HUDBezier* HUDBezier = breakdown->GetChart()->GetHUDBezier();
-                        ::ULIS::FVec2D pointPosition[3] = { HUDBezier->GetPoints()[0].GetPosition() + deltaPosition
-                                                          , HUDBezier->GetPoints()[1].GetPosition() + deltaPosition
-                                                          , HUDBezier->GetPoints()[2].GetPosition() + deltaPosition };
+                        FVector2D pointPosition[3] = { HUDBezier->GetPoints()[0].GetPosition() + deltaPosition
+                                                     , HUDBezier->GetPoints()[1].GetPosition() + deltaPosition
+                                                     , HUDBezier->GetPoints()[2].GetPosition() + deltaPosition };
 
                         if( breakdown->GetIndex() == 0 )
                         {
-                            HUDBezier->GetPoints()[0].SetPosition( pointPosition[0].x, pointPosition[0].y );
+                            HUDBezier->GetPoints()[0].SetPosition( pointPosition[0].X, pointPosition[0].Y );
                         }
 
-                        HUDBezier->GetPoints()[1].SetPosition( pointPosition[1].x, pointPosition[1].y );
-                        HUDBezier->GetPoints()[2].SetPosition( pointPosition[2].x, pointPosition[2].y );
+                        HUDBezier->GetPoints()[1].SetPosition( pointPosition[1].X, pointPosition[1].Y );
+                        HUDBezier->GetPoints()[2].SetPosition( pointPosition[2].X, pointPosition[2].Y );
                     }
                 }
 
