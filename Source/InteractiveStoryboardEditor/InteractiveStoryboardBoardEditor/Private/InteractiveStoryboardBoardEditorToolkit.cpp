@@ -30,7 +30,7 @@
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
 #include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardBoardEditorOperations.h"
-#include "InteractiveStoryboardBoardEditorTransactions.h"
+#include "InteractiveStoryboardBoardEditorTransactionsLabel.h"
 #include "InteractiveStoryboardBoardEditorViewModel.h"
 #include "InteractiveStoryboardPanel.h"
 #include "Widgets/SInteractiveStoryboardBoardNodeList.h"
@@ -701,7 +701,7 @@ FInteractiveStoryboardBoardEditorToolkit::DeleteSelectedNodes()
     if( !FocusedBoard )
         return;
 
-    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::DeleteNodes( *FocusedBoard, GetSelectedNodeNames( /* bPanelsOnly */ false ) ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::DeleteNodes( *FocusedBoard, GetSelectedNodeNames( /* bPanelsOnly */ false ) ) );
     ViewModel->DeleteSelectedNodes();
 }
 
@@ -738,7 +738,7 @@ FInteractiveStoryboardBoardEditorToolkit::DuplicateSelectedPanels()
     if( !FocusedBoard )
         return;
 
-    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::DuplicatePanels( *FocusedBoard, GetSelectedNodeNames( /* bPanelsOnly */ true ) ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::DuplicatePanels( *FocusedBoard, GetSelectedNodeNames( /* bPanelsOnly */ true ) ) );
 
     // A panel never placed by the user has no stored position: its duplicate is placed from where its node is shown
     const TArray<FInteractiveStoryboardBoardEditorNodeKey> SelectedKeys = ViewModel->GetSelectedNodes();
@@ -858,7 +858,7 @@ FInteractiveStoryboardBoardEditorToolkit::AddInputValue()
     if( !FocusedBoard )
         return;
 
-    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddInputValue( *FocusedBoard ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddInputValue( *FocusedBoard ) );
     ViewModel->AddInputValue( FindNewNodePosition() );
 }
 
@@ -869,7 +869,7 @@ FInteractiveStoryboardBoardEditorToolkit::AddOutputValue()
     if( !FocusedBoard )
         return;
 
-    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddOutputValue( *FocusedBoard ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddOutputValue( *FocusedBoard ) );
     ViewModel->AddOutputValue( FindNewNodePosition() );
 }
 
@@ -880,7 +880,7 @@ FInteractiveStoryboardBoardEditorToolkit::AddPanel( UClass* PanelClass )
     if( !FocusedBoard )
         return;
 
-    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddPanel( *FocusedBoard, PanelClass ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddPanel( *FocusedBoard, PanelClass ) );
     ViewModel->AddPanel( PanelClass, FindNewNodePosition() );
 }
 
@@ -924,7 +924,7 @@ FInteractiveStoryboardBoardEditorToolkit::HandleListNodeRenamed( const FInteract
     if( !FocusedBoard || !ViewModel->CanRenameNode( Node, NewName ) )
         return;
 
-    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::RenameNode( *FocusedBoard, ViewModel->GetNodeName( Node ) ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::RenameNode( *FocusedBoard, ViewModel->GetNodeName( Node ) ) );
     ViewModel->RenameNode( Node, NewName );
 }
 

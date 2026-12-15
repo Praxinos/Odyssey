@@ -1,13 +1,13 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "InteractiveStoryboardBoardEditorTransactions.h"
+#include "InteractiveStoryboardBoardEditorTransactionsLabel.h"
 
 #include "UObject/Class.h"
 
 #include "InteractiveStoryboardBoard.h"
 
-#define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorTransactions"
+#define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorTransactionsLabel"
 
 namespace Odyssey
 {
@@ -15,19 +15,19 @@ namespace InteractiveStoryboard
 {
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::AddInputValue( const UInteractiveStoryboardBoard& Board ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::AddInputValue( const UInteractiveStoryboardBoard& Board ) //static
 {
     return FText::Format( LOCTEXT( "add-input", "Add Input Value in {0}" ), GetBoardName( Board ) );
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::AddOutputValue( const UInteractiveStoryboardBoard& Board ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::AddOutputValue( const UInteractiveStoryboardBoard& Board ) //static
 {
     return FText::Format( LOCTEXT( "add-output", "Add Output Value in {0}" ), GetBoardName( Board ) );
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::AddPanel( const UInteractiveStoryboardBoard& Board, const UClass* PanelClass ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::AddPanel( const UInteractiveStoryboardBoard& Board, const UClass* PanelClass ) //static
 {
     if( !PanelClass )
         return FText::Format( LOCTEXT( "add-panel", "Add Panel in {0}" ), GetBoardName( Board ) );
@@ -36,13 +36,13 @@ FInteractiveStoryboardBoardEditorTransactions::AddPanel( const UInteractiveStory
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::RenameNode( const UInteractiveStoryboardBoard& Board, const FText& NodeName ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::RenameNode( const UInteractiveStoryboardBoard& Board, const FText& NodeName ) //static
 {
     return FText::Format( LOCTEXT( "rename-node", "Rename \"{0}\" in {1}" ), GetNodeName( NodeName ), GetBoardName( Board ) );
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::DeleteNodes( const UInteractiveStoryboardBoard& Board, const TArray<FText>& NodeNames ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::DeleteNodes( const UInteractiveStoryboardBoard& Board, const TArray<FText>& NodeNames ) //static
 {
     if( NodeNames.Num() == 1 )
         return FText::Format( LOCTEXT( "delete-node", "Delete \"{0}\" in {1}" ), GetNodeName( NodeNames[0] ), GetBoardName( Board ) );
@@ -51,7 +51,7 @@ FInteractiveStoryboardBoardEditorTransactions::DeleteNodes( const UInteractiveSt
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::DuplicatePanels( const UInteractiveStoryboardBoard& Board, const TArray<FText>& PanelNames ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::DuplicatePanels( const UInteractiveStoryboardBoard& Board, const TArray<FText>& PanelNames ) //static
 {
     if( PanelNames.Num() == 1 )
         return FText::Format( LOCTEXT( "duplicate-panel", "Duplicate \"{0}\" in {1}" ), GetNodeName( PanelNames[0] ), GetBoardName( Board ) );
@@ -60,13 +60,13 @@ FInteractiveStoryboardBoardEditorTransactions::DuplicatePanels( const UInteracti
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::BreakNodeLinks( const UInteractiveStoryboardBoard& Board, const FText& NodeName ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::BreakNodeLinks( const UInteractiveStoryboardBoard& Board, const FText& NodeName ) //static
 {
     return FText::Format( LOCTEXT( "break-node-links", "Break Links of \"{0}\" in {1}" ), GetNodeName( NodeName ), GetBoardName( Board ) );
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::BreakPinLinks( const UInteractiveStoryboardBoard& Board, const FText& NodeName, FName PanelValue ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::BreakPinLinks( const UInteractiveStoryboardBoard& Board, const FText& NodeName, FName PanelValue ) //static
 {
     // The pin of a value of the board has the name of its node
     if( PanelValue.IsNone() )
@@ -76,13 +76,13 @@ FInteractiveStoryboardBoardEditorTransactions::BreakPinLinks( const UInteractive
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::GetBoardName( const UInteractiveStoryboardBoard& Board ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::GetBoardName( const UInteractiveStoryboardBoard& Board ) //static
 {
     return FText::FromString( Board.GetName() );
 }
 
 FText
-FInteractiveStoryboardBoardEditorTransactions::GetNodeName( const FText& NodeName ) //static
+FInteractiveStoryboardBoardEditorTransactionsLabel::GetNodeName( const FText& NodeName ) //static
 {
     return NodeName.IsEmpty() ? LOCTEXT( "unnamed-node", "Unnamed" ) : NodeName;
 }

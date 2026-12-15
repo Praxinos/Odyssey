@@ -16,13 +16,13 @@
 #include "Graph/InteractiveStoryboardBoardGraphNode.h"
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardEditorOperations.h"
-#include "InteractiveStoryboardBoardEditorTransactions.h"
+#include "InteractiveStoryboardBoardEditorTransactionsLabel.h"
 #include "InteractiveStoryboardPanel.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardGraphSchema"
 
 using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorOperations;
-using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorTransactions;
+using Odyssey::InteractiveStoryboard::FInteractiveStoryboardBoardEditorTransactionsLabel;
 
 namespace
 {
@@ -52,7 +52,7 @@ GetBreakPinLinksTransaction( const UInteractiveStoryboardBoard& Board, const UEd
     const FText NodeName = Node ? Node->GetNodeTitle( ENodeTitleType::FullTitle ) : FText::GetEmpty();
     const FName PanelValue = Node && Node->IsA<UInteractiveStoryboardBoardGraphNode_Panel>() ? Pin.PinName : FName();
 
-    return FInteractiveStoryboardBoardEditorTransactions::BreakPinLinks( Board, NodeName, PanelValue );
+    return FInteractiveStoryboardBoardEditorTransactionsLabel::BreakPinLinks( Board, NodeName, PanelValue );
 }
 
 /** Return a position of a node of the graph, from a location in the graph panel. */
@@ -103,7 +103,7 @@ struct FSchemaAction_NewPanel
             return nullptr;
 
         // The graph editor opens no transaction around the actions of its context menu
-        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddPanel( *Board, PanelClass ) );
+        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddPanel( *Board, PanelClass ) );
         return UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *BoardGraph, PanelClass, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
@@ -130,7 +130,7 @@ struct FSchemaAction_NewInputValue
             return nullptr;
 
         // The graph editor opens no transaction around the actions of its context menu
-        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddInputValue( *Board ) );
+        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddInputValue( *Board ) );
         return UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( *BoardGraph, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
@@ -154,7 +154,7 @@ struct FSchemaAction_NewOutputValue
             return nullptr;
 
         // The graph editor opens no transaction around the actions of its context menu
-        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddOutputValue( *Board ) );
+        const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::AddOutputValue( *Board ) );
         return UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( *BoardGraph, FromPin, Location );
     }
     //~ End FEdGraphSchemaAction
@@ -370,7 +370,7 @@ UInteractiveStoryboardBoardGraphSchema::BreakNodeLinks( UEdGraphNode& TargetNode
     if( !Board )
         return;
 
-    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::BreakNodeLinks( *Board, TargetNode.GetNodeTitle( ENodeTitleType::FullTitle ) ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactionsLabel::BreakNodeLinks( *Board, TargetNode.GetNodeTitle( ENodeTitleType::FullTitle ) ) );
     UnlinkNode( TargetNode );
 }
 

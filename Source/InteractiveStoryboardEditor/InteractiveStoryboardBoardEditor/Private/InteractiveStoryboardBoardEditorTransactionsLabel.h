@@ -28,7 +28,7 @@ namespace InteractiveStoryboard
  *       between two pins, moved nodes, a property edited in the
  *       Details panel) keep the names given by the engine.
  */
-class FInteractiveStoryboardBoardEditorTransactions
+class FInteractiveStoryboardBoardEditorTransactionsLabel
 {
 public:
     /** Return the name of the addition of an input value to a board, like: Add Input Value in MyBoard. */
