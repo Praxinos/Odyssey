@@ -81,7 +81,7 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  * When several board editors are opened, the editor the user works
  * in is the only one to do so. The names of the transactions of the
  * editor tell the edited board and node (see
- * FInteractiveStoryboardBoardEditorTransactions).
+ * FInteractiveStoryboardBoardEditorTransactionsLabel).
  *
  * @note For now, the Preview tab and the Palette tab are placeholders.
  */
