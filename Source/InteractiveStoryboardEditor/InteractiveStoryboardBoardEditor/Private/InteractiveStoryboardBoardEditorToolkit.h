@@ -12,6 +12,9 @@
 
 class FUICommandList;
 class IDetailsView;
+template<typename ItemType> class SBreadcrumbTrail;
+class FToolBarBuilder;
+class SBox;
 class SDockTab;
 class SGraphEditor;
 class SWidget;
@@ -47,8 +50,8 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  * nodes.
  *
  * The graph is a transient view of the board (see
- * UInteractiveStoryboardBoardGraph): the board stays the only source
- * of truth, and is the only object saved.
+ * UInteractiveStoryboardBoardGraph): the boards stay the only source
+ * of truth, and are the only objects saved.
  *
  * The selection is shared by the tabs through a view-model (see
  * FInteractiveStoryboardBoardEditorViewModel). The commands of the
@@ -61,6 +64,16 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  * a panel: the new node is placed in the visible part of the graph,
  * and selected.
  *
+ * The editor shows one board at a time, the board focused by the
+ * view-model: the board the editor is opened on (the root board), or
+ * a board played by a board panel, entered by a double click on the
+ * panel. The Graph tab is unique: it shows the graph of the focused
+ * board, and each visited board keeps its graph and its view. The
+ * toolbar shows the path of the entered boards, to go back to one of
+ * them. The visited boards are not registered as edited by the
+ * editor, so they can still be opened in their own editor; they are
+ * saved with the root board when they are modified.
+ *
  * @note For now, the Preview tab and the Palette tab are placeholders.
  */
 class FInteractiveStoryboardBoardEditorToolkit
@@ -69,7 +82,11 @@ class FInteractiveStoryboardBoardEditorToolkit
     , public FEditorUndoClient
 {
 public:
-    /** Detach the graph of the board, which outlives the editor until the next garbage collection. */
+    /**
+     * Stop listening to the view-model, and detach the graphs of the
+     * visited boards, which outlive the editor until the next garbage
+     * collection.
+     */
     virtual ~FInteractiveStoryboardBoardEditorToolkit() override;
 
     /** Create an editor not opened yet (see Initialize()). */
@@ -85,6 +102,22 @@ public:
      */
     void Initialize( EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& InToolkitHost, UInteractiveStoryboardBoard* InBoard );
 
+    /** Return the state shared by the tabs: the focused board and the selection. */
+    TSharedRef<FInteractiveStoryboardBoardEditorViewModel> GetViewModel() const;
+
+    /** Return the graph of the focused board, shown by the Graph tab. */
+    UInteractiveStoryboardBoardGraph* GetFocusedGraph() const;
+
+    /** Return the list of the nodes of the Board tab. */
+    TSharedPtr<SInteractiveStoryboardBoardNodeList> GetBoardNodeList() const;
+
+    /**
+     * Open a node of the focused board, like a double click on it:
+     * enter the board played by a board panel. Nothing is done for
+     * another node; the user is told why a board panel is not entered.
+     */
+    void OpenNode( const FInteractiveStoryboardBoardEditorNodeKey& Node );
+
     //~ Begin FAssetEditorToolkit
     virtual void RegisterTabSpawners( const TSharedRef<FTabManager>& InTabManager ) override;
     virtual void UnregisterTabSpawners( const TSharedRef<FTabManager>& InTabManager ) override;
@@ -92,6 +125,12 @@ public:
     virtual FText GetBaseToolkitName() const override;
     virtual FString GetWorldCentricTabPrefix() const override;
     virtual FLinearColor GetWorldCentricTabColorScale() const override;
+    /** Return the root board, and the modified boards visited from it. */
+    virtual void GetSaveableObjects( TArray<UObject*>& OutObjects ) const override;
+    /** Save the root board under a new name, without the visited boards. */
+    virtual void SaveAssetAs_Execute() override;
+    /** Show the root board in the Content Browser, without the visited boards. */
+    virtual void FindInContentBrowser_Execute() override;
     //~ End FAssetEditorToolkit
 
     //~ Begin FGCObject
@@ -106,6 +145,23 @@ public:
     //~ End FEditorUndoClient
 
 private:
+    /** Graph of a visited board, and its view in the Graph tab. */
+    struct FGraphView
+    {
+        /** Visited board. */
+        TObjectPtr<UInteractiveStoryboardBoard> Board;
+
+        /** Graph of the board. */
+        TObjectPtr<UInteractiveStoryboardBoardGraph> Graph;
+
+        /** Graph editor of the graph, shown by the Graph tab while the board is focused. */
+        TSharedPtr<SGraphEditor> GraphEditor;
+
+        /** Handle of the registration to the changes of the graph. */
+        FDelegateHandle GraphChangedHandle;
+    };
+
+private:
     /** Create the default layout of the tabs. */
     TSharedRef<FTabManager::FLayout> CreateLayout() const;
 
@@ -118,8 +174,41 @@ private:
     /** Create the Details tab. */
     TSharedRef<SDockTab> SpawnDetailsTab( const FSpawnTabArgs& Args );
 
-    /** Create the graph editor of the Graph tab, with its commands. */
-    void CreateGraphEditor();
+    /** Create the commands of the graph editors: delete, rename, duplicate, select all. */
+    void CreateGraphCommands();
+
+    /** Create the graph editor of the graph of a visited board. */
+    TSharedRef<SGraphEditor> CreateGraphEditor( UInteractiveStoryboardBoardGraph& InGraph );
+
+    /**
+     * Show the graph of the focused board in the Graph tab.
+     *
+     * The graph and its graph editor are created the first time the
+     * board is focused. The editions of the board and of its panels
+     * by the editor are then captured by the transactions.
+     */
+    void ShowFocusedGraph();
+
+    /** Show the focused board in the tabs and in the toolbar, after another board is focused. */
+    void HandleViewModelFocusChanged();
+
+    /** Enter the board played by a board panel, after a double click on its node. */
+    void HandleNodeDoubleClicked( UEdGraphNode* Node );
+
+    /** Add the path of the entered boards to the toolbar. */
+    void ExtendToolbar();
+
+    /** Fill the part of the toolbar about the navigation between the boards. */
+    void FillNavigationToolbar( FToolBarBuilder& ToolbarBuilder );
+
+    /** Make the path of the toolbar match the boards entered from the root board. */
+    void RefreshBreadcrumb();
+
+    /** Return the name of a board of the path of the toolbar. */
+    FText GetCrumbText( int32 Depth ) const;
+
+    /** Focus again a board of the path of the toolbar. */
+    void HandleCrumbClicked( const int32& Depth );
 
     /** Give the selection of the graph editor to the view-model. */
     void HandleGraphSelectionChanged( const TSet<UObject*>& SelectedNodes );
@@ -163,7 +252,7 @@ private:
     /** Create the list of the nodes of the Board tab, with its commands. */
     void CreateBoardNodeList();
 
-    /** Refresh the list of the nodes of the Board tab, after a change of the graph. */
+    /** Follow a change of the graph of a visited board: the focus and the list of the nodes of the Board tab. */
     void HandleGraphChanged( const FEdGraphEditAction& Action );
 
     /** Create the menu of the Add button of the Board tab: the values and the panels to add to the board. */
@@ -211,26 +300,35 @@ public:
     static const FName DetailsTabId;
 
 private:
-    /** Edited board. */
+    /** Board the editor is opened on: the root of the visited boards. */
     TObjectPtr<UInteractiveStoryboardBoard> Board;
 
-    /** Graph of the edited board, shown by the Graph tab. */
+    /** Graphs of the visited boards, with their views. */
+    TArray<FGraphView> GraphViews;
+
+    /** Graph of the focused board, shown by the Graph tab. */
     TObjectPtr<UInteractiveStoryboardBoardGraph> Graph;
 
-    /** Selection shared by the tabs, and editions of the selection. */
+    /** Focused board and selection shared by the tabs, and editions of the selection. */
     TSharedPtr<FInteractiveStoryboardBoardEditorViewModel> ViewModel;
 
-    /** Commands of the graph editor: delete, rename, duplicate, select all. */
+    /** Commands of the graph editors: delete, rename, duplicate, select all. */
     TSharedPtr<FUICommandList> GraphCommands;
 
-    /** Graph editor of the Graph tab. */
+    /** Graph editor of the focused board, shown by the Graph tab. */
     TSharedPtr<SGraphEditor> GraphEditor;
+
+    /** Content of the Graph tab, holding the graph editor of the focused board. */
+    TSharedPtr<SBox> GraphEditorBox;
+
+    /** Path of the boards entered from the root board, in the toolbar. */
+    TSharedPtr<SBreadcrumbTrail<int32>> Breadcrumb;
+
+    /** True while a command is about the root board only: the visited boards are then not saveable objects. */
+    bool bIsRootBoardOnly { false };
 
     /** True while the selection is copied between the graph editor and the view-model, to not copy it back. */
     bool bIsSyncingSelection { false };
-
-    /** Handle of the registration to the changes of the graph. */
-    FDelegateHandle GraphChangedHandle;
 
     /** Commands of the list of the Board tab: delete, rename, duplicate. */
     TSharedPtr<FUICommandList> BoardNodeListCommands;

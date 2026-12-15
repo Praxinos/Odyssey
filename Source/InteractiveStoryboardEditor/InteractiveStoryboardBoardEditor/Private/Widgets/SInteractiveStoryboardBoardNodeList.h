@@ -36,10 +36,14 @@ class FInteractiveStoryboardBoardEditorViewModel;
  *   other, so a node selected in the list is selected in the graph,
  *   and the other way round
  *
+ * The board is the board focused by the view-model: the editor
+ * refreshes the list when another board is focused.
+ *
  * The list never edits the board itself: the editor gives it the
  * menu of its Add button, the commands of its context menu (rename,
- * duplicate, delete), and the function renaming a node whose name is
- * edited in place.
+ * duplicate, delete), the function renaming a node whose name is
+ * edited in place, and the function opening a node whose row is
+ * double clicked.
  */
 class SInteractiveStoryboardBoardNodeList
     : public SCompoundWidget
@@ -47,6 +51,9 @@ class SInteractiveStoryboardBoardNodeList
 public:
     /** Called to rename a node, after its name is edited in place in the list. */
     DECLARE_DELEGATE_TwoParams( FOnRenameNode, const FInteractiveStoryboardBoardEditorNodeKey& /* Node */, const FText& /* NewName */ );
+
+    /** Called to open a node, after a double click on its row. */
+    DECLARE_DELEGATE_OneParam( FOnOpenNode, const FInteractiveStoryboardBoardEditorNodeKey& /* Node */ );
 
 public:
     SLATE_BEGIN_ARGS( SInteractiveStoryboardBoardNodeList ) {}
@@ -56,6 +63,8 @@ public:
         SLATE_EVENT( FOnGetContent, OnGetAddMenuContent )
         /** Called to rename a node, after its name is edited in place with a valid new name. */
         SLATE_EVENT( FOnRenameNode, OnRenameNode )
+        /** Called to open a node, after a double click on its row. */
+        SLATE_EVENT( FOnOpenNode, OnOpenNode )
     SLATE_END_ARGS()
 
 public:
@@ -91,6 +100,14 @@ public:
      */
     bool RenameSelectedNode();
 
+    /**
+     * Ask to open a node, like the user does with a double click on
+     * its row.
+     *
+     * @return  True if the node is listed: the opening is then requested.
+     */
+    bool OpenNode( const FInteractiveStoryboardBoardEditorNodeKey& Node );
+
     //~ Begin SWidget
     virtual FReply OnKeyDown( const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent ) override;
     //~ End SWidget
@@ -118,6 +135,9 @@ private:
 
     /** Show the selection of the view-model in the list. */
     void HandleViewModelSelectionChanged();
+
+    /** Ask to open a node, after a double click on its row. */
+    void HandleItemDoubleClicked( TSharedPtr<FNodeItem> Item );
 
     /** Create the context menu of the selected nodes, or nothing without selection. */
     TSharedPtr<SWidget> HandleContextMenuOpening();
@@ -152,6 +172,9 @@ private:
 
     /** Called to rename a node. */
     FOnRenameNode OnRenameNode;
+
+    /** Called to open a node. */
+    FOnOpenNode OnOpenNode;
 
     /** Listed nodes. */
     TArray<TSharedPtr<FNodeItem>> Items;
