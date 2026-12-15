@@ -16,7 +16,7 @@
 #include "TextureResource.h"
 
 #include "OdysseyAreTextureTilesEmptyShader.h"
-#include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileUtils.h"
 #include "TileManager/OdysseyTile.h"
 #include "TileManager/OdysseyTileAtlasTexture.h"
 #include "TileManager/OdysseyTileData.h"

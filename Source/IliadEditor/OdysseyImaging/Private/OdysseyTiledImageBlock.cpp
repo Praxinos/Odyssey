@@ -13,8 +13,8 @@
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 
-#include "OdysseyTileManager.h"
-#include "OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileManager.h"
+#include "TileManager/OdysseyTileUtils.h"
 
 #include "ULISLoaderModule.h"
 

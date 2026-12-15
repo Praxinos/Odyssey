@@ -9,7 +9,7 @@
 #include "IO/IoHash.h"
 #include "Memory/SharedBuffer.h"
 
-#include "OdysseyTileDiskCacheFile.h"
+#include "TileManager/OdysseyTileDiskCacheFile.h"
 #include "TileManager/OdysseyTileResidency.h"
 
 struct FOdysseyTileServices;

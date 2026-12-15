@@ -3,7 +3,7 @@
 
 #include "OdysseyTileManagerDiagnostics.h"
 
-#include "OdysseyTileManager.h"
+#include "TileManager/OdysseyTileManager.h"
 
 namespace Odyssey::TileManager
 {

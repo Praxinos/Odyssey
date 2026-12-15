@@ -28,9 +28,9 @@
 #include "UObject/UnrealType.h"
 
 #include "OdysseyColorConversionPass.h"
-#include "OdysseyRasterBlockEdit.h"
+#include "Editing/OdysseyRasterBlockEdit.h"
 #include "OdysseyRasterContent.h"
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyTextureLayerImageRaster.h"
 #include "OdysseyTextureLayerStack.h"

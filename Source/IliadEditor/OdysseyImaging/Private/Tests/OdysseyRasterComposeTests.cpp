@@ -18,7 +18,7 @@
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 
-#include "OdysseyBlockTileUpload.h"
+#include "Editing/OdysseyBlockTileUpload.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
 #include "Tests/OdysseyImagingTestUtils.h"

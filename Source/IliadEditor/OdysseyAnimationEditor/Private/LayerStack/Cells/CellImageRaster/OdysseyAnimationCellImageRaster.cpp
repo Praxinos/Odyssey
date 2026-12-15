@@ -18,7 +18,7 @@
 #include "OdysseyAnimationCellImageRasterImport.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyLegacyMigrationNotifier.h"
-#include "OdysseyLegacyRasterBlock.h"
+#include "Legacy/OdysseyLegacyRasterBlock.h"
 #include "UObject/ObjectSaveContext.h"
 #include "ScopedTransaction.h"
 

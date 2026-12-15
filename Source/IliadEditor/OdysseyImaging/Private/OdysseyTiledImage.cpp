@@ -10,8 +10,8 @@
 #include "TextureResource.h"
 #include "UObject/Package.h"
 
-#include "OdysseyTileUtils.h"
-#include "OdysseyTileManager.h"
+#include "TileManager/OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOdysseyTiledImage, Log, All);
 

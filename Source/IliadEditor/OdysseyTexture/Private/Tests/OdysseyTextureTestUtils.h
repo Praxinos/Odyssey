@@ -31,7 +31,7 @@
 #include "UObject/UnrealType.h"
 #include "UObject/WeakObjectPtr.h"
 
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyRenderingType.h"
 #include "OdysseyTextureLayerImageRaster.h"

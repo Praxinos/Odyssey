@@ -1,7 +1,7 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-#include "OdysseyStrokeEdit.h"
+#include "Editing/OdysseyStrokeEdit.h"
 
 #include "Engine/TextureRenderTarget2D.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
@@ -10,9 +10,9 @@
 #include "RenderingThread.h"
 #include "TextureResource.h"
 
-#include "OdysseyBlockTileUpload.h"
-#include "OdysseyRasterEditSession.h"
-#include "OdysseyTileUtils.h"
+#include "Editing/OdysseyBlockTileUpload.h"
+#include "Editing/OdysseyRasterEditSession.h"
+#include "TileManager/OdysseyTileUtils.h"
 #include "OdysseyTiledImage.h"
 #include "OdysseyTiledImageBlock.h"
 

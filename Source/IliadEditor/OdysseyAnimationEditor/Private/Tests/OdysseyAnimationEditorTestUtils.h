@@ -38,7 +38,7 @@
 #include "OdysseyAnimationRenderContext.h"
 #include "OdysseyAnimationRunTable.h"
 #include "OdysseyRasterContentBlocks.h"
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyRenderingAbility.h"
 #include "OdysseyRenderingType.h"

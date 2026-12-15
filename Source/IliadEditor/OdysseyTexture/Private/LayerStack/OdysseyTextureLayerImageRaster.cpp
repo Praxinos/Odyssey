@@ -14,7 +14,7 @@
 #include "OdysseyMediaRaster.h"
 #include "OdysseyPixelFormat.h"
 #include "OdysseyLegacyMigrationNotifier.h"
-#include "OdysseyLegacyRasterBlock.h"
+#include "Legacy/OdysseyLegacyRasterBlock.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyStyle.h"
 #include "OdysseyTextureLayerImageRasterImport.h"

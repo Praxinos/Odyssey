@@ -5,7 +5,7 @@
 
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyFile.h"
-#include "OdysseyLegacyRasterBlock.h"
+#include "Legacy/OdysseyLegacyRasterBlock.h"
 
 bool
 FOdysseyAnimationCellImageRasterImport::Read( UOdysseyAnimationCellImageRaster* iAnimationCellImageRaster

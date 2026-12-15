@@ -27,9 +27,9 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 
-#include "OdysseyTileManager.h"
-#include "OdysseyTileUtils.h"
-#include "OdysseyTileManagerSettings.h"
+#include "TileManager/OdysseyTileManager.h"
+#include "TileManager/OdysseyTileUtils.h"
+#include "TileManager/OdysseyTileManagerSettings.h"
 #include "Tests/OdysseyImagingTestUtils.h"
 #include "TileManager/OdysseyTileManagerLog.h"
 

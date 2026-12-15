@@ -5,8 +5,8 @@
 
 #include "Modules/ModuleManager.h"
 #include "OdysseyLegacyMigrationNotifier.h"
-#include "OdysseyTileManager.h"
-#include "OdysseyTileManagerSettings.h"
+#include "TileManager/OdysseyTileManager.h"
+#include "TileManager/OdysseyTileManagerSettings.h"
 #include "ISettingsModule.h"
 
 #define LOCTEXT_NAMESPACE "Imaging"

@@ -10,9 +10,9 @@
 
 #include "OdysseyBlendMode.h"
 #include "OdysseyInvalidTileMap.h"
-#include "OdysseyRasterBlockEdit.h"
-#include "OdysseyRasterEditSession.h"
-#include "OdysseyStrokeEdit.h"
+#include "Editing/OdysseyRasterBlockEdit.h"
+#include "Editing/OdysseyRasterEditSession.h"
+#include "Editing/OdysseyStrokeEdit.h"
 #include "ULISEventBuilder.h"
 #include "ULISLoaderModule.h"
 #include "ULISUtils.h"

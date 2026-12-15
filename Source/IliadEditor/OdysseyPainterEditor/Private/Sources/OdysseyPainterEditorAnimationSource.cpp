@@ -15,7 +15,7 @@
 #include "OdysseyAnimationLayerImageVector.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationPlayer.h"
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyLayerStackSelection.h"
 #include "OdysseyAnimationCellsSelection.h"

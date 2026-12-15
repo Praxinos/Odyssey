@@ -10,7 +10,7 @@
 #include "Misc/ScopeLock.h"
 #include "UObject/Package.h"
 
-#include "OdysseyRasterEditSession.h"
+#include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyRenderingType.h"
 #include "OdysseyTiledImageRendering.h"
 #include "OdysseyTiledImage.h"
