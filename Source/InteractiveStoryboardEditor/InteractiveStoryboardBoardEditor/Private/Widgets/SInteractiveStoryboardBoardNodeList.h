@@ -86,31 +86,36 @@ public:
     TArray<FInteractiveStoryboardBoardEditorNodeKey> GetSelectedNodes() const;
 
     /**
-     * Select nodes in the list, like the user does: the view-model
-     * gets the selection.
-     *
-     * The nodes which are not listed are ignored.
-     */
-    void SelectNodes( const TArray<FInteractiveStoryboardBoardEditorNodeKey>& Nodes );
-
-    /**
      * Start the edition in place of the name of the selected node.
      *
      * @return  True if the edition is requested, false if the list does not have one selected node.
      */
     bool RenameSelectedNode();
 
+    //~ Begin SWidget
+    virtual FReply OnKeyDown( const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent ) override;
+    //~ End SWidget
+
+public:
+    //~ Begin Access for the automation tests only: nothing else must call these functions
+
+    /**
+     * Select nodes in the list, like the user does: the view-model
+     * gets the selection. For the automation tests only.
+     *
+     * The nodes which are not listed are ignored.
+     */
+    void SelectNodes( const TArray<FInteractiveStoryboardBoardEditorNodeKey>& Nodes );
+
     /**
      * Ask to open a node, like the user does with a double click on
-     * its row.
+     * its row. For the automation tests only.
      *
      * @return  True if the node is listed: the opening is then requested.
      */
     bool OpenNode( const FInteractiveStoryboardBoardEditorNodeKey& Node );
 
-    //~ Begin SWidget
-    virtual FReply OnKeyDown( const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent ) override;
-    //~ End SWidget
+    //~ End Access for the automation tests only
 
 private:
     /** Node of the board shown by a row of the list. */

@@ -115,21 +115,6 @@ public:
     /** Return the state shared by the tabs: the focused board and the selection. */
     TSharedRef<FInteractiveStoryboardBoardEditorViewModel> GetViewModel() const;
 
-    /** Return the graph of the focused board, shown by the Graph tab. */
-    UInteractiveStoryboardBoardGraph* GetFocusedGraph() const;
-
-    /** Return the list of the nodes of the Board tab. */
-    TSharedPtr<SInteractiveStoryboardBoardNodeList> GetBoardNodeList() const;
-
-    /**
-     * Return the text of a board of the path of the Graph tab: its name
-     * (see FInteractiveStoryboardBoardEditorViewModel::GetFocusName()),
-     * followed by a star when the board is modified and not saved.
-     *
-     * @param Depth     Depth of the board, from 0 (the root board) to the depth of the focused board.
-     */
-    FText GetCrumbText( int32 Depth ) const;
-
     /**
      * Open a node of the focused board, like a double click on it:
      * enter the board played by a board panel. Nothing is done for
@@ -162,6 +147,28 @@ public:
     virtual void PostUndo( bool bSuccess ) override;
     virtual void PostRedo( bool bSuccess ) override;
     //~ End FEditorUndoClient
+
+public:
+    //~ Begin Access for the automation tests only: nothing else must call these functions
+
+    /** Return the graph of the focused board, shown by the Graph tab. For the automation tests only. */
+    UInteractiveStoryboardBoardGraph* GetFocusedGraph() const;
+
+    /** Return the list of the nodes of the Board tab. For the automation tests only. */
+    TSharedPtr<SInteractiveStoryboardBoardNodeList> GetBoardNodeList() const;
+
+    /**
+     * Return the text of a board of the path of the Graph tab: its name
+     * (see FInteractiveStoryboardBoardEditorViewModel::GetFocusName()),
+     * followed by a star when the board is modified and not saved.
+     *
+     * Used by the path itself; public for the automation tests only.
+     *
+     * @param Depth     Depth of the board, from 0 (the root board) to the depth of the focused board.
+     */
+    FText GetCrumbText( int32 Depth ) const;
+
+    //~ End Access for the automation tests only
 
 private:
     /** Graph of a visited board, and its view in the Graph tab. */
