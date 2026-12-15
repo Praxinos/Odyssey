@@ -5,7 +5,7 @@
 #include "Modules/ModuleManager.h"
 #include "IAssetTypeActions.h"
 
-#include "OdysseyAnimationMarkImagesDirtyAction.h"
+#include "OdysseyAnimationRefreshImagesAction.h"
 
 class FOdysseyAnimationEditorModule
     : public IModuleInterface
@@ -35,5 +35,5 @@ private:
     TSharedPtr<IAssetTypeActions> mOdysseyTypeActions;
 
     /** The action that asks animations to render their images again at their next save, offered while the module is loaded. */
-    FOdysseyAnimationMarkImagesDirtyAction MarkImagesDirtyAction;
+    FOdysseyAnimationRefreshImagesAction RefreshImagesAction;
 };

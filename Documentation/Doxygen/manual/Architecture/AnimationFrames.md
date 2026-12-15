@@ -115,8 +115,8 @@ rendering, for a render target that something else also shows.
 ## Content the animation does not see change
 
 A palette or a brush texture edited while the animation is not loaded changes what its vector cells render, and
-the references initialized at load then trust images that are wrong. The **Mark Animation Images Dirty** entry in the Asset Actions sub-menu of
-the animation assets, and the `Odyssey.Animation.MarkImagesDirty` console command, make every image dirty for the
+the references initialized at load then trust images that are wrong. The **Refresh Animation Images** entry in the Asset Actions sub-menu of
+the animation assets, and the `Odyssey.Animation.RefreshImages` console command, make every image dirty for the
 next save to render it again (`UOdysseyAnimation::MarkImagesDirty()`).
 
 A palette refreshed while the animation is loaded redraws the vector cells before it saves the animation.

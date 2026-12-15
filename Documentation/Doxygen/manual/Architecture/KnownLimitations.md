@@ -49,7 +49,7 @@ the GPU.
 ## Animation memory (inherited from odyssey-dev-5.8)
 
 - A palette or a brush texture edited while an animation is not loaded leaves the saved images of its vector cells
-  wrong, and nothing detects it: the Mark Animation Images Dirty action of the asset renders them again at the next save
+  wrong, and nothing detects it: the Refresh Animation Images action of the asset renders them again at the next save
   (see @ref architecture-animation-frames).
 - Picking a color of a palette, or switching the vector edit mode, redraws vector cells that did not change: the next
   save renders their images again.
