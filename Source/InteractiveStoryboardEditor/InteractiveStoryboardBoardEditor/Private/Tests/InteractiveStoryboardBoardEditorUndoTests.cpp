@@ -9,6 +9,7 @@
 
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraph/EdGraphPin.h"
+#include "EdGraph/EdGraphSchema.h"
 #include "Editor.h"
 #include "Editor/Transactor.h"
 #include "Misc/AutomationTest.h"
@@ -24,6 +25,7 @@
 #include "InteractiveStoryboardBoardEditorToolkit.h"
 #include "InteractiveStoryboardBoardEditorViewModel.h"
 #include "InteractiveStoryboardBoardPanel.h"
+#include "InteractiveStoryboardPanel.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -397,6 +399,79 @@ FInteractiveStoryboardBoardEditorUndoBreakLinkNameTest::RunTest( const FString& 
     }
 
     Graph->Detach();
+    Boards.Destroy();
+    ResetTestTransactions();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorUndoContextActionSelectsNodeTest, "Odyssey.InteractiveStoryboard.BoardEditor.Undo.ContextMenuActionSelectsNewNode", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorUndoContextActionSelectsNodeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    ResetTestTransactions();
+    FTestBoards Boards;
+    Boards.Create();
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) && TestNotNull( TEXT( "The editor shows the graph of the root board" ), Toolkit->GetFocusedGraph() ) )
+    {
+        Toolkit->GetViewModel()->SetSelectedNodes( { PanelKey( Boards.A ) } );
+
+        // The action is performed like the context menu of the graph does: it opens its own transaction
+        const TSharedPtr<FEdGraphSchemaAction> Action = FindContextAction( *Toolkit->GetFocusedGraph(), TEXT( "Add Input Value" ) );
+        if( TestTrue( TEXT( "The context menu of the graph adds an input value" ), Action.IsValid() ) )
+        {
+            Action->PerformAction( Toolkit->GetFocusedGraph(), nullptr, FVector2f( -320.f, 48.f ) );
+
+            TestTrue( TEXT( "The input value added by the context menu is the only selected node" ), Toolkit->GetViewModel()->GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey>( { InputKey( TEXT( "Input" ) ) } ) );
+        }
+    }
+
+    Boards.Destroy();
+    ResetTestTransactions();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorUndoContextActionFromPinSelectsPanelTest, "Odyssey.InteractiveStoryboard.BoardEditor.Undo.ContextMenuActionFromPinSelectsNewPanel", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorUndoContextActionFromPinSelectsPanelTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    ResetTestTransactions();
+    FTestBoards Boards;
+    Boards.Create();
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) && TestNotNull( TEXT( "The editor shows the graph of the root board" ), Toolkit->GetFocusedGraph() ) )
+    {
+        Toolkit->GetViewModel()->SetSelectedNodes( { PanelKey( Boards.B ) } );
+
+        // The action is performed like the menu opened by a pin dragged in the graph does: it opens its own transaction
+        UEdGraphPin* UnlinkedPin = Toolkit->GetFocusedGraph()->FindEndpointPin( PanelValue( Boards.B, TEXT( "OutB" ) ), /* bIsSource */ true );
+        const TSharedPtr<FEdGraphSchemaAction> Action = FindContextAction( *Toolkit->GetFocusedGraph(), TEXT( "Add Board Panel" ), UnlinkedPin );
+        if( TestNotNull( TEXT( "The panel has an output pin without link" ), UnlinkedPin ) && TestTrue( TEXT( "Dragged from an output pin, the menu adds a board panel" ), Action.IsValid() ) )
+        {
+            Action->PerformAction( Toolkit->GetFocusedGraph(), UnlinkedPin, FVector2f( 900.f, 0.f ) );
+
+            const TArray<UInteractiveStoryboardPanel*> Panels = Boards.Root->GetPanels();
+            if( TestEqual( TEXT( "The panel is added to the root board" ), Panels.Num(), 3 ) )
+            {
+                TestTrue( TEXT( "The panel added from a dragged pin is the only selected node" ), Toolkit->GetViewModel()->GetSelectedNodes() == TArray<FInteractiveStoryboardBoardEditorNodeKey>( { PanelKey( Panels[2] ) } ) );
+            }
+        }
+    }
+
     Boards.Destroy();
     ResetTestTransactions();
     return true;

@@ -90,32 +90,6 @@ GetPinNames( const UEdGraphNode* Node, EEdGraphPinDirection Direction )
     return PinNames;
 }
 
-/**
- * Return the action of the context menu of a graph with a name, or null.
- *
- * FromPin is the pin the user dragged a connection from to open the
- * menu, or null for a menu opened in the empty space of the graph.
- */
-static TSharedPtr<FEdGraphSchemaAction>
-FindContextAction( const UEdGraph& Graph, const TCHAR* MenuDescription, const UEdGraphPin* FromPin = nullptr )
-{
-    FGraphContextMenuBuilder ContextMenuBuilder( &Graph );
-    ContextMenuBuilder.FromPin = FromPin;
-    Graph.GetSchema()->GetGraphContextActions( ContextMenuBuilder );
-
-    for( int32 ActionIndex = 0; ActionIndex < ContextMenuBuilder.GetNumActions(); ActionIndex++ )
-    {
-        const TArray<TSharedPtr<FEdGraphSchemaAction>>& Actions = ContextMenuBuilder.GetAction( ActionIndex ).Actions;
-        for( const TSharedPtr<FEdGraphSchemaAction>& Action : Actions )
-        {
-            if( Action.IsValid() && Action->GetMenuDescription().ToString() == MenuDescription )
-                return Action;
-        }
-    }
-
-    return nullptr;
-}
-
 } // namespace BoardEditorTests
 } // namespace InteractiveStoryboard
 } // namespace Odyssey
@@ -546,18 +520,18 @@ FInteractiveStoryboardBoardEditorSchemaAddNodesTest::RunTest( const FString& Par
     FTestBoards& Boards = Test.Boards;
 
     // The location is where the user opened the context menu of the graph
-    const UEdGraphNode* InputNode = UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( *Test.Graph, nullptr, FVector2f( -320.f, 48.f ) );
+    const UEdGraphNode* InputNode = UInteractiveStoryboardBoardGraphSchema::AddInputValueNode( *Test.Graph, nullptr, FVector2f( -320.f, 48.f ), /* bSelectNewNode */ false );
     TestTrue( TEXT( "The board gets a new input value, with a default name" ), Boards.Root->GetInputValues() == TArray<FName> { TEXT( "Start" ), TEXT( "Input" ) } );
     TestNotNull( TEXT( "The node of the new input value is returned" ), InputNode );
     TestTrue( TEXT( "The returned node is the node of the new input value" ), InputNode == Test.Graph->FindInputValueNode( TEXT( "Input" ) ) );
     TestTrue( TEXT( "The new input value is placed where the menu was opened" ), Boards.Root->GetInputValueNodePosition( TEXT( "Input" ) ) == TOptional<FIntPoint>( FIntPoint( -320, 48 ) ) );
 
     // Dragged from the output OutB of B, which has no link: the new output value is linked to it
-    UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( *Test.Graph, Test.SourcePin( PanelValue( Boards.B, TEXT( "OutB" ) ) ), FVector2f( 900.f, 0.f ) );
+    UInteractiveStoryboardBoardGraphSchema::AddOutputValueNode( *Test.Graph, Test.SourcePin( PanelValue( Boards.B, TEXT( "OutB" ) ) ), FVector2f( 900.f, 0.f ), /* bSelectNewNode */ false );
     TestTrue( TEXT( "The board gets a new output value, with a default name" ), Boards.Root->GetOutputValues() == TArray<FName> { TEXT( "End" ), TEXT( "Output" ) } );
     TestTrue( TEXT( "The pin the user dragged from is linked to the new output value" ), Boards.HasLink( PanelValue( Boards.B, TEXT( "OutB" ) ), BoardValue( TEXT( "Output" ) ) ) );
 
-    const UEdGraphNode* PanelNode = UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *Test.Graph, UInteractiveStoryboardBoardPanel::StaticClass(), nullptr, FVector2f( 100.f, 50.f ) );
+    const UEdGraphNode* PanelNode = UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *Test.Graph, UInteractiveStoryboardBoardPanel::StaticClass(), nullptr, FVector2f( 100.f, 50.f ), /* bSelectNewNode */ false );
     const UInteractiveStoryboardBoardGraphNode_Panel* NewPanelNode = Cast<UInteractiveStoryboardBoardGraphNode_Panel>( PanelNode );
     const UInteractiveStoryboardPanel* NewPanel = NewPanelNode ? NewPanelNode->GetPanel() : nullptr;
     if( TestNotNull( TEXT( "The node of a new panel is returned" ), NewPanel ) )
@@ -567,7 +541,7 @@ FInteractiveStoryboardBoardEditorSchemaAddNodesTest::RunTest( const FString& Par
         TestTrue( TEXT( "The new panel is placed where the menu was opened" ), NewPanel->GetEditorNodePosition() == TOptional<FIntPoint>( FIntPoint( 100, 50 ) ) );
     }
 
-    TestNull( TEXT( "No node is added for the abstract class of the panels" ), UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *Test.Graph, UInteractiveStoryboardPanel::StaticClass(), nullptr, FVector2f::ZeroVector ) );
+    TestNull( TEXT( "No node is added for the abstract class of the panels" ), UInteractiveStoryboardBoardGraphSchema::AddPanelNode( *Test.Graph, UInteractiveStoryboardPanel::StaticClass(), nullptr, FVector2f::ZeroVector, /* bSelectNewNode */ false ) );
     TestEqual( TEXT( "A refused panel is not added to the board" ), Boards.Root->GetPanels().Num(), 3 );
 
     Test.Destroy();

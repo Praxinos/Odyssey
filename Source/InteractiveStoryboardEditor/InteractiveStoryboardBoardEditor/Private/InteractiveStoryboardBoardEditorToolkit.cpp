@@ -3,6 +3,7 @@
 
 #include "InteractiveStoryboardBoardEditorToolkit.h"
 
+#include "EdGraph/EdGraph.h"
 #include "Editor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Commands/GenericCommands.h"
@@ -10,6 +11,7 @@
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Framework/MultiBox/MultiBoxExtender.h"
 #include "Framework/Notifications/NotificationManager.h"
+#include "GraphEditAction.h"
 #include "GraphEditor.h"
 #include "IDetailsView.h"
 #include "Misc/ITransaction.h"
@@ -807,6 +809,24 @@ FInteractiveStoryboardBoardEditorToolkit::CreateBoardNodeList()
 void
 FInteractiveStoryboardBoardEditorToolkit::HandleVisitedGraphChanged( const FEdGraphEditAction& Action )
 {
+    // A node created from the graph asks to be selected: the selection is the one of the view-model
+    if( Action.Action & GRAPHACTION_SelectNode )
+    {
+        if( Action.Graph == FocusedGraph )
+        {
+            TArray<FInteractiveStoryboardBoardEditorNodeKey> SelectedKeys;
+            for( const UEdGraphNode* Node : Action.Nodes )
+            {
+                if( const UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Node ) )
+                {
+                    SelectedKeys.Add( BoardNode->GetKey() );
+                }
+            }
+            ViewModel->SetSelectedNodes( SelectedKeys );
+        }
+        return;
+    }
+
     // The panel a board was entered from may be gone, or play another board
     ViewModel->ValidateFocus();
 
