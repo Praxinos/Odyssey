@@ -41,6 +41,8 @@ namespace InteractiveStoryboard
  * The focus leaves the boards which are not played anymore by the
  * panels they were entered from, in the same way, and after an
  * edition of a property of a board panel (see ValidateFocus()).
+ * The focus can also follow an edition done outside the focused
+ * board, like an undo (see FocusEditedBoard()).
  *
  * The editions never open a transaction: the commands of the editor
  * do (see FInteractiveStoryboardBoardEditorOperations).
@@ -112,6 +114,33 @@ public:
      * @return          True if the focus changed: OnFocusChanged() then OnSelectionChanged() are broadcast.
      */
     bool FocusDepth( int32 Depth );
+
+    /**
+     * Focus again a board already focused since the editor is opened.
+     *
+     * A board of the focus is focused like with FocusDepth(). Another
+     * board is entered again through the panels it was last entered
+     * through, if they still play the same boards; the selection is
+     * then emptied.
+     *
+     * @return  True if the focus changed: OnFocusChanged() then OnSelectionChanged() are broadcast.
+     *          False if the board is the focused board, was never focused, or cannot be entered
+     *          the same way anymore.
+     */
+    bool FocusVisitedBoard( const UInteractiveStoryboardBoard& VisitedBoard );
+
+    /**
+     * Show an edition done outside the focused board: focus one of
+     * the edited boards (see FocusVisitedBoard()).
+     *
+     * To call after an undo or a redo, with the boards it changed.
+     * Nothing is done when the focused board is one of them. Else, a
+     * board of the focus is preferred, the closest to the focused
+     * board first, then the other boards in the given order.
+     *
+     * @return  True if the focus changed: OnFocusChanged() then OnSelectionChanged() are broadcast.
+     */
+    bool FocusEditedBoard( const TArray<UInteractiveStoryboardBoard*>& EditedBoards );
 
     /**
      * Leave the boards which are not played anymore by the panels
@@ -288,6 +317,13 @@ private:
     bool IsInFocus( const UInteractiveStoryboardBoard& InBoard ) const;
 
     /**
+     * Return the number of valid steps at the start of a focus: the
+     * steps before the first board which is not played anymore by the
+     * panel it was entered from.
+     */
+    static int32 GetValidFocusNum( const TArray<FFocusStep>& InFocus );
+
+    /**
      * Set the focus and the selection, and broadcast their events.
      *
      * @param NewFocus      Boards from the root board to the board to focus.
@@ -304,6 +340,9 @@ private:
 private:
     /** Boards from the root board to the focused board; never empty. */
     TArray<FFocusStep> Focus;
+
+    /** Last focus of each board focused since the editor is opened: the way to enter the board again. */
+    TArray<TArray<FFocusStep>> VisitedFocuses;
 
     /** Event broadcast when another board is focused. */
     FSimpleMulticastDelegate FocusChangedEvent;

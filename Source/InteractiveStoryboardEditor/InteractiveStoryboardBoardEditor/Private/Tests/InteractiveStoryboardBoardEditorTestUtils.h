@@ -8,10 +8,13 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/Guid.h"
 #include "Subsystems/AssetEditorSubsystem.h"
+#include "Toolkits/AssetEditorToolkit.h"
 #include "UObject/Package.h"
 
 #include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardBoardEditorModule.h"
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
+#include "InteractiveStoryboardBoardEditorToolkit.h"
 #include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardBoardTypes.h"
 
@@ -58,6 +61,21 @@ DestroyTestBoard( UInteractiveStoryboardBoard* Board )
     }
 
     Board->MarkAsGarbage();
+}
+
+/** Open the board editor on a board, and return it, or null if it did not open. */
+inline FInteractiveStoryboardBoardEditorToolkit*
+OpenTestBoardEditor( UInteractiveStoryboardBoard* Board )
+{
+    UAssetEditorSubsystem* AssetEditorSubsystem = GetAssetEditorSubsystem();
+    if( !AssetEditorSubsystem || !IInteractiveStoryboardBoardEditorModule::Get().OpenBoardEditor( EToolkitMode::Standalone, nullptr, Board ) )
+        return nullptr;
+
+    IAssetEditorInstance* AssetEditor = AssetEditorSubsystem->FindEditorForAsset( Board, /* bFocusIfOpen */ false );
+    if( !AssetEditor || AssetEditor->GetEditorName() != FInteractiveStoryboardBoardEditorToolkit::ToolkitName )
+        return nullptr;
+
+    return static_cast<FInteractiveStoryboardBoardEditorToolkit*>( static_cast<FAssetEditorToolkit*>( AssetEditor ) );
 }
 
 /** Return the endpoint of a value of a panel. */

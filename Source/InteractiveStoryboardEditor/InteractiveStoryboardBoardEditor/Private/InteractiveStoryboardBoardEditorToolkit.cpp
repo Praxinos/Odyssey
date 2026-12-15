@@ -4,6 +4,7 @@
 #include "InteractiveStoryboardBoardEditorToolkit.h"
 
 #include "Editor.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/Commands/UICommandList.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
@@ -29,6 +30,7 @@
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
 #include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardBoardEditorOperations.h"
+#include "InteractiveStoryboardBoardEditorTransactions.h"
 #include "InteractiveStoryboardBoardEditorViewModel.h"
 #include "InteractiveStoryboardPanel.h"
 #include "Widgets/SInteractiveStoryboardBoardNodeList.h"
@@ -47,9 +49,12 @@ const FName FInteractiveStoryboardBoardEditorToolkit::PaletteTabId( TEXT( "Inter
 const FName FInteractiveStoryboardBoardEditorToolkit::BoardTabId( TEXT( "InteractiveStoryboardBoardEditor_Board" ) );
 const FName FInteractiveStoryboardBoardEditorToolkit::DetailsTabId( TEXT( "InteractiveStoryboardBoardEditor_Details" ) );
 
+TArray<FInteractiveStoryboardBoardEditorToolkit*> FInteractiveStoryboardBoardEditorToolkit::OpenEditors;
+
 FInteractiveStoryboardBoardEditorToolkit::~FInteractiveStoryboardBoardEditorToolkit()
 {
     // The editor is unregistered from the undo by FEditorUndoClient
+    OpenEditors.Remove( this );
 
     // The view-model is shared with the widgets of the tabs, which may outlive the editor
     if( ViewModel.IsValid() )
@@ -73,6 +78,7 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
 {
     check( InBoard );
     Board = InBoard;
+    OpenEditors.AddUnique( this );
 
     // The focus is broadcast before the selection: the tabs show the focused board, then its selection
     ViewModel = MakeShared<FInteractiveStoryboardBoardEditorViewModel>( *InBoard );
@@ -261,15 +267,24 @@ FInteractiveStoryboardBoardEditorToolkit::GetReferencerName() const //override
 bool
 FInteractiveStoryboardBoardEditorToolkit::MatchesContext( const FTransactionContext& InContext, const TArray<TPair<UObject*, FTransactionObjectEvent>>& TransactionObjectContexts ) const //override
 {
-    // Only the transactions of a board or of a panel matter: the pins of a board panel are the values of another board
+    // Only the transactions of a board or of a panel matter: the pins of a board panel are the values of another board.
+    // PostUndo() and PostRedo() are called right after, without the objects of the transaction: its boards are kept for them
+    TransactedBoards.Reset();
     for( const TPair<UObject*, FTransactionObjectEvent>& TransactionObjectContext : TransactionObjectContexts )
     {
-        const UObject* Object = TransactionObjectContext.Key;
-        if( Object && ( Object->IsA<UInteractiveStoryboardBoard>() || Object->GetTypedOuter<UInteractiveStoryboardBoard>() ) )
-            return true;
+        UObject* Object = TransactionObjectContext.Key;
+        UInteractiveStoryboardBoard* TransactedBoard = Cast<UInteractiveStoryboardBoard>( Object );
+        if( !TransactedBoard && Object )
+        {
+            TransactedBoard = Object->GetTypedOuter<UInteractiveStoryboardBoard>();
+        }
+        if( TransactedBoard )
+        {
+            TransactedBoards.AddUnique( TransactedBoard );
+        }
     }
 
-    return false;
+    return !TransactedBoards.IsEmpty();
 }
 
 void
@@ -593,12 +608,8 @@ FInteractiveStoryboardBoardEditorToolkit::HandleNodeTitleCommitted( const FText&
     if( CommitType == ETextCommit::OnCleared || TrimmedTitle.Equals( BoardNode->GetNodeTitle( ENodeTitleType::EditableTitle ).ToString(), ESearchCase::CaseSensitive ) )
         return;
 
-    const FInteractiveStoryboardBoardEditorNodeKey NodeKey = BoardNode->GetKey();
-    if( !ViewModel->CanRenameNode( NodeKey, NewTitle ) )
-        return;
-
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.rename-node", "Rename Node" ) );
-    ViewModel->RenameNode( NodeKey, NewTitle );
+    // Same edition as a name edited in place in the list of the Board tab
+    HandleListNodeRenamed( BoardNode->GetKey(), NewTitle );
 }
 
 void
@@ -614,6 +625,21 @@ FInteractiveStoryboardBoardEditorToolkit::RefreshAfterUndo()
 
     // The panel a board was entered from may be gone, or play another board
     ViewModel->ValidateFocus();
+
+    // The undo is shared by all the boards: when it did not change the focused board, a changed board is shown
+    TArray<UInteractiveStoryboardBoard*> ChangedBoards;
+    for( const TWeakObjectPtr<UInteractiveStoryboardBoard>& TransactedBoard : TransactedBoards )
+    {
+        if( UInteractiveStoryboardBoard* ChangedBoard = TransactedBoard.Get() )
+        {
+            ChangedBoards.Add( ChangedBoard );
+        }
+    }
+    TransactedBoards.Reset();
+    if( ShouldFollowUndo() )
+    {
+        ViewModel->FocusEditedBoard( ChangedBoards );
+    }
 
     // The selected nodes may be gone, or back with new graph nodes: the tabs get the selection again,
     // from the broadcast of the view-model if the selection changed, else from here
@@ -631,10 +657,51 @@ FInteractiveStoryboardBoardEditorToolkit::RefreshAfterUndo()
     }
 }
 
+bool
+FInteractiveStoryboardBoardEditorToolkit::IsActiveEditor() const
+{
+    // The editor of an asset is a tab, which may share its window with the editors of other assets
+    const TSharedPtr<SDockTab> OwnerTab = TabManager.IsValid() ? TabManager->GetOwnerTab() : nullptr;
+    if( !OwnerTab.IsValid() || !OwnerTab->IsForeground() || !FSlateApplication::IsInitialized() )
+        return false;
+
+    const TSharedPtr<SWindow> Window = FSlateApplication::Get().FindWidgetWindow( OwnerTab.ToSharedRef() );
+    return Window.IsValid() && Window == FSlateApplication::Get().GetActiveTopLevelRegularWindow();
+}
+
+bool
+FInteractiveStoryboardBoardEditorToolkit::ShouldFollowUndo() const
+{
+    if( IsActiveEditor() )
+        return true;
+
+    // A board may be visited by several editors: the one the user works in is the only one to move
+    return !OpenEditors.ContainsByPredicate( [this]( const FInteractiveStoryboardBoardEditorToolkit* OpenEditor ) { return OpenEditor != this && OpenEditor->IsActiveEditor(); } );
+}
+
+TArray<FText>
+FInteractiveStoryboardBoardEditorToolkit::GetSelectedNodeNames( bool bPanelsOnly ) const
+{
+    TArray<FText> NodeNames;
+    for( const FInteractiveStoryboardBoardEditorNodeKey& SelectedKey : ViewModel->GetSelectedNodes() )
+    {
+        if( !bPanelsOnly || SelectedKey.Kind == EInteractiveStoryboardBoardEditorNodeKind::Panel )
+        {
+            NodeNames.Add( ViewModel->GetNodeName( SelectedKey ) );
+        }
+    }
+
+    return NodeNames;
+}
+
 void
 FInteractiveStoryboardBoardEditorToolkit::DeleteSelectedNodes()
 {
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.delete-nodes", "Delete Nodes" ) );
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    if( !FocusedBoard )
+        return;
+
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::DeleteNodes( *FocusedBoard, GetSelectedNodeNames( /* bPanelsOnly */ false ) ) );
     ViewModel->DeleteSelectedNodes();
 }
 
@@ -667,7 +734,11 @@ FInteractiveStoryboardBoardEditorToolkit::CanRenameSelectedNode() const
 void
 FInteractiveStoryboardBoardEditorToolkit::DuplicateSelectedPanels()
 {
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.duplicate-panels", "Duplicate Panels" ) );
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    if( !FocusedBoard )
+        return;
+
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::DuplicatePanels( *FocusedBoard, GetSelectedNodeNames( /* bPanelsOnly */ true ) ) );
 
     // A panel never placed by the user has no stored position: its duplicate is placed from where its node is shown
     const TArray<FInteractiveStoryboardBoardEditorNodeKey> SelectedKeys = ViewModel->GetSelectedNodes();
@@ -783,21 +854,33 @@ FInteractiveStoryboardBoardEditorToolkit::CreateAddNodeMenu()
 void
 FInteractiveStoryboardBoardEditorToolkit::AddInputValue()
 {
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.add-input", "Add Input Value" ) );
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    if( !FocusedBoard )
+        return;
+
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddInputValue( *FocusedBoard ) );
     ViewModel->AddInputValue( FindNewNodePosition() );
 }
 
 void
 FInteractiveStoryboardBoardEditorToolkit::AddOutputValue()
 {
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.add-output", "Add Output Value" ) );
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    if( !FocusedBoard )
+        return;
+
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddOutputValue( *FocusedBoard ) );
     ViewModel->AddOutputValue( FindNewNodePosition() );
 }
 
 void
 FInteractiveStoryboardBoardEditorToolkit::AddPanel( UClass* PanelClass )
 {
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.add-panel", "Add Panel" ) );
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    if( !FocusedBoard )
+        return;
+
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::AddPanel( *FocusedBoard, PanelClass ) );
     ViewModel->AddPanel( PanelClass, FindNewNodePosition() );
 }
 
@@ -837,10 +920,11 @@ FInteractiveStoryboardBoardEditorToolkit::RenameSelectedNodeInList()
 void
 FInteractiveStoryboardBoardEditorToolkit::HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName )
 {
-    if( !ViewModel->CanRenameNode( Node, NewName ) )
+    const UInteractiveStoryboardBoard* FocusedBoard = ViewModel->GetBoard();
+    if( !FocusedBoard || !ViewModel->CanRenameNode( Node, NewName ) )
         return;
 
-    const FScopedTransaction Transaction( LOCTEXT( "transaction.rename-node", "Rename Node" ) );
+    const FScopedTransaction Transaction( FInteractiveStoryboardBoardEditorTransactions::RenameNode( *FocusedBoard, ViewModel->GetNodeName( Node ) ) );
     ViewModel->RenameNode( Node, NewName );
 }
 

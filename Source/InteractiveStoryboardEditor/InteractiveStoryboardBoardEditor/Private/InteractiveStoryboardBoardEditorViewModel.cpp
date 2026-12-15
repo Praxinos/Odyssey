@@ -30,6 +30,7 @@ FInteractiveStoryboardBoardEditorViewModel::FInteractiveStoryboardBoardEditorVie
     FFocusStep RootStep;
     RootStep.Board = &InRootBoard;
     Focus.Add( RootStep );
+    VisitedFocuses.Add( Focus );
 
     BoardEditedHandle = FInteractiveStoryboardBoardEditorOperations::OnBoardEdited().AddRaw( this, &FInteractiveStoryboardBoardEditorViewModel::HandleBoardEdited );
     ObjectPropertyChangedHandle = FCoreUObjectDelegates::OnObjectPropertyChanged.AddRaw( this, &FInteractiveStoryboardBoardEditorViewModel::HandleObjectPropertyChanged );
@@ -141,31 +142,70 @@ FInteractiveStoryboardBoardEditorViewModel::FocusDepth( int32 Depth )
 }
 
 bool
-FInteractiveStoryboardBoardEditorViewModel::ValidateFocus()
+FInteractiveStoryboardBoardEditorViewModel::FocusVisitedBoard( const UInteractiveStoryboardBoard& VisitedBoard )
 {
-    for( int32 Depth = 1; Depth < Focus.Num(); ++Depth )
+    if( &VisitedBoard == GetBoard() )
+        return false;
+
+    const int32 Depth = Focus.IndexOfByPredicate( [&VisitedBoard]( const FFocusStep& Step ) { return Step.Board.Get() == &VisitedBoard; } );
+    if( Depth != INDEX_NONE )
+        return FocusDepth( Depth );
+
+    const TArray<FFocusStep>* VisitedFocus = VisitedFocuses.FindByPredicate( [&VisitedBoard]( const TArray<FFocusStep>& Visited ) { return Visited.Last().Board.Get() == &VisitedBoard; } );
+    if( !VisitedFocus || GetValidFocusNum( *VisitedFocus ) != VisitedFocus->Num() )
+        return false;
+
+    // SetFocus() changes the visited focuses: it gets a copy
+    TArray<FFocusStep> NewFocus = *VisitedFocus;
+    SetFocus( MoveTemp( NewFocus ), {} );
+
+    return true;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::FocusEditedBoard( const TArray<UInteractiveStoryboardBoard*>& EditedBoards )
+{
+    const UInteractiveStoryboardBoard* FocusedBoard = GetBoard();
+    if( FocusedBoard && EditedBoards.Contains( FocusedBoard ) )
+        return false;
+
+    // The edited board the closest to the focused board, among the boards it was entered from
+    for( int32 Depth = GetFocusDepth() - 1; Depth >= 0; --Depth )
     {
-        const UInteractiveStoryboardBoard* ParentBoard = Focus[Depth - 1].Board.Get();
-        const UInteractiveStoryboardBoard* SubBoard = Focus[Depth].Board.Get();
-        const UInteractiveStoryboardBoardPanel* BoardPanel = ParentBoard ? Cast<UInteractiveStoryboardBoardPanel>( ParentBoard->FindPanel( Focus[Depth].PanelId ) ) : nullptr;
-        if( BoardPanel && SubBoard && BoardPanel->GetBoard() == SubBoard )
-            continue;
+        const UInteractiveStoryboardBoard* EnteredBoard = Focus[Depth].Board.Get();
+        if( EnteredBoard && EditedBoards.Contains( EnteredBoard ) )
+            return FocusDepth( Depth );
+    }
 
-        // A panel still in its board, but playing another board, shows where the user comes from
-        TArray<FInteractiveStoryboardBoardEditorNodeKey> NewSelection;
-        if( BoardPanel )
-        {
-            NewSelection.Add( FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Focus[Depth].PanelId ) );
-        }
-
-        TArray<FFocusStep> NewFocus = Focus;
-        NewFocus.SetNum( Depth );
-        SetFocus( MoveTemp( NewFocus ), NewSelection );
-
-        return true;
+    for( const UInteractiveStoryboardBoard* EditedBoard : EditedBoards )
+    {
+        if( EditedBoard && FocusVisitedBoard( *EditedBoard ) )
+            return true;
     }
 
     return false;
+}
+
+bool
+FInteractiveStoryboardBoardEditorViewModel::ValidateFocus()
+{
+    const int32 ValidNum = GetValidFocusNum( Focus );
+    if( ValidNum == Focus.Num() )
+        return false;
+
+    // A panel still in its board, but playing another board, shows where the user comes from
+    TArray<FInteractiveStoryboardBoardEditorNodeKey> NewSelection;
+    const UInteractiveStoryboardBoard* ParentBoard = Focus[ValidNum - 1].Board.Get();
+    if( ParentBoard && ParentBoard->FindPanel( Focus[ValidNum].PanelId ) )
+    {
+        NewSelection.Add( FInteractiveStoryboardBoardEditorNodeKey::MakePanel( Focus[ValidNum].PanelId ) );
+    }
+
+    TArray<FFocusStep> NewFocus = Focus;
+    NewFocus.SetNum( ValidNum );
+    SetFocus( MoveTemp( NewFocus ), NewSelection );
+
+    return true;
 }
 
 FSimpleMulticastDelegate&
@@ -527,11 +567,31 @@ FInteractiveStoryboardBoardEditorViewModel::IsInFocus( const UInteractiveStorybo
     return Focus.ContainsByPredicate( [&InBoard]( const FFocusStep& Step ) { return Step.Board.Get() == &InBoard; } );
 }
 
+int32
+FInteractiveStoryboardBoardEditorViewModel::GetValidFocusNum( const TArray<FFocusStep>& InFocus ) //static
+{
+    for( int32 Depth = 1; Depth < InFocus.Num(); ++Depth )
+    {
+        const UInteractiveStoryboardBoard* ParentBoard = InFocus[Depth - 1].Board.Get();
+        const UInteractiveStoryboardBoard* SubBoard = InFocus[Depth].Board.Get();
+        const UInteractiveStoryboardBoardPanel* BoardPanel = ParentBoard ? Cast<UInteractiveStoryboardBoardPanel>( ParentBoard->FindPanel( InFocus[Depth].PanelId ) ) : nullptr;
+        if( !BoardPanel || !SubBoard || BoardPanel->GetBoard() != SubBoard )
+            return Depth;
+    }
+
+    return InFocus.Num();
+}
+
 void
 FInteractiveStoryboardBoardEditorViewModel::SetFocus( TArray<FFocusStep> NewFocus, const TArray<FInteractiveStoryboardBoardEditorNodeKey>& NewSelection )
 {
     check( !NewFocus.IsEmpty() );
     Focus = MoveTemp( NewFocus );
+
+    // The focus is the last way to enter the focused board; the destroyed boards are forgotten
+    const UInteractiveStoryboardBoard* FocusedBoard = GetBoard();
+    VisitedFocuses.RemoveAll( [FocusedBoard]( const TArray<FFocusStep>& Visited ) { return !Visited.Last().Board.IsValid() || Visited.Last().Board.Get() == FocusedBoard; } );
+    VisitedFocuses.Add( Focus );
 
     // The keys of the nodes of the left board mean nothing in the focused board
     SelectedNodes.Reset();
