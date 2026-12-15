@@ -35,7 +35,7 @@ FOdysseyAnimationMarkImagesDirtyAction::RegisterMenu()
     UToolMenu* const Menu = ToolMenus->ExtendMenu("ContentBrowser.AssetContextMenu.AssetActionsSubMenu");
     FToolMenuSection& Section = Menu->FindOrAddSection("AssetActionsSection");
     const FNewToolMenuSectionDelegate AddEntry = FNewToolMenuSectionDelegate::CreateStatic(&FOdysseyAnimationMarkImagesDirtyAction::AddMenuEntry);
-    Section.AddDynamicEntry("OdysseyAnimationForceBaking", AddEntry);
+    Section.AddDynamicEntry("OdysseyAnimationMarkImagesDirty", AddEntry);
 }
 
 void
@@ -63,9 +63,9 @@ FOdysseyAnimationMarkImagesDirtyAction::AddMenuEntry(FToolMenuSection& Section)
     FToolUIAction Action;
     Action.ExecuteAction = FToolMenuExecuteAction::CreateStatic(&FOdysseyAnimationMarkImagesDirtyAction::MarkSelectedAnimations);
     Section.AddMenuEntry(
-        "OdysseyAnimationForceBaking",
-        LOCTEXT("asset-action.force-baking.name", "Force Animation Baking"),
-        LOCTEXT("asset-action.force-baking.tooltip", "Bakes every image of the animation again at its next save. An animation is normally baked automatically when it is saved: use this only when its baked images look wrong."),
+        "OdysseyAnimationMarkImagesDirty",
+        LOCTEXT("asset-action.mark-images-dirty.name", "Mark Animation Images Dirty"),
+        LOCTEXT("asset-action.mark-images-dirty.tooltip", "Renders every image of the animation again at its next save. The images of an animation are normally rendered automatically when it is saved: use this only when its saved images look wrong."),
         FSlateIcon(),
         Action);
 }

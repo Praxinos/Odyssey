@@ -9,7 +9,7 @@
 struct FToolMenuContext;
 struct FToolMenuSection;
 
-/** Lets the user force the baking of animations: every image is rendered again at the next save. */
+/** Lets the user mark the images of animations dirty: every image is rendered again at the next save. */
 class FOdysseyAnimationMarkImagesDirtyAction
 {
 public:
@@ -38,7 +38,7 @@ private:
 
     /** The console command of the action. */
     FAutoConsoleCommand Command = FAutoConsoleCommand(
-        TEXT("Odyssey.Animation.ForceBaking"),
-        TEXT("Forces the baking of animations: their next save renders every image again. Arguments: the object paths of the animations; none for every loaded animation."),
+        TEXT("Odyssey.Animation.MarkImagesDirty"),
+        TEXT("Marks the images of animations dirty: their next save renders every image again. Arguments: the object paths of the animations; none for every loaded animation."),
         FConsoleCommandWithArgsDelegate::CreateStatic(&FOdysseyAnimationMarkImagesDirtyAction::MarkNamedAnimations));
 };
