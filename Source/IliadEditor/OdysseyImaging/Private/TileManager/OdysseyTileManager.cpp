@@ -271,7 +271,7 @@ FOdysseyTileManager::GetTileCompressedBuffer(FOdysseyTileId InTileId, FCompresse
         return false;
     }
 
-    if (Lookup == EOdysseyTileLookup::Stale)
+    if (Lookup == EOdysseyTileLookup::Expired)
     {
         // Slots are only reused after the previous generation was found to be empty.
         return true;

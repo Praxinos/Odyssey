@@ -42,7 +42,7 @@ private:
     /** A viewer and the last state it reported. */
     struct FEntry
     {
-        /** The viewer; stale once it is destroyed, and then counted no more. */
+        /** The viewer; invalid once it is destroyed, and then counted no more. */
         TWeakObjectPtr<const UObject> Viewer;
 
         /** The last state the viewer reported. */

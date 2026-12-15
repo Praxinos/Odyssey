@@ -305,7 +305,7 @@ bool FOdysseyLegacyAnimationDirtyTagTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    const FLoadedLegacyAnimation Loaded(*this, TEXTVIEW("/Game/OdysseyTiledImageMigrationStaleTest/A_LegacyAnimation"));
+    const FLoadedLegacyAnimation Loaded(*this, TEXTVIEW("/Game/OdysseyTiledImageMigrationDirtyTest/A_LegacyAnimation"));
     UOdysseyAnimation* const Animation = Loaded.Get();
     if (!Animation)
     {

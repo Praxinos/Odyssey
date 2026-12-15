@@ -128,7 +128,7 @@ bool FOdysseyAnimationCookedPlaybackTest::RunTest(const FString& Parameters)
     TestNull(TEXT("Animation cells are editor only"), FindObject<UClass>(nullptr, TEXT("/Script/OdysseyAnimationEditor.OdysseyAnimationCellImageRaster")));
     TestNull(TEXT("Layer stack is editor only"), FindObject<UClass>(nullptr, TEXT("/Script/OdysseyLayerStack.OdysseyLayerStack")));
     TestNull(TEXT("Editor imaging module is not loaded"), FindObject<UClass>(nullptr, TEXT("/Script/OdysseyImaging.OdysseyTiledImage")));
-    const FString Name = TEXT("Baked");
+    const FString Name = TEXT("CookFixture");
     const FString Path = TEXT("/Odyssey/Automation/Generated/") + Id + TEXT("/") + Name + TEXT(".") + Name;
     TStrongObjectPtr<UOdysseyAnimation> Animation(LoadObject<UOdysseyAnimation>(nullptr, *Path));
     if (!TestNotNull(TEXT("Load cooked animation"), Animation.Get())) { return false; }
@@ -185,7 +185,7 @@ bool FOdysseyAnimationCookedPlaybackTest::RunTest(const FString& Parameters)
     CheckSameImage(*this, TEXT("First exposure holds two frames"), FramePixels[0], FramePixels[1]);
     CheckSameImage(*this, TEXT("Second exposure holds three frames, on frame 3"), FramePixels[2], FramePixels[3]);
     CheckSameImage(*this, TEXT("Second exposure holds three frames, on frame 4"), FramePixels[2], FramePixels[4]);
-    // The baked textures may be block compressed: compare the mean colors, which tell the cells apart and catch swapped channels.
+    // The cooked textures may be block compressed: compare the mean colors, which tell the cells apart and catch swapped channels.
     const float MeanTolerance = 0.02f;
     const FLinearColor FirstMean = Mean(FramePixels[0]);
     const FLinearColor FirstExpected = ExpectedMeanFill(FirstSeed);
@@ -195,8 +195,8 @@ bool FOdysseyAnimationCookedPlaybackTest::RunTest(const FString& Parameters)
     const FLinearColor SecondExpected = ExpectedMeanFill(SecondSeed);
     const bool bSecondMatches = SecondMean.Equals(SecondExpected, MeanTolerance);
     TestTrue(TEXT("The second image shows the second cell"), bSecondMatches);
-    TestEqual(TEXT("Negative frame is outside baked animation"), Animation->GetFrameIndexAtFrame(-1), INDEX_NONE);
-    TestEqual(TEXT("Frame after the last exposure is outside baked animation"), Animation->GetFrameIndexAtFrame(5), INDEX_NONE);
+    TestEqual(TEXT("Negative frame is outside cooked animation"), Animation->GetFrameIndexAtFrame(-1), INDEX_NONE);
+    TestEqual(TEXT("Frame after the last exposure is outside cooked animation"), Animation->GetFrameIndexAtFrame(5), INDEX_NONE);
     return true;
 }
 
@@ -218,7 +218,7 @@ bool FOdysseyAnimationCookedPlayerTest::RunTest(const FString& Parameters)
         return true;
     }
 
-    const FString Path = TEXT("/Odyssey/Automation/Generated/") + Id + TEXT("/Baked.Baked");
+    const FString Path = TEXT("/Odyssey/Automation/Generated/") + Id + TEXT("/CookFixture.CookFixture");
     UOdysseyAnimation* const LoadedAnimation = LoadObject<UOdysseyAnimation>(nullptr, *Path);
     const TStrongObjectPtr<UOdysseyAnimation> Animation(LoadedAnimation);
     if (!TestNotNull(TEXT("Load cooked animation"), LoadedAnimation))

@@ -78,7 +78,7 @@ FOdysseyTileTable::FindTile(const FOdysseyTileId InId, TSharedPtr<FOdysseyTile>&
     const TSharedPtr<FOdysseyTile>& Tile = Tiles[InId.Index];
     if (Tile->Id != InId)
     {
-        return EOdysseyTileLookup::Stale;
+        return EOdysseyTileLookup::Expired;
     }
 
     OutTile = Tile;
