@@ -21,9 +21,9 @@ namespace UE::Odyssey::TiledImage::Private
     FOdysseyTileManager::FGetExistingTileId MakeGetExistingTileId(const TMap<FIntPoint, FOdysseyTileId>& InTiles)
     {
         return FOdysseyTileManager::FGetExistingTileId::CreateLambda(
-            [&InTiles](const FIntPoint& InTilePosition) -> FOdysseyTileId
+            [&InTiles](const FIntPoint& InTileCoord) -> FOdysseyTileId
             {
-                const FOdysseyTileId* TileId = InTiles.Find(InTilePosition);
+                const FOdysseyTileId* TileId = InTiles.Find(InTileCoord);
                 if (TileId == nullptr)
                 {
                     return FOdysseyTileId();
@@ -52,7 +52,7 @@ UOdysseyTiledImage::UOdysseyTiledImage()
 }
 
 void
-UOdysseyTiledImage::Initialize(int InTileSize, EOdysseyTiledImageFormat InFormat)
+UOdysseyTiledImage::Initialize(int32 InTileSize, EOdysseyTiledImageFormat InFormat)
 {
     if (!Odyssey::TileUtils::IsValidTileSize(InTileSize)
         || InFormat > EOdysseyTiledImageFormat::RGBA32F)
@@ -201,10 +201,10 @@ UOdysseyTiledImage::ReplaceTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
     }
 }
 
-uint32
+int32
 UOdysseyTiledImage::GetTileSize() const
 {
-    return TileSize;
+    return static_cast<int32>(TileSize);
 }
 
 FIntRect
@@ -236,16 +236,16 @@ UOdysseyTiledImage::FRenderFunction UOdysseyTiledImage::BuildRenderFunction(FInt
         return {};
     }
 
-    TArray<FIntPoint> TilePositions = Odyssey::TileUtils::GetTileCoordsInRect(TileSize, SourceRect);
+    TArray<FIntPoint> TileCoords = Odyssey::TileUtils::GetTileCoordsInRect(TileSize, SourceRect);
     TArray<FOdysseyTileId> TileIds;
-    TileIds.Reserve(TilePositions.Num());
-    for (const FIntPoint& TilePosition : TilePositions)
+    TileIds.Reserve(TileCoords.Num());
+    for (const FIntPoint& TileCoord : TileCoords)
     {
-        const FOdysseyTileId* TileId = Tiles.Find(TilePosition);
+        const FOdysseyTileId* TileId = Tiles.Find(TileCoord);
         TileIds.Add(TileId ? *TileId : FOdysseyTileId());
     }
     auto TileHandles = FOdysseyTileManager::Get().GetTileTextures(TileIds, TileSize, GetPixelFormat());
-    return [TilePositions = MoveTemp(TilePositions), TileHandles = MoveTemp(TileHandles),
+    return [TileCoords = MoveTemp(TileCoords), TileHandles = MoveTemp(TileHandles),
         TileSize = TileSize, SourceRect](FRDGBuilder& GraphBuilder, FRDGTextureRef Destination, FIntPoint Position)
     {
         RDG_EVENT_SCOPE(GraphBuilder, "Odyssey.TiledImage.Render");
@@ -255,9 +255,9 @@ UOdysseyTiledImage::FRenderFunction UOdysseyTiledImage::BuildRenderFunction(FInt
         {
             return;
         }
-        for (int32 Index = 0; Index < TilePositions.Num(); ++Index)
+        for (int32 Index = 0; Index < TileCoords.Num(); ++Index)
         {
-            const FIntPoint TileOrigin = TilePositions[Index] * TileSize - SourceRect.Min + Position;
+            const FIntPoint TileOrigin = TileCoords[Index] * TileSize - SourceRect.Min + Position;
             FIntRect TileDestination(TileOrigin, TileOrigin + FIntPoint(TileSize, TileSize));
             TileDestination.Clip(DestinationRect);
             if (TileDestination.Area() == 0)
@@ -281,20 +281,20 @@ UOdysseyTiledImage::FRenderFunction UOdysseyTiledImage::BuildRenderFunction(FInt
     };
 }
 
-UOdysseyTiledImage::FAtlasRenderFunction UOdysseyTiledImage::BuildAtlasRenderFunction(TConstArrayView<FIntPoint> InTiles,
+UOdysseyTiledImage::FAtlasRenderFunction UOdysseyTiledImage::BuildAtlasRenderFunction(TConstArrayView<FIntPoint> InTileCoords,
     const FOdysseyTileAtlasLayout Layout) const
 {
     check(IsInGameThread());
-    if (int64(Layout.GetTileSize()) != int64(TileSize) || InTiles.Num() > Layout.GetNumTiles())
+    if (int64(Layout.GetTileSize()) != int64(TileSize) || InTileCoords.Num() > Layout.GetNumTiles())
     {
         UE_LOGF(LogOdysseyTiledImage, Warning, "Cannot render %d tiles of %u pixels of %ls into an atlas of %d slots of %d pixels.",
-            InTiles.Num(), TileSize, *GetPathName(), Layout.GetNumTiles(), Layout.GetTileSize());
+            InTileCoords.Num(), TileSize, *GetPathName(), Layout.GetNumTiles(), Layout.GetTileSize());
         return {};
     }
 
     TArray<FOdysseyTileId> TileIds;
-    TileIds.Reserve(InTiles.Num());
-    for (const FIntPoint& Tile : InTiles)
+    TileIds.Reserve(InTileCoords.Num());
+    for (const FIntPoint& Tile : InTileCoords)
     {
         const FOdysseyTileId* TileId = Tiles.Find(Tile);
         if (TileId)
@@ -433,7 +433,7 @@ UOdysseyTiledImage::Serialize(FArchive& Ar)
         return;
     }
 
-    TArray<FIntPoint> TilePositions;
+    TArray<FIntPoint> TileCoords;
     TArray<FCompressedBuffer> TileCompressedBuffers;
     TArray<FIoHash> TileHashes;
 
@@ -441,13 +441,13 @@ UOdysseyTiledImage::Serialize(FArchive& Ar)
     {
         for (const auto& Element : Tiles)
         {
-            const FIntPoint& TilePosition = Element.Key;
+            const FIntPoint& TileCoord = Element.Key;
             const FOdysseyTileId& TileId = Element.Value;
 
             FCompressedBuffer CompressedBuffer;
             if (!FOdysseyTileManager::Get().GetTileCompressedBuffer(TileId, CompressedBuffer))
             {
-                UE_LOG(LogOdysseyTiledImage, Error, TEXT("Cannot save tiled image: tile (%d, %d) could not be read."), TilePosition.X, TilePosition.Y);
+                UE_LOG(LogOdysseyTiledImage, Error, TEXT("Cannot save tiled image: tile (%d, %d) could not be read."), TileCoord.X, TileCoord.Y);
                 Ar.SetError();
                 return;
             }
@@ -464,19 +464,19 @@ UOdysseyTiledImage::Serialize(FArchive& Ar)
                 return;
             }
 
-            TilePositions.Add(TilePosition);
+            TileCoords.Add(TileCoord);
             TileCompressedBuffers.Add(CompressedBuffer);
             TileHashes.Add(Hash);
         }
     }
 
-    Ar << TilePositions;
+    Ar << TileCoords;
     Ar << TileCompressedBuffers;
     Ar << TileHashes;
 
     if( Ar.IsLoading() )
     {
-        if (Ar.IsError() || TilePositions.Num() != TileCompressedBuffers.Num() || TilePositions.Num() != TileHashes.Num())
+        if (Ar.IsError() || TileCoords.Num() != TileCompressedBuffers.Num() || TileCoords.Num() != TileHashes.Num())
         {
             Ar.SetError();
             return;
@@ -492,16 +492,16 @@ UOdysseyTiledImage::Serialize(FArchive& Ar)
             }
         }
 
-        Tiles.Empty(TilePositions.Num());
+        Tiles.Empty(TileCoords.Num());
 
-        for (int i = 0; i < TilePositions.Num(); i++)
+        for (int i = 0; i < TileCoords.Num(); i++)
         {
-            const FIntPoint& TilePosition = TilePositions[i];
+            const FIntPoint& TileCoord = TileCoords[i];
             const FCompressedBuffer& TileCompressedBuffer = TileCompressedBuffers[i];
             const FIoHash& TileHash = TileHashes[i];
 
             FOdysseyTileId TileId = FOdysseyTileManager::Get().CreateTile(TileHash, TileCompressedBuffer);
-            Tiles.Add(TilePosition, TileId);
+            Tiles.Add(TileCoord, TileId);
         }
     }
 }

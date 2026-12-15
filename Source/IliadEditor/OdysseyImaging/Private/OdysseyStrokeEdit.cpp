@@ -38,7 +38,7 @@ FOdysseyStrokeEdit::FOdysseyStrokeEdit(TSharedRef<FOdysseyRasterEditSession> InS
     , Description(InDescription)
     , Encoding(Odyssey::TiledImage::ComposeEncodingForULISFormat(InDescription.Format, InDescription.bSRGB))
     , Alpha(InAlpha)
-    , TileSize(static_cast<int32>(InImage->GetTileSize()))
+    , TileSize(InImage->GetTileSize())
 {
 }
 
@@ -98,14 +98,14 @@ void FOdysseyStrokeEdit::Invalidate(TConstArrayView<FIntRect> PixelRects)
             continue;
         }
 
-        const TArray<FIntPoint> Tiles = Odyssey::TileUtils::GetTileCoordsInRect(TileSize, Rect);
-        MarkTiles(Tiles);
+        const TArray<FIntPoint> TileCoords = Odyssey::TileUtils::GetTileCoordsInRect(TileSize, Rect);
+        MarkTiles(TileCoords);
     }
 }
 
-void FOdysseyStrokeEdit::MarkTiles(TConstArrayView<FIntPoint> Tiles)
+void FOdysseyStrokeEdit::MarkTiles(TConstArrayView<FIntPoint> TileCoords)
 {
-    for (const FIntPoint& Tile : Tiles)
+    for (const FIntPoint& Tile : TileCoords)
     {
         bool bAlreadyPending = false;
         PendingTileSet.Add(Tile, &bAlreadyPending);
@@ -229,20 +229,20 @@ TArray<FIntPoint> FOdysseyStrokeEdit::TakePendingTiles(const int32 MaxTiles)
 {
     const int32 NumTiles = FMath::Min(MaxTiles, PendingTiles.Num());
     const FIntPoint* const PendingData = PendingTiles.GetData();
-    TArray<FIntPoint> Tiles(PendingData, NumTiles);
+    TArray<FIntPoint> TileCoords(PendingData, NumTiles);
     PendingTiles.RemoveAt(0, NumTiles, EAllowShrinking::No);
-    for (const FIntPoint& Tile : Tiles)
+    for (const FIntPoint& Tile : TileCoords)
     {
         PendingTileSet.Remove(Tile);
     }
-    return Tiles;
+    return TileCoords;
 }
 
-bool FOdysseyStrokeEdit::ComposeBatch(TConstArrayView<FIntPoint> Tiles, const ::ULIS::FBlock& Stroke, const ::ULIS::FBlock* Mask,
+bool FOdysseyStrokeEdit::ComposeBatch(TConstArrayView<FIntPoint> TileCoords, const ::ULIS::FBlock& Stroke, const ::ULIS::FBlock* Mask,
     const FOdysseyBlendSettings Blend)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyStrokeEdit::ComposeBatch);
-    check(!Tiles.IsEmpty());
+    check(!TileCoords.IsEmpty());
     UOdysseyTiledImage* TiledImage = Image.Get();
     if (!TiledImage)
     {
@@ -257,8 +257,8 @@ bool FOdysseyStrokeEdit::ComposeBatch(TConstArrayView<FIntPoint> Tiles, const ::
         return false;
     }
 
-    const FOdysseyTileAtlasLayout Layout(TileSize, Tiles.Num());
-    const FOdysseyBlockTileUpload StrokeUpload = FOdysseyBlockTileUpload::Create(Stroke, Tiles, Layout);
+    const FOdysseyTileAtlasLayout Layout(TileSize, TileCoords.Num());
+    const FOdysseyBlockTileUpload StrokeUpload = FOdysseyBlockTileUpload::Create(Stroke, TileCoords, Layout);
     if (!StrokeUpload.IsValid())
     {
         return false;
@@ -267,14 +267,14 @@ bool FOdysseyStrokeEdit::ComposeBatch(TConstArrayView<FIntPoint> Tiles, const ::
     TOptional<FOdysseyBlockTileUpload> MaskUpload;
     if (Mask)
     {
-        MaskUpload = FOdysseyBlockTileUpload::Create(*Mask, Tiles, Layout);
+        MaskUpload = FOdysseyBlockTileUpload::Create(*Mask, TileCoords, Layout);
         if (!MaskUpload->IsValid())
         {
             return false;
         }
     }
 
-    UOdysseyTiledImage::FAtlasRenderFunction RenderBase = TiledImage->BuildAtlasRenderFunction(Tiles, Layout);
+    UOdysseyTiledImage::FAtlasRenderFunction RenderBase = TiledImage->BuildAtlasRenderFunction(TileCoords, Layout);
     if (!RenderBase)
     {
         return false;
@@ -284,9 +284,9 @@ bool FOdysseyStrokeEdit::ComposeBatch(TConstArrayView<FIntPoint> Tiles, const ::
     const FIntRect Canvas(FIntPoint::ZeroValue, Description.Size);
     TArray<FIntPoint> Origins;
     TArray<FIntRect> Rects;
-    Origins.Reserve(Tiles.Num());
-    Rects.Reserve(Tiles.Num());
-    for (const FIntPoint& Tile : Tiles)
+    Origins.Reserve(TileCoords.Num());
+    Rects.Reserve(TileCoords.Num());
+    for (const FIntPoint& Tile : TileCoords)
     {
         const FIntPoint Origin = Tile * TileSize;
         FIntRect Rect(Origin, Origin + FIntPoint(TileSize, TileSize));

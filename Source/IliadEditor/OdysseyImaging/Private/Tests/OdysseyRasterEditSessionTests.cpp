@@ -265,7 +265,7 @@ bool FOdysseyRasterEditSessionEditedTilesTest::RunTest(const FString& Parameters
     const FIntRect LastErased(70, 70, 75, 75);
     ClearTarget(*Session, FirstErased);
     ClearTarget(*Session, LastErased);
-    const int32 TileSize = static_cast<int32>(Image->GetTileSize());
+    const int32 TileSize = Image->GetTileSize();
     const TArray<FIntRect> Expected = { FIntRect(0, 0, TileSize, TileSize), FIntRect(TileSize, TileSize, TestSize, TestSize) };
     const TArray<FIntRect> EditedRects = Session->GetEditedRects();
     TestEqual(TEXT("The session remembers one rect per edited tile"), EditedRects.Num(), Expected.Num());

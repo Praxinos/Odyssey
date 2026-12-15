@@ -501,7 +501,7 @@ bool FOdysseyTiledImageValidationTest::RunTest(const FString& Parameters)
     Image->Initialize(MAX_int32, EOdysseyTiledImageFormat::RGBA8);
     Image->Initialize(32, static_cast<EOdysseyTiledImageFormat>(255));
     TestEqual(TEXT("Invalid initialization preserves valid format"), Image->GetFormat(), EOdysseyTiledImageFormat::RGBA16F);
-    TestEqual(TEXT("Invalid initialization preserves valid tile size"), Image->GetTileSize(), uint32(32));
+    TestEqual(TEXT("Invalid initialization preserves valid tile size"), Image->GetTileSize(), 32);
     return true;
 }
 

@@ -62,7 +62,7 @@ EPixelFormat FindPixelFormat(::ULIS::eFormat Format)
 }
 }
 
-FOdysseyBlockTileUpload FOdysseyBlockTileUpload::Create(const ::ULIS::FBlock& Block, TConstArrayView<FIntPoint> Tiles, const FOdysseyTileAtlasLayout Layout)
+FOdysseyBlockTileUpload FOdysseyBlockTileUpload::Create(const ::ULIS::FBlock& Block, TConstArrayView<FIntPoint> TileCoords, const FOdysseyTileAtlasLayout Layout)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyBlockTileUpload::Create);
 
@@ -75,9 +75,9 @@ FOdysseyBlockTileUpload FOdysseyBlockTileUpload::Create(const ::ULIS::FBlock& Bl
         return Upload;
     }
 
-    if (Tiles.Num() > Layout.GetNumTiles())
+    if (TileCoords.Num() > Layout.GetNumTiles())
     {
-        UE_LOGF(LogOdysseyBlockTileUpload, Warning, "Cannot upload %d tiles into an atlas of %d slots.", Tiles.Num(), Layout.GetNumTiles());
+        UE_LOGF(LogOdysseyBlockTileUpload, Warning, "Cannot upload %d tiles into an atlas of %d slots.", TileCoords.Num(), Layout.GetNumTiles());
         return Upload;
     }
 
@@ -90,9 +90,9 @@ FOdysseyBlockTileUpload FOdysseyBlockTileUpload::Create(const ::ULIS::FBlock& Bl
     const uint64 AtlasSize = Memory.GetSize();
     FMemory::Memzero(Atlas, AtlasSize);
     const FIntRect BlockRect(0, 0, Block.Width(), Block.Height());
-    ParallelFor(Tiles.Num(), [&](int32 Index) -> void
+    ParallelFor(TileCoords.Num(), [&](int32 Index) -> void
     {
-        const FIntPoint TileOrigin = Tiles[Index] * TileSize;
+        const FIntPoint TileOrigin = TileCoords[Index] * TileSize;
         FIntRect Rect(TileOrigin, TileOrigin + FIntPoint(TileSize, TileSize));
         Rect.Clip(BlockRect);
         if (Rect.Width() <= 0 || Rect.Height() <= 0)

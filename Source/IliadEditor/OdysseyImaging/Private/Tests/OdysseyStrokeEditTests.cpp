@@ -312,7 +312,7 @@ bool FOdysseyStrokeEditBatchesTest::RunTest(const FString& Parameters)
 
     // How many tiles one compose takes is a tuning of the stroke edit: compose until no tile is left, each call composing
     // at least one tile, so that the loop is bounded by the number of tiles.
-    const int32 TileSize = static_cast<int32>(Test->Image->GetTileSize());
+    const int32 TileSize = Test->Image->GetTileSize();
     const int32 TilesX = FMath::DivideAndRoundUp(Size.X, TileSize);
     const int32 TilesY = FMath::DivideAndRoundUp(Size.Y, TileSize);
     const int32 NumTiles = TilesX * TilesY;

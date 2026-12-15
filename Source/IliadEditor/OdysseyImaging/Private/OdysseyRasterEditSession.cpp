@@ -37,7 +37,7 @@ FOdysseyRasterEditSession::FOdysseyRasterEditSession(const FGuid& InRenderingId,
     , Image(&InImage)
     , Target(&InTarget)
     , Original(InOriginal)
-    , EditedTiles(static_cast<int>(InImage.GetTileSize()), InTarget.SizeX, InTarget.SizeY)
+    , EditedTiles(InImage.GetTileSize(), InTarget.SizeX, InTarget.SizeY)
 {
 }
 

@@ -98,7 +98,7 @@ private:
     bool ComposePendingTiles(const ::ULIS::FBlock& Stroke, const ::ULIS::FBlock* Mask, FOdysseyBlendSettings Blend, int32 MaxTiles);
 
     /** Marks tiles for Compose(), each once. */
-    void MarkTiles(TConstArrayView<FIntPoint> Tiles);
+    void MarkTiles(TConstArrayView<FIntPoint> TileCoords);
 
     /** Removes up to MaxTiles marked tiles, oldest first. */
     TArray<FIntPoint> TakePendingTiles(int32 MaxTiles);
@@ -107,7 +107,7 @@ private:
      * Enqueues the compose of one batch of tiles into the target, and tells the views they changed.
      * @return False when the image or the target is gone, or the blocks cannot be uploaded.
      */
-    bool ComposeBatch(TConstArrayView<FIntPoint> Tiles, const ::ULIS::FBlock& Stroke, const ::ULIS::FBlock* Mask, FOdysseyBlendSettings Blend);
+    bool ComposeBatch(TConstArrayView<FIntPoint> TileCoords, const ::ULIS::FBlock& Stroke, const ::ULIS::FBlock* Mask, FOdysseyBlendSettings Blend);
 
 private:
     /** The session showing the edit; its tile map holds the edited tiles. */
