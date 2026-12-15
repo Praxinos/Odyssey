@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <vector>
 #include "CoreMinimal.h"
 #include <blend2d.h>
 

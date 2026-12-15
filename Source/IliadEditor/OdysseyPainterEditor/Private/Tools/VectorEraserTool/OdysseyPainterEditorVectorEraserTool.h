@@ -71,20 +71,20 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorEraserTool : public UO
 
         void ErasePaths( FOdysseyVectorGroupPaint* iScene
                        , const FBox2D& iErasureArea
-                       , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
-                       , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                       , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                       , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                       , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                       , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray );
+                       , TArray<FOdysseyVectorObject*>& oAddedObjectArray
+                       , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                       , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                       , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                       , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                       , TArray<FOdysseyVectorObject*>& oRemovedObjectArray );
         void EraseSections( FOdysseyVectorGroupPaint* iScene
                           , const FBox2D& iErasureArea
-                          , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
-                          , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                          , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                          , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray
-                          , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                          , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray );
+                          , TArray<FOdysseyVectorObject*>& oAddedObjectArray
+                          , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                          , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                          , TArray<FOdysseyVectorObject*>& oRemovedObjectArray
+                          , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                          , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray );
         TSharedRef<SWidget> CreateModifierSegmentControl();
         const FSlateBrush* GetBackgroundColor( eVectorEraserEditionMode iMode ) const;
         void SetEditionMode( eVectorEraserEditionMode iMode );

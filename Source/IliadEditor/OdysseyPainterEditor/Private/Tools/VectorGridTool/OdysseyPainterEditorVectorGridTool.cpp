@@ -145,7 +145,7 @@ UOdysseyPainterEditorVectorGridTool::OnKeyUpGlobalVector( FOdysseyVectorGroupPai
 }
 
 bool
-UOdysseyPainterEditorVectorGridTool::NodesAlreadySelected( std::vector<FGridNode *>& iNodeArray )
+UOdysseyPainterEditorVectorGridTool::NodesAlreadySelected( TArray<FGridNode *>& iNodeArray )
 {
     for( FGridNode* node : iNodeArray )
     {
@@ -213,7 +213,7 @@ UOdysseyPainterEditorVectorGridTool::OnMouseDownVector( FOdysseyVectorGroupPaint
         // single selection mode
         if (  mEditionMode == eVectorGridEditionMode::Single )
         {
-            std::vector<FGridNode *> nodeArray;
+            TArray<FGridNode *> nodeArray;
 
             mGridHUD->PickNodes( iPointInTexture.x
                                , iPointInTexture.y
@@ -267,11 +267,11 @@ UOdysseyPainterEditorVectorGridTool::OnMouseDragVector( FOdysseyVectorGroupPaint
             {
                 BLPoint spaceDif = selectionBox.inverseWorldMatrix.map_vector( iPointInTexture.deltaPosition.X
                                                                             , iPointInTexture.deltaPosition.Y );
-                std::vector<FGridNode *> nodeArray;
+                TArray<FGridNode *> nodeArray;
 
                 mGridHUD->GetSelection( nodeArray );
 
-                for( int i = 0; i < nodeArray.size(); i++ )
+                for( int i = 0; i < nodeArray.Num(); i++ )
                 {
                     nodeArray[i]->Set( nodeArray[i]->GetX() + spaceDif.x
                                      , nodeArray[i]->GetY() + spaceDif.y );
@@ -303,11 +303,11 @@ UOdysseyPainterEditorVectorGridTool::OnMouseUpVector( FOdysseyVectorGroupPaint* 
     {
         if( mEditionMode == eVectorGridEditionMode::Multi )
         {
-            std::vector<FGridNode *> nodeArray;
+            TArray<FGridNode *> nodeArray;
 
             mGridHUD->EndSelectionRectangle( nodeArray );
 
-            if( nodeArray.size() && ( FSlateApplication::Get().GetModifierKeys().IsControlDown() == false ) )
+            if( nodeArray.Num() && ( FSlateApplication::Get().GetModifierKeys().IsControlDown() == false ) )
             {
                 mGridHUD->ClearSelection();
             }

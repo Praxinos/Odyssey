@@ -20,7 +20,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoRemoveObjects : public FOdysseyVectorU
     public:
         ~FOdysseyVectorUndoRemoveObjects();
         FOdysseyVectorUndoRemoveObjects( FOdysseyVectorGroupPaint* iScene
-                                       , const std::vector<FOdysseyVectorObject*>& iRemovedObjectArray );
+                                       , const TArray<FOdysseyVectorObject*>& iRemovedObjectArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -32,7 +32,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoRemoveObjects : public FOdysseyVectorU
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotTagInbetweener> mInbetweenerTagSnapshotBuffer;
-        std::vector<FOdysseyVectorObject*> mRemovedObjectArray;
+        TArray<FSnapshotTagInbetweener> mInbetweenerTagSnapshotBuffer;
+        TArray<FOdysseyVectorObject*> mRemovedObjectArray;
         FOdysseyVectorCell* mCell;
 };

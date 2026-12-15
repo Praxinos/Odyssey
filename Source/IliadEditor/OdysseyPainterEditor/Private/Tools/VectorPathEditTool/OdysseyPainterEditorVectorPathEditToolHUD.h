@@ -27,9 +27,9 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathEditToolHUD : publ
 
         virtual void SetCursorPosition( double iWorldX, double iWorldY );
 
-        std::vector<FOdysseyVectorPoint*>& GetHoveredPointArray();
+        TArray<FOdysseyVectorPoint*>& GetHoveredPointArray();
         void SelectObject( FOdysseyVectorGroupPaint* iScene
-                         , std::vector<FOdysseyVectorObject*>& oPickedObjectArray );
+                         , TArray<FOdysseyVectorObject*>& oPickedObjectArray );
         void SetCutLineP0( double iX, double iY );
         void SetCutLineP1(  double iX, double iY );
         FVector2D& GetCutLineP0();
@@ -50,7 +50,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathEditToolHUD : publ
                      , bool iContour );
 
     private:
-        std::vector<FOdysseyVectorPoint*> mHoveredPointArray;
+        TArray<FOdysseyVectorPoint*> mHoveredPointArray;
         UOdysseyPainterEditorVectorPathEditTool* mPathEditTool;
         BLContext mBLSelectionContext;
         BLImage mBLSelectionMask;

@@ -110,9 +110,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorPathTracer
         bool MakeBezier( bool iForce );
         bool TestBezier( FVector2D iBezier[4] );
         void Init( FOdysseyVectorGroupPaint* iScene );
-        std::vector<FTracerPoint>& GetPointBuffer();
-        std::vector<FTracerRecord>& GetRecordBuffer();
-        std::vector<FTracerEdge>& GetEdgeBuffer();
+        TArray<FTracerPoint>& GetPointBuffer();
+        TArray<FTracerRecord>& GetRecordBuffer();
+        TArray<FTracerEdge>& GetEdgeBuffer();
         FOdysseyVectorSegment* Flush( FOdysseyVectorVertex* iPreviousVertex
                                     , FOdysseyVectorVertex* iEndVertex );
         FOdysseyVectorSegment* CommitSegment( FOdysseyVectorVertex* iPreviousVertex
@@ -140,9 +140,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorPathTracer
         uint32 mPointID;
         double mSampleDistance;
         double mTracingWidth;
-        std::vector<FTracerPoint> mPointBuffer;
-        std::vector<FTracerRecord> mRecordBuffer;
-        std::vector<FTracerEdge> mEdgeBuffer;
+        TArray<FTracerPoint> mPointBuffer;
+        TArray<FTracerRecord> mRecordBuffer;
+        TArray<FTracerEdge> mEdgeBuffer;
         FVector2D mSmoothVector = FVector2D::ZeroVector;
         FTracerBezier mCandidateBezier;
         FTracerBezier mBestBezier;

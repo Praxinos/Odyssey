@@ -136,7 +136,7 @@ FInbetweenerGrid::UpdateCenterOfMass( uint32 iUpdateFlags
 
 void FInbetweenerGrid::ResetDeformation( bool iInvalidate )
 {
-    for( uint32 i = 0; i < mPointBuffer.size(); i++ )
+    for( int32 i = 0; i < mPointBuffer.Num(); i++ )
     {
         FVector2D sourcePosition = mPointBuffer[i].GetSourcePosition();
 
@@ -148,7 +148,7 @@ void FInbetweenerGrid::ResetDeformation( bool iInvalidate )
 
 void FInbetweenerGrid::Make( bool iInvalidate )
 {
-    std::vector<FVector2D> targetPositionBuffer; // stays empty
+    TArray<FVector2D> targetPositionBuffer; // stays empty
 
     Make( targetPositionBuffer, iInvalidate );
 }
@@ -165,7 +165,7 @@ SquareGridBBox( FBox2D& iBBox )
 }
 
 void
-FInbetweenerGrid::Make( const std::vector<FVector2D>& iTargetPositionBuffer
+FInbetweenerGrid::Make( const TArray<FVector2D>& iTargetPositionBuffer
                       , bool iInvalidate )
 {
     uint32 numQuadX = mBreakdown->GetInbetweenerTag()->GetGridNumQuadX();
@@ -188,8 +188,8 @@ FInbetweenerGrid::Make( const std::vector<FVector2D>& iTargetPositionBuffer
 
     mQuadArea = 0.0f;
 
-    mPointBuffer.clear();
-    mQuadBuffer.clear();
+    mPointBuffer.Empty();
+    mQuadBuffer.Empty();
 
     if( numQuadX && numQuadY )
     {
@@ -201,8 +201,8 @@ FInbetweenerGrid::Make( const std::vector<FVector2D>& iTargetPositionBuffer
         uint32 numVertexY = numQuadY + 1;
         uint32 pointID = 0;
 
-        mPointBuffer.reserve( numVertexX * numVertexY );
-        mQuadBuffer.resize( numQuadX * numQuadY );
+        mPointBuffer.Reserve( numVertexX * numVertexY );
+        mQuadBuffer.SetNum( numQuadX * numQuadY );
 
         // position vertices
         for( uint32 i = 0; i < numVertexY; i++ )
@@ -213,7 +213,7 @@ FInbetweenerGrid::Make( const std::vector<FVector2D>& iTargetPositionBuffer
                 double u = std::clamp<double>( ( x - mGridBBox.Min.X ) / mGridBBox.GetSize().X, 0.0f, 1.0f );
                 double v = std::clamp<double>( ( y - mGridBBox.Min.Y ) / mGridBBox.GetSize().Y, 0.0f, 1.0f );
 
-                FInbetweenerPoint& point = mPointBuffer.emplace_back( this, x, y, u, v );
+                FInbetweenerPoint& point = mPointBuffer.Emplace_GetRef( this, x, y, u, v );
 
                 point.SetTargetPosition( x, y, iInvalidate );
 
@@ -224,9 +224,9 @@ FInbetweenerGrid::Make( const std::vector<FVector2D>& iTargetPositionBuffer
             x = mGridBBox.Min.X;
         }
 
-        if( iTargetPositionBuffer.size() /*== mPointBuffer.size()*/ )
+        if( iTargetPositionBuffer.Num() /*== mPointBuffer.Num()*/ )
         {
-            for( uint32 i = 0; i < mPointBuffer.size(); i++ )
+            for( int32 i = 0; i < mPointBuffer.Num(); i++ )
             {
                 mPointBuffer[i].SetTargetPosition( iTargetPositionBuffer[i].X
                                                  , iTargetPositionBuffer[i].Y
@@ -254,7 +254,7 @@ FInbetweenerGrid::Make( const std::vector<FVector2D>& iTargetPositionBuffer
             }
         }
 
-        mQuadArea = ( mGridBBox.GetSize().X * mGridBBox.GetSize().Y ) / mQuadBuffer.size();
+        mQuadArea = ( mGridBBox.GetSize().X * mGridBBox.GetSize().Y ) / mQuadBuffer.Num();
 
 /*
         if( iInvalidate )
@@ -298,9 +298,9 @@ FInbetweenerGrid::DeformPoints( FInterpolatedObject* iInterpolatedObject
                               , FInbetweenerChart::Inbetween *iInbetween
                               , eInbetweenerPointPositionType iPositionType )
 {
-    std::vector<FInterpolatedPath::PointGeometry>& interpolatedPointGeometryBuffer = iInterpolatedObject->GetInterpolatedPointGeometryBuffer();
+    TArray<FInterpolatedPath::PointGeometry>& interpolatedPointGeometryBuffer = iInterpolatedObject->GetInterpolatedPointGeometryBuffer();
     FOdysseyVectorObject* owner = mBreakdown->GetInbetweenerTag()->GetOwner();
-    uint32 pointCount = iInterpolatedObject->GetInterpolatedPointBuffer().size();
+    uint32 pointCount = iInterpolatedObject->GetInterpolatedPointBuffer().Num();
     uint32 inbetweenAbsoluteIndex = iInbetween->GetIndexInInbetweener();
     uint32 skippedOffset = ( inbetweenAbsoluteIndex * pointCount );
     BLMatrix2D conversionMatrix = iInterpolatedObject->GetOriginalObject()->GetInverseWorldMatrix();
@@ -323,7 +323,7 @@ void
 FInbetweenerGrid::DeformObjects( FInbetweenerChart::Inbetween *iInbetween
                                , eInbetweenerPointPositionType iPositionType )
 {
-    std::vector<FInterpolatedObject*>& interpolatedObjectArray = mBreakdown->GetInbetweenerTag()->GetInterpolatedObjectArray();
+    TArray<FInterpolatedObject*>& interpolatedObjectArray = mBreakdown->GetInbetweenerTag()->GetInterpolatedObjectArray();
 
     for( FInterpolatedObject* interpolatedObject : interpolatedObjectArray )
     {
@@ -360,38 +360,38 @@ FInbetweenerGrid::GetQuadIndex( const FVector2D& iLocalCoords )
 }
 
 void
-FInbetweenerGrid::SetGeometry( const std::vector<FVector2D>& iGeometry
+FInbetweenerGrid::SetGeometry( const TArray<FVector2D>& iGeometry
                              , eInbetweenerPointPositionType iPositionType
                              , bool iInvalidate )
 {
-    for( uint32 i = 0; i < mPointBuffer.size(); i++ )
+    for( int32 i = 0; i < mPointBuffer.Num(); i++ )
     {
         mPointBuffer[i].SetPosition( iPositionType, iGeometry[i].X, iGeometry[i].Y, iInvalidate );
     }
 }
 
 void
-FInbetweenerGrid::GetGeometry( std::vector<FVector2D>& oGeometry
+FInbetweenerGrid::GetGeometry( TArray<FVector2D>& oGeometry
                              , eInbetweenerPointPositionType iPositionType )
 {
-    oGeometry.clear( );
-    oGeometry.reserve( mPointBuffer.size() );
+    oGeometry.Empty( );
+    oGeometry.Reserve( mPointBuffer.Num() );
 
     for( FInbetweenerPoint& point : mPointBuffer )
     {
         uint32 pointIndex = point.GetIndex();
 
-        oGeometry.emplace_back( point.GetPosition( iPositionType ) );
+        oGeometry.Emplace( point.GetPosition( iPositionType ) );
     }
 }
 
-std::vector<FInbetweenerQuad>&
+TArray<FInbetweenerQuad>&
 FInbetweenerGrid::GetQuadBuffer()
 {
     return mQuadBuffer;
 }
 
-std::vector<FInbetweenerPoint>&
+TArray<FInbetweenerPoint>&
 FInbetweenerGrid::GetPointBuffer()
 {
     return mPointBuffer;
@@ -433,12 +433,12 @@ FInbetweenerGrid::ComputePStar( FInbetweenerPoint* iTriangle[3]
 }
 
 void
-FInbetweenerGrid::GetValidRouteArray( std::vector<FInbetweenerRoute*>& oValidRouteArray )
+FInbetweenerGrid::GetValidRouteArray( TArray<FInbetweenerRoute*>& oValidRouteArray )
 {
-    std::list<FInbetweenerRoute*>& routeList = mBreakdown->GetInbetweenerTag()->GetRouteList();
+    TArray<FInbetweenerRoute*>& routeList = mBreakdown->GetInbetweenerTag()->GetRouteList();
 
-    oValidRouteArray.clear();
-    oValidRouteArray.reserve( routeList.size() );
+    oValidRouteArray.Empty();
+    oValidRouteArray.Reserve( routeList.Num() );
 
     for( FInbetweenerRoute* route : routeList )
     {
@@ -446,7 +446,7 @@ FInbetweenerGrid::GetValidRouteArray( std::vector<FInbetweenerRoute*>& oValidRou
         {
             if( mQuadBuffer[route->GetQuadIndex()].IsLinked() )
             {
-                oValidRouteArray.emplace_back( route );
+                oValidRouteArray.Emplace( route );
             }
         }
     }
@@ -461,7 +461,7 @@ FInbetweenerGrid::PrecomputeARAPInterpolation()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FInbetweenerGrid::PrecomputeARAPInterpolation);
 
-    std::vector<FInbetweenerRoute*> validRouteArray;
+    TArray<FInbetweenerRoute*> validRouteArray;
     uint32 usedQuadCount = mBreakdown->GetInbetweenerTag()->GetUsedQuadCount();
     uint32 usedPointCount = mBreakdown->GetInbetweenerTag()->GetUsedPointCount();
     uint32 P_rows = 8 * usedQuadCount; // P_rows
@@ -524,7 +524,7 @@ FInbetweenerGrid::PrecomputeARAPInterpolation()
     }
 
     // Assembling LHS (with constraint)
-    uint32 constraintCount = validRouteArray.size() > 0 ? validRouteArray.size() : 1;
+    uint32 constraintCount = validRouteArray.Num() > 0 ? validRouteArray.Num() : 1;
     uint32 idx = usedPointCount;
     Eigen::SparseMatrix<double, Eigen::ColMajor> PTP = mPt * mW.asDiagonal() * P;
     // Left Hand Side is a square matrix
@@ -535,7 +535,7 @@ FInbetweenerGrid::PrecomputeARAPInterpolation()
     // TODO: is there a more efficient way to do this than using the intermediate var PTP?
     LHS.innerVectors( 0, usedPointCount ) = PTP.innerVectors( 0, usedPointCount );
 
-    if ( validRouteArray.size() == 0 )
+    if ( validRouteArray.Num() == 0 )
     {
         float constraintMean = usedPointCount ? 1.0f / usedPointCount : 0.0f;
 
@@ -710,7 +710,7 @@ FInbetweenerGrid::ComputeARAPInterpolation( FInbetweenerChart::Inbetween* iInbet
 
     uint32 usedQuadCount = mBreakdown->GetInbetweenerTag()->GetUsedQuadCount();
     uint32 usedPointCount = mBreakdown->GetInbetweenerTag()->GetUsedPointCount();
-    std::vector<FInbetweenerRoute*> validRouteArray;
+    TArray<FInbetweenerRoute*> validRouteArray;
 
     GetValidRouteArray( validRouteArray );
 
@@ -747,14 +747,14 @@ FInbetweenerGrid::ComputeARAPInterpolation( FInbetweenerChart::Inbetween* iInbet
     }
 
     // Assembling final RHS matrix and concatenating constraints values
-    unsigned int constraintCount = validRouteArray.size() > 0 ? validRouteArray.size() : 1;
+    unsigned int constraintCount = validRouteArray.Num() > 0 ? validRouteArray.Num() : 1;
     unsigned int idx = usedPointCount;
     Eigen::MatrixXd PTAD( usedPointCount + constraintCount, 2 );
 
     PTAD.block( 0, 0, usedPointCount, 2 ) = mPt * mW.asDiagonal() * A.transpose();
 
     // Main constraint (linear interp of center of mass)
-    if ( validRouteArray.size() == 0 )
+    if ( validRouteArray.Num() == 0 )
     {
         // get grid center of mass in their respective boundary space
         BLPoint sourceCenterOfMass = mBreakdown->GetSourceLocalMatrix().map_point( mSourceCenterOfMass.X

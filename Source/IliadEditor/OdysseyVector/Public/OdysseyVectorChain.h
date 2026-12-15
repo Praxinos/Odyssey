@@ -47,7 +47,7 @@ struct FWayPoint
     FOdysseyVectorVertex* vertex;
     uint32 flags;
     double t;
-    std::vector<FWayFragment*> fragmentArray;
+    TArray<FWayFragment*> fragmentArray;
 
     // WayPoint flags
     static const uint32 Original           = ( 1 << 0 );
@@ -66,7 +66,7 @@ struct FWayPoint
         vertex = iVertex;
         flags = iWayPointFlags;
 
-        fragmentArray.reserve( 2 );
+        fragmentArray.Reserve( 2 );
     }
 
     FWayPoint( FOdysseyVectorVertex* iVertex
@@ -79,7 +79,7 @@ struct FWayPoint
         flags = iWayPointFlags;
         t = iT;
 
-        fragmentArray.reserve( 2 );
+        fragmentArray.Reserve( 2 );
     }
 };
 
@@ -132,29 +132,29 @@ class FOdysseyVectorChain
         friend class FOdysseyVectorPath;
         friend class FOdysseyVectorGroupPaint;
 
-        std::vector<FOdysseyVectorVertex*>& GetVertexArray();
-        std::vector<FOdysseyVectorSegment*>& GetSegmentArray();
+        TArray<FOdysseyVectorVertex*>& GetVertexArray();
+        TArray<FOdysseyVectorSegment*>& GetSegmentArray();
 
-        void IterateSegments( std::function<bool( FOdysseyVectorVertex*, FOdysseyVectorSegment*)> iCallback );
-        void IterateSections( std::function<bool( FOdysseyVectorVertex*, FOdysseyVectorSection*)> iCallback );
+        void IterateSegments( TFunction<bool( FOdysseyVectorVertex*, FOdysseyVectorSegment*)> iCallback );
+        void IterateSections( TFunction<bool( FOdysseyVectorVertex*, FOdysseyVectorSection*)> iCallback );
         static void ExtendErasedSection( FOdysseyVectorPath* iPath, FSectionLinkInfo* iLastSectionInfo );
 
-        void ParseWayPoints( std::vector<FWayPoint>& iWayPointArray
-                           , std::vector<FWayFragment>& iWayFragmentArray
-                           , std::vector<FOdysseyVectorObject*>& oAddedPathArray
-                           , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                           , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                           , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                           , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+        void ParseWayPoints( TArray<FWayPoint>& iWayPointArray
+                           , TArray<FWayFragment>& iWayFragmentArray
+                           , TArray<FOdysseyVectorObject*>& oAddedPathArray
+                           , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                           , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                           , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                           , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                            , bool iSplit );
 
     private :
-        bool EraseSections( std::vector<FWayPoint>& oWayPointArray
-                          , std::vector<FWayFragment>& oWayFragmentArray );
+        bool EraseSections( TArray<FWayPoint>& oWayPointArray
+                          , TArray<FWayFragment>& oWayFragmentArray );
 
         bool EraseSegments( BLImageData* iImageData
-                          , std::vector<FWayPoint>& oWayPointArray
-                          , std::vector<FWayFragment>& oWayFragmentArray );
+                          , TArray<FWayPoint>& oWayPointArray
+                          , TArray<FWayFragment>& oWayFragmentArray );
         uint8 GetAlpha( int32 iX, int32 iY, BLImageData* iImageData );
         bool CheckContrast( uint8 iAlphaValue0, uint8 iAlphaValue1 );
 
@@ -169,37 +169,37 @@ class FOdysseyVectorChain
                                        , double iT1
                                        , double iRadius1
                                        , BLImageData* iImageData
-                                       , std::vector<FWayPoint>& oWayPointBuffer
-                                       , std::vector<FMetaFragment>& oMetaFragmentBuffer
+                                       , TArray<FWayPoint>& oWayPointBuffer
+                                       , TArray<FMetaFragment>& oMetaFragmentBuffer
                                        , FOdysseyVectorVertex* iChainVertex
                                        , FOdysseyVectorSegment* iSegment
                                        , bool iRevert );
 
         bool Trace( BLImageData* iImageData
-                  , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                  , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                  , std::vector<FWayPoint>& oWayPointArray
-                  , std::vector<FWayFragment>& oWayFragmentArray );
+                  , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                  , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                  , TArray<FWayPoint>& oWayPointArray
+                  , TArray<FWayFragment>& oWayFragmentArray );
         bool PickSection( FOdysseyVectorSection* iSection, const BLImageData& iMaskData );
-        //bool PickSections( std::vector<FOdysseyVectorSection*>& oPickedSectionArray );
+        //bool PickSections( TArray<FOdysseyVectorSection*>& oPickedSectionArray );
 
         void GetSections( FOdysseyVectorVertex* iVertex
                         , FOdysseyVectorPath* iPath
-                        , std::vector<FOdysseyVectorSection*>& oSectionArray );
+                        , TArray<FOdysseyVectorSection*>& oSectionArray );
         void GetSections( FOdysseyVectorVertexIntersection* iIntersectionVertex
                         , FOdysseyVectorSegment* iSegment
-                        , std::vector<FOdysseyVectorSection*>& oSectionArray );
+                        , TArray<FOdysseyVectorSection*>& oSectionArray );
         static eVertexAdditionFlags VertexAdditionPolicy( FWayPoint* iWayPoint, bool iSplit );
         static eSegmentAdditionFlags SegmentAdditionPolicy( FWayFragment* iFragment, bool iSplit );
         static FWayFragment* GetStartFragment( FWayFragment* iFragment );
         void VertexToWaypoint( BLImageData* iImageData
                              , FOdysseyVectorVertex* iVertex
-                             , std::vector<FWayPoint>& oWayPointArray );
+                             , TArray<FWayPoint>& oWayPointArray );
 
     private :
         FOdysseyVectorPath* mPath;
-        std::vector<FOdysseyVectorVertex*> mVertexArray;
-        std::vector<FOdysseyVectorSegment*> mSegmentArray;
+        TArray<FOdysseyVectorVertex*> mVertexArray;
+        TArray<FOdysseyVectorSegment*> mSegmentArray;
         double mLength;
         FBox2D mBBox = FBox2D( ForceInit );
 };

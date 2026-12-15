@@ -62,7 +62,7 @@ FOdysseyPainterEditorVectorChartToolHUD::Reset()
     }
 }
 
-std::list<FInbetweenerBreakdown*>&
+TArray<FInbetweenerBreakdown*>&
 FOdysseyPainterEditorVectorChartToolHUD::GetBreakdownList()
 {
     return mBreakdownList;
@@ -73,7 +73,7 @@ FOdysseyPainterEditorVectorChartToolHUD::UpdateBreakdownList()
 {
     uint32 cellIndex = mBaseTool->GetWorkingCell()->GetIndex();
 
-    mBreakdownList.clear();
+    mBreakdownList.Empty();
 
     for( FOdysseyVectorTag* tag : mBaseTool->GetWorkingCell()->GetLayer()->GetSharedTagList() )
     {
@@ -95,7 +95,7 @@ FOdysseyPainterEditorVectorChartToolHUD::UpdateBreakdownList()
                         if( ( relativeDrawingIndex >= (int32)sourceDrawingIndex )
                          && ( relativeDrawingIndex <= (int32)targetDrawingIndex ) )
                         {
-                            mBreakdownList.push_back( breakdown );
+                            mBreakdownList.Add( breakdown );
 
                             return; // display chart only for a single breakdown
                         }
@@ -103,7 +103,7 @@ FOdysseyPainterEditorVectorChartToolHUD::UpdateBreakdownList()
 
                     if( mChartTool->ChartType == eChartType::Full )
                     {
-                        mBreakdownList.push_back( breakdown );
+                        mBreakdownList.Add( breakdown );
                     }
                 }
             }

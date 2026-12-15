@@ -30,13 +30,13 @@ FInterpolatedObject::GetRelativeMatrix()
     return mRelativeMatrix;
 }
 
-std::vector<FInterpolatedObject::PointGeometry>&
+TArray<FInterpolatedObject::PointGeometry>&
 FInterpolatedObject::GetInterpolatedPointGeometryBuffer()
 {
     return mInterpolatedPointGeometryBuffer;
 }
 
-std::vector<FInterpolatedPoint>&
+TArray<FInterpolatedPoint>&
 FInterpolatedObject::GetInterpolatedPointBuffer()
 {
     return mInterpolatedPointBuffer;

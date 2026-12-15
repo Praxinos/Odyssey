@@ -15,14 +15,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPathStitch : public FOdysseyVectorUndo
     public:
         ~FOdysseyVectorUndoPathStitch();
         FOdysseyVectorUndoPathStitch( FOdysseyVectorGroupPaint* iScene
-                                    , std::vector<FOdysseyVectorPath*>& iRemovedPathArray
-                                    , std::vector<FOdysseyVectorVertex*>& iRemovedVertexArray
-                                    , std::vector<FOdysseyVectorSegment*>& iRemovedSegmentArray
-                                    , std::vector<FOdysseyVectorPath*>& iAddedPathArray
-                                    , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                    , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray
-                                    , std::vector<FOdysseyVectorVertex*>& iMergedVertexArray
-                                    , std::vector<FOdysseyVectorSegment*>& iMergedSegmentArray );
+                                    , TArray<FOdysseyVectorPath*>& iRemovedPathArray
+                                    , TArray<FOdysseyVectorVertex*>& iRemovedVertexArray
+                                    , TArray<FOdysseyVectorSegment*>& iRemovedSegmentArray
+                                    , TArray<FOdysseyVectorPath*>& iAddedPathArray
+                                    , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                    , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray
+                                    , TArray<FOdysseyVectorVertex*>& iMergedVertexArray
+                                    , TArray<FOdysseyVectorSegment*>& iMergedSegmentArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -36,6 +36,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPathStitch : public FOdysseyVectorUndo
     private:
         //FOdysseyVectorPath* mPath;
         //FOdysseyVectorPath* mMergedPath;
-        std::vector<FOdysseyVectorVertex*> mMergedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mMergedSegmentArray;
+        TArray<FOdysseyVectorVertex*> mMergedVertexArray;
+        TArray<FOdysseyVectorSegment*> mMergedSegmentArray;
 };

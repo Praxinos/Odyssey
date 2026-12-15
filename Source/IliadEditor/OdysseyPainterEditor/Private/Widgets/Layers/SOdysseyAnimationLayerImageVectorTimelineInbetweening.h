@@ -6,7 +6,6 @@
 #include "CoreMinimal.h"
 #include "Components/ListView.h"
 
-#include <list>
 
 //#include "OdysseyLighttable.h"
 
@@ -59,7 +58,7 @@ class SOdysseyAnimationLayerImageVectorTimelineInbetweening
         void RemoveBreakdown();
         void ChangeDirection();
         void ShowHideTarget();
-        void GetSelectedInbetweenerTags( std::list<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList );
+        void GetSelectedInbetweenerTags( TArray<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList );
         void MapActionsToCommandList();
         void OnVectorSceneNotify( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
                                 , uint32 iUpdateFlags );

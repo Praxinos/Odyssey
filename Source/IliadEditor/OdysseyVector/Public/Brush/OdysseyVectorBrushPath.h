@@ -27,5 +27,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorBrushPath : public FOdysseyVectorBrushObje
                          , uint64 iDrawingFlags ) override ;
 
     private:
-        std::vector<FOdysseyVectorBrushSegment> mBrushSegmentBuffer;
+        TArray<FOdysseyVectorBrushSegment> mBrushSegmentBuffer;
 };

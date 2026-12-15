@@ -19,26 +19,26 @@ FOdysseyVectorUndoTagInbetweenerBreakdownAlter::FOdysseyVectorUndoTagInbetweener
                                                                                               , FOdysseyVectorTagInbetweener* iInbetweenerTag )
     : FOdysseyVectorUndo( iSharedEnv )
 {
-    mInbetweenerTagSnapshotBuffer.emplace_back(  iInbetweenerTag
-                                              , FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
-                                              , ( FSnapshotFlags::Breakdown::GRIDGEOMETRY
-                                                | FSnapshotFlags::Breakdown::CHART )
-                                              , ( FSnapshotFlags::Route::TRAJECTORIES
-                                                | FSnapshotFlags::Route::STEPS )
-                                              , ( FSnapshotFlags::Trajectory::BEZIER
-                                                | FSnapshotFlags::Trajectory::WAYPOINTS ) )
-                                              .RecordState(  eSnapshotState::Initial );
+    mInbetweenerTagSnapshotBuffer.Emplace_GetRef(  iInbetweenerTag
+                                                , FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
+                                                , ( FSnapshotFlags::Breakdown::GRIDGEOMETRY
+                                                  | FSnapshotFlags::Breakdown::CHART )
+                                                , ( FSnapshotFlags::Route::TRAJECTORIES
+                                                  | FSnapshotFlags::Route::STEPS )
+                                                , ( FSnapshotFlags::Trajectory::BEZIER
+                                                  | FSnapshotFlags::Trajectory::WAYPOINTS ) )
+                                                .RecordState(  eSnapshotState::Initial );
 }
 
 FOdysseyVectorUndoTagInbetweenerBreakdownAlter::FOdysseyVectorUndoTagInbetweenerBreakdownAlter( FOdysseyVectorLayer* iSharedEnv
-                                                                                              , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                                              , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndo( iSharedEnv )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace_GetRef( inbetweenerTag
                                                  , FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
                                                  , ( FSnapshotFlags::Breakdown::GRIDGEOMETRY
                                                    | FSnapshotFlags::Breakdown::CHART )
@@ -47,26 +47,6 @@ FOdysseyVectorUndoTagInbetweenerBreakdownAlter::FOdysseyVectorUndoTagInbetweener
                                                  , ( FSnapshotFlags::Trajectory::BEZIER
                                                    | FSnapshotFlags::Trajectory::WAYPOINTS ) )
                                                  .RecordState(  eSnapshotState::Initial );
-    }
-}
-
-FOdysseyVectorUndoTagInbetweenerBreakdownAlter::FOdysseyVectorUndoTagInbetweenerBreakdownAlter( FOdysseyVectorLayer* iSharedEnv
-                                                                                              , const std::list<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList )
-    : FOdysseyVectorUndo( iSharedEnv )
-{
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagList.size() );
-
-    for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagList )
-    {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
-                                                 , FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
-                                                 , ( FSnapshotFlags::Breakdown::GRIDGEOMETRY
-                                                   | FSnapshotFlags::Breakdown::CHART )
-                                                 , ( FSnapshotFlags::Route::TRAJECTORIES
-                                                   | FSnapshotFlags::Route::STEPS )
-                                                 , ( FSnapshotFlags::Trajectory::BEZIER
-                                                   | FSnapshotFlags::Trajectory::WAYPOINTS ) )
-                                                 .RecordState( eSnapshotState::Initial );
     }
 }
 

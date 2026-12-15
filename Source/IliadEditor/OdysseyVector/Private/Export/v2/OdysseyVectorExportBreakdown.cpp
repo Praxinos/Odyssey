@@ -69,7 +69,7 @@ FOdysseyVectorExportV2::WriteBreakdownGridGeometry( FInbetweenerBreakdown& iBrea
                             , Ar
                             , [&iBreakdown](FArchive &Ar) -> void
     {
-        std::vector<FInbetweenerPoint>& gridPointbuffer = iBreakdown.GetGrid()->GetPointBuffer();
+        TArray<FInbetweenerPoint>& gridPointbuffer = iBreakdown.GetGrid()->GetPointBuffer();
 
         for( FInbetweenerPoint& point : gridPointbuffer )
         {

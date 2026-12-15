@@ -395,7 +395,7 @@ class ODYSSEYVECTOR_API FSnapshotTrajectory
         bool inited;
         FVector2D handleDirection[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         double handleLengthRatio[2];
-        std::vector<float> waypointSpacingBuffer;
+        TArray<float> waypointSpacingBuffer;
 
         State() { inited = false; }
     };
@@ -411,7 +411,7 @@ class ODYSSEYVECTOR_API FSnapshotTrajectory
         void Clean( eSnapshotState iKeepState );
 
         static void WaypointSpacingToArray( FInbetweenerTrajectory* iTrajectory
-                                          , std::vector<float>& oSpacingBuffer );
+                                          , TArray<float>& oSpacingBuffer );
 
         // copy constructor  for safe copies, as we delete states on destruction
         // each copy need its own allocated pointers to those states.
@@ -542,8 +542,8 @@ class ODYSSEYVECTOR_API FSnapshotRoute
         uint64 mTrajectorySnapshotFlags;
         State* mInitialState;
         State* mAlteredState;
-        std::vector<FSnapshotTrajectory> mTrajectorySnapshotBuffer;
-        std::vector<FSnapshotStep> mStepSnapshotBuffer;
+        TArray<FSnapshotTrajectory> mTrajectorySnapshotBuffer;
+        TArray<FSnapshotStep> mStepSnapshotBuffer;
 };
 
 class ODYSSEYVECTOR_API FSnapshotInbetweenerChart
@@ -551,7 +551,7 @@ class ODYSSEYVECTOR_API FSnapshotInbetweenerChart
     struct State
     {
         bool inited;
-        std::vector<float> spacing;
+        TArray<float> spacing;
         FVector2D HUDBezier[3] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
 
         State() { inited = false; }
@@ -599,7 +599,7 @@ class ODYSSEYVECTOR_API FSnapshotInbetweenerBreakdown
     {
         bool inited;
         uint32 target;
-        std::vector<FVector2D> gridGeometry;
+        TArray<FVector2D> gridGeometry;
         double translationX;
         double translationY;
         double rotation;
@@ -726,8 +726,8 @@ class ODYSSEYVECTOR_API FSnapshotTagInbetweener
         uint64 mTrajectorySnapshotFlags;
         State* mInitialState;
         State* mAlteredState;
-        std::vector<FSnapshotInbetweenerBreakdown> mBreakdownSnapshotBuffer;
-        std::vector<FSnapshotRoute> mRouteSnapshotBuffer;
+        TArray<FSnapshotInbetweenerBreakdown> mBreakdownSnapshotBuffer;
+        TArray<FSnapshotRoute> mRouteSnapshotBuffer;
 };
 
 class ODYSSEYVECTOR_API FSnapshotObject
@@ -808,11 +808,11 @@ class ODYSSEYVECTOR_API FSnapshotPath : public FSnapshotObject
     {
         bool inited;
 
-        std::vector<FSnapshotVertex> vertexSnapshotBuffer;
-        std::vector<FSnapshotSegmentCubic> cubicSegmentSnapshotBuffer;
-        std::list<FOdysseyVectorVertex*> selectedVertexList;
-        std::list<FOdysseyVectorVertex*> topologyVertexList;
-        std::list<FOdysseyVectorSegment*> topologySegmentList;
+        TArray<FSnapshotVertex> vertexSnapshotBuffer;
+        TArray<FSnapshotSegmentCubic> cubicSegmentSnapshotBuffer;
+        TArray<FOdysseyVectorVertex*> selectedVertexList;
+        TArray<FOdysseyVectorVertex*> topologyVertexList;
+        TArray<FOdysseyVectorSegment*> topologySegmentList;
         FOdysseyVectorBrush brush;
         eVectorPathJointType jointType;
         double miterLimit;
@@ -909,7 +909,7 @@ class ODYSSEYVECTOR_API FSnapshotGroupPaint : public FSnapshotGroup
     {
         bool inited;
 
-        std::list<FOdysseyVectorBucket*> selectedBucketList;
+        TArray<FOdysseyVectorBucket*> selectedBucketList;
         bool painted;
         bool monochrome;
         FColor monochromeColor;
@@ -920,7 +920,7 @@ class ODYSSEYVECTOR_API FSnapshotGroupPaint : public FSnapshotGroup
         eSegmentExtensionScheme segmentExtensionScheme;
         eGapDetectionScheme gapDetectionScheme;
         bool segmentExtensionSimplified;
-        std::vector<FSnapshotBucket> bucketSnapshotBuffer;
+        TArray<FSnapshotBucket> bucketSnapshotBuffer;
         bool intersectsCanvas;
 
         State() { inited = false; }
@@ -966,7 +966,7 @@ class ODYSSEYVECTOR_API FSnapshotCell : public FSnapshotObject
 {
     struct State
     {
-        std::vector<FOdysseyVectorObject*> selectedObjectArray;
+        TArray<FOdysseyVectorObject*> selectedObjectArray;
         bool inited;
 
         State() { inited = false; }
@@ -1030,10 +1030,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndo : public FCommandChange
         // usefull for undos that are "standalone"
         void SetUpdateViaDelegation( bool iUpdateViaDelegation );
 
-        void GetInbetweenerTagList( const std::list<FOdysseyVectorObject*>& iObjectList
-                                  , std::list<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList );
-        void GetInbetweenerTagList( const std::vector<FOdysseyVectorObject*>& iObjectArray
-                                  , std::list<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList );
+        void GetInbetweenerTagList( const TArray<FOdysseyVectorObject*>& iObjectArray
+                                  , TArray<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList );
         virtual void Begin(){};
         virtual void End(){};
 
@@ -1046,7 +1044,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndo : public FCommandChange
 
     protected:
         bool mApplied;
-        std::list<FOdysseyVectorCell*> mRootList; // list of engines that need to be redrawn
+        TArray<FOdysseyVectorCell*> mRootList; // list of engines that need to be redrawn
         FOdysseyVectorLayer* mLayer;
         bool bUpdateViaDelegation;
 };

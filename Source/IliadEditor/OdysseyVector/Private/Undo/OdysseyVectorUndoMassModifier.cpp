@@ -21,7 +21,7 @@ FOdysseyVectorUndoMassModifier::~FOdysseyVectorUndoMassModifier()
 }
 
 FOdysseyVectorUndoMassModifier::FOdysseyVectorUndoMassModifier( FOdysseyVectorLayer* iLayer
-                                                              , const std::list<FOdysseyVectorObject*>& iObjectList
+                                                              , const TArray<FOdysseyVectorObject*>& iObjectList
                                                               , const FName& iCategoryName
                                                               , const FName& iMemberPropertyName
                                                               , const FName& iPropertyName
@@ -30,15 +30,15 @@ FOdysseyVectorUndoMassModifier::FOdysseyVectorUndoMassModifier( FOdysseyVectorLa
 {
     if( iSavePaths )
     {
-        mPathSnapshotArray.reserve( iObjectList.size() );
+        mPathSnapshotArray.Reserve( iObjectList.Num() );
 
         for( FOdysseyVectorObject* vectorObject : iObjectList )
         {
             if( vectorObject->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
             {
-                mPathSnapshotArray.emplace_back( static_cast<FOdysseyVectorPath*>(vectorObject)
-                                               , FSnapshotFlags::Object::Path::VERTICES
-                                               , eSnapshotState::Initial );
+                mPathSnapshotArray.Emplace( static_cast<FOdysseyVectorPath*>(vectorObject)
+                                          , FSnapshotFlags::Object::Path::VERTICES
+                                          , eSnapshotState::Initial );
             }
         }
     }

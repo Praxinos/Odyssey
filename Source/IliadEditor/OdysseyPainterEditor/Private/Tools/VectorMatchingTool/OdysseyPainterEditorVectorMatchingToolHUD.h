@@ -30,9 +30,9 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorMatchingToolHUD : publ
                              , double iWorldX
                              , double iWorldY
                              , double iRadius
-                             , std::vector<FInbetweenerPoint*>& oPointArray
-                             , std::vector<float>& oDistanceArray
-                             , std::vector<FInbetweenerGrid*>& oGridArray );
+                             , TArray<FInbetweenerPoint*>& oPointArray
+                             , TArray<float>& oDistanceArray
+                             , TArray<FInbetweenerGrid*>& oGridArray );
 
     private:
         void DrawPaths( BLContext* iBLContext, FOdysseyVectorTagInbetweener* iInbetweenerTag );

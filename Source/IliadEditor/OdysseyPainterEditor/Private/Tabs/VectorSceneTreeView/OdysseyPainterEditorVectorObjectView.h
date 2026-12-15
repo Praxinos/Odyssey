@@ -74,10 +74,10 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorObjectView : public UO
         ~UOdysseyPainterEditorVectorObjectView();
         UOdysseyPainterEditorVectorObjectView();
 
-        void Update( TSharedPtr<FOdysseyVectorLayer> iLayer, const std::list<FOdysseyVectorObject*>& iFocusedObjectList );
+        void Update( TSharedPtr<FOdysseyVectorLayer> iLayer, const TArray<FOdysseyVectorObject*>& iFocusedObjectList );
         void PostEditChangeProperty( FPropertyChangedEvent& PropertyChangedEvent ) override;
 
-        void ValidateProperties( const std::list<FOdysseyVectorObject*>& iObjectList
+        void ValidateProperties( const TArray<FOdysseyVectorObject*>& iObjectList
                                , bool iClearBits );
 
         // Pointer to the layer (useful to retrieve palette sets needed by FOdysseyVectorObjectViewPaletteCustomization)
@@ -99,7 +99,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorObjectView : public UO
 
 
 
-        virtual void ImportParam( const std::list<FOdysseyVectorObject*>& iFocusedObjectList );
+        virtual void ImportParam( const TArray<FOdysseyVectorObject*>& iFocusedObjectList );
         virtual void PropertyChanged( const FName& iPropertyName
                                     , const FName& iMemberPropertyName
                                     , const FName& iCategory );

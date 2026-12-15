@@ -65,10 +65,10 @@ UOdysseyPainterEditorVectorObjectView::ImportParamFromOtherView( UOdysseyPainter
 }
 
 void
-UOdysseyPainterEditorVectorObjectView::ImportParam( const std::list<FOdysseyVectorObject*>& iFocusedObjectList )
+UOdysseyPainterEditorVectorObjectView::ImportParam( const TArray<FOdysseyVectorObject*>& iFocusedObjectList )
 {
     // Only first
-    FOdysseyVectorObject* focusedObject = iFocusedObjectList.size() > 0 ? iFocusedObjectList.front() : nullptr;
+    FOdysseyVectorObject* focusedObject = iFocusedObjectList.Num() > 0 ? iFocusedObjectList[0] : nullptr;
     if( focusedObject )
     {
         // Category "Identity"
@@ -121,7 +121,7 @@ UOdysseyPainterEditorVectorObjectView::ImportParam( const std::list<FOdysseyVect
 
 void
 UOdysseyPainterEditorVectorObjectView::Update( TSharedPtr<FOdysseyVectorLayer> iLayer
-                                             , const std::list<FOdysseyVectorObject*>& iFocusedObjectList )
+                                             , const TArray<FOdysseyVectorObject*>& iFocusedObjectList )
 {
     ImportParam( iFocusedObjectList );
 
@@ -287,7 +287,7 @@ UOdysseyPainterEditorVectorObjectView::ApplyPropertyBits( FOdysseyVectorObject* 
 }
 
 void
-UOdysseyPainterEditorVectorObjectView::ValidateProperties( const std::list<FOdysseyVectorObject*>& iObjectList
+UOdysseyPainterEditorVectorObjectView::ValidateProperties( const TArray<FOdysseyVectorObject*>& iObjectList
                                                          , bool iClearBits )
 {
     TSet<FOdysseyVectorCell*> cellSet;

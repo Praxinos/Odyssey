@@ -40,7 +40,7 @@ UOdysseyPainterEditorVectorGroupView::ImportParamFromOtherView( UOdysseyPainterE
 }
 
 void
-UOdysseyPainterEditorVectorGroupView::ImportParam( const std::list<FOdysseyVectorObject*>& iFocusedObjectList )
+UOdysseyPainterEditorVectorGroupView::ImportParam( const TArray<FOdysseyVectorObject*>& iFocusedObjectList )
 {
     Super::ImportParam( iFocusedObjectList );
 

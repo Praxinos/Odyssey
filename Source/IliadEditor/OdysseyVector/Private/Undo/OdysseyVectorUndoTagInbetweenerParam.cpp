@@ -16,7 +16,7 @@ FOdysseyVectorUndoTagInbetweenerParam::~FOdysseyVectorUndoTagInbetweenerParam()
 }
 
 FOdysseyVectorUndoTagInbetweenerParam::FOdysseyVectorUndoTagInbetweenerParam( FOdysseyVectorGroupPaint* iScene
-                                                                            , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                            , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
 }
@@ -26,14 +26,14 @@ FOdysseyVectorUndoTagInbetweenerWithThickness::~FOdysseyVectorUndoTagInbetweener
 }
 
 FOdysseyVectorUndoTagInbetweenerWithThickness::FOdysseyVectorUndoTagInbetweenerWithThickness( FOdysseyVectorGroupPaint* iScene
-                                                                                            , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                                            , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , FSnapshotFlags::Tag::Inbetweener::WITHTHICKNESS
                                                  , 0
                                                  , 0
@@ -47,14 +47,14 @@ FOdysseyVectorUndoTagInbetweenerConstantWidth::~FOdysseyVectorUndoTagInbetweener
 }
 
 FOdysseyVectorUndoTagInbetweenerConstantWidth::FOdysseyVectorUndoTagInbetweenerConstantWidth( FOdysseyVectorGroupPaint* iScene
-                                                                                            , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                                            , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , FSnapshotFlags::Tag::Inbetweener::CONSTANTWIDTH
                                                  , 0
                                                  , 0
@@ -67,14 +67,14 @@ FOdysseyVectorUndoTagInbetweenerGridSize::~FOdysseyVectorUndoTagInbetweenerGridS
 }
 
 FOdysseyVectorUndoTagInbetweenerGridSize::FOdysseyVectorUndoTagInbetweenerGridSize( FOdysseyVectorGroupPaint* iScene
-                                                                                  , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                                  , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , ( FSnapshotFlags::Tag::Inbetweener::GRIDSIZE
                                                    | FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
                                                    | FSnapshotFlags::Tag::Inbetweener::ROUTES )
@@ -89,14 +89,14 @@ FOdysseyVectorUndoTagInbetweenerGridType::~FOdysseyVectorUndoTagInbetweenerGridT
 }
 
 FOdysseyVectorUndoTagInbetweenerGridType::FOdysseyVectorUndoTagInbetweenerGridType( FOdysseyVectorGroupPaint* iScene
-                                                                                  , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                                  , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , ( FSnapshotFlags::Tag::Inbetweener::GRIDTYPE
                                                    | FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS )
                                                  , FSnapshotFlags::ALL   // save all breakdown details
@@ -110,14 +110,14 @@ FOdysseyVectorUndoTagInbetweenerSquare::~FOdysseyVectorUndoTagInbetweenerSquare(
 }
 
 FOdysseyVectorUndoTagInbetweenerSquare::FOdysseyVectorUndoTagInbetweenerSquare( FOdysseyVectorGroupPaint* iScene
-                                                                              , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                              , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , ( FSnapshotFlags::Tag::Inbetweener::SQUARE
                                                    | FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
                                                    | FSnapshotFlags::Tag::Inbetweener::ROUTES )
@@ -132,14 +132,14 @@ FOdysseyVectorUndoTagInbetweenerInterpolationType::~FOdysseyVectorUndoTagInbetwe
 }
 
 FOdysseyVectorUndoTagInbetweenerInterpolationType::FOdysseyVectorUndoTagInbetweenerInterpolationType( FOdysseyVectorGroupPaint* iScene
-                                                                                                    , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                                                    , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , ( FSnapshotFlags::Tag::Inbetweener::INTERPOLATIONTYPE
                                                    | FSnapshotFlags::Tag::Inbetweener::ROUTES )
                                                  , 0                     // ignore breakdowns (grids)
@@ -153,14 +153,14 @@ FOdysseyVectorUndoTagInbetweenerColor::~FOdysseyVectorUndoTagInbetweenerColor()
 }
 
 FOdysseyVectorUndoTagInbetweenerColor::FOdysseyVectorUndoTagInbetweenerColor( FOdysseyVectorGroupPaint* iScene
-                                                                            , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                            , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , FSnapshotFlags::Tag::Inbetweener::COLOR
                                                  , 0
                                                  , 0
@@ -173,14 +173,14 @@ FOdysseyVectorUndoTagInbetweenerMapAsPolyline::~FOdysseyVectorUndoTagInbetweener
 }
 
 FOdysseyVectorUndoTagInbetweenerMapAsPolyline::FOdysseyVectorUndoTagInbetweenerMapAsPolyline( FOdysseyVectorGroupPaint* iScene
-                                                                                            , const std::vector<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
+                                                                                            , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagArray )
     : FOdysseyVectorUndoTagInbetweenerParam( iScene, iInbetweenerTagArray )
 {
-    mInbetweenerTagSnapshotBuffer.reserve( iInbetweenerTagArray.size() );
+    mInbetweenerTagSnapshotBuffer.Reserve( iInbetweenerTagArray.Num() );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagArray )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
+        mInbetweenerTagSnapshotBuffer.Emplace( inbetweenerTag
                                                  , FSnapshotFlags::Tag::Inbetweener::MAPASPOLYLINE
                                                  , 0
                                                  , 0

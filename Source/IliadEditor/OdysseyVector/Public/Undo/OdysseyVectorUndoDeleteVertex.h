@@ -15,7 +15,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoDeleteVertex : public FOdysseyVectorUn
     public:
         ~FOdysseyVectorUndoDeleteVertex();
          FOdysseyVectorUndoDeleteVertex( FOdysseyVectorGroupPaint* iScene
-                                       , const std::list<FOdysseyVectorObject*>& iObjectList );
+                                       , const TArray<FOdysseyVectorObject*>& iObjectList );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -27,5 +27,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoDeleteVertex : public FOdysseyVectorUn
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotPath> mPathSnapshotBuffer;
+        TArray<FSnapshotPath> mPathSnapshotBuffer;
 };

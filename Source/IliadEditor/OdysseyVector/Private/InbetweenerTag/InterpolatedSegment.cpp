@@ -15,7 +15,7 @@ FInterpolatedSegment::FInterpolatedSegment( FOdysseyVectorSegment* iSegment )
 }
 
 FInterpolatedSegment::FInterpolatedSegment( FOdysseyVectorSegment* iSegment
-                                          , const std::vector<FInterpolatedPoint*>& iPolylinePointArray )
+                                          , const TArray<FInterpolatedPoint*>& iPolylinePointArray )
     : mOriginalSegment( iSegment )
     , mInterpolatedPointArray( iPolylinePointArray )
 {
@@ -27,7 +27,7 @@ FInterpolatedSegment::GetOriginalSegment()
     return mOriginalSegment;
 }
 
-std::vector<FInterpolatedPoint*>&
+TArray<FInterpolatedPoint*>&
 FInterpolatedSegment::GetInterpolatedPointArray()
 {
     return mInterpolatedPointArray;

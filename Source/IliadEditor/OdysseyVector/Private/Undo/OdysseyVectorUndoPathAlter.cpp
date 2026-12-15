@@ -10,19 +10,19 @@ FOdysseyVectorUndoPathAlter::~FOdysseyVectorUndoPathAlter()
     if( mApplied )
     {
         // Free paths
-        for( int i = 0; i < mRemovedPathArray.size(); i++ )
+        for( int i = 0; i < mRemovedPathArray.Num(); i++ )
         {
             delete mRemovedPathArray[i];
         }
 
         // Free vertices
-        for( int i = 0; i < mRemovedVertexArray.size(); i++ )
+        for( int i = 0; i < mRemovedVertexArray.Num(); i++ )
         {
             delete mRemovedVertexArray[i];
         }
 
         // Free segments
-        for( int i = 0; i < mRemovedSegmentArray.size(); i++ )
+        for( int i = 0; i < mRemovedSegmentArray.Num(); i++ )
         {
             delete mRemovedSegmentArray[i];
         }
@@ -30,30 +30,30 @@ FOdysseyVectorUndoPathAlter::~FOdysseyVectorUndoPathAlter()
     else
     {
         // Free paths that were undone
-        for( int i = 0; i < mAddedPathArray.size(); i++ )
+        for( int i = 0; i < mAddedPathArray.Num(); i++ )
         {
             delete mAddedPathArray[i];
         }
 
         // Free vertices that were undone
-        for( int i = 0; i < mAddedVertexArray.size(); i++ )
+        for( int i = 0; i < mAddedVertexArray.Num(); i++ )
         {
             delete mAddedVertexArray[i];
         }
 
         // Free segments that were undone
-        for( int i = 0; i < mAddedSegmentArray.size(); i++ )
+        for( int i = 0; i < mAddedSegmentArray.Num(); i++ )
         {
             delete mAddedSegmentArray[i];
         }
     }
 
-    mRemovedPathArray.clear();
-    mRemovedVertexArray.clear();
-    mRemovedSegmentArray.clear();
-    mAddedPathArray.clear();
-    mAddedVertexArray.clear();
-    mAddedSegmentArray.clear();
+    mRemovedPathArray.Empty();
+    mRemovedVertexArray.Empty();
+    mRemovedSegmentArray.Empty();
+    mAddedPathArray.Empty();
+    mAddedVertexArray.Empty();
+    mAddedSegmentArray.Empty();
 }
 
 FOdysseyVectorUndoPathAlter::FOdysseyVectorUndoPathAlter( FOdysseyVectorGroupPaint* iScene
@@ -64,25 +64,25 @@ FOdysseyVectorUndoPathAlter::FOdysseyVectorUndoPathAlter( FOdysseyVectorGroupPai
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     if( iRemovedVertex )
-        mRemovedVertexArray.push_back( iRemovedVertex );
+        mRemovedVertexArray.Add( iRemovedVertex );
 
     if( iRemovedSegment )
-        mRemovedSegmentArray.push_back( iRemovedSegment );
+        mRemovedSegmentArray.Add( iRemovedSegment );
 
     if( iAddedVertex )
-        mAddedVertexArray.push_back( iAddedVertex );
+        mAddedVertexArray.Add( iAddedVertex );
 
     if( iAddedSegment )
-        mAddedSegmentArray.push_back( iAddedSegment );
+        mAddedSegmentArray.Add( iAddedSegment );
 }
 
 FOdysseyVectorUndoPathAlter::FOdysseyVectorUndoPathAlter( FOdysseyVectorGroupPaint* iScene
-                                                        , std::vector<FOdysseyVectorPath*>& iRemovedPathArray
-                                                        , std::vector<FOdysseyVectorVertex*>& iRemovedVertexArray
-                                                        , std::vector<FOdysseyVectorSegment*>& iRemovedSegmentArray
-                                                        , std::vector<FOdysseyVectorPath*>& iAddedPathArray
-                                                        , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                                        , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray )
+                                                        , TArray<FOdysseyVectorPath*>& iRemovedPathArray
+                                                        , TArray<FOdysseyVectorVertex*>& iRemovedVertexArray
+                                                        , TArray<FOdysseyVectorSegment*>& iRemovedSegmentArray
+                                                        , TArray<FOdysseyVectorPath*>& iAddedPathArray
+                                                        , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                                        , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray )
     : FOdysseyVectorUndoPathAlter( iScene, iAddedPathArray, iAddedVertexArray, iAddedSegmentArray )
 {
     mRemovedPathArray = iRemovedPathArray;
@@ -91,9 +91,9 @@ FOdysseyVectorUndoPathAlter::FOdysseyVectorUndoPathAlter( FOdysseyVectorGroupPai
 }
 
 FOdysseyVectorUndoPathAlter::FOdysseyVectorUndoPathAlter( FOdysseyVectorGroupPaint* iScene
-                                                        , std::vector<FOdysseyVectorPath*>& iAddedPathArray
-                                                        , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                                        , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray )
+                                                        , TArray<FOdysseyVectorPath*>& iAddedPathArray
+                                                        , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                                        , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     mAddedPathArray = iAddedPathArray;
@@ -107,33 +107,33 @@ FOdysseyVectorUndoPathAlter::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mRemovedSegmentArray.size(); i++ )
+    for( int i = 0; i < mRemovedSegmentArray.Num(); i++ )
     {
         mRemovedSegmentArray[i]->GetOwnerAsPath()->RemoveSegment( mRemovedSegmentArray[i] );
     }
 
-    for( int i = 0; i < mRemovedVertexArray.size(); i++ )
+    for( int i = 0; i < mRemovedVertexArray.Num(); i++ )
     {
         mRemovedVertexArray[i]->GetOwnerAsPath()->RemoveVertex( mRemovedVertexArray[i] );
     }
 
-    for( int i = 0; i < mRemovedPathArray.size(); i++ )
+    for( int i = 0; i < mRemovedPathArray.Num(); i++ )
     {
         mRemovedPathArray[i]->GetParent()->RemoveChild( mRemovedPathArray[i] );
     }
 
 
-    for( int i = 0; i < mAddedPathArray.size(); i++ )
+    for( int i = 0; i < mAddedPathArray.Num(); i++ )
     {
         mAddedPathArray[i]->GetOldParent()->AppendChild( mAddedPathArray[i] );
     }
 
-    for( int i = 0; i < mAddedVertexArray.size(); i++ )
+    for( int i = 0; i < mAddedVertexArray.Num(); i++ )
     {
         mAddedVertexArray[i]->GetOwnerAsPath()->AddVertex( mAddedVertexArray[i] );
     }
 
-    for( int i = 0; i < mAddedSegmentArray.size(); i++ )
+    for( int i = 0; i < mAddedSegmentArray.Num(); i++ )
     {
         mAddedSegmentArray[i]->GetOwnerAsPath()->AddSegment( mAddedSegmentArray[i] );
     }
@@ -148,33 +148,33 @@ FOdysseyVectorUndoPathAlter::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for( int i = 0; i < mRemovedPathArray.size(); i++ )
+    for( int i = 0; i < mRemovedPathArray.Num(); i++ )
     {
         mRemovedPathArray[i]->GetOldParent()->AppendChild( mRemovedPathArray[i] );
     }
 
-    for( int i = 0; i < mRemovedVertexArray.size(); i++ )
+    for( int i = 0; i < mRemovedVertexArray.Num(); i++ )
     {
         mRemovedVertexArray[i]->GetOwnerAsPath()->AddVertex( mRemovedVertexArray[i] );
     }
 
-    for( int i = 0; i < mRemovedSegmentArray.size(); i++ )
+    for( int i = 0; i < mRemovedSegmentArray.Num(); i++ )
     {
         mRemovedSegmentArray[i]->GetOwnerAsPath()->AddSegment( mRemovedSegmentArray[i] );
     }
 
 
-    for( int i = 0; i < mAddedSegmentArray.size(); i++ )
+    for( int i = 0; i < mAddedSegmentArray.Num(); i++ )
     {
         mAddedSegmentArray[i]->GetOwnerAsPath()->RemoveSegment( mAddedSegmentArray[i] );
     }
 
-    for( int i = 0; i < mAddedVertexArray.size(); i++ )
+    for( int i = 0; i < mAddedVertexArray.Num(); i++ )
     {
         mAddedVertexArray[i]->GetOwnerAsPath()->RemoveVertex( mAddedVertexArray[i] );
     }
 
-    for( int i = 0; i < mAddedPathArray.size(); i++ )
+    for( int i = 0; i < mAddedPathArray.Num(); i++ )
     {
         mAddedPathArray[i]->GetParent()->RemoveChild( mAddedPathArray[i] );
     }

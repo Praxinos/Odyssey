@@ -434,7 +434,7 @@ FOdysseyVector::GetCubicBezierApproximateLength( const FVector2D iBezier[4]
 double
 FOdysseyVector::GetCubicBezierApproximateLength( const FVector2D iBezier[4]
                                                , uint32 iDivisions
-                                               , std::vector<double>* oDivisionLengthBuffer )
+                                               , TArray<double>* oDivisionLengthBuffer )
 {
     FVector2D p0 = iBezier[0];
     double step = 1.0f / iDivisions;
@@ -442,7 +442,7 @@ FOdysseyVector::GetCubicBezierApproximateLength( const FVector2D iBezier[4]
     double t0 = 0.0f;
 
     if( oDivisionLengthBuffer )
-        oDivisionLengthBuffer->resize( iDivisions );
+        oDivisionLengthBuffer->SetNumZeroed( iDivisions );
 
     for( uint32 i = 0; i < iDivisions; i++ )
     {
@@ -478,8 +478,8 @@ FOdysseyVector::GetQuadraticBezierApproximateLength( const FVector2D iBezier[4]
 double
 FOdysseyVector::GetQuadraticBezierApproximateLength( const FVector2D iBezier[4]
                                                    , uint32 iDivisions
-                                                   , std::vector<double>* oDivisionLengthBuffer
-                                                   , std::vector<FVector2D>* oDivisionPointBuffer )
+                                                   , TArray<double>* oDivisionLengthBuffer
+                                                   , TArray<FVector2D>* oDivisionPointBuffer )
 {
     FVector2D p0 = iBezier[0];
     double step = 1.0f / iDivisions;
@@ -488,12 +488,12 @@ FOdysseyVector::GetQuadraticBezierApproximateLength( const FVector2D iBezier[4]
 
     if( oDivisionLengthBuffer )
     {
-        oDivisionLengthBuffer->resize( iDivisions );
+        oDivisionLengthBuffer->SetNumZeroed( iDivisions );
     }
 
     if( oDivisionPointBuffer )
     {
-        oDivisionPointBuffer->resize( iDivisions + 1, FVector2D::ZeroVector );
+        oDivisionPointBuffer->SetNumZeroed( iDivisions + 1 );
 
         (*oDivisionPointBuffer)[0] = p0;
     }
@@ -575,15 +575,15 @@ static double B3( double u )
  *
  */
 static FVector2D BezierII( uint32 degree
-                         , const std::vector<FVector2D>& V
+                         , const TArray<FVector2D>& V
                          , double t )
 {
     //FVector2D     Q;            /* Point on curve at parameter t    */
-    //std::vector<FVector2D> Vtemp;/* Local copy of control points        */
+    //TArray<FVector2D> Vtemp;/* Local copy of control points        */
 
     return ::ULIS::CubicBezierPointAtParameter( V[0], V[1], V[2], V[3], t );
 /*
-    Vtemp.resize( degree + 1 );
+    Vtemp.SetNum( degree + 1 );
 
     for ( uint32 i = 0; i <= degree; i++ )
     {
@@ -617,16 +617,16 @@ static FVector2D BezierII( uint32 degree
     int        *splitPoint;  // Point of maximum error
 */
 static double
-ComputeMaxError( const std::vector<FVector2D>& iPointBuffer
+ComputeMaxError( const TArray<FVector2D>& iPointBuffer
                , const FVector2D* iFirstRecord
                , const FVector2D* iLastRecord
-               , const std::vector<FVector2D>& iBezierCurve
-               , const std::vector<double>& u
+               , const TArray<FVector2D>& iBezierCurve
+               , const TArray<double>& u
                , FVector2D** splitPoint )
 
 {
-    uint32 firstRecordIndex = iFirstRecord - &iPointBuffer[0];
-    uint32 lastRecordIndex  = iLastRecord  - &iPointBuffer[0];
+    uint32 firstRecordIndex = iFirstRecord - iPointBuffer.GetData();
+    uint32 lastRecordIndex  = iLastRecord  - iPointBuffer.GetData();
     double    maxDist; // Maximum error
     double    dist; // Current error
     FVector2D    P = FVector2D::ZeroVector; // Point on curve
@@ -654,7 +654,7 @@ ComputeMaxError( const std::vector<FVector2D>& iPointBuffer
 }
 
 static FVector2D
-ComputeCenterTangent( const std::vector<FVector2D>& iPointBuffer
+ComputeCenterTangent( const TArray<FVector2D>& iPointBuffer
                     , const FVector2D* iCenter )
 {
     FVector2D    V1 = FVector2D::ZeroVector, V2 = FVector2D::ZeroVector, tHatCenter = FVector2D::ZeroVector;
@@ -678,18 +678,18 @@ ComputeCenterTangent( const std::vector<FVector2D>& iPointBuffer
     int        first, last; // Indices defining region
  */
 void
-FOdysseyVector::ChordLengthParameterize( const std::vector<FVector2D>& iPointBuffer
+FOdysseyVector::ChordLengthParameterize( const TArray<FVector2D>& iPointBuffer
                                        , const FVector2D* iFirstRecord
                                        , const FVector2D* iLastRecord
-                                       , std::vector<double>& oUBuffer )
+                                       , TArray<double>& oUBuffer )
 
 {
-    uint32 firstRecordIndex = iFirstRecord - &iPointBuffer[0];
-    uint32 lastRecordIndex  = iLastRecord  - &iPointBuffer[0];
+    uint32 firstRecordIndex = iFirstRecord - iPointBuffer.GetData();
+    uint32 lastRecordIndex  = iLastRecord  - iPointBuffer.GetData();
     uint32 nPts = ( iLastRecord - iFirstRecord ) + 1;
 
-    oUBuffer.clear();
-    oUBuffer.resize( nPts );
+    oUBuffer.Empty();
+    oUBuffer.SetNumZeroed( nPts );
 
     oUBuffer[0] = 0.0f;
 
@@ -711,17 +711,17 @@ FOdysseyVector::ChordLengthParameterize( const std::vector<FVector2D>& iPointBuf
     Point2 P; //  Digitized point
     double u; //  Parameter value for "P"
  */
-static double NewtonRaphsonRootFind( const std::vector<FVector2D>& Q
+static double NewtonRaphsonRootFind( const TArray<FVector2D>& Q
                                    , const FVector2D& P
                                    , double u )
 {
     double numerator, denominator;
-    std::vector<FVector2D> Q1, Q2;    // Q' and Q''
+    TArray<FVector2D> Q1, Q2;    // Q' and Q''
     FVector2D Q_u = FVector2D::ZeroVector, Q1_u = FVector2D::ZeroVector, Q2_u = FVector2D::ZeroVector; // u evaluated at Q, Q', & Q''
     double uPrime;    // Improved u
 
-    Q1.resize( 3, FVector2D::ZeroVector );
-    Q2.resize( 2, FVector2D::ZeroVector );
+    Q1.Init( FVector2D::ZeroVector, 3 );
+    Q2.Init( FVector2D::ZeroVector, 2 );
 
     /* Compute Q(u)    */
     Q_u = BezierII( 3, Q, u );
@@ -767,18 +767,18 @@ static double NewtonRaphsonRootFind( const std::vector<FVector2D>& Q
     BezierCurve    bezCurve; //  Current fitted curve
  */
 static void
-Reparameterize( const std::vector<FVector2D>& iPointBuffer
+Reparameterize( const TArray<FVector2D>& iPointBuffer
               , const FVector2D* iFirstRecord
               , const FVector2D* iLastRecord
-              , const std::vector<FVector2D>& iBezier
-              , const std::vector<double>& iUBuffer
-              , std::vector<double>& oUPrimeBuffer )
+              , const TArray<FVector2D>& iBezier
+              , const TArray<double>& iUBuffer
+              , TArray<double>& oUPrimeBuffer )
 {
-    uint32 firstRecordIndex = iFirstRecord - &iPointBuffer[0];
-    uint32 lastRecordIndex  = iLastRecord  - &iPointBuffer[0];
+    uint32 firstRecordIndex = iFirstRecord - iPointBuffer.GetData();
+    uint32 lastRecordIndex  = iLastRecord  - iPointBuffer.GetData();
     int nPts = ( lastRecordIndex - firstRecordIndex ) + 1;
 
-    oUPrimeBuffer.resize( nPts );
+    oUPrimeBuffer.SetNumZeroed( nPts );
 
     for ( uint32 i = firstRecordIndex, j = 0; i <= lastRecordIndex; i++, j++ )
     {
@@ -798,10 +798,10 @@ Reparameterize( const std::vector<FVector2D>& iPointBuffer
  *
  */
 void
-FOdysseyVector::GenerateBezier( const std::vector<FVector2D>& iPointBuffer
+FOdysseyVector::GenerateBezier( const TArray<FVector2D>& iPointBuffer
                               , const FVector2D* iFirstRecord
                               , const FVector2D* iLastRecord
-                              , const std::vector<double>& uPrime
+                              , const TArray<double>& uPrime
                               , const FVector2D& iLeftTangent
                               , const FVector2D& iRightTangent
                               , FVector2D oBezierOut[4] )
@@ -909,7 +909,7 @@ FOdysseyVector::GenerateBezier( const std::vector<FVector2D>& iPointBuffer
     double    error;        //  User-defined error squared
  */
 static void
-FitCubic( const std::vector<FVector2D>& iPointBuffer
+FitCubic( const TArray<FVector2D>& iPointBuffer
         , const FVector2D* iFirstRecord
         , const FVector2D* iLastRecord
         , double iFirstRecordT
@@ -917,14 +917,14 @@ FitCubic( const std::vector<FVector2D>& iPointBuffer
         , const FVector2D& iLeftTangent
         , const FVector2D& iRightTangent
         , double iError
-        , std::function<void (const std::vector<FVector2D>&
+        , TFunction<void (const TArray<FVector2D>&
                             , double
                             , double )> iFunction )
 
 {
-    std::vector<FVector2D> bezierCurve; // Control points of fitted Bezier curve
-    std::vector<double> uBuffer; // Parameter values for point
-    std::vector<double> uPrimeBuffer; // Improved parameter values
+    TArray<FVector2D> bezierCurve; // Control points of fitted Bezier curve
+    TArray<double> uBuffer; // Parameter values for point
+    TArray<double> uPrimeBuffer; // Improved parameter values
     double    maxError; // Maximum fitting error
     FVector2D* splitPoint; // Point to split point set at
     double iterationError; // Error below which you try iterating
@@ -935,8 +935,8 @@ FitCubic( const std::vector<FVector2D>& iPointBuffer
     iterationError = iError * 4.0;    /* fixed issue 23 */
     nPts = ( iLastRecord - iFirstRecord ) + 1;
 
-    bezierCurve.clear();
-    bezierCurve.resize( 4, FVector2D::ZeroVector );
+    bezierCurve.Empty();
+    bezierCurve.Init( FVector2D::ZeroVector, 4 );
 
     //  Use heuristic if region only has two points in it
     if ( nPts == 2 )
@@ -966,7 +966,7 @@ FitCubic( const std::vector<FVector2D>& iPointBuffer
                                   , uBuffer
                                   , iLeftTangent
                                   , iRightTangent
-                                  , &bezierCurve[0] );
+                                  , bezierCurve.GetData() );
 
     /*  Find max deviation of points to fitted curve */
     maxError = ComputeMaxError( iPointBuffer
@@ -1030,7 +1030,7 @@ FitCubic( const std::vector<FVector2D>& iPointBuffer
             , iFirstRecord
             , splitPoint
             , iFirstRecordT
-            , (double) ( splitPoint - &iPointBuffer[0] ) / iPointBuffer.size()
+            , (double) ( splitPoint - iPointBuffer.GetData() ) / iPointBuffer.Num()
             , iLeftTangent
             , tHatCenter
             , iError
@@ -1041,7 +1041,7 @@ FitCubic( const std::vector<FVector2D>& iPointBuffer
     FitCubic( iPointBuffer
             , splitPoint
             , iLastRecord
-            , (double) ( splitPoint - &iPointBuffer[0] ) / iPointBuffer.size()
+            , (double) ( splitPoint - iPointBuffer.GetData() ) / iPointBuffer.Num()
             , iLastRecordT
             , tHatCenter
             , iRightTangent
@@ -1058,16 +1058,16 @@ FitCubic( const std::vector<FVector2D>& iPointBuffer
     double    error;        //  User-defined error squared
  */
 void
-FOdysseyVector::FitCurve( const std::vector<FVector2D>& iPointBuffer
+FOdysseyVector::FitCurve( const TArray<FVector2D>& iPointBuffer
                         , double iError
-                        , std::function<void ( const std::vector<FVector2D>&
-                                             , double
-                                             , double )> iFunction )
+                        , TFunction<void ( const TArray<FVector2D>&
+                                         , double
+                                         , double )> iFunction )
 {
-    if( iPointBuffer.size() >= 2 )
+    if( iPointBuffer.Num() >= 2 )
     {
-        const FVector2D* firstRecord = &iPointBuffer.front();
-        const FVector2D* lastRecord  = &iPointBuffer.back();
+        const FVector2D* firstRecord = iPointBuffer.GetData();
+        const FVector2D* lastRecord  = &iPointBuffer.Last();
         // Unit tangent vectors at endpoints
         FVector2D leftTangent  = (*(firstRecord + 1 )) - (*firstRecord);
         FVector2D rightTangent = (*(lastRecord  - 1 )) - (*lastRecord );

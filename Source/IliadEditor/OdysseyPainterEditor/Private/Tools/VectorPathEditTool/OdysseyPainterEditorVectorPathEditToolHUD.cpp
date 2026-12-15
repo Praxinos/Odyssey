@@ -105,7 +105,7 @@ FOdysseyPainterEditorVectorPathEditToolHUD::GenerateMask( double iTexX
 
 void
 FOdysseyPainterEditorVectorPathEditToolHUD::SelectObject( FOdysseyVectorGroupPaint* iScene
-                                                        , std::vector<FOdysseyVectorObject*>& oPickedObjectArray )
+                                                        , TArray<FOdysseyVectorObject*>& oPickedObjectArray )
 {
     Pick( iScene, mBLSelectionMask, mROI, oPickedObjectArray );
 }
@@ -159,7 +159,7 @@ FOdysseyPainterEditorVectorPathEditToolHUD::DrawHUD( const FOdysseyHUDElement::F
 
     if( mPathEditTool->GetEditionMode() == eVectorPathEditEditionMode::Alter )
     {
-        if(  mHoveredPointArray.size() )
+        if(  mHoveredPointArray.Num() )
         {
             FVector2D minusP0 = FVector2D( hudCursor.X + mPathEditTool->PickingRadius
                                          , hudCursor.Y - mPathEditTool->PickingRadius );
@@ -208,7 +208,7 @@ FOdysseyPainterEditorVectorPathEditToolHUD::Draw( BLContext* iBLContext )
 
 }
 
-std::vector<FOdysseyVectorPoint*>&
+TArray<FOdysseyVectorPoint*>&
 FOdysseyPainterEditorVectorPathEditToolHUD::GetHoveredPointArray()
 {
     return mHoveredPointArray;
@@ -221,7 +221,7 @@ FOdysseyPainterEditorVectorPathEditToolHUD::SetCursorPosition( double iWorldX, d
 
     if( mPathEditTool->GetEditionMode() == eVectorPathEditEditionMode::Alter )
     {
-        mHoveredPointArray.clear();
+        mHoveredPointArray.Empty();
 
         PickPoints( iWorldX, iWorldY, mPathEditTool->PickingRadius, mHoveredPointArray );
     }

@@ -12,7 +12,7 @@ FOdysseyVectorBrush* demoBrush;
 
 // static
 void
-FOdysseyVectorBrush::MakeDemoBrush( const std::list<FOdysseyVectorObject*>& iObjectList
+FOdysseyVectorBrush::MakeDemoBrush( const TArray<FOdysseyVectorObject*>& iObjectList
                                   , const FBox2D& iBoundingBox )
 {
     demoBrush = new FOdysseyVectorBrush( nullptr, iObjectList, iBoundingBox );
@@ -42,7 +42,7 @@ FOdysseyVectorBrush::Draw( BLContext* iBLContext
 }
 
 FOdysseyVectorBrush::FOdysseyVectorBrush( FOdysseyVectorObject* iOwner // can be NULL
-                                        , const std::list<FOdysseyVectorObject*>& iObjectList
+                                        , const TArray<FOdysseyVectorObject*>& iObjectList
                                         , const FBox2D& iBoundingBox  )
     : FOdysseyVectorBrush( iOwner )
 {
@@ -62,7 +62,7 @@ FOdysseyVectorBrush::FOdysseyVectorBrush( FOdysseyVectorObject* iOwner // can be
        {
            FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(vectorObject);
 
-           brushObjectArray.push_back( new FOdysseyVectorBrushPath( path, iBoundingBox ) );
+           brushObjectArray.Add( new FOdysseyVectorBrushPath( path, iBoundingBox ) );
        }
     }
 }

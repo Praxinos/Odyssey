@@ -21,7 +21,7 @@ FOdysseyVectorUndoPathEdit::~FOdysseyVectorUndoPathEdit()
 bool
 FOdysseyVectorUndoPathEdit::HasRecordedVertex( FOdysseyVectorVertex* iVertex )
 {
-    for( int i = 0; i < mVertexSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotBuffer.Num(); i++ )
     {
         if( mVertexSnapshotBuffer[i].GetVertex() == iVertex )
         {
@@ -37,7 +37,7 @@ FOdysseyVectorUndoPathEdit::HasRecordedSegment( FOdysseyVectorSegment* iSegment 
 {
     if( iSegment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
     {
-        for( int i = 0; i < mCubicSegmentSnapshotBuffer.size(); i++ )
+        for( int i = 0; i < mCubicSegmentSnapshotBuffer.Num(); i++ )
         {
             if( mCubicSegmentSnapshotBuffer[i].GetCubicSegment() == iSegment )
             {
@@ -50,20 +50,20 @@ FOdysseyVectorUndoPathEdit::HasRecordedSegment( FOdysseyVectorSegment* iSegment 
 }
 
 FOdysseyVectorUndoPathEdit::FOdysseyVectorUndoPathEdit( FOdysseyVectorGroupPaint* iScene
-                                                      , const std::vector<FOdysseyVectorVertex*>& iEditedVertexArray
-                                                      , const std::vector<FOdysseyVectorSegment*>& iEditedSegmentArray )
+                                                      , const TArray<FOdysseyVectorVertex*>& iEditedVertexArray
+                                                      , const TArray<FOdysseyVectorSegment*>& iEditedSegmentArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mVertexSnapshotBuffer.reserve( iEditedVertexArray.size() );
-    mCubicSegmentSnapshotBuffer.reserve( iEditedSegmentArray.size() );
+    mVertexSnapshotBuffer.Reserve( iEditedVertexArray.Num() );
+    mCubicSegmentSnapshotBuffer.Reserve( iEditedSegmentArray.Num() );
 
     for( FOdysseyVectorVertex* vertex : iEditedVertexArray )
     {
-        mVertexSnapshotBuffer.emplace_back( vertex
-                                          , FSnapshotFlags::Point::POSITION
-                                          | FSnapshotFlags::Point::Vertex::RADIUS
-                                          | FSnapshotFlags::Point::Vertex::ALIGNMENT
-                                          , eSnapshotState::Initial );
+        mVertexSnapshotBuffer.Emplace( vertex
+                                     , FSnapshotFlags::Point::POSITION
+                                     | FSnapshotFlags::Point::Vertex::RADIUS
+                                     | FSnapshotFlags::Point::Vertex::ALIGNMENT
+                                     , eSnapshotState::Initial );
     }
 
     for( FOdysseyVectorSegment* segment : iEditedSegmentArray )
@@ -72,9 +72,9 @@ FOdysseyVectorUndoPathEdit::FOdysseyVectorUndoPathEdit( FOdysseyVectorGroupPaint
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
 
-            mCubicSegmentSnapshotBuffer.emplace_back( cubicSegment
-                                                    , FSnapshotFlags::Segment::Cubic::HANDLES
-                                                    , eSnapshotState::Initial );
+            mCubicSegmentSnapshotBuffer.Emplace( cubicSegment
+                                               , FSnapshotFlags::Segment::Cubic::HANDLES
+                                               , eSnapshotState::Initial );
         }
     }
 }
@@ -85,12 +85,12 @@ FOdysseyVectorUndoPathEdit::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mVertexSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotBuffer.Num(); i++ )
     {
         mVertexSnapshotBuffer[i].LoadState( eSnapshotState::Altered );
     }
 
-    for( int i = 0; i < mCubicSegmentSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mCubicSegmentSnapshotBuffer.Num(); i++ )
     {
         mCubicSegmentSnapshotBuffer[i].LoadState( eSnapshotState::Altered );
     }
@@ -118,12 +118,12 @@ FOdysseyVectorUndoPathEdit::Revert( UObject* iIgnored )
 
 
     // restore initial state
-    for( int i = 0; i < mVertexSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotBuffer.Num(); i++ )
     {
         mVertexSnapshotBuffer[i].LoadState( eSnapshotState::Initial );
     }
 
-    for( int i = 0; i < mCubicSegmentSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mCubicSegmentSnapshotBuffer.Num(); i++ )
     {
         mCubicSegmentSnapshotBuffer[i].LoadState( eSnapshotState::Initial );
     }

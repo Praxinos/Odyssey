@@ -63,7 +63,7 @@ FOdysseyVectorVertex::GetWorldCoords()
 
 // static
 bool
-FOdysseyVectorVertex::GetMinMaxFromList( std::list<FOdysseyVectorVertex*>& iVertexList
+FOdysseyVectorVertex::GetMinMaxFromList( TArray<FOdysseyVectorVertex*>& iVertexList
                                        , bool iWithHandles
                                        , bool iWorld
                                        , double& oXMin
@@ -71,9 +71,9 @@ FOdysseyVectorVertex::GetMinMaxFromList( std::list<FOdysseyVectorVertex*>& iVert
                                        , double& oXMax
                                        , double& oYMax )
 {
-    if( iVertexList.size() )
+    if( iVertexList.Num() )
     {
-        FOdysseyVectorVertex* firstVertex = iVertexList.front();
+        FOdysseyVectorVertex* firstVertex = iVertexList[0];
         FVector2D firstVertexCoords = iWorld ? FOdysseyVector::MapPoint( firstVertex->GetOwner()->GetWorldMatrix()
                                                                        , firstVertex->GetCoords() )
                                              : firstVertex->GetCoords();
@@ -160,23 +160,23 @@ FOdysseyVectorVertex::GetSectionLinkInfo( FOdysseyVectorSection* iSection
 
 static FSectionLinkInfo*
 FindNextSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo
-                       , std::list<FSectionLinkInfo>& iCandidateSectionList
+                       , TArray<FSectionLinkInfo>& iCandidateSectionList
                        , double iOrientation )
 {
     FSectionLinkInfo* rightRet = nullptr;
     FSectionLinkInfo* wrongRet = nullptr;
 
-    if( iCandidateSectionList.size() )
+    if( iCandidateSectionList.Num() )
     {
         FVector2D lastSectionVector = iLastSectionLinkInfo->GetVector();
         double minDot =  DBL_MAX;
         double maxDot = -DBL_MAX;
-        std::vector<FSectionLinkInfo*> rightSideSection;
-        std::vector<FSectionLinkInfo*> wrongSideSection;
-        uint32 sectionCount = iCandidateSectionList.size();
+        TArray<FSectionLinkInfo*> rightSideSection;
+        TArray<FSectionLinkInfo*> wrongSideSection;
+        uint32 sectionCount = iCandidateSectionList.Num();
 
-        rightSideSection.reserve( sectionCount );
-        wrongSideSection.reserve( sectionCount );
+        rightSideSection.Reserve( sectionCount );
+        wrongSideSection.Reserve( sectionCount );
 
         for( FSectionLinkInfo& candidateSectionInfo : iCandidateSectionList )
         {
@@ -189,18 +189,18 @@ FindNextSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo
 
                     if( ( crossProduct * iOrientation >= 0.0f ) )
                     {
-                        rightSideSection.emplace_back( &candidateSectionInfo );
+                        rightSideSection.Emplace( &candidateSectionInfo );
                     }
 
                     if( ( crossProduct * iOrientation <= 0.0f ) )
                     {
-                        wrongSideSection.emplace_back( &candidateSectionInfo );
+                        wrongSideSection.Emplace( &candidateSectionInfo );
                     }
                 }
             }
         }
 
-        for( int i = 0; i < rightSideSection.size(); i++ )
+        for( int i = 0; i < rightSideSection.Num(); i++ )
         {
             FOdysseyVectorSection* section = rightSideSection[i]->section;
             FVector2D& sectionVector = rightSideSection[i]->GetVector();
@@ -219,7 +219,7 @@ FindNextSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo
             return rightRet;
         }
 
-        for( int i = 0; i < wrongSideSection.size(); i++ )
+        for( int i = 0; i < wrongSideSection.Num(); i++ )
         {
             FOdysseyVectorSection* section = wrongSideSection[i]->section;
             FVector2D& sectionVector = wrongSideSection[i]->GetVector();
@@ -308,15 +308,15 @@ FSectionLinkInfo*
 FOdysseyVectorVertex::GetCycleNextSection( FSectionLinkInfo* iLastSectionLinkInfo
                                          , double iOrientation )
 {
-    //std::vector<FOdysseyVectorVertex*> partnerVertexArray;
-    //std::vector<FSectionLinkInfo*> candidateSectionArray;
+    //TArray<FOdysseyVectorVertex*> partnerVertexArray;
+    //TArray<FSectionLinkInfo*> candidateSectionArray;
 
-    //partnerVertexArray.reserve( 4 );
-    //candidateSectionArray.reserve( 4 );
+    //partnerVertexArray.Reserve( 4 );
+    //candidateSectionArray.Reserve( 4 );
 
     //GetSurroundingSections( partnerVertexArray, candidateSectionArray );
 
-    if( mSectionLinkInfoList.size() == 2 )
+    if( mSectionLinkInfoList.Num() == 2 )
     {
         return GetOtherSectionLinkInfo( iLastSectionLinkInfo );
     }
@@ -333,14 +333,14 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
                                          , uint32 iLastSectionVertexIndex
                                          , double iOrientation )
 {
-    std::vector<FOdysseyVectorVertex*> partnerVertexArray;
-    std::vector<FSectionLinkInfo> candidateSectionArray;
+    TArray<FOdysseyVectorVertex*> partnerVertexArray;
+    TArray<FSectionLinkInfo> candidateSectionArray;
     FSectionLinkInfo* rightRet = nullptr;
     FSectionLinkInfo* wrongRet = nullptr;
-    uint32 sectionCount = mSectionLinkInfoList.size();
+    uint32 sectionCount = mSectionLinkInfoList.Num();
 
-    partnerVertexArray.reserve( 4 );
-    candidateSectionArray.reserve( 4 );
+    partnerVertexArray.Reserve( 4 );
+    candidateSectionArray.Reserve( 4 );
 
     GetCandidateSections( iLastSection
                         , iLastSectionVertexIndex
@@ -357,20 +357,20 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
         return FSectionLinkInfo( nextSection, FVector2D( 0.0f, 0.0f ), nextSectionVertexIndex );
     }
 */
-//UE_LOG(LogTemp, Warning, TEXT("Hello World %d"), candidateSectionArray.size() );
-    //if( candidateSectionArray.size() > 2 )
-    if( candidateSectionArray.size() )
+//UE_LOG(LogTemp, Warning, TEXT("Hello World %d"), candidateSectionArray.Num() );
+    //if( candidateSectionArray.Num() > 2 )
+    if( candidateSectionArray.Num() )
     {
         FVector2D lastSectionVector = iLastSection->GetVectorFromVertex( iLastSectionVertexIndex
                                                                        , false
                                                                        , true );
         double minDot =  DBL_MAX;
         double maxDot = -DBL_MAX;
-        std::vector<FSectionLinkInfo> rightSideSection;
-        std::vector<FSectionLinkInfo> wrongSideSection;
+        TArray<FSectionLinkInfo> rightSideSection;
+        TArray<FSectionLinkInfo> wrongSideSection;
 
-        rightSideSection.reserve( sectionCount );
-        wrongSideSection.reserve( sectionCount );
+        rightSideSection.Reserve( sectionCount );
+        wrongSideSection.Reserve( sectionCount );
 
         for( FSectionLinkInfo& cycleSectionInfo : candidateSectionArray )
         {
@@ -378,17 +378,17 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
             {
                 if( ( FOdysseyVector::Cross2D( -lastSectionVector, cycleSectionInfo.sectionVector ) * iOrientation >= 0.0f ) )
                 {
-                    rightSideSection.emplace_back( cycleSectionInfo );
+                    rightSideSection.Emplace( cycleSectionInfo );
                 }
 
                 if( ( FOdysseyVector::Cross2D( -lastSectionVector, cycleSectionInfo.sectionVector ) * iOrientation <= 0.0f ) )
                 {
-                    wrongSideSection.emplace_back( cycleSectionInfo );
+                    wrongSideSection.Emplace( cycleSectionInfo );
                 }
             }
         }
 
-        for( int i = 0; i < rightSideSection.size(); i++ )
+        for( int i = 0; i < rightSideSection.Num(); i++ )
         {
             FOdysseyVectorSection* section = rightSideSection[i].section;
             FVector2D sectionVector = rightSideSection[i].sectionVector;
@@ -407,7 +407,7 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
             return *rightRet;
         }
 
-        for( int i = 0; i < wrongSideSection.size(); i++ )
+        for( int i = 0; i < wrongSideSection.Num(); i++ )
         {
             FOdysseyVectorSection* section = wrongSideSection[i].section;
             FVector2D sectionVector = wrongSideSection[i].sectionVector;
@@ -432,14 +432,14 @@ FOdysseyVectorVertex::GetCycleNextSection( FOdysseyVectorSection* iLastSection
 #endif
 
 void
-FOdysseyVectorVertex::BuildExplorationPairs( std::vector<FExplorationPair>& oExplorationPairsArray )
+FOdysseyVectorVertex::BuildExplorationPairs( TArray<FExplorationPair>& oExplorationPairsArray )
 {
-    //std::vector<FOdysseyVectorVertex*> partnerVertexArray;
-    //std::vector<FSectionLinkInfo*> candidateSectionArray;
+    //TArray<FOdysseyVectorVertex*> partnerVertexArray;
+    //TArray<FSectionLinkInfo*> candidateSectionArray;
     FSectionLinkInfo* departSectionLinkInfo = nullptr;
 
-    //partnerVertexArray.reserve( 4 );
-    //candidateSectionArray.reserve( 4 );
+    //partnerVertexArray.Reserve( 4 );
+    //candidateSectionArray.Reserve( 4 );
 
     //GetSurroundingSections( partnerVertexArray, candidateSectionArray );
 
@@ -451,10 +451,10 @@ FOdysseyVectorVertex::BuildExplorationPairs( std::vector<FExplorationPair>& oExp
 
         if( departSectionLinkInfo )
         {
-            oExplorationPairsArray.push_back( FExplorationPair( returnSectionLinkInfo.section
-                                                              , this
-                                                              , departSectionLinkInfo->sectionVertexIndex
-                                                              , departSectionLinkInfo->section ) );
+            oExplorationPairsArray.Add( FExplorationPair( returnSectionLinkInfo.section
+                                                        , this
+                                                        , departSectionLinkInfo->sectionVertexIndex
+                                                        , departSectionLinkInfo->section ) );
         }
     }
 }
@@ -511,23 +511,23 @@ FOdysseyVectorVertex::GetAverageStraightVectorOnSegment( bool iNormalize )
 
 //static
 void
-FOdysseyVectorVertex::ArrayToSegmentArray( const std::vector<FOdysseyVectorVertex*>& iVertexArray
-                                         , std::vector<FOdysseyVectorSegment*>& oSegmentArray )
+FOdysseyVectorVertex::ArrayToSegmentArray( const TArray<FOdysseyVectorVertex*>& iVertexArray
+                                         , TArray<FOdysseyVectorSegment*>& oSegmentArray )
 {
 
-    if( iVertexArray.size() )
+    if( iVertexArray.Num() )
     {
-        oSegmentArray.reserve( iVertexArray.size() );
+        oSegmentArray.Reserve( iVertexArray.Num() );
 
-        for( int i = 0; i < iVertexArray.size(); i++ )
+        for( int i = 0; i < iVertexArray.Num(); i++ )
         {
             FOdysseyVectorVertex* vertex = iVertexArray[i];
 
             for( FOdysseyVectorSegment* segment : vertex->GetSegmentList() )
             {
-                if( std::find( oSegmentArray.begin(), oSegmentArray.end(), segment ) == oSegmentArray.end() )
+                if( oSegmentArray.Contains( segment ) == false )
                 {
-                    oSegmentArray.push_back( segment );
+                    oSegmentArray.Add( segment );
                 }
             }
         }
@@ -573,7 +573,7 @@ FOdysseyVectorVertex::GetVectorOnSegment( FOdysseyVectorSegment* iSegment, bool 
 bool
 FOdysseyVectorVertex::IsSmooth()
 {
-    if( mSegmentList.size() == 2 )
+    if( mSegmentList.Num() == 2 )
     {
         FVector2D firstSegmentVector = GetVectorOnSegment( GetFirstSegment(), true );
         FVector2D lastSegmentVector = GetVectorOnSegment( GetLastSegment(), true );
@@ -783,19 +783,19 @@ FOdysseyVectorVertex::SetOwner( FOdysseyVectorObject* iOwner )
 void
 FOdysseyVectorVertex::AddSegment( FOdysseyVectorSegment* iSegment )
 {
-    mSegmentList.push_back( iSegment );
+    mSegmentList.Add( iSegment );
 }
 
 void
 FOdysseyVectorVertex::RemoveSegment( FOdysseyVectorSegment* iSegment )
 {
-    mSegmentList.remove( iSegment );
+    mSegmentList.Remove( iSegment );
 }
 
 uint32
 FOdysseyVectorVertex::GetSegmentCount( )
 {
-    return mSegmentList.size();
+    return mSegmentList.Num();
 }
 
 uint32
@@ -808,7 +808,7 @@ FOdysseyVectorVertex::GetSectionCount( eVertexSectionTypeQuery iQuery
     switch( iQuery )
     {
         case eVertexSectionTypeQuery::Any :
-            sectionCount = mSectionLinkInfoList.size();
+            sectionCount = mSectionLinkInfoList.Num();
         break;
 
         case eVertexSectionTypeQuery::SameSegment :
@@ -838,7 +838,7 @@ FOdysseyVectorVertex::GetSectionCount( eVertexSectionTypeQuery iQuery
     return sectionCount;
 }
 
-std::list<FOdysseyVectorSegment*>&
+TArray<FOdysseyVectorSegment*>&
 FOdysseyVectorVertex::GetSegmentList()
 {
     return mSegmentList;
@@ -847,19 +847,19 @@ FOdysseyVectorVertex::GetSegmentList()
 FOdysseyVectorSegment*
 FOdysseyVectorVertex::GetLastSegment()
 {
-    return mSegmentList.size() ? mSegmentList.back() : nullptr;
+    return mSegmentList.Num() ? mSegmentList.Last() : nullptr;
 }
 
 FOdysseyVectorSegment*
 FOdysseyVectorVertex::GetFirstSegment()
 {
-    return mSegmentList.size() ? mSegmentList.front() : nullptr;
+    return mSegmentList.Num() ? mSegmentList[0] : nullptr;
 }
 
 FOdysseyVectorSection*
 FOdysseyVectorVertex::GetFirstSection()
 {
-    return mSectionLinkInfoList.size() ? mSectionLinkInfoList.front().section : nullptr;
+    return mSectionLinkInfoList.Num() ? mSectionLinkInfoList[0].section : nullptr;
 }
 
 /*
@@ -939,15 +939,15 @@ FOdysseyVectorVertex::GetHandlePosition( FVector2D iHandlePosition[2] )
         FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
         FOdysseyVectorOffsetCurveCubic* offsetCurve[2] = { cubicSegment->GetOffsetCurve( 0 )
                                                          , cubicSegment->GetOffsetCurve( 1 ) };
-        std::vector<FOdysseyVectorBezierFragment>& offsetCurve0BezierFragmentArray = offsetCurve[0]->GetBezierFragmentArray();
-        std::vector<FOdysseyVectorBezierFragment>& offsetCurve1BezierFragmentArray = offsetCurve[1]->GetBezierFragmentArray();
+        TArray<FOdysseyVectorBezierFragment>& offsetCurve0BezierFragmentArray = offsetCurve[0]->GetBezierFragmentArray();
+        TArray<FOdysseyVectorBezierFragment>& offsetCurve1BezierFragmentArray = offsetCurve[1]->GetBezierFragmentArray();
 
-        if( offsetCurve0BezierFragmentArray.size() && offsetCurve1BezierFragmentArray.size() )
+        if( offsetCurve0BezierFragmentArray.Num() && offsetCurve1BezierFragmentArray.Num() )
         {
-            iHandlePosition[0] = ( segment->GetVertex(0) == this ) ? offsetCurve0BezierFragmentArray.front().bezier[0]
-                                                                   : offsetCurve0BezierFragmentArray.back().bezier[3];
-            iHandlePosition[1] = ( segment->GetVertex(0) == this ) ? offsetCurve1BezierFragmentArray.front().bezier[0]
-                                                                   : offsetCurve1BezierFragmentArray.back().bezier[3];
+            iHandlePosition[0] = ( segment->GetVertex(0) == this ) ? offsetCurve0BezierFragmentArray[0].bezier[0]
+                                                                   : offsetCurve0BezierFragmentArray.Last().bezier[3];
+            iHandlePosition[1] = ( segment->GetVertex(0) == this ) ? offsetCurve1BezierFragmentArray[0].bezier[0]
+                                                                   : offsetCurve1BezierFragmentArray.Last().bezier[3];
         }
     }
 }
@@ -1026,14 +1026,14 @@ void
 FOdysseyVectorVertex::AddSection( FOdysseyVectorSection* iSection
                                 , uint32 iSectionVertexIndex )
 {
-    mSectionLinkInfoList.emplace_back( iSection, iSectionVertexIndex );
+    mSectionLinkInfoList.Emplace( iSection, iSectionVertexIndex );
 }
 
 void
 FOdysseyVectorVertex::RemoveSection( FOdysseyVectorSection* iSection
                                    , uint32 iSectionVertexIndex )
 {
-    mSectionLinkInfoList.remove_if( [ iSection
+    mSectionLinkInfoList.RemoveAll( [ iSection
                                     , iSectionVertexIndex ]( FSectionLinkInfo& sectionLinkInfo )
                                     {
                                         return ( ( sectionLinkInfo.section            == iSection            )
@@ -1068,17 +1068,17 @@ FOdysseyVectorVertex::GetBoundingBox( bool iWorld )
 }
 
 void
-FOdysseyVectorVertex::GetSectionLinkInfo( std::vector<FSectionLinkInfo>& oSectionLinkInfoArray )
+FOdysseyVectorVertex::GetSectionLinkInfo( TArray<FSectionLinkInfo>& oSectionLinkInfoArray )
 {
-    oSectionLinkInfoArray.reserve( mSectionLinkInfoList.size() );
+    oSectionLinkInfoArray.Reserve( mSectionLinkInfoList.Num() );
 
     for( FSectionLinkInfo& sectionLinkInfo : mSectionLinkInfoList )
     {
-        oSectionLinkInfoArray.emplace_back( sectionLinkInfo );
+        oSectionLinkInfoArray.Emplace( sectionLinkInfo );
     }
 }
 
-std::list<FSectionLinkInfo>&
+TArray<FSectionLinkInfo>&
 FOdysseyVectorVertex::GetSectionLinkInfoList()
 {
     return mSectionLinkInfoList;
@@ -1187,7 +1187,7 @@ FOdysseyVectorVertex::DrawJoint( BLContext* iBLContext
                                , double iCombinedOpacity
                                , uint64 iDrawingFlags )
 {
-    if( mSegmentList.size() == 2 )
+    if( mSegmentList.Num() == 2 )
     {
         if( IsHandleAligned() == true )
         {

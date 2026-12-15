@@ -32,7 +32,7 @@ class ODYSSEYVECTOR_API FInbetweenerGridARAP : public FInbetweenerGrid
     protected:
         bool IsContiguous( uint32 iUsedQuadCount );
         uint32 Expand( uint32 iUsedQuadCount );
-        void DiscardEmptyQuads( std::vector<FInterpolatedPath>& iPathBuffer );
+        void DiscardEmptyQuads( TArray<FInterpolatedPath>& iPathBuffer );
         uint32 Regularize( eInbetweenerPointPositionType iSourcePositionType
                          , eInbetweenerPointPositionType iDestPositionType
                          , int maxIterations

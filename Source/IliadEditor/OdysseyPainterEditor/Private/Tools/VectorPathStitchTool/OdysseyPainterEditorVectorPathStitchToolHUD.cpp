@@ -26,8 +26,8 @@ FOdysseyPainterEditorVectorPathStitchToolHUD::Reset()
 {
     uint64 hudFlags = mPathStitchTool->GetEditor()->GetVectorHUDFlags();
 
-    mPickedPointArray.reserve(10);
-    mPickedPointArray.clear();
+    mPickedPointArray.Reserve(10);
+    mPickedPointArray.Empty();
 
     mStitchableVertex[0] = nullptr;
     mStitchableVertex[1] = nullptr;
@@ -62,11 +62,11 @@ FOdysseyPainterEditorVectorPathStitchToolHUD::SetCursorPosition( double iWorldX
 
     mStitchableVertex[0] = nullptr;
     mStitchableVertex[1] = nullptr;
-    mPickedPointArray.clear();
+    mPickedPointArray.Empty();
 
     PickPoints( iWorldX, iWorldY, mPathStitchTool->PickingRadius, mPickedPointArray );
 
-    for( int i = 0; i < mPickedPointArray.size(); i++ )
+    for( int i = 0; i < mPickedPointArray.Num(); i++ )
     {
         if( mPickedPointArray[i]->GetClass() == FOdysseyVectorVertex::StaticClass() )
         {

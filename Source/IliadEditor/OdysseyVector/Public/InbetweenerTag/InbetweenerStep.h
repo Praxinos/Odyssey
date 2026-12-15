@@ -31,5 +31,5 @@ class ODYSSEYVECTOR_API FInbetweenerStep
     protected:
         uint32 mFlags;
         FInbetweenerRoute* mRoute;
-        std::vector<FInbetweenerTrajectory*> mTrajectoryArray;
+        TArray<FInbetweenerTrajectory*> mTrajectoryArray;
 };

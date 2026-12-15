@@ -22,16 +22,16 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPathAlter : public FOdysseyVectorUndo
                                    , FOdysseyVectorVertex* iAddedVertex
                                    , FOdysseyVectorSegment* iAddedSegment );
         FOdysseyVectorUndoPathAlter( FOdysseyVectorGroupPaint* iScene
-                                   , std::vector<FOdysseyVectorPath*>& iAddedPathArray
-                                   , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                   , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray );
+                                   , TArray<FOdysseyVectorPath*>& iAddedPathArray
+                                   , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                   , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray );
         FOdysseyVectorUndoPathAlter( FOdysseyVectorGroupPaint* iScene
-                                   , std::vector<FOdysseyVectorPath*>& iRemovedPathArray
-                                   , std::vector<FOdysseyVectorVertex*>& iRemovedVertexArray
-                                   , std::vector<FOdysseyVectorSegment*>& iRemovedSegmentArray
-                                   , std::vector<FOdysseyVectorPath*>& iAddedPathArray
-                                   , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                   , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray );
+                                   , TArray<FOdysseyVectorPath*>& iRemovedPathArray
+                                   , TArray<FOdysseyVectorVertex*>& iRemovedVertexArray
+                                   , TArray<FOdysseyVectorSegment*>& iRemovedSegmentArray
+                                   , TArray<FOdysseyVectorPath*>& iAddedPathArray
+                                   , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                   , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -43,10 +43,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPathAlter : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     protected:
-        std::vector<FOdysseyVectorPath*> mRemovedPathArray;
-        std::vector<FOdysseyVectorVertex*> mRemovedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mRemovedSegmentArray;
-        std::vector<FOdysseyVectorPath*> mAddedPathArray;
-        std::vector<FOdysseyVectorVertex*> mAddedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mAddedSegmentArray;
+        TArray<FOdysseyVectorPath*> mRemovedPathArray;
+        TArray<FOdysseyVectorVertex*> mRemovedVertexArray;
+        TArray<FOdysseyVectorSegment*> mRemovedSegmentArray;
+        TArray<FOdysseyVectorPath*> mAddedPathArray;
+        TArray<FOdysseyVectorVertex*> mAddedVertexArray;
+        TArray<FOdysseyVectorSegment*> mAddedSegmentArray;
 };

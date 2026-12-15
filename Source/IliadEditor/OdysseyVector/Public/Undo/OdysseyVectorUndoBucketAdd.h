@@ -17,7 +17,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoBucketAdd : public FOdysseyVectorUndo
     public:
         ~FOdysseyVectorUndoBucketAdd();
         FOdysseyVectorUndoBucketAdd( FOdysseyVectorGroupPaint* iScene
-                                   , std::vector<FOdysseyVectorBucket*>& iBucketArray );
+                                   , TArray<FOdysseyVectorBucket*>& iBucketArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -29,5 +29,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoBucketAdd : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     private:
-        std::vector<FOdysseyVectorBucket*> mBucketArray;
+        TArray<FOdysseyVectorBucket*> mBucketArray;
 };

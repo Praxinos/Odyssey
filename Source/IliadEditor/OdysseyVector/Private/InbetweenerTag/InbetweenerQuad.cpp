@@ -87,7 +87,7 @@ FInbetweenerQuad::GetNeighbours( FInbetweenerQuad* oNeighbours[4] )
 bool
 FInbetweenerQuad::IsLinked()
 {
-    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList().front();
+    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList()[0];
 
     if( firstBreakdown != mGrid->GetBreakdown() )
     {

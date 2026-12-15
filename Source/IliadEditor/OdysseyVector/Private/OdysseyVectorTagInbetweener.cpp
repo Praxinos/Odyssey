@@ -29,14 +29,14 @@
 
 FOdysseyVectorTagInbetweener::~FOdysseyVectorTagInbetweener()
 {
-    mRouteList.remove_if( []( FInbetweenerRoute* route )
+    mRouteList.RemoveAll( []( FInbetweenerRoute* route )
                               {
                                   delete route;
 
                                   return true;
                               } );
 
-    mBreakdownList.remove_if( []( FInbetweenerBreakdown* breakdown )
+    mBreakdownList.RemoveAll( []( FInbetweenerBreakdown* breakdown )
                               {
                                   delete breakdown;
 
@@ -85,7 +85,7 @@ FOdysseyVectorTagInbetweener::FOdysseyVectorTagInbetweener( FOdysseyVectorObject
     FInbetweenerBreakdown* defaultBreakdown = new FInbetweenerBreakdown( this );
 
     // the default breakdown (has range 0 <-> 1 )
-    mBreakdownList.emplace_back( defaultBreakdown );
+    mBreakdownList.Add( defaultBreakdown );
 
     // force initial dispatching of the drawings
     defaultBreakdown->SetTargetDrawingIndex( 1 );
@@ -103,7 +103,7 @@ FOdysseyVectorTagInbetweener::Copy( FOdysseyVectorObject* iDestOwnerObject )
                                                                             , mGridNumQuadX
                                                                             , mGridNumQuadY
                                                                             , mGridType );
-    FInbetweenerBreakdown* newTagDefaultBreakdown = newTag->GetBreakdownList().front();
+    FInbetweenerBreakdown* newTagDefaultBreakdown = newTag->GetBreakdownList()[0];
 
     newTag->mInterpolationType = mInterpolationType;
     newTag->mInbetweenColor = mInbetweenColor;
@@ -126,8 +126,8 @@ FOdysseyVectorTagInbetweener::Copy( FOdysseyVectorObject* iDestOwnerObject )
          && ( breakdownTargetDrawingIndex < newTagDefaultBreakdown->GetTargetDrawingIndex() ) )
         {
             FInbetweenerBreakdown* newBreakdown = newTag->AddBreakdown( breakdown->GetTargetDrawingIndex(), false, false );
-            std::vector<FVector2D> targetPositionBuffer;
-            std::vector<float> spacingBuffer;
+            TArray<FVector2D> targetPositionBuffer;
+            TArray<float> spacingBuffer;
 
             breakdown->GetGrid()->GetGeometry( targetPositionBuffer, eInbetweenerPointPositionType::TargetPosition );
 
@@ -144,7 +144,7 @@ FOdysseyVectorTagInbetweener::Copy( FOdysseyVectorObject* iDestOwnerObject )
             // copy charts
             breakdown->GetChart()->GetSpacing( spacingBuffer );
 
-            for( uint32 i = 0; i < spacingBuffer.size(); i++ )
+            for( int32 i = 0; i < spacingBuffer.Num(); i++ )
             {
                 FInbetweenerChart::Inbetween& inbetween = newBreakdown->GetChart()->GetInbetweenBuffer()[i];
 
@@ -163,12 +163,12 @@ FOdysseyVectorTagInbetweener::Copy( FOdysseyVectorObject* iDestOwnerObject )
 
         newTag->AddRoute( newRoute );
 
-        for( uint32 i = 0; i < newRoute->GetTrajectoryBuffer().size(); i++ )
+        for( int32 i = 0; i < newRoute->GetTrajectoryBuffer().Num(); i++ )
         {
             FInbetweenerTrajectory& srcTrajectory =    route->GetTrajectoryBuffer()[i];
             FInbetweenerTrajectory& dstTrajectory = newRoute->GetTrajectoryBuffer()[i];
 
-            for( uint32 j = 0; j < dstTrajectory.GetWaypointBuffer().size(); j++ )
+            for( int32 j = 0; j < dstTrajectory.GetWaypointBuffer().Num(); j++ )
             {
                 FInbetweenerWaypoint& srcWaypoint = srcTrajectory.GetWaypointBuffer()[j];
                 FInbetweenerWaypoint& dstWaypoint = dstTrajectory.GetWaypointBuffer()[j];
@@ -191,13 +191,13 @@ FOdysseyVectorTagInbetweener::Copy( FOdysseyVectorObject* iDestOwnerObject )
 void
 FOdysseyVectorTagInbetweener::Map()
 {
-    FInbetweenerGrid* firstGrid = mBreakdownList.front()->GetGrid();
+    FInbetweenerGrid* firstGrid = mBreakdownList[0]->GetGrid();
     uint32 paintgroupCount = 0;
     uint32 pathCount = 0;
 
-    mInterpolatedPathBuffer.clear();
-    mInterpolatedGroupPaintBuffer.clear();
-    mInterpolatedObjectArray.clear();
+    mInterpolatedPathBuffer.Empty();
+    mInterpolatedGroupPaintBuffer.Empty();
+    mInterpolatedObjectArray.Empty();
 
     FOdysseyVectorObject::Traverse
     ( mOwner
@@ -232,9 +232,9 @@ FOdysseyVectorTagInbetweener::Map()
           return 0;
       } );
 
-    mInterpolatedPathBuffer.reserve( pathCount );
-    mInterpolatedGroupPaintBuffer.reserve( paintgroupCount );
-    mInterpolatedObjectArray.reserve ( pathCount + paintgroupCount );
+    mInterpolatedPathBuffer.Reserve( pathCount );
+    mInterpolatedGroupPaintBuffer.Reserve( paintgroupCount );
+    mInterpolatedObjectArray.Reserve ( pathCount + paintgroupCount );
 
     FOdysseyVectorObject::Traverse
     ( mOwner
@@ -259,11 +259,11 @@ FOdysseyVectorTagInbetweener::Map()
                                      // because this is an Update process and it should not call an Invalidate process.
                                    | FOdysseyVectorObject::UPDATE_FORCE );
 
-                  mInterpolatedPathBuffer.emplace_back( this
-                                                      , path
-                                                      , bMapAsPolyline );
+                  mInterpolatedPathBuffer.Emplace( this
+                                                 , path
+                                                 , bMapAsPolyline );
 
-                  mInterpolatedObjectArray.push_back( &mInterpolatedPathBuffer.back() );
+                  mInterpolatedObjectArray.Add( &mInterpolatedPathBuffer.Last() );
 
                   return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
               }
@@ -272,10 +272,10 @@ FOdysseyVectorTagInbetweener::Map()
               {
                   FOdysseyVectorGroupPaint* paintgroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-                  mInterpolatedGroupPaintBuffer.emplace_back( this
-                                                            , paintgroup );
+                  mInterpolatedGroupPaintBuffer.Emplace( this
+                                                       , paintgroup );
 
-                  mInterpolatedObjectArray.push_back( &mInterpolatedGroupPaintBuffer.back() );
+                  mInterpolatedObjectArray.Add( &mInterpolatedGroupPaintBuffer.Last() );
 
                   return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
               }
@@ -292,7 +292,7 @@ FOdysseyVectorTagInbetweener::Map()
     firstGrid->MapInterpolatedObjects();
 }
 
-std::vector<FInterpolatedObject*>&
+TArray<FInterpolatedObject*>&
 FOdysseyVectorTagInbetweener::GetInterpolatedObjectArray()
 {
     return mInterpolatedObjectArray;
@@ -322,7 +322,7 @@ FOdysseyVectorTagInbetweener::SetGridColor( const FColor& iGridColor )
     mGridColor = iGridColor;
 }
 
-std::list<FInbetweenerRoute*>&
+TArray<FInbetweenerRoute*>&
 FOdysseyVectorTagInbetweener::GetRouteList()
 {
     return mRouteList;
@@ -378,7 +378,7 @@ FOdysseyVectorTagInbetweener::IsSquare()
 void
 FOdysseyVectorTagInbetweener::AddRoute( FInbetweenerRoute* iRoute )
 {
-    mRouteList.push_back( iRoute );
+    mRouteList.Add( iRoute );
 
     iRoute->SetInbetweenerTag( this );
 
@@ -390,7 +390,7 @@ FOdysseyVectorTagInbetweener::AddRoute( FInbetweenerRoute* iRoute )
 void
 FOdysseyVectorTagInbetweener::RemoveRoute( FInbetweenerRoute* iRoute )
 {
-    mRouteList.remove( iRoute );
+    mRouteList.Remove( iRoute );
 
     iRoute->SetInbetweenerTag( nullptr );
 
@@ -401,7 +401,7 @@ FOdysseyVectorTagInbetweener::RemoveRoute( FInbetweenerRoute* iRoute )
 void
 FOdysseyVectorTagInbetweener::RemoveAllRoutes()
 {
-    mRouteList.clear();
+    mRouteList.Empty();
 
     mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
                                                                .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
@@ -410,7 +410,7 @@ FOdysseyVectorTagInbetweener::RemoveAllRoutes()
 FInbetweenerRoute*
 FOdysseyVectorTagInbetweener::AddRoute( const FVector2D& iLocalCoords, bool iFit )
 {
-    FInbetweenerGrid* referenceGrid = mBreakdownList.front()->GetGrid();
+    FInbetweenerGrid* referenceGrid = mBreakdownList[0]->GetGrid();
     int quadIndex = referenceGrid->GetQuadIndex( iLocalCoords );
 
     // check this quad does not already have a route in this quad
@@ -446,7 +446,7 @@ FOdysseyVectorTagInbetweener::AddRoute( const FVector2D& iLocalCoords, bool iFit
             route->Fit( 0 );
         }
         // Smooth the first route only. The other route will be fitted via ARAP
-        if( mRouteList.size() == 1 )
+        if( mRouteList.Num() == 1 )
         {
             route->Smooth();
         }
@@ -541,15 +541,15 @@ void
 FOdysseyVectorTagInbetweener::ResetLayout( bool iFreeMemNow )
 {
     //FInbetweenerBreakdown* newDefaultBreakdown = new FInbetweenerBreakdown( this );
-    uint32 currentTargetDrawingIndex = mBreakdownList.back()->GetTargetDrawingIndex();
+    uint32 currentTargetDrawingIndex = mBreakdownList.Last()->GetTargetDrawingIndex();
 
-    std::vector<FVector2D> sourceGeometry;
-    std::vector<FVector2D> targetGeometry;
+    TArray<FVector2D> sourceGeometry;
+    TArray<FVector2D> targetGeometry;
 
-    mBreakdownList.front()->GetGrid()->GetGeometry( sourceGeometry, eInbetweenerPointPositionType::SourcePosition );
-    mBreakdownList.back() ->GetGrid()->GetGeometry( targetGeometry, eInbetweenerPointPositionType::TargetPosition );
+    mBreakdownList[0]->GetGrid()->GetGeometry( sourceGeometry, eInbetweenerPointPositionType::SourcePosition );
+    mBreakdownList.Last() ->GetGrid()->GetGeometry( targetGeometry, eInbetweenerPointPositionType::TargetPosition );
 
-    mBreakdownList.remove_if( [ this
+    mBreakdownList.RemoveAll( [ this
                               , iFreeMemNow ]( FInbetweenerBreakdown* breakdown )
                               {
                                   breakdown->SetInbetweenerTag( nullptr );
@@ -570,18 +570,14 @@ FOdysseyVectorTagInbetweener::ResetLayout( bool iFreeMemNow )
 void
 FOdysseyVectorTagInbetweener::ChainBreakdowns()
 {
-    uint32 breakdownIndex = 0;
-
-    for( std::list<FInbetweenerBreakdown*>::iterator it = mBreakdownList.begin(); it !=  mBreakdownList.end(); ++it )
+    for( int32 i = 0; i < mBreakdownList.Num(); i++ )
     {
-        FInbetweenerBreakdown* breakdown = *it;
-        std::list<FInbetweenerBreakdown*>::iterator prevIt = std::prev( it );
-        std::list<FInbetweenerBreakdown*>::iterator nextIt = std::next( it );
+        FInbetweenerBreakdown* breakdown = mBreakdownList[i];
 
-        breakdown->SetIndex( breakdownIndex++ );
+        breakdown->SetIndex( i );
 
-        breakdown->SetPrevBreakdown( (     it != mBreakdownList.begin() ) ? *prevIt : nullptr );
-        breakdown->SetNextBreakdown( ( nextIt != mBreakdownList.end()   ) ? *nextIt : nullptr );
+        breakdown->SetPrevBreakdown( ( i > 0                         ) ? mBreakdownList[i - 1] : nullptr );
+        breakdown->SetNextBreakdown( ( i < mBreakdownList.Num() - 1 ) ? mBreakdownList[i + 1] : nullptr );
     }
 }
 
@@ -591,13 +587,13 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
                                           , bool iCopyGeometry
                                           , bool iFitNewTrajectories )
 {
-    std::vector<FVector2D> curBreakdownSourceGeometry;
-    std::vector<FVector2D> curBreakdownInterpGeometry;
-    std::list<FInbetweenerBreakdown*>::iterator curBreakdownIterator = GetBreakdownItem( iDrawingIndex, true );
+    TArray<FVector2D> curBreakdownSourceGeometry;
+    TArray<FVector2D> curBreakdownInterpGeometry;
+    int32 curBreakdownIndex = GetBreakdownItem( iDrawingIndex, true );
 
-    if( curBreakdownIterator!= mBreakdownList.end() )
+    if( curBreakdownIndex != INDEX_NONE )
     {
-        FInbetweenerBreakdown* curBreakdown = *curBreakdownIterator;
+        FInbetweenerBreakdown* curBreakdown = mBreakdownList[curBreakdownIndex];
         FInbetweenerBreakdown* prevBreakdown = curBreakdown->GetPrevBreakdown();
         int32 curSourceDrawingIndex = curBreakdown->GetSourceDrawingIndex();
         int32 curTargetDrawingIndex = curBreakdown->GetTargetDrawingIndex();
@@ -610,7 +606,7 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
                                                             : new FInbetweenerBreakdown( this );
         FInbetweenerChart* curChart = curBreakdown->GetChart();
         FInbetweenerChart* newChart = newBreakdown->GetChart();
-        std::vector<float> curChartSpacingBuffer;
+        TArray<float> curChartSpacingBuffer;
 
         curChart->GetSpacing( curChartSpacingBuffer );
 
@@ -630,7 +626,7 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
             curBreakdown->GetGrid()->GetGeometry( curBreakdownInterpGeometry, eInbetweenerPointPositionType::InterpPosition );
         }
 
-        mBreakdownList.insert( curBreakdownIterator, newBreakdown );
+        mBreakdownList.Insert( newBreakdown, curBreakdownIndex );
 
         ChainBreakdowns();
 
@@ -681,7 +677,7 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
         }
 
         // adapt the new spacings for the current breakdown
-        for( uint32 i = inbetweenIndex + 1, j = 1; i < (uint32) curChartSpacingBuffer.size() - 1; i++, j++ )
+        for( uint32 i = inbetweenIndex + 1, j = 1; i < (uint32) curChartSpacingBuffer.Num() - 1; i++, j++ )
         {
             float newSpacing = ( curChartSpacingBuffer[i] - curChartSpacingBuffer[inbetweenIndex] )
                              / ( 1.0f - curChartSpacingBuffer[inbetweenIndex] );
@@ -741,7 +737,7 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
 
         newBreakdown->SetInbetweenerTag( this );
 
-        mBreakdownList.push_back( newBreakdown );
+        mBreakdownList.Add( newBreakdown );
 
         ChainBreakdowns();
 
@@ -790,41 +786,38 @@ FOdysseyVectorTagInbetweener::GetBreakdownByCellIndex( uint32 iCellIndex )
 FInbetweenerBreakdown*
 FOdysseyVectorTagInbetweener::GetBreakdown( uint32 iDrawingIndex, bool iStrict )
 {
-    std::list<FInbetweenerBreakdown*>::iterator curBreakdownIterator = GetBreakdownItem( iDrawingIndex, iStrict );
+    int32 curBreakdownIndex = GetBreakdownItem( iDrawingIndex, iStrict );
 
-    return ( curBreakdownIterator != mBreakdownList.end() ) ? *curBreakdownIterator : nullptr;
+    return ( curBreakdownIndex != INDEX_NONE ) ? mBreakdownList[curBreakdownIndex] : nullptr;
 }
 
-std::list<FInbetweenerBreakdown*>::iterator
+int32
 FOdysseyVectorTagInbetweener::GetBreakdownItem( uint32 iDrawingIndex, bool iStrict )
 {
-    std::list<FInbetweenerBreakdown*>::iterator
-        curBreakdownIterator = std::find_if( mBreakdownList.begin()
-                                           , mBreakdownList.end()
-                                           , [ &iDrawingIndex
-                                             , &iStrict ]( FInbetweenerBreakdown* breakdown ) -> bool
-                                             {
-                                                 if( iStrict )
-                                                 {
-                                                     if( ( iDrawingIndex > breakdown->GetSourceDrawingIndex() )
-                                                      && ( iDrawingIndex < breakdown->GetTargetDrawingIndex() ) )
-                                                     {
-                                                         return true;
-                                                     }
-                                                 }
-                                                 else
-                                                 {
-                                                     if( ( iDrawingIndex >= breakdown->GetSourceDrawingIndex() )
-                                                      && ( iDrawingIndex <= breakdown->GetTargetDrawingIndex() ) )
-                                                     {
-                                                         return true;
-                                                     }
-                                                 }
+    int32 curBreakdownIndex = mBreakdownList.IndexOfByPredicate( [ &iDrawingIndex
+                                                                 , &iStrict ]( FInbetweenerBreakdown* breakdown ) -> bool
+                                                                 {
+                                                                     if( iStrict )
+                                                                     {
+                                                                         if( ( iDrawingIndex > breakdown->GetSourceDrawingIndex() )
+                                                                          && ( iDrawingIndex < breakdown->GetTargetDrawingIndex() ) )
+                                                                         {
+                                                                             return true;
+                                                                         }
+                                                                     }
+                                                                     else
+                                                                     {
+                                                                         if( ( iDrawingIndex >= breakdown->GetSourceDrawingIndex() )
+                                                                          && ( iDrawingIndex <= breakdown->GetTargetDrawingIndex() ) )
+                                                                         {
+                                                                             return true;
+                                                                         }
+                                                                     }
 
-                                                 return false;
-                                             } );
+                                                                     return false;
+                                                                 } );
 
-    return curBreakdownIterator;
+    return curBreakdownIndex;
 }
 
 void
@@ -832,7 +825,7 @@ FOdysseyVectorTagInbetweener::RemoveBreakdown( FInbetweenerBreakdown* iBreakdown
 {
     mOwner->LockDrawing();
 
-    if( mBreakdownList.size() > 1 )
+    if( mBreakdownList.Num() > 1 )
     {
         // note: it is guaranteed that we wil have at least a previous or next breakdown
         FInbetweenerBreakdown* nextBreakdown = iBreakdown->GetNextBreakdown();
@@ -840,7 +833,7 @@ FOdysseyVectorTagInbetweener::RemoveBreakdown( FInbetweenerBreakdown* iBreakdown
         uint32 removedBreakdownDrawingCount = iBreakdown->GetDrawingCount();
         uint32 nextBreakdownDrawingCount = nextBreakdown ? nextBreakdown->GetDrawingCount() : 0;
 
-        mBreakdownList.remove_if( [iBreakdown]( FInbetweenerBreakdown* listedBreakdown )
+        mBreakdownList.RemoveAll( [iBreakdown]( FInbetweenerBreakdown* listedBreakdown )
                                     {
                                         return ( iBreakdown == listedBreakdown ) ? true : false;
                                     } );
@@ -854,9 +847,9 @@ FOdysseyVectorTagInbetweener::RemoveBreakdown( FInbetweenerBreakdown* iBreakdown
             uint32 totalDrawingCount = ( removedBreakdownDrawingCount + nextBreakdownDrawingCount );
             float leftRatio = ( float ) removedBreakdownDrawingCount / totalDrawingCount;
             float rightRatio = ( float ) nextBreakdownDrawingCount / totalDrawingCount;
-            std::vector<FVector2D> breakdownSourceGeometry;
-            std::vector<float> removedBreakdownSpacing;
-            std::vector<float> nextBreakdownSpacing;
+            TArray<FVector2D> breakdownSourceGeometry;
+            TArray<float> removedBreakdownSpacing;
+            TArray<float> nextBreakdownSpacing;
             uint32 newInbetweenIndex, i;
 
             iBreakdown->GetChart()->GetSpacing( removedBreakdownSpacing );
@@ -918,36 +911,36 @@ FOdysseyVectorTagInbetweener::FitRoutes( uint32 iFitFrom )
     }
 }
 
-std::list<FInbetweenerBreakdown*>&
+TArray<FInbetweenerBreakdown*>&
 FOdysseyVectorTagInbetweener::GetBreakdownList()
 {
     return mBreakdownList;
 }
 
 void
-FOdysseyVectorTagInbetweener::GetBreakdownArray( std::vector<FInbetweenerBreakdown*>& oBreakdownArray )
+FOdysseyVectorTagInbetweener::GetBreakdownArray( TArray<FInbetweenerBreakdown*>& oBreakdownArray )
 {
-    oBreakdownArray.reserve( mBreakdownList.size() );
+    oBreakdownArray.Reserve( mBreakdownList.Num() );
 
     for( FInbetweenerBreakdown* breakdown : mBreakdownList )
     {
-        oBreakdownArray.push_back( breakdown );
+        oBreakdownArray.Add( breakdown );
     }
 }
 
 uint32
 FOdysseyVectorTagInbetweener::GetBreakdownCount()
 {
-    return mBreakdownList.size();
+    return mBreakdownList.Num();
 }
 
-std::vector<uint32>&
+TArray<uint32>&
 FOdysseyVectorTagInbetweener::GetUsedQuadIndexBuffer()
 {
     return mUsedQuadIndexBuffer;
 }
 
-std::vector<uint32>&
+TArray<uint32>&
 FOdysseyVectorTagInbetweener::GetUsedPointIndexBuffer()
 {
     return mUsedPointIndexBuffer;
@@ -956,20 +949,20 @@ FOdysseyVectorTagInbetweener::GetUsedPointIndexBuffer()
 void
 FOdysseyVectorTagInbetweener::SetUsedQuadCount( uint32 iUsedQuadCount )
 {
-    std::vector<FInbetweenerQuad>& quadBuffer = mBreakdownList.front()->GetGrid()->GetQuadBuffer();
+    TArray<FInbetweenerQuad>& quadBuffer = mBreakdownList[0]->GetGrid()->GetQuadBuffer();
 
     mUsedQuadCount = iUsedQuadCount;
 
     // acceleration structure
-    mUsedQuadIndexBuffer.clear();
-    mUsedQuadIndexBuffer.reserve( iUsedQuadCount );
+    mUsedQuadIndexBuffer.Empty();
+    mUsedQuadIndexBuffer.Reserve( iUsedQuadCount );
 
     // Acceleration structure for faster access to the useful quads
-    for( uint32 i = 0; i < quadBuffer.size(); i++ )
+    for( int32 i = 0; i < quadBuffer.Num(); i++ )
     {
         if( quadBuffer[i].IsLinked() )
         {
-            mUsedQuadIndexBuffer.push_back( i );
+            mUsedQuadIndexBuffer.Add( i );
         }
     }
     //---------------
@@ -978,20 +971,20 @@ FOdysseyVectorTagInbetweener::SetUsedQuadCount( uint32 iUsedQuadCount )
 void
 FOdysseyVectorTagInbetweener::SetUsedPointCount( uint32 iUsedPointCount  )
 {
-    std::vector<FInbetweenerPoint>& pointBuffer = mBreakdownList.front()->GetGrid()->GetPointBuffer();
+    TArray<FInbetweenerPoint>& pointBuffer = mBreakdownList[0]->GetGrid()->GetPointBuffer();
 
     mUsedPointCount = iUsedPointCount;
 
     // acceleration structure
-    mUsedPointIndexBuffer.clear();
-    mUsedPointIndexBuffer.reserve( iUsedPointCount );
+    mUsedPointIndexBuffer.Empty();
+    mUsedPointIndexBuffer.Reserve( iUsedPointCount );
 
     // Acceleration structure for faster access to the useful points
-    for( uint32 i = 0; i < pointBuffer.size(); i++ )
+    for( int32 i = 0; i < pointBuffer.Num(); i++ )
     {
         if( pointBuffer[i].GetQuadCount() )
         {
-            mUsedPointIndexBuffer.push_back( i );
+            mUsedPointIndexBuffer.Add( i );
         }
     }
 }
@@ -1085,7 +1078,7 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
         {
             for( FInbetweenerBreakdown* breakdown : mBreakdownList )
             {
-                std::vector<FVector2D> targetGeometry;
+                TArray<FVector2D> targetGeometry;
 
                 breakdown->GetGrid()->GetGeometry( targetGeometry, eInbetweenerPointPositionType::TargetPosition );
                 // Note: we cannot call Invalidate in Make() (hence the "false" arg), so we set the flags manually.
@@ -1134,7 +1127,7 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
         // for the center of mass.
         for( FInbetweenerBreakdown* breakdown : mBreakdownList )
         {
-            FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer().back();
+            FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer().Last();
 
             // Precompute ARAP interpolation after the grid and routes have been updated
             if( ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_INTERPOLATIONTYPE] )
@@ -1220,7 +1213,7 @@ FOdysseyVectorTagInbetweener::GetSourceCell()
 int32
 FOdysseyVectorTagInbetweener::GetSourceCellIndex()
 {
-    return mBreakdownList.front()->GetSourceCellIndex();
+    return mBreakdownList[0]->GetSourceCellIndex();
 }
 
 FOdysseyVectorCell*
@@ -1241,25 +1234,34 @@ FOdysseyVectorTagInbetweener::GetTargetCell()
 int32
 FOdysseyVectorTagInbetweener::GetTargetCellIndex()
 {
-    return mBreakdownList.back()->GetTargetCellIndex();
+    return mBreakdownList.Last()->GetTargetCellIndex();
 }
 
 void
 FOdysseyVectorTagInbetweener::ResizeDrawings()
 {
-    mDrawingBuffer.resize( GetLength(), this );
+    // grow with drawings built from this tag, or shrink
+    int32 drawingCount = GetLength();
+    while( mDrawingBuffer.Num() < drawingCount )
+    {
+        mDrawingBuffer.Emplace( this );
+    }
+    if( mDrawingBuffer.Num() > drawingCount )
+    {
+        mDrawingBuffer.RemoveAt( drawingCount, mDrawingBuffer.Num() - drawingCount );
+    }
 
     // TODO: reset these transformations in a function
-    mDrawingBuffer.front().translationX = 0.0f;
-    mDrawingBuffer.front().translationY = 0.0f;
-    mDrawingBuffer.front().rotation = 0.0f;
-    mDrawingBuffer.front().scalingX = 1.0f;
-    mDrawingBuffer.front().scalingY = 1.0f;
+    mDrawingBuffer[0].translationX = 0.0f;
+    mDrawingBuffer[0].translationY = 0.0f;
+    mDrawingBuffer[0].rotation = 0.0f;
+    mDrawingBuffer[0].scalingX = 1.0f;
+    mDrawingBuffer[0].scalingY = 1.0f;
 
-    mDrawingBuffer.front().localMatrix   =
-    mDrawingBuffer.front().inverseMatrix =
-    mDrawingBuffer.front().worldMatrix   =
-    mDrawingBuffer.front().inverseWorldMatrix = BLMatrix2D::make_identity();
+    mDrawingBuffer[0].localMatrix   =
+    mDrawingBuffer[0].inverseMatrix =
+    mDrawingBuffer[0].worldMatrix   =
+    mDrawingBuffer[0].inverseWorldMatrix = BLMatrix2D::make_identity();
 
     DispatchDrawings();
 
@@ -1310,10 +1312,10 @@ void
 FOdysseyVectorTagInbetweener::DeformObjectsAtSource()
 {
     // we do it only for the first breakdown
-    FInbetweenerBreakdown* breakdown = mBreakdownList.size() > 0 ? mBreakdownList.front() : nullptr;
+    FInbetweenerBreakdown* breakdown = mBreakdownList.Num() > 0 ? mBreakdownList[0] : nullptr;
     if( breakdown )
     {
-        FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer().front();
+        FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer()[0];
 
         // deform the path according to grid geometry
         breakdown->GetGrid()->DeformObjects( inbetween
@@ -1326,7 +1328,7 @@ FOdysseyVectorTagInbetweener::DeformObjectsAtTarget()
 {
     for( FInbetweenerBreakdown* breakdown : mBreakdownList )
     {
-        FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer().back();
+        FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer().Last();
 
         // deform the path according to grid geometry
         breakdown->GetGrid()->DeformObjects( inbetween
@@ -1334,7 +1336,7 @@ FOdysseyVectorTagInbetweener::DeformObjectsAtTarget()
     }
 }
 */
-std::vector<FInbetweenerDrawing>&
+TArray<FInbetweenerDrawing>&
 FOdysseyVectorTagInbetweener::GetDrawingBuffer()
 {
     return mDrawingBuffer;
@@ -1405,7 +1407,7 @@ FOdysseyVectorTagInbetweener::DeformObjectsAtInbetween( FInbetweenerChart::Inbet
 uint32
 FOdysseyVectorTagInbetweener::GetLength()
 {
-    return mBreakdownList.back()->GetTargetDrawingIndex() + 1;
+    return mBreakdownList.Last()->GetTargetDrawingIndex() + 1;
 }
 
 void
@@ -1634,7 +1636,7 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                                         , BLContext* iBLContext
                                         , FOdysseyVectorEngine* iEngine )
 {
-    uint32 pointCount = iInterpolatedPath->GetInterpolatedPointBuffer().size();
+    uint32 pointCount = iInterpolatedPath->GetInterpolatedPointBuffer().Num();
     uint32 inbetweenAbsoluteIndex = iInbetween->GetIndexInInbetweener();
     FInterpolatedPath::PointGeometry* interpolatedPointGeometryBuffer = &iInterpolatedPath->GetInterpolatedPointGeometryBuffer()[pointCount * inbetweenAbsoluteIndex];
     float scalingSq = bConstantWidth ? 1.0f / ( iInbetween->GetDrawing()->scalingX
@@ -1667,8 +1669,8 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
         for( FInterpolatedSegment& interpolatedSegment : iInterpolatedPath->GetInterpolatedSegmentBuffer() )
         {
             FOdysseyVectorSegment* segment = interpolatedSegment.GetOriginalSegment();
-            std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
-            uint32 segmentPointCount = interpolatedSegment.mInterpolatedPointArray.size();
+            TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
+            uint32 segmentPointCount = interpolatedSegment.mInterpolatedPointArray.Num();
             FVector2D perpi = FVector2D::ZeroVector;
             FVector2D perpn = FVector2D::ZeroVector;
 
@@ -1881,13 +1883,13 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
     }
 }
 
-std::vector<FInterpolatedPath>&
+TArray<FInterpolatedPath>&
 FOdysseyVectorTagInbetweener::GetInterpolatedPathBuffer()
 {
     return mInterpolatedPathBuffer;
 }
 
-std::vector<FInterpolatedGroupPaint>&
+TArray<FInterpolatedGroupPaint>&
 FOdysseyVectorTagInbetweener::GetInterpolatedGroupPaintBuffer()
 {
     return mInterpolatedGroupPaintBuffer;
@@ -2015,10 +2017,10 @@ FOdysseyVectorTagInbetweener::AllocBuffers()
 {
     for( FInterpolatedObject* interpolatedObject : mInterpolatedObjectArray )
     {
-        uint32 pointCount = interpolatedObject->GetInterpolatedPointBuffer().size();
+        uint32 pointCount = interpolatedObject->GetInterpolatedPointBuffer().Num();
 
         // Note: the position at the first drawing will not be used
-        interpolatedObject->GetInterpolatedPointGeometryBuffer().resize( GetLength() * pointCount );
+        interpolatedObject->GetInterpolatedPointGeometryBuffer().SetNumZeroed( GetLength() * pointCount );
     }
 }
 
@@ -2097,7 +2099,7 @@ void
 FOdysseyVectorTagInbetweener::SetGridNumQuad( uint32 iGridNumQuadX
                                             , uint32 iGridNumQuadY
                                             , bool iSquare
-                                            , const std::vector<FVector2D>& iTargetPositionBuffer )
+                                            , const TArray<FVector2D>& iTargetPositionBuffer )
 {
     iGridNumQuadY = iSquare ? iGridNumQuadX : iGridNumQuadY;
 
@@ -2166,9 +2168,9 @@ FOdysseyVectorTagInbetweener::IsTopSelectedTag()
 }
 
 void
-FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTagList
-                                    , std::list<FOdysseyVectorObject*>& oAddedObjectList
-                                    , std::list<FOdysseyVectorGroupPaint*>& oCommittedSceneList )
+FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagList
+                                    , TArray<FOdysseyVectorObject*>& oAddedObjectList
+                                    , TArray<FOdysseyVectorGroupPaint*>& oCommittedSceneList )
 {
     FOdysseyVectorCell* cell = mOwner->GetCell();
     FOdysseyVectorLayer* layer = mOwner->GetLayer();
@@ -2189,10 +2191,10 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
 
                 if( inbetweenCell )
                 {
-                    std::list<FOdysseyVectorObject*> newObjectList;
+                    TArray<FOdysseyVectorObject*> newObjectList;
 
                     // change vertices coords before copying the object
-                    std::function<uint64(FOdysseyVectorObject*,uint64)> preProcess = [ this, drawingIndex ]( FOdysseyVectorObject* vectorObject, uint64 copyFlags ) -> uint64
+                    TFunction<uint64(FOdysseyVectorObject*,uint64)> preProcess = [ this, drawingIndex ]( FOdysseyVectorObject* vectorObject, uint64 copyFlags ) -> uint64
                     {
                         FOdysseyVectorTag* tag = vectorObject->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
@@ -2218,14 +2220,14 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                             for( FInterpolatedGroupPaint& interpolatedGroupPaint : inbetweenerTag->mInterpolatedGroupPaintBuffer )
                             {
                                 BLMatrix2D commitWorldMatrix = inbetweenerTag->GetOwner()->GetWorldMatrix();
-                                uint32 pointCount = interpolatedGroupPaint.GetInterpolatedPointBuffer().size();
+                                uint32 pointCount = interpolatedGroupPaint.GetInterpolatedPointBuffer().Num();
                                 uint32 skippedOffset = ( drawing->GetIndex() * pointCount );
                                 FOdysseyVectorGroupPaint* paintgroup = interpolatedGroupPaint.GetOriginalGroupPaint();
 
                                 commitWorldMatrix.transform( drawing->localMatrix );
                                 commitWorldMatrix.transform( interpolatedGroupPaint.GetRelativeMatrix() );
 
-                                for( uint32 i = 0; i < interpolatedGroupPaint.GetInterpolatedPointBuffer().size(); i++ )
+                                for( int32 i = 0; i < interpolatedGroupPaint.GetInterpolatedPointBuffer().Num(); i++ )
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedGroupPaint.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
@@ -2248,7 +2250,7 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                             for( FInterpolatedPath& interpolatedPath : inbetweenerTag->mInterpolatedPathBuffer )
                             {
                                 BLMatrix2D pathWorldMatrix = inbetweenerTag->GetOwner()->GetWorldMatrix();
-                                uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().size();
+                                uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().Num();
                                 uint32 skippedOffset = ( drawing->GetIndex() * pointCount );
                                 FOdysseyVectorPath* path = interpolatedPath.GetOriginalPath();
                                 double translationX, translationY, rotation, scalingX, scalingY, skewX, skewY;
@@ -2286,7 +2288,7 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                                   , skewY );
                                 //path->UpdateMatrix();
 
-                                for( uint32 i = 0; i < interpolatedPath.GetInterpolatedPointBuffer().size(); i++ )
+                                for( int32 i = 0; i < interpolatedPath.GetInterpolatedPointBuffer().Num(); i++ )
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedPath.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
@@ -2315,15 +2317,15 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                         return copyFlags;
                     };
 
-                    std::function<uint64(FOdysseyVectorObject*,FOdysseyVectorObject*,uint64)> postProcess = [ drawingIndex
-                                                                                                            , preProcess
-                                                                                                            , &newObjectList ]( FOdysseyVectorObject* sourceObject
-                                                                                                                              , FOdysseyVectorObject* objectCopy
-                                                                                                                              , uint64 copyFlags ) -> uint64
+                    TFunction<uint64(FOdysseyVectorObject*,FOdysseyVectorObject*,uint64)> postProcess = [ drawingIndex
+                                                                                                        , preProcess
+                                                                                                        , &newObjectList ]( FOdysseyVectorObject* sourceObject
+                                                                                                                          , FOdysseyVectorObject* objectCopy
+                                                                                                                          , uint64 copyFlags ) -> uint64
                     {
                         FOdysseyVectorTag* tag = sourceObject->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
-                        newObjectList.push_back( objectCopy );
+                        newObjectList.Add( objectCopy );
 
                         if( tag )
                         {
@@ -2337,11 +2339,11 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                             // Coords were saved in the point position buffer
                             for( FInterpolatedGroupPaint& interpolatedGroupPaint : inbetweenerTag->mInterpolatedGroupPaintBuffer )
                             {
-                                uint32 pointCount = interpolatedGroupPaint.GetInterpolatedPointBuffer().size();
+                                uint32 pointCount = interpolatedGroupPaint.GetInterpolatedPointBuffer().Num();
                                 uint32 skippedOffset = ( drawing->GetIndex() * pointCount );
                                 FOdysseyVectorGroupPaint* paintgroup = interpolatedGroupPaint.GetOriginalGroupPaint();
 
-                                for( uint32 i = 0; i < interpolatedGroupPaint.GetInterpolatedPointBuffer().size(); i++ )
+                                for( int32 i = 0; i < interpolatedGroupPaint.GetInterpolatedPointBuffer().Num(); i++ )
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedGroupPaint.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
@@ -2360,7 +2362,7 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                             // Coords were saved in the point position buffer
                             for( FInterpolatedPath& interpolatedPath : inbetweenerTag->mInterpolatedPathBuffer )
                             {
-                                uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().size();
+                                uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().Num();
                                 uint32 skippedOffset = ( drawingIndex * pointCount );
                                 FOdysseyVectorPath* path = interpolatedPath.GetOriginalPath();
 
@@ -2375,7 +2377,7 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
                                 path->UpdateMatrix();
 
                                 // restore point coords that were changed in the pre-process
-                                for( uint32 i = 0; i < interpolatedPath.GetInterpolatedPointBuffer().size(); i++ )
+                                for( int32 i = 0; i < interpolatedPath.GetInterpolatedPointBuffer().Num(); i++ )
                                 {
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedPath.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
@@ -2410,13 +2412,11 @@ FOdysseyVectorTagInbetweener::Commit( std::list<FOdysseyVectorTag*>& oRemovedTag
 
                     FOdysseyVector::MatrixMultiply( mOwner->GetParent()->GetWorldMatrix(), copiedObject->GetLocalMatrix(), copiedObjectWorldMatrix );
 
-                    oAddedObjectList.push_back( copiedObject );
+                    oAddedObjectList.Add( copiedObject );
 
-                    if( std::find( oCommittedSceneList.begin()
-                                 , oCommittedSceneList.end()
-                                 , inbetweenScene ) == oCommittedSceneList.end() )
+                    if( oCommittedSceneList.Contains( inbetweenScene ) == false )
                     {
-                        oCommittedSceneList.push_back( inbetweenScene );
+                        oCommittedSceneList.Add( inbetweenScene );
                     }
 
                     // the scene that receives the commited objects might be zoomed-in/out or paned.

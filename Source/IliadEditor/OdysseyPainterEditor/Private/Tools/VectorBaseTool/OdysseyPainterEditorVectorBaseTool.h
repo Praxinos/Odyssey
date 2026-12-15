@@ -5,7 +5,6 @@
 
 #include "CoreMinimal.h"
 #include "Tools/OdysseyPainterEditorTool.h"
-#include <vector> //...
 #include "OdysseyPainterEditorVectorBaseTool.generated.h"
 
 
@@ -183,13 +182,13 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorBaseTool : public UOdy
                                            , double iWorldRadius
                                            , bool iRestrictToSelection
                                            , bool iStopImmediately
-                                           , std::vector<FOdysseyVectorSegment*>& oPickedSegmentArray );
+                                           , TArray<FOdysseyVectorSegment*>& oPickedSegmentArray );
 
         void GetSelectedVertices( FOdysseyVectorGroupPaint* iScene
-                                , std::vector<FOdysseyVectorVertex*>& oSelectedVertexArray );
+                                , TArray<FOdysseyVectorVertex*>& oSelectedVertexArray );
         // static
-        void GetSegmentHandlesFromVertices( const std::vector<FOdysseyVectorVertex*>& iVertexArray
-                                          , std::vector<FOdysseyVectorHandleSegment*>& oSegmentHandleArray );
+        void GetSegmentHandlesFromVertices( const TArray<FOdysseyVectorVertex*>& iVertexArray
+                                          , TArray<FOdysseyVectorHandleSegment*>& oSegmentHandleArray );
         void SetPathColor( FOdysseyVectorPath* iPath );
         void MakeTest( FOdysseyVectorGroupPaint* iScene );
 

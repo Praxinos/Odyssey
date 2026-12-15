@@ -98,7 +98,7 @@ UOdysseyPainterEditorVectorPathPushTool::UnloadVector( FOdysseyVectorGroupPaint*
 FPushedPoint*
 UOdysseyPainterEditorVectorPathPushTool::GetPushedPoint( FOdysseyVectorPoint* iPoint )
 {
-    for( int i = 0; i < mPushedPointArray.size(); i++ )
+    for( int i = 0; i < mPushedPointArray.Num(); i++ )
     {
         if( mPushedPointArray[i].point == iPoint )
         {
@@ -122,16 +122,16 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDownVector( FOdysseyVectorGroupP
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        std::vector<double> pickedSegmentDistanceArray;
-        std::vector<FOdysseyVectorVertex*> vertexArray; // for undo/redo
+        TArray<double> pickedSegmentDistanceArray;
+        TArray<FOdysseyVectorVertex*> vertexArray; // for undo/redo
 
         // this callback crashes if I dont reserve memory. I have no idea why. To troubleshoot later.
-        vertexArray.reserve( 100 );
-        mSegmentArray.reserve( 100 );
-        pickedSegmentDistanceArray.reserve( 100 ); // unused for now
+        vertexArray.Reserve( 100 );
+        mSegmentArray.Reserve( 100 );
+        pickedSegmentDistanceArray.Reserve( 100 ); // unused for now
 
-        mSegmentArray.clear();
-        mPushedPointArray.clear();
+        mSegmentArray.Empty();
+        mPushedPointArray.Empty();
 
         FOdysseyVectorObject::Traverse
         ( iScene
@@ -163,7 +163,7 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDownVector( FOdysseyVectorGroupP
         mMaxDistance = 0.0f;
 
         // First step: find farthest distance to mouse pointer
-        for( int i = 0; i < mSegmentArray.size(); i++ )
+        for( int i = 0; i < mSegmentArray.Num(); i++ )
         {
             FOdysseyVectorSegment* segment = mSegmentArray[i];
             FOdysseyVectorPath* path = segment->GetOwnerAsPath();
@@ -213,19 +213,19 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDownVector( FOdysseyVectorGroupP
                     mMaxDistance = ctrlPointDistance1;
                 }
 
-                mPushedPointArray.emplace_back( handle0, ctrlPointDistance0, nullptr );
-                mPushedPointArray.emplace_back( handle1, ctrlPointDistance1, nullptr );
+                mPushedPointArray.Emplace( handle0, ctrlPointDistance0, nullptr );
+                mPushedPointArray.Emplace( handle1, ctrlPointDistance1, nullptr );
 
                 if( GetPushedPoint( vertex0 ) == nullptr )
                 {
-                    mPushedPointArray.emplace_back( vertex0, pointDistance0, segment );
-                    vertexArray.push_back( vertex0 );
+                    mPushedPointArray.Emplace( vertex0, pointDistance0, segment );
+                    vertexArray.Add( vertex0 );
                 }
 
                 if( GetPushedPoint( vertex1 ) == nullptr )
                 {
-                    mPushedPointArray.emplace_back( vertex1, pointDistance1, segment );
-                    vertexArray.push_back( vertex1 );
+                    mPushedPointArray.Emplace( vertex1, pointDistance1, segment );
+                    vertexArray.Add( vertex1 );
                 }
             }
         }
@@ -269,7 +269,7 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDragVector( FOdysseyVectorGroupP
         mPathPushHUD->SetCursorPosition( iPointInTexture.x, iPointInTexture.y );
 
         // first step : move vertices
-        for( int i = 0; i < mPushedPointArray.size(); i++ )
+        for( int i = 0; i < mPushedPointArray.Num(); i++ )
         {
             double ratio = 1.0f - ( mPushedPointArray[i].distance / mMaxDistance );
             FOdysseyVectorPoint* point = mPushedPointArray[i].point;
@@ -291,7 +291,7 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDragVector( FOdysseyVectorGroupP
 
         // second step : move handles. We do it in to steps otherwise some shaking appears are handles
         // when they are aligned are positionned depending on vertices.
-        for( int i = 0; i < mPushedPointArray.size(); i++ )
+        for( int i = 0; i < mPushedPointArray.Num(); i++ )
         {
             double ratio = 1.0f - ( mPushedPointArray[i].distance / mMaxDistance );
             FOdysseyVectorPoint* point = mPushedPointArray[i].point;

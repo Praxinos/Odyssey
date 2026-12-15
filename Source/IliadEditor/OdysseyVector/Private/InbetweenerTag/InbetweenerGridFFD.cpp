@@ -17,7 +17,7 @@ FInbetweenerGridFFD::FInbetweenerGridFFD( FInbetweenerBreakdown* iBreakdown )
 }
 
 void
-FInbetweenerGridFFD::MapInterpolatedPaths( std::vector<FInterpolatedPath>& iPathBuffer )
+FInbetweenerGridFFD::MapInterpolatedPaths( TArray<FInterpolatedPath>& iPathBuffer )
 {
     BLMatrix2D& ownerInverseWorldMatrix = mBreakdown->GetInbetweenerTag()->GetOwner()->GetInverseWorldMatrix();
     BLMatrix2D conversionMatrix;
@@ -44,7 +44,7 @@ FInbetweenerGridFFD::MapInterpolatedPaths( std::vector<FInterpolatedPath>& iPath
 
     for( FInterpolatedPath& interpolatedPath : iPathBuffer )
     {
-        std::vector<FInterpolatedPoint>& interpolatedPointBuffer = interpolatedPath.GetInterpolatedPointBuffer();
+        TArray<FInterpolatedPoint>& interpolatedPointBuffer = interpolatedPath.GetInterpolatedPointBuffer();
 
         FOdysseyVector::MatrixMultiply( ownerInverseWorldMatrix
                                       , interpolatedPath.GetOriginalPath()->GetWorldMatrix()

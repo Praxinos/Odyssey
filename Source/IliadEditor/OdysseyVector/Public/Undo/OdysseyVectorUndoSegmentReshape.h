@@ -40,12 +40,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoSegmentReshape : public FOdysseyVector
         ~FOdysseyVectorUndoSegmentReshape();
         FOdysseyVectorUndoSegmentReshape( FOdysseyVectorGroupPaint* iScene );
         FOdysseyVectorUndoSegmentReshape( FOdysseyVectorGroupPaint* iScene
-                                        , const std::vector<FOdysseyVectorVertex*>& iVertexArray );
+                                        , const TArray<FOdysseyVectorVertex*>& iVertexArray );
         FOdysseyVectorUndoSegmentReshape( FOdysseyVectorGroupPaint* iScene
-                                        , const std::vector<FOdysseyVectorSegment*>& iSegmentArray );
+                                        , const TArray<FOdysseyVectorSegment*>& iSegmentArray );
 
         void RecordVertex( FOdysseyVectorVertex* iVertex );
-        void RecordSegment( const std::vector<FOdysseyVectorSegment*>& iSegmentArray );
+        void RecordSegment( const TArray<FOdysseyVectorSegment*>& iSegmentArray );
         void RecordSegment( FOdysseyVectorSegment* iSegment );
         bool HasSegment( FOdysseyVectorSegment* iSegment );
         bool HasVertex( FOdysseyVectorVertex* iVertex );
@@ -62,6 +62,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoSegmentReshape : public FOdysseyVector
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotVertex> mVertexSnapshotArray;
-        std::vector<FSnapshotSegmentCubic> mCubicSegmentSnapshotArray;
+        TArray<FSnapshotVertex> mVertexSnapshotArray;
+        TArray<FSnapshotSegmentCubic> mCubicSegmentSnapshotArray;
 };

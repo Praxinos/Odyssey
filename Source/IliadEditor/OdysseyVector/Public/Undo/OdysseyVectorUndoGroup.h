@@ -16,12 +16,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoGroup : public FOdysseyVectorUndo
         ~FOdysseyVectorUndoGroup();
         FOdysseyVectorUndoGroup( FOdysseyVectorGroupPaint* iScene
                                , FOdysseyVectorGroup* iAddedGroup
-                               , std::vector<FOdysseyVectorObject*>& iAddedObjectArray
-                               , std::vector<FOdysseyVectorBucket*>& iRemovedBucketArray );
+                               , TArray<FOdysseyVectorObject*>& iAddedObjectArray
+                               , TArray<FOdysseyVectorBucket*>& iRemovedBucketArray );
 
         FOdysseyVectorUndoGroup( FOdysseyVectorGroupPaint* iScene
                                , FOdysseyVectorGroup* iAddedGroup
-                               , std::vector<FOdysseyVectorObject*>& iAddedObjectArray );
+                               , TArray<FOdysseyVectorObject*>& iAddedObjectArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -33,9 +33,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoGroup : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     private:
-        std::vector<FOdysseyVectorBucket*> mRemovedBucketArray;
-        std::vector<FOdysseyVectorObject*> mAddedObjectOldParentArray;
-        std::vector<FOdysseyVectorObject*> mAddedObjectArray;
+        TArray<FOdysseyVectorBucket*> mRemovedBucketArray;
+        TArray<FOdysseyVectorObject*> mAddedObjectOldParentArray;
+        TArray<FOdysseyVectorObject*> mAddedObjectArray;
         FOdysseyVectorGroup* mAddedGroup;
         FOdysseyVectorGroupPaint* mScene;
 };

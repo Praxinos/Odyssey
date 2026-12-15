@@ -26,7 +26,7 @@ namespace FOdysseyVectorExportV1
     uint32 GetObjectType( FOdysseyVectorObject& iObject );
 
     ////////////////////////////////////
-    void WriteDefineObjects( std::vector<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
+    void WriteDefineObjects( TArray<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
     void WriteDefineObjectEntry( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteObjectBackgroundColor( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteObjectForegroundColor( FOdysseyVectorObject& iObject, FArchive &Ar );
@@ -38,7 +38,7 @@ namespace FOdysseyVectorExportV1
     void WriteObjectTransformTranslation( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteObjectTransformRotation( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteObjectTransformScaling( FOdysseyVectorObject& iObject, FArchive &Ar );
-    void WriteDeclareObjects( std::vector<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
+    void WriteDeclareObjects( TArray<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
     void WriteDeclareObjectEntry( FOdysseyVectorObject& iObject, FArchive &Ar );
 
     ////////////////////////////////////

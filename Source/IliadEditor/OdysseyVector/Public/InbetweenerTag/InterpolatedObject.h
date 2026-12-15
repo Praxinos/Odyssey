@@ -29,8 +29,8 @@ class ODYSSEYVECTOR_API FInterpolatedObject
                            , FOdysseyVectorObject* iObject );
         FOdysseyVectorObject* GetOriginalObject();
         BLMatrix2D& GetRelativeMatrix();
-        std::vector<FInterpolatedPoint>& GetInterpolatedPointBuffer();
-        std::vector<FInterpolatedObject::PointGeometry>& GetInterpolatedPointGeometryBuffer();
+        TArray<FInterpolatedPoint>& GetInterpolatedPointBuffer();
+        TArray<FInterpolatedObject::PointGeometry>& GetInterpolatedPointGeometryBuffer();
 
         friend class FOdysseyVectorTagInbetweener;
 
@@ -47,7 +47,7 @@ class ODYSSEYVECTOR_API FInterpolatedObject
     protected:
         FOdysseyVectorObject* mOriginalObject;
         BLMatrix2D mRelativeMatrix; // matrix relative to the inbetweener tag's owner
-        std::vector<FInterpolatedPoint> mInterpolatedPointBuffer;
+        TArray<FInterpolatedPoint> mInterpolatedPointBuffer;
         // we alloc point position in one single big array.
-        std::vector<PointGeometry> mInterpolatedPointGeometryBuffer;
+        TArray<PointGeometry> mInterpolatedPointGeometryBuffer;
 };

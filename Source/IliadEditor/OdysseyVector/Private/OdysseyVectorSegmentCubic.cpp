@@ -278,7 +278,7 @@ FOdysseyVectorSegmentCubic::GetTangentAt( double t, bool iNormalize )
 void
 FOdysseyVectorSegmentCubic::ResetPolygonCache( )
 {
-    mFractionCache.clear();
+    mFractionCache.Empty();
 }
 
 // mask-based version of the picking process
@@ -308,7 +308,7 @@ FOdysseyVectorSegmentCubic::Pick( double iLocalX
                                 , double iLocalY
                                 , double iRadius )
 {
-    for ( int i = 0; i < mFractionCache.size(); i++ )
+    for ( int i = 0; i < mFractionCache.Num(); i++ )
     {
         double refQuantity = 0;
         bool collide = true;
@@ -377,7 +377,7 @@ FOdysseyVectorSegmentCubic::ProximityTest( double iLocalX, double iLocalY, doubl
     double dx;
     double dy;
 
-    for( uint32 i = 0; i < mFractionCache.size(); i++ )
+    for( int32 i = 0; i < mFractionCache.Num(); i++ )
     {
         FVector2D& p0Coords = mFractionCache[i].point[0]->GetCoords();
         FVector2D& p1Coords = mFractionCache[i].point[1]->GetCoords();
@@ -457,7 +457,7 @@ FOdysseyVectorSegmentCubic::GetVectorAtStart( bool iNormalize )
 FOdysseyVectorSegment*
 FOdysseyVectorSegmentCubic::Sample( double iFromT
                                   , double iToT
-                                  , std::vector<FOdysseyVectorVertex*>& oNewVertexArray )
+                                  , TArray<FOdysseyVectorVertex*>& oNewVertexArray )
 {
     FVector2D& point0 = mPoint[0]->GetCoords();
     FVector2D& point1 = mPoint[1]->GetCoords();
@@ -480,12 +480,12 @@ FOdysseyVectorSegmentCubic::Sample( double iFromT
 
     if( vertex0 != static_cast<FOdysseyVectorVertex*>( mPoint[0]) )
     {
-        oNewVertexArray.push_back( vertex0 );
+        oNewVertexArray.Add( vertex0 );
     }
 
     if( vertex1 != static_cast<FOdysseyVectorVertex*>( mPoint[1]) )
     {
-        oNewVertexArray.push_back( vertex1 );
+        oNewVertexArray.Add( vertex1 );
     }
 
     FOdysseyVector::BezierExtract( point0, ctrlPoint0, ctrlPoint1, point1
@@ -510,8 +510,8 @@ FOdysseyVectorSegmentCubic::GetHandle( FOdysseyVectorVertex* iAssociatedVertex )
 void
 FOdysseyVectorSegmentCubic::Split( const FVector2D& iPoint
                                  , double iPoinT
-                                 , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                                 , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray )
+                                 , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                                 , TArray<FOdysseyVectorSegment*>& oNewSegmentArray )
 {
     FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( iPoint.X
                                                               , iPoint.Y
@@ -563,17 +563,17 @@ FOdysseyVectorSegmentCubic::Split( const FVector2D& iPoint
                                                        , GetVertex(1)
                                                        , true );
 
-    oNewVertexArray.push_back( newVertex );
+    oNewVertexArray.Add( newVertex );
 
-    oNewSegmentArray.push_back( newCubicSegment[0] );
-    oNewSegmentArray.push_back( newCubicSegment[1] );
+    oNewSegmentArray.Add( newCubicSegment[0] );
+    oNewSegmentArray.Add( newCubicSegment[1] );
 }
 
 bool
 FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
                                , const FVector2D& linePoint1
-                               , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                               , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray )
+                               , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                               , TArray<FOdysseyVectorSegment*>& oNewSegmentArray )
 {
     FOdysseyVectorVertex* vertex0 = GetVertex(0);
     FOdysseyVectorVertex* vertex1 = GetVertex(1);
@@ -589,7 +589,7 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
     FVector2D ctrlPoint1Vector = GetVectorAtEnd( true );
     double difRadius = vertex1->GetRadius() - vertex0->GetRadius();
 
-    for( int i = 0; i < mFractionCache.size(); i++ )
+    for( int i = 0; i < mFractionCache.Num(); i++ )
     {
         FOdysseyVectorFraction* fraction = &mFractionCache[i];
         FVector2D& p0Coords = fraction->point[0]->GetCoords();
@@ -630,7 +630,7 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
 
         for( uint32 i = 1; i < pointCount; i++ )
         {
-            oNewVertexArray.push_back( pointChain[i] );
+            oNewVertexArray.Add( pointChain[i] );
         }
 
         for( uint32 i = 0; i < pointCount; i++ )
@@ -661,7 +661,7 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
                                          , newSegmentCtrlPoint1
                                          , ignoredSegmentPoint1 );
 
-            oNewSegmentArray.push_back( newSegment );
+            oNewSegmentArray.Add( newSegment );
         }
 
         return true;
@@ -693,8 +693,8 @@ FOdysseyVectorSegmentCubic::DrawStructure( BLContext* iBLContext
 void
 FOdysseyVectorSegmentCubic::Draw( BLContext* iBLContext, FOdysseyVectorEngine* iVectorEngine )
 {
-    std::vector<FOdysseyVectorBezierFragment>& offsetCurve0FragmentArray = mOffsetCurve[0].GetBezierFragmentArray();
-    std::vector<FOdysseyVectorBezierFragment>& offsetCurve1FragmentArray = mOffsetCurve[1].GetBezierFragmentArray();
+    TArray<FOdysseyVectorBezierFragment>& offsetCurve0FragmentArray = mOffsetCurve[0].GetBezierFragmentArray();
+    TArray<FOdysseyVectorBezierFragment>& offsetCurve1FragmentArray = mOffsetCurve[1].GetBezierFragmentArray();
     // NOTE: Might not be super fast to call this for each segment
 /*
     blctx->fill_path( mBLPath );
@@ -702,7 +702,7 @@ FOdysseyVectorSegmentCubic::Draw( BLContext* iBLContext, FOdysseyVectorEngine* i
 
     DrawFractionCache( iBLContext, iVectorEngine );
 /*
-    for( int i = 0; i < offsetCurve0FragmentArray.size(); i++ )
+    for( int i = 0; i < offsetCurve0FragmentArray.Num(); i++ )
     {
         BLPath offsetPath;
         BLPath handlePath;
@@ -730,7 +730,7 @@ FOdysseyVectorSegmentCubic::Draw( BLContext* iBLContext, FOdysseyVectorEngine* i
         iBLContext->stroke_path( handlePath );
     }
 
-    for( int i = 0; i < offsetCurve1FragmentArray.size(); i++ )
+    for( int i = 0; i < offsetCurve1FragmentArray.Num(); i++ )
     {
         BLPath offsetPath;
         BLPath handlePath;
@@ -845,8 +845,8 @@ FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoi
                                                  , uint32 iRecurseDepth
                                                  , uint32 iMinRecurse
                                                  , uint32 iMaxRecurse
-                                                 , std::vector<FOdysseyVectorPoint>& iSubPointBuffer
-                                                 , std::vector<FSegmentSubLine>& iSubLineBuffer )
+                                                 , TArray<FOdysseyVectorPoint>& iSubPointBuffer
+                                                 , TArray<FSegmentSubLine>& iSubLineBuffer )
 {
     FVector2D midTangent = ::ULIS::CubicBezierTangentAtParameter<FVector2D>( iBezier[0]
                                                                            , iBezier[1]
@@ -910,8 +910,8 @@ FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoi
                                                                  , &childBezier[0][3]
                                                                  , 0.5f );
 
-            splitPoint = &iSubPointBuffer.emplace_back( childBezier[0][3].X
-                                                      , childBezier[0][3].Y );
+            splitPoint = &iSubPointBuffer.Emplace_GetRef( childBezier[0][3].X
+                                                        , childBezier[0][3].Y );
 
             BuildVariableAdaptive( iFromPoint
                                   , splitPoint
@@ -949,10 +949,10 @@ FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoi
     }
     else
     {
-        FSegmentSubLine& subLine = iSubLineBuffer.emplace_back( iFromPoint
-                                                              , iFromT
-                                                              , iToPoint
-                                                              , iToT );
+        FSegmentSubLine& subLine = iSubLineBuffer.Emplace_GetRef( iFromPoint
+                                                                , iFromT
+                                                                , iToPoint
+                                                                , iToT );
 
         mLength += subLine.length;
     }
@@ -967,7 +967,7 @@ FOdysseyVectorSegmentCubic::BuildOffsetCurvesRecursive( FVector2D iBezier[4]
                                                       , uint32 iMinRecurse
                                                       , uint32 iMaxRecurse
                                                       , uint32 iCurrentRecurse
-                                                      , std::vector<FOdysseyVectorBezierFragment>& oBezierFragmentArray )
+                                                      , TArray<FOdysseyVectorBezierFragment>& oBezierFragmentArray )
 {
     FVector2D midTangent = ::ULIS::CubicBezierTangentAtParameter<FVector2D>( iBezier[0]
                                                                            , iBezier[1]
@@ -1042,7 +1042,7 @@ FOdysseyVectorSegmentCubic::BuildOffsetCurvesRecursive( FVector2D iBezier[4]
     }
     else
     {
-        FOdysseyVectorBezierFragment& fragment = oBezierFragmentArray.emplace_back( iBezier, iFromT, iToT );
+        FOdysseyVectorBezierFragment& fragment = oBezierFragmentArray.Emplace_GetRef( iBezier, iFromT, iToT );
 
         fragment.straightVector = FVector2D( iBezier[3] - iBezier[0] );
         fragment.straightLength = fragment.straightVector.Length();
@@ -1157,10 +1157,10 @@ FOdysseyVectorSegmentCubic::PrepareOffsetBeziers( double iSegmentStartRadius
 }
 
 void
-FOdysseyVectorSegmentCubic::SmoothOffsetCurves( std::vector<FOdysseyVectorBezierFragment>& iGuideBezierFragmentArray )
+FOdysseyVectorSegmentCubic::SmoothOffsetCurves( TArray<FOdysseyVectorBezierFragment>& iGuideBezierFragmentArray )
 {
-    std::vector<FOdysseyVectorBezierFragment>& offsetCurve0BezierFragmentArray = mOffsetCurve[0].GetBezierFragmentArray();
-    std::vector<FOdysseyVectorBezierFragment>& offsetCurve1BezierFragmentArray = mOffsetCurve[1].GetBezierFragmentArray();
+    TArray<FOdysseyVectorBezierFragment>& offsetCurve0BezierFragmentArray = mOffsetCurve[0].GetBezierFragmentArray();
+    TArray<FOdysseyVectorBezierFragment>& offsetCurve1BezierFragmentArray = mOffsetCurve[1].GetBezierFragmentArray();
     FOdysseyVectorSegment* prevSegment = GetVertex(0)->GetOtherSegment( this );
     FOdysseyVectorSegment* nextSegment = GetVertex(1)->GetOtherSegment( this );
     double prevSegmentLength = prevSegment ? prevSegment->GetLength() : 0.0f;
@@ -1170,7 +1170,7 @@ FOdysseyVectorSegmentCubic::SmoothOffsetCurves( std::vector<FOdysseyVectorBezier
     //FVector2D* nextOffsetPoint[2] = { nullptr             , nullptr             };
     double segmentStartRadius = GetVertex(0)->GetRadius();
     double segmentEndRadius = GetVertex(1)->GetRadius();
-    int guideBezierFragmentCount = iGuideBezierFragmentArray.size();
+    int guideBezierFragmentCount = iGuideBezierFragmentArray.Num();
 
     mOffsetCurve[0].Resize( guideBezierFragmentCount );
     mOffsetCurve[1].Resize( guideBezierFragmentCount );
@@ -1231,9 +1231,9 @@ FOdysseyVectorSegmentCubic::SmoothOffsetCurves( std::vector<FOdysseyVectorBezier
 void
 FOdysseyVectorSegmentCubic::BuildOffsetCurves()
 {
-    std::vector<FOdysseyVectorBezierFragment> guideBezierFragmentArray;
+    TArray<FOdysseyVectorBezierFragment> guideBezierFragmentArray;
 
-    guideBezierFragmentArray.reserve( 20 );
+    guideBezierFragmentArray.Reserve( 20 );
 
     // TODO: Should be renamed. This does not build the offset curve. It only builds a guide curve to the offset curves.
     BuildOffsetCurvesRecursive( mBezier
@@ -1245,7 +1245,7 @@ FOdysseyVectorSegmentCubic::BuildOffsetCurves()
                               , 0 // current recurse
                               , guideBezierFragmentArray );
 
-    if( guideBezierFragmentArray.size() )
+    if( guideBezierFragmentArray.Num() )
     {
         SmoothOffsetCurves( guideBezierFragmentArray );
     }
@@ -1336,13 +1336,13 @@ FOdysseyVectorSegmentCubic::BuildVariable( uint32 iMinRecurse
                                          , double& oXmax
                                          , double& oYmax )
 {
-    std::vector<FOdysseyVectorPoint> subPointBuffer;
-    std::vector<FSegmentSubLine> subLineBuffer;
+    TArray<FOdysseyVectorPoint> subPointBuffer;
+    TArray<FSegmentSubLine> subLineBuffer;
     //static std::mutex mutex;
 
-    subLineBuffer.reserve( MAXSUBLINE );
+    subLineBuffer.Reserve( MAXSUBLINE );
      // Note: segment end points don't belong to the buffer
-    subPointBuffer.reserve( MAXSUBLINE - 1 );
+    subPointBuffer.Reserve( MAXSUBLINE - 1 );
 
     //mLength = FOdysseyVector::GetBezierApproximateLength( mBezier, 8 );
 
@@ -1378,12 +1378,12 @@ FOdysseyVectorSegmentCubic::BuildVariable( uint32 iMinRecurse
                               , subLineBuffer );
 
 
-        if( subPointBuffer.size() )
+        if( subPointBuffer.Num() )
         {
             mFractionPointBuffer = subPointBuffer;
         }
 
-        mFractionCache.reserve( subLineBuffer.size() );
+        mFractionCache.Reserve( subLineBuffer.Num() );
 
         for( FSegmentSubLine& subLine : subLineBuffer )
         {
@@ -1409,7 +1409,7 @@ FOdysseyVectorSegmentCubic::BuildVariable( uint32 iMinRecurse
             if( subLine.point[0]->GetClass() == FOdysseyVectorPoint::StaticClass() )
             {
                 // pointer arithmetic gives us the index directly
-                uint32 index = ( subLine.point[0] - &subPointBuffer[0] );
+                uint32 index = ( subLine.point[0] - subPointBuffer.GetData() );
 
                 point0 = &mFractionPointBuffer[index];
             }
@@ -1417,16 +1417,16 @@ FOdysseyVectorSegmentCubic::BuildVariable( uint32 iMinRecurse
             if( subLine.point[1]->GetClass() == FOdysseyVectorPoint::StaticClass() )
             {
                 // pointer arithmetic gives us the index directly
-                uint32 index = ( subLine.point[1] - &subPointBuffer[0] );
+                uint32 index = ( subLine.point[1] - subPointBuffer.GetData() );
 
                 point1 = &mFractionPointBuffer[index];
             }
 
-            FOdysseyVectorFraction& fraction = mFractionCache.emplace_back( point0
-                                                                          , subLine.t[0]
-                                                                          , point1
-                                                                          , subLine.t[1]
-                                                                          , subLine.length );
+            FOdysseyVectorFraction& fraction = mFractionCache.Emplace_GetRef( point0
+                                                                            , subLine.t[0]
+                                                                            , point1
+                                                                            , subLine.t[1]
+                                                                            , subLine.length );
 
             startU = ThickenFraction( &fraction, startU, oXmin, oYmin, oXmax, oYmax );
         }

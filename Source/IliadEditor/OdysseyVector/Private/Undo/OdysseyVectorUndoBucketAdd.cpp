@@ -13,7 +13,7 @@ FOdysseyVectorUndoBucketAdd::~FOdysseyVectorUndoBucketAdd()
     }
     else
     {
-        for( int i = 0; i < mBucketArray.size(); i++ )
+        for( int i = 0; i < mBucketArray.Num(); i++ )
         {
             delete mBucketArray[i];
         }
@@ -21,7 +21,7 @@ FOdysseyVectorUndoBucketAdd::~FOdysseyVectorUndoBucketAdd()
 }
 
 FOdysseyVectorUndoBucketAdd::FOdysseyVectorUndoBucketAdd( FOdysseyVectorGroupPaint* iScene
-                                                        , std::vector<FOdysseyVectorBucket*>& iBucketArray )
+                                                        , TArray<FOdysseyVectorBucket*>& iBucketArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     mBucketArray = iBucketArray;
@@ -33,7 +33,7 @@ FOdysseyVectorUndoBucketAdd::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mBucketArray.size(); i++ )
+    for( int i = 0; i < mBucketArray.Num(); i++ )
     {
         FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>( mBucketArray[i]->GetOwner() );
 
@@ -50,7 +50,7 @@ FOdysseyVectorUndoBucketAdd::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for(int i = 0; i < mBucketArray.size(); i++)
+    for(int i = 0; i < mBucketArray.Num(); i++)
     {
         FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>( mBucketArray[i]->GetOwner() );
 

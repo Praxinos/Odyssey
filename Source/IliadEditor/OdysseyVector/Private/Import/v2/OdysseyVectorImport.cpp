@@ -23,16 +23,16 @@ void
 FOdysseyVectorImportV2::Reset()
 {
     mScene = nullptr;
-    mObjectArray.clear();
-    mBrushTextureMultiMap.clear();
+    mObjectArray.Empty();
+    mBrushTextureMultiMap.Empty();
 }
 
 void
 FOdysseyVectorImportV2::PostLoadTextures()
 {
-    for( std::pair<UTexture2D*,FOdysseyVectorBrush*> pair : mBrushTextureMultiMap )
+    for( TPair<UTexture2D*,FOdysseyVectorBrush*>& pair : mBrushTextureMultiMap )
     {
-        pair.second->SetTexture( pair.first );
+        pair.Value->SetTexture( pair.Key );
     }
 }
 
@@ -44,10 +44,10 @@ FOdysseyVectorImportV2::Read( FOdysseyVectorGroupPaint* iScene, FArchive &Ar, ui
     // prevent reloading when the scene already exists.
     // This happens when undoing layer deletion for example.
     // Emptying the scene would create inconsistencies in the undo layer stack.
-    if( iScene && ( iScene->GetChildrenList().size() == 0 ) )
+    if( iScene && ( iScene->GetChildrenList().Num() == 0 ) )
     {
-        mObjectArray.clear();
-        mObjectArray.reserve( 400 );
+        mObjectArray.Empty();
+        mObjectArray.Reserve( 400 );
 
         mScene = iScene;
 

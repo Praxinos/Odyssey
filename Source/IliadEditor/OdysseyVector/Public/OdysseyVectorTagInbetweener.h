@@ -169,7 +169,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         void SetGridNumQuad( uint32 iNumQuadX
                            , uint32 iNumQuadY
                            , bool iSquare
-                           , const std::vector<FVector2D>& iTargetPositionBuffer );
+                           , const TArray<FVector2D>& iTargetPositionBuffer );
 
         eInbetweenerInterpolationType GetInterpolationType();
         void SetInterpolationType( eInbetweenerInterpolationType iInterpolationType );
@@ -179,18 +179,18 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         uint32 GetGridNumQuadY();
         void AddRoute( FInbetweenerRoute* iRoute );
         FInbetweenerRoute* AddRoute( const FVector2D& iLocalCoords, bool iFit );
-        std::list<FInbetweenerRoute*>& GetRouteList();
+        TArray<FInbetweenerRoute*>& GetRouteList();
         void RemoveRoute( FInbetweenerRoute* iRoute );
         void RemoveAllRoutes();
         virtual FOdysseyVectorTagInbetweener* Copy( FOdysseyVectorObject* iDestOwnerObject ) override;
         virtual void Update( uint32 iUpdateFlags
                            , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags ) override;
-        void Commit( std::list<FOdysseyVectorTag*>& oRemovedTagList
-                   , std::list<FOdysseyVectorObject*>& oAddedObjectList
-                   , std::list<FOdysseyVectorGroupPaint*>& oCommittedSceneList );
-        std::vector<FInterpolatedPath>& GetInterpolatedPathBuffer();
-        std::vector<FInterpolatedGroupPaint>& GetInterpolatedGroupPaintBuffer();
-        std::vector<FInterpolatedObject*>& GetInterpolatedObjectArray();
+        void Commit( TArray<FOdysseyVectorTag*>& oRemovedTagList
+                   , TArray<FOdysseyVectorObject*>& oAddedObjectList
+                   , TArray<FOdysseyVectorGroupPaint*>& oCommittedSceneList );
+        TArray<FInterpolatedPath>& GetInterpolatedPathBuffer();
+        TArray<FInterpolatedGroupPaint>& GetInterpolatedGroupPaintBuffer();
+        TArray<FInterpolatedObject*>& GetInterpolatedObjectArray();
         const FColor& GetInbetweenColor();
         void SetInbetweenColor( uint8 iR, uint8 iG, uint8 iB, uint8 iA );
         void SetInbetweenColor( const FColor& iColor );
@@ -211,8 +211,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         //void DeformObjectsAtTarget();
         void DeformObjectsAtSource();
 
-        std::list<FInbetweenerBreakdown*>& GetBreakdownList();
-        void GetBreakdownArray( std::vector<FInbetweenerBreakdown*>& oBreakdownArray );
+        TArray<FInbetweenerBreakdown*>& GetBreakdownList();
+        void GetBreakdownArray( TArray<FInbetweenerBreakdown*>& oBreakdownArray );
         FInbetweenerBreakdown* AddBreakdown( uint32 iDrawingIndex
                                            , bool iCopyGeometry
                                            , bool iFitNewTrajectories );
@@ -235,7 +235,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         uint32 GetBreakdownCount();
         void RemoveBreakdown( FInbetweenerBreakdown* iBreakdown, bool iFreeMemNow );
         FInbetweenerBreakdown* GetBreakdown( uint32 iDrawingIndex, bool iStrict );
-        std::list<FInbetweenerBreakdown*>::iterator GetBreakdownItem( uint32 iDrawingIndex, bool iStrict  );
+        int32 GetBreakdownItem( uint32 iDrawingIndex, bool iStrict  );
         void ResizeRoutes();
         void FitRoutes( uint32 iFitFrom );
         //void SetChart( const FInbetweenerChart& iChart );
@@ -251,7 +251,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         eInbetweenerInterpolationDirection GetInterpolationDirection();
         int32 GetDrawingIndexFromCellIndex( uint32 iCellIndex );
         void InvertInterpolationDirection();
-        std::vector<FInbetweenerDrawing>& GetDrawingBuffer();
+        TArray<FInbetweenerDrawing>& GetDrawingBuffer();
         void ResizeDrawings();
         FInbetweenerBreakdown* GetBreakdownByTargetIndex( uint32 iDrawingIndex );
         bool IsTopSelectedTag();
@@ -263,8 +263,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         void SetGridColor( const FColor& iGridColor );
         int32 GetSourceCellIndex();
         int32 GetTargetCellIndex();
-        std::vector<uint32>& GetUsedQuadIndexBuffer();
-        std::vector<uint32>& GetUsedPointIndexBuffer();
+        TArray<uint32>& GetUsedQuadIndexBuffer();
+        TArray<uint32>& GetUsedPointIndexBuffer();
         FOdysseyVectorGroupPaint* GetScene();
         double GetEaseOutSpacing( double iT, double iFraction );
         double GetEaseInSpacing( double iT, double iFraction );
@@ -350,16 +350,16 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
     protected:
         FOdysseyVectorGroupPaint* mScene;
         FOdysseyVectorLayer* mSharedEnv;
-        std::vector<FInterpolatedPath> mInterpolatedPathBuffer;
-        std::vector<FInterpolatedGroupPaint> mInterpolatedGroupPaintBuffer;
-        std::vector<FInterpolatedObject*> mInterpolatedObjectArray;
-        std::list<FInbetweenerRoute*> mRouteList;
-        std::list<FInbetweenerBreakdown*> mBreakdownList;
+        TArray<FInterpolatedPath> mInterpolatedPathBuffer;
+        TArray<FInterpolatedGroupPaint> mInterpolatedGroupPaintBuffer;
+        TArray<FInterpolatedObject*> mInterpolatedObjectArray;
+        TArray<FInbetweenerRoute*> mRouteList;
+        TArray<FInbetweenerBreakdown*> mBreakdownList;
         eInbetweenerGridType mGridType;
         uint32 mGridNumQuadX;
         uint32 mGridNumQuadY;
         eInbetweenerInterpolationType mInterpolationType;
-        std::vector<FInbetweenerDrawing> mDrawingBuffer;
+        TArray<FInbetweenerDrawing> mDrawingBuffer;
         //uint64 mInvalidationFlags;
         bool bMapAsPolyline;
         bool bWithThickness;
@@ -373,8 +373,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         FColor mGridColor;
         FColor mTrajectoryColor;
         // arrays for accessing only useful grid quads (for faster processing or ARAP interpolation)
-        std::vector<uint32> mUsedQuadIndexBuffer;
+        TArray<uint32> mUsedQuadIndexBuffer;
         // arrays for accessing only useful grid points (for faster processing or ARAP interpolation)
-        std::vector<uint32> mUsedPointIndexBuffer;
+        TArray<uint32> mUsedPointIndexBuffer;
         bool bConstantWidth;
 };

@@ -15,7 +15,7 @@ FOdysseyVectorUndoTagAdd::~FOdysseyVectorUndoTagAdd()
     }
     else
     {
-        for( int i = 0; i < mTagArray.size(); i++ )
+        for( int i = 0; i < mTagArray.Num(); i++ )
         {
             delete mTagArray[i];
         }
@@ -26,11 +26,11 @@ FOdysseyVectorUndoTagAdd::FOdysseyVectorUndoTagAdd( FOdysseyVectorGroupPaint* iS
                                                   , FOdysseyVectorTag* iTag )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mTagArray.push_back( iTag );
+    mTagArray.Add( iTag );
 }
 
 FOdysseyVectorUndoTagAdd::FOdysseyVectorUndoTagAdd( FOdysseyVectorGroupPaint* iScene
-                                                  , const std::vector<FOdysseyVectorTag*>& iTagArray )
+                                                  , const TArray<FOdysseyVectorTag*>& iTagArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     mTagArray = iTagArray;
@@ -42,7 +42,7 @@ FOdysseyVectorUndoTagAdd::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mTagArray.size(); i++ )
+    for( int i = 0; i < mTagArray.Num(); i++ )
     {
         mTagArray[i]->GetOwner()->AddTag( mTagArray[i] );
     }
@@ -57,7 +57,7 @@ FOdysseyVectorUndoTagAdd::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for(int i = 0; i < mTagArray.size(); i++)
+    for(int i = 0; i < mTagArray.Num(); i++)
     {
         mTagArray[i]->GetOwner()->RemoveTag( mTagArray[i] );
     }

@@ -293,10 +293,10 @@ public:
     static void AlignPointSelection( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene );
     static void DeletePointSelectionRecursive( FOdysseyPainterEditor* iEditor
                                              , FOdysseyVectorObject* iVectorObject
-                                             , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                                             , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                                             , std::vector<FOdysseyVectorPath*>& oRemovedPathArray
-                                             , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray );
+                                             , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                                             , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                                             , TArray<FOdysseyVectorPath*>& oRemovedPathArray
+                                             , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray );
     static void DeletePointSelection( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene );
     static void DeleteObjects( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene );
     static void FlipHorizontal( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene );

@@ -27,7 +27,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoUngroup : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     private:
-        std::list<FOdysseyVectorObject*> mUngroupedObjectList;
+        TArray<FOdysseyVectorObject*> mUngroupedObjectList;
         FOdysseyVectorGroup* mGroup;
         FOdysseyVectorGroupPaint* mScene;
 };

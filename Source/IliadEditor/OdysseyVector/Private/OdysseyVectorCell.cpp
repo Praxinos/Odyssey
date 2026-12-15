@@ -36,7 +36,7 @@ FOdysseyVectorCell::HasBaseClass( uint32 iBaseClassID )
     return FOdysseyVectorObject::HasBaseClass( iBaseClassID );
 }
 
-std::list<FOdysseyVectorObject*>&
+TArray<FOdysseyVectorObject*>&
 FOdysseyVectorCell::GetSelectedObjectList()
 {
     return mSelectedObjectList;
@@ -45,7 +45,7 @@ FOdysseyVectorCell::GetSelectedObjectList()
 FOdysseyVectorObject*
 FOdysseyVectorCell::GetLastSelectedObject()
 {
-    return ( mSelectedObjectList.empty() == true ) ? nullptr : mSelectedObjectList.back();
+    return ( mSelectedObjectList.IsEmpty() == true ) ? nullptr : mSelectedObjectList.Last();
 }
 
 void
@@ -56,7 +56,7 @@ FOdysseyVectorCell::ClearObjectSelection()
         obj->SetSelected ( false );
     }
 
-    mSelectedObjectList.clear();
+    mSelectedObjectList.Empty();
 
     Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION) );
 }
@@ -66,7 +66,7 @@ FOdysseyVectorCell::UnselectObject( FOdysseyVectorObject* iVecObj )
 {
     iVecObj->SetSelected( false );
 
-    mSelectedObjectList.remove( iVecObj );
+    mSelectedObjectList.Remove( iVecObj );
 
     Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION) );
 }
@@ -74,11 +74,11 @@ FOdysseyVectorCell::UnselectObject( FOdysseyVectorObject* iVecObj )
 void
 FOdysseyVectorCell::SelectObject( FOdysseyVectorObject* iVecObj )
 {
-    if( std::find( mSelectedObjectList.begin(), mSelectedObjectList.end(), iVecObj ) == mSelectedObjectList.end() )
+    if( mSelectedObjectList.Contains( iVecObj ) == false )
     {
         iVecObj->SetSelected( true );
 
-        mSelectedObjectList.push_back( iVecObj );
+        mSelectedObjectList.Add( iVecObj );
 
         Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION) );
     }
@@ -105,7 +105,7 @@ FOdysseyVectorCell::GetFrame()
 FOdysseyVectorGroupPaint*
 FOdysseyVectorCell::GetScene()
 {
-    return static_cast<FOdysseyVectorGroupPaint*>(mChildrenList.front());
+    return static_cast<FOdysseyVectorGroupPaint*>(mChildrenList[0]);
 }
 
 FOdysseyVectorLayer*
@@ -210,7 +210,7 @@ FOdysseyVectorCell::SelectAllInSelectionSpace()
 }
 
 void
-FOdysseyVectorCell::GetSelectedVerticesFromFocusedObjects( std::vector<FOdysseyVectorVertex*>& oVertexArray )
+FOdysseyVectorCell::GetSelectedVerticesFromFocusedObjects( TArray<FOdysseyVectorVertex*>& oVertexArray )
 {
     FOdysseyVectorGroupPaint* scene = GetScene();
 
@@ -229,7 +229,7 @@ FOdysseyVectorCell::GetSelectedVerticesFromFocusedObjects( std::vector<FOdysseyV
 
                     for( FOdysseyVectorVertex* vertex : path->GetSelectedVertexList() )
                     {
-                        oVertexArray.push_back( vertex );
+                        oVertexArray.Add( vertex );
                     }
                 }
 
@@ -265,7 +265,7 @@ FOdysseyVectorCell::SetScene( FOdysseyVectorGroupPaint* iScene )
 }
 
 void
-FOdysseyVectorCell::GetSelectedInbetweenerTagList( std::list<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList )
+FOdysseyVectorCell::GetSelectedInbetweenerTagList( TArray<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList )
 {
     for( FOdysseyVectorObject* selectedObject : mSelectedObjectList )
     {
@@ -275,13 +275,13 @@ FOdysseyVectorCell::GetSelectedInbetweenerTagList( std::list<FOdysseyVectorTagIn
         {
             FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(tag);
 
-            oSelectedInbetweenerTagList.push_back( inbetweenerTag );
+            oSelectedInbetweenerTagList.Add( inbetweenerTag );
         }
     }
 }
 
 void
-FOdysseyVectorCell::GetFocusedInbetweenerTagList( std::list<FOdysseyVectorTagInbetweener*>& oFocusedInbetweenerTagList )
+FOdysseyVectorCell::GetFocusedInbetweenerTagList( TArray<FOdysseyVectorTagInbetweener*>& oFocusedInbetweenerTagList )
 {
     FOdysseyVectorGroupPaint* scene = GetScene();
 
@@ -301,7 +301,7 @@ FOdysseyVectorCell::GetFocusedInbetweenerTagList( std::list<FOdysseyVectorTagInb
               {
                   FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(tag);
 
-                  oFocusedInbetweenerTagList.push_back( inbetweenerTag );
+                  oFocusedInbetweenerTagList.Add( inbetweenerTag );
 
                   return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
               }
@@ -320,7 +320,7 @@ FOdysseyVectorCell::ObjectHasFocus( FOdysseyVectorObject* iObject
         return true;
     }
 
-    if( GetSelectedObjectList().size() == 0 )
+    if( GetSelectedObjectList().Num() == 0 )
     {
         return true;
     }
@@ -334,7 +334,7 @@ FOdysseyVectorCell::ObjectHasFocus( FOdysseyVectorObject* iObject
 }
 
 void
-FOdysseyVectorCell::GetFocusedAncestorList( std::list<FOdysseyVectorObject*>& oObjectList )
+FOdysseyVectorCell::GetFocusedAncestorList( TArray<FOdysseyVectorObject*>& oObjectList )
 {
     FOdysseyVectorGroupPaint* scene = GetScene();
 
@@ -347,7 +347,7 @@ FOdysseyVectorCell::GetFocusedAncestorList( std::list<FOdysseyVectorObject*>& oO
       {
           if( ObjectHasFocus( object, traversalFlags ) )
           {
-              oObjectList.push_back( object );
+              oObjectList.Add( object );
 
               return FOdysseyVectorObject::TRAVERSE_OBJECT_IGNORE_CHILDREN;
           }
@@ -357,7 +357,7 @@ FOdysseyVectorCell::GetFocusedAncestorList( std::list<FOdysseyVectorObject*>& oO
 }
 
 void
-FOdysseyVectorCell::GetFocusedObjectList( std::list<FOdysseyVectorObject*>& oObjectList )
+FOdysseyVectorCell::GetFocusedObjectList( TArray<FOdysseyVectorObject*>& oObjectList )
 {
     FOdysseyVectorGroupPaint* scene = GetScene();
 
@@ -370,7 +370,7 @@ FOdysseyVectorCell::GetFocusedObjectList( std::list<FOdysseyVectorObject*>& oObj
       {
           if( ObjectHasFocus( object, traversalFlags ) )
           {
-              oObjectList.push_back( object );
+              oObjectList.Add( object );
 
               return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
           }
@@ -386,8 +386,8 @@ FOdysseyVectorCell::PickPathPoints( FOdysseyVectorGroupPaint* iScene
                                   , double iWorldRadius
                                   , uint64 iPickingFlags
                                   , bool iStopAtFirstSuccess
-                                  , std::vector<FOdysseyVectorVertex*>& oPickedVertexArray
-                                  , std::vector<FOdysseyVectorHandleSegment*>& oPickedHandleArray )
+                                  , TArray<FOdysseyVectorVertex*>& oPickedVertexArray
+                                  , TArray<FOdysseyVectorHandleSegment*>& oPickedHandleArray )
 {
     FOdysseyVectorGroupPaint* scene = GetScene();
 
@@ -437,8 +437,8 @@ FOdysseyVectorCell::PickPathPoints( FOdysseyVectorGroupPaint* iScene
 FOdysseyVectorVertex*
 FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
                           , FOdysseyVectorVertex* iVertexB
-                          , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                          , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                          , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                          , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                           , bool iSmooth )
 {
     if( ( iVertexA->GetSegmentCount() == 1 )
@@ -482,15 +482,15 @@ FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
             path->RemoveVertex( iVertexA );
             path->RemoveVertex( iVertexB );
 
-            oRemovedSegmentArray.push_back( vertexASegment );
-            oRemovedSegmentArray.push_back( vertexBSegment );
+            oRemovedSegmentArray.Add( vertexASegment );
+            oRemovedSegmentArray.Add( vertexBSegment );
 
             path->AddVertex( knotVertex );
             path->AddSegment( newCubicSegment[0] );
             path->AddSegment( newCubicSegment[1] );
 
-            oAddedSegmentArray.push_back( newCubicSegment[0] );
-            oAddedSegmentArray.push_back( newCubicSegment[1] );
+            oAddedSegmentArray.Add( newCubicSegment[0] );
+            oAddedSegmentArray.Add( newCubicSegment[1] );
 /*
             if( iSmooth )
             {
@@ -509,8 +509,8 @@ FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
 }
 
 void
-FOdysseyVectorCell::RemoveObjects( const std::list<FOdysseyVectorObject*>& iObjectList
-                                 , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray )
+FOdysseyVectorCell::RemoveObjects( const TArray<FOdysseyVectorObject*>& iObjectList
+                                 , TArray<FOdysseyVectorObject*>& oRemovedObjectArray )
 {
     for( FOdysseyVectorObject* vectorObject : iObjectList )
     {
@@ -518,7 +518,7 @@ FOdysseyVectorCell::RemoveObjects( const std::list<FOdysseyVectorObject*>& iObje
         {
             if( vectorObject->GetParent()->RemoveChild( vectorObject ) == FOdysseyVectorObject::HIERARCHY_CHANGE_SUCCESS )
             {
-                oRemovedObjectArray.push_back( vectorObject );
+                oRemovedObjectArray.Add( vectorObject );
             }
         }
     }

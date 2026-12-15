@@ -12,7 +12,7 @@
 class FOdysseyPainterEditorRasterDrawingToolWorker
 {
 public:
-    typedef ::std::function<void()> tFunction;
+    typedef ::TFunction<void()> tFunction;
 
 public:
     //Destructor

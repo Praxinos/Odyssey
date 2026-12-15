@@ -100,7 +100,7 @@ FOdysseyPainterEditorVectorCutToolHUD::DrawHUD( const FOdysseyHUDElement::FDrawH
     if( ( hudFlags & FOdysseyVectorHUD::HUD_MODE_OBJECT    )
      || ( hudFlags & FOdysseyVectorHUD::HUD_MODE_INBETWEEN ) )
     {
-        if( mCutTool->GetWorkingCell()->GetSelectedObjectList().size() )
+        if( mCutTool->GetWorkingCell()->GetSelectedObjectList().Num() )
         {
             DrawSelectionBox( iParams, fgColor, bgColor, hcColor, hudFlags );
         }
@@ -158,9 +158,9 @@ FOdysseyPainterEditorVectorCutToolHUD::DrawPickingArea( const FOdysseyHUDElement
                                                             , const FLinearColor& bgColor
                                                             , const FLinearColor& hcColor )
 {
-    std::vector<FVector2D>& pointArray = mCutTool->GetPointArray();
+    TArray<FVector2D>& pointArray = mCutTool->GetPointArray();
 
-    if( pointArray.size() > 1 )
+    if( pointArray.Num() > 1 )
     {
         FBatchedElements* batchedElements = iParams.mCanvas->GetBatchedElements(FCanvas::ET_Line);
 
@@ -221,9 +221,9 @@ FOdysseyPainterEditorVectorCutToolHUD::DrawPickingArea( const FOdysseyHUDElement
             break;
 
             case EOdysseyShapeType::kFreehand :
-                for( int i = 0; i < pointArray.size(); i++ )
+                for( int i = 0; i < pointArray.Num(); i++ )
                 {
-                    int n = ( i + 1 ) % pointArray.size();
+                    int n = ( i + 1 ) % pointArray.Num();
                     FVector2D p0 = TextureToHUD( FVector2D( pointArray[n].X, pointArray[n].Y ) );
                     FVector2D p1 = TextureToHUD( FVector2D( pointArray[i].X, pointArray[i].Y ) );
 
@@ -343,7 +343,7 @@ FOdysseyPainterEditorVectorCutToolHUD::GenerateLineMask( const FVector2D& iPoint
 }
 
 FBox2D
-FOdysseyPainterEditorVectorCutToolHUD::GenerateFreehandMask( std::vector<FVector2D>& iPointArray, bool iStroke  )
+FOdysseyPainterEditorVectorCutToolHUD::GenerateFreehandMask( TArray<FVector2D>& iPointArray, bool iStroke  )
 {
     FBox2D rect = FBox2D( ForceInit );
     BLPath path;
@@ -355,14 +355,14 @@ FOdysseyPainterEditorVectorCutToolHUD::GenerateFreehandMask( std::vector<FVector
     mBLSelectionContext.set_fill_alpha(0.0f);
     mBLSelectionContext.clear_all();
 
-    if( iPointArray.size() )
+    if( iPointArray.Num() )
     {
         double x1 = iPointArray[0].X, y1 = iPointArray[0].Y
              , x2 = iPointArray[0].X, y2 = iPointArray[0].Y;
 
         path.move_to( iPointArray[0].X, iPointArray[0].Y );
 
-        for( uint32 i = 1; i < iPointArray.size(); i++ )
+        for( int32 i = 1; i < iPointArray.Num(); i++ )
         {
             path.line_to( iPointArray[i].X, iPointArray[i].Y );
 

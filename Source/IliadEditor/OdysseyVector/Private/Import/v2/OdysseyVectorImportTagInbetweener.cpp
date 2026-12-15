@@ -83,7 +83,7 @@ FOdysseyVectorImportV2::ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbet
 
                     Ar << drawingCount;
 
-                    iInbetweenerTag.GetBreakdownList().front()->SetTargetDrawingIndex( drawingCount - 1 );
+                    iInbetweenerTag.GetBreakdownList()[0]->SetTargetDrawingIndex( drawingCount - 1 );
                 }
                 break;
 
@@ -127,7 +127,7 @@ FOdysseyVectorImportV2::ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbet
                     Ar << translationX;
                     Ar << translationY;
 
-                    iInbetweenerTag.GetBreakdownList().front()->Translate( translationX, translationY );
+                    iInbetweenerTag.GetBreakdownList()[0]->Translate( translationX, translationY );
                     //iInbetweenerTag.UpdateMatrix();
                 break;
 
@@ -136,7 +136,7 @@ FOdysseyVectorImportV2::ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbet
 
                     Ar << rotation;
 
-                    iInbetweenerTag.GetBreakdownList().front()->Rotate( rotation );
+                    iInbetweenerTag.GetBreakdownList()[0]->Rotate( rotation );
                     //iInbetweenerTag.UpdateMatrix();
                 break;
 
@@ -147,7 +147,7 @@ FOdysseyVectorImportV2::ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbet
                     Ar << scalingX;
                     Ar << scalingY;
 
-                    iInbetweenerTag.GetBreakdownList().front()->Scale( scalingX, scalingY );
+                    iInbetweenerTag.GetBreakdownList()[0]->Scale( scalingX, scalingY );
                     //iInbetweenerTag.UpdateMatrix();
                 break;
 
@@ -248,7 +248,7 @@ FOdysseyVectorImportV2::ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbet
 
                 case FOdysseyFile::VectorV2::CHUNK_TAGINBETWEENER_BREAKDOWNS_LAYOUT: // container
                 {
-                    FInbetweenerBreakdown* defaultBreakdown = iInbetweenerTag.GetBreakdownList().front();
+                    FInbetweenerBreakdown* defaultBreakdown = iInbetweenerTag.GetBreakdownList()[0];
                     uint32 breakdownCount;
 
                     Ar << breakdownCount;
@@ -282,16 +282,16 @@ FOdysseyVectorImportV2::ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbet
 
                     for( FInbetweenerBreakdown* breakdown : iInbetweenerTag.GetBreakdownList() )
                     {
-                        std::vector<FInbetweenerPoint>& gridPointbuffer = breakdown->GetGrid()->GetPointBuffer();
-                        std::vector<FVector2D> sourcePosition;
-                        std::vector<FVector2D> targetPosition;
+                        TArray<FInbetweenerPoint>& gridPointbuffer = breakdown->GetGrid()->GetPointBuffer();
+                        TArray<FVector2D> sourcePosition;
+                        TArray<FVector2D> targetPosition;
 
                         if( numQuadX && numQuadY )
                         {
                             uint32 pointCount = ( numQuadX + 1 ) * ( numQuadY + 1 );
 
-                            sourcePosition.reserve( pointCount );
-                            targetPosition.reserve( pointCount );
+                            sourcePosition.Reserve( pointCount );
+                            targetPosition.Reserve( pointCount );
 
                             for( uint32 i = 0; i < pointCount; i++ )
                             {
@@ -305,8 +305,8 @@ FOdysseyVectorImportV2::ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbet
                                 Ar << targetX;
                                 Ar << targetY;
 
-                                sourcePosition.emplace_back( sourceX, sourceY );
-                                targetPosition.emplace_back( targetX, targetY );
+                                sourcePosition.Emplace( sourceX, sourceY );
+                                targetPosition.Emplace( targetX, targetY );
                             }
                         }
 

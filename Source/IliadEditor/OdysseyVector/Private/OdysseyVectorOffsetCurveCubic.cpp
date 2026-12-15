@@ -20,10 +20,10 @@ FOdysseyVectorOffsetCurveCubic::Resize( uint32 iBezierCount )
     mLastFragment = nullptr;
     mNextFragment = nullptr;
 
-    mBezierFragmentArray.resize( iBezierCount );
+    mBezierFragmentArray.SetNum( iBezierCount );
 }
 
-std::vector<FOdysseyVectorBezierFragment>&
+TArray<FOdysseyVectorBezierFragment>&
 FOdysseyVectorOffsetCurveCubic::GetBezierFragmentArray()
 {
     return mBezierFragmentArray;
@@ -42,7 +42,7 @@ FOdysseyVectorOffsetCurveCubic::GetFragmentPointAt( FOdysseyVectorBezierFragment
 FVector2D
 FOdysseyVectorOffsetCurveCubic::GetPointAt( double iT )
 {
-    int fragmentCount = mBezierFragmentArray.size();
+    int fragmentCount = mBezierFragmentArray.Num();
 
     // for faster finding, we first check on the last fragment that was met
     if( mLastFragment )

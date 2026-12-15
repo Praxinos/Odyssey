@@ -74,7 +74,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweeningRow::OnMouseButtonDown( con
     UOdysseyLayerStack* layerStack = layer->GetLayerStack();
     FOdysseyVectorObject* ownerObject = mInbetweenerTag->GetOwner();
     FOdysseyVectorLayer* sharedEnv = mInbetweenerTag->GetOwner()->GetLayer();
-    std::list<FOdysseyVectorTag*>& sharedTagList = sharedEnv->GetSharedTagList();
+    TArray<FOdysseyVectorTag*>& sharedTagList = sharedEnv->GetSharedTagList();
     FOdysseyVectorGroupPaint* scene = mInbetweenerTag->GetOwner()->GetScene();
 
     // call base method to fill SelectedItems arrray

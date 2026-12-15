@@ -110,9 +110,9 @@ UOdysseyPainterEditorVectorMatchingTool::OnMouseDownVector( FOdysseyVectorGroupP
     if (iKey != EKeys::LeftMouseButton)
         return false;
 
-    mPickedPointArray.clear();
-    mWorldDistanceArray.clear();
-    mPickedGridArray.clear();
+    mPickedPointArray.Empty();
+    mWorldDistanceArray.Empty();
+    mPickedGridArray.Empty();
 
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
@@ -184,7 +184,7 @@ UOdysseyPainterEditorVectorMatchingTool::OnMouseDragVector( FOdysseyVectorGroupP
 
     if( iPointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE )
     {
-        for( uint32 i = 0; i < mPickedPointArray.size(); i++ )
+        for( int32 i = 0; i < mPickedPointArray.Num(); i++ )
         {
             FInbetweenerPoint* gridPoint = mPickedPointArray[i];
             float ratio = ( PickingRadius && MatchingInfluence == eMatchingInfluence::Radial ) ? 1.0f - ( float ) ( mWorldDistanceArray[i] / PickingRadius ) : 1.0f;

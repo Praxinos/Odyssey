@@ -232,16 +232,16 @@ FInbetweenerGridARAP::Regularize( uint32 iRigidity )
 uint32
 FInbetweenerGridARAP::Expand( uint32 iUsedQuadCount )
 {
-    std::vector<FInbetweenerQuad*> linkedQuadArray;
+    TArray<FInbetweenerQuad*> linkedQuadArray;
     uint32 extraUsedQuad = 0;
 
-    linkedQuadArray.reserve( mQuadBuffer.size() );
+    linkedQuadArray.Reserve( mQuadBuffer.Num() );
 
     for( FInbetweenerQuad& quad : mQuadBuffer )
     {
         if( quad.IsLinked() )
         {
-            linkedQuadArray.push_back( &quad );
+            linkedQuadArray.Add( &quad );
         }
     }
 
@@ -267,27 +267,27 @@ FInbetweenerGridARAP::Expand( uint32 iUsedQuadCount )
 bool
 FInbetweenerGridARAP::IsContiguous( uint32 iUsedQuadCount )
 {
-    std::vector<FInbetweenerQuad*> quadStackArray;
+    TArray<FInbetweenerQuad*> quadStackArray;
     FInbetweenerQuad* rootQuad = nullptr;
 
-    quadStackArray.reserve( mQuadBuffer.size() );
+    quadStackArray.Reserve( mQuadBuffer.Num() );
 
     for( FInbetweenerQuad& quad : mQuadBuffer )
     {
         quad.SetVisited( false );
 
-        if( quad.IsLinked() && ( quadStackArray.size() == 0 ) )
+        if( quad.IsLinked() && ( quadStackArray.Num() == 0 ) )
         {
-            quadStackArray.push_back( &quad );
+            quadStackArray.Add( &quad );
             quad.SetVisited( true );
         }
     }
 
-    if( quadStackArray.size() )
+    if( quadStackArray.Num() )
     {
-        FInbetweenerQuad** currentQuad = &quadStackArray[0];
+        FInbetweenerQuad** currentQuad = quadStackArray.GetData();
 
-        while( currentQuad != &quadStackArray[quadStackArray.size()] )
+        while( currentQuad != quadStackArray.GetData() + quadStackArray.Num() )
         {
             FInbetweenerQuad* neighbourQuad[4] = { 0 };
 
@@ -299,7 +299,7 @@ FInbetweenerGridARAP::IsContiguous( uint32 iUsedQuadCount )
                  && ( neighbourQuad[i]->IsLinked() )
                  && ( neighbourQuad[i]->IsVisited() == false ) )
                 {
-                    quadStackArray.push_back( neighbourQuad[i] );
+                    quadStackArray.Add( neighbourQuad[i] );
                     neighbourQuad[i]->SetVisited( true );
                 }
             }
@@ -308,13 +308,13 @@ FInbetweenerGridARAP::IsContiguous( uint32 iUsedQuadCount )
         }
     }
 
-    return ( quadStackArray.size() == iUsedQuadCount ) ? true : false;
+    return ( quadStackArray.Num() == iUsedQuadCount ) ? true : false;
 }
 
 void
 FInbetweenerGridARAP::MapInterpolatedPoints( FInterpolatedObject* iInterplatedObject )
 {
-    std::vector<FInterpolatedPoint>& interpolatedPointBuffer = iInterplatedObject->GetInterpolatedPointBuffer();
+    TArray<FInterpolatedPoint>& interpolatedPointBuffer = iInterplatedObject->GetInterpolatedPointBuffer();
     FOdysseyVectorTagInbetweener* inbetweenerTag = mBreakdown->GetInbetweenerTag();
     BLMatrix2D& ownerInverseWorldMatrix = inbetweenerTag->GetOwner()->GetInverseWorldMatrix();
     BLMatrix2D conversionMatrix;
@@ -447,7 +447,7 @@ FInbetweenerGridARAP::IntersectNeededQuads( const FBox2D& iSourceBBox
 }
 
 void
-FInbetweenerGridARAP::DiscardEmptyQuads( std::vector<FInterpolatedPath>& iPathBuffer )
+FInbetweenerGridARAP::DiscardEmptyQuads( TArray<FInterpolatedPath>& iPathBuffer )
 {
     FBox2D tagBBox = mGridBBox;
 
@@ -464,7 +464,7 @@ FInbetweenerGridARAP::DiscardEmptyQuads( std::vector<FInterpolatedPath>& iPathBu
 
         for( FOdysseyVectorSegment* segment : path->GetSegmentList() )
         {
-            std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
+            TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
 
             for( FOdysseyVectorFraction& fraction : fractionCache )
             {

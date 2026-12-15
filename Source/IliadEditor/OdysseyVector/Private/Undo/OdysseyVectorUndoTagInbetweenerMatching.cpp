@@ -17,20 +17,20 @@ FOdysseyVectorUndoTagInbetweenerMatching::~FOdysseyVectorUndoTagInbetweenerMatch
 }
 
 FOdysseyVectorUndoTagInbetweenerMatching::FOdysseyVectorUndoTagInbetweenerMatching( FOdysseyVectorGroupPaint* iScene
-                                                                                  , const std::list<FInbetweenerBreakdown*>& iBreakdownList )
+                                                                                  , const TArray<FInbetweenerBreakdown*>& iBreakdownList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mBreakdownSnapshotBuffer.reserve( iBreakdownList.size() );
+    mBreakdownSnapshotBuffer.Reserve( iBreakdownList.Num() );
 
     for( FInbetweenerBreakdown* breakdown : iBreakdownList )
     {
-        mBreakdownSnapshotBuffer.emplace_back( breakdown
-                                             , FSnapshotFlags::Breakdown::GRIDGEOMETRY );
+        mBreakdownSnapshotBuffer.Emplace( breakdown
+                                        , FSnapshotFlags::Breakdown::GRIDGEOMETRY );
     }
 }
 
 FOdysseyVectorUndoTagInbetweenerMatching::FOdysseyVectorUndoTagInbetweenerMatching( FOdysseyVectorGroupPaint* iScene
-                                                                                  , const std::list<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList )
+                                                                                  , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     uint32 breakdownCount = 0;
@@ -40,14 +40,14 @@ FOdysseyVectorUndoTagInbetweenerMatching::FOdysseyVectorUndoTagInbetweenerMatchi
         breakdownCount += inbetweenerTag->GetBreakdownCount();
     }
 
-    mBreakdownSnapshotBuffer.reserve( breakdownCount );
+    mBreakdownSnapshotBuffer.Reserve( breakdownCount );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagList )
     {
         for( FInbetweenerBreakdown* breakdown : inbetweenerTag->GetBreakdownList() )
         {
-            mBreakdownSnapshotBuffer.emplace_back( breakdown
-                                                 , FSnapshotFlags::Breakdown::GRIDGEOMETRY );
+            mBreakdownSnapshotBuffer.Emplace( breakdown
+                                            , FSnapshotFlags::Breakdown::GRIDGEOMETRY );
         }
     }
 }

@@ -24,18 +24,18 @@ FOdysseyVectorUndoSegmentReshape::FOdysseyVectorUndoSegmentReshape( FOdysseyVect
 }
 
 FOdysseyVectorUndoSegmentReshape::FOdysseyVectorUndoSegmentReshape( FOdysseyVectorGroupPaint* iScene
-                                                                  , const std::vector<FOdysseyVectorVertex*>& iVertexArray )
+                                                                  , const TArray<FOdysseyVectorVertex*>& iVertexArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    std::vector<FOdysseyVectorSegment*> segmentArray;
+    TArray<FOdysseyVectorSegment*> segmentArray;
 
     FOdysseyVectorVertex::ArrayToSegmentArray( iVertexArray, segmentArray );
 
-    mVertexSnapshotArray.reserve( iVertexArray.size() );
+    mVertexSnapshotArray.Reserve( iVertexArray.Num() );
 
-    for( int i = 0; i < iVertexArray.size(); i++ )
+    for( int i = 0; i < iVertexArray.Num(); i++ )
     {
-        mVertexSnapshotArray.push_back( FSnapshotVertex( iVertexArray[i]
+        mVertexSnapshotArray.Add( FSnapshotVertex( iVertexArray[i]
                                                         , FSnapshotFlags::ALL
                                                         , eSnapshotState::Initial ) );
     }
@@ -44,7 +44,7 @@ FOdysseyVectorUndoSegmentReshape::FOdysseyVectorUndoSegmentReshape( FOdysseyVect
 }
 
 FOdysseyVectorUndoSegmentReshape::FOdysseyVectorUndoSegmentReshape( FOdysseyVectorGroupPaint* iScene
-                                                                  , const std::vector<FOdysseyVectorSegment*>& iSegmentArray )
+                                                                  , const TArray<FOdysseyVectorSegment*>& iSegmentArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     RecordSegment( iSegmentArray );
@@ -57,9 +57,9 @@ FOdysseyVectorUndoSegmentReshape::RecordVertex( FOdysseyVectorVertex* iVertex )
     FOdysseyVectorSegment* segment[2] = { iVertex->GetFirstSegment()
                                         , iVertex->GetLastSegment() };
 
-    mVertexSnapshotArray.push_back( FSnapshotVertex( iVertex
-                                                   , FSnapshotFlags::ALL
-                                                   , eSnapshotState::Initial ) );
+    mVertexSnapshotArray.Add( FSnapshotVertex( iVertex
+                                             , FSnapshotFlags::ALL
+                                             , eSnapshotState::Initial ) );
 
     // record segment for undos first
     if( segment[0] && HasSegment( segment[0] ) == false )
@@ -74,19 +74,19 @@ FOdysseyVectorUndoSegmentReshape::RecordVertex( FOdysseyVectorVertex* iVertex )
 }
 
 void
-FOdysseyVectorUndoSegmentReshape::RecordSegment( const std::vector<FOdysseyVectorSegment*>& iSegmentArray )
+FOdysseyVectorUndoSegmentReshape::RecordSegment( const TArray<FOdysseyVectorSegment*>& iSegmentArray )
 {
-    mCubicSegmentSnapshotArray.reserve( iSegmentArray.size() );
+    mCubicSegmentSnapshotArray.Reserve( iSegmentArray.Num() );
 
-    for( int i = 0; i < iSegmentArray.size(); i++ )
+    for( int i = 0; i < iSegmentArray.Num(); i++ )
     {
         if( iSegmentArray[i]->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(iSegmentArray[i]);
 
-            mCubicSegmentSnapshotArray.push_back( FSnapshotSegmentCubic( cubicSegment
-                                                                       , FSnapshotFlags::ALL
-                                                                       , eSnapshotState::Initial ) );
+            mCubicSegmentSnapshotArray.Add( FSnapshotSegmentCubic( cubicSegment
+                                                                 , FSnapshotFlags::ALL
+                                                                 , eSnapshotState::Initial ) );
         }
     }
 }
@@ -98,16 +98,16 @@ FOdysseyVectorUndoSegmentReshape::RecordSegment( FOdysseyVectorSegment* iSegment
     {
         FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(iSegment);
 
-        mCubicSegmentSnapshotArray.push_back( FSnapshotSegmentCubic( cubicSegment
-                                                                   , FSnapshotFlags::ALL
-                                                                   , eSnapshotState::Initial ) );
+        mCubicSegmentSnapshotArray.Add( FSnapshotSegmentCubic( cubicSegment
+                                                             , FSnapshotFlags::ALL
+                                                             , eSnapshotState::Initial ) );
     }
 }
 
 bool
 FOdysseyVectorUndoSegmentReshape::HasVertex( FOdysseyVectorVertex* iVertex )
 {
-    for( int i = 0; i < mVertexSnapshotArray.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotArray.Num(); i++ )
     {
         if( mVertexSnapshotArray[i].GetVertex() == iVertex )
         {
@@ -121,7 +121,7 @@ FOdysseyVectorUndoSegmentReshape::HasVertex( FOdysseyVectorVertex* iVertex )
 bool
 FOdysseyVectorUndoSegmentReshape::HasSegment( FOdysseyVectorSegment* iSegment )
 {
-    for( int i = 0; i < mCubicSegmentSnapshotArray.size(); i++ )
+    for( int i = 0; i < mCubicSegmentSnapshotArray.Num(); i++ )
     {
         if( mCubicSegmentSnapshotArray[i].GetCubicSegment() == iSegment )
         {
@@ -171,12 +171,12 @@ FOdysseyVectorUndoSegmentReshape::Revert( UObject* iIgnored )
 
 
     // restore initial state
-    for( int i = 0; i < mVertexSnapshotArray.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotArray.Num(); i++ )
     {
         mVertexSnapshotArray[i].LoadState( eSnapshotState::Initial );
     }
 
-    for( int i = 0; i < mCubicSegmentSnapshotArray.size(); i++ )
+    for( int i = 0; i < mCubicSegmentSnapshotArray.Num(); i++ )
     {
         mCubicSegmentSnapshotArray[i].LoadState( eSnapshotState::Initial );
     }

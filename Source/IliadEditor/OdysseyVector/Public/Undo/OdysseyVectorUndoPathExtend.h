@@ -32,6 +32,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPathExtend : public FOdysseyVectorUndo
 
     protected:
         FOdysseyVectorPath* mPath;
-        std::vector<FOdysseyVectorVertex*> mAddedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mAddedSegmentArray;
+        TArray<FOdysseyVectorVertex*> mAddedVertexArray;
+        TArray<FOdysseyVectorSegment*> mAddedSegmentArray;
 };

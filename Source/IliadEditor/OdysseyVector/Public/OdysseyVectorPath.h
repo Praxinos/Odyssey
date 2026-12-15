@@ -55,11 +55,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
                                   , bool iPreserveHandleLength );
         //static
         static void DeleteVertex( FOdysseyVectorPath* iPath
-                                , std::vector<FOdysseyVectorVertex*>& iPickedVertexArray
-                                , std::vector<FOdysseyVectorVertex*>& iRemovedVertexArray
-                                , std::vector<FOdysseyVectorSegment*>& iRemovedSegmentArray
-                                , std::vector<FOdysseyVectorPath*>& iRemovedPathArray
-                                , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray );
+                                , TArray<FOdysseyVectorVertex*>& iPickedVertexArray
+                                , TArray<FOdysseyVectorVertex*>& iRemovedVertexArray
+                                , TArray<FOdysseyVectorSegment*>& iRemovedSegmentArray
+                                , TArray<FOdysseyVectorPath*>& iRemovedPathArray
+                                , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray );
 
         /////////////////// overrides ///////////////
 
@@ -118,9 +118,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          */
         void Cut( const FVector2D& iLinePoint0
                 , const FVector2D& iLinePoint1
-                , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray
-                , std::vector<FOdysseyVectorSegment*>& oOldSegmentArray );
+                , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                , TArray<FOdysseyVectorSegment*>& oNewSegmentArray
+                , TArray<FOdysseyVectorSegment*>& oOldSegmentArray );
 
         /**
          * @brief Draw path's structure (a simple line of fixed width).
@@ -140,11 +140,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @param oRemovedSegmentArray array of pointers to removed segments.
          * @return true if the path is empty, false otherwise.
          */
-        bool Erase( std::vector<FOdysseyVectorObject*>& oAddedPathArray
-                  , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                  , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                  , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                  , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+        bool Erase( TArray<FOdysseyVectorObject*>& oAddedPathArray
+                  , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                  , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                  , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                  , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                   , const BLImage& iBLMaskImage
                   , bool iWholeSection
                   , bool iSplit );
@@ -168,7 +168,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @brief Get a reference to the array of chains.
          * @return a reference to the array of chains.
          */
-        std::vector<FOdysseyVectorChain>& GetChainArray();
+        TArray<FOdysseyVectorChain>& GetChainArray();
 
         /**
          * @brief Get the joint type.
@@ -192,7 +192,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @brief Get the list of invalidated segments
          * @return a reference to the list of invalidated segments
          */
-        std::list<FOdysseyVectorSegment*>& GetInvalidatedSegmentList();
+        TArray<FOdysseyVectorSegment*>& GetInvalidatedSegmentList();
 
         /**
          * @brief Get the last vertex from the list of vertices.
@@ -222,25 +222,25 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @brief Get the list of segments.
          * @return a reference to the list of segments.
          */
-        std::list<FOdysseyVectorSegment*>& GetSegmentList();
+        TArray<FOdysseyVectorSegment*>& GetSegmentList();
 
         /**
          * @brief Get the list of selected vertices.
          * @return a reference to the list of selected vertices.
          */
-        std::list<FOdysseyVectorVertex*>& GetSelectedVertexList();
+        TArray<FOdysseyVectorVertex*>& GetSelectedVertexList();
 
         /**
          * @brief Get selected vertices in an array
          * @param oVertexArray the array that will receive the pointers of selected vertices.
          */
-        void GetSelectedVertices( std::vector<FOdysseyVectorVertex*>& oVertexArray );
+        void GetSelectedVertices( TArray<FOdysseyVectorVertex*>& oVertexArray );
 
         /**
          * @brief Get the list of vertices.
          * @return a reference to the list of vertices.
          */
-        std::list<FOdysseyVectorVertex*>& GetVertexList();
+        TArray<FOdysseyVectorVertex*>& GetVertexList();
 
         /**
          * @brief Tell whether or not this path has intersections. For use by the GrouPaint class only.
@@ -296,8 +296,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @oAddedSegmentArray array of copied segments. Useful for undoing e.g.
          */
         void Merge( FOdysseyVectorPath* iPath
-                  , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                  , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray );
+                  , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                  , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray );
 
         /**
          * @brief Pick vertices
@@ -311,15 +311,15 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
         bool PickPoint( double iWorldX
                       , double iWorldY
                       , double iSelectionRadius
-                      , std::vector<FOdysseyVectorVertex*>& oPickedVertexArray
-                      , std::vector<FOdysseyVectorHandleSegment*>& oPickedHandleArray
+                      , TArray<FOdysseyVectorVertex*>& oPickedVertexArray
+                      , TArray<FOdysseyVectorHandleSegment*>& oPickedHandleArray
                       , uint64 iSelectionFlags );
 
         /**
          * @brief Mask based method for picking segments
          * @param oPickedSegmentArray a reference to an array for storing pointers to the picked segments
          */
-        void PickSegments( std::vector<FOdysseyVectorSegment*>& oPickedSegmentArray
+        void PickSegments( TArray<FOdysseyVectorSegment*>& oPickedSegmentArray
                          , const BLImage& iBLMaskImage );
 
         /**
@@ -334,15 +334,15 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
         void PickSegments( double iWorldX
                          , double iWorldY
                          , double iWorldRadius
-                         , std::vector<FOdysseyVectorSegment*>& oPickedSegmentArray
-                         , std::vector<double>* oDistanceArray );
+                         , TArray<FOdysseyVectorSegment*>& oPickedSegmentArray
+                         , TArray<double>* oDistanceArray );
 
 
         /**
          * @brief Pick vertices according to the mask image.
          * @param oPickedVertexArray array of pointers to picked vertices.
          */
-        void PickVertex( std::vector<FOdysseyVectorVertex*>& oPickedVertexArray
+        void PickVertex( TArray<FOdysseyVectorVertex*>& oPickedVertexArray
                        , const BLPath& iSelectionPath );
 
         /**
@@ -419,8 +419,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
          * @param oVertexIndexArray
          * @param oSectionArray
          */
-        void ToVertexIndexAndSectionArray( std::vector<uint32>& oVertexIndexArray
-                                         , std::vector<FOdysseyVectorSection*>& oSectionArray );
+        void ToVertexIndexAndSectionArray( TArray<uint32>& oVertexIndexArray
+                                         , TArray<FOdysseyVectorSection*>& oSectionArray );
 
         /**
          * @brief Unselect all vertices.
@@ -436,9 +436,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
 
         FOdysseyVectorVertex* GetVertexByID( uint32 iID );
         FOdysseyVectorSegment* GetSegmentByID( uint32 iID );
-        void Subdivide( std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                      , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                      , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray );
+        void Subdivide( TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                      , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                      , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray );
 
         void DrawChain( BLContext* iBLContext
                       , FOdysseyVectorEngine* iVectorEngine
@@ -446,12 +446,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
                       , FOdysseyVectorChain& iChain
                       , uint64 iDrawingFlags );
         bool HasErasedSection();
-        void SplitCut( const std::vector<FVector2D>& iSelectionPointArray
-                     , std::vector<FOdysseyVectorObject*>& oAddedPathArray
-                     , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                     , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                     , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                     , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+        void SplitCut( const TArray<FVector2D>& iSelectionPointArray
+                     , TArray<FOdysseyVectorObject*>& oAddedPathArray
+                     , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                     , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                     , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                     , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                      , const BLImage& iBLMaskImage
                      , bool iSplit );
 
@@ -479,11 +479,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
                               , uint64 iDrawingFlags );
 
     protected :
-        std::vector<FOdysseyVectorChain> mChainArray;
-        std::list<FOdysseyVectorVertex*> mVertexList;
-        std::list<FOdysseyVectorSegment*> mSegmentList;
-        std::list<FOdysseyVectorSegment*> mInvalidatedSegmentList;
-        std::list<FOdysseyVectorVertex*> mSelectedVertexList;
+        TArray<FOdysseyVectorChain> mChainArray;
+        TArray<FOdysseyVectorVertex*> mVertexList;
+        TArray<FOdysseyVectorSegment*> mSegmentList;
+        TArray<FOdysseyVectorSegment*> mInvalidatedSegmentList;
+        TArray<FOdysseyVectorVertex*> mSelectedVertexList;
         uint32 mPaintingCode;
         BLPath mBLPath;
         FOdysseyVectorBrush mBrush;

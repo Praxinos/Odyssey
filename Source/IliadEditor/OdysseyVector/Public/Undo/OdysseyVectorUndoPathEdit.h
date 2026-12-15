@@ -17,8 +17,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPathEdit : public FOdysseyVectorUndo
     public:
         ~FOdysseyVectorUndoPathEdit();
         FOdysseyVectorUndoPathEdit( FOdysseyVectorGroupPaint* iScene
-                                  , const std::vector<FOdysseyVectorVertex*>& iEditedVertexArray
-                                  , const std::vector<FOdysseyVectorSegment*>& iEditedSegmentArray );
+                                  , const TArray<FOdysseyVectorVertex*>& iEditedVertexArray
+                                  , const TArray<FOdysseyVectorSegment*>& iEditedSegmentArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -33,6 +33,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPathEdit : public FOdysseyVectorUndo
         bool HasRecordedSegment( FOdysseyVectorSegment* iSegment );
 
     protected:
-        std::vector<FSnapshotVertex> mVertexSnapshotBuffer;
-        std::vector<FSnapshotSegmentCubic> mCubicSegmentSnapshotBuffer;
+        TArray<FSnapshotVertex> mVertexSnapshotBuffer;
+        TArray<FSnapshotSegmentCubic> mCubicSegmentSnapshotBuffer;
 };

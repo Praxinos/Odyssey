@@ -23,12 +23,12 @@ class ODYSSEYVECTOR_API FInterpolatedPath : public FInterpolatedObject
         FInterpolatedPath( FOdysseyVectorTagInbetweener* iInbetweenerTag
                          , FOdysseyVectorPath* iPath
                          , bool iPolyline );
-        std::vector<FInterpolatedSegment>& GetInterpolatedSegmentBuffer();
+        TArray<FInterpolatedSegment>& GetInterpolatedSegmentBuffer();
         FOdysseyVectorPath* GetOriginalPath();
 
     protected:
         void Alloc( bool iPolyline );
 
     protected:
-        std::vector<FInterpolatedSegment> mInterpolatedSegmentBuffer;
+        TArray<FInterpolatedSegment> mInterpolatedSegmentBuffer;
 };

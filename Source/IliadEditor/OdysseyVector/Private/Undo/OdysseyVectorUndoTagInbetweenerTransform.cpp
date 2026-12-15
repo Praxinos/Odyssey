@@ -16,15 +16,15 @@ FOdysseyVectorUndoTagInbetweenerTransform::~FOdysseyVectorUndoTagInbetweenerTran
 }
 
 FOdysseyVectorUndoTagInbetweenerTransform::FOdysseyVectorUndoTagInbetweenerTransform( FOdysseyVectorGroupPaint* iScene
-                                                                                    , const std::list<FInbetweenerBreakdown*>& iBreakdownList )
+                                                                                    , const TArray<FInbetweenerBreakdown*>& iBreakdownList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mBreakdownSnapshotBuffer.reserve( iBreakdownList.size() );
+    mBreakdownSnapshotBuffer.Reserve( iBreakdownList.Num() );
 
     for( FInbetweenerBreakdown* breakdown : iBreakdownList )
     {
-        mBreakdownSnapshotBuffer.emplace_back( breakdown
-                                             , FSnapshotFlags::Breakdown::TRANSFORMATIONS );
+        mBreakdownSnapshotBuffer.Emplace( breakdown
+                                        , FSnapshotFlags::Breakdown::TRANSFORMATIONS );
     }
 }
 

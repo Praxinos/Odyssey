@@ -5,7 +5,6 @@
 
 #include "CoreMinimal.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
-#include <vector> //...
 
 #include "OdysseyPainterEditorVectorMatchingTool.generated.h"
 
@@ -80,9 +79,9 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorMatchingTool : public 
 
     private:
         FOdysseyPainterEditorVectorMatchingToolHUD* mMatchingHUD;
-        std::vector<FInbetweenerPoint*> mPickedPointArray;
-        std::vector<float> mWorldDistanceArray;
-        std::vector<FInbetweenerGrid*> mPickedGridArray;
+        TArray<FInbetweenerPoint*> mPickedPointArray;
+        TArray<float> mWorldDistanceArray;
+        TArray<FInbetweenerGrid*> mPickedGridArray;
         FOdysseyVectorUndo* mUndo;
 
     public:

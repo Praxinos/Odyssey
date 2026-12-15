@@ -59,7 +59,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorImportV2
 
     void ReadBucketEntry( FOdysseyVectorBucket& iBucket, uint64 iChunkEnd, FArchive &Ar );
     void ReadPathGeometryVertices( FOdysseyVectorPath& iPath
-                                 , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                 , TArray<FOdysseyVectorVertex*>& vertexArray
                                  , FArchive &Ar );
     void ReadPathGeometryVertexPosition( FOdysseyVectorVertex& iVertex
                                        , FArchive &Ar );
@@ -68,7 +68,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorImportV2
     void ReadPathGeometryVertexLock( FOdysseyVectorVertex& iVertex
                                    , FArchive &Ar );
     void ReadPathGeometryCubicSegments( FOdysseyVectorPath& iPath
-                                      , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                      , TArray<FOdysseyVectorVertex*>& vertexArray
                                       , FArchive &Ar );
     void ReadObjectBucket( FOdysseyVectorBucket& iBucket, uint64 iChunkEnd, FArchive &Ar );
     void ReadObjectTransform( FOdysseyVectorObject& iObject, uint64 iChunkEnd, FArchive &Ar );
@@ -89,6 +89,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorImportV2
 
     private:
         FOdysseyVectorGroupPaint* mScene;
-        std::vector<FOdysseyVectorObject*> mObjectArray;
-        std::multimap<class UTexture2D*,FOdysseyVectorBrush*> mBrushTextureMultiMap;
+        TArray<FOdysseyVectorObject*> mObjectArray;
+        TMultiMap<class UTexture2D*,FOdysseyVectorBrush*> mBrushTextureMultiMap;
 };

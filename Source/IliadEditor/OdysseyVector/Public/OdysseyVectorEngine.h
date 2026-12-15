@@ -97,7 +97,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorEngine
 
         static bool TraceGenericLine( int32 iX0, int32 iY0, double iT0
                                     , int32 iX1, int32 iY1, double iT1
-                                    , std::function<bool(int32 iX, int32 iY, double iT)> iCallback );
+                                    , TFunction<bool(int32 iX, int32 iY, double iT)> iCallback );
 
         void TraceLine ( int32 iX0
                        , int32 iY0
@@ -155,7 +155,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorEngine
                              , uint32 iScreenWidth
                              , uint32 iScreenHeight );
 
-        std::vector<BLPoint>& GetBLPointPool( uint32 iSize );
+        TArray<BLPoint>& GetBLPointPool( uint32 iSize );
 
     protected:
         void TracePolygon( const  FIntPoint* iPoint
@@ -175,12 +175,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorEngine
         uint64 mInvalidationFlags;
         //FInvalidateDelegate mOnInvalidateDelegate;
         //FOdysseyInvalidTileMap mInvalidTileMap;
-        std::vector<FHorizontalLine> mHorizontalLineBuffer;
+        TArray<FHorizontalLine> mHorizontalLineBuffer;
         uint32 mProcessorCount;
         BLImageData mRenderData; // for direct drawing via our own drawing routines.
         //uint64 mDrawingFlags; // temporary, until we find a way to pass the drawing flags as arg
         // mutex to prevent drawing whil update isn't complete. this is necessary due to the Proxy renderer
         // which runs in a different thread
         std::mutex mDrawingMutex;
-        std::vector<BLPoint> mBLPointPool;
+        TArray<BLPoint> mBLPointPool;
 };

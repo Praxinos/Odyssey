@@ -150,10 +150,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         static const uint8 BACKGROUNDCOLOR_DEFAULT_A = 0;
 
     public:
-        static uint32 TreeToList( FOdysseyVectorObject* iObject, std::list<FOdysseyVectorObject*>& iOutList );
-        static uint32 TreeToArray( FOdysseyVectorObject* iObject, std::vector<FOdysseyVectorObject*>& iOutArray );
-        static FBox2D GetBoundingBoxFromList( std::list<FOdysseyVectorObject*>& iObjectList );
-        static uint32 GetCommonClass( std::list<FOdysseyVectorObject*>& iObjectList );
+        static uint32 TreeToList( FOdysseyVectorObject* iObject, TArray<FOdysseyVectorObject*>& iOutList );
+        static uint32 TreeToArray( FOdysseyVectorObject* iObject, TArray<FOdysseyVectorObject*>& iOutArray );
+        static FBox2D GetBoundingBoxFromList( TArray<FOdysseyVectorObject*>& iObjectList );
+        static uint32 GetCommonClass( TArray<FOdysseyVectorObject*>& iObjectList );
 
         virtual ~FOdysseyVectorObject();
         FOdysseyVectorObject( const FString& iName );
@@ -188,12 +188,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         FOdysseyVectorObject* Copy();
 
         FOdysseyVectorObject* Copy( uint64 iCopyFlags
-                                  , std::function<uint64(FOdysseyVectorObject*,uint64)> iPreCallback
-                                  , std::function<uint64(FOdysseyVectorObject*
+                                  , TFunction<uint64(FOdysseyVectorObject*,uint64)> iPreCallback
+                                  , TFunction<uint64(FOdysseyVectorObject*
                                                        , FOdysseyVectorObject*,uint64)> iPostCallback );
 
         void RecursiveRemoveTagByType( uint32 iTagType
-                                     , std::list<FOdysseyVectorTag*>& oRemovedTagList );
+                                     , TArray<FOdysseyVectorTag*>& oRemovedTagList );
 
         /**
          * @brief Copy transformation to destination object passed as parameter.
@@ -259,7 +259,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
          * @brief Get the list of children objects.
          * @return a reference to the list of children objects.
          */
-        std::list<FOdysseyVectorObject*>& GetChildrenList();
+        TArray<FOdysseyVectorObject*>& GetChildrenList();
 
         /**
          * @brief Get the foreground bucket.
@@ -629,7 +629,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
                      , uint64 iFlags );
         FOdysseyVectorTag* GetTagByType( uint32 iTagClass );
 
-        std::list<FOdysseyVectorTag*>& GetTagList();
+        TArray<FOdysseyVectorTag*>& GetTagList();
         FOdysseyVectorLayer* GetLayer();
         FOdysseyVectorObjectInvalidationFlags GetInvalidationFlags();
         FOdysseyVectorCell* GetCell();
@@ -640,38 +640,35 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         void LockDrawing();
         void UnlockDrawing();
 
-        static void FlipObjects( const std::list<FOdysseyVectorObject*>& iObjectList
+        static void FlipObjects( const TArray<FOdysseyVectorObject*>& iObjectList
                                , double iXFactor
                                , double iYFactor );
 
-        static void FlipObjectsHorizontal( const std::list<FOdysseyVectorObject*>& iObjectList );
+        static void FlipObjectsHorizontal( const TArray<FOdysseyVectorObject*>& iObjectList );
 
-        static void FlipObjectsVertical( const std::list<FOdysseyVectorObject*>& iObjectList );
+        static void FlipObjectsVertical( const TArray<FOdysseyVectorObject*>& iObjectList );
 
 
         static FOdysseyVectorGroup* GroupObjects( FOdysseyVectorObject* iParent
-                                                , const std::list<FOdysseyVectorObject*>& iObjectList
-                                                , std::vector<FOdysseyVectorObject*>& oObjectArray );
+                                                , const TArray<FOdysseyVectorObject*>& iObjectList
+                                                , TArray<FOdysseyVectorObject*>& oObjectArray );
 
         static FOdysseyVectorGroupPaint* MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
-                                                                  , const std::list<FOdysseyVectorObject*>& iObjectList
-                                                                  , std::vector<FOdysseyVectorObject*>& oCubicPathArray
-                                                                  , std::vector<FOdysseyVectorBucket*>& oRemovedBucketArray );
+                                                                  , const TArray<FOdysseyVectorObject*>& iObjectList
+                                                                  , TArray<FOdysseyVectorObject*>& oCubicPathArray
+                                                                  , TArray<FOdysseyVectorBucket*>& oRemovedBucketArray );
 
-        static FVector2D GetPositionFromObjects( const std::list<FOdysseyVectorObject*>& iObjectList );
+        static FVector2D GetPositionFromObjects( const TArray<FOdysseyVectorObject*>& iObjectList );
         static uint64 Traverse( FOdysseyVectorObject* iObject
                               , uint64 iTraversalFlags
-                              , std::function<uint64(FOdysseyVectorObject*,uint64)> iCallback );
+                              , TFunction<uint64(FOdysseyVectorObject*,uint64)> iCallback );
         bool IsVisible( bool iHierarchical );
         void SetVisible( bool iVisible );
         void InvalidateTree( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags );
         virtual FColor GetHUDColor();
         static void GetBucketsFromPaletteEntryRecursively( FOdysseyVectorObject* iObject
                                                          , UOdysseyPaletteEntry* iPaletteEntry
-                                                         , TArray<FOdysseyVectorBucket*>& oBucketArray );
-        static void GetBucketsFromPaletteEntryRecursively( FOdysseyVectorObject* iObject
-                                                         , UOdysseyPaletteEntry* iPaletteEntry
-                                                         , std::list<FOdysseyVectorBucket*>& oBucketList );
+                                                         , TArray<FOdysseyVectorBucket*>& oBucketList );
         FOdysseyVectorObject* Pick( FOdysseyVectorGroup* iSelectionSpace
                                   , const FBox2D &iRoi
                                   , const BLImage& iMaskImage );
@@ -702,9 +699,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         BLMatrix2D mInverseLocalMatrix;
         BLMatrix2D mWorldMatrix;
         BLMatrix2D mInverseWorldMatrix;
-        std::list<FOdysseyVectorTag*> mTagList;
-        std::list<FOdysseyVectorObject*> mChildrenList;
-        std::list<FOdysseyVectorObject*> mInvalidatedChildrenList;
+        TArray<FOdysseyVectorTag*> mTagList;
+        TArray<FOdysseyVectorObject*> mChildrenList;
+        TArray<FOdysseyVectorObject*> mInvalidatedChildrenList;
         FOdysseyVectorObject* mOldParent;
         FOdysseyVectorObject* mParent;
         bool bSelected;

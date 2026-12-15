@@ -92,11 +92,11 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathDrawingTool : publ
 
         void RecordUndoPathAdd( FOdysseyVectorGroupPaint* iScene
                                      , FOdysseyVectorPath* iPath
-                                     , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                     , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray );
+                                     , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                     , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray );
         void RecordUndoPathAlter( FOdysseyVectorGroupPaint* iScene
-                                       , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                       , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray );
+                                       , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                       , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray );
 
     public:
         //UPROPERTY( EditAnywhere, Category=PathDrawingTool, meta = (ClampMin = "0.0",UIMin = "0.0", ClampMax = "1.0", UIMax = "1.0" ))
@@ -170,8 +170,8 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathDrawingTool : publ
     private:
         uint64 mTimeAtDown;
         uint64 mTimeAtUp;
-        std::vector<FOdysseyVectorVertex*> mAddedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mAddedSegmentArray;
+        TArray<FOdysseyVectorVertex*> mAddedVertexArray;
+        TArray<FOdysseyVectorSegment*> mAddedSegmentArray;
         FOdysseyPainterEditorVectorPathDrawingToolHUD* mPathDrawingHUD;
         FOdysseyVectorPathTracer mPathTracer;
         FOdysseyVectorVertex* mStitchedVertex;

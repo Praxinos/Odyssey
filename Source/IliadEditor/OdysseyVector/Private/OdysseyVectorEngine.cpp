@@ -11,7 +11,6 @@
 #include "OdysseyVectorGroupPaint.h"
 #include "OdysseyVectorCell.h"
 #include <future>
-#include <execution>
 
 FOdysseyVectorEngine::~FOdysseyVectorEngine()
 {
@@ -64,10 +63,11 @@ FOdysseyVectorEngine::GetRenderData()
     return mRenderData;
 }
 
-std::vector<BLPoint>&
+TArray<BLPoint>&
 FOdysseyVectorEngine::GetBLPointPool( uint32 iSize )
 {
-    mBLPointPool.resize( iSize );
+    // keep the allocation when the pool shrinks, it is resized for every drawn segment
+    mBLPointPool.SetNumZeroed( iSize, EAllowShrinking::No );
 
     return mBLPointPool;
 }
@@ -187,9 +187,9 @@ FOdysseyVectorEngine::Render( BLContext* iBLContext
     sanitizedRect = iRedrawRect;
 
     // for drawing polygones (textured)
-    if( mHorizontalLineBuffer.size() != mRenderData.size.h )
+    if( mHorizontalLineBuffer.Num() != mRenderData.size.h )
     {
-        mHorizontalLineBuffer.resize( mRenderData.size.h );
+        mHorizontalLineBuffer.SetNum( mRenderData.size.h );
     }
 
     FOdysseyVectorGroupPaint* scene = iCell->GetScene();
@@ -306,7 +306,7 @@ FOdysseyVectorEngine::Render( BLContext* iBLContext
 bool
 FOdysseyVectorEngine::TraceGenericLine( int32 iX0, int32 iY0, double iT0
                                       , int32 iX1, int32 iY1, double iT1
-                                      , std::function<bool(int32 iX, int32 iY, double iT)> iCallback )
+                                      , TFunction<bool(int32 iX, int32 iY, double iT)> iCallback )
 {
     int32  dx  = ( iX1 - iX0 );
     uint32 ddx = abs ( dx );

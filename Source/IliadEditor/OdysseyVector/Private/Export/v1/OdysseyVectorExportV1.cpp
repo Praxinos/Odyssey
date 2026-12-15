@@ -20,7 +20,7 @@ FOdysseyVectorExportV1::Write( FOdysseyVectorGroupPaint* iScene, FArchive &Ar )
     {
         if( iScene )
         {
-            std::vector<FOdysseyVectorObject*> vectorObjectArray;
+            TArray<FOdysseyVectorObject*> vectorObjectArray;
 
             FOdysseyVectorObject::TreeToArray ( iScene, vectorObjectArray );
 

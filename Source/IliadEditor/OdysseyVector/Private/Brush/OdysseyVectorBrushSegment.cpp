@@ -13,21 +13,20 @@ FOdysseyVectorBrushSegment::FOdysseyVectorBrushSegment( FOdysseyVectorSegment* i
                                                       , const FBox2D& iBoundingBox )
 {
     BLMatrix2D& worldMatrix = iSegment->GetOwnerAsPath()->GetWorldMatrix();
-    std::vector<FOdysseyVectorFraction>& fractionCache = iSegment->GetFractionCache();
+    TArray<FOdysseyVectorFraction>& fractionCache = iSegment->GetFractionCache();
 
-    if( fractionCache.size() )
+    if( fractionCache.Num() )
     {
-        BLPoint worldFirstPoint = worldMatrix.map_point( fractionCache.front().polygon.point[1].X
-                                                      , fractionCache.front().polygon.point[1].Y );
-        BLPoint worldLastPoint  = worldMatrix.map_point( fractionCache.front().polygon.point[5].X
-                                                      , fractionCache.front().polygon.point[5].Y );
+        BLPoint worldFirstPoint = worldMatrix.map_point( fractionCache[0].polygon.point[1].X
+                                                      , fractionCache[0].polygon.point[1].Y );
+        BLPoint worldLastPoint  = worldMatrix.map_point( fractionCache[0].polygon.point[5].X
+                                                      , fractionCache[0].polygon.point[5].Y );
 
         mBLPath.move_to( ( worldFirstPoint.x - iBoundingBox.Min.X ) / iBoundingBox.GetSize().X
                       , ( worldFirstPoint.y - iBoundingBox.Min.Y ) / iBoundingBox.GetSize().Y );
 
-        for( std::vector<FOdysseyVectorFraction>::iterator it = fractionCache.begin(); it != fractionCache.end(); ++it )
+        for( FOdysseyVectorFraction& fraction : fractionCache )
         {
-            FOdysseyVectorFraction& fraction = (*it);
             BLPoint worldPoint = worldMatrix.map_point( fraction.polygon.point[2].X
                                                      , fraction.polygon.point[2].Y );
 
@@ -36,9 +35,10 @@ FOdysseyVectorBrushSegment::FOdysseyVectorBrushSegment( FOdysseyVectorSegment* i
                           , ( worldPoint.y - iBoundingBox.Min.Y ) / iBoundingBox.GetSize().Y );
         }
 
-        for( std::vector<FOdysseyVectorFraction>::reverse_iterator it = fractionCache.rbegin(); it != fractionCache.rend(); ++it )
+        // reverse order
+        for( int32 i = fractionCache.Num() - 1; i >= 0; i-- )
         {
-            FOdysseyVectorFraction& fraction = (*it);
+            FOdysseyVectorFraction& fraction = fractionCache[i];
             BLPoint worldPoint = worldMatrix.map_point( fraction.polygon.point[4].X
                                                      , fraction.polygon.point[4].Y );
 
@@ -59,7 +59,7 @@ FOdysseyVectorFraction*
 FOdysseyVectorBrushSegment::GetSegmentFraction( FOdysseyVectorSegment* iSegment
                                               , double iU )
 {
-    std::vector<FOdysseyVectorFraction>& fractionCache = iSegment->GetFractionCache();
+    TArray<FOdysseyVectorFraction>& fractionCache = iSegment->GetFractionCache();
 
     for( FOdysseyVectorFraction& fraction : fractionCache )
     {
@@ -84,7 +84,7 @@ FOdysseyVectorBrushSegment::Draw( BLContext* iBLContext
                                 ]( FOdysseyVectorVertex* vertex
                                  , FOdysseyVectorSegment* segment ) -> bool
         {
-            std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
+            TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
             const BLPoint* vertexData = mBLPath.vertex_data();
             BLPath brushPath;
 
@@ -92,7 +92,7 @@ FOdysseyVectorBrushSegment::Draw( BLContext* iBLContext
             iBLContext->set_fill_style( BLRgba32( 0, 0, 0, 255 ) );
             iBLContext->set_fill_rule( BL_FILL_RULE_EVEN_ODD );
 
-            if( fractionCache.size() )
+            if( fractionCache.Num() )
             {
                 for( int i = 0; i < mBLPath.size(); i++ )
                 {

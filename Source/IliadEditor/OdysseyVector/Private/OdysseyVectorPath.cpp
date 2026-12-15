@@ -7,19 +7,18 @@
 #include "OdysseyVectorEngine.h"
 #include "OdysseyVectorCell.h"
 #include "OdysseyVector.h"
-#include <execution> // for_each
 
 FOdysseyVectorPath::~FOdysseyVectorPath()
 {
    // Free vertices and clear list in one go.
-    mVertexList.remove_if( []( FOdysseyVectorVertex* iVertex )
+    mVertexList.RemoveAll( []( FOdysseyVectorVertex* iVertex )
                            {
                                delete iVertex;
                                return true;
                            });
 
    // Free segments and clear list in one go.
-    mSegmentList.remove_if( []( FOdysseyVectorSegment* iSegment )
+    mSegmentList.RemoveAll( []( FOdysseyVectorSegment* iSegment )
                            {
                                delete iSegment;
                                return true;
@@ -36,7 +35,7 @@ FOdysseyVectorPath::FOdysseyVectorPath( const FString& iName )
     bFilled = false;
     SetMiterLimit( 4.0f, false );
 
-    mChainArray.reserve( 10 );
+    mChainArray.Reserve( 10 );
 
     //Invalidate();
 /*
@@ -60,10 +59,10 @@ FOdysseyVectorPath::HasBaseClass( uint32 iBaseClassID )
 }
 
 void
-FOdysseyVectorPath::ToVertexIndexAndSectionArray( std::vector<uint32>& oVertexIndexArray
-                                                , std::vector<FOdysseyVectorSection*>& oSectionArray )
+FOdysseyVectorPath::ToVertexIndexAndSectionArray( TArray<uint32>& oVertexIndexArray
+                                                , TArray<FOdysseyVectorSection*>& oSectionArray )
 {
-    if( mSegmentList.size() )
+    if( mSegmentList.Num() )
     {
         FOdysseyVectorSegment *segment = GetFirstSegment();
         FOdysseyVectorVertex* firstVertex = segment->GetVertex(0);
@@ -75,8 +74,8 @@ FOdysseyVectorPath::ToVertexIndexAndSectionArray( std::vector<uint32>& oVertexIn
             FOdysseyVectorSection* section = vertex->GetSection( segment );
             FOdysseyVectorSegment *nextSegment = nextVertex->GetOtherSegment( segment );
 
-            oVertexIndexArray.push_back( vertex->GetIndex( segment ) );
-            oSectionArray.push_back( section );
+            oVertexIndexArray.Add( vertex->GetIndex( segment ) );
+            oSectionArray.Add( section );
 
             vertex = nextVertex;
             segment = nextSegment;
@@ -90,7 +89,7 @@ FOdysseyVectorPath::HasIntersections()
 {
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
-        if( segment->GetIntersectionList().size() )
+        if( segment->GetIntersectionList().Num() )
         {
             return true;
         }
@@ -104,7 +103,7 @@ FOdysseyVectorPath::SelectVertex( FOdysseyVectorVertex* iVertex )
 {
     iVertex->SetSelected( true );
 
-    mSelectedVertexList.push_back( iVertex );
+    mSelectedVertexList.Add( iVertex );
 }
 
 void
@@ -122,7 +121,7 @@ FOdysseyVectorPath::SelectAllVertices()
 bool
 FOdysseyVectorPath::IsLoop()
 {
-    return ( mSegmentList.size() == mVertexList.size() ) ? true : false;
+    return ( mSegmentList.Num() == mVertexList.Num() ) ? true : false;
 }
 
 bool
@@ -212,7 +211,7 @@ FOdysseyVectorPath::ExportParam( FOdysseyVectorObject* iDestinationObject, bool 
     }
 }
 
-std::vector<FOdysseyVectorChain>&
+TArray<FOdysseyVectorChain>&
 FOdysseyVectorPath::GetChainArray()
 {
     return mChainArray;
@@ -221,7 +220,7 @@ FOdysseyVectorPath::GetChainArray()
 void
 FOdysseyVectorPath::UnselectAllVertices()
 {
-     mSelectedVertexList.remove_if( []( FOdysseyVectorVertex* iVertex )
+     mSelectedVertexList.RemoveAll( []( FOdysseyVectorVertex* iVertex )
                                     {
                                         iVertex->SetSelected( false );
 
@@ -229,7 +228,7 @@ FOdysseyVectorPath::UnselectAllVertices()
                                     } );
 }
 
-std::list<FOdysseyVectorVertex*>&
+TArray<FOdysseyVectorVertex*>&
 FOdysseyVectorPath::GetSelectedVertexList()
 {
     return mSelectedVertexList;
@@ -301,7 +300,7 @@ FOdysseyVectorPath::UpdateBBox()
 bool
 FOdysseyVectorPath::HasVertex( FOdysseyVectorVertex* iVertex )
 {
-    if( std::find( mVertexList.begin(), mVertexList.end(), iVertex ) == mVertexList.end() )
+    if( mVertexList.Contains( iVertex ) == false )
     {
         return false;
     }
@@ -312,7 +311,7 @@ FOdysseyVectorPath::HasVertex( FOdysseyVectorVertex* iVertex )
 bool
 FOdysseyVectorPath::HasSegment( FOdysseyVectorSegment* iSegment )
 {
-    if( std::find( mSegmentList.begin(), mSegmentList.end(), iSegment ) == mSegmentList.end() )
+    if( mSegmentList.Contains( iSegment ) == false )
     {
         return false;
     }
@@ -384,7 +383,7 @@ FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
     }
 
     // clear this anyway
-    mInvalidatedSegmentList.clear();
+    mInvalidatedSegmentList.Empty();
 
     /*);*/
 
@@ -451,7 +450,7 @@ FOdysseyVectorPath::GetBBoxFromSelectedVertices( FBox2D& oBBox
 
 static void
 GetSelectedCubicSegmentHandles( FOdysseyVectorSegmentCubic* iCubicSegment
-                              , std::vector<FOdysseyVectorPoint*>& oPointArray
+                              , TArray<FOdysseyVectorPoint*>& oPointArray
                               , ePointSelectionFlags iPointSelectionFlags )
 {
     FOdysseyVectorVertex* vertex0 = iCubicSegment->GetVertex(0);
@@ -470,12 +469,12 @@ GetSelectedCubicSegmentHandles( FOdysseyVectorSegmentCubic* iCubicSegment
             {
                 if( isSelected1 )
                 {
-                    oPointArray.push_back( segmentHandle0 );
+                    oPointArray.Add( segmentHandle0 );
                 }
             }
             else
             {
-                oPointArray.push_back( segmentHandle0 );
+                oPointArray.Add( segmentHandle0 );
             }
         }
 
@@ -485,25 +484,25 @@ GetSelectedCubicSegmentHandles( FOdysseyVectorSegmentCubic* iCubicSegment
             {
                 if( isSelected0 )
                 {
-                    oPointArray.push_back( segmentHandle1 );
+                    oPointArray.Add( segmentHandle1 );
                 }
             }
             else
             {
-                oPointArray.push_back( segmentHandle1 );
+                oPointArray.Add( segmentHandle1 );
             }
         }
     }
 }
 
 void
-FOdysseyVectorPath::GetSelectedVertices( std::vector<FOdysseyVectorVertex*>& oVertexArray )
+FOdysseyVectorPath::GetSelectedVertices( TArray<FOdysseyVectorVertex*>& oVertexArray )
 {
-    oVertexArray.reserve( oVertexArray.size() + mSelectedVertexList.size() );
+    oVertexArray.Reserve( oVertexArray.Num() + mSelectedVertexList.Num() );
 
     for( FOdysseyVectorVertex* vertex : mSelectedVertexList )
     {
-        oVertexArray.push_back( vertex );
+        oVertexArray.Add( vertex );
     }
 }
 
@@ -512,7 +511,7 @@ FOdysseyVectorPath::InvalidateSegment( FOdysseyVectorSegment* iSegment )
 {
     if( iSegment->IsInvalidated() == false )
     {
-        mInvalidatedSegmentList.push_back( iSegment );
+        mInvalidatedSegmentList.Add( iSegment );
     }
 
     Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
@@ -521,7 +520,7 @@ FOdysseyVectorPath::InvalidateSegment( FOdysseyVectorSegment* iSegment )
 void
 FOdysseyVectorPath::AddVertex( FOdysseyVectorVertex* iVertex )
 {
-    mVertexList.push_back( iVertex );
+    mVertexList.Add( iVertex );
 
     iVertex->SetOwner( this );
 
@@ -532,7 +531,7 @@ FOdysseyVectorPath::AddVertex( FOdysseyVectorVertex* iVertex )
 void
 FOdysseyVectorPath::UnselectVertex( FOdysseyVectorVertex* iVertex )
 {
-    mSelectedVertexList.remove( iVertex );
+    mSelectedVertexList.Remove( iVertex );
 
     iVertex->SetSelected( false );
 }
@@ -540,7 +539,7 @@ FOdysseyVectorPath::UnselectVertex( FOdysseyVectorVertex* iVertex )
 void
 FOdysseyVectorPath::RemoveVertex( FOdysseyVectorVertex* iVertex )
 {
-    mVertexList.remove( iVertex );
+    mVertexList.Remove( iVertex );
 
     if( iVertex->IsSelected() )
     {
@@ -555,7 +554,7 @@ FOdysseyVectorPath::RemoveVertex( FOdysseyVectorVertex* iVertex )
 void
 FOdysseyVectorPath::RemoveAllVertices()
 {
-    mVertexList.remove_if( [this]( FOdysseyVectorVertex* vertex )
+    mVertexList.RemoveAll( [this]( FOdysseyVectorVertex* vertex )
                            {
                                if( vertex->IsSelected() )
                                {
@@ -574,7 +573,7 @@ FOdysseyVectorPath::RemoveAllVertices()
 void
 FOdysseyVectorPath::AddSegment( FOdysseyVectorSegment* iSegment, bool bInvalidate )
 {
-    mSegmentList.push_back( iSegment );
+    mSegmentList.Add( iSegment );
 
     iSegment->SetOwner( this );
 
@@ -597,7 +596,7 @@ FOdysseyVectorPath::AddSegment( FOdysseyVectorSegment* iSegment, bool bInvalidat
 void
 FOdysseyVectorPath::RemoveAllSegments()
 {
-    mSegmentList.remove_if( []( FOdysseyVectorSegment* segment )
+    mSegmentList.RemoveAll( []( FOdysseyVectorSegment* segment )
                             {
                                 segment->GetVertex(0)->RemoveSegment( segment );
                                 segment->GetVertex(1)->RemoveSegment( segment );
@@ -617,7 +616,7 @@ FOdysseyVectorPath::RemoveAllSegments()
 void
 FOdysseyVectorPath::RemoveSegment( FOdysseyVectorSegment* iSegment )
 {
-    mSegmentList.remove( iSegment );
+    mSegmentList.Remove( iSegment );
 
     iSegment->GetVertex(0)->RemoveSegment( iSegment );
     iSegment->GetVertex(1)->RemoveSegment( iSegment );
@@ -648,13 +647,13 @@ FOdysseyVectorPath::Invalidate( const FOdysseyVectorObjectInvalidationFlags& iIn
     FOdysseyVectorObject::Invalidate( iInvalidationFlags );
 }
 
-std::list<FOdysseyVectorSegment*>&
+TArray<FOdysseyVectorSegment*>&
 FOdysseyVectorPath::GetSegmentList()
 {
     return mSegmentList;
 }
 
-std::list<FOdysseyVectorVertex*>&
+TArray<FOdysseyVectorVertex*>&
 FOdysseyVectorPath::GetVertexList()
 {
     return mVertexList;
@@ -663,33 +662,33 @@ FOdysseyVectorPath::GetVertexList()
 FOdysseyVectorSegment*
 FOdysseyVectorPath::GetLastSegment()
 {
-    if( mSegmentList.size() == 0 ) return nullptr;
+    if( mSegmentList.Num() == 0 ) return nullptr;
 
-    return mSegmentList.back();
+    return mSegmentList.Last();
 }
 
 FOdysseyVectorSegment*
 FOdysseyVectorPath::GetFirstSegment()
 {
-    if( mSegmentList.size() == 0 ) return nullptr;
+    if( mSegmentList.Num() == 0 ) return nullptr;
 
-    return mSegmentList.front();
+    return mSegmentList[0];
 }
 
 FOdysseyVectorVertex*
 FOdysseyVectorPath::GetLastVertex()
 {
-    if( mVertexList.size() == 0 ) return nullptr;
+    if( mVertexList.Num() == 0 ) return nullptr;
 
-    return mVertexList.back();
+    return mVertexList.Last();
 }
 
 FOdysseyVectorVertex*
 FOdysseyVectorPath::GetFirstVertex()
 {
-    if( mVertexList.size() == 0 ) return nullptr;
+    if( mVertexList.Num() == 0 ) return nullptr;
 
-    return mVertexList.front();
+    return mVertexList[0];
 }
 
 void
@@ -714,11 +713,11 @@ FOdysseyVectorPath::InvalidateAllSegments()
 FVector2D
 FOdysseyVectorPath::GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool iNormalize )
 {
-    std::list<FOdysseyVectorSegment*>& segmentList = iVertex->GetSegmentList();
+    TArray<FOdysseyVectorSegment*>& segmentList = iVertex->GetSegmentList();
     FVector2D parallel = { 0.0f, 0.0f };
     FVector2D perpendicular = { 0.0f, 0.0f };
 
-    if ( segmentList.size() )
+    if ( segmentList.Num() )
     {
         uint32 count = 0;
 
@@ -792,7 +791,7 @@ FOdysseyVectorPath::GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool 
 
 // Pick from mask image
 void
-FOdysseyVectorPath::PickVertex( std::vector<FOdysseyVectorVertex*>& oPickedVertexArray
+FOdysseyVectorPath::PickVertex( TArray<FOdysseyVectorVertex*>& oPickedVertexArray
                               , const BLPath& iSelectionPath )
 {
     //BLImage* maskImage = GetCell()->GetBLMask();
@@ -810,7 +809,7 @@ FOdysseyVectorPath::PickVertex( std::vector<FOdysseyVectorVertex*>& oPickedVerte
 
         if( iSelectionPath.hit_test( worldCoords, BL_FILL_RULE_EVEN_ODD ) == BL_HIT_TEST_IN )
         {
-            oPickedVertexArray.push_back( vertex );
+            oPickedVertexArray.Add( vertex );
         }
 /*
         if( ( x >= 0 ) && ( x < imageData.size.w )
@@ -822,7 +821,7 @@ FOdysseyVectorPath::PickVertex( std::vector<FOdysseyVectorVertex*>& oPickedVerte
 
             if( pixelValue == 255 )
             {
-                oPickedVertexArray.push_back( vertex );
+                oPickedVertexArray.Add( vertex );
             }
         }
 */
@@ -847,14 +846,14 @@ FOdysseyVectorPath::HasErasedSection()
 }
 
 void
-FOdysseyVectorPath::Subdivide( std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                             , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                             , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray )
+FOdysseyVectorPath::Subdivide( TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                             , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                             , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray )
 {
-    uint32 addedVertexArrayCount = oAddedVertexArray.size();
-    uint32 addedSegmentArrayCount = oAddedSegmentArray.size();
+    uint32 addedVertexArrayCount = oAddedVertexArray.Num();
+    uint32 addedSegmentArrayCount = oAddedSegmentArray.Num();
 
-    oRemovedSegmentArray.reserve( oRemovedSegmentArray.capacity() + mSegmentList.size() );
+    oRemovedSegmentArray.Reserve( oRemovedSegmentArray.Max() + mSegmentList.Num() );
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
@@ -862,47 +861,47 @@ FOdysseyVectorPath::Subdivide( std::vector<FOdysseyVectorVertex*>& oAddedVertexA
 
         segment->Split( point, 0.5f, oAddedVertexArray, oAddedSegmentArray );
 
-        oRemovedSegmentArray.push_back( segment );
+        oRemovedSegmentArray.Add( segment );
     }
 
     RemoveAllSegments();
 
-    for( uint32 i = addedVertexArrayCount; i < oAddedVertexArray.size(); i++ )
+    for( int32 i = addedVertexArrayCount; i < oAddedVertexArray.Num(); i++ )
     {
         AddVertex( oAddedVertexArray[i] );
     }
 
-    for( uint32 i = addedSegmentArrayCount; i < oAddedSegmentArray.size(); i++  )
+    for( int32 i = addedSegmentArrayCount; i < oAddedSegmentArray.Num(); i++  )
     {
         AddSegment( oAddedSegmentArray[i] );
     }
 }
 
 bool
-FOdysseyVectorPath::Erase( std::vector<FOdysseyVectorObject*>& oAddedPathArray
-                         , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                         , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                         , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                         , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+FOdysseyVectorPath::Erase( TArray<FOdysseyVectorObject*>& oAddedPathArray
+                         , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                         , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                         , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                         , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                          , const BLImage& iBLMaskImage
                          , bool iWholeSection
                          , bool iSplit )
 {
-    uint32 removedSegmentCountBeforeAlter = oRemovedSegmentArray.size();
-    uint32 removedVertexCountBeforeAlter = oRemovedVertexArray.size();
-    uint32 addedSegmentCountBeforeAlter = oAddedSegmentArray.size();
-    uint32 addedVertexCountBeforeAlter = oAddedVertexArray.size();
+    uint32 removedSegmentCountBeforeAlter = oRemovedSegmentArray.Num();
+    uint32 removedVertexCountBeforeAlter = oRemovedVertexArray.Num();
+    uint32 addedSegmentCountBeforeAlter = oAddedSegmentArray.Num();
+    uint32 addedVertexCountBeforeAlter = oAddedVertexArray.Num();
     BLImageData imageData;
 
     iBLMaskImage.get_data( &imageData );
 
     for( FOdysseyVectorChain& chain : mChainArray )
     {
-        std::vector<FWayFragment> wayFragmentBuffer;
-        std::vector<FWayPoint> wayPointBuffer;
+        TArray<FWayFragment> wayFragmentBuffer;
+        TArray<FWayPoint> wayPointBuffer;
 
-        wayPointBuffer.reserve( 10 );
-        wayFragmentBuffer.reserve( 10 );
+        wayPointBuffer.Reserve( 10 );
+        wayFragmentBuffer.Reserve( 10 );
 
         // this will return an array of "way points". they are the original
         // points + the points at a contrast zone (erasure boundary).
@@ -934,61 +933,61 @@ FOdysseyVectorPath::Erase( std::vector<FOdysseyVectorObject*>& oAddedPathArray
         }
     }
 
-    for( int i = removedSegmentCountBeforeAlter; i < oRemovedSegmentArray.size(); i++ )
+    for( int i = removedSegmentCountBeforeAlter; i < oRemovedSegmentArray.Num(); i++ )
     {
         oRemovedSegmentArray[i]->GetOwnerAsPath()->RemoveSegment( oRemovedSegmentArray[i] );
     }
 
-    for( int i = removedVertexCountBeforeAlter; i < oRemovedVertexArray.size(); i++ )
+    for( int i = removedVertexCountBeforeAlter; i < oRemovedVertexArray.Num(); i++ )
     {
         oRemovedVertexArray[i]->GetOwnerAsPath()->RemoveVertex( oRemovedVertexArray[i] );
     }
 
-    for( int i = addedVertexCountBeforeAlter; i < oAddedVertexArray.size(); i++ )
+    for( int i = addedVertexCountBeforeAlter; i < oAddedVertexArray.Num(); i++ )
     {
         oAddedVertexArray[i]->GetOwnerAsPath()->AddVertex( oAddedVertexArray[i] );
     }
 
-    for( int i = addedSegmentCountBeforeAlter; i < oAddedSegmentArray.size(); i++ )
+    for( int i = addedSegmentCountBeforeAlter; i < oAddedSegmentArray.Num(); i++ )
     {
         oAddedSegmentArray[i]->GetOwnerAsPath()->AddSegment( oAddedSegmentArray[i] );
     }
 
-    //UE_LOG(LogTemp, Warning, TEXT("Removed Segments: %d"), oRemovedSegmentArray.size() );
-    //UE_LOG(LogTemp, Warning, TEXT("Removed Vertices: %d"), oRemovedVertexArray.size() );
-    //UE_LOG(LogTemp, Warning, TEXT("Added Segments: %d"), oAddedVertexArray.size() );
-    //UE_LOG(LogTemp, Warning, TEXT("Added Vertices: %d"), oAddedSegmentArray.size() );
+    //UE_LOG(LogTemp, Warning, TEXT("Removed Segments: %d"), oRemovedSegmentArray.Num() );
+    //UE_LOG(LogTemp, Warning, TEXT("Removed Vertices: %d"), oRemovedVertexArray.Num() );
+    //UE_LOG(LogTemp, Warning, TEXT("Added Segments: %d"), oAddedVertexArray.Num() );
+    //UE_LOG(LogTemp, Warning, TEXT("Added Vertices: %d"), oAddedSegmentArray.Num() );
 
     Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
                                                        .Set(FOdysseyVectorObjectInvalidationFlags::COLOR)
                                                        .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
 
     // return true if path is empty
-    return ( mVertexList.size() == 0 ) && ( mSegmentList.size() == 0 );
+    return ( mVertexList.Num() == 0 ) && ( mSegmentList.Num() == 0 );
 }
 
 void
-FOdysseyVectorPath::SplitCut( const std::vector<FVector2D>& iSelectionPointArray
-                            , std::vector<FOdysseyVectorObject*>& oAddedPathArray
-                            , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                            , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                            , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                            , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+FOdysseyVectorPath::SplitCut( const TArray<FVector2D>& iSelectionPointArray
+                            , TArray<FOdysseyVectorObject*>& oAddedPathArray
+                            , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                            , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                            , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                            , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                             , const BLImage& iBLMaskImage
                             , bool iSplit )
 {
-    std::vector<FOdysseyVectorVertexIntersection::TRecord> TRecordBuffer;
-    std::vector<FOdysseyVectorSection> sectionBuffer;
-    std::vector<FOdysseyVectorVertexIntersection> intersectionVertexBuffer;
+    TArray<FOdysseyVectorVertexIntersection::TRecord> TRecordBuffer;
+    TArray<FOdysseyVectorSection> sectionBuffer;
+    TArray<FOdysseyVectorVertexIntersection> intersectionVertexBuffer;
     uint32 sectionCount = 0;
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
         sectionCount++;
 
-        for( uint32 i = 0; i < iSelectionPointArray.size(); i++ )
+        for( int32 i = 0; i < iSelectionPointArray.Num(); i++ )
         {
-            uint32 n = ( i + 1 ) % iSelectionPointArray.size();
+            uint32 n = ( i + 1 ) % iSelectionPointArray.Num();
             FVector2D linePoint0 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[i] );
             FVector2D linePoint1 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[n] );
 
@@ -1007,10 +1006,10 @@ FOdysseyVectorPath::SplitCut( const std::vector<FVector2D>& iSelectionPointArray
                     FVector2D coords = segment->GetPointAt( t );
 
                     // We add 2 separate intersections. // first
-                    TRecordBuffer.emplace_back( coords.X, coords.Y, segment, t, nullptr );
+                    TRecordBuffer.Emplace( coords.X, coords.Y, segment, t, nullptr );
 
                     // second
-                    TRecordBuffer.emplace_back( coords.X, coords.Y, segment, t, nullptr );
+                    TRecordBuffer.Emplace( coords.X, coords.Y, segment, t, nullptr );
 
                     sectionCount += 2;
                 }
@@ -1018,26 +1017,26 @@ FOdysseyVectorPath::SplitCut( const std::vector<FVector2D>& iSelectionPointArray
         }
     }
 
-    intersectionVertexBuffer.reserve( TRecordBuffer.size() );
+    intersectionVertexBuffer.Reserve( TRecordBuffer.Num() );
 
     for( FOdysseyVectorVertexIntersection::TRecord& record : TRecordBuffer )
     {
-        intersectionVertexBuffer.emplace_back( this
-                                             , record.x
-                                             , record.y
-                                             , record.segment
-                                             , record.segmentT
-                                             , nullptr );
+        intersectionVertexBuffer.Emplace( this
+                                        , record.x
+                                        , record.y
+                                        , record.segment
+                                        , record.segmentT
+                                        , nullptr );
         // Note: intersectionVertex add an intersection to the segment at construction.
     }
 
-    sectionBuffer.reserve( sectionCount );
+    sectionBuffer.Reserve( sectionCount );
 
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
-        std::list<FOdysseyVectorIntersection*>& intersectionList = segment->GetIntersectionList();
-        FOdysseyVectorSection* sectionBufferStart = &sectionBuffer[sectionBuffer.size()];
-        uint32 segmentSectionCount = intersectionList.size() + 1;
+        TArray<FOdysseyVectorIntersection*>& intersectionList = segment->GetIntersectionList();
+        FOdysseyVectorSection* sectionBufferStart = sectionBuffer.GetData() + sectionBuffer.Num();
+        uint32 segmentSectionCount = intersectionList.Num() + 1;
 
         segment->CreateSections( this
                                , sectionBuffer
@@ -1075,18 +1074,18 @@ FOdysseyVectorPath::SplitCut( const std::vector<FVector2D>& iSelectionPointArray
 void
 FOdysseyVectorPath::Cut( const FVector2D& iLinePoint0
                        , const FVector2D& iLinePoint1
-                       , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                       , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray
-                       , std::vector<FOdysseyVectorSegment*>& oOldSegmentArray )
+                       , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                       , TArray<FOdysseyVectorSegment*>& oNewSegmentArray
+                       , TArray<FOdysseyVectorSegment*>& oOldSegmentArray )
 {
     // let's work on a copy as we are going to remove items in the original list
-    std::list<FOdysseyVectorSegment*> tmpSegmentList = mSegmentList;
-    uint32 vertexCount = oNewVertexArray.size();
-    uint32 segmentCount = oNewSegmentArray.size();
+    TArray<FOdysseyVectorSegment*> tmpSegmentList = mSegmentList;
+    uint32 vertexCount = oNewVertexArray.Num();
+    uint32 segmentCount = oNewSegmentArray.Num();
 
-    while( tmpSegmentList.size () )
+    while( tmpSegmentList.Num () )
     {
-        FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(tmpSegmentList.back());
+        FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(tmpSegmentList.Last());
 
         if ( cubicSegment->Cut ( iLinePoint0, iLinePoint1, oNewVertexArray, oNewSegmentArray ) )
         {
@@ -1094,20 +1093,20 @@ FOdysseyVectorPath::Cut( const FVector2D& iLinePoint0
 
             //cubicSegment->Invalidate();
 
-            oOldSegmentArray.push_back( cubicSegment );
+            oOldSegmentArray.Add( cubicSegment );
         }
 
-        tmpSegmentList.pop_back ();
+        tmpSegmentList.Pop ();
     }
 
-    for( int i = vertexCount; i < oNewVertexArray.size(); i++ )
+    for( int i = vertexCount; i < oNewVertexArray.Num(); i++ )
     {
         oNewVertexArray[i]->SetHandleAligned( true );
 
         AddVertex( oNewVertexArray[i] );
     }
 
-    for( int i = segmentCount; i < oNewSegmentArray.size(); i++ )
+    for( int i = segmentCount; i < oNewSegmentArray.Num(); i++ )
     {
         AddSegment( oNewSegmentArray[i] ); // invalidates the segment as well
 
@@ -1119,7 +1118,7 @@ FOdysseyVectorPath::Cut( const FVector2D& iLinePoint0
 static FOdysseyVectorVertex*
 GetStitchingVertex( FOdysseyVectorVertex* iVertex
                   , FOdysseyVectorSegment* iSegment
-                  , std::vector<FOdysseyVectorVertex*>& iPickedVertexArray
+                  , TArray<FOdysseyVectorVertex*>& iPickedVertexArray
                   , FVector2D& oHandle )
 {
     FOdysseyVectorVertex *currentVertex = iVertex;
@@ -1128,7 +1127,7 @@ GetStitchingVertex( FOdysseyVectorVertex* iVertex
     do
     {
         // return the nextVertex if it is not marked for deletion. Then it will be stitched with its counterpart, if any.
-        if( std::find( iPickedVertexArray.begin(), iPickedVertexArray.end(), currentVertex ) == iPickedVertexArray.end() )
+        if( iPickedVertexArray.Contains( currentVertex ) == false )
         {
             oHandle = currentSegment->GetHandle( currentVertex )->GetCoords();
 
@@ -1162,7 +1161,7 @@ typedef struct FStitchingPair
         handle[1] = iVertex0 < iVertex1 ? iHandle1 : iHandle0;
     }
 
-    bool operator==(const FStitchingPair& rhs)
+    bool operator==(const FStitchingPair& rhs) const
     {
         return ( ( vertex[0] == rhs.vertex[0] ) && ( vertex[1] == rhs.vertex[1] ) );
     }
@@ -1199,33 +1198,33 @@ FOdysseyVectorPath::GetVertexByID( uint32 iID )
 //static
 void
 FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
-                                , std::vector<FOdysseyVectorVertex*>& iPickedVertexArray
-                                , std::vector<FOdysseyVectorVertex*>& iRemovedVertexArray
-                                , std::vector<FOdysseyVectorSegment*>& iRemovedSegmentArray
-                                , std::vector<FOdysseyVectorPath*>& iRemovedPathArray
-                                , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray )
+                                , TArray<FOdysseyVectorVertex*>& iPickedVertexArray
+                                , TArray<FOdysseyVectorVertex*>& iRemovedVertexArray
+                                , TArray<FOdysseyVectorSegment*>& iRemovedSegmentArray
+                                , TArray<FOdysseyVectorPath*>& iRemovedPathArray
+                                , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray )
 {
-    std::vector<FOdysseyVectorVertex*> extendedVertexArray;
-    std::vector<FStitchingPair> stitchingPairArray;
+    TArray<FOdysseyVectorVertex*> extendedVertexArray;
+    TArray<FStitchingPair> stitchingPairArray;
 
-    stitchingPairArray.reserve( 10 );
-    extendedVertexArray.reserve( 10 );
+    stitchingPairArray.Reserve( 10 );
+    extendedVertexArray.Reserve( 10 );
 
     extendedVertexArray = iPickedVertexArray;
 
     // first step
     // Build stitching pairs by finding a vertex that is not doomed for deletion on both sides.
-    for( int i = 0; i < iPickedVertexArray.size(); i++ )
+    for( int i = 0; i < iPickedVertexArray.Num(); i++ )
     {
         FOdysseyVectorVertex* vertex = iPickedVertexArray[i];
-        std::list<FOdysseyVectorSegment*>& segmentList = vertex->GetSegmentList();
-        uint32 segmentCount = segmentList.size();
+        TArray<FOdysseyVectorSegment*>& segmentList = vertex->GetSegmentList();
+        uint32 segmentCount = segmentList.Num();
 
         if( segmentCount )
         {
             FVector2D handle[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
-            FOdysseyVectorSegment* segment0 = segmentList.front();
-            FOdysseyVectorSegment* segment1 = ( segmentCount > 1  ) ? segmentList.back() : nullptr;
+            FOdysseyVectorSegment* segment0 = segmentList[0];
+            FOdysseyVectorSegment* segment1 = ( segmentCount > 1  ) ? segmentList.Last() : nullptr;
             FOdysseyVectorVertex* stitchingVertex[2] = { segment0 ? GetStitchingVertex( segment0->GetOtherVertex(vertex)
                                                                                       , segment0
                                                                                       , iPickedVertexArray
@@ -1241,9 +1240,9 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
                 {
                     // for vertices that were not picked but that cannot be stitched, delete them as well.
                     // they could aready be part of the picked vertices. We have to check if that's not already the case.
-                    if( std::find( extendedVertexArray.begin(), extendedVertexArray.end(), stitchingVertex[0] ) == extendedVertexArray.end() )
+                    if( extendedVertexArray.Contains( stitchingVertex[0] ) == false )
                     {
-                        extendedVertexArray.push_back( stitchingVertex[0] );
+                        extendedVertexArray.Add( stitchingVertex[0] );
                     }
                 }
             }
@@ -1254,9 +1253,9 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
                     FStitchingPair stitchingPair = FStitchingPair( stitchingVertex[0], handle[0]
                                                                  , stitchingVertex[1], handle[1] );
 
-                    if( std::find( stitchingPairArray.begin(), stitchingPairArray.end(), stitchingPair ) == stitchingPairArray.end() )
+                    if( stitchingPairArray.Contains( stitchingPair ) == false )
                     {
-                        stitchingPairArray.push_back( stitchingPair );
+                        stitchingPairArray.Add( stitchingPair );
                     }
                 }
                 else
@@ -1265,9 +1264,9 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
                     {
                         // for vertices that were not picked but that cannot be stitched, delete them as well.
                         // they could aready be part of the picked vertices. We have to check if that's not already the case.
-                        if( std::find( extendedVertexArray.begin(), extendedVertexArray.end(), stitchingVertex[0] ) == extendedVertexArray.end() )
+                        if( extendedVertexArray.Contains( stitchingVertex[0] ) == false )
                         {
-                            extendedVertexArray.push_back( stitchingVertex[0] );
+                            extendedVertexArray.Add( stitchingVertex[0] );
                         }
                     }
 
@@ -1275,9 +1274,9 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
                     {
                         // for vertices that were not picked but that cannot be stitched, delete them as well.
                         // they could aready be part of the picked vertices. We have to check if that's not already the case.
-                        if( std::find( extendedVertexArray.begin(), extendedVertexArray.end(), stitchingVertex[1] ) == extendedVertexArray.end() )
+                        if( extendedVertexArray.Contains( stitchingVertex[1] ) == false )
                         {
-                            extendedVertexArray.push_back( stitchingVertex[1] );
+                            extendedVertexArray.Add( stitchingVertex[1] );
                         }
                     }
                 }
@@ -1287,27 +1286,27 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
 
     // second step
     // the actual deletion
-    for( int i = 0; i < extendedVertexArray.size(); i++ )
+    for( int i = 0; i < extendedVertexArray.Num(); i++ )
     {
         FOdysseyVectorVertex* vertex = static_cast<FOdysseyVectorVertex*>( extendedVertexArray[i] );
         // Note: work on a copy of the list, because deletion will alter the segment list
-        std::list<FOdysseyVectorSegment*> segmentList = vertex->GetSegmentList();
+        TArray<FOdysseyVectorSegment*> segmentList = vertex->GetSegmentList();
 
         for( FOdysseyVectorSegment* segment : segmentList )
         {
             iPath->RemoveSegment( segment );
             // for undoing
-            iRemovedSegmentArray.push_back( segment );
+            iRemovedSegmentArray.Add( segment );
         }
 
         iPath->RemoveVertex( vertex );
         // for undoing
-        iRemovedVertexArray.push_back( vertex );
+        iRemovedVertexArray.Add( vertex );
     }
 
     // third step
     // stitch
-    for( int i = 0; i < stitchingPairArray.size(); i++ )
+    for( int i = 0; i < stitchingPairArray.Num(); i++ )
     {
         FOdysseyVectorVertex* stitchingVertex0 = stitchingPairArray[i].vertex[0];
         FOdysseyVectorVertex* stitchingVertex1 = stitchingPairArray[i].vertex[1];
@@ -1325,16 +1324,16 @@ FOdysseyVectorPath::DeleteVertex( FOdysseyVectorPath* iPath
 
         iPath->AddSegment( stitchedSegment );
         // for undoing
-        iAddedSegmentArray.push_back( stitchedSegment );
+        iAddedSegmentArray.Add( stitchedSegment );
     }
 
     iPath->InvalidateAllSegments();
 
     // remove path if empty
-    if( iPath->GetSegmentList().size() == 0 )
+    if( iPath->GetSegmentList().Num() == 0 )
     {
         // for undoing
-        iRemovedPathArray.push_back( iPath );
+        iRemovedPathArray.Add( iPath );
     }
 }
 
@@ -1363,7 +1362,7 @@ FOdysseyVectorPath::DrawSegment( BLContext* iBLContext
         // if the segment is textured, use our own routines.
         if( mBrush.pixels )
         {
-            std::vector<FOdysseyVectorFraction>& fractionCache = iSegment->GetFractionCache();
+            TArray<FOdysseyVectorFraction>& fractionCache = iSegment->GetFractionCache();
             FColor foregroundColor = GetForegroundColor();
             double difU = iEndU - iStartU;
 
@@ -1371,7 +1370,7 @@ FOdysseyVectorPath::DrawSegment( BLContext* iBLContext
             //iBLContext->set_stroke_width( 1.0f );
             //iBLContext->set_stroke_style( BLRgba32( 0, 0, 0, 255 ) );
 
-            for( int i = 0; i < fractionCache.size(); i++ )
+            for( int i = 0; i < fractionCache.Num(); i++ )
             {
             // for testing
     /*
@@ -1700,7 +1699,7 @@ FOdysseyVectorPath::DrawStructure( BLContext* iBLContext
     iBLContext->restore();
 }
 
-std::list<FOdysseyVectorSegment*>&
+TArray<FOdysseyVectorSegment*>&
 FOdysseyVectorPath::GetInvalidatedSegmentList()
 {
     return mInvalidatedSegmentList;
@@ -1710,7 +1709,7 @@ FOdysseyVectorObject*
 FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
 {
     FOdysseyVectorPath* cubicPathCopy = new FOdysseyVectorPath( FString("Cubic Path") );
-    std::map<FOdysseyVectorVertex*, FOdysseyVectorVertex*> lookupTable;
+    TMap<FOdysseyVectorVertex*, FOdysseyVectorVertex*> lookupTable;
 
     cubicPathCopy->SetBrush( mBrush );
     cubicPathCopy->SetJointType( mJointType, false );
@@ -1729,7 +1728,7 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
 
         newVertex->SetHandleAligned( originalVertex->IsHandleAligned() );
 
-        lookupTable.insert( std::make_pair( originalVertex, newVertex ) );
+        lookupTable.Add( originalVertex, newVertex );
 
         cubicPathCopy->AddVertex( newVertex );
     }
@@ -1740,24 +1739,24 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
         {
             if( iCopyFlags & COPY_RETOPOLOGY )
             {
-                std::vector<FOdysseyVectorFraction>& fractionCache = originalSegment->GetFractionCache();
+                TArray<FOdysseyVectorFraction>& fractionCache = originalSegment->GetFractionCache();
                 uint32 fractionCount = originalSegment->GetFractionCount();
-                std::vector<FVector2D> pointBuffer;
+                TArray<FVector2D> pointBuffer;
                 FOdysseyVectorVertex* vertex0 = originalSegment->GetVertex(0);
                 FOdysseyVectorVertex* vertex1 = nullptr;
 
-                pointBuffer.reserve( originalSegment->GetFractionPointBuffer().size() + 2 );
-                pointBuffer.push_back( originalSegment->GetVertex(0)->GetCoords() );
+                pointBuffer.Reserve( originalSegment->GetFractionPointBuffer().Num() + 2 );
+                pointBuffer.Add( originalSegment->GetVertex(0)->GetCoords() );
 
                 for( uint32 i = 0; i < fractionCount - 1; i++ )
                 {
                     FOdysseyVectorFraction& fraction = fractionCache[i];
                     FVector2D fractionPointCoords = fraction.point[1]->GetCoords();
 
-                    pointBuffer.push_back( fractionPointCoords );
+                    pointBuffer.Add( fractionPointCoords );
                 }
 
-                pointBuffer.push_back( originalSegment->GetVertex(1)->GetCoords() );
+                pointBuffer.Add( originalSegment->GetVertex(1)->GetCoords() );
 
                 FOdysseyVector::FitCurve( pointBuffer
                                         , 4.0f
@@ -1765,7 +1764,7 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                                           , cubicPathCopy
                                           , originalSegment
                                           , &vertex0
-                                          , &vertex1 ]( const std::vector<FVector2D>& bezierCurve
+                                          , &vertex1 ]( const TArray<FVector2D>& bezierCurve
                                                       , double firstT
                                                       , double lastRecordT )
                 {
@@ -1785,8 +1784,18 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                         cubicPathCopy->AddVertex( vertex1 );
                     }
 
-                    if( lookupTable[vertex0] ) vertex0 = lookupTable[vertex0];
-                    if( lookupTable[vertex1] ) vertex1 = lookupTable[vertex1];
+                    // vertices created by the fit are not in the table, keep them as is
+                    FOdysseyVectorVertex* copiedVertex0 = lookupTable.FindRef( vertex0 );
+                    if( copiedVertex0 )
+                    {
+                        vertex0 = copiedVertex0;
+                    }
+
+                    FOdysseyVectorVertex* copiedVertex1 = lookupTable.FindRef( vertex1 );
+                    if( copiedVertex1 )
+                    {
+                        vertex1 = copiedVertex1;
+                    }
 
                     FOdysseyVectorSegmentCubic* newCubicSegment = new FOdysseyVectorSegmentCubic( cubicPathCopy
                                                                                                 , vertex0
@@ -1834,21 +1843,21 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
 
 void
 FOdysseyVectorPath::Merge( FOdysseyVectorPath* iMergedPath
-                         , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                         , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray )
+                         , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                         , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray )
 {
-    std::list<FOdysseyVectorSegment*>& segmentList = iMergedPath->GetSegmentList();
-    std::list<FOdysseyVectorVertex*>& vertexList = iMergedPath->GetVertexList();
+    TArray<FOdysseyVectorSegment*>& segmentList = iMergedPath->GetSegmentList();
+    TArray<FOdysseyVectorVertex*>& vertexList = iMergedPath->GetVertexList();
     BLMatrix2D& mergedPathWorldMatrix = iMergedPath->GetWorldMatrix();
     BLMatrix2D conversionMatrix;
 
-    oAddedVertexArray.clear();
-    oAddedVertexArray.reserve( vertexList.size() );
+    oAddedVertexArray.Empty();
+    oAddedVertexArray.Reserve( vertexList.Num() );
 
-    oAddedSegmentArray.clear();
-    oAddedSegmentArray.reserve( segmentList.size() );
+    oAddedSegmentArray.Empty();
+    oAddedSegmentArray.Reserve( segmentList.Num() );
 
-    if( vertexList.size() )
+    if( vertexList.Num() )
     {
         uint32 i = 0;
 
@@ -1861,7 +1870,7 @@ FOdysseyVectorPath::Merge( FOdysseyVectorPath* iMergedPath
             FVector2D radius = FVector2D( rd.x, rd.y );
             FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( pt.x, pt.y, radius.Length() );
 
-            oAddedVertexArray.push_back( newVertex );
+            oAddedVertexArray.Add( newVertex );
 
             vertex->SetID( i++ );
 
@@ -1889,7 +1898,7 @@ FOdysseyVectorPath::Merge( FOdysseyVectorPath* iMergedPath
                                                                                             , pt[1].y
                                                                                             , newVertex1
                                                                                             , true );
-                oAddedSegmentArray.push_back( newCubicSegment );
+                oAddedSegmentArray.Add( newCubicSegment );
 
                 AddSegment( newCubicSegment ); // this also invalidates the segment
             }
@@ -2039,7 +2048,7 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, bool iPreserv
 void
 FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, FVector2D iPerpendicularVector, bool iPreserveHandleLength )
 {
-    std::list<FOdysseyVectorSegment*>& segmentList = iVertex->GetSegmentList();
+    TArray<FOdysseyVectorSegment*>& segmentList = iVertex->GetSegmentList();
 
     if ( iVertex->GetSegmentCount() > 1 )
     {
@@ -2126,9 +2135,9 @@ FOdysseyVectorPath::PickShape( const FBox2D &iRoi
 
     for( FOdysseyVectorSegment* segment : GetSegmentList() )
     {
-        std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
+        TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
 
-        for( uint32 i = 0; i < fractionCache.size(); i++ )
+        for( int32 i = 0; i < fractionCache.Num(); i++ )
         {
             FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
             FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
@@ -2167,8 +2176,8 @@ void
 FOdysseyVectorPath::PickSegments( double iWorldX
                                 , double iWorldY
                                 , double iWorldRadius
-                                , std::vector<FOdysseyVectorSegment*>& oPickedSegmentArray
-                                , std::vector<double>* oDistanceArray )
+                                , TArray<FOdysseyVectorSegment*>& oPickedSegmentArray
+                                , TArray<double>* oDistanceArray )
 {
     BLPoint localVector = mInverseWorldMatrix.map_vector( 0.7071f, 0.7071f );
     FVector2D factor = { localVector.x * iWorldRadius, localVector.y * iWorldRadius };
@@ -2190,11 +2199,11 @@ FOdysseyVectorPath::PickSegments( double iWorldX
 
                 if( segment->ProximityTest( localPoint.x, localPoint.y, localRadius, smallestDistance ) )
                 {
-                    oPickedSegmentArray.push_back( segment );
+                    oPickedSegmentArray.Add( segment );
 
                     if( oDistanceArray )
                     {
-                        oDistanceArray->push_back( smallestDistance );
+                        oDistanceArray->Add( smallestDistance );
                     }
                 }
             }
@@ -2204,7 +2213,7 @@ FOdysseyVectorPath::PickSegments( double iWorldX
 
 // Mask based version
 void
-FOdysseyVectorPath::PickSegments( std::vector<FOdysseyVectorSegment*>& oPickedSegmentArray
+FOdysseyVectorPath::PickSegments( TArray<FOdysseyVectorSegment*>& oPickedSegmentArray
                                 , const BLImage& iBLMaskImage )
 {
     FBox2D maskRect = FBox2D( ForceInit );
@@ -2219,7 +2228,7 @@ FOdysseyVectorPath::PickSegments( std::vector<FOdysseyVectorSegment*>& oPickedSe
     {
         if( segment->Pick( maskData ) )
         {
-            oPickedSegmentArray.push_back( segment );
+            oPickedSegmentArray.Add( segment );
         }
     }
 }
@@ -2369,7 +2378,7 @@ FOdysseyVectorPath::UpdateChain( FOdysseyVectorChain* iChain )
 void
 FOdysseyVectorPath::FindChains()
 {
-    mChainArray.clear();
+    mChainArray.Empty();
 
     // reset status as FOdysseyVectorChain::Ctor is going to set it
     for( FOdysseyVectorVertex* vertex : mVertexList )
@@ -2384,7 +2393,7 @@ FOdysseyVectorPath::FindChains()
         {
             if( vertex->GetSegmentCount() == 1 )
             {
-                mChainArray.emplace_back( this, vertex );
+                mChainArray.Emplace( this, vertex );
             }
         }
     }
@@ -2396,7 +2405,7 @@ FOdysseyVectorPath::FindChains()
         {
             if( vertex->GetSegmentCount() == 2 )
             {
-                mChainArray.emplace_back( this, vertex );
+                mChainArray.Emplace( this, vertex );
             }
         }
     }

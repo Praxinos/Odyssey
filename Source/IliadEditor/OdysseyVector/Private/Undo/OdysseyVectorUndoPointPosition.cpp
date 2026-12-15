@@ -19,38 +19,38 @@ FOdysseyVectorUndoPointPosition::~FOdysseyVectorUndoPointPosition()
 }
 
 FOdysseyVectorUndoPointPosition::FOdysseyVectorUndoPointPosition( FOdysseyVectorGroupPaint* iScene
-                                                                , std::vector<FOdysseyVectorPoint*>& iPointArray )
+                                                                , TArray<FOdysseyVectorPoint*>& iPointArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mPointSnapshotBuffer.reserve( iPointArray.size() );
+    mPointSnapshotBuffer.Reserve( iPointArray.Num() );
 
-    for( int i = 0; i < iPointArray.size(); i++ )
+    for( int i = 0; i < iPointArray.Num(); i++ )
     {
-        mPointSnapshotBuffer.emplace_back( iPointArray[i]
-                                         , FSnapshotFlags::ALL
-                                         , eSnapshotState::Initial );
+        mPointSnapshotBuffer.Emplace( iPointArray[i]
+                                    , FSnapshotFlags::ALL
+                                    , eSnapshotState::Initial );
     }
 }
 
 FOdysseyVectorUndoPointPosition::FOdysseyVectorUndoPointPosition( FOdysseyVectorGroupPaint* iScene
-                                                                , std::vector<FOdysseyVectorVertex*>& iVertexArray
-                                                                , std::vector<FOdysseyVectorHandleSegment*>& iHandleArray )
+                                                                , TArray<FOdysseyVectorVertex*>& iVertexArray
+                                                                , TArray<FOdysseyVectorHandleSegment*>& iHandleArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mPointSnapshotBuffer.reserve( iVertexArray.size() + iHandleArray.size() );
+    mPointSnapshotBuffer.Reserve( iVertexArray.Num() + iHandleArray.Num() );
 
-    for( int i = 0; i < iVertexArray.size(); i++ )
+    for( int i = 0; i < iVertexArray.Num(); i++ )
     {
-        mPointSnapshotBuffer.emplace_back( iVertexArray[i]
-                                         , FSnapshotFlags::ALL
-                                         , eSnapshotState::Initial );
+        mPointSnapshotBuffer.Emplace( iVertexArray[i]
+                                    , FSnapshotFlags::ALL
+                                    , eSnapshotState::Initial );
     }
 
-    for( int i = 0; i < iHandleArray.size(); i++ )
+    for( int i = 0; i < iHandleArray.Num(); i++ )
     {
-        mPointSnapshotBuffer.emplace_back( iHandleArray[i]
-                                         , FSnapshotFlags::ALL
-                                         , eSnapshotState::Initial );
+        mPointSnapshotBuffer.Emplace( iHandleArray[i]
+                                    , FSnapshotFlags::ALL
+                                    , eSnapshotState::Initial );
     }
 }
 
@@ -58,9 +58,9 @@ FOdysseyVectorUndoPointPosition::FOdysseyVectorUndoPointPosition( FOdysseyVector
                                                                 , FOdysseyVectorPoint* iPoint )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mPointSnapshotBuffer.emplace_back( iPoint
-                                     , FSnapshotFlags::ALL
-                                     , eSnapshotState::Initial );
+    mPointSnapshotBuffer.Emplace( iPoint
+                                , FSnapshotFlags::ALL
+                                , eSnapshotState::Initial );
 }
 
 void
@@ -69,7 +69,7 @@ FOdysseyVectorUndoPointPosition::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mPointSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mPointSnapshotBuffer.Num(); i++ )
     {
         mPointSnapshotBuffer[i].LoadState( eSnapshotState::Altered );
     }
@@ -84,12 +84,12 @@ FOdysseyVectorUndoPointPosition::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for( int i = 0; i < mPointSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mPointSnapshotBuffer.Num(); i++ )
     {
         mPointSnapshotBuffer[i].RecordState( eSnapshotState::Altered );
     }
 
-    for( int i = 0; i < mPointSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mPointSnapshotBuffer.Num(); i++ )
     {
         mPointSnapshotBuffer[i].LoadState( eSnapshotState::Initial );
     }

@@ -19,18 +19,18 @@ FOdysseyVectorUndoVertexLock::~FOdysseyVectorUndoVertexLock()
 }
 
 FOdysseyVectorUndoVertexLock::FOdysseyVectorUndoVertexLock( FOdysseyVectorGroupPaint* iScene
-                                                          , const std::vector<FOdysseyVectorVertex*>& iAlignedVertexArray )
+                                                          , const TArray<FOdysseyVectorVertex*>& iAlignedVertexArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     //------ Backup vertex lock flag part ---------//
 
-    mVertexSnapshotBuffer.reserve( iAlignedVertexArray.size() );
+    mVertexSnapshotBuffer.Reserve( iAlignedVertexArray.Num() );
 
     for( FOdysseyVectorVertex* vertex : iAlignedVertexArray )
     {
-        mVertexSnapshotBuffer.emplace_back( vertex
-                                          , FSnapshotFlags::Point::Vertex::LOCK
-                                          , eSnapshotState::Initial );
+        mVertexSnapshotBuffer.Emplace( vertex
+                                     , FSnapshotFlags::Point::Vertex::LOCK
+                                     , eSnapshotState::Initial );
     }
 }
 

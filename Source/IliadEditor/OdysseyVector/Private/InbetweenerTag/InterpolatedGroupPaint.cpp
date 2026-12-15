@@ -13,9 +13,9 @@ FInterpolatedGroupPaint::~FInterpolatedGroupPaint()
 void
 FInterpolatedGroupPaint::Alloc()
 {
-    uint32 pointCount = GetOriginalGroupPaint()->GetBucketList().size();
+    uint32 pointCount = GetOriginalGroupPaint()->GetBucketList().Num();
 
-    mInterpolatedPointBuffer.reserve( pointCount );
+    mInterpolatedPointBuffer.Reserve( pointCount );
 }
 
 FInterpolatedGroupPaint::FInterpolatedGroupPaint( FOdysseyVectorTagInbetweener* iInbetweenerTag
@@ -30,7 +30,7 @@ FInterpolatedGroupPaint::FInterpolatedGroupPaint( FOdysseyVectorTagInbetweener* 
     for( FOdysseyVectorBucket* bucket : GetOriginalGroupPaint()->GetBucketList() )
     {
             // Note: we add +1 for the target position
-        mInterpolatedPointBuffer.emplace_back( bucket, 0.0f, mInterpolatedPointBuffer.size() );
+        mInterpolatedPointBuffer.Emplace( bucket, 0.0f, mInterpolatedPointBuffer.Num() );
     }
 }
 

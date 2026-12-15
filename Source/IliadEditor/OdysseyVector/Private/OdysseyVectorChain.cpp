@@ -22,8 +22,8 @@ FWayFragment::FWayFragment( FOdysseyVectorSegment* iSegment
     wayPoint0 = iWayPoint0;
     wayPoint1 = iWayPoint1;
 
-    wayPoint0->fragmentArray.push_back( this );
-    wayPoint1->fragmentArray.push_back( this );
+    wayPoint0->fragmentArray.Add( this );
+    wayPoint1->fragmentArray.Add( this );
 
     erased = iErased;
 
@@ -111,13 +111,13 @@ FOdysseyVectorChain::~FOdysseyVectorChain()
 {
 }
 
-std::vector<FOdysseyVectorVertex*>&
+TArray<FOdysseyVectorVertex*>&
 FOdysseyVectorChain::GetVertexArray()
 {
     return mVertexArray;
 }
 
-std::vector<FOdysseyVectorSegment*>&
+TArray<FOdysseyVectorSegment*>&
 FOdysseyVectorChain::GetSegmentArray()
 {
     return mSegmentArray;
@@ -132,23 +132,23 @@ FOdysseyVectorChain::FOdysseyVectorChain( FOdysseyVectorPath* iPath
     FOdysseyVectorVertex* currentVertex = iUnchainedVertex;
     FOdysseyVectorSegment* currentSegment = currentVertex->GetFirstSegment();
 
-    mVertexArray.reserve( iPath->GetVertexList().size() );
-    mSegmentArray.reserve( iPath->GetSegmentList().size() );
+    mVertexArray.Reserve( iPath->GetVertexList().Num() );
+    mSegmentArray.Reserve( iPath->GetSegmentList().Num() );
 
-    mVertexArray.push_back( currentVertex );
+    mVertexArray.Add( currentVertex );
     currentVertex->SetChained( true );
 
     while( currentSegment )
     {
         FOdysseyVectorVertex* nextVertex = currentSegment->GetOtherVertex( currentVertex );
 
-        mSegmentArray.push_back( currentSegment );
+        mSegmentArray.Add( currentSegment );
 
         if( nextVertex->IsChained() == false )
         {
             FOdysseyVectorSegment* nextSegment = nextVertex->GetOtherSegment( currentSegment );
 
-            mVertexArray.push_back( nextVertex );
+            mVertexArray.Add( nextVertex );
             nextVertex->SetChained( true );
 
             currentVertex = nextVertex;
@@ -166,7 +166,7 @@ static void
 GetNextErasableSectionLinkInfo( FOdysseyVectorVertex* iVertex
                               , FOdysseyVectorPath* iPath
                               , FSectionLinkInfo* iLastSectionInfo
-                              , std::vector<FSectionLinkInfo*>& oSectionLinkInfoArray )
+                              , TArray<FSectionLinkInfo*>& oSectionLinkInfoArray )
 {
     for( FSectionLinkInfo& sectionLinkInfo : iVertex->GetSectionLinkInfoList() )
     {
@@ -176,7 +176,7 @@ GetNextErasableSectionLinkInfo( FOdysseyVectorVertex* iVertex
             {
                 if( sectionLinkInfo.section != iLastSectionInfo->section )
                 {
-                    oSectionLinkInfoArray.push_back( &sectionLinkInfo );
+                    oSectionLinkInfoArray.Add( &sectionLinkInfo );
                 }
             }
         }
@@ -188,13 +188,13 @@ void
 FOdysseyVectorChain::ExtendErasedSection( FOdysseyVectorPath* iPath
                                         , FSectionLinkInfo* iLastSectionInfo )
 {
-    std::vector<FSectionLinkInfo*> sectionLinkInfoArray;
+    TArray<FSectionLinkInfo*> sectionLinkInfoArray;
 
-    sectionLinkInfoArray.push_back( iLastSectionInfo );
+    sectionLinkInfoArray.Add( iLastSectionInfo );
 
-    while( sectionLinkInfoArray.size() )
+    while( sectionLinkInfoArray.Num() )
     {
-        std::vector<FSectionLinkInfo*> nextSectionLinkInfoArray;
+        TArray<FSectionLinkInfo*> nextSectionLinkInfoArray;
 
         for( FSectionLinkInfo* sectionLinkInfo : sectionLinkInfoArray )
         {
@@ -245,13 +245,13 @@ FOdysseyVectorChain::PickSection( FOdysseyVectorSection* iSection
 void
 FOdysseyVectorChain::GetSections( FOdysseyVectorVertexIntersection* iIntersectionVertex
                                 , FOdysseyVectorSegment* iSegment
-                                , std::vector<FOdysseyVectorSection*>& oSectionArray )
+                                , TArray<FOdysseyVectorSection*>& oSectionArray )
 {
     for( FSectionLinkInfo& sectionLinkInfo : iIntersectionVertex->GetSectionLinkInfoList() )
     {
         if( sectionLinkInfo.section->GetSegment() == iSegment )
         {
-            oSectionArray.push_back( sectionLinkInfo.section );
+            oSectionArray.Add( sectionLinkInfo.section );
         }
     }
 }
@@ -259,13 +259,13 @@ FOdysseyVectorChain::GetSections( FOdysseyVectorVertexIntersection* iIntersectio
 void
 FOdysseyVectorChain::GetSections( FOdysseyVectorVertex* iVertex
                                 , FOdysseyVectorPath* iPath
-                                , std::vector<FOdysseyVectorSection*>& oSectionArray )
+                                , TArray<FOdysseyVectorSection*>& oSectionArray )
 {
     for( FSectionLinkInfo& sectionLinkInfo : iVertex->GetSectionLinkInfoList() )
     {
         if( sectionLinkInfo.section->GetSegment()->GetOwnerAsPath() == iPath )
         {
-            oSectionArray.push_back( sectionLinkInfo.section );
+            oSectionArray.Add( sectionLinkInfo.section );
         }
     }
 }
@@ -301,11 +301,11 @@ GetErasureFlags( FOdysseyVectorVertex* iVertex
 }
 
 bool
-FOdysseyVectorChain::EraseSections( std::vector<FWayPoint>& oWayPointBuffer
-                                  , std::vector<FWayFragment>& oWayFragmentBuffer )
+FOdysseyVectorChain::EraseSections( TArray<FWayPoint>& oWayPointBuffer
+                                  , TArray<FWayFragment>& oWayFragmentBuffer )
 {
     BLMatrix2D& pathInverseWorldMatrix = mPath->GetInverseWorldMatrix();
-    std::vector<FOdysseyVectorSection*> pickedSectionArray;
+    TArray<FOdysseyVectorSection*> pickedSectionArray;
     FOdysseyVectorVertex* firstVertex = mVertexArray[0];
     FOdysseyVectorSegment* firstSegment = mSegmentArray[0];
     FOdysseyVectorVertex* currentVertex = firstVertex;
@@ -318,13 +318,13 @@ FOdysseyVectorChain::EraseSections( std::vector<FWayPoint>& oWayPointBuffer
         waypointReserveCount += segment->GetSectionCount();
     }
 
-    oWayPointBuffer.clear();
+    oWayPointBuffer.Empty();
     // reserve 1 point per vertex + 2 point per segment
-    oWayPointBuffer.reserve( waypointReserveCount );
+    oWayPointBuffer.Reserve( waypointReserveCount );
 
-    oWayFragmentBuffer.clear();
+    oWayFragmentBuffer.Empty();
     // reserve 3 segment per segment
-    oWayFragmentBuffer.reserve( mSegmentArray.size() * 3 );
+    oWayFragmentBuffer.Reserve( mSegmentArray.Num() * 3 );
 
     for( FOdysseyVectorVertex* vertex : mVertexArray )
     {
@@ -332,14 +332,14 @@ FOdysseyVectorChain::EraseSections( std::vector<FWayPoint>& oWayPointBuffer
                                             , eVertexSectionTypeQuery::SameOwner
                                             , mPath
                                             , nullptr );
-        uint32 vertexID = oWayPointBuffer.size();
+        uint32 vertexID = oWayPointBuffer.Num();
 
         if( ( erasureFlag & FWayPoint::OutsideErasureArea ) == 0 )
         {
             hasHit = true;
         }
 
-        oWayPointBuffer.emplace_back( vertex, erasureFlag | FWayPoint::Original );
+        oWayPointBuffer.Emplace( vertex, erasureFlag | FWayPoint::Original );
 
         vertex->SetID( vertexID );
     }
@@ -359,14 +359,14 @@ FOdysseyVectorChain::EraseSections( std::vector<FWayPoint>& oWayPointBuffer
         {
             FOdysseyVectorSection* section = &sectionBuffer[n];
             FOdysseyVectorVertex* nextVertex = section->GetOtherVertex( currentVertex );
-            FWayPoint* chainedWayPoint = &oWayPointBuffer.back();
+            FWayPoint* chainedWayPoint = &oWayPointBuffer.Last();
 
             if( nextVertex->GetClass() == FOdysseyVectorVertex::StaticClass() )
             {
-                oWayFragmentBuffer.emplace_back( segment
-                                               , &oWayPointBuffer[chainedVertex->GetID()]
-                                               , &oWayPointBuffer[nextVertex->GetID()]
-                                               , section->IsErased() );
+                oWayFragmentBuffer.Emplace( segment
+                                          , &oWayPointBuffer[chainedVertex->GetID()]
+                                          , &oWayPointBuffer[nextVertex->GetID()]
+                                          , section->IsErased() );
 
                 chainedVertex = nextVertex;
             }
@@ -399,19 +399,19 @@ FOdysseyVectorChain::EraseSections( std::vector<FWayPoint>& oWayPointBuffer
                     FOdysseyVectorVertex* derivedVertex = new FOdysseyVectorVertex( vertexPathCoords.x
                                                                                   , vertexPathCoords.y
                                                                                   , radius );
-                    uint32 vertexID = oWayPointBuffer.size();
+                    uint32 vertexID = oWayPointBuffer.Num();
 
-                    oWayPointBuffer.emplace_back( derivedVertex
-                                                , intersectionVertex
-                                                , erasureFlag
-                                                , t );
+                    oWayPointBuffer.Emplace( derivedVertex
+                                           , intersectionVertex
+                                           , erasureFlag
+                                           , t );
 
                     intersectionVertex->SetID( vertexID );
 
-                    oWayFragmentBuffer.emplace_back( segment
-                                                   , &oWayPointBuffer[chainedVertex->GetID()]
-                                                   , &oWayPointBuffer[nextVertex->GetID()]
-                                                   , section->IsErased() );
+                    oWayFragmentBuffer.Emplace( segment
+                                              , &oWayPointBuffer[chainedVertex->GetID()]
+                                              , &oWayPointBuffer[nextVertex->GetID()]
+                                              , section->IsErased() );
 
                     chainedVertex = nextVertex;
                 }
@@ -524,23 +524,23 @@ FOdysseyVectorChain::VertexAdditionPolicy( FWayPoint* iWayPoint, bool iSplit )
 }
 
 void
-FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
-                                   , std::vector<FWayFragment>& iWayFragmentBuffer
-                                   , std::vector<FOdysseyVectorObject*>& oAddedPathArray
-                                   , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                                   , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                                   , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                                   , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+FOdysseyVectorChain::ParseWayPoints( TArray<FWayPoint>& iWayPointBuffer
+                                   , TArray<FWayFragment>& iWayFragmentBuffer
+                                   , TArray<FOdysseyVectorObject*>& oAddedPathArray
+                                   , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                                   , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                                   , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                                   , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                                    , bool iSplit )
 {
-    uint32 addedSegmentCountBeforeAlter = oAddedSegmentArray.size();
+    uint32 addedSegmentCountBeforeAlter = oAddedSegmentArray.Num();
     FOdysseyVectorPath* currentPath = mPath;
     bool needNewPath = false;
 
-    if( iWayPointBuffer.size() )
+    if( iWayPointBuffer.Num() )
     {
         FWayPoint& firstWayPoint = iWayPointBuffer[0];
-        FWayFragment *firstFragment = &iWayFragmentBuffer[0];
+        FWayFragment *firstFragment = iWayFragmentBuffer.GetData();
         FWayFragment *startFragment = GetStartFragment( firstFragment );
         FWayFragment *currFragment = startFragment;
 
@@ -552,16 +552,16 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
             if( ( vertexAdditionFlags & eVertexAdditionFlags::RemoveOriginalVertex ) == eVertexAdditionFlags::RemoveOriginalVertex )
             {
                 // mark original vertex for deletion. No duplicates (duplicates happen in case of loops)
-                if( std::find( oRemovedVertexArray.begin(), oRemovedVertexArray.end(), wayPoint.vertex ) == oRemovedVertexArray.end() )
+                if( oRemovedVertexArray.Contains( wayPoint.vertex ) == false )
                 {
-                    oRemovedVertexArray.push_back( wayPoint.vertex );
+                    oRemovedVertexArray.Add( wayPoint.vertex );
                 }
             }
 
             // boundary vertices are guaranteed unique per nature, no need to check uniqueness
             if( ( vertexAdditionFlags & eVertexAdditionFlags::CreateBoundaryVertex ) == eVertexAdditionFlags::CreateBoundaryVertex )
             {
-                oAddedVertexArray.push_back( wayPoint.vertex );
+                oAddedVertexArray.Add( wayPoint.vertex );
             }
 
             if( ( vertexAdditionFlags & eVertexAdditionFlags::CreateDerivedVertex ) == eVertexAdditionFlags::CreateDerivedVertex )
@@ -575,7 +575,7 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
                 wayPoint.vertex->SetHandleAligned( handleAligned );
 
                 // a new vertex for each former vertex
-                oAddedVertexArray.push_back( wayPoint.vertex );
+                oAddedVertexArray.Add( wayPoint.vertex );
             }
         }
 
@@ -593,9 +593,9 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
             if( ( segmentAdditionFlags & eSegmentAdditionFlags::RemoveOriginalSegment ) == eSegmentAdditionFlags::RemoveOriginalSegment )
             {
                 // mark original segment for deletion. No duplicates
-                if( std::find( oRemovedSegmentArray.begin(), oRemovedSegmentArray.end(), currFragment->segment ) == oRemovedSegmentArray.end() )
+                if( oRemovedSegmentArray.Contains( currFragment->segment ) == false )
                 {
-                    oRemovedSegmentArray.push_back( currFragment->segment );
+                    oRemovedSegmentArray.Add( currFragment->segment );
                 }
 
                 if( ( segmentAdditionFlags & eSegmentAdditionFlags::CreateNewPath ) == eSegmentAdditionFlags::CreateNewPath )
@@ -614,7 +614,7 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
                     mPath->ExportParam( currentPath, true );
                     mPath->CopyTransformation( *currentPath );
 
-                    oAddedPathArray.push_back( currentPath );
+                    oAddedPathArray.Add( currentPath );
 
                     needNewPath = false;
                 }
@@ -638,7 +638,7 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
                 wayPoint1->vertex->SetOwner( currentPath );
 
                 // mark new segment for addition
-                oAddedSegmentArray.push_back( newSegment );
+                oAddedSegmentArray.Add( newSegment );
             }
 
             currFragment = ( nextFragment == startFragment ) ? nullptr : nextFragment;
@@ -648,9 +648,9 @@ FOdysseyVectorChain::ParseWayPoints( std::vector<FWayPoint>& iWayPointBuffer
 
 // callback must return false to keep iterating
 void
-FOdysseyVectorChain::IterateSegments( std::function<bool( FOdysseyVectorVertex*, FOdysseyVectorSegment*)> iCallback )
+FOdysseyVectorChain::IterateSegments( TFunction<bool( FOdysseyVectorVertex*, FOdysseyVectorSegment*)> iCallback )
 {
-    FOdysseyVectorVertex* currentVertex = mVertexArray.front();
+    FOdysseyVectorVertex* currentVertex = mVertexArray[0];
 
     for( FOdysseyVectorSegment* segment : mSegmentArray )
     {
@@ -705,8 +705,8 @@ FOdysseyVectorChain::TraceLine( int32 iX0
                               , double iT1
                               , double iRadius1
                               , BLImageData* iImageData
-                              , std::vector<FWayPoint>& oWayPointBuffer
-                              , std::vector<FMetaFragment>& oMetaFragmentBuffer
+                              , TArray<FWayPoint>& oWayPointBuffer
+                              , TArray<FMetaFragment>& oMetaFragmentBuffer
                               , FOdysseyVectorVertex* iChainVertex
                               , FOdysseyVectorSegment* iSegment
                               , bool iRevert )
@@ -744,19 +744,19 @@ FOdysseyVectorChain::TraceLine( int32 iX0
                 FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( newVertexAt.X
                                                                           , newVertexAt.Y
                                                                           , radius );
-                uint32 waypointID = oWayPointBuffer.size();
+                uint32 waypointID = oWayPointBuffer.Num();
                 uint32 flag = FWayPoint::BordersErasureArea;
-                oWayPointBuffer.emplace_back( newVertex
-                                            , nullptr
-                                            , flag
-                                            , t );
+                oWayPointBuffer.Emplace( newVertex
+                                       , nullptr
+                                       , flag
+                                       , t );
 
                 newVertex->SetID( waypointID );
 
-                oMetaFragmentBuffer.emplace_back( iSegment
-                                                , iChainVertex->GetID()
-                                                , newVertex->GetID()
-                                                , lastAlphaValue ? true : false );
+                oMetaFragmentBuffer.Emplace( iSegment
+                                           , iChainVertex->GetID()
+                                           , newVertex->GetID()
+                                           , lastAlphaValue ? true : false );
 
                 iChainVertex = newVertex;
             }
@@ -790,19 +790,19 @@ FOdysseyVectorChain::TraceLine( int32 iX0
                 FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( newVertexAt.X
                                                                           , newVertexAt.Y
                                                                           , radius );
-                uint32 waypointID = oWayPointBuffer.size();
+                uint32 waypointID = oWayPointBuffer.Num();
                 uint32 flag = FWayPoint::BordersErasureArea;
-                oWayPointBuffer.emplace_back( newVertex
-                                            , nullptr
-                                            , flag
-                                            , t );
+                oWayPointBuffer.Emplace( newVertex
+                                       , nullptr
+                                       , flag
+                                       , t );
 
                 newVertex->SetID( waypointID );
 
-                oMetaFragmentBuffer.emplace_back( iSegment
-                                                , iChainVertex->GetID()
-                                                , newVertex->GetID()
-                                                , lastAlphaValue ? true : false );
+                oMetaFragmentBuffer.Emplace( iSegment
+                                           , iChainVertex->GetID()
+                                           , newVertex->GetID()
+                                           , lastAlphaValue ? true : false );
 
                 iChainVertex = newVertex;
             }
@@ -828,7 +828,7 @@ FOdysseyVectorChain::TraceLine( int32 iX0
 void
 FOdysseyVectorChain::VertexToWaypoint( BLImageData* iImageData
                                      , FOdysseyVectorVertex* iVertex
-                                     , std::vector<FWayPoint>& oWayPointBuffer )
+                                     , TArray<FWayPoint>& oWayPointBuffer )
 {
     BLMatrix2D& worldMatrix = mPath->GetWorldMatrix();
     FVector2D& coords = iVertex->GetCoords();
@@ -837,39 +837,39 @@ FOdysseyVectorChain::VertexToWaypoint( BLImageData* iImageData
 
     if( alpha == 0 ) // vertex in dark zone, keep it
     {
-        oWayPointBuffer.emplace_back( iVertex
-                                    , FWayPoint::OutsideErasureArea
-                                    | FWayPoint::Original );
+        oWayPointBuffer.Emplace( iVertex
+                               , FWayPoint::OutsideErasureArea
+                               | FWayPoint::Original );
     }
     else
     {
-        oWayPointBuffer.emplace_back( iVertex
-                                    , FWayPoint::InsideErasureArea
-                                    | FWayPoint::Original );
+        oWayPointBuffer.Emplace( iVertex
+                               , FWayPoint::InsideErasureArea
+                               | FWayPoint::Original );
     }
 }
 
 bool
 FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
-                                  , std::vector<FWayPoint>& oWayPointBuffer
-                                  , std::vector<FWayFragment>& oWayFragmentBuffer )
+                                  , TArray<FWayPoint>& oWayPointBuffer
+                                  , TArray<FWayFragment>& oWayFragmentBuffer )
 {
     BLMatrix2D& worldMatrix = mPath->GetWorldMatrix();
     FOdysseyVectorVertex* firstVertex = mVertexArray[0];
-    std::vector<FMetaFragment> metaFragmentBuffer;
+    TArray<FMetaFragment> metaFragmentBuffer;
     bool hasHit = false;
 
-    oWayPointBuffer.clear();
+    oWayPointBuffer.Empty();
     // reserve 1 point per vertex + 2 point per segment to limit reallocations (just for performance)
-    oWayPointBuffer.reserve( mVertexArray.size() + ( mSegmentArray.size() * 2 ) );
+    oWayPointBuffer.Reserve( mVertexArray.Num() + ( mSegmentArray.Num() * 2 ) );
 
     // reserve 3 meta segment per segment, just for performance
-    metaFragmentBuffer.reserve( mSegmentArray.size() * 3 );
+    metaFragmentBuffer.Reserve( mSegmentArray.Num() * 3 );
 
-    for( uint32 i = 0; i < mVertexArray.size(); i++ )
+    for( int32 i = 0; i < mVertexArray.Num(); i++ )
     {
         FOdysseyVectorVertex* vertex = mVertexArray[i];
-        uint32 waypointID = oWayPointBuffer.size();
+        uint32 waypointID = oWayPointBuffer.Num();
 
         VertexToWaypoint( iImageData, vertex, oWayPointBuffer );
 
@@ -887,7 +887,7 @@ FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
         // and will be changed.
         segment->Update( FOdysseyVectorObject::UPDATE_NEEDPOLYLINE );
 
-        std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
+        TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
         FOdysseyVectorVertex* otherVertex = segment->GetOtherVertex( vertex );
         FOdysseyVectorSegment* nextSegment = otherVertex->GetOtherSegment( segment );
         bool revert = ( vertex == segment->GetVertex(0) ) ? false : true;
@@ -896,9 +896,8 @@ FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
         // iteration
         if( revert == false )
         {
-            for( auto it = fractionCache.begin(); it != fractionCache.end(); ++it )
+            for( FOdysseyVectorFraction& fraction : fractionCache )
             {
-                FOdysseyVectorFraction& fraction = *it;
                 FVector2D& p0Coords = fraction.point[0]->GetCoords();
                 FVector2D& p1Coords = fraction.point[1]->GetCoords();
 
@@ -923,9 +922,10 @@ FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
         }
         else
         {
-            for( auto it = fractionCache.rbegin(); it != fractionCache.rend(); ++it )
+            // reverse order
+            for( int32 i = fractionCache.Num() - 1; i >= 0; i-- )
             {
-                FOdysseyVectorFraction& fraction = *it;
+                FOdysseyVectorFraction& fraction = fractionCache[i];
                 FVector2D& p0Coords = fraction.point[0]->GetCoords();
                 FVector2D& p1Coords = fraction.point[1]->GetCoords();
 
@@ -950,16 +950,16 @@ FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
         }
 
         // last fragment
-        metaFragmentBuffer.emplace_back( segment
-                                       , chainVertex->GetID()
-                                       , otherVertex->GetID()
-                                       , ( oWayPointBuffer[otherVertex->GetID()].flags & FWayPoint::InsideErasureArea ) ? true : false );
+        metaFragmentBuffer.Emplace( segment
+                                  , chainVertex->GetID()
+                                  , otherVertex->GetID()
+                                  , ( oWayPointBuffer[otherVertex->GetID()].flags & FWayPoint::InsideErasureArea ) ? true : false );
 
         return false; // keep iterating;
     } );
 
-    oWayFragmentBuffer.clear();
-    oWayFragmentBuffer.reserve( metaFragmentBuffer.size() );
+    oWayFragmentBuffer.Empty();
+    oWayFragmentBuffer.Reserve( metaFragmentBuffer.Num() );
 
     // create fragments afterwards so that the waypoint pointers won't change due to array growing with push_backs
     for( FMetaFragment& metaFragment : metaFragmentBuffer )
@@ -967,10 +967,10 @@ FOdysseyVectorChain::EraseSegments( BLImageData* iImageData
         FWayPoint* wayPoint0 = &oWayPointBuffer[metaFragment.wayPoint0Index];
         FWayPoint* wayPoint1 = &oWayPointBuffer[metaFragment.wayPoint1Index];
 
-        oWayFragmentBuffer.emplace_back( metaFragment.segment
-                                       , wayPoint0
-                                       , wayPoint1
-                                       , metaFragment.erased );
+        oWayFragmentBuffer.Emplace( metaFragment.segment
+                                  , wayPoint0
+                                  , wayPoint1
+                                  , metaFragment.erased );
 
         if( ( wayPoint0->flags & FWayPoint::OutsideErasureArea ) == 0 )
         {

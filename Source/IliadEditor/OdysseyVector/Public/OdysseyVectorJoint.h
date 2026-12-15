@@ -30,7 +30,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorJoint
             , double iCombinedOpacity
             , uint64 iDrawingFlags );
 
-        std::vector<FOdysseyVectorPolygon3>& GetPolygonCache();
+        TArray<FOdysseyVectorPolygon3>& GetPolygonCache();
         void UpdateBBox();
         FBox2D GetBBox( bool iWorld );
         void Make( FOdysseyVectorSegment* iPrevSegment
@@ -65,7 +65,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorJoint
                             , FVector2D iNextEdgePoint[2] );
 
     protected:
-        std::vector<FOdysseyVectorPolygon3> mPolygonCache;
+        TArray<FOdysseyVectorPolygon3> mPolygonCache;
         FVector2D mPrevEdgePoint[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         FVector2D mNextEdgePoint[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         FOdysseyVectorVertex* mVertex;

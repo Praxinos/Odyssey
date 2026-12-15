@@ -72,12 +72,12 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorGridTool : public UOdy
         TSharedRef<SWidget> CreateModifierSegmentControl();
         const FSlateBrush* GetBackgroundColor( eVectorGridEditionMode iMode ) const;
         void SetEditionMode( eVectorGridEditionMode iMode );
-        bool NodesAlreadySelected( std::vector<FGridNode *>& iNodeArray );
+        bool NodesAlreadySelected( TArray<FGridNode *>& iNodeArray );
         virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
                                         , uint32 iUpdateFlags ) override;
 
     private:
-        std::vector<FOdysseyVectorPoint*> mPointArray;
+        TArray<FOdysseyVectorPoint*> mPointArray;
         FOdysseyPainterEditorVectorGridToolHUD* mGridHUD;
         eVectorGridEditionMode mEditionMode;
 

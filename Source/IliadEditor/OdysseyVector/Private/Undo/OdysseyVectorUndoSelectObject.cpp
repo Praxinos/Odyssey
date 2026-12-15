@@ -9,12 +9,12 @@
 
 FOdysseyVectorUndoSelectObject::~FOdysseyVectorUndoSelectObject()
 {
-    mSelectedObjectList.clear();
+    mSelectedObjectList.Empty();
 }
 
 FOdysseyVectorUndoSelectObject::FOdysseyVectorUndoSelectObject( FOdysseyVectorLayer* iLayer
                                                               , FOdysseyVectorCell* iCell
-                                                              , const std::list<FOdysseyVectorObject*>& iSelectedObjectList )
+                                                              , const TArray<FOdysseyVectorObject*>& iSelectedObjectList )
     : FOdysseyVectorUndo( iLayer )
     , mCellList ( { iCell } )
 {
@@ -30,7 +30,7 @@ FOdysseyVectorUndoSelectObject::FOdysseyVectorUndoSelectObject( FOdysseyVectorLa
 }
 
 FOdysseyVectorUndoSelectObject::FOdysseyVectorUndoSelectObject( FOdysseyVectorLayer* iLayer
-                                                              , const std::list<FOdysseyVectorCell*>& iCellList )
+                                                              , const TArray<FOdysseyVectorCell*>& iCellList )
     : FOdysseyVectorUndo( iLayer )
     , mCellList ( iCellList )
 {
@@ -38,13 +38,13 @@ FOdysseyVectorUndoSelectObject::FOdysseyVectorUndoSelectObject( FOdysseyVectorLa
 }
 
 void
-FOdysseyVectorUndoSelectObject::GetSelectedObjectList( std::list<FOdysseyVectorObject*>& oObjectList )
+FOdysseyVectorUndoSelectObject::GetSelectedObjectList( TArray<FOdysseyVectorObject*>& oObjectList )
 {
     for( FOdysseyVectorCell* cell : mCellList )
     {
         for( FOdysseyVectorObject* selectedObject : cell->GetSelectedObjectList() )
         {
-            oObjectList.push_back( selectedObject );
+            oObjectList.Add( selectedObject );
         }
     }
 }
@@ -53,7 +53,7 @@ void
 FOdysseyVectorUndoSelectObject::Apply( UObject* iIgnored )
 {
     // save former selection
-    std::list<FOdysseyVectorObject*> selectedObjectList;
+    TArray<FOdysseyVectorObject*> selectedObjectList;
 
     GetSelectedObjectList( selectedObjectList );
 
@@ -82,7 +82,7 @@ void
 FOdysseyVectorUndoSelectObject::Revert( UObject* iIgnored )
 {
     // save former selection
-    std::list<FOdysseyVectorObject*> selectedObjectList;
+    TArray<FOdysseyVectorObject*> selectedObjectList;
 
     GetSelectedObjectList( selectedObjectList );
 

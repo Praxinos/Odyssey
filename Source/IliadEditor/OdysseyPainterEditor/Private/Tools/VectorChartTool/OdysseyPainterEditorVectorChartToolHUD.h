@@ -35,7 +35,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorChartToolHUD : public 
                           , bool iRelative );
 
         void UpdateBreakdownList( );
-        std::list<FInbetweenerBreakdown*>& GetBreakdownList();
+        TArray<FInbetweenerBreakdown*>& GetBreakdownList();
         FInbetweenerChart::HUDBezier::Point* PickBezierPoint( double iWorldX
                                                             , double iWorldY
                                                             , double iRadius );
@@ -55,7 +55,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorChartToolHUD : public 
 
     private:
         UOdysseyPainterEditorVectorChartTool* mChartTool;
-        std::list<FInbetweenerBreakdown*> mBreakdownList;
+        TArray<FInbetweenerBreakdown*> mBreakdownList;
         FBox2D mChartRect = FBox2D( ForceInit );
         FSlateFontInfo mChartFontInfo;
 };

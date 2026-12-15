@@ -22,9 +22,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoSelectObject : public FOdysseyVectorUn
                                       , FOdysseyVectorCell* iCell );
         FOdysseyVectorUndoSelectObject( FOdysseyVectorLayer* iLayer
                                       , FOdysseyVectorCell* iCell
-                                      , const std::list<FOdysseyVectorObject*>& iSelectedObjectList );
+                                      , const TArray<FOdysseyVectorObject*>& iSelectedObjectList );
         FOdysseyVectorUndoSelectObject( FOdysseyVectorLayer* iLayer
-                                      , const std::list<FOdysseyVectorCell*>& iCellList );
+                                      , const TArray<FOdysseyVectorCell*>& iCellList );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -36,9 +36,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoSelectObject : public FOdysseyVectorUn
         virtual FString ToString() const override;
 
     private:
-        void GetSelectedObjectList( std::list<FOdysseyVectorObject*>& oObjectList );
+        void GetSelectedObjectList( TArray<FOdysseyVectorObject*>& oObjectList );
 
     private:
-        std::list<FOdysseyVectorObject*> mSelectedObjectList;
-        std::list<FOdysseyVectorCell*> mCellList;
+        TArray<FOdysseyVectorObject*> mSelectedObjectList;
+        TArray<FOdysseyVectorCell*> mCellList;
 };

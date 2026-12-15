@@ -34,7 +34,7 @@ namespace FOdysseyVectorExportV2
 
     ////////////////////////////////////
     void ODYSSEYVECTOR_API WriteObject( FOdysseyVectorObject& iObject, FArchive &Ar );
-    void WriteDefineObjects( std::vector<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
+    void WriteDefineObjects( TArray<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
     void WriteDefineObjectEntry( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteDefineObjectID( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteObjectChunks( FOdysseyVectorObject& iObject, FArchive &Ar );
@@ -54,7 +54,7 @@ namespace FOdysseyVectorExportV2
     void WriteObjectTransformRotation( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteObjectTransformScaling( FOdysseyVectorObject& iObject, FArchive &Ar );
     void WriteObjectTransformSkew( FOdysseyVectorObject& iObject, FArchive &Ar );
-    void WriteDeclareObjects( std::vector<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
+    void WriteDeclareObjects( TArray<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar );
     void WriteDeclareObjectEntry( FOdysseyVectorObject& iObject, FArchive &Ar );
 
     ////////////////////////////////////

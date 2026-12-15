@@ -101,9 +101,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
          */
         void CopyBuckets( FOdysseyVectorGroupPaint* iDestination, bool iSwitchSpace );
 
-        std::list<FOdysseyVectorPath*>& GetPathList();
-        std::list<FOdysseyVectorBucket*>& GetBucketList();
-        std::list<FOdysseyVectorCycle*>& GetCycleList();
+        TArray<FOdysseyVectorPath*>& GetPathList();
+        TArray<FOdysseyVectorBucket*>& GetBucketList();
+        TArray<FOdysseyVectorCycle*>& GetCycleList();
         void AddBucket( FOdysseyVectorBucket* iBucket );
         void RemoveBucket( FOdysseyVectorBucket* iBucket );
         void RemoveAllBuckets();
@@ -121,10 +121,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         void SelectAllBuckets();
         void UnselectBucket( FOdysseyVectorBucket* iSelectedBucket );
         void UnselectAllBuckets();
-        std::list<FOdysseyVectorBucket*>& GetSelectedBucketList();
+        TArray<FOdysseyVectorBucket*>& GetSelectedBucketList();
 
         bool GetBBoxFromSelectedVertices( FBox2D& oBBox, bool iWorld );
-        void PickBucket( std::vector<FOdysseyVectorBucket*>& oPickedBucketArray
+        void PickBucket( TArray<FOdysseyVectorBucket*>& oPickedBucketArray
                        , const BLPath& iSelectionPath );
         FOdysseyVectorCycle* PickCycle( double iWorldX, double iWorldY );
         FOdysseyVectorBucket* PickBucket( double iWorldX, double iWorldY );
@@ -141,7 +141,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
                              , FOdysseyVectorSegment* iSegment1
                              , const FVector2D& iSegment1MinInParentWithTolerance
                              , const FVector2D& iSegment1MaxInParentWithTolerance
-                             , std::vector<FOdysseyVectorVertexIntersection::XRecord>& iIntersectionRecordArray );
+                             , TArray<FOdysseyVectorVertexIntersection::XRecord>& iIntersectionRecordArray );
         void IntersectVertex( FOdysseyVectorVertex* iVertex0
                             , const FVector2D& iPoint0InParent
                             , FOdysseyVectorVertex* iVertex1
@@ -149,8 +149,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         virtual void ApplyTransformations() override;
         virtual void ApplyMatrix( BLMatrix2D& iMatrix ) override;
 
-        void GetChildrenPaths( std::vector<FOdysseyVectorPath*>& oPathArray );
-        void PickSectionLessPaths( std::vector<FOdysseyVectorObject*>& oObjectArray
+        void GetChildrenPaths( TArray<FOdysseyVectorPath*>& oPathArray );
+        void PickSectionLessPaths( TArray<FOdysseyVectorObject*>& oObjectArray
                                  , const BLImage& iBLMaskImage );
         void SetRealtime( bool iRealtime );
         void SetIntersectsCanvas( bool iIntersectCanvas );
@@ -159,25 +159,25 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         bool IsRealtime();
         void SetWireframeColor( const FColor& iWireframeColor );
         void SetMonochromeColor( const FColor& iMonochromeColor );
-        void EraseSections( std::vector<FOdysseyVectorObject*>& oAddedPathArray
-                          , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                          , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                          , std::vector<FOdysseyVectorObject*>& oRemovedPathArray
-                          , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                          , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+        void EraseSections( TArray<FOdysseyVectorObject*>& oAddedPathArray
+                          , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                          , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                          , TArray<FOdysseyVectorObject*>& oRemovedPathArray
+                          , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                          , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                           , const BLImage& iBLMaskImage
                           , bool iSplit );
 
         void SetMultithreaded( bool iMultithreaded );
         bool IsMultithreaded();
-        std::vector<FOdysseyVectorVertexIntersection>& GetIntersectionVertexArray();
+        TArray<FOdysseyVectorVertexIntersection>& GetIntersectionVertexArray();
 
         virtual void UpdateMatrix() override; // updates the canvas path
 
         void AlterContourWidth( double iValue, bool iAbsolute );
         bool PickSection( FOdysseyVectorSection* iSection
                         , const BLImageData& iMaskData );
-        void PickErasedSections( std::vector<FOdysseyVectorSection*>& oErasedSectionArray
+        void PickErasedSections( TArray<FOdysseyVectorSection*>& oErasedSectionArray
                                , const BLImage& iBLMaskImage );
         virtual void UpdateBBox() override;
         eGapDetectionScheme GetGapDetectionScheme();
@@ -190,7 +190,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
     protected:
         // static
         void RecursiveUpdatePathList( FOdysseyVectorObject* iCandidateObject
-                                    , std::list<FOdysseyVectorPath*>& iPathList );
+                                    , TArray<FOdysseyVectorPath*>& iPathList );
 
         /**
          * @brief Intersect a cubic segment. It creates the intersection vertices and the section (sub-segments).
@@ -199,9 +199,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
          * @return the number of intersections
          */
         void IntersectSegmentWithList( FOdysseyVectorSegment* iSegment
-                                     , const std::list<FOdysseyVectorSegment*>& iSegmenList );
+                                     , const TArray<FOdysseyVectorSegment*>& iSegmenList );
         void IntersectSegmentWithBuffer( FOdysseyVectorSegment* iSegment
-                                       , std::vector<FOdysseyVectorSegmentCubic>& iSegmenBuffer );
+                                       , TArray<FOdysseyVectorSegmentCubic>& iSegmenBuffer );
         /**
          * @brief Build the graph that allows to detect the cycles. It basically checks intersections
          */
@@ -228,8 +228,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         uint32 FindPath( FOdysseyVectorSection* iReturnSection
                        , uint32 iSectionVertexIndex
                        , FOdysseyVectorSection* iSection
-                       , std::vector<uint32>& oVertexIndexArray
-                       , std::vector<FOdysseyVectorSection*>& oSectionArray
+                       , TArray<uint32>& oVertexIndexArray
+                       , TArray<FOdysseyVectorSection*>& oSectionArray
                        , double iOrientation
                        , uint32 iDepth );
 
@@ -263,15 +263,15 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         FOdysseyVectorVertex* ReachVertexFromSection( FOdysseyVectorVertex* iVertex
                                                     , FOdysseyVectorSection* iFromSection
                                                     , FOdysseyVectorSegment* iOwnerSegment );
-        bool PickSections( std::vector<FOdysseyVectorSection*>& oPickedSectionArray );
+        bool PickSections( TArray<FOdysseyVectorSection*>& oPickedSectionArray );
 
         static void SetSegmentBBox( FOdysseyVectorSegment* iSegment
                                   , const BLMatrix2D& iConversionMatrix );
         static void MakeExtendedSegments( FOdysseyVectorVertex* iVertex
                                         , eSegmentExtensionScheme iScheme
                                         , const BLMatrix2D& iConversionMatrix
-                                        , std::vector<FOdysseyVectorVertex>& iExtendedVertexBuffer
-                                        , std::vector<FOdysseyVectorSegmentExtended>& iExtendedSegmentBuffer
+                                        , TArray<FOdysseyVectorVertex>& iExtendedVertexBuffer
+                                        , TArray<FOdysseyVectorSegmentExtended>& iExtendedSegmentBuffer
                                         , double iGapTolerance );
 
         bool IntersectGapSection( FOdysseyVectorSection* iGapSection
@@ -287,25 +287,25 @@ protected:
     static const uint32 BLOCKED  = 1;
     static const uint32 HASCYCLE = 2;
     // TODO: transform mPathList to mPathArray
-    std::list<FOdysseyVectorPath*> mPathList;
-    std::list<FOdysseyVectorBucket*> mSelectedBucketList;
-    std::list<FOdysseyVectorBucket*> mBucketList;
-    std::list<FOdysseyVectorCycle*> mCycleList;
-    std::vector<FOdysseyVectorVertexIntersection> mIntersectionVertexArray;
+    TArray<FOdysseyVectorPath*> mPathList;
+    TArray<FOdysseyVectorBucket*> mSelectedBucketList;
+    TArray<FOdysseyVectorBucket*> mBucketList;
+    TArray<FOdysseyVectorCycle*> mCycleList;
+    TArray<FOdysseyVectorVertexIntersection> mIntersectionVertexArray;
     uint32 mPaintingCode;
     std::mutex mMutex;
     // short section are section with length = 0. We have to get rid of them to sanitize the graph
-    std::vector<FOdysseyVectorSection*> mShortSectionArray;
+    TArray<FOdysseyVectorSection*> mShortSectionArray;
     // temporarily store intersection info before creating them
-    std::vector<FOdysseyVectorVertexIntersection::XRecord> mXIntersectionRecordArray;
-    std::vector<FOdysseyVectorVertexIntersection::TRecord> mTIntersectionRecordArray;
+    TArray<FOdysseyVectorVertexIntersection::XRecord> mXIntersectionRecordArray;
+    TArray<FOdysseyVectorVertexIntersection::TRecord> mTIntersectionRecordArray;
     // allocated in one go after all intersection info have been gathered.
-    std::vector<FOdysseyVectorSection> mSectionBuffer;
-    std::vector<FOdysseyVectorSection> mGapSectionBuffer;
-    std::vector<FOdysseyVectorSegmentCubicGap> mGapSegmentBuffer;
+    TArray<FOdysseyVectorSection> mSectionBuffer;
+    TArray<FOdysseyVectorSection> mGapSectionBuffer;
+    TArray<FOdysseyVectorSegmentCubicGap> mGapSegmentBuffer;
 
-    std::vector<FOdysseyVectorVertex> mExtendedVertexBuffer;
-    std::vector<FOdysseyVectorSegmentExtended> mExtendedSegmentBuffer;
+    TArray<FOdysseyVectorVertex> mExtendedVertexBuffer;
+    TArray<FOdysseyVectorSegmentExtended> mExtendedSegmentBuffer;
     eSegmentExtensionScheme mSegmentExtensionScheme;
     eGapDetectionScheme mGapDetectionScheme;
     bool bSegmentExtensionSimplified;

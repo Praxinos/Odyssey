@@ -15,20 +15,20 @@ FOdysseyVectorUndoPathExtend::~FOdysseyVectorUndoPathExtend()
     else
     {
         // Free vertices that were undone
-        for( int i = 0; i < mAddedVertexArray.size(); i++ )
+        for( int i = 0; i < mAddedVertexArray.Num(); i++ )
         {
             delete mAddedVertexArray[i];
         }
 
         // Free segments that were undone
-        for( int i = 0; i < mAddedSegmentArray.size(); i++ )
+        for( int i = 0; i < mAddedSegmentArray.Num(); i++ )
         {
             delete mAddedSegmentArray[i];
         }
     }
 
-    mAddedVertexArray.clear();
-    mAddedSegmentArray.clear();
+    mAddedVertexArray.Empty();
+    mAddedSegmentArray.Empty();
 }
 
 FOdysseyVectorUndoPathExtend::FOdysseyVectorUndoPathExtend( FOdysseyVectorGroupPaint* iScene
@@ -43,11 +43,11 @@ FOdysseyVectorUndoPathExtend::RecordSegment( FOdysseyVectorSegment* iNewSegment
                                            , FOdysseyVectorVertex* iNewVertex )
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyVectorUndoPathExtend::RecordSegment);
-    mAddedSegmentArray.push_back( iNewSegment );
+    mAddedSegmentArray.Add( iNewSegment );
 
     if( iNewVertex )
     {
-        mAddedVertexArray.push_back( iNewVertex );
+        mAddedVertexArray.Add( iNewVertex );
     }
 }
 
@@ -57,12 +57,12 @@ FOdysseyVectorUndoPathExtend::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mAddedVertexArray.size(); i++ )
+    for( int i = 0; i < mAddedVertexArray.Num(); i++ )
     {
         mPath->AddVertex( mAddedVertexArray[i] );
     }
 
-    for( int i = 0; i < mAddedSegmentArray.size(); i++ )
+    for( int i = 0; i < mAddedSegmentArray.Num(); i++ )
     {
         mPath->AddSegment( mAddedSegmentArray[i] );
     }
@@ -77,12 +77,12 @@ FOdysseyVectorUndoPathExtend::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for( int i = 0; i < mAddedSegmentArray.size(); i++ )
+    for( int i = 0; i < mAddedSegmentArray.Num(); i++ )
     {
         mPath->RemoveSegment( mAddedSegmentArray[i] );
     }
 
-    for( int i = 0; i < mAddedVertexArray.size(); i++ )
+    for( int i = 0; i < mAddedVertexArray.Num(); i++ )
     {
         mPath->RemoveVertex( mAddedVertexArray[i] );
     }

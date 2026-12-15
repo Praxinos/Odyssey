@@ -24,11 +24,11 @@ FOdysseyVectorUndoBucketRemove::FOdysseyVectorUndoBucketRemove( FOdysseyVectorGr
                                                               , FOdysseyVectorBucket* iBucket )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mBucketArray.push_back( iBucket );
+    mBucketArray.Add( iBucket );
 }
 
 FOdysseyVectorUndoBucketRemove::FOdysseyVectorUndoBucketRemove( FOdysseyVectorGroupPaint* iScene
-                                                              , std::vector<FOdysseyVectorBucket*>& iBucketArray )
+                                                              , TArray<FOdysseyVectorBucket*>& iBucketArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mBucketArray( iBucketArray )
 {

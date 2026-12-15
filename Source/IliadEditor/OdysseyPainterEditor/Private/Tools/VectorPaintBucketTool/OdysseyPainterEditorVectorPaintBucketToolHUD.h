@@ -43,12 +43,12 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPaintBucketToolHUD : p
 
         void PickCycles( double iWorldX
                        , double iWorldY
-                       , std::vector<FOdysseyVectorCycle*>& oPickedCycleArray );
+                       , TArray<FOdysseyVectorCycle*>& oPickedCycleArray );
 
         uint32 PickBucketArea( FOdysseyVectorBucket* iBucket
                              , double iWorldX
                              , double iWorldY );
-        std::list<FOdysseyVectorGroupPaint*>& GetWorkingPaintgroupList();
+        TArray<FOdysseyVectorGroupPaint*>& GetWorkingPaintgroupList();
 
     private:
         FOdysseyVectorBucket* RecursivePickBucket( FOdysseyVectorObject* iObject
@@ -58,9 +58,9 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPaintBucketToolHUD : p
         static void RecursivePickCycles( FOdysseyVectorObject* iObject
                                        , double iWorldX
                                        , double iWorldY
-                                       , std::vector<FOdysseyVectorCycle*>& oPickedCycleArray );
+                                       , TArray<FOdysseyVectorCycle*>& oPickedCycleArray );
 
     private:
         UOdysseyPainterEditorVectorPaintBucketTool* mPaintBucketTool;
-        std::list<FOdysseyVectorGroupPaint*> mWorkingPaintgroupList;
+        TArray<FOdysseyVectorGroupPaint*> mWorkingPaintgroupList;
 };

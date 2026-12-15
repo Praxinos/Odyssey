@@ -206,7 +206,7 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDownVector( FOdysseyVectorGroupPain
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        if( mChartHUD->GetBreakdownList().size() )
+        if( mChartHUD->GetBreakdownList().Num() )
         {
             if( ( EditionMode == eVectorChartEditionMode::OneByOne    )
             ||  ( EditionMode == eVectorChartEditionMode::Relative    )
@@ -320,7 +320,7 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
 
     if( pointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE )
     {
-        if( mChartHUD->GetBreakdownList().size() )
+        if( mChartHUD->GetBreakdownList().Num() )
         {
             if( EditionMode == eVectorChartEditionMode::OneByOne )
             {
@@ -401,7 +401,7 @@ UOdysseyPainterEditorVectorChartTool::OnMouseDragVector( FOdysseyVectorGroupPain
                 else
                 {
                     // we will move all breakdowns chart if no point is picked.
-                    FOdysseyVectorTagInbetweener* inbetweenerTag = mChartHUD->GetBreakdownList().size() ? mChartHUD->GetBreakdownList().front()->GetInbetweenerTag()
+                    FOdysseyVectorTagInbetweener* inbetweenerTag = mChartHUD->GetBreakdownList().Num() ? mChartHUD->GetBreakdownList()[0]->GetInbetweenerTag()
                                                                                                         : nullptr;
 
                     for( FInbetweenerBreakdown* breakdown : inbetweenerTag->GetBreakdownList() )

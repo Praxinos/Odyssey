@@ -18,7 +18,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoVertexLock : public FOdysseyVectorUndo
     public:
         ~FOdysseyVectorUndoVertexLock();
         FOdysseyVectorUndoVertexLock( FOdysseyVectorGroupPaint* iScene
-                                    , const std::vector<FOdysseyVectorVertex*>& iVertexArray );
+                                    , const TArray<FOdysseyVectorVertex*>& iVertexArray );
         FOdysseyVectorUndoVertexLock( FOdysseyVectorGroupPaint* iScene
                                     , FOdysseyVectorVertex* iVertex );
         /** Called when redoing */
@@ -31,5 +31,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoVertexLock : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotVertex> mVertexSnapshotBuffer;
+        TArray<FSnapshotVertex> mVertexSnapshotBuffer;
 };

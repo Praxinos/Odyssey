@@ -72,7 +72,7 @@ public:
 
 protected:
     virtual void CellsChanged() override;
-    void MakeBreakdownTargetMap( std::list<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList );
+    void MakeBreakdownTargetMap( TArray<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList );
     void CheckBreakdownTargetMap();
     void RequestRedrawAllVectorCells();
 

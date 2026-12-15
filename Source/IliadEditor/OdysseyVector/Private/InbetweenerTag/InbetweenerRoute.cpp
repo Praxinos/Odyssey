@@ -26,7 +26,7 @@ FInbetweenerRoute::Init( uint32 iQuadIndex
                        , double iQuadU
                        , double iQuadV )
 {
-    uint32 breakdownCount = mInbetweenerTag->GetBreakdownList().size();
+    uint32 breakdownCount = mInbetweenerTag->GetBreakdownList().Num();
     uint32 i = 0;
 
     mQuadIndex = iQuadIndex;
@@ -51,30 +51,30 @@ void
 FInbetweenerRoute::Resize()
 {
     uint32 breakdownCount = mInbetweenerTag->GetBreakdownCount();
-    uint32 trajectoryCount = mTrajectoryBuffer.size();
-    std::vector<FInbetweenerTrajectory> saveTrajectoryBuffer = mTrajectoryBuffer;
+    uint32 trajectoryCount = mTrajectoryBuffer.Num();
+    TArray<FInbetweenerTrajectory> saveTrajectoryBuffer = mTrajectoryBuffer;
     uint32 initFrom = breakdownCount > trajectoryCount ? trajectoryCount : UINT_MAX;
     uint32 i = 0;
 
-    mStepBuffer.clear();
-    mStepBuffer.reserve( breakdownCount + 1 );
+    mStepBuffer.Empty();
+    mStepBuffer.Reserve( breakdownCount + 1 );
 
     for( uint32 j = 0; j < ( breakdownCount + 1 ); j++ )
     {
-        mStepBuffer.emplace_back( this );
+        mStepBuffer.Emplace( this );
     }
 
-    mTrajectoryBuffer.clear();
-    mTrajectoryBuffer.reserve( breakdownCount );
+    mTrajectoryBuffer.Empty();
+    mTrajectoryBuffer.Reserve( breakdownCount );
 
     for( FInbetweenerBreakdown* breakdown : mInbetweenerTag->GetBreakdownList() )
     {
         uint32 n = ( i + 1 );
 
-        FInbetweenerTrajectory& trajectory = mTrajectoryBuffer.emplace_back( this
-                                                                           , &mStepBuffer[i]
-                                                                           , &mStepBuffer[n]
-                                                                           , breakdown );
+        FInbetweenerTrajectory& trajectory = mTrajectoryBuffer.Emplace_GetRef( this
+                                                                             , &mStepBuffer[i]
+                                                                             , &mStepBuffer[n]
+                                                                             , breakdown );
 
         if( i < initFrom )
         {
@@ -104,23 +104,23 @@ FInbetweenerRoute::Fit( uint32 iFitFrom )
     {
         if( i >= iFitFrom )
         {
-            std::vector<FInbetweenerChart::Inbetween>& divisionBuffer = breakdown->GetChart()->GetInbetweenBuffer();
-            int32 divisionCount = divisionBuffer.size();
+            TArray<FInbetweenerChart::Inbetween>& divisionBuffer = breakdown->GetChart()->GetInbetweenBuffer();
+            int32 divisionCount = divisionBuffer.Num();
             FInbetweenerGrid* grid = breakdown->GetGrid();
-            std::vector<FVector2D> pointBuffer;
-            std::vector<float> linearTBuffer;
+            TArray<FVector2D> pointBuffer;
+            TArray<float> linearTBuffer;
             FVector2D gridPoint = FVector2D::ZeroVector;
 
             breakdown->GetChart()->GetSpacing( linearTBuffer );
 
-            pointBuffer.reserve( divisionCount );
+            pointBuffer.Reserve( divisionCount );
 
             gridPoint = grid->GetQuadBuffer()[GetQuadIndex()].GetPoint( eInbetweenerPointPositionType::SourcePosition
                                                                       , mQuadU
                                                                       , mQuadV );
 
             //// curve fitting is buggy when a breakdown is added. commented-out.
-            pointBuffer.push_back( FOdysseyVector::MapPoint( divisionBuffer.front().mDrawing->localMatrix, gridPoint ) );
+            pointBuffer.Add( FOdysseyVector::MapPoint( divisionBuffer[0].mDrawing->localMatrix, gridPoint ) );
 
             //// route must be disable before ARAP Precompute or else ARAP will try to use it.
             //// but the route is not ready yet (not all trajectories are set )
@@ -138,7 +138,7 @@ FInbetweenerRoute::Fit( uint32 iFitFrom )
                     gridPoint = grid->GetQuadBuffer()[GetQuadIndex()].GetPoint( eInbetweenerPointPositionType::InterpPosition
                                                                               , mQuadU
                                                                               , mQuadV );
-                    pointBuffer.push_back( FOdysseyVector::MapPoint( inbetween.mDrawing->localMatrix, gridPoint ) );
+                    pointBuffer.Add( FOdysseyVector::MapPoint( inbetween.mDrawing->localMatrix, gridPoint ) );
                 }
             }
             Enable();
@@ -146,7 +146,7 @@ FInbetweenerRoute::Fit( uint32 iFitFrom )
             gridPoint = grid->GetQuadBuffer()[GetQuadIndex()].GetPoint( eInbetweenerPointPositionType::TargetPosition
                                                                       , mQuadU
                                                                       , mQuadV );
-            pointBuffer.push_back( FOdysseyVector::MapPoint( divisionBuffer.back().mDrawing->localMatrix, gridPoint ) );
+            pointBuffer.Add( FOdysseyVector::MapPoint( divisionBuffer.Last().mDrawing->localMatrix, gridPoint ) );
 
             // Note: for T values we should normally use the cubic T values, but the linear T values
             // give results good enough so that we don't need the extra computation.
@@ -157,7 +157,7 @@ FInbetweenerRoute::Fit( uint32 iFitFrom )
     }
 }
 
-std::vector<FInbetweenerTrajectory>&
+TArray<FInbetweenerTrajectory>&
 FInbetweenerRoute::GetTrajectoryBuffer()
 {
     return mTrajectoryBuffer;
@@ -181,7 +181,7 @@ FInbetweenerRoute::Enable()
     bEnabled = true;
 }
 
-std::vector<FInbetweenerStep>&
+TArray<FInbetweenerStep>&
 FInbetweenerRoute::GetStepBuffer()
 {
     return mStepBuffer;

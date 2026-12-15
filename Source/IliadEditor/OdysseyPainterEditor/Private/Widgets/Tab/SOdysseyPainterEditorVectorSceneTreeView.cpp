@@ -181,7 +181,7 @@ SOdysseyPainterEditorVectorSceneTreeView::GetEditor() const
 void
 SOdysseyPainterEditorVectorSceneTreeView::BuildTree( const TSharedPtr<FVectorSceneTreeViewItem> iItem )
 {
-    std::list<FOdysseyVectorObject*>& childrenList = iItem.Get()->GetVectorObject()->GetChildrenList();
+    TArray<FOdysseyVectorObject*>& childrenList = iItem.Get()->GetVectorObject()->GetChildrenList();
 
     iItem.Get()->mChildren.Empty();
 

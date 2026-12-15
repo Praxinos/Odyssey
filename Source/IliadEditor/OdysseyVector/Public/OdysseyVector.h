@@ -36,15 +36,15 @@ namespace FOdysseyVector
                                               , const FVector2D& iSegmentP1
                                               , double& oDistance );
 
-    ODYSSEYVECTOR_API void ChordLengthParameterize( const std::vector<FVector2D>& iPointBuffer
+    ODYSSEYVECTOR_API void ChordLengthParameterize( const TArray<FVector2D>& iPointBuffer
                                                   , const FVector2D* iFirstRecord
                                                   , const FVector2D* iLastRecord
-                                                  , std::vector<double>& oUBuffer );
+                                                  , TArray<double>& oUBuffer );
 
-    ODYSSEYVECTOR_API void GenerateBezier( const std::vector<FVector2D>& iPointBuffer
+    ODYSSEYVECTOR_API void GenerateBezier( const TArray<FVector2D>& iPointBuffer
                                          , const FVector2D* iFirstRecord
                                          , const FVector2D* iLastRecord
-                                         , const std::vector<double>& uPrime
+                                         , const TArray<double>& uPrime
                                          , const FVector2D& iLeftTangent
                                          , const FVector2D& iRightTangent
                                          , FVector2D oBezierOut[4] );
@@ -97,14 +97,14 @@ namespace FOdysseyVector
 
     ODYSSEYVECTOR_API double GetCubicBezierApproximateLength( const FVector2D iBezier[4]
                                                             , uint32 iDivisions
-                                                            , std::vector<double>* oDivisionLengthBuffer );
+                                                            , TArray<double>* oDivisionLengthBuffer );
     ODYSSEYVECTOR_API double GetQuadraticBezierApproximateLength( const FVector2D iBezier[4]
                                                                 , uint32 iDivisions );
 
     ODYSSEYVECTOR_API double GetQuadraticBezierApproximateLength( const FVector2D iBezier[4]
                                                                 , uint32 iDivisions
-                                                                , std::vector<double>* oDivisionLengthBuffer
-                                                                , std::vector<FVector2D>* oDivisionPointBuffer );
+                                                                , TArray<double>* oDivisionLengthBuffer
+                                                                , TArray<FVector2D>* oDivisionPointBuffer );
 
 
     ODYSSEYVECTOR_API FVector2D MapPoint( const BLMatrix2D& iMatrix
@@ -121,11 +121,11 @@ namespace FOdysseyVector
                      , const FVector2D& iSegmentP1
                      ,       FVector2D& oProjected );
 
-    ODYSSEYVECTOR_API void FitCurve( const std::vector<FVector2D>& iPointBuffer
+    ODYSSEYVECTOR_API void FitCurve( const TArray<FVector2D>& iPointBuffer
                                    , double iError
-                                   , std::function<void ( const std::vector<FVector2D>&
-                                                        , double
-                                                        , double )> iFunction );
+                                   , TFunction<void ( const TArray<FVector2D>&
+                                                    , double
+                                                    , double )> iFunction );
 
 }
 

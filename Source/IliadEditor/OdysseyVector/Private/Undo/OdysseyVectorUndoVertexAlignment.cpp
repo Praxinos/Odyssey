@@ -19,27 +19,27 @@ FOdysseyVectorUndoVertexAlignment::~FOdysseyVectorUndoVertexAlignment()
 }
 
 FOdysseyVectorUndoVertexAlignment::FOdysseyVectorUndoVertexAlignment( FOdysseyVectorGroupPaint* iScene
-                                                                    , const std::vector<FOdysseyVectorVertex*>& iAlignedVertexArray )
+                                                                    , const TArray<FOdysseyVectorVertex*>& iAlignedVertexArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    std::vector<FOdysseyVectorSegment*> segmentArray;
+    TArray<FOdysseyVectorSegment*> segmentArray;
 
     //------ Backup vertex alignment flag part ---------//
 
-    mVertexSnapshotBuffer.reserve( iAlignedVertexArray.size() );
+    mVertexSnapshotBuffer.Reserve( iAlignedVertexArray.Num() );
 
     for( FOdysseyVectorVertex* vertex : iAlignedVertexArray )
     {
-        mVertexSnapshotBuffer.emplace_back( vertex
-                                          , FSnapshotFlags::Point::Vertex::ALIGNMENT
-                                          , eSnapshotState::Initial );
+        mVertexSnapshotBuffer.Emplace( vertex
+                                     , FSnapshotFlags::Point::Vertex::ALIGNMENT
+                                     , eSnapshotState::Initial );
     }
 
     //------ Backup segment handles part ---------//
 
     FOdysseyVectorVertex::ArrayToSegmentArray( iAlignedVertexArray, segmentArray );
 
-    mCubicSegmentSnapshotBuffer.reserve( segmentArray.size() );
+    mCubicSegmentSnapshotBuffer.Reserve( segmentArray.Num() );
 
     for( FOdysseyVectorSegment* segment : segmentArray )
     {
@@ -47,9 +47,9 @@ FOdysseyVectorUndoVertexAlignment::FOdysseyVectorUndoVertexAlignment( FOdysseyVe
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
 
-            mCubicSegmentSnapshotBuffer.emplace_back( cubicSegment
-                                                    , FSnapshotFlags::Segment::Cubic::HANDLES
-                                                    , eSnapshotState::Initial );
+            mCubicSegmentSnapshotBuffer.Emplace( cubicSegment
+                                               , FSnapshotFlags::Segment::Cubic::HANDLES
+                                               , eSnapshotState::Initial );
         }
     }
 }

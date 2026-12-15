@@ -85,16 +85,16 @@ FOdysseyVectorImportV2::ReadBreakdown( FInbetweenerBreakdown& iBreakdown
                     uint32 numQuadX = iBreakdown.GetInbetweenerTag()->GetGridNumQuadX();
                     uint32 numQuadY = iBreakdown.GetInbetweenerTag()->GetGridNumQuadY();
 
-                    std::vector<FInbetweenerPoint>& gridPointbuffer = iBreakdown.GetGrid()->GetPointBuffer();
-                    std::vector<FVector2D> sourcePosition;
-                    std::vector<FVector2D> targetPosition;
+                    TArray<FInbetweenerPoint>& gridPointbuffer = iBreakdown.GetGrid()->GetPointBuffer();
+                    TArray<FVector2D> sourcePosition;
+                    TArray<FVector2D> targetPosition;
 
                     if( numQuadX && numQuadY )
                     {
                         uint32 pointCount = ( numQuadX + 1 ) * ( numQuadY + 1 );
 
-                        sourcePosition.reserve( pointCount );
-                        targetPosition.reserve( pointCount );
+                        sourcePosition.Reserve( pointCount );
+                        targetPosition.Reserve( pointCount );
 
                         for( uint32 i = 0; i < pointCount; i++ )
                         {
@@ -108,8 +108,8 @@ FOdysseyVectorImportV2::ReadBreakdown( FInbetweenerBreakdown& iBreakdown
                             Ar << targetX;
                             Ar << targetY;
 
-                            sourcePosition.emplace_back( sourceX, sourceY );
-                            targetPosition.emplace_back( targetX, targetY );
+                            sourcePosition.Emplace( sourceX, sourceY );
+                            targetPosition.Emplace( targetX, targetY );
                         }
                     }
 

@@ -45,7 +45,7 @@ UOdysseyPainterEditorVectorPathView::ImportParamFromOtherView( UOdysseyPainterEd
 }
 
 void
-UOdysseyPainterEditorVectorPathView::ImportParam( const std::list<FOdysseyVectorObject*>& iFocusedObjectList )
+UOdysseyPainterEditorVectorPathView::ImportParam( const TArray<FOdysseyVectorObject*>& iFocusedObjectList )
 {
     Super::ImportParam( iFocusedObjectList );
 

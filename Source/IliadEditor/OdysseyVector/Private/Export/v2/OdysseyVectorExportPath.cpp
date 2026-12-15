@@ -15,7 +15,7 @@
 void
 FOdysseyVectorExportV2::WritePathGeometrySegments( FOdysseyVectorPath& iPath, FArchive &Ar )
 {
-    if( iPath.GetSegmentList().size() )
+    if( iPath.GetSegmentList().Num() )
     {
         FOdysseyFile::WriteChunk( FOdysseyFile::VectorV2::CHUNK_PATH_GEOMETRY_CUBICSEGMENTS
                                 , Ar
@@ -127,13 +127,13 @@ FOdysseyVectorExportV2::WritePathGeometryVertex( FOdysseyVectorVertex& iVertex, 
 void
 FOdysseyVectorExportV2::WritePathGeometryVertices( FOdysseyVectorPath& iPath, FArchive &Ar )
 {
-    if ( iPath.GetVertexList().size() )
+    if ( iPath.GetVertexList().Num() )
     {
         FOdysseyFile::WriteChunk( FOdysseyFile::VectorV2::CHUNK_PATH_GEOMETRY_VERTICES
                                 , Ar
                                 , [&iPath](FArchive &Ar) -> void
         {
-            uint32 vertexCount = iPath.GetVertexList().size();
+            uint32 vertexCount = iPath.GetVertexList().Num();
 
             Ar << vertexCount;
 

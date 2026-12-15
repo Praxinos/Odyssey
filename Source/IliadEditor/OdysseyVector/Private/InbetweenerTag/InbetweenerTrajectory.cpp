@@ -34,7 +34,7 @@ FInbetweenerTrajectory::Init( uint32 iDrawingCount )
     mStep[0]->AddTrajectory( this );
     mStep[1]->AddTrajectory( this );
 
-    mFractionBuffer.resize( FRACTIONCOUNT );
+    mFractionBuffer.SetNumZeroed( FRACTIONCOUNT );
 
     Resize( iDrawingCount );
     // we need the cubic bezier to be ready so that we can mooth the trajectories
@@ -47,7 +47,7 @@ FInbetweenerTrajectory::GetNext()
     int32 index = this - &mRoute->GetTrajectoryBuffer()[0];
     int32 nextIndex = index + 1;
 
-    if ( ( nextIndex >= 0  ) && ( nextIndex < mRoute->GetTrajectoryBuffer().size() ) )
+    if ( ( nextIndex >= 0  ) && ( nextIndex < mRoute->GetTrajectoryBuffer().Num() ) )
     {
         return &mRoute->GetTrajectoryBuffer()[nextIndex];
     }
@@ -61,7 +61,7 @@ FInbetweenerTrajectory::GetPrev()
     int32 index = this - &mRoute->GetTrajectoryBuffer()[0];
     int32 prevIndex = index - 1;
 
-    if ( ( prevIndex >= 0  ) && ( prevIndex < mRoute->GetTrajectoryBuffer().size() ) )
+    if ( ( prevIndex >= 0  ) && ( prevIndex < mRoute->GetTrajectoryBuffer().Num() ) )
     {
         return &mRoute->GetTrajectoryBuffer()[prevIndex];
     }
@@ -94,7 +94,7 @@ FInbetweenerTrajectory::Update()
     FVector2D p0 = FVector2D::ZeroVector;
     double cubicBezierLength;
     double totalFractionLength = 0.0f;
-    std::vector<double> fractionLengthBuffer;
+    TArray<double> fractionLengthBuffer;
 
     mCubicBezier[0] = FOdysseyVector::MapPoint( sourceLocalMatrix
                                               , quad->GetPoint( eInbetweenerPointPositionType::SourcePosition
@@ -131,8 +131,8 @@ FInbetweenerTrajectory::Update()
         cubicT0 = cubicT1;
         linearT0 = linearT1;
     }
-    mFractionBuffer.back().linearT1 = 1.0f;
-    mFractionBuffer.back().cubicT1 = 1.0f;
+    mFractionBuffer.Last().linearT1 = 1.0f;
+    mFractionBuffer.Last().cubicT1 = 1.0f;
 }
 
 uint32
@@ -237,7 +237,7 @@ FInbetweenerTrajectory::GetBreakdown()
     return mBreakdown;
 }
 
-std::vector<FInbetweenerTrajectory::Fraction>&
+TArray<FInbetweenerTrajectory::Fraction>&
 FInbetweenerTrajectory::GetFractionBuffer()
 {
     return mFractionBuffer;
@@ -246,8 +246,11 @@ FInbetweenerTrajectory::GetFractionBuffer()
 void
 FInbetweenerTrajectory::Resize( uint32 iDrawingCount )
 {
-    mWaypointBuffer.clear();
-    mWaypointBuffer.resize( iDrawingCount, this );
+    mWaypointBuffer.Empty( iDrawingCount );
+    for( uint32 i = 0; i < iDrawingCount; i++ )
+    {
+        mWaypointBuffer.Emplace( this );
+    }
 }
 
 FInbetweenerHandleTrajectory*
@@ -268,7 +271,7 @@ FInbetweenerTrajectory::GetQuad()
     return &mBreakdown->GetGrid()->GetQuadBuffer()[mRoute->GetQuadIndex()];
 }
 
-std::vector<FInbetweenerWaypoint>&
+TArray<FInbetweenerWaypoint>&
 FInbetweenerTrajectory::GetWaypointBuffer()
 {
     return mWaypointBuffer;
@@ -293,7 +296,7 @@ FInbetweenerTrajectory::Reset()
 }
 
 void
-FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &iPointBuffer )
+FInbetweenerTrajectory::FitBezier( const TArray<FVector2D> &iPointBuffer )
 {
     const BLMatrix2D& sourceLocalMatrix = mBreakdown->GetSourceLocalMatrix();
     const BLMatrix2D& targetLocalMatrix = mBreakdown->GetTargetLocalMatrix();
@@ -303,8 +306,8 @@ FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &iPointBuffer )
     double handleRatio[2] = { 0.0f, 0.0f };
     FVector2D cubicBezier[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
     FVector2D handleVector[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
-    const FVector2D* firstRecord = &iPointBuffer.front();
-    const FVector2D* lastRecord  = &iPointBuffer.back();
+    const FVector2D* firstRecord = iPointBuffer.GetData();
+    const FVector2D* lastRecord  = &iPointBuffer.Last();
     // Unit tangent vectors at endpoints
     FVector2D leftTangent  = (*(firstRecord + 1 )) - (*firstRecord);
     FVector2D rightTangent = (*(lastRecord  - 1 )) - (*lastRecord );
@@ -314,7 +317,7 @@ FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &iPointBuffer )
 
     if( leftTangent.SquaredLength() && rightTangent.SquaredLength() )
     {
-        std::vector<double> uPrime;
+        TArray<double> uPrime;
 
         leftTangent.Normalize();
         rightTangent.Normalize();
@@ -325,7 +328,7 @@ FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &iPointBuffer )
                                                , lastRecord
                                                , uPrime );
 
-        if( iPointBuffer.size() > 1 )
+        if( iPointBuffer.Num() > 1 )
         {
             FOdysseyVector::GenerateBezier( iPointBuffer
                                           , firstRecord
@@ -363,8 +366,8 @@ FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &iPointBuffer )
 
 // INRIA Style
 void
-FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &data
-                                 , const std::vector<float> &u )
+FInbetweenerTrajectory::FitBezier( const TArray<FVector2D> &data
+                                 , const TArray<float> &u )
 {
     const BLMatrix2D& sourceLocalMatrix = mBreakdown->GetSourceLocalMatrix();
     const BLMatrix2D& targetLocalMatrix = mBreakdown->GetTargetLocalMatrix();
@@ -387,9 +390,9 @@ FInbetweenerTrajectory::FitBezier( const std::vector<FVector2D> &data
          -3.0,  3.0,  0.0, 0.0,
           1.0,  0.0,  0.0, 0.0;
 
-    T = Eigen::MatrixXd(data.size(), 4);
-    D = Eigen::MatrixXd(data.size(), 2);
-    for (int i = 0; i < data.size(); ++i) {
+    T = Eigen::MatrixXd(data.Num(), 4);
+    D = Eigen::MatrixXd(data.Num(), 2);
+    for (int i = 0; i < data.Num(); ++i) {
         D.row(i) = FInbetweenerPoint::VectorType( data[i].X, data[i].Y );
         T.coeffRef(i, 3) = 1.0;
         for (int j = 2; j >= 0; --j) {

@@ -20,30 +20,30 @@ FOdysseyVectorUndoVertexRadius::~FOdysseyVectorUndoVertexRadius()
 }
 
 FOdysseyVectorUndoVertexRadius::FOdysseyVectorUndoVertexRadius( FOdysseyVectorGroupPaint* iScene
-                                                              , std::vector<FOdysseyVectorPath*>& iPathArray )
+                                                              , TArray<FOdysseyVectorPath*>& iPathArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mPathSnapshotBuffer.reserve( iPathArray.size() );
+    mPathSnapshotBuffer.Reserve( iPathArray.Num() );
 
-    for( int i = 0; i < iPathArray.size(); i++ )
+    for( int i = 0; i < iPathArray.Num(); i++ )
     {
-        mPathSnapshotBuffer.emplace_back( iPathArray[i]
-                                        , FSnapshotFlags::Object::Path::VERTICES
-                                        , eSnapshotState::Initial );
+        mPathSnapshotBuffer.Emplace( iPathArray[i]
+                                   , FSnapshotFlags::Object::Path::VERTICES
+                                   , eSnapshotState::Initial );
     }
 }
 
 FOdysseyVectorUndoVertexRadius::FOdysseyVectorUndoVertexRadius( FOdysseyVectorGroupPaint* iScene
-                                                              , std::vector<FOdysseyVectorVertex*>& iVertexArray )
+                                                              , TArray<FOdysseyVectorVertex*>& iVertexArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mVertexSnapshotBuffer.reserve( iVertexArray.size() );
+    mVertexSnapshotBuffer.Reserve( iVertexArray.Num() );
 
     for( FOdysseyVectorVertex* vertex : iVertexArray )
     {
-        mVertexSnapshotBuffer.emplace_back( vertex
-                                          , FSnapshotFlags::Point::Vertex::RADIUS
-                                          , eSnapshotState::Initial );
+        mVertexSnapshotBuffer.Emplace( vertex
+                                     , FSnapshotFlags::Point::Vertex::RADIUS
+                                     , eSnapshotState::Initial );
     }
 }
 
@@ -53,12 +53,12 @@ FOdysseyVectorUndoVertexRadius::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mVertexSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotBuffer.Num(); i++ )
     {
         mVertexSnapshotBuffer[i].LoadState( eSnapshotState::Altered );
     }
 
-    for( int i = 0; i < mPathSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mPathSnapshotBuffer.Num(); i++ )
     {
         mPathSnapshotBuffer[i].LoadState( eSnapshotState::Altered );
     }
@@ -73,23 +73,23 @@ FOdysseyVectorUndoVertexRadius::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for( int i = 0; i < mVertexSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotBuffer.Num(); i++ )
     {
         mVertexSnapshotBuffer[i].RecordState( eSnapshotState::Altered );
     }
 
-    for( int i = 0; i < mPathSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mPathSnapshotBuffer.Num(); i++ )
     {
         mPathSnapshotBuffer[i].RecordState( eSnapshotState::Altered );
     }
 
 
-    for( int i = 0; i < mVertexSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mVertexSnapshotBuffer.Num(); i++ )
     {
         mVertexSnapshotBuffer[i].LoadState( eSnapshotState::Initial );
     }
 
-    for( int i = 0; i < mPathSnapshotBuffer.size(); i++ )
+    for( int i = 0; i < mPathSnapshotBuffer.Num(); i++ )
     {
         mPathSnapshotBuffer[i].LoadState( eSnapshotState::Initial );
     }

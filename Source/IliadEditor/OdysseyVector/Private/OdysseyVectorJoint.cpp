@@ -84,7 +84,7 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
 
     if( brush.pixels ) // use our own routines
     {
-        for( int i = 0; i < mPolygonCache.size(); i++ )
+        for( int i = 0; i < mPolygonCache.Num(); i++ )
         {
             FOdysseyVectorPolygon3* polygon = &mPolygonCache[i];
             uint64 polygonDrawingFlags = 0;
@@ -114,7 +114,7 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
     }
     else //otherwise use Blend2D's
     {
-        if( mPolygonCache.size() )
+        if( mPolygonCache.Num() )
         {
             // for filled overlaps
             iBLContext->set_fill_rule( BL_FILL_RULE_NON_ZERO );
@@ -123,7 +123,7 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
             joint.move_to( mPolygonCache[0].point[0].X, mPolygonCache[0].point[0].Y );
             joint.line_to( mPolygonCache[0].point[1].X, mPolygonCache[0].point[1].Y );
 
-            for( int i = 0; i < mPolygonCache.size(); i++ )
+            for( int i = 0; i < mPolygonCache.Num(); i++ )
             {
                 joint.line_to( mPolygonCache[i].point[2].X, mPolygonCache[i].point[2].Y );
             }
@@ -133,7 +133,7 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
             iBLContext->fill_path( joint );
         }
 
-        //if( mPolygonCache.size() == 0 )
+        //if( mPolygonCache.Num() == 0 )
         {
             FVector2D& vertexCoords =  mVertex->GetCoords();
             BLPoint vertexWorldCoords = worldMatrix.map_point( vertexCoords.X, vertexCoords.Y );
@@ -159,7 +159,7 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
 void
 FOdysseyVectorJoint::MakeNone()
 {
-    mPolygonCache.resize(0);
+    mPolygonCache.SetNum(0);
 }
 
 /* Detailed comment 1
@@ -267,12 +267,12 @@ FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
             FVector2D originToIntersection = intersectionPoint - origin;
             double miterRatio = originToIntersection.Length() / radius;
 
-            mPolygonCache.resize(1);
+            mPolygonCache.SetNum(1);
 
             if ( miterRatio < miterLimit )
             {
                 // 2 triangles
-                mPolygonCache.resize(2);
+                mPolygonCache.SetNum(2);
 
                 // first triangle
                 mPolygonCache[0].point[0].X = origin.X;
@@ -313,7 +313,7 @@ FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
             else
             {
                 // 3 triangles
-                mPolygonCache.resize(3);
+                mPolygonCache.SetNum(3);
 
                 // first triangle
                 mPolygonCache[0].point[0].X = origin.X;
@@ -393,7 +393,7 @@ FOdysseyVectorJoint::MakeRadial( FOdysseyVectorSegment* iPrevSegment
     double cosa = cos(a);
     double sina = sin(a);
 
-    mPolygonCache.resize(steps);
+    mPolygonCache.SetNum(steps);
 
     for ( uint32 i = 0; i < steps; i++ )
     {
@@ -455,7 +455,7 @@ FOdysseyVectorJoint::MakeLinear( FOdysseyVectorSegment* iPrevSegment
         nextPerpendicularVec.Normalize();
     }
 
-    mPolygonCache.resize(1);
+    mPolygonCache.SetNum(1);
 
     mPolygonCache[0].point[0].X = ( origin.X );
     mPolygonCache[0].point[0].Y = ( origin.Y );
@@ -478,7 +478,7 @@ FOdysseyVectorJoint::MakeLinear( FOdysseyVectorSegment* iPrevSegment
     mLength = FVector2D( iNextEdgePoint - iPrevEdgePoint ).Length();
 }
 
-std::vector<FOdysseyVectorPolygon3>&
+TArray<FOdysseyVectorPolygon3>&
 FOdysseyVectorJoint::GetPolygonCache()
 {
     return mPolygonCache;
@@ -566,7 +566,7 @@ FOdysseyVectorJoint::UpdateBBox()
         case eVectorPathJointType::Miter :
             // basically this is needed for miter joints.
             // For other types of joint, defining the min max is easier.
-            for( int i = 0; i < mPolygonCache.size(); i++ )
+            for( int i = 0; i < mPolygonCache.Num(); i++ )
             {
                 for( int j = 0; j < 3; j++ )
                 {

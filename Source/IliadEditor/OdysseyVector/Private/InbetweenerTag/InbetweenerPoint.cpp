@@ -39,7 +39,7 @@ FInbetweenerPoint::SetV( double iV )
 uint32
 FInbetweenerPoint::GetQuadCount()
 {
-    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList().front();
+    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList()[0];
 
     if( firstBreakdown != mGrid->GetBreakdown() )
     {
@@ -48,7 +48,7 @@ FInbetweenerPoint::GetQuadCount()
         return firstBreakdown->GetGrid()->GetPointBuffer()[pointIndex].GetQuadCount();
     }
 
-    return mQuadList.size();
+    return mQuadList.Num();
 }
 
 void
@@ -154,16 +154,16 @@ FInbetweenerPoint::GetGrid()
 void
 FInbetweenerPoint::AddQuad( FInbetweenerQuad* iQuad )
 {
-    mQuadList.push_back( iQuad );
+    mQuadList.Add( iQuad );
 }
 
 void
 FInbetweenerPoint::RemoveQuad( FInbetweenerQuad* iQuad )
 {
-    mQuadList.remove( iQuad );
+    mQuadList.Remove( iQuad );
 }
 
-std::list<FInbetweenerQuad*>&
+TArray<FInbetweenerQuad*>&
 FInbetweenerPoint::GetQuadList()
 {
     return mQuadList;
@@ -178,7 +178,7 @@ FInbetweenerPoint::GetIndex()
 void
 FInbetweenerPoint::SetID( uint32 iID )
 {
-    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList().front();
+    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList()[0];
 
     if( firstBreakdown != mGrid->GetBreakdown() )
     {
@@ -195,7 +195,7 @@ FInbetweenerPoint::SetID( uint32 iID )
 uint32
 FInbetweenerPoint::GetID()
 {
-    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList().front();
+    FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList()[0];
 
     if( firstBreakdown != mGrid->GetBreakdown() )
     {
@@ -247,7 +247,7 @@ FInbetweenerPoint::GetPosition( eInbetweenerPointPositionType iPositionType )
         {
             if( GetQuadCount() == 0 )
             {
-                FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList().front();
+                FInbetweenerBreakdown* firstBreakdown = mGrid->GetBreakdown()->GetInbetweenerTag()->GetBreakdownList()[0];
                 uint32 pointIndex = GetIndex();
 
                 return firstBreakdown->GetGrid()->GetPointBuffer()[pointIndex].mSourcePosition;

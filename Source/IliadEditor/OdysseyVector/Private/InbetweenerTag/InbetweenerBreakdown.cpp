@@ -335,8 +335,8 @@ FInbetweenerBreakdown::EaseOut( float iStrength, uint32 iFactor )
 {
     EaseOut( fabs(iStrength)
            , iFactor
-           , mChart.GetInbetweenBuffer().front().GetIndex()
-           , mChart.GetInbetweenBuffer().back().GetIndex() );
+           , mChart.GetInbetweenBuffer()[0].GetIndex()
+           , mChart.GetInbetweenBuffer().Last().GetIndex() );
 }
 
 void
@@ -369,8 +369,8 @@ FInbetweenerBreakdown::EaseIn( float iStrength, uint32 iFactor )
 {
     EaseIn( fabs(iStrength)
            , iFactor
-           , mChart.GetInbetweenBuffer().front().GetIndex()
-           , mChart.GetInbetweenBuffer().back().GetIndex() );
+           , mChart.GetInbetweenBuffer()[0].GetIndex()
+           , mChart.GetInbetweenBuffer().Last().GetIndex() );
 }
 
 void
@@ -378,13 +378,13 @@ FInbetweenerBreakdown::EaseInAndOut( float iStrength, uint32 iFactor, FInbetween
 {
     if( iStrength > 0.0f )
     {
-        EaseIn ( fabs(iStrength), iFactor, mChart.GetInbetweenBuffer().front().GetIndex(), iInbetween->GetIndex() );
-        EaseOut( fabs(iStrength), iFactor, iInbetween->GetIndex(), mChart.GetInbetweenBuffer().back().GetIndex() );
+        EaseIn ( fabs(iStrength), iFactor, mChart.GetInbetweenBuffer()[0].GetIndex(), iInbetween->GetIndex() );
+        EaseOut( fabs(iStrength), iFactor, iInbetween->GetIndex(), mChart.GetInbetweenBuffer().Last().GetIndex() );
     }
     else
     {
-        EaseOut( fabs(iStrength), iFactor, mChart.GetInbetweenBuffer().front().GetIndex(), iInbetween->GetIndex() );
-        EaseIn ( fabs(iStrength), iFactor, iInbetween->GetIndex(), mChart.GetInbetweenBuffer().back().GetIndex() );
+        EaseOut( fabs(iStrength), iFactor, mChart.GetInbetweenBuffer()[0].GetIndex(), iInbetween->GetIndex() );
+        EaseIn ( fabs(iStrength), iFactor, iInbetween->GetIndex(), mChart.GetInbetweenBuffer().Last().GetIndex() );
     }
 }
 
@@ -408,7 +408,7 @@ FInbetweenerBreakdown::DrawPathsAtTarget( FOdysseyVectorGroupPaint* iDisplayedSc
 
     for( FInterpolatedPath& interpolatedPath : mInbetweenerTag->GetInterpolatedPathBuffer() )
     {
-        uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().size();
+        uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().Num();
         FVector2D* pointPositionBuffer = &interpolatedPath.GetInterpolatedPointPositionBuffer()[pointCount * mTargetDrawingIndex];
         float scaling = mInbetweenerTag->HasConstantWidth() ? 1.0f / ( GetTargetScalingX()
                                                                      * GetTargetScalingY() ) : 1.0f;
@@ -451,7 +451,7 @@ FInbetweenerBreakdown::DrawPathsAtSource( FOdysseyVectorGroupPaint* iDisplayedSc
 
     for( FInterpolatedPath& interpolatedPath : mInbetweenerTag->GetInterpolatedPathBuffer() )
     {
-        uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().size();
+        uint32 pointCount = interpolatedPath.GetInterpolatedPointBuffer().Num();
         FVector2D* pointPositionBuffer = &interpolatedPath.GetInterpolatedPointPositionBuffer()[pointCount * sourceDrawingIndex];
         float scaling = mInbetweenerTag->HasConstantWidth() ? 1.0f / ( GetSourceScalingX()
                                                                      * GetSourceScalingY() ) : 1.0f;

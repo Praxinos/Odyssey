@@ -26,27 +26,14 @@ FOdysseyVectorUndoTagRemove::FOdysseyVectorUndoTagRemove( FOdysseyVectorGroupPai
                                                         , FOdysseyVectorTag* iTag )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mTagArray.push_back( iTag );
+    mTagArray.Add( iTag );
 }
 
 FOdysseyVectorUndoTagRemove::FOdysseyVectorUndoTagRemove( FOdysseyVectorGroupPaint* iScene
-                                                        , const std::vector<FOdysseyVectorTag*>& iTagArray )
+                                                        , const TArray<FOdysseyVectorTag*>& iTagArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mTagArray( iTagArray )
 {
-}
-
-FOdysseyVectorUndoTagRemove::FOdysseyVectorUndoTagRemove( FOdysseyVectorGroupPaint* iScene
-                                                        , const std::list<FOdysseyVectorTag*>& iTagList )
-    : FOdysseyVectorUndo( iScene->GetLayer() )
-    , mTagArray()
-{
-    mTagArray.reserve( iTagList.size() );
-
-    for( FOdysseyVectorTag* tag : iTagList )
-    {
-        mTagArray.push_back( tag );
-    }
 }
 
 void

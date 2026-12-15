@@ -51,7 +51,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorGroupPaintView : publi
         virtual void ImportParamFromOtherView( UOdysseyPainterEditorVectorObjectView* iOtherView ) override;
 
     protected:
-        virtual void ImportParam( const std::list<FOdysseyVectorObject*>& iFocusedObjectList ) override;
+        virtual void ImportParam( const TArray<FOdysseyVectorObject*>& iFocusedObjectList ) override;
         virtual void ClearPropertyBits() override;
         virtual void ApplyPropertyBits( FOdysseyVectorObject* iObject ) override;
 

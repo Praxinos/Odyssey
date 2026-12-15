@@ -13,7 +13,7 @@ FOdysseyVectorUndoGroup::~FOdysseyVectorUndoGroup()
     if( mApplied )
     {
         // free memory for former buckets
-        for( int i = 0; i < mRemovedBucketArray.size(); i++ )
+        for( int i = 0; i < mRemovedBucketArray.Num(); i++ )
         {
             delete mRemovedBucketArray[i];
         }
@@ -24,15 +24,15 @@ FOdysseyVectorUndoGroup::~FOdysseyVectorUndoGroup()
         delete mAddedGroup;
     }
 
-    mAddedObjectOldParentArray.clear();
-    mAddedObjectArray.clear();
-    mRemovedBucketArray.clear();
+    mAddedObjectOldParentArray.Empty();
+    mAddedObjectArray.Empty();
+    mRemovedBucketArray.Empty();
 }
 
 FOdysseyVectorUndoGroup::FOdysseyVectorUndoGroup( FOdysseyVectorGroupPaint* iScene
                                                 , FOdysseyVectorGroup* iAddedGroup
-                                                , std::vector<FOdysseyVectorObject*>& iAddedObjectArray
-                                                , std::vector<FOdysseyVectorBucket*>& iRemovedBucketArray )
+                                                , TArray<FOdysseyVectorObject*>& iAddedObjectArray
+                                                , TArray<FOdysseyVectorBucket*>& iRemovedBucketArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mAddedGroup( iAddedGroup )
     , mScene ( iScene )
@@ -40,28 +40,28 @@ FOdysseyVectorUndoGroup::FOdysseyVectorUndoGroup( FOdysseyVectorGroupPaint* iSce
     mRemovedBucketArray = iRemovedBucketArray;
     mAddedObjectArray = iAddedObjectArray;
 
-    mAddedObjectOldParentArray.reserve( iAddedObjectArray.size() );
+    mAddedObjectOldParentArray.Reserve( iAddedObjectArray.Num() );
 
     for( FOdysseyVectorObject* vectorObject : iAddedObjectArray )
     {
-        mAddedObjectOldParentArray.push_back( vectorObject->GetOldParent() );
+        mAddedObjectOldParentArray.Add( vectorObject->GetOldParent() );
     }
 }
 
 FOdysseyVectorUndoGroup::FOdysseyVectorUndoGroup( FOdysseyVectorGroupPaint* iScene
                                                 , FOdysseyVectorGroup* iAddedGroup
-                                                , std::vector<FOdysseyVectorObject*>& iAddedObjectArray )
+                                                , TArray<FOdysseyVectorObject*>& iAddedObjectArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mAddedGroup( iAddedGroup )
     , mScene ( iScene )
 {
     mAddedObjectArray = iAddedObjectArray;
 
-    mAddedObjectOldParentArray.reserve( iAddedObjectArray.size() );
+    mAddedObjectOldParentArray.Reserve( iAddedObjectArray.Num() );
 
     for( FOdysseyVectorObject* vectorObject : iAddedObjectArray )
     {
-        mAddedObjectOldParentArray.push_back( vectorObject->GetOldParent() );
+        mAddedObjectOldParentArray.Add( vectorObject->GetOldParent() );
     }
 }
 
@@ -73,13 +73,13 @@ FOdysseyVectorUndoGroup::Apply( UObject* iIgnored )
     mScene->GetCell()->ClearObjectSelection();
 
     // destroy the former hierarchy.
-    for( int i = 0; i < mAddedObjectArray.size(); i++ )
+    for( int i = 0; i < mAddedObjectArray.Num(); i++ )
     {
         mAddedObjectOldParentArray[i]->RemoveChild( mAddedObjectArray[i] );
     }
 
     // remove all former buckets
-    for( int i = 0; i < mRemovedBucketArray.size(); i++ )
+    for( int i = 0; i < mRemovedBucketArray.Num(); i++ )
     {
         FOdysseyVectorObject* ownerObject = mRemovedBucketArray[i]->GetOwner();
 
@@ -95,7 +95,7 @@ FOdysseyVectorUndoGroup::Apply( UObject* iIgnored )
     mAddedGroup->GetOldParent()->AppendChild( mAddedGroup );
 
     // Add all children to the newly created group
-    for( int i = 0; i < mAddedObjectArray.size(); i++ )
+    for( int i = 0; i < mAddedObjectArray.Num(); i++ )
     {
         mAddedGroup->AppendChild( mAddedObjectArray[i] );
 
@@ -115,7 +115,7 @@ FOdysseyVectorUndoGroup::Revert( UObject* iIgnored )
     mScene->GetCell()->ClearObjectSelection();
 
     // Remove all children from the created group
-    for( int i = 0; i < mAddedObjectArray.size(); i++ )
+    for( int i = 0; i < mAddedObjectArray.Num(); i++ )
     {
         mAddedGroup->RemoveChild( mAddedObjectArray[i] );
     }
@@ -124,7 +124,7 @@ FOdysseyVectorUndoGroup::Revert( UObject* iIgnored )
     mAddedGroup->GetParent()->RemoveChild( mAddedGroup );
 
     // add all former buckets back
-    for( int i = 0; i < mRemovedBucketArray.size(); i++ )
+    for( int i = 0; i < mRemovedBucketArray.Num(); i++ )
     {
         FOdysseyVectorObject* ownerObject = mRemovedBucketArray[i]->GetOwner();
 
@@ -137,7 +137,7 @@ FOdysseyVectorUndoGroup::Revert( UObject* iIgnored )
     }
 
     // reconstruct the former hierarchy.
-    for( int i = 0; i < mAddedObjectArray.size(); i++ )
+    for( int i = 0; i < mAddedObjectArray.Num(); i++ )
     {
         mAddedObjectOldParentArray[i]->AppendChild( mAddedObjectArray[i] );
 

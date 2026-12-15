@@ -55,7 +55,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorTagInbetweenerView : p
     protected:
         FOdysseyPainterEditor* mEditor;
         FOdysseyVectorGroupPaint* mScene;
-        std::vector<FOdysseyVectorTagInbetweener*> mSelectedInbetweenerTagArray;
+        TArray<FOdysseyVectorTagInbetweener*> mSelectedInbetweenerTagArray;
         bool SelectionHasRoutes();
 
     public:

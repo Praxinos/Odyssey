@@ -22,7 +22,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerBreakdownAdd : public FO
         FOdysseyVectorUndoTagInbetweenerBreakdownAdd( FOdysseyVectorLayer* iSharedEnv
                                                     , FOdysseyVectorTagInbetweener* iInbetweenerTag );
         FOdysseyVectorUndoTagInbetweenerBreakdownAdd( FOdysseyVectorLayer* iSharedEnv
-                                                    , const std::list<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList );
+                                                    , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -37,5 +37,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerBreakdownAdd : public FO
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotTagInbetweener> mInbetweenerTagSnapshotBuffer;
+        TArray<FSnapshotTagInbetweener> mInbetweenerTagSnapshotBuffer;
 };

@@ -6,7 +6,6 @@
 #include "CoreMinimal.h"
 #include "Widgets/Views/STreeView.h"
 
-#include <list>
 
 class FOdysseyPainterEditor;
 class FOdysseyVectorGroupPaint;

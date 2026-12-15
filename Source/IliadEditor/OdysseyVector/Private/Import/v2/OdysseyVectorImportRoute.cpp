@@ -67,9 +67,9 @@ FOdysseyVectorImportV2::ReadRoute( FInbetweenerRoute& iRoute
                     // Note: there are as many trajectories as breakdowns
                     for( FInbetweenerTrajectory& trajectory : iRoute.GetTrajectoryBuffer() )
                     {
-                        std::vector<FInbetweenerWaypoint>& waypointBuffer = trajectory.GetWaypointBuffer();
+                        TArray<FInbetweenerWaypoint>& waypointBuffer = trajectory.GetWaypointBuffer();
 
-                        for( uint32 i = 0; i < waypointBuffer.size(); i++ )
+                        for( int32 i = 0; i < waypointBuffer.Num(); i++ )
                         {
                             float ratio;
 

@@ -18,7 +18,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoApplyTransformations : public FOdyssey
     public:
         ~FOdysseyVectorUndoApplyTransformations();
         FOdysseyVectorUndoApplyTransformations( FOdysseyVectorGroupPaint* iScene
-                                              , std::list<FOdysseyVectorObject*>& iObjectList );
+                                              , TArray<FOdysseyVectorObject*>& iObjectList );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -30,5 +30,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoApplyTransformations : public FOdyssey
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotObject*> mObjectSnapshotArray;
+        TArray<FSnapshotObject*> mObjectSnapshotArray;
 };

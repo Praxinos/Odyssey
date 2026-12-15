@@ -19,8 +19,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorPoint
         static uint32 StaticClass() { return mStaticClass; };
         virtual uint32 GetClass() { return mStaticClass; };
 
-        static void ArrayToVertexArray( std::vector<FOdysseyVectorPoint*>& iPointArray
-                                      , std::vector<FOdysseyVectorVertex*>& oVertexArray );
+        static void ArrayToVertexArray( TArray<FOdysseyVectorPoint*>& iPointArray
+                                      , TArray<FOdysseyVectorVertex*>& oVertexArray );
 
         /**
          * @brief Destructor.

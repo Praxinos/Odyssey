@@ -15,7 +15,7 @@ FOdysseyVectorUndoObjectAdd::~FOdysseyVectorUndoObjectAdd()
     }
     else
     {
-        for( int i = 0; i < mObjectArray.size(); i++ )
+        for( int i = 0; i < mObjectArray.Num(); i++ )
         {
             delete mObjectArray[i];
         }
@@ -27,17 +27,17 @@ FOdysseyVectorUndoObjectAdd::FOdysseyVectorUndoObjectAdd( FOdysseyVectorGroupPai
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mScene ( iScene )
 {
-    mObjectArray.push_back( iObject );
+    mObjectArray.Add( iObject );
 }
 
 FOdysseyVectorUndoObjectAdd::FOdysseyVectorUndoObjectAdd( FOdysseyVectorGroupPaint* iScene
-                                                        , std::list<FOdysseyVectorObject*>& iObjectList )
+                                                        , TArray<FOdysseyVectorObject*>& iObjectList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mScene ( iScene )
 {
     for( FOdysseyVectorObject* object : iObjectList )
     {
-        mObjectArray.push_back( object );
+        mObjectArray.Add( object );
     }
 }
 
@@ -47,7 +47,7 @@ FOdysseyVectorUndoObjectAdd::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mObjectArray.size(); i++ )
+    for( int i = 0; i < mObjectArray.Num(); i++ )
     {
         mParentArray[i]->AppendChild( mObjectArray[i] );
     }
@@ -62,11 +62,11 @@ FOdysseyVectorUndoObjectAdd::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    if( mObjectArray.size() )
+    if( mObjectArray.Num() )
     {
-        mParentArray.resize( mObjectArray.size() );
+        mParentArray.SetNumZeroed( mObjectArray.Num() );
 
-        for( int i = 0; i < mObjectArray.size(); i++ )
+        for( int i = 0; i < mObjectArray.Num(); i++ )
         {
             mParentArray[i] = mObjectArray[i]->GetParent();
 

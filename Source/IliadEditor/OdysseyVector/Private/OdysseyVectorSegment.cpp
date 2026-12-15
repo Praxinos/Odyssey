@@ -33,10 +33,10 @@ FOdysseyVectorSegment::FOdysseyVectorSegment( FOdysseyVectorObject* iOwner
 uint32
 FOdysseyVectorSegment::GetFractionCount()
 {
-    return mFractionCache.size();
+    return mFractionCache.Num();
 }
 
-std::vector<FOdysseyVectorFraction>&
+TArray<FOdysseyVectorFraction>&
  FOdysseyVectorSegment::GetFractionCache()
 {
     return mFractionCache;
@@ -45,7 +45,7 @@ std::vector<FOdysseyVectorFraction>&
 FVector2D
 FOdysseyVectorSegment::GetFractionCacheStartPointInParent()
 {
-    if( mFractionCache.size() )
+    if( mFractionCache.Num() )
     {
         uint32 index = 0;
 
@@ -59,9 +59,9 @@ FOdysseyVectorSegment::GetFractionCacheStartPointInParent()
 FVector2D
 FOdysseyVectorSegment::GetFractionCacheEndPointInParent()
 {
-    if( mFractionCache.size() )
+    if( mFractionCache.Num() )
     {
-        uint32 index = mFractionCache.size() - 1;
+        uint32 index = mFractionCache.Num() - 1;
 
         return FVector2D( mFractionCache[index].pointCoordsInParent[1].X
                         , mFractionCache[index].pointCoordsInParent[1].Y );
@@ -73,10 +73,10 @@ FOdysseyVectorSegment::GetFractionCacheEndPointInParent()
 FOdysseyVectorIntersection*
 FOdysseyVectorSegment::GetClosestIntersection( FOdysseyVectorVertex* iVertex )
 {
-    if( mIntersectionList.size() )
+    if( mIntersectionList.Num() )
     {
-        return ( mPoint[0] == iVertex ) ? mIntersectionList.front()
-                                        : mIntersectionList.back();
+        return ( mPoint[0] == iVertex ) ? mIntersectionList[0]
+                                        : mIntersectionList.Last();
     }
 
     return nullptr;
@@ -87,41 +87,42 @@ FOdysseyVectorSegment::DrawFractionCache( BLContext* iBLContext
                                         , FOdysseyVectorEngine* iVectorEngine )
 {
     const BLMatrix2D worldMatrix = iBLContext->user_transform();
-    std::vector<BLPoint>& pointPool = iVectorEngine->GetBLPointPool( ( mFractionCache.size() * 2 ) + 2 );
+    TArray<BLPoint>& pointPool = iVectorEngine->GetBLPointPool( ( mFractionCache.Num() * 2 ) + 2 );
     uint32 j = 0;
 
     iBLContext->set_stroke_width( 1.0f );
     // for filled overlaps
     iBLContext->set_fill_rule( BL_FILL_RULE_NON_ZERO );
 
-    for ( std::vector<FOdysseyVectorFraction>::iterator it = mFractionCache.begin(); it != mFractionCache.end(); ++it, j++ )
+    for ( int32 i = 0; i < mFractionCache.Num(); i++, j++ )
     {
-        FOdysseyVectorFraction& fraction = *it;
+        FOdysseyVectorFraction& fraction = mFractionCache[i];
 
         pointPool[j].x = fraction.polygon.point[1].X;
         pointPool[j].y = fraction.polygon.point[1].Y;
     }
 
-    pointPool[j].x = mFractionCache.back().polygon.point[2].X;
-    pointPool[j].y = mFractionCache.back().polygon.point[2].Y;
+    pointPool[j].x = mFractionCache.Last().polygon.point[2].X;
+    pointPool[j].y = mFractionCache.Last().polygon.point[2].Y;
 
     j++;
 
-    for ( std::vector<FOdysseyVectorFraction>::reverse_iterator it = mFractionCache.rbegin(); it != mFractionCache.rend(); ++it, j++ )
+    // reverse order
+    for ( int32 i = mFractionCache.Num() - 1; i >= 0; i--, j++ )
     {
-        FOdysseyVectorFraction& fraction = *it;
+        FOdysseyVectorFraction& fraction = mFractionCache[i];
 
         pointPool[j].x = fraction.polygon.point[4].X;
         pointPool[j].y = fraction.polygon.point[4].Y;
     }
 
-    pointPool.back().x = mFractionCache.front().polygon.point[5].X;
-    pointPool.back().y = mFractionCache.front().polygon.point[5].Y;
+    pointPool.Last().x = mFractionCache[0].polygon.point[5].X;
+    pointPool.Last().y = mFractionCache[0].polygon.point[5].Y;
 
-    iBLContext->fill_polygon( &pointPool[0], pointPool.size() );
+    iBLContext->fill_polygon( pointPool.GetData(), pointPool.Num() );
 
 #ifdef UNUSED
-    for ( int i = 0; i < mFractionCache.size(); i++ )
+    for ( int i = 0; i < mFractionCache.Num(); i++ )
     {
         BLPoint pt[6] = { { mFractionCache[i].polygon.point[0].X, mFractionCache[i].polygon.point[0].Y }
                         , { mFractionCache[i].polygon.point[1].X, mFractionCache[i].polygon.point[1].Y }
@@ -149,7 +150,7 @@ FOdysseyVectorSegment::DrawFractionCache( BLContext* iBLContext
     iBLContext->reset_transform();
     iBLContext->set_stroke_width( 3.0f ); // 1 pixel is not enough due to antialiasing. Lets go with 3
 
-    for ( int i = 1; i < mFractionCache.size(); i++ )
+    for ( int i = 1; i < mFractionCache.Num(); i++ )
     {
         BLPath thinLine;
 
@@ -310,8 +311,8 @@ FOdysseyVectorSegment::ProjectConstrained( const FVector2D& iPoint
 void
 FOdysseyVectorSegment::Split( const FVector2D& iPoint
                             , double iPoinT
-                            , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                            , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray )
+                            , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                            , TArray<FOdysseyVectorSegment*>& oNewSegmentArray )
 {
     /** unimplemented */
 }
@@ -342,18 +343,18 @@ FOdysseyVectorSegment::GetOwner()
 
 void
 FOdysseyVectorSegment::CreateSections( FOdysseyVectorObject* iSectionOwner
-                                     , std::vector<FOdysseyVectorSection>& iSectionBuffer
+                                     , TArray<FOdysseyVectorSection>& iSectionBuffer
                                      , bool iStitchShortSections
-                                     , std::vector<FOdysseyVectorSection*>* iShortSectionArray )
+                                     , TArray<FOdysseyVectorSection*>* iShortSectionArray )
 {
-    std::list<FOdysseyVectorIntersection*>& intersectionList = mIntersectionList;
+    TArray<FOdysseyVectorIntersection*>& intersectionList = mIntersectionList;
     FOdysseyVectorVertex* segmentVertex0 = GetVertex(0);
     FOdysseyVectorVertex* segmentVertex1 = GetVertex(1);
     FOdysseyVectorVertex* sectionVertex0 = segmentVertex0;
     double sectionVertex0T = 0.0f;
-    FOdysseyVectorSection* sectionBufferStart = &iSectionBuffer[iSectionBuffer.size()];
+    FOdysseyVectorSection* sectionBufferStart = iSectionBuffer.GetData() + iSectionBuffer.Num();
 
-    if( intersectionList.size() )
+    if( intersectionList.Num() )
     {
         for( FOdysseyVectorIntersection* intersection : intersectionList )
         {
@@ -361,49 +362,51 @@ FOdysseyVectorSegment::CreateSections( FOdysseyVectorObject* iSectionOwner
             double sectionVertex1T = intersection->GetSegmentT();
             // constructor also links sections to the vertex
 
-            iSectionBuffer.emplace_back( iSectionOwner
-                                       , this
-                                       , sectionVertex0
-                                       , sectionVertex1
-                                       , sectionVertex0T
-                                       , sectionVertex1T
-                                       , iStitchShortSections
-                                       , iShortSectionArray );
+            iSectionBuffer.Emplace( iSectionOwner
+                                  , this
+                                  , sectionVertex0
+                                  , sectionVertex1
+                                  , sectionVertex0T
+                                  , sectionVertex1T
+                                  , iStitchShortSections
+                                  , iShortSectionArray );
 
             sectionVertex0 = sectionVertex1;
             sectionVertex0T = sectionVertex1T;
         }
     }
 
-    iSectionBuffer.emplace_back( iSectionOwner
-                               , this
-                               , sectionVertex0
-                               , segmentVertex1 // segment's second end point
-                               , sectionVertex0T
-                               , 1.0f
-                               , iStitchShortSections
-                               , iShortSectionArray );
+    iSectionBuffer.Emplace( iSectionOwner
+                          , this
+                          , sectionVertex0
+                          , segmentVertex1 // segment's second end point
+                          , sectionVertex0T
+                          , 1.0f
+                          , iStitchShortSections
+                          , iShortSectionArray );
 }
 
 void
 FOdysseyVectorSegment::AddIntersection ( FOdysseyVectorIntersection* iIntersection )
 {
-    std::list<FOdysseyVectorIntersection*>::iterator it = std::find_if ( mIntersectionList.begin()
-                                                                       , mIntersectionList.end()
-                                                                       , [ this
-                                                                         , iIntersection ]( FOdysseyVectorIntersection* intersection )
-                                                                        {
+    // keep the list sorted by T: insert before the first intersection further along the segment
+    int32 index = mIntersectionList.IndexOfByPredicate( [ iIntersection ]( FOdysseyVectorIntersection* intersection )
+                                                        {
+                                                            return ( intersection->GetSegmentT() > iIntersection->GetSegmentT() );
+                                                        } );
 
-                                                                            return ( intersection->GetSegmentT() > iIntersection->GetSegmentT() );
-                                                                        } );
+    if( index == INDEX_NONE )
+    {
+        index = mIntersectionList.Num();
+    }
 
-    mIntersectionList.insert( it, iIntersection );
+    mIntersectionList.Insert( iIntersection, index );
 }
 
 void
 FOdysseyVectorSegment::RemoveIntersection ( FOdysseyVectorIntersection* iIntersection )
 {
-    mIntersectionList.remove( iIntersection );
+    mIntersectionList.Remove( iIntersection );
 }
 
 void
@@ -442,7 +445,7 @@ FOdysseyVectorSegment::GetSectionBuffer()
 void
 FOdysseyVectorSegment::ClearIntersections( FOdysseyVectorSection* iSectionBuffer, uint32 iSectionCount )
 {
-    mIntersectionList.clear();
+    mIntersectionList.Empty();
 
     mIntersectionSlotCount = 0;
 
@@ -482,7 +485,7 @@ FOdysseyVectorSegment::Update( uint32 iUpdateFlags )
     mLength = FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
 }
 
-std::list<FOdysseyVectorIntersection*>&
+TArray<FOdysseyVectorIntersection*>&
 FOdysseyVectorSegment::GetIntersectionList()
 {
     return mIntersectionList;
@@ -584,14 +587,14 @@ FOdysseyVectorSegment::GetBBoxInParent()
     return mBBoxInParent;
 }
 
-std::vector<FOdysseyVectorPoint>&
+TArray<FOdysseyVectorPoint>&
 FOdysseyVectorSegment::GetFractionPointBuffer()
 {
     return mFractionPointBuffer;
 }
 
 void
-FOdysseyVectorSegment::SetPressureProfile( const std::vector<double>& iPressureProfile )
+FOdysseyVectorSegment::SetPressureProfile( const TArray<double>& iPressureProfile )
 {
     mPressureProfile = iPressureProfile;
 }
@@ -599,12 +602,12 @@ FOdysseyVectorSegment::SetPressureProfile( const std::vector<double>& iPressureP
 void
 FOdysseyVectorSegment::ClearPressureProfile()
 {
-    mPressureProfile.clear();
+    mPressureProfile.Empty();
 }
 
 /*
 void
-FOdysseyVectorSegment::BuildExplorationPairs( std::vector<FExplorationPair>& iExplorationPairsArray )
+FOdysseyVectorSegment::BuildExplorationPairs( TArray<FExplorationPair>& iExplorationPairsArray )
 {
     GetVertex(0)->BuildExplorationPairs( iExplorationPairsArray );
     GetVertex(1)->BuildExplorationPairs( iExplorationPairsArray );

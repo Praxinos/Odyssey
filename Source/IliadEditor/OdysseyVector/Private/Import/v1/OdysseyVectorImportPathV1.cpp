@@ -11,7 +11,7 @@
 
 void
 FOdysseyVectorImportV1::ReadPathGeometryCubicSegments( FOdysseyVectorPath& iPath
-                                                     , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                                     , TArray<FOdysseyVectorVertex*>& vertexArray
                                                      , FArchive &Ar )
 {
     uint32 segmentCount;
@@ -53,7 +53,7 @@ FOdysseyVectorImportV1::ReadPathGeometryCubicSegments( FOdysseyVectorPath& iPath
 
 void
 FOdysseyVectorImportV1::ReadPathGeometryVertices( FOdysseyVectorPath& iPath
-                                                , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                                , TArray<FOdysseyVectorVertex*>& vertexArray
                                                 , FArchive &Ar )
 {
     uint32 vertexCount;
@@ -76,14 +76,14 @@ FOdysseyVectorImportV1::ReadPathGeometryVertices( FOdysseyVectorPath& iPath
         iPath.AddVertex( cubicVertex );
 
         // indexation required for creating segments
-        vertexArray.push_back( cubicVertex );
+        vertexArray.Add( cubicVertex );
     }
 }
 
 void
 FOdysseyVectorImportV1::ReadPath( FOdysseyVectorPath& iPath, uint64 iChunkEnd, FArchive &Ar )
 {
-    std::vector<FOdysseyVectorVertex*> vertexArray;
+    TArray<FOdysseyVectorVertex*> vertexArray;
 
     FOdysseyFile::ReadChunks( iChunkEnd
                             , Ar

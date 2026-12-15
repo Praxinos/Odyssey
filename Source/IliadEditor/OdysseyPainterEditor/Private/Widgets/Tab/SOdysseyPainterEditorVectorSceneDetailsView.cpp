@@ -122,9 +122,9 @@ SOdysseyPainterEditorVectorSceneDetailsView::Update()
     else
     {
         // defaults to scene
-        std::list<FOdysseyVectorObject*>& sceneAsList = scene->GetCell()->GetChildrenList();
-        std::list<FOdysseyVectorObject*>& selectedObjectList = scene->GetCell()->GetSelectedObjectList();
-        std::list<FOdysseyVectorObject*>& focusedObjectList = selectedObjectList.size() ? selectedObjectList
+        TArray<FOdysseyVectorObject*>& sceneAsList = scene->GetCell()->GetChildrenList();
+        TArray<FOdysseyVectorObject*>& selectedObjectList = scene->GetCell()->GetSelectedObjectList();
+        TArray<FOdysseyVectorObject*>& focusedObjectList = selectedObjectList.Num() ? selectedObjectList
                                                                                         : sceneAsList;
         uint32 objectClass = FOdysseyVectorObject::GetCommonClass( focusedObjectList );
 
@@ -278,9 +278,9 @@ SOdysseyPainterEditorVectorSceneDetailsView::PropertyValueChanged( const FProper
         UnbindLayerDelegates();
 
         // defaults to scene
-        std::list<FOdysseyVectorObject*>& sceneAsList = scene->GetCell()->GetChildrenList();
-        std::list<FOdysseyVectorObject*>& selectedObjectList = scene->GetCell()->GetSelectedObjectList();
-        std::list<FOdysseyVectorObject*>& focusedObjectList = selectedObjectList.size() ? selectedObjectList
+        TArray<FOdysseyVectorObject*>& sceneAsList = scene->GetCell()->GetChildrenList();
+        TArray<FOdysseyVectorObject*>& selectedObjectList = scene->GetCell()->GetSelectedObjectList();
+        TArray<FOdysseyVectorObject*>& focusedObjectList = selectedObjectList.Num() ? selectedObjectList
                                                                                         : sceneAsList;
         // needed for valid GUndo pointer
         GEditor->BeginTransaction(LOCTEXT("vector-object.transaction.property-changed","Property Changed"));

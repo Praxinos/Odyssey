@@ -146,7 +146,7 @@ void
 SOdysseyAnimationLayerImageVectorTimelineInbetweening::OnSelectionChanged( TSharedPtr<FInbetweeningListViewItem> iItem
                                                                          , ESelectInfo::Type SelectInfo )
 {
-    std::list<FOdysseyVectorCell*> cellList;
+    TArray<FOdysseyVectorCell*> cellList;
 
     UnbindLayerDelegates();
 
@@ -156,9 +156,9 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::OnSelectionChanged( TShar
         {
             FOdysseyVectorCell* cell = item->GetInbetweenerTag()->GetOwner()->GetCell();
 
-            if( std::find( cellList.begin(), cellList.end(), cell ) == cellList.end() )
+            if( cellList.Contains( cell ) == false )
             {
-                cellList.push_back( cell );
+                cellList.Add( cell );
             }
         }
 
@@ -268,11 +268,11 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::OnContextMenuOpening()
 }
 
 void
-SOdysseyAnimationLayerImageVectorTimelineInbetweening::GetSelectedInbetweenerTags( std::list<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList )
+SOdysseyAnimationLayerImageVectorTimelineInbetweening::GetSelectedInbetweenerTags( TArray<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList )
 {
     FOdysseyVectorLayer* vectorLayer = mAnimationLayerImageVector->GetVectorLayer().Get();
 
-    oSelectedInbetweenerTagList.clear();
+    oSelectedInbetweenerTagList.Empty();
 
     // I could not make it work using SListView SelectedItems methods, for some reason. So I use the SharedEnv
     for( FOdysseyVectorTag* tag : vectorLayer->GetSharedTagList() )
@@ -283,7 +283,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::GetSelectedInbetweenerTag
 
             if( tag->GetOwner()->IsSelected() )
             {
-                oSelectedInbetweenerTagList.push_back( inbetweenerTag );
+                oSelectedInbetweenerTagList.Add( inbetweenerTag );
             }
         }
     }
@@ -298,12 +298,12 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::AddBreakdown()
         return;
 
     int breakdownCellIndex = cell->GetIndexInLayer();
-    std::list<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
-    std::list<FOdysseyVectorEngine*> engineList;
+    TArray<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
+    TArray<FOdysseyVectorEngine*> engineList;
 
     GetSelectedInbetweenerTags( selectedInbetweenerTagList );
 
-    if( selectedInbetweenerTagList.size() )
+    if( selectedInbetweenerTagList.Num() )
     {
         FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagInbetweenerBreakdownAdd( mAnimationLayerImageVector->GetVectorLayer().Get()
                                                                                    , selectedInbetweenerTagList );
@@ -357,11 +357,11 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::RemoveBreakdown()
         return;
 
     int breakdownCellIndex = cell->GetIndexInLayer();
-    std::list<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
+    TArray<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
 
     GetSelectedInbetweenerTags( selectedInbetweenerTagList );
 
-    if( selectedInbetweenerTagList.size() )
+    if( selectedInbetweenerTagList.Num() )
     {
         FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagInbetweenerBreakdownRemove( mAnimationLayerImageVector->GetVectorLayer().Get()
                                                                                       , selectedInbetweenerTagList );
@@ -391,7 +391,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::RemoveBreakdown()
             int32 drawingIndex = inbetweenerTag->GetDrawingIndexFromCellIndex( breakdownCellIndex );
             FInbetweenerBreakdown* breakdown = inbetweenerTag->GetBreakdown( drawingIndex, false );
 
-            if( inbetweenerTag->GetBreakdownList().size() > 1 )
+            if( inbetweenerTag->GetBreakdownList().Num() > 1 )
             {
                 if( breakdown )
                 {
@@ -421,8 +421,8 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::ShowHideTarget()
     UnbindLayerDelegates();
 
     int breakdownCellIndex = cell->GetIndexInLayer();
-    std::list<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
-    std::list<FInbetweenerBreakdown*> breakdownList;
+    TArray<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
+    TArray<FInbetweenerBreakdown*> breakdownList;
 
     GetSelectedInbetweenerTags( selectedInbetweenerTagList );
 
@@ -434,11 +434,11 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::ShowHideTarget()
 
         if( breakdown )
         {
-            breakdownList.push_back( breakdown );
+            breakdownList.Add( breakdown );
         }
     }
 
-    if( breakdownList.size() )
+    if( breakdownList.Num() )
     {
         //---------- needed for undos-----------//
         GEditor->BeginTransaction(LOCTEXT("vector-timeline.transaction.remove-breakdown", "Remove Breakdown"));
@@ -503,7 +503,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::BindLayerDelegates()
 void
 SOdysseyAnimationLayerImageVectorTimelineInbetweening::ChangeDirection()
 {
-    std::list<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
+    TArray<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
 
     UnbindLayerDelegates();
 

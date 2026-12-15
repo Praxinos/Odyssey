@@ -407,18 +407,18 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseUpVectorCreateBucket( FOdysse
                                                                        , const FOdysseyPoint& iPointInTexture
                                                                        , const FKey& iKey )
 {
-    std::vector<FOdysseyVectorBucket*> addedBucketArray;
-    std::vector<FOdysseyVectorBucket*> paramBucketArray;
-    std::vector<FOdysseyVectorCycle*> pickedCycleArray;
+    TArray<FOdysseyVectorBucket*> addedBucketArray;
+    TArray<FOdysseyVectorBucket*> paramBucketArray;
+    TArray<FOdysseyVectorCycle*> pickedCycleArray;
 
     mBucketHUD->PickCycles( iPointInTexture.x
                           , iPointInTexture.y
                           , pickedCycleArray );
 
-    if( pickedCycleArray.size() )
+    if( pickedCycleArray.Num() )
     {
-        addedBucketArray.reserve( pickedCycleArray.size() );
-        paramBucketArray.reserve( pickedCycleArray.size() );
+        addedBucketArray.Reserve( pickedCycleArray.Num() );
+        paramBucketArray.Reserve( pickedCycleArray.Num() );
 
         for(FOdysseyVectorCycle* cycle : pickedCycleArray )
         {
@@ -437,10 +437,10 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseUpVectorCreateBucket( FOdysse
 
                 paintGroup->AddBucket( bucket );
 
-                addedBucketArray.push_back( bucket );
+                addedBucketArray.Add( bucket );
             }
 
-            paramBucketArray.push_back( bucket );
+            paramBucketArray.Add( bucket );
         }
     }
     // No cycles picked, we create an orphan bucket
@@ -450,19 +450,19 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseUpVectorCreateBucket( FOdysse
         if (!cell)
             return;
 
-        std::list<FOdysseyVectorObject*>& selectedObjectList = cell->GetSelectedObjectList();
-        std::list<FOdysseyVectorGroupPaint*> selectedPaintGroupList;
+        TArray<FOdysseyVectorObject*>& selectedObjectList = cell->GetSelectedObjectList();
+        TArray<FOdysseyVectorGroupPaint*> selectedPaintGroupList;
         for (FOdysseyVectorObject* vectorObject : selectedObjectList)
         {
             if(vectorObject->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ))
             {
                 FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(vectorObject);
-                selectedPaintGroupList.push_back(paintGroup);
+                selectedPaintGroupList.Add(paintGroup);
             }
         }
 
-        if (selectedPaintGroupList.size() == 0)
-            selectedPaintGroupList.push_back(iScene);
+        if (selectedPaintGroupList.Num() == 0)
+            selectedPaintGroupList.Add(iScene);
 
         for( FOdysseyVectorGroupPaint* paintGroup : selectedPaintGroupList )
         {
@@ -475,8 +475,8 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseUpVectorCreateBucket( FOdysse
 
             paintGroup->AddBucket( bucket );
 
-            addedBucketArray.push_back( bucket );
-            paramBucketArray.push_back( bucket );
+            addedBucketArray.Add( bucket );
+            paramBucketArray.Add( bucket );
         }
     }
 
@@ -496,7 +496,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseUpVectorCreateBucket( FOdysse
     }
     GEditor->EndTransaction();
 
-    for( int i = 0; i < paramBucketArray.size(); i++ )
+    for( int i = 0; i < paramBucketArray.Num(); i++ )
     {
         SetBucketColor( paramBucketArray[i] );
     }

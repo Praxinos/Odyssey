@@ -48,12 +48,12 @@ class ODYSSEYPAINTEREDITOR_API FPointQuadTree
        ~FPointQuadTree();
        FPointQuadTree( const FBox2D& iRect
                      , uint32 iMaxPointsPerQuad
-                     , std::vector<FPointQuadTreeEntry>& iPointQuadTreeEntryArray
+                     , TArray<FPointQuadTreeEntry>& iPointQuadTreeEntryArray
                      , uint32 iDepth
                      , uint32 iMaxDepth );
 
         void Build( uint32 iMaxPointsPerQuad
-                     , std::vector<FPointQuadTreeEntry>& iParentPointQuadTreeEntryArray
+                     , TArray<FPointQuadTreeEntry>& iParentPointQuadTreeEntryArray
                      , uint32 iDepth
                      , uint32 iMaxDepth );
         void Draw( BLContext* iBLContext
@@ -62,9 +62,9 @@ class ODYSSEYPAINTEREDITOR_API FPointQuadTree
         void PickPoints( double iWorldX
                        , double iWorldY
                        , double iSelectionRadius
-                       , std::vector<FOdysseyVectorPoint*>& oPickedPointArray );
+                       , TArray<FOdysseyVectorPoint*>& oPickedPointArray );
     private:
-        std::vector<FPointQuadTreeEntry> mPointQuadTreeEntryArray;
+        TArray<FPointQuadTreeEntry> mPointQuadTreeEntryArray;
         FPointQuadTree* mChildren[4];
         FBox2D mRect = FBox2D( ForceInit );
 };
@@ -124,13 +124,13 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
 
         FSelectionBox& GetSelectionBox();
 
-        std::list<FInbetweenerBreakdown*>& GetSelectedBreakdownList();
-        std::list<FOdysseyVectorTagInbetweener*>& GetSelectedInbetweenerTagList();
+        TArray<FInbetweenerBreakdown*>& GetSelectedBreakdownList();
+        TArray<FOdysseyVectorTagInbetweener*>& GetSelectedInbetweenerTagList();
 
         void PickPoints( double iWorldX
                        , double iWorldY
                        , double iSelectionRadius
-                       , std::vector<FOdysseyVectorPoint*>& oPickedPointArray );
+                       , TArray<FOdysseyVectorPoint*>& oPickedPointArray );
 
         void MakePointQuadTree( bool iFocusedObjectsOnly
                               , uint64 iHUDFlags );
@@ -140,8 +140,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
                            , double iWorldX
                            , double iWorldY
                            , double iSelectionRadius
-                           , std::vector<FOdysseyVectorVertex*>& oPickedVertexArray
-                           , std::vector<FOdysseyVectorHandleSegment*>& oPickedHandleArray
+                           , TArray<FOdysseyVectorVertex*>& oPickedVertexArray
+                           , TArray<FOdysseyVectorHandleSegment*>& oPickedHandleArray
                            , uint64 iSelectionFlags );
         FVector2D TextureToHUD( const FVector2D& iPosition );
         FVector2D TextureToHUD( double iX, double iY );
@@ -154,7 +154,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
                            , uint64 iTargetExtraHUDFlags );
 
         void DrawSectionArray( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                             , std::vector<FOdysseyVectorSection*>& isectionArray
+                             , TArray<FOdysseyVectorSection*>& isectionArray
                              , const FLinearColor& fgColor
                              , const FLinearColor& bgColor
                              , uint64 iHUDFlags );
@@ -289,8 +289,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
                      , const FLinearColor& iColor );
 
         void DrawBatchedLines( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                             , const std::vector<BatchedLine>& iLineBuffer
-                             , const std::vector<FVector2D>& iPointBuffer
+                             , const TArray<BatchedLine>& iLineBuffer
+                             , const TArray<FVector2D>& iPointBuffer
                              , const FLinearColor& iColor
                              , float iThickness );
         FBox2D BBoxToHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams
@@ -310,11 +310,11 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
                           , FOdysseyVectorObject* iObj
                           , const BLImage& iHUDMaskImage
                           , const FBox2D& iHUDRoi
-                          , std::vector<FOdysseyVectorObject*>& oSelectedObjectArray );
+                          , TArray<FOdysseyVectorObject*>& oSelectedObjectArray );
         bool Pick( FOdysseyVectorGroupPaint* iScene
                  , const BLImage& iHUDMaskImage
                  , const FBox2D& iHUDRoi
-                 , std::vector<FOdysseyVectorObject*>& oPickedObjectArray );
+                 , TArray<FOdysseyVectorObject*>& oPickedObjectArray );
 
     protected:
         void UpdateSelectionBoxVertexMode();
@@ -351,8 +351,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorBaseToolHUD : public F
     protected:
         UOdysseyPainterEditorVectorBaseTool* mBaseTool;
         FSelectionBox mSelectionBox;
-        std::list<FInbetweenerBreakdown*> mSelectedBreakdownList;
-        std::list<FOdysseyVectorTagInbetweener*> mSelectedInbetweenerTagList;
+        TArray<FInbetweenerBreakdown*> mSelectedBreakdownList;
+        TArray<FOdysseyVectorTagInbetweener*> mSelectedInbetweenerTagList;
         TObjectPtr<UTexture> mVertexTexture;
         TObjectPtr<UTexture> mVertexContourTexture;
         TObjectPtr<UTexture> mHandleTexture;

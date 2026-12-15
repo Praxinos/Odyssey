@@ -25,8 +25,8 @@ FOdysseyPainterEditorVectorPathSmoothToolHUD::Reset()
 {
     uint64 hudFlags = mPathSmoothTool->GetEditor()->GetVectorHUDFlags();
 
-    mPickedPointArray.clear();
-    mPickedPointArray.reserve( 50 );
+    mPickedPointArray.Empty();
+    mPickedPointArray.Reserve( 50 );
 
     MakePointQuadTree( false, hudFlags );
 
@@ -85,12 +85,12 @@ FOdysseyPainterEditorVectorPathSmoothToolHUD::SetCursorPosition( double iWorldX,
 {
     FOdysseyPainterEditorVectorBaseToolHUD::SetCursorPosition( iWorldX, iWorldY );
 
-    mPickedPointArray.clear();
+    mPickedPointArray.Empty();
 
     PickPoints( iWorldX, iWorldY, mPathSmoothTool->PickingRadius, mPickedPointArray );
 }
 
-std::vector<FOdysseyVectorPoint*>&
+TArray<FOdysseyVectorPoint*>&
 FOdysseyPainterEditorVectorPathSmoothToolHUD::GetPickedPointArray()
 {
     return mPickedPointArray;

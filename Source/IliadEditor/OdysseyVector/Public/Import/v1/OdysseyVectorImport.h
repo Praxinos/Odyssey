@@ -18,8 +18,8 @@ class FOdysseyVectorBucket;
 namespace FOdysseyVectorImportV1
 {
     void ODYSSEYVECTOR_API Read( FOdysseyVectorGroupPaint* iScene, FArchive &Ar, uint64 iChunkEnd );
-    void ODYSSEYVECTOR_API ReadObjectsDeclare( std::vector<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar );
-    void ODYSSEYVECTOR_API ReadObjectsDefine( std::vector<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar );
+    void ODYSSEYVECTOR_API ReadObjectsDeclare( TArray<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar );
+    void ODYSSEYVECTOR_API ReadObjectsDefine( TArray<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar );
     void ODYSSEYVECTOR_API ReadPath( FOdysseyVectorPath& iPath, uint64 iChunkEnd, FArchive &Ar );
     void ODYSSEYVECTOR_API ReadGroupPaint( FOdysseyVectorGroupPaint& iPaintGroup, uint64 iChunkEnd, FArchive &Ar );
     void ODYSSEYVECTOR_API ReadBucket( FOdysseyVectorBucket& iBucket, uint64 iChunkEnd, FArchive &Ar );
@@ -28,10 +28,10 @@ namespace FOdysseyVectorImportV1
 
     void ReadBucketEntry( FOdysseyVectorBucket& iBucket, uint64 iChunkEnd, FArchive &Ar );
     void ReadPathGeometryVertices( FOdysseyVectorPath& iPath
-                                 , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                 , TArray<FOdysseyVectorVertex*>& vertexArray
                                  , FArchive &Ar );
     void ReadPathGeometryCubicSegments( FOdysseyVectorPath& iPath
-                                      , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                      , TArray<FOdysseyVectorVertex*>& vertexArray
                                       , FArchive &Ar );
     void ReadObjectsDefineObjectBucket( FOdysseyVectorBucket& iBucket
                                       , uint64 iChunkEnd

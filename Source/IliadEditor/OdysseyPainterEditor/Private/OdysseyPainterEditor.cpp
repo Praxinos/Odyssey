@@ -1714,7 +1714,7 @@ FOdysseyPainterEditor::SendBackward( FOdysseyPainterEditor* iEditor, FOdysseyVec
 void
 FOdysseyPainterEditor::ApplyTransformations( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectList;
 
     // concerns only top-most objects of a branch, including the scene
     iScene->GetCell()->GetFocusedAncestorList( objectList );
@@ -1748,9 +1748,9 @@ FOdysseyPainterEditor::ApplyTransformations( FOdysseyPainterEditor* iEditor, FOd
 void
 FOdysseyPainterEditor::MakePaintGroup( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorBucket*> removedBucketArray;
-    std::vector<FOdysseyVectorObject*> cubicPathArray;
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorBucket*> removedBucketArray;
+    TArray<FOdysseyVectorObject*> cubicPathArray;
+    TArray<FOdysseyVectorObject*> objectList;
     FOdysseyVectorGroupPaint* paintGroup;
 
     // concerns all selected objects of a branch but the scene
@@ -1801,7 +1801,7 @@ FOdysseyPainterEditor::Ungroup( FOdysseyPainterEditor* iEditor, FOdysseyVectorGr
             FOdysseyVectorGroup* group = static_cast<FOdysseyVectorGroup*>( selectedObject );
             FOdysseyVectorObject* groupParent = group->GetParent();
             // we work on a copy of the list to be able to delete children while iterating
-            std::list<FOdysseyVectorObject*> childrenList = group->GetChildrenList();
+            TArray<FOdysseyVectorObject*> childrenList = group->GetChildrenList();
 
             // needed for undos
             GEditor->BeginTransaction(LOCTEXT("vector-scene.transaction.ungroup", "Ungroup"));
@@ -1876,9 +1876,9 @@ FOdysseyVectorGroup*
 FOdysseyPainterEditor::_Group( FOdysseyPainterEditor* iEditor
                              , FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorObject*> objectOldParentArray;
-    std::vector<FOdysseyVectorObject*> objectArray;
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectOldParentArray;
+    TArray<FOdysseyVectorObject*> objectArray;
+    TArray<FOdysseyVectorObject*> objectList;
     FOdysseyVectorGroup* group;
 
     iScene->GetCell()->GetFocusedAncestorList( objectList );
@@ -1917,13 +1917,13 @@ FOdysseyPainterEditor::_Group( FOdysseyPainterEditor* iEditor
 void
 FOdysseyPainterEditor::Subdivide( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*> objectList;
-    std::vector<FOdysseyVectorPath*> addedPathArray;
-    std::vector<FOdysseyVectorVertex*> addedVertexArray;
-    std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-    std::vector<FOdysseyVectorPath*> removedPathArray;
-    std::vector<FOdysseyVectorVertex*> removedVertexArray;
-    std::vector<FOdysseyVectorSegment*> removedSegmentArray;
+    TArray<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorPath*> addedPathArray;
+    TArray<FOdysseyVectorVertex*> addedVertexArray;
+    TArray<FOdysseyVectorSegment*> addedSegmentArray;
+    TArray<FOdysseyVectorPath*> removedPathArray;
+    TArray<FOdysseyVectorVertex*> removedVertexArray;
+    TArray<FOdysseyVectorSegment*> removedSegmentArray;
 
     // concerns all selected objects of a branch including implicit selection
     iScene->GetCell()->GetFocusedObjectList( objectList );
@@ -1969,7 +1969,7 @@ FOdysseyPainterEditor::Subdivide( FOdysseyPainterEditor* iEditor, FOdysseyVector
 void
 FOdysseyPainterEditor::SelectAllPoints( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectList;
 
     // concerns all selected objects of a branch including implicit selection
     iScene->GetCell()->GetFocusedObjectList( objectList );
@@ -2062,9 +2062,9 @@ FOdysseyPainterEditor::ResetView( FOdysseyPainterEditor* iEditor, FOdysseyVector
 void
 FOdysseyPainterEditor::LockPointSelection( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
+    TArray<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
 
-    selectedVertexArray.reserve( 50 );
+    selectedVertexArray.Reserve( 50 );
 
     // first step prepare the array. First step is needed because we are going to snapshot
     // segment handles coordinates before they'll get aligned.
@@ -2098,9 +2098,9 @@ FOdysseyPainterEditor::LockPointSelection( FOdysseyPainterEditor* iEditor, FOdys
 void
 FOdysseyPainterEditor::UnlockPointSelection( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
+    TArray<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
 
-    selectedVertexArray.reserve( 50 );
+    selectedVertexArray.Reserve( 50 );
 
     // first step prepare the array. First step is needed because we are going to snapshot
     // segment handles coordinates before they'll get aligned.
@@ -2134,9 +2134,9 @@ FOdysseyPainterEditor::UnlockPointSelection( FOdysseyPainterEditor* iEditor, FOd
 void
 FOdysseyPainterEditor::UnalignPointSelection( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
+    TArray<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
 
-    selectedVertexArray.reserve( 50 );
+    selectedVertexArray.Reserve( 50 );
 
     // first step prepare the array. First step is needed because we are going to snapshot
     // segment handles coordinates before they'll get aligned.
@@ -2172,9 +2172,9 @@ FOdysseyPainterEditor::UnalignPointSelection( FOdysseyPainterEditor* iEditor, FO
 void
 FOdysseyPainterEditor::AlignPointSelection( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
+    TArray<FOdysseyVectorVertex*> selectedVertexArray; // for undoing
 
-    selectedVertexArray.reserve( 50 );
+    selectedVertexArray.Reserve( 50 );
 
     // first step prepare the array. First step is needed because we are going to snapshot
     // segment handles coordinates before they'll get aligned.
@@ -2215,31 +2215,31 @@ FOdysseyPainterEditor::AlignPointSelection( FOdysseyPainterEditor* iEditor, FOdy
 void
 FOdysseyPainterEditor::DeletePointSelection( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorPath*> removedPathArray;
-    std::vector<FOdysseyVectorVertex*> removedVertexArray;
-    std::vector<FOdysseyVectorSegment*> removedSegmentArray;
-    std::vector<FOdysseyVectorPath*> addedPathArray;
-    std::vector<FOdysseyVectorVertex*> addedVertexArray; // not filled, here just for the undo record
-    std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorPath*> removedPathArray;
+    TArray<FOdysseyVectorVertex*> removedVertexArray;
+    TArray<FOdysseyVectorSegment*> removedSegmentArray;
+    TArray<FOdysseyVectorPath*> addedPathArray;
+    TArray<FOdysseyVectorVertex*> addedVertexArray; // not filled, here just for the undo record
+    TArray<FOdysseyVectorSegment*> addedSegmentArray;
+    TArray<FOdysseyVectorObject*> objectList;
     // concerns all selected objects of a branch including implicit selection
     iScene->GetCell()->GetFocusedObjectList( objectList );
 
-    removedPathArray.reserve( 10 );
-    removedVertexArray.reserve( 10 );
-    removedSegmentArray.reserve( 10 );
-    addedSegmentArray.reserve( 10 );
+    removedPathArray.Reserve( 10 );
+    removedVertexArray.Reserve( 10 );
+    removedSegmentArray.Reserve( 10 );
+    addedSegmentArray.Reserve( 10 );
 
     for( FOdysseyVectorObject* focusedObject : objectList )
     {
         if( focusedObject->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
         {
             FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(focusedObject);
-            std::vector<FOdysseyVectorVertex*> selectedVertexArray;
+            TArray<FOdysseyVectorVertex*> selectedVertexArray;
 
             path->GetSelectedVertices( selectedVertexArray );
 
-            if( selectedVertexArray.size() )
+            if( selectedVertexArray.Num() )
             {
                 FOdysseyVectorPath::DeleteVertex( path
                                                 , selectedVertexArray
@@ -2251,7 +2251,7 @@ FOdysseyPainterEditor::DeletePointSelection( FOdysseyPainterEditor* iEditor, FOd
         }
     }
 
-    for( int i = 0; i < removedPathArray.size(); i++ )
+    for( int i = 0; i < removedPathArray.Num(); i++ )
     {
         FOdysseyVectorPath* path = removedPathArray[i];
 
@@ -2287,10 +2287,10 @@ FOdysseyPainterEditor::DeletePointSelection( FOdysseyPainterEditor* iEditor, FOd
 void
 FOdysseyPainterEditor::DeleteObjects( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
-    std::vector<FOdysseyVectorObject*> removedObjectArray;
+    TArray<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
+    TArray<FOdysseyVectorObject*> removedObjectArray;
 
-    removedObjectArray.reserve( selectedObjectList.size() );
+    removedObjectArray.Reserve( selectedObjectList.Num() );
 
     iScene->GetCell()->RemoveObjects( selectedObjectList, removedObjectArray );
 
@@ -2320,10 +2320,10 @@ void
 FOdysseyPainterEditor::RemoveInbetweenerTag( FOdysseyPainterEditor* iEditor
                                            , FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
-    std::vector<FOdysseyVectorTag*> removedTagArray;
+    TArray<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
+    TArray<FOdysseyVectorTag*> removedTagArray;
 
-    removedTagArray.reserve( selectedObjectList.size() );
+    removedTagArray.Reserve( selectedObjectList.Num() );
 
     for( FOdysseyVectorObject* selectedObject : selectedObjectList )
     {
@@ -2335,7 +2335,7 @@ FOdysseyPainterEditor::RemoveInbetweenerTag( FOdysseyPainterEditor* iEditor
 
             selectedObject->RemoveTag( tag );
 
-            removedTagArray.push_back( tag );
+            removedTagArray.Add( tag );
 
             inbetweenerTag->RedrawCells();
         }
@@ -2365,10 +2365,10 @@ void
 FOdysseyPainterEditor::CommitSelectedInbetweenerTag( FOdysseyPainterEditor* iEditor
                                                    , FOdysseyVectorLayer* iLayer )
 {
-    std::list<FOdysseyVectorGroupPaint*> committedSceneList;
-    std::list<FOdysseyVectorObject*> addedObjectList;
-    std::list<FOdysseyVectorTag*> removedTagList;
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<FOdysseyVectorGroupPaint*> committedSceneList;
+    TArray<FOdysseyVectorObject*> addedObjectList;
+    TArray<FOdysseyVectorTag*> removedTagList;
+    TArray<FOdysseyVectorTag*> selectedTagList;
 
     iLayer->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass(), selectedTagList );
 
@@ -2386,7 +2386,7 @@ FOdysseyPainterEditor::CommitSelectedInbetweenerTag( FOdysseyPainterEditor* iEdi
         }
     }
 
-    if( removedTagList.size() )
+    if( removedTagList.Num() )
     {
         // needed for undos
         GEditor->BeginTransaction(LOCTEXT("vector-scene.transaction.commit-tags", "Commit Tags"));
@@ -2415,8 +2415,8 @@ void
 FOdysseyPainterEditor::AddInbetweenerTag( FOdysseyPainterEditor* iEditor
                                         , FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
-    std::vector<FOdysseyVectorTag*> addedTagArray;
+    TArray<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
+    TArray<FOdysseyVectorTag*> addedTagArray;
 
     for( FOdysseyVectorObject* selectedObject : selectedObjectList )
     {
@@ -2442,7 +2442,7 @@ FOdysseyPainterEditor::AddInbetweenerTag( FOdysseyPainterEditor* iEditor
                 inbetweenerTag->SetInterpolationDirection( eInbetweenerInterpolationDirection::Forward );
             }
 
-            addedTagArray.push_back( inbetweenerTag );
+            addedTagArray.Add( inbetweenerTag );
         }
     }
 
@@ -2465,10 +2465,10 @@ FOdysseyPainterEditor::AddInbetweenerTag( FOdysseyPainterEditor* iEditor
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
-static std::vector<FVector2D>&
+static TArray<FVector2D>&
 GetCopiedInbetweenerGridGeometry()
 {
-    static std::vector<FVector2D> inbetweenerGridGeometry;
+    static TArray<FVector2D> inbetweenerGridGeometry;
 
     return inbetweenerGridGeometry;
 }
@@ -2485,7 +2485,7 @@ GetCopiedInbetweenerGridSize()
 void
 FOdysseyPainterEditor::CopyInbetweenerGrid( FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<FOdysseyVectorTag*> selectedTagList;
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                                  , selectedTagList );
@@ -2513,9 +2513,9 @@ void
 FOdysseyPainterEditor::PasteInbetweenerGrid( FOdysseyPainterEditor* iEditor
                                            , FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorTag*> selectedTagList;
-    std::list<FInbetweenerBreakdown*> selectedBreakdownList;
-    std::vector<FVector2D>& copiedGridGeometry = GetCopiedInbetweenerGridGeometry();
+    TArray<FOdysseyVectorTag*> selectedTagList;
+    TArray<FInbetweenerBreakdown*> selectedBreakdownList;
+    TArray<FVector2D>& copiedGridGeometry = GetCopiedInbetweenerGridGeometry();
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                                  , selectedTagList );
@@ -2530,12 +2530,12 @@ FOdysseyPainterEditor::PasteInbetweenerGrid( FOdysseyPainterEditor* iEditor
             if( ( GetCopiedInbetweenerGridSize().x == inbetweenerTag->GetGridNumQuadX() )
              && ( GetCopiedInbetweenerGridSize().y == inbetweenerTag->GetGridNumQuadY() ) )
             {
-                selectedBreakdownList.push_back( breakdown );
+                selectedBreakdownList.Add( breakdown );
             }
         }
     }
 
-    if( selectedBreakdownList.size() )
+    if( selectedBreakdownList.Num() )
     {
         FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagInbetweenerMatching( iScene
                                                                                , selectedBreakdownList );
@@ -2575,8 +2575,8 @@ FOdysseyPainterEditor::ResetInbetweenerGrid( FOdysseyPainterEditor* iEditor
                                            , bool iResetTransformation
                                            , bool iResetDeformation )
 {
-    std::list<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<FOdysseyVectorTagInbetweener*> selectedInbetweenerTagList;
+    TArray<FOdysseyVectorTag*> selectedTagList;
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                                  , selectedTagList );
@@ -2585,10 +2585,10 @@ FOdysseyPainterEditor::ResetInbetweenerGrid( FOdysseyPainterEditor* iEditor
     {
         FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(tag);
 
-        selectedInbetweenerTagList.push_back( inbetweenerTag );
+        selectedInbetweenerTagList.Add( inbetweenerTag );
     }
 
-    if( selectedInbetweenerTagList.size() )
+    if( selectedInbetweenerTagList.Num() )
     {
         FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagInbetweenerReset( iScene
                                                                             , selectedInbetweenerTagList
@@ -2642,13 +2642,13 @@ FOdysseyPainterEditor::ResetSpacingChart( FOdysseyPainterEditor* iEditor
                                         , bool iResetPositionning
                                         , bool iCurrentBreakdownOnly )
 {
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<FOdysseyVectorTag*> selectedTagList;
     uint32 cellIndex = iScene->GetCell()->GetIndex();
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                                      , selectedTagList );
 
-    if( selectedTagList.size() )
+    if( selectedTagList.Num() )
     {
         FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagInbetweenerChartAlter( iScene->GetLayer()
                                                                                  , selectedTagList );
@@ -2701,12 +2701,12 @@ void
 FOdysseyPainterEditor::ResetInbetweenerTagSpacingChart( FOdysseyPainterEditor* iEditor
                                                       , FOdysseyVectorLayer* iLayer )
 {
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<FOdysseyVectorTag*> selectedTagList;
 
     iLayer->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                          , selectedTagList );
 
-    if( selectedTagList.size() )
+    if( selectedTagList.Num() )
     {
         FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagInbetweenerChartAlter( iLayer
                                                                                  , selectedTagList );
@@ -2750,7 +2750,7 @@ FOdysseyPainterEditor::ResetInbetweenerTagSpacingChart( FOdysseyPainterEditor* i
 void
 FOdysseyPainterEditor::FlipHorizontal( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectList;
 
     // concerns only the top-most selected objects of a branch, including the scene
     iScene->GetCell()->GetFocusedAncestorList( objectList );
@@ -2780,7 +2780,7 @@ FOdysseyPainterEditor::FlipHorizontal( FOdysseyPainterEditor* iEditor, FOdysseyV
 void
 FOdysseyPainterEditor::FlipVertical( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectList;
 
     // concerns only the top-most selected objects of a branch, including the scene
     iScene->GetCell()->GetFocusedAncestorList( objectList );
@@ -2810,13 +2810,13 @@ FOdysseyPainterEditor::FlipVertical( FOdysseyPainterEditor* iEditor, FOdysseyVec
 void
 FOdysseyPainterEditor::ClearColoring( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::vector<FOdysseyVectorBucket*> bucketArray;
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorBucket*> bucketArray;
+    TArray<FOdysseyVectorObject*> objectList;
 
     // concerns all objects of a branch, including the scene
     iScene->GetCell()->GetFocusedObjectList( objectList );
 
-    bucketArray.reserve( 100 );
+    bucketArray.Reserve( 100 );
 
     // first step: retrieve all buckets for undoing.
     for( FOdysseyVectorObject* clearedObject : objectList )
@@ -2824,11 +2824,11 @@ FOdysseyPainterEditor::ClearColoring( FOdysseyPainterEditor* iEditor, FOdysseyVe
         if( clearedObject->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
         {
             FOdysseyVectorGroupPaint* paintgroup = static_cast<FOdysseyVectorGroupPaint*>(clearedObject);
-            std::list<FOdysseyVectorBucket*>& bucketList = paintgroup->GetBucketList();
+            TArray<FOdysseyVectorBucket*>& bucketList = paintgroup->GetBucketList();
 
             for( FOdysseyVectorBucket* bucket : bucketList )
             {
-                bucketArray.push_back( bucket );
+                bucketArray.Add( bucket );
             }
         }
     }
@@ -2901,7 +2901,7 @@ FOdysseyPainterEditor::AlterContourWidth( FOdysseyVectorGroupPaint* iScene
                                         , double iValue
                                         , bool   iAbsolute )
 {
-    //std::list<FOdysseyVectorGroupPaint*> paintgroupList;
+    //TArray<FOdysseyVectorGroupPaint*> paintgroupList;
 
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -2917,7 +2917,7 @@ FOdysseyPainterEditor::AlterContourWidth( FOdysseyVectorGroupPaint* iScene
               {
                   FOdysseyVectorGroupPaint* paintgroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-                  //paintgroupList.push_back( paintgroup );
+                  //paintgroupList.Add( paintgroup );
 
                   paintgroup->AlterContourWidth( iValue, iAbsolute );
               }
@@ -2982,10 +2982,10 @@ FOdysseyPainterEditor::UnpropagateBucket( FOdysseyPainterEditor* iEditor, FOdyss
     SetBucketPropagation( iEditor, iBucket, false );
 }
 
-static std::list<std::vector<float>>&
+static TArray<TArray<float>>&
 GetCopiedChart()
 {
-    static std::list<std::vector<float>> spacingList;
+    static TArray<TArray<float>> spacingList;
 
     return spacingList;
 }
@@ -2996,16 +2996,16 @@ FOdysseyPainterEditor::PasteSpacingChart( FOdysseyPainterEditor* iEditor
                                         , FOdysseyVectorGroupPaint* iScene
                                         , bool iCurrentBreakdownOnly )
 {
-    std::list<std::vector<float>>& spacingList = GetCopiedChart();
+    TArray<TArray<float>>& spacingList = GetCopiedChart();
     uint32 cellIndex = iScene->GetCell()->GetIndex();
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<FOdysseyVectorTag*> selectedTagList;
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                                  , selectedTagList );
 
-    if( spacingList.size() > 0 )
+    if( spacingList.Num() > 0 )
     {
-        if( selectedTagList.size() )
+        if( selectedTagList.Num() )
         {
             FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagInbetweenerChartAlter( iScene->GetLayer()
                                                                                      , selectedTagList );
@@ -3034,11 +3034,11 @@ FOdysseyPainterEditor::PasteSpacingChart( FOdysseyPainterEditor* iEditor
 
                     if( breakdown )
                     {
-                        for( std::vector<float>& spacingBuffer : spacingList )
+                        for( TArray<float>& spacingBuffer : spacingList )
                         {
-                            if( breakdown->GetDrawingCount() == spacingBuffer.size() )
+                            if( breakdown->GetDrawingCount() == spacingBuffer.Num() )
                             {
-                                for( uint32 j = 0; j < spacingBuffer.size(); j++ )
+                                for( int32 j = 0; j < spacingBuffer.Num(); j++ )
                                 {
                                     breakdown->GetChart()->GetInbetweenBuffer()[j].SetSpacing( spacingBuffer[j] );
                                 }
@@ -3048,20 +3048,20 @@ FOdysseyPainterEditor::PasteSpacingChart( FOdysseyPainterEditor* iEditor
                 }
                 else
                 {
-                    std::vector<FInbetweenerBreakdown*> breakdownArray;
-                    uint32 i = 0;
+                    TArray<FInbetweenerBreakdown*> breakdownArray;
+                    int32 i = 0;
 
                     inbetweenerTag->GetBreakdownArray( breakdownArray );
 
-                    for( std::vector<float>& spacingBuffer : spacingList )
+                    for( TArray<float>& spacingBuffer : spacingList )
                     {
-                        if( i < breakdownArray.size() )
+                        if( i < breakdownArray.Num() )
                         {
                             FInbetweenerBreakdown* breakdown = breakdownArray[i];
 
-                            if( breakdown->GetDrawingCount() == spacingBuffer.size() )
+                            if( breakdown->GetDrawingCount() == spacingBuffer.Num() )
                             {
-                                for( uint32 j = 0; j < spacingBuffer.size(); j++ )
+                                for( int32 j = 0; j < spacingBuffer.Num(); j++ )
                                 {
                                     breakdown->GetChart()->GetInbetweenBuffer()[j].SetSpacing( spacingBuffer[j] );
                                 }
@@ -3089,18 +3089,18 @@ FOdysseyPainterEditor::CopySpacingChart( FOdysseyPainterEditor* iEditor
                                        , FOdysseyVectorGroupPaint* iScene
                                        , bool iCurrentBreakdownOnly )
 {
-    std::list<std::vector<float>>& spacingList = GetCopiedChart();
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<TArray<float>>& spacingList = GetCopiedChart();
+    TArray<FOdysseyVectorTag*> selectedTagList;
     uint32 cellIndex = iScene->GetCell()->GetIndex();
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                                      , selectedTagList );
 
-    if( selectedTagList.size() )
+    if( selectedTagList.Num() )
     {
-        FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(selectedTagList.front());
+        FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(selectedTagList[0]);
 
-        spacingList.clear();
+        spacingList.Empty();
 
         if( iCurrentBreakdownOnly )
         {
@@ -3108,31 +3108,31 @@ FOdysseyPainterEditor::CopySpacingChart( FOdysseyPainterEditor* iEditor
 
             if( breakdown )
             {
-                std::vector<float> spacingBuffer;
+                TArray<float> spacingBuffer;
 
                 breakdown->GetChart()->GetSpacing( spacingBuffer );
 
-                spacingList.push_back( spacingBuffer );
+                spacingList.Add( spacingBuffer );
             }
         }
         else
         {
             for( FInbetweenerBreakdown* breakdown : inbetweenerTag->GetBreakdownList() )
             {
-                std::vector<float> spacingBuffer;
+                TArray<float> spacingBuffer;
 
                 breakdown->GetChart()->GetSpacing( spacingBuffer );
 
-                spacingList.push_back( spacingBuffer );
+                spacingList.Add( spacingBuffer );
             }
         }
     }
 }
 
-static std::list<FOdysseyVectorObject*>&
+static TArray<FOdysseyVectorObject*>&
 GetCopiedObjectList()
 {
-    static std::list<FOdysseyVectorObject*> copiedObjectList;
+    static TArray<FOdysseyVectorObject*> copiedObjectList;
 
     return copiedObjectList;
 }
@@ -3197,20 +3197,20 @@ FOdysseyPainterEditor::PasteTransformation( FOdysseyPainterEditor* iEditor, FOdy
 void
 FOdysseyPainterEditor::CopyObjects( FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectList;
 
     // concerns all objects of a branch but the scene
     iScene->GetCell()->GetFocusedAncestorList( objectList );
 
-    if( objectList.size() )
+    if( objectList.Num() )
     {
         // First step : clear previously copied objects
-        GetCopiedObjectList().remove_if( []( FOdysseyVectorObject* iCopiedObject ){ delete iCopiedObject; return true; } );
+        GetCopiedObjectList().RemoveAll( []( FOdysseyVectorObject* iCopiedObject ){ delete iCopiedObject; return true; } );
 
         // second step : copy selection.
         for( FOdysseyVectorObject* copiedObject : objectList )
         {
-            GetCopiedObjectList().push_back( copiedObject->Copy() );
+            GetCopiedObjectList().Add( copiedObject->Copy() );
         }
     }
 }
@@ -3219,13 +3219,13 @@ FOdysseyPainterEditor::CopyObjects( FOdysseyVectorGroupPaint* iScene )
 void
 FOdysseyPainterEditor::PasteObjects( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorObject*> pastedObjectList;
+    TArray<FOdysseyVectorObject*> pastedObjectList;
 
     // TODO: Check why pastedObjectList has to be copied, unclear
     // First copy all objects. This is needed to record their state-before-addition for the UNDO operation.
     for( FOdysseyVectorObject* copiedObject : GetCopiedObjectList() )
     {
-        pastedObjectList.push_back( copiedObject->Copy() );
+        pastedObjectList.Add( copiedObject->Copy() );
     }
 
     iScene->GetCell()->ClearObjectSelection();
@@ -3292,18 +3292,18 @@ void
 FOdysseyPainterEditor::RemoveInbetweenerTag( FOdysseyPainterEditor* iEditor
                                            , FOdysseyVectorLayer* iLayer )
 {
-    std::list<FOdysseyVectorTag*> tagList;
+    TArray<FOdysseyVectorTag*> tagList;
 
     iLayer->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass()
                                      , tagList );
 
-    if( tagList.size() )
+    if( tagList.Num() )
     {
         // needed for undos
         GEditor->BeginTransaction(LOCTEXT("vector-scene.transaction.delete-tags", "Remove Tags"));
         if( GUndo )
         {
-            FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagRemove( tagList.front()->GetOwner()->GetScene()
+            FOdysseyVectorUndo* undo = new FOdysseyVectorUndoTagRemove( tagList[0]->GetOwner()->GetScene()
                                                                       , tagList );
 
             GUndo->StoreUndo( GEditor, TUniquePtr<FOdysseyVectorUndo>(undo) );
@@ -3338,15 +3338,15 @@ FOdysseyPainterEditor::StitchVertices( FOdysseyPainterEditor* iEditor
 {
     FOdysseyVectorVertex* StitchVertex;
     // for undos
-    std::vector<FOdysseyVectorPath*> addedPathArray; // stays empty
-    std::vector<FOdysseyVectorVertex*> addedVertexArray;
-    std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-    std::vector<FOdysseyVectorPath*> removedPathArray; // receives the merged path if any
-    std::vector<FOdysseyVectorSegment*> removedSegmentArray;
-    std::vector<FOdysseyVectorVertex*> removedVertexArray;
-    std::vector<FOdysseyVectorSegment*> mergedSegmentArray;
-    std::vector<FOdysseyVectorVertex*> mergedVertexArray;
-    std::list<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
+    TArray<FOdysseyVectorPath*> addedPathArray; // stays empty
+    TArray<FOdysseyVectorVertex*> addedVertexArray;
+    TArray<FOdysseyVectorSegment*> addedSegmentArray;
+    TArray<FOdysseyVectorPath*> removedPathArray; // receives the merged path if any
+    TArray<FOdysseyVectorSegment*> removedSegmentArray;
+    TArray<FOdysseyVectorVertex*> removedVertexArray;
+    TArray<FOdysseyVectorSegment*> mergedSegmentArray;
+    TArray<FOdysseyVectorVertex*> mergedVertexArray;
+    TArray<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
     FOdysseyVectorPath* mergedPath = nullptr;
 
     if( ( iVertexA->GetSegmentCount() == 1 ) && ( iVertexB->GetSegmentCount() == 1 ) )
@@ -3363,16 +3363,16 @@ FOdysseyPainterEditor::StitchVertices( FOdysseyPainterEditor* iEditor
 
             iScene->GetCell()->UnselectObject( mergedPath );
 
-            removedPathArray.push_back( mergedPath );
+            removedPathArray.Add( mergedPath );
         }
 
         StitchVertex = iScene->GetCell()->Stitch( iVertexA, iVertexB, addedSegmentArray, removedSegmentArray, true );
 
         if( StitchVertex )
         {
-            addedVertexArray.push_back( StitchVertex );
-            removedVertexArray.push_back( iVertexA );
-            removedVertexArray.push_back( iVertexB );
+            addedVertexArray.Add( StitchVertex );
+            removedVertexArray.Add( iVertexA );
+            removedVertexArray.Add( iVertexB );
 
             // needed for valid GUndo pointer
             GEditor->BeginTransaction(LOCTEXT("vector-scene.transaction.stitch-vertices","Vector Path Stitch Tool"));
@@ -3567,8 +3567,8 @@ void FOdysseyPainterEditor::SetPaletteSet(FGuid iIndex, UOdysseyPaletteSet* iPal
                     {
 /*
                         FOdysseyVectorGroupPaint* vectorScene = mediaVectors[i]->GetScene();
-                        std::list<FOdysseyVectorBucket*>& bucketList = vectorScene->GetBucketList();
-                        std::list<FOdysseyVectorPath*>& pathList = vectorScene->GetPathList();
+                        TArray<FOdysseyVectorBucket*>& bucketList = vectorScene->GetBucketList();
+                        TArray<FOdysseyVectorPath*>& pathList = vectorScene->GetPathList();
                         for (FOdysseyVectorBucket* bucket : bucketList)
                         {
                             if (bucket->GetPaletteEntry() && bucket->GetPaletteEntry()->GetPalette() == iPaletteSet->mPalette)
@@ -3608,8 +3608,8 @@ void FOdysseyPainterEditor::SetPaletteSet(FGuid iIndex, UOdysseyPaletteSet* iPal
                 {
 /*
                     FOdysseyVectorGroupPaint* vectorScene = mediaVectors[i]->GetScene();
-                    std::list<FOdysseyVectorBucket*>& bucketList = vectorScene->GetBucketList();
-                    std::list<FOdysseyVectorPath*>& pathList = vectorScene->GetPathList();
+                    TArray<FOdysseyVectorBucket*>& bucketList = vectorScene->GetBucketList();
+                    TArray<FOdysseyVectorPath*>& pathList = vectorScene->GetPathList();
                     for (FOdysseyVectorBucket* bucket : bucketList)
                     {
                         if (bucket->GetPaletteEntry() && bucket->GetPaletteEntry()->GetPalette() == iPaletteSet->mPalette)

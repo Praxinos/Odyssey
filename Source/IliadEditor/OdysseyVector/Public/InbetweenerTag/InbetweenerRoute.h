@@ -30,8 +30,8 @@ class ODYSSEYVECTOR_API FInbetweenerRoute
                    , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags );
         FOdysseyVectorTagInbetweener* GetInbetweenerTag();
         void ResizeWaypoints();
-        std::vector<FInbetweenerTrajectory>& GetTrajectoryBuffer();
-        std::vector<FInbetweenerStep>& GetStepBuffer();
+        TArray<FInbetweenerTrajectory>& GetTrajectoryBuffer();
+        TArray<FInbetweenerStep>& GetStepBuffer();
         void Resize();
         void SetInbetweenerTag( FOdysseyVectorTagInbetweener* iInbetweenerTag );
         void Fit( uint32 iFitFrom );
@@ -44,8 +44,8 @@ class ODYSSEYVECTOR_API FInbetweenerRoute
         void Enable();
 
     private:
-        std::vector<FInbetweenerStep> mStepBuffer;
-        std::vector<FInbetweenerTrajectory> mTrajectoryBuffer;
+        TArray<FInbetweenerStep> mStepBuffer;
+        TArray<FInbetweenerTrajectory> mTrajectoryBuffer;
         FOdysseyVectorTagInbetweener* mInbetweenerTag;
         uint32 mQuadIndex;
         double mQuadU;

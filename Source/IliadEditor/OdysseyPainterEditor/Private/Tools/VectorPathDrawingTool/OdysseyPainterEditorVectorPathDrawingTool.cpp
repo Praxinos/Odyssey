@@ -158,11 +158,11 @@ UOdysseyPainterEditorVectorPathDrawingTool::PickVertex( FOdysseyVectorGroupPaint
     {
         FOdysseyVectorVertex* stitchCubicVertex = nullptr;
         // the HUD provides the hovered vertices
-        std::vector<FOdysseyVectorPoint*>& pickedPointArray = mPathDrawingHUD->GetStitchedPointArray();
+        TArray<FOdysseyVectorPoint*>& pickedPointArray = mPathDrawingHUD->GetStitchedPointArray();
 
-        pickedPointArray.reserve( 50 );
+        pickedPointArray.Reserve( 50 );
 
-        if( pickedPointArray.size() )
+        if( pickedPointArray.Num() )
         {
             stitchCubicVertex = static_cast<FOdysseyVectorVertex*>( pickedPointArray[0] );
 
@@ -178,11 +178,11 @@ UOdysseyPainterEditorVectorPathDrawingTool::PickVertex( FOdysseyVectorGroupPaint
 
 void
 UOdysseyPainterEditorVectorPathDrawingTool::RecordUndoPathAlter( FOdysseyVectorGroupPaint* iScene
-                                                               , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                                               , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray )
+                                                               , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                                               , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray )
 {
     // stays empty
-    std::vector<FOdysseyVectorPath*> addedObjectArray;
+    TArray<FOdysseyVectorPath*> addedObjectArray;
 
     // needed for valid GUndo pointer
     GEditor->BeginTransaction(LOCTEXT("vector-path-drawing-tool.transaction.draw-path-and-stitch","Vector Path Drawing Tool"));
@@ -205,8 +205,8 @@ UOdysseyPainterEditorVectorPathDrawingTool::RecordUndoPathAlter( FOdysseyVectorG
 void
 UOdysseyPainterEditorVectorPathDrawingTool::RecordUndoPathAdd( FOdysseyVectorGroupPaint* iScene
                                                              , FOdysseyVectorPath* iPath
-                                                             , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                                                             , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray )
+                                                             , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                                                             , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray )
 {
     // needed for valid GUndo pointer
     GEditor->BeginTransaction(LOCTEXT("vector-path-drawing-tool.transaction.draw-path","Vector Path Drawing Tool"));
@@ -289,8 +289,8 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDownVector( FOdysseyVectorGro
     {
         FOdysseyVectorPath* path = nullptr;
 
-        mAddedVertexArray.clear();
-        mAddedSegmentArray.clear();
+        mAddedVertexArray.Empty();
+        mAddedSegmentArray.Empty();
 
         if( Stitch || Snap )
         {
@@ -396,7 +396,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDragVector( FOdysseyVectorGro
         // mandatory for stitching vertices
         mPathDrawingHUD->SetCursorPosition( iPointInTexture.x, iPointInTexture.y );
 
-        if( mPathTracer.GetPointBuffer().size() == 1 )
+        if( mPathTracer.GetPointBuffer().Num() == 1 )
         {
             BLMatrix2D& pathInverseWorldMatrix = path->GetInverseWorldMatrix();
             BLPoint localVector = pathInverseWorldMatrix.map_vector( pointRadius * 0.7071f
@@ -414,13 +414,13 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDragVector( FOdysseyVectorGro
 
         if( newSegment )
         {
-            mAddedVertexArray.push_back( newSegment->GetVertex(1) );
-            mAddedSegmentArray.push_back( newSegment );
+            mAddedVertexArray.Add( newSegment->GetVertex(1) );
+            mAddedSegmentArray.Add( newSegment );
 
             prevSegment = mStitchedVertex->GetOtherSegment( newSegment );
 
             // the newly created vertex is now the stitched vertex
-            mStitchedVertex = mAddedVertexArray.back();
+            mStitchedVertex = mAddedVertexArray.Last();
 
 
             //mUndoPathExtend->RecordSegment( newSegment, newSegment->GetVertex(1) );
@@ -482,7 +482,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
                                                            , iPointInTexture.x
                                                            , iPointInTexture.y
                                                            , StitchingRadius );
-            std::vector<FOdysseyVectorSegment*> pickedSegmentArray;
+            TArray<FOdysseyVectorSegment*> pickedSegmentArray;
 
             // check for hovered segment before the new segment is added
             if( Snap )
@@ -542,15 +542,15 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
 
                 if( endingVertex == nullptr )
                 {
-                    mAddedVertexArray.push_back( newSegment->GetVertex(1) );
+                    mAddedVertexArray.Add( newSegment->GetVertex(1) );
                 }
 
-                mAddedSegmentArray.push_back( newSegment );
+                mAddedSegmentArray.Add( newSegment );
             }
 
             if( mPathDrawingMode == ePathDrawingMode::Alter )
             {
-                if( mAddedSegmentArray.size() )
+                if( mAddedSegmentArray.Num() )
                 {
                     RecordUndoPathAlter( iScene
                                         , mAddedVertexArray
@@ -561,7 +561,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
             if( mPathDrawingMode == ePathDrawingMode::Create )
             {
                 // TODO: this is only for NEW path
-                if ( path->GetVertexList().size() <= 1 )
+                if ( path->GetVertexList().Num() <= 1 )
                 {
                     // delete any new path with single vertex that was create at mouse down
                     path->GetParent()->RemoveChild( path );

@@ -20,7 +20,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoObjectAdd : public FOdysseyVectorUndo
         FOdysseyVectorUndoObjectAdd( FOdysseyVectorGroupPaint* iScene
                                    , FOdysseyVectorObject* iObject );
         FOdysseyVectorUndoObjectAdd( FOdysseyVectorGroupPaint* iScene
-                                   , std::list<FOdysseyVectorObject*>& iObjectList );
+                                   , TArray<FOdysseyVectorObject*>& iObjectList );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -32,7 +32,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoObjectAdd : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     private:
-        std::vector<FOdysseyVectorObject*> mObjectArray;
-        std::vector<FOdysseyVectorObject*> mParentArray;
+        TArray<FOdysseyVectorObject*> mObjectArray;
+        TArray<FOdysseyVectorObject*> mParentArray;
         FOdysseyVectorGroupPaint* mScene;
 };

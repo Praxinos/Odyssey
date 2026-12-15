@@ -13,7 +13,7 @@ FOdysseyVectorUndoBucketParam::~FOdysseyVectorUndoBucketParam()
     }
     else
     {
-        for( int i = 0; i < mAddedBucketArray.size(); i++ )
+        for( int i = 0; i < mAddedBucketArray.Num(); i++ )
         {
             delete mAddedBucketArray[i];
         }
@@ -25,28 +25,28 @@ FOdysseyVectorUndoBucketParam::FOdysseyVectorUndoBucketParam( FOdysseyVectorGrou
                                                             , FOdysseyVectorBucket* iBucket )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mBucketSnapshotBuffer.emplace_back( iBucket
-                                      , FSnapshotFlags::Point::Bucket::PARAM
-                                      , eSnapshotState::Initial );
+    mBucketSnapshotBuffer.Emplace( iBucket
+                                 , FSnapshotFlags::Point::Bucket::PARAM
+                                 , eSnapshotState::Initial );
 }
 
 // Backup bucket params in the constructor
 FOdysseyVectorUndoBucketParam::FOdysseyVectorUndoBucketParam( FOdysseyVectorGroupPaint* iScene
-                                                            , std::vector<FOdysseyVectorBucket*>& iAddedBucketArray
-                                                            , std::vector<FOdysseyVectorBucket*>& iBucketArray )
+                                                            , TArray<FOdysseyVectorBucket*>& iAddedBucketArray
+                                                            , TArray<FOdysseyVectorBucket*>& iBucketArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     mAddedBucketArray = iAddedBucketArray;
 
-    mBucketSnapshotBuffer.reserve( iBucketArray.size() );
+    mBucketSnapshotBuffer.Reserve( iBucketArray.Num() );
 
-    for( int i = 0; i < iBucketArray.size(); i++ )
+    for( int i = 0; i < iBucketArray.Num(); i++ )
     {
         // Note: setting the owner does not make sense per se, as the bucket is only
         // temporary, but is mandatory in the ctor
-        mBucketSnapshotBuffer.emplace_back( iBucketArray[i]
-                                          , FSnapshotFlags::Point::Bucket::PARAM
-                                          , eSnapshotState::Initial );
+        mBucketSnapshotBuffer.Emplace( iBucketArray[i]
+                                     , FSnapshotFlags::Point::Bucket::PARAM
+                                     , eSnapshotState::Initial );
     }
 }
 
@@ -61,7 +61,7 @@ FOdysseyVectorUndoBucketParam::Apply( UObject* iIgnored )
         bucketSnapshot.LoadState( eSnapshotState::Altered );
     }
 
-    for( int i = 0; i < mAddedBucketArray.size(); i++ )
+    for( int i = 0; i < mAddedBucketArray.Num(); i++ )
     {
         FOdysseyVectorObject* ownerObject = mAddedBucketArray[i]->GetOwner();
 
@@ -94,7 +94,7 @@ FOdysseyVectorUndoBucketParam::Revert( UObject* iIgnored )
         bucketSnapshot.LoadState( eSnapshotState::Initial );
     }
 
-    for( int i = 0; i < mAddedBucketArray.size(); i++ )
+    for( int i = 0; i < mAddedBucketArray.Num(); i++ )
     {
         FOdysseyVectorObject* ownerObject = mAddedBucketArray[i]->GetOwner();
 

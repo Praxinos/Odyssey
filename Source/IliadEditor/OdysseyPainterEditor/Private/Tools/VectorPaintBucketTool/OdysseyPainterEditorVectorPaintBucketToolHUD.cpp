@@ -43,7 +43,7 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::Unload()
 {
 }
 
-std::list<FOdysseyVectorGroupPaint*>&
+TArray<FOdysseyVectorGroupPaint*>&
 FOdysseyPainterEditorVectorPaintBucketToolHUD::GetWorkingPaintgroupList()
 {
     return mWorkingPaintgroupList;
@@ -52,7 +52,7 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::GetWorkingPaintgroupList()
 void
 FOdysseyPainterEditorVectorPaintBucketToolHUD::UpdateWorkingPaintgroupList()
 {
-    mWorkingPaintgroupList.clear();
+    mWorkingPaintgroupList.Empty();
 
     if (!mPaintBucketTool->GetWorkingCell() || !mPaintBucketTool->GetWorkingCell()->GetScene())
         return;
@@ -68,7 +68,7 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::UpdateWorkingPaintgroupList()
                 {
                     FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-                    mWorkingPaintgroupList.push_back( paintGroup );
+                    mWorkingPaintgroupList.Add( paintGroup );
                 }
                 else
                 {
@@ -78,11 +78,9 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::UpdateWorkingPaintgroupList()
 
                     if( ancestor )
                     {
-                        if( std::find( mWorkingPaintgroupList.begin()
-                                     , mWorkingPaintgroupList.end()
-                                     , ancestor ) == mWorkingPaintgroupList.end() )
+                        if( mWorkingPaintgroupList.Contains( ancestor ) == false )
                         {
-                            mWorkingPaintgroupList.push_back( ancestor );
+                            mWorkingPaintgroupList.Add( ancestor );
                         }
                     }
                 }
@@ -167,9 +165,9 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::PickBucketArea( FOdysseyVectorBuc
 void
 FOdysseyPainterEditorVectorPaintBucketToolHUD::PickCycles( double iWorldX
                                                          , double iWorldY
-                                                         , std::vector<FOdysseyVectorCycle*>& oPickedCycleArray )
+                                                         , TArray<FOdysseyVectorCycle*>& oPickedCycleArray )
 {
-    oPickedCycleArray.clear();
+    oPickedCycleArray.Empty();
 
     for( FOdysseyVectorGroupPaint* paintgroup : mWorkingPaintgroupList )
     {
@@ -177,7 +175,7 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::PickCycles( double iWorldX
 
         if( pickedCycle )
         {
-            oPickedCycleArray.push_back( pickedCycle );
+            oPickedCycleArray.Add( pickedCycle );
         }
     }
 }
@@ -190,7 +188,7 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::PickBucket( double iWorldX
 
     for( FOdysseyVectorGroupPaint* paintgroup : mWorkingPaintgroupList )
     {
-        std::list<FOdysseyVectorBucket*>& bucketList = paintgroup->GetBucketList();
+        TArray<FOdysseyVectorBucket*>& bucketList = paintgroup->GetBucketList();
 
         for( FOdysseyVectorBucket *bucket : bucketList )
         {
@@ -223,7 +221,7 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::DrawHUD( const FOdysseyHUDElement
     FLinearColor hcColor = FLinearColor( hc );
     uint64 viewBucketHandleFlag = ( mPaintBucketTool->GetEditionMode() == eVectorPaintBucketEditionMode::Control ) ? FOdysseyVectorHUD::HUD_GROUPPAINT_BUCKET_HANDLE : 0;
     uint64 hudFlags = mPaintBucketTool->GetEditor()->GetVectorHUDFlags();
-    std::vector<FOdysseyVectorCycle*> pickedCycleArray;
+    TArray<FOdysseyVectorCycle*> pickedCycleArray;
 
     if( hudFlags & FOdysseyVectorHUD::HUD_MODE_VERTEX )
     {

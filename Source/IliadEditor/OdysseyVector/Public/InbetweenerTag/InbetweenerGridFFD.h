@@ -18,7 +18,7 @@ class ODYSSEYVECTOR_API FInbetweenerGridFFD : public FInbetweenerGrid
          * @brief Map paths to the grid according to the needs of the grid
          * @param iPathBuffer the paths to map
          */
-        void MapInterpolatedPaths( std::vector<FInterpolatedPath>& iPathBuffer );
+        void MapInterpolatedPaths( TArray<FInterpolatedPath>& iPathBuffer );
 
     protected:
         friend class FOdysseyVectorTagInbetweener;

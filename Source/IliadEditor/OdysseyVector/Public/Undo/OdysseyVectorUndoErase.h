@@ -17,12 +17,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoErase : public FOdysseyVectorUndo
     public:
         ~FOdysseyVectorUndoErase();
         FOdysseyVectorUndoErase( FOdysseyVectorGroupPaint* iScene
-                               , std::vector<FOdysseyVectorObject*>& iAddedObjectArray
-                               , std::vector<FOdysseyVectorVertex*>& iAddedVertexArray
-                               , std::vector<FOdysseyVectorSegment*>& iAddedSegmentArray
-                               , std::vector<FOdysseyVectorObject*>& iRemovedObjectArray
-                               , std::vector<FOdysseyVectorVertex*>& iRemovedVertexArray
-                               , std::vector<FOdysseyVectorSegment*>& iRemovedSegmentArray );
+                               , TArray<FOdysseyVectorObject*>& iAddedObjectArray
+                               , TArray<FOdysseyVectorVertex*>& iAddedVertexArray
+                               , TArray<FOdysseyVectorSegment*>& iAddedSegmentArray
+                               , TArray<FOdysseyVectorObject*>& iRemovedObjectArray
+                               , TArray<FOdysseyVectorVertex*>& iRemovedVertexArray
+                               , TArray<FOdysseyVectorSegment*>& iRemovedSegmentArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -34,11 +34,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoErase : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     private:
-        std::vector<FOdysseyVectorObject*> mAddedObjectArray;
-        std::vector<FOdysseyVectorVertex*> mAddedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mAddedSegmentArray;
-        std::vector<FOdysseyVectorObject*> mRemovedObjectArray;
-        std::vector<FOdysseyVectorVertex*> mRemovedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mRemovedSegmentArray;
+        TArray<FOdysseyVectorObject*> mAddedObjectArray;
+        TArray<FOdysseyVectorVertex*> mAddedVertexArray;
+        TArray<FOdysseyVectorSegment*> mAddedSegmentArray;
+        TArray<FOdysseyVectorObject*> mRemovedObjectArray;
+        TArray<FOdysseyVectorVertex*> mRemovedVertexArray;
+        TArray<FOdysseyVectorSegment*> mRemovedSegmentArray;
         FSnapshotCell mCellSnapshot;
 };

@@ -219,7 +219,7 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseHoverVector( FOdysseyVectorGrou
 
 void
 UOdysseyPainterEditorVectorTransformTool::GetTransformedObjectList( FOdysseyVectorGroupPaint* iScene
-                                                                  , std::list<FOdysseyVectorObject*>& oObjectList )
+                                                                  , TArray<FOdysseyVectorObject*>& oObjectList )
 {
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -232,7 +232,7 @@ UOdysseyPainterEditorVectorTransformTool::GetTransformedObjectList( FOdysseyVect
           {
               if( iScene->GetCell()->ObjectHasFocus( object, travesalFlags ) )
               {
-                  oObjectList.push_back( object );
+                  oObjectList.Add( object );
 
                   return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
               }
@@ -295,8 +295,8 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
 
         MakeSpaceMatrix();
 
-        mTransformedObjectBuffer.clear();
-        mTransformedBreakdownBuffer.clear();
+        mTransformedObjectBuffer.Empty();
+        mTransformedBreakdownBuffer.Empty();
 
         if( ( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_VERTEX )
         ||  ( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_OBJECT ) )
@@ -311,7 +311,7 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
                   {
                       BLMatrix2D objectWorldMatrix = object->GetWorldMatrix();
                       BLMatrix2D parentInverseWorldMatrix = object->GetParent()->GetInverseWorldMatrix();
-                      TransformedObject& transformedObject = mTransformedObjectBuffer.emplace_back();
+                      TransformedObject& transformedObject = mTransformedObjectBuffer.Emplace_GetRef();
 
                       transformedObject.object = object;
                       transformedObject.worldMatrix = object->GetWorldMatrix();
@@ -329,7 +329,7 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
         {
             for( FInbetweenerBreakdown* breakdown : mTransformHUD->GetSelectedBreakdownList() )
             {
-                TransformedBreakdown& transformedBreakdown = mTransformedBreakdownBuffer.emplace_back();
+                TransformedBreakdown& transformedBreakdown = mTransformedBreakdownBuffer.Emplace_GetRef();
 
                 transformedBreakdown.breakdown = breakdown;
                 transformedBreakdown.worldMatrix = breakdown->GetTargetWorldMatrix();
@@ -339,10 +339,10 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
 
         if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_VERTEX )
         {
-            mTransformedVertexArray.clear();
-            mTransformedVertexPositionArray.clear();
-            mTransformedHandleArray.clear();
-            mTransformedHandlePositionArray.clear();
+            mTransformedVertexArray.Empty();
+            mTransformedVertexPositionArray.Empty();
+            mTransformedHandleArray.Empty();
+            mTransformedHandlePositionArray.Empty();
 
             GetSelectedVertices( iScene, mTransformedVertexArray );
             // static call
@@ -350,17 +350,17 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
                                                                               , mTransformedHandleArray );
 
             // Get vertices'original position
-            mTransformedVertexPositionArray.reserve( mTransformedVertexArray.size() );
+            mTransformedVertexPositionArray.Reserve( mTransformedVertexArray.Num() );
             for( FOdysseyVectorVertex* vertex : mTransformedVertexArray )
             {
-                mTransformedVertexPositionArray.push_back( vertex->GetCoords() );
+                mTransformedVertexPositionArray.Add( vertex->GetCoords() );
             }
 
             // Get handles'original position
-            mTransformedHandlePositionArray.reserve( mTransformedVertexArray.size() );
+            mTransformedHandlePositionArray.Reserve( mTransformedVertexArray.Num() );
             for( FOdysseyVectorHandleSegment* handle : mTransformedHandleArray )
             {
-                mTransformedHandlePositionArray.push_back( handle->GetCoords() );
+                mTransformedHandlePositionArray.Add( handle->GetCoords() );
             }
 
             // remember for undos. we don't register the undo in the mouse down event yet because
@@ -372,7 +372,7 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
 
         if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_OBJECT )
         {
-            std::list<FOdysseyVectorObject*> transformedObjectList;
+            TArray<FOdysseyVectorObject*> transformedObjectList;
 
             GetTransformedObjectList( iScene, transformedObjectList );
 
@@ -492,7 +492,7 @@ UOdysseyPainterEditorVectorTransformTool::TranslateObjectSelection( FOdysseyVect
 
     if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_VERTEX )
     {
-        for( int i = 0; i < mTransformedVertexArray.size(); i++ )
+        for( int i = 0; i < mTransformedVertexArray.Num(); i++ )
         {
             TransformPoint( mTransformedVertexArray[i]
                           , mTransformedVertexPositionArray[i]
@@ -501,7 +501,7 @@ UOdysseyPainterEditorVectorTransformTool::TranslateObjectSelection( FOdysseyVect
                           , translateMatrix );
         }
 
-        for( int i = 0; i < mTransformedHandleArray.size(); i++ )
+        for( int i = 0; i < mTransformedHandleArray.Num(); i++ )
         {
             TransformPoint( mTransformedHandleArray[i]
                           , mTransformedHandlePositionArray[i]
@@ -674,7 +674,7 @@ UOdysseyPainterEditorVectorTransformTool::RotateObjectSelection( FOdysseyVectorG
 
     if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_VERTEX )
     {
-        for( int i = 0; i < mTransformedVertexArray.size(); i++ )
+        for( int i = 0; i < mTransformedVertexArray.Num(); i++ )
         {
             TransformPoint( mTransformedVertexArray[i]
                           , mTransformedVertexPositionArray[i]
@@ -683,7 +683,7 @@ UOdysseyPainterEditorVectorTransformTool::RotateObjectSelection( FOdysseyVectorG
                           , rotateMatrix );
         }
 
-        for( int i = 0; i < mTransformedHandleArray.size(); i++ )
+        for( int i = 0; i < mTransformedHandleArray.Num(); i++ )
         {
             TransformPoint( mTransformedHandleArray[i]
                           , mTransformedHandlePositionArray[i]
@@ -1014,7 +1014,7 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
              // side note: the sqrt() is there because surface rises at the square of dimension factor. That's why we have to correct that.
             double radiusRatio = /*selectionBoxArea ? sqrt ( ( x2mx1 * y2my1 ) / selectionBoxArea ) : 1.0f*/1.0f;
 
-            for( int i = 0; i < mTransformedVertexArray.size(); i++ )
+            for( int i = 0; i < mTransformedVertexArray.Num(); i++ )
             {
                 TransformPoint( mTransformedVertexArray[i]
                               , mTransformedVertexPositionArray[i]
@@ -1025,7 +1025,7 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
                 mTransformedVertexArray[i]->SetRadius( mTransformedVertexArray[i]->GetRadius() * radiusRatio );
             }
 
-            for( int i = 0; i < mTransformedHandleArray.size(); i++ )
+            for( int i = 0; i < mTransformedHandleArray.Num(); i++ )
             {
                 TransformPoint( mTransformedHandleArray[i]
                               , mTransformedHandlePositionArray[i]

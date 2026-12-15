@@ -24,12 +24,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoObjectParam : public FOdysseyVectorUnd
                                       , const FName& iMemberPropertyName
                                       , const FName& iPropertyName );
          FOdysseyVectorUndoObjectParam( FOdysseyVectorLayer* iLayer
-                                      , const std::vector<FOdysseyVectorObject*>& iObjectArray
-                                      , const FName& iCategoryName
-                                      , const FName& iMemberPropertyName
-                                      , const FName& iPropertyName );
-         FOdysseyVectorUndoObjectParam( FOdysseyVectorLayer* iLayer
-                                      , const std::list<FOdysseyVectorObject*>& iObjectList
+                                      , const TArray<FOdysseyVectorObject*>& iObjectArray
                                       , const FName& iCategoryName
                                       , const FName& iMemberPropertyName
                                       , const FName& iPropertyName );
@@ -54,7 +49,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoObjectParam : public FOdysseyVectorUnd
                                              , uint64 iObjectParamFlags );
 
     protected:
-        std::vector<FSnapshotObject*> mObjectSnapshotArray;
+        TArray<FSnapshotObject*> mObjectSnapshotArray;
 };
 
 class ODYSSEYVECTOR_API FOdysseyVectorUndoObjectVisibility : public FOdysseyVectorUndoObjectParam

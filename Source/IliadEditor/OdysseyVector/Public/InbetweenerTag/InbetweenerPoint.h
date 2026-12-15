@@ -47,7 +47,7 @@ class ODYSSEYVECTOR_API FInbetweenerPoint
         FVector2D GetTargetPosition();
         void AddQuad( FInbetweenerQuad* iQuad );
         void RemoveQuad( FInbetweenerQuad* iQuad );
-        std::list<FInbetweenerQuad*>& GetQuadList();
+        TArray<FInbetweenerQuad*>& GetQuadList();
         uint32 GetQuadCount();
         void SetID( uint32 iID );
         uint32 GetID();
@@ -73,7 +73,7 @@ class ODYSSEYVECTOR_API FInbetweenerPoint
 
     protected:
         uint32 mFlags;
-        std::list<FInbetweenerQuad*> mQuadList;
+        TArray<FInbetweenerQuad*> mQuadList;
         FInbetweenerGrid* mGrid;
         FVector2D mSourcePosition = FVector2D::ZeroVector;
         FVector2D mInterpPosition = FVector2D::ZeroVector;

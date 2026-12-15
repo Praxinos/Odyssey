@@ -39,13 +39,13 @@ FOdysseyVectorExportV2::WriteDeclareObjectEntry( FOdysseyVectorObject& iObject, 
 }
 
 void
-FOdysseyVectorExportV2::WriteDeclareObjects( std::vector<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar )
+FOdysseyVectorExportV2::WriteDeclareObjects( TArray<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar )
 {
     FOdysseyFile::WriteChunk( FOdysseyFile::VectorV2::CHUNK_DECLARE_OBJECTS
                             , Ar
                             , [&vectorObjectArray](FArchive &Ar) -> void
     {
-        for( uint32 i = 0; i < vectorObjectArray.size(); i++ )
+        for( int32 i = 0; i < vectorObjectArray.Num(); i++ )
         {
             FOdysseyVectorObject* vectorObject = vectorObjectArray[i];
 
@@ -352,13 +352,13 @@ FOdysseyVectorExportV2::WriteDefineObjectEntry( FOdysseyVectorObject& iObject, F
 }
 
 void
-FOdysseyVectorExportV2::WriteDefineObjects( std::vector<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar )
+FOdysseyVectorExportV2::WriteDefineObjects( TArray<FOdysseyVectorObject*>& vectorObjectArray, FArchive &Ar )
 {
     FOdysseyFile::WriteChunk( FOdysseyFile::VectorV2::CHUNK_DEFINE_OBJECTS
                             , Ar
                             , [&vectorObjectArray](FArchive &Ar) -> void
     {
-        for( uint32 i = 0; i < vectorObjectArray.size(); i++ )
+        for( int32 i = 0; i < vectorObjectArray.Num(); i++ )
         {
             FOdysseyVectorObject* vectorObject = vectorObjectArray[i];
 

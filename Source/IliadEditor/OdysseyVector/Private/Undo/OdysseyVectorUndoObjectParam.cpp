@@ -146,46 +146,26 @@ FOdysseyVectorUndoObjectParam::FOdysseyVectorUndoObjectParam( FOdysseyVectorLaye
                                                             , const FName& iPropertyName )
     : FOdysseyVectorUndo( iLayer )
 {
-    mObjectSnapshotArray.push_back( CreateObjectSnapshot( iObject
-                                                        , iCategoryName
-                                                        , iMemberPropertyName
-                                                        , iPropertyName ) );
+    mObjectSnapshotArray.Add( CreateObjectSnapshot( iObject
+                                                  , iCategoryName
+                                                  , iMemberPropertyName
+                                                  , iPropertyName ) );
 }
 
 FOdysseyVectorUndoObjectParam::FOdysseyVectorUndoObjectParam( FOdysseyVectorLayer* iLayer
-                                                            , const std::vector<FOdysseyVectorObject*>& iObjectArray
+                                                            , const TArray<FOdysseyVectorObject*>& iObjectArray
                                                             , const FName& iCategoryName
                                                             , const FName& iMemberPropertyName
                                                             , const FName& iPropertyName )
     : FOdysseyVectorUndo( iLayer )
 {
-    mObjectSnapshotArray.reserve( iObjectArray.size() );
+    mObjectSnapshotArray.Reserve( iObjectArray.Num() );
 
     for( FOdysseyVectorObject* vectorObject : iObjectArray )
     {
         // Note: setting the owner does not make sense per se, as the bucket is only
         // temporary, but is mandatory in the ctor
-        mObjectSnapshotArray.push_back( CreateObjectSnapshot( vectorObject
-                                                            , iCategoryName
-                                                            , iMemberPropertyName
-                                                            , iPropertyName ) );
-    }
-}
-
-FOdysseyVectorUndoObjectParam::FOdysseyVectorUndoObjectParam( FOdysseyVectorLayer* iLayer
-                                                            , const std::list<FOdysseyVectorObject*>& iObjectList
-                                                            , const FName& iCategoryName
-                                                            , const FName& iMemberPropertyName
-                                                            , const FName& iPropertyName )
-    : FOdysseyVectorUndo( iLayer )
-{
-    mObjectSnapshotArray.reserve( iObjectList.size() );
-
-    for( FOdysseyVectorObject* vectorObject : iObjectList )
-    {
-        // Note: setting the owner does not make sense per se, as the bucket is only
-        // temporary, but is mandatory in the ctor
-        mObjectSnapshotArray.push_back( CreateObjectSnapshot( vectorObject
+        mObjectSnapshotArray.Add( CreateObjectSnapshot( vectorObject
                                                             , iCategoryName
                                                             , iMemberPropertyName
                                                             , iPropertyName ) );
@@ -198,7 +178,7 @@ FOdysseyVectorUndoObjectParam::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mObjectSnapshotArray.size(); i++ )
+    for( int i = 0; i < mObjectSnapshotArray.Num(); i++ )
     {
         mObjectSnapshotArray[i]->LoadState( eSnapshotState::Altered );
     }
@@ -213,13 +193,13 @@ FOdysseyVectorUndoObjectParam::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for( int i = 0; i < mObjectSnapshotArray.size(); i++ )
+    for( int i = 0; i < mObjectSnapshotArray.Num(); i++ )
     {
         mObjectSnapshotArray[i]->RecordState( eSnapshotState::Altered );
     }
 
 
-    for( int i = 0; i < mObjectSnapshotArray.size(); i++ )
+    for( int i = 0; i < mObjectSnapshotArray.Num(); i++ )
     {
         mObjectSnapshotArray[i]->LoadState( eSnapshotState::Initial );
     }
@@ -236,7 +216,7 @@ FOdysseyVectorUndoObjectVisibility::FOdysseyVectorUndoObjectVisibility( FOdyssey
                                                                       , FOdysseyVectorObject* iObject )
     : FOdysseyVectorUndoObjectParam( iLayer, iObject )
 {
-    mObjectSnapshotArray.push_back( CreateObjectSnapshot( iObject, FSnapshotFlags::Object::VISIBILITY ) );
+    mObjectSnapshotArray.Add( CreateObjectSnapshot( iObject, FSnapshotFlags::Object::VISIBILITY ) );
 }
 
 /** Describes this change (for debugging) */

@@ -37,7 +37,7 @@ FOdysseyVectorImportV2::CreateObject( uint32 iObjectType )
 
         case FOdysseyFile::VectorV2::ObjectType::GROUPPAINT :
             // the root paintgroup
-            if( mObjectArray.size() == 0 )
+            if( mObjectArray.Num() == 0 )
             {
                 newObject = mScene;
             }
@@ -75,9 +75,9 @@ FOdysseyVectorImportV2::ReadObjectsDeclare( uint64 iChunkEnd, FArchive &Ar )
 
                     if ( newObject )
                     {
-                        newObject->SetID( mObjectArray.size() );
+                        newObject->SetID( mObjectArray.Num() );
 
-                        mObjectArray.push_back( newObject );
+                        mObjectArray.Add( newObject );
                     }
                 }
                 break;

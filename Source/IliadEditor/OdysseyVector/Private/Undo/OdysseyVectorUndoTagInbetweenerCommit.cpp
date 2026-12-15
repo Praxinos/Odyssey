@@ -26,9 +26,9 @@ FOdysseyVectorUndoTagInbetweenerCommit::~FOdysseyVectorUndoTagInbetweenerCommit(
 }
 
 FOdysseyVectorUndoTagInbetweenerCommit::FOdysseyVectorUndoTagInbetweenerCommit( FOdysseyVectorLayer* iSharedEnv
-                                                                              , const std::list<FOdysseyVectorTag*>& iRemovedTagList
-                                                                              , const std::list<FOdysseyVectorObject*>& iAddedObjectList
-                                                                              , const std::list<FOdysseyVectorGroupPaint*>& iCommittedSceneList )
+                                                                              , const TArray<FOdysseyVectorTag*>& iRemovedTagList
+                                                                              , const TArray<FOdysseyVectorObject*>& iAddedObjectList
+                                                                              , const TArray<FOdysseyVectorGroupPaint*>& iCommittedSceneList )
     : FOdysseyVectorUndo( iSharedEnv )
     , mRemovedTagList( iRemovedTagList )
     , mAddedObjectList( iAddedObjectList )

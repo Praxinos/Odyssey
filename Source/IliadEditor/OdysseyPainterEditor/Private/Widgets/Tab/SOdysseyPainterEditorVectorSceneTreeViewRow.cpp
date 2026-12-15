@@ -425,7 +425,7 @@ SOdysseyPainterEditorVectorSceneTreeViewRow::OnDrop( const FGeometry& iGeometry
     //FVector2D position = iGeometry.GetAbsolutePosition();
     FOdysseyVectorObject* itemObject = mItem.Get()->GetVectorObject();
     FOdysseyVectorGroupPaint* itemScene = itemObject->GetScene();
-    std::list<FOdysseyVectorObject*> focusedObjectList;
+    TArray<FOdysseyVectorObject*> focusedObjectList;
     FOdysseyVectorObject* insertObject = itemObject;
 
     // Unregister this widget's updates when the vector scene is updated. We don't want this widget to be

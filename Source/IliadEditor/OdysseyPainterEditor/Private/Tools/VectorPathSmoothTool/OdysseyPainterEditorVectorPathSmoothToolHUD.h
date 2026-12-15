@@ -22,9 +22,9 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathSmoothToolHUD : pu
 
         virtual void SetCursorPosition( double iX, double iY ) override;
 
-        std::vector<FOdysseyVectorPoint*>& GetPickedPointArray();
+        TArray<FOdysseyVectorPoint*>& GetPickedPointArray();
 
     private:
         UOdysseyPainterEditorVectorPathSmoothTool* mPathSmoothTool;
-        std::vector<FOdysseyVectorPoint*> mPickedPointArray;
+        TArray<FOdysseyVectorPoint*> mPickedPointArray;
 };

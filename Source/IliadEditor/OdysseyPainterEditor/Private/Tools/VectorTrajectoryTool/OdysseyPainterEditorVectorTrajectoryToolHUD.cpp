@@ -114,7 +114,7 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::PickRouteFromTag( FOdysseyVectorTa
                                                               , double iWorldPointY
                                                               , double iPickingRadius )
 {
-    std::list<FInbetweenerRoute*>& routeList = iInbetweenerTag->GetRouteList();
+    TArray<FInbetweenerRoute*>& routeList = iInbetweenerTag->GetRouteList();
     BLMatrix2D& ownerWorldMatrix = iInbetweenerTag->GetOwner()->GetWorldMatrix();
     FVector2D pickHUDPoint = TextureToHUD( iWorldPointX, iWorldPointY );
 
@@ -283,7 +283,7 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::PickWaypoint( FOdysseyVectorTagInb
             {
                 FVector2D* cubicBezier = trajectory.GetCubicBezier();
 
-                for( uint32 i = 1; i < trajectory.GetWaypointBuffer().size() - 1; i++ )
+                for( int32 i = 1; i < trajectory.GetWaypointBuffer().Num() - 1; i++ )
                 {
                     FInbetweenerWaypoint& waypoint = trajectory.GetWaypointBuffer()[i];
                     // spacing is linear, unlike cubic t value. We have to find the correct t value for a given spacing
@@ -416,7 +416,7 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::DrawTrajectory( const FOdysseyHUDE
 
         if( mTrajectoryTool->GetEditionMode() == eVectorTrajectoryEditionMode::Spacing )
         {
-            for( uint32 i = 1; i < iTrajectory->GetWaypointBuffer().size() - 1; i++ )
+            for( int32 i = 1; i < iTrajectory->GetWaypointBuffer().Num() - 1; i++ )
             {
                 FInbetweenerWaypoint& waypoint = iTrajectory->GetWaypointBuffer()[i];
                 // spacing is linear, unlike cubic t value. We have to find the correct t value for a given spacing
@@ -471,7 +471,7 @@ FOdysseyPainterEditorVectorTrajectoryToolHUD::DrawHUD( const FOdysseyHUDElement:
     {
         for( FInbetweenerBreakdown* breakdown : mSelectedBreakdownList )
         {
-            FInbetweenerBreakdown* firstBreakdown = breakdown->GetInbetweenerTag()->GetBreakdownList().front();
+            FInbetweenerBreakdown* firstBreakdown = breakdown->GetInbetweenerTag()->GetBreakdownList()[0];
 
             DrawBreakdown( iParams
                          , firstBreakdown

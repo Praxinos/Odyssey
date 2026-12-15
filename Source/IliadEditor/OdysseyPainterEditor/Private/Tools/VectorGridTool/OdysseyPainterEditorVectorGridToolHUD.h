@@ -34,7 +34,7 @@ class ODYSSEYPAINTEREDITOR_API FGridNode : public FOdysseyVectorPoint
 typedef struct _FGridCell
 {
     FGridNode *mNode[4];
-    std::vector<FGridPoint> mPointArray;
+    TArray<FGridPoint> mPointArray;
 }
 FGridCell;
 
@@ -54,16 +54,16 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorGridToolHUD : public F
         void PickNodes( double iWorldX
                       , double iWorldY
                       , double iWorldRadius
-                      , std::vector<FGridNode*>& oNodeArray  );
-        void PickNodes( FBox2D& iWorldRect, std::vector<FGridNode*>& oNodeArray );
+                      , TArray<FGridNode*>& oNodeArray  );
+        void PickNodes( FBox2D& iWorldRect, TArray<FGridNode*>& oNodeArray );
         void ClearSelection();
-        void GetSelection( std::vector<FGridNode*>& oNodeArray );
+        void GetSelection( TArray<FGridNode*>& oNodeArray );
         void MakeGrid( uint64 iHUDFlags );
         void Deform();
         void StartSelectionRectangle( double iWorldX, double iWorldY );
         void DragSelectionRectangle( double iWorldX, double iWorldY );
-        void EndSelectionRectangle( std::vector<FGridNode*>& oNodeArray );
-        void Export( std::vector<FOdysseyVectorPoint*>& oPointArray );
+        void EndSelectionRectangle( TArray<FGridNode*>& oNodeArray );
+        void Export( TArray<FOdysseyVectorPoint*>& oPointArray );
 
     protected:
         uint32 MapPoint( FOdysseyVectorObject* iDeformedObject, FOdysseyVectorPoint* iPoint, double iSpaceX, double iSpaceY );
@@ -84,8 +84,8 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorGridToolHUD : public F
         UOdysseyPainterEditorVectorGridTool* mGridTool;
         FVector2D mWorldSelStart = FVector2D::ZeroVector; // selection rectangle is in world coordinates (to be aligned with world axis)
         FVector2D mWorldSelDrag = FVector2D::ZeroVector; // selection rectangle is in world coordinates (to be aligned with world axis)
-        std::vector<FGridNode> mNodeArray;
-        std::vector<FGridCell> mCellArray;
+        TArray<FGridNode> mNodeArray;
+        TArray<FGridCell> mCellArray;
         uint32 mNodeCountX;
         uint32 mNodeCountY;
         double mCellSizeX;

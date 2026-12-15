@@ -215,12 +215,12 @@ UOdysseyPainterEditorVectorPathEditTool::OnKeyUpGlobalVector( FOdysseyVectorGrou
 struct FAlteredPathRecord
 {
     FOdysseyVectorPath* path;
-    std::vector<FOdysseyVectorVertex*> vertexArray;
+    TArray<FOdysseyVectorVertex*> vertexArray;
 
     FAlteredPathRecord( FOdysseyVectorPath* iPath )
     {
         path = iPath;
-        vertexArray.reserve( 10 );
+        vertexArray.Reserve( 10 );
     }
 };
 
@@ -228,9 +228,9 @@ static void
 CutPath( FOdysseyVectorPath* iPath
        , const FVector2D& iCutLineP0
        , const FVector2D& iCutLineP1
-       , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-       , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-       , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray )
+       , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+       , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+       , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray )
 {
     BLMatrix2D& inverseWorldMatrix = iPath->GetInverseWorldMatrix();
     BLPoint localP0 = inverseWorldMatrix.map_point( iCutLineP0.X, iCutLineP0.Y );
@@ -257,14 +257,14 @@ uint64
 UOdysseyPainterEditorVectorPathEditTool::OnMouseUpCutPaths( FOdysseyVectorGroupPaint* iScene
                                                           , const FOdysseyPoint& iPointInTexture )
 {
-    std::vector<FOdysseyVectorVertex*> addedVertexArray;
-    std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-    std::vector<FOdysseyVectorSegment*> removedSegmentArray;
+    TArray<FOdysseyVectorVertex*> addedVertexArray;
+    TArray<FOdysseyVectorSegment*> addedSegmentArray;
+    TArray<FOdysseyVectorSegment*> removedSegmentArray;
 
     // crashes if I don't reserve. Why that ?
-    removedSegmentArray.reserve(50);
-    addedSegmentArray.reserve(50);
-    addedVertexArray.reserve(50);
+    removedSegmentArray.Reserve(50);
+    addedSegmentArray.Reserve(50);
+    addedVertexArray.Reserve(50);
 
     // traverse recursively on objects determined by the HUD
     FOdysseyVectorObject::Traverse
@@ -301,9 +301,9 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpCutPaths( FOdysseyVectorGroupP
     GEditor->BeginTransaction(LOCTEXT("vector-path-cut-tool.transaction.cut-path","Vector Path Cut Tool"));
     if( GUndo )
     {
-        std::vector<FOdysseyVectorPath*> removedPathArray; // empty on purpose.
-        std::vector<FOdysseyVectorVertex*> removedVertexArray; // empty on purpose.
-        std::vector<FOdysseyVectorPath*> addedPathArray; // empty on purpose.
+        TArray<FOdysseyVectorPath*> removedPathArray; // empty on purpose.
+        TArray<FOdysseyVectorVertex*> removedVertexArray; // empty on purpose.
+        TArray<FOdysseyVectorPath*> addedPathArray; // empty on purpose.
 
         FOdysseyVectorUndo* undo = new FOdysseyVectorUndoPathAlter( iScene
                                                                   , removedPathArray
@@ -330,23 +330,23 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpCutPaths( FOdysseyVectorGroupP
 
 uint64
 UOdysseyPainterEditorVectorPathEditTool::OnMouseUpDeletePoint( FOdysseyVectorGroupPaint* iScene
-                                                             , const std::vector<FOdysseyVectorPoint*>& iPickedPointArray )
+                                                             , const TArray<FOdysseyVectorPoint*>& iPickedPointArray )
 {
-    std::vector<FOdysseyVectorPath*> removedPathArray;
-    std::vector<FOdysseyVectorVertex*> removedVertexArray;
-    std::vector<FOdysseyVectorSegment*> removedSegmentArray;
-    std::vector<FOdysseyVectorPath*> addedPathArray;
-    std::vector<FOdysseyVectorVertex*> addedVertexArray; // not filled, here just for the undo record
-    std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-    std::vector<FAlteredPathRecord> alteredPathRecordArray;
+    TArray<FOdysseyVectorPath*> removedPathArray;
+    TArray<FOdysseyVectorVertex*> removedVertexArray;
+    TArray<FOdysseyVectorSegment*> removedSegmentArray;
+    TArray<FOdysseyVectorPath*> addedPathArray;
+    TArray<FOdysseyVectorVertex*> addedVertexArray; // not filled, here just for the undo record
+    TArray<FOdysseyVectorSegment*> addedSegmentArray;
+    TArray<FAlteredPathRecord> alteredPathRecordArray;
     bool hasHit = false;
 
-    alteredPathRecordArray.reserve( 10 );
+    alteredPathRecordArray.Reserve( 10 );
 
-    removedPathArray.reserve( 10 );
-    removedVertexArray.reserve( 10 );
-    removedSegmentArray.reserve( 10 );
-    addedSegmentArray.reserve( 10 );
+    removedPathArray.Reserve( 10 );
+    removedVertexArray.Reserve( 10 );
+    removedSegmentArray.Reserve( 10 );
+    addedSegmentArray.Reserve( 10 );
 
     for( FOdysseyVectorPoint* point : iPickedPointArray )
     {
@@ -354,20 +354,20 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpDeletePoint( FOdysseyVectorGro
         {
             FOdysseyVectorVertex* vertex = static_cast<FOdysseyVectorVertex*>(point);
             FOdysseyVectorPath* path = vertex->GetOwnerAsPath();
-            std::vector<FAlteredPathRecord>::iterator it = std::find_if( alteredPathRecordArray.begin()
-                                                                       , alteredPathRecordArray.end()
-                                                                       , [path]( const FAlteredPathRecord& alteredPathRecord ) -> bool
-                                                                         {
-                                                                             return ( alteredPathRecord.path == path );
-                                                                         } );
-            FAlteredPathRecord* alteredPathRecord = ( it == alteredPathRecordArray.end() ) ? &alteredPathRecordArray.emplace_back( path )
-                                                                                           : &(*it);
+            FAlteredPathRecord* alteredPathRecord = alteredPathRecordArray.FindByPredicate( [path]( const FAlteredPathRecord& iRecord ) -> bool
+                                                                                            {
+                                                                                                return ( iRecord.path == path );
+                                                                                            } );
+            if( alteredPathRecord == nullptr )
+            {
+                alteredPathRecord = &alteredPathRecordArray.Emplace_GetRef( path );
+            }
 
-            alteredPathRecord->vertexArray.push_back( vertex );
+            alteredPathRecord->vertexArray.Add( vertex );
         }
     }
 
-    if( alteredPathRecordArray.size() )
+    if( alteredPathRecordArray.Num() )
     {
         for( FAlteredPathRecord& alteredPathRecord : alteredPathRecordArray )
         {
@@ -379,7 +379,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpDeletePoint( FOdysseyVectorGro
                                             , addedSegmentArray );
         }
 
-        for( int i = 0; i < removedPathArray.size(); i++ )
+        for( int i = 0; i < removedPathArray.Num(); i++ )
         {
             FOdysseyVectorPath* path = removedPathArray[i];
 
@@ -417,14 +417,14 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpDeletePoint( FOdysseyVectorGro
 uint64
 UOdysseyPainterEditorVectorPathEditTool::OnMouseUpAddPoint( FOdysseyVectorGroupPaint* iScene
                                                           , const FOdysseyPoint& iPointInTexture
-                                                          , const std::vector<FOdysseyVectorSegment*>& iPickedSegmentArray )
+                                                          , const TArray<FOdysseyVectorSegment*>& iPickedSegmentArray )
 {
-    std::vector<FOdysseyVectorPath*> removedPathArray; // not filled, here just for the undo record
-    std::vector<FOdysseyVectorVertex*> removedVertexArray; // not filled, here just for the undo record
-    std::vector<FOdysseyVectorSegment*> removedSegmentArray;
-    std::vector<FOdysseyVectorPath*> addedPathArray; // not filled, here just for the undo record
-    std::vector<FOdysseyVectorVertex*> addedVertexArray;
-    std::vector<FOdysseyVectorSegment*> addedSegmentArray;
+    TArray<FOdysseyVectorPath*> removedPathArray; // not filled, here just for the undo record
+    TArray<FOdysseyVectorVertex*> removedVertexArray; // not filled, here just for the undo record
+    TArray<FOdysseyVectorSegment*> removedSegmentArray;
+    TArray<FOdysseyVectorPath*> addedPathArray; // not filled, here just for the undo record
+    TArray<FOdysseyVectorVertex*> addedVertexArray;
+    TArray<FOdysseyVectorSegment*> addedSegmentArray;
 
     for( FOdysseyVectorSegment* pickedSegment : iPickedSegmentArray )
     {
@@ -434,8 +434,8 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpAddPoint( FOdysseyVectorGroupP
         double projectedPointT = pickedSegment->ProjectConstrained( FVector2D( point.x
                                                                              , point.y )
                                                                     , projectedPoint );
-        std::vector<FOdysseyVectorVertex*> newVertexArray;
-        std::vector<FOdysseyVectorSegment*> newSegmentArray;
+        TArray<FOdysseyVectorVertex*> newVertexArray;
+        TArray<FOdysseyVectorSegment*> newSegmentArray;
 
         pickedSegment->Split( projectedPoint
                             , projectedPointT
@@ -444,20 +444,20 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpAddPoint( FOdysseyVectorGroupP
 
         pickedSegment->GetOwnerAsPath()->RemoveSegment( pickedSegment );
             // record for undo
-        removedSegmentArray.push_back( pickedSegment );
+        removedSegmentArray.Add( pickedSegment );
 
         for( FOdysseyVectorVertex* vertex : newVertexArray )
         {
             pickedSegment->GetOwnerAsPath()->AddVertex( vertex );
             // record for undo
-            addedVertexArray.push_back( vertex );
+            addedVertexArray.Add( vertex );
         }
 
         for( FOdysseyVectorSegment* segment : newSegmentArray )
         {
             pickedSegment->GetOwnerAsPath()->AddSegment( segment );
             // record for undo
-            addedSegmentArray.push_back( segment );
+            addedSegmentArray.Add( segment );
         }
     }
 
@@ -490,7 +490,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpAddPoint( FOdysseyVectorGroupP
 
 void
 UOdysseyPainterEditorVectorPathEditTool::GetPathsFromSelection( FOdysseyVectorGroupPaint* iScene
-                                                              , std::vector<FOdysseyVectorPath*>& oPathArray )
+                                                              , TArray<FOdysseyVectorPath*>& oPathArray )
 {
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -504,7 +504,7 @@ UOdysseyPainterEditorVectorPathEditTool::GetPathsFromSelection( FOdysseyVectorGr
               {
                   FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-                  oPathArray.push_back( path );
+                  oPathArray.Add( path );
               }
 
               return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
@@ -516,14 +516,14 @@ UOdysseyPainterEditorVectorPathEditTool::GetPathsFromSelection( FOdysseyVectorGr
 
 // static
 void
-UOdysseyPainterEditorVectorPathEditTool::BuildSegmentAdjustments( const std::vector<FOdysseyVectorSegment*>& iSegmentArray
-                                                                , std::vector<FSegmentAdjustment>& oSegmentAdjustmentArray )
+UOdysseyPainterEditorVectorPathEditTool::BuildSegmentAdjustments( const TArray<FOdysseyVectorSegment*>& iSegmentArray
+                                                                , TArray<FSegmentAdjustment>& oSegmentAdjustmentArray )
 {
-    oSegmentAdjustmentArray.reserve( iSegmentArray.size() );
+    oSegmentAdjustmentArray.Reserve( iSegmentArray.Num() );
 
     for( FOdysseyVectorSegment* segment : iSegmentArray )
     {
-        oSegmentAdjustmentArray.emplace_back( segment );
+        oSegmentAdjustmentArray.Emplace( segment );
     }
 }
 
@@ -532,13 +532,13 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
                                                              , const FOdysseyPoint& iPointInTexture
                                                              , const FKey& iKey )
 {
-    mSelectedPathArray.clear();
-    mPickedVertexArray.clear();
-    mPickedVertexPositionArray.clear();
-    mPickedVertexRadiusArray.clear();
-    mPickedHandleArray.clear();
-    mPickedHandlePositionArray.clear();
-    mSegmentAdjustmentArray.clear();
+    mSelectedPathArray.Empty();
+    mPickedVertexArray.Empty();
+    mPickedVertexPositionArray.Empty();
+    mPickedVertexRadiusArray.Empty();
+    mPickedHandleArray.Empty();
+    mPickedHandlePositionArray.Empty();
+    mSegmentAdjustmentArray.Empty();
 
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -569,7 +569,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
       } );
 
     // Link or Unlink segment handles
-    if( ( mEditionMode == eVectorPathEditEditionMode::SegmentHandle ) &&  ( mPickedVertexArray.size() == 1 ) )
+    if( ( mEditionMode == eVectorPathEditEditionMode::SegmentHandle ) &&  ( mPickedVertexArray.Num() == 1 ) )
     {
         FOdysseyVectorVertex* vertex = mPickedVertexArray[0];
 
@@ -603,7 +603,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
                 {
                     FOdysseyVectorUndo* undo;
 
-                    if( WidenAllAlong && ( mPickedVertexArray.size() == 1 ) )
+                    if( WidenAllAlong && ( mPickedVertexArray.Num() == 1 ) )
                     {
                         GetPathsFromSelection( iScene, mSelectedPathArray );
 
@@ -627,7 +627,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
 
             case eVectorPathEditEditionMode::Vertex :
             {
-                std::vector<FOdysseyVectorSegment*> alteredSegmentArray;
+                TArray<FOdysseyVectorSegment*> alteredSegmentArray;
 
                 // static call
                 FOdysseyVectorVertex::ArrayToSegmentArray( mPickedVertexArray, alteredSegmentArray );
@@ -643,7 +643,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
                         {
                             FOdysseyVectorHandleSegment* handle = segment->GetHandle( vertex );
 
-                            mPickedHandleArray.push_back( handle );
+                            mPickedHandleArray.Add( handle );
                         }
                     }
                 }
@@ -669,8 +669,8 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
 
             case eVectorPathEditEditionMode::SegmentHandle :
             {
-                std::vector<FOdysseyVectorSegment*> alteredSegmentArray;
-                std::vector<FOdysseyVectorVertex*> connectedVertexArray;
+                TArray<FOdysseyVectorSegment*> alteredSegmentArray;
+                TArray<FOdysseyVectorVertex*> connectedVertexArray;
 
                 // static call
                 FOdysseyVectorHandleSegment::ArrayToVertexArray( mPickedHandleArray, connectedVertexArray );
@@ -703,19 +703,19 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
 
 
     // remember vertex position at mouse down
-    mPickedVertexPositionArray.reserve( mPickedVertexArray.size() );
-    mPickedVertexRadiusArray.reserve( mPickedVertexArray.size() );
+    mPickedVertexPositionArray.Reserve( mPickedVertexArray.Num() );
+    mPickedVertexRadiusArray.Reserve( mPickedVertexArray.Num() );
     for( FOdysseyVectorVertex* vertex : mPickedVertexArray )
     {
-        mPickedVertexPositionArray.emplace_back( vertex->GetX(), vertex->GetY() );
-        mPickedVertexRadiusArray.emplace_back( vertex->GetRadius() );
+        mPickedVertexPositionArray.Emplace( vertex->GetX(), vertex->GetY() );
+        mPickedVertexRadiusArray.Emplace( vertex->GetRadius() );
     }
 
     // remember handle position at mouse down
-    mPickedHandlePositionArray.reserve( mPickedHandleArray.size() );
+    mPickedHandlePositionArray.Reserve( mPickedHandleArray.Num() );
     for( FOdysseyVectorHandleSegment* handle : mPickedHandleArray )
     {
-        mPickedHandlePositionArray.emplace_back( handle->GetX(), handle->GetY() );
+        mPickedHandlePositionArray.Emplace( handle->GetX(), handle->GetY() );
     }
 
     iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
@@ -807,7 +807,7 @@ UOdysseyPainterEditorVectorPathEditTool::DragVertexHandle( FOdysseyVectorVertex 
 
     if( iWidenAllAlong )
     {
-        for( int i = 0; i < mSelectedPathArray.size(); i++ )
+        for( int i = 0; i < mSelectedPathArray.Num(); i++ )
         {
             mSelectedPathArray[i]->AlterRadius( ratio  );
         }
@@ -869,7 +869,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
     // Left mouse button clicked
     if( iPointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE )
     {
-        std::vector<FOdysseyVectorPoint*> snappedPointArray;
+        TArray<FOdysseyVectorPoint*> snappedPointArray;
 
         mPathEditHUD->SetCutLineP1( iPointInTexture.x, iPointInTexture.y );
         mPathEditHUD->SetCursorPosition( iPointInTexture.x, iPointInTexture.y );
@@ -880,7 +880,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
                                 , iPointInTexture.y
                                 , PickingRadius
                                 , snappedPointArray );
-        if( snappedPointArray.size() )
+        if( snappedPointArray.Num() )
         {
             if( snappedPointArray[0]->GetClass() == FOdysseyVectorVertex::StaticClass() )
             {
@@ -895,20 +895,20 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
 
         if( mEditionMode == eVectorPathEditEditionMode::VertexHandle  )
         {
-            for( int i = 0; i < mPickedVertexArray.size(); i++ )
+            for( int i = 0; i < mPickedVertexArray.Num(); i++ )
             {
                 FOdysseyVectorVertex *vertex = mPickedVertexArray[i];
 
                 DragVertexHandle( vertex
                                 , mPickedVertexRadiusArray[i]
                                 , FVector2D( iPointInTexture.x, iPointInTexture.y )
-                                , WidenAllAlong && ( mPickedVertexArray.size() == 1 ) );
+                                , WidenAllAlong && ( mPickedVertexArray.Num() == 1 ) );
             }
         }
 
         if( mEditionMode == eVectorPathEditEditionMode::Vertex        )
         {
-            for( int i = 0; i < mPickedVertexArray.size(); i++ )
+            for( int i = 0; i < mPickedVertexArray.Num(); i++ )
             {
                 FOdysseyVectorVertex *vertex = mPickedVertexArray[i];
 
@@ -925,7 +925,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
         if( ( mEditionMode == eVectorPathEditEditionMode::SegmentHandle )
         ||  ( mEditionMode == eVectorPathEditEditionMode::Vertex        ) )
         {
-            for( int i = 0; i < mPickedHandleArray.size(); i++ )
+            for( int i = 0; i < mPickedHandleArray.Num(); i++ )
             {
                 FOdysseyVectorHandleSegment *handle = mPickedHandleArray[i];
 
@@ -965,7 +965,7 @@ UOdysseyPainterEditorVectorPathEditTool::PickObjects( FOdysseyVectorGroupPaint* 
                                                     , double iY )
 {
     FOdysseyVectorCell* vectorCell = iScene->GetCell();
-    std::vector<FOdysseyVectorObject*> pickedObjectArray;
+    TArray<FOdysseyVectorObject*> pickedObjectArray;
     FBox2D roi = FBox2D( ForceInit );
 
     // needed for valid GUndo pointer
@@ -993,7 +993,7 @@ UOdysseyPainterEditorVectorPathEditTool::PickObjects( FOdysseyVectorGroupPaint* 
 
     mPathEditHUD->SelectObject( iScene, pickedObjectArray );
 
-    for ( int i = 0; i < pickedObjectArray.size(); i++ )
+    for ( int i = 0; i < pickedObjectArray.Num(); i++ )
     {
         vectorCell->SelectObject( pickedObjectArray[i] );
     }
@@ -1016,18 +1016,18 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpVector( FOdysseyVectorGroupPai
         {
             case eVectorPathEditEditionMode::Alter :
             {
-                std::vector<FOdysseyVectorPoint*>& hoveredPointArray = mPathEditHUD->GetHoveredPointArray();
+                TArray<FOdysseyVectorPoint*>& hoveredPointArray = mPathEditHUD->GetHoveredPointArray();
 
                 // This populates mPathEditHUD::mHoveredPointArray
                 mPathEditHUD->SetCursorPosition( iPointInTexture.x, iPointInTexture.y );
 
-                if( hoveredPointArray.size() )
+                if( hoveredPointArray.Num() )
                 {
                     OnMouseUpDeletePoint( iScene, hoveredPointArray );
                 }
                 else
                 {
-                    std::vector<FOdysseyVectorSegment*> pickedSegmentArray;
+                    TArray<FOdysseyVectorSegment*> pickedSegmentArray;
 
                     // check if we picked any segment
                     PickSegments( iScene
@@ -1038,7 +1038,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpVector( FOdysseyVectorGroupPai
                                 , false
                                 , pickedSegmentArray );
 
-                    if( pickedSegmentArray.size() )
+                    if( pickedSegmentArray.Num() )
                     {
                         OnMouseUpAddPoint( iScene
                                          , iPointInTexture
@@ -1055,7 +1055,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpVector( FOdysseyVectorGroupPai
             default:
             {
                 // If nothing was selected, we pick an object
-                if( ( mPickedVertexArray.size() == 0 ) && ( mPickedHandleArray.size() == 0 ) )
+                if( ( mPickedVertexArray.Num() == 0 ) && ( mPickedHandleArray.Num() == 0 ) )
                 {
                     PickObjects( iScene, iPointInTexture.x, iPointInTexture.y );
                 }

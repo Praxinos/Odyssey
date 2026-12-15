@@ -21,9 +21,9 @@ FOdysseyVectorPathTracer::FOdysseyVectorPathTracer()
     , mTracingWidth( 6.0f )
     , mCubicPath(nullptr)
 {
-    mPointBuffer.reserve(100);
-    mRecordBuffer.reserve(100);
-    mEdgeBuffer.reserve(100);
+    mPointBuffer.Reserve(100);
+    mRecordBuffer.Reserve(100);
+    mEdgeBuffer.Reserve(100);
 }
 
 void
@@ -48,9 +48,9 @@ void
 FOdysseyVectorPathTracer::Reset()
 {
     mBestBezier.inited = false;
-    mPointBuffer.clear();
-    mRecordBuffer.clear();
-    mEdgeBuffer.clear();
+    mPointBuffer.Empty();
+    mRecordBuffer.Empty();
+    mEdgeBuffer.Empty();
     mCubicPath = nullptr;
     mPointID = 0;
 }
@@ -62,15 +62,15 @@ FOdysseyVectorPathTracer::Flush( FOdysseyVectorVertex* iPreviousVertex
     FOdysseyVectorSegment* newSegment = nullptr;
 
     // forbid path with a signle vertex that has a segment that loops on itself
-    if ( ( mCubicPath->GetVertexList().size() == 1 )
-      && ( mCubicPath->GetVertexList().front() == iEndVertex ) )
+    if ( ( mCubicPath->GetVertexList().Num() == 1 )
+      && ( mCubicPath->GetVertexList()[0] == iEndVertex ) )
     {
         Reset();
 
         return nullptr;
     }
 
-    if( mEdgeBuffer.size() )
+    if( mEdgeBuffer.Num() )
     {
         MakeBezier( true );
         // newSegment will be nullptr if iEndVertex == mPreviousVertex
@@ -78,10 +78,10 @@ FOdysseyVectorPathTracer::Flush( FOdysseyVectorVertex* iPreviousVertex
                                   , iEndVertex ? iEndVertex : CommitVertex( false ) );
 
         // relocate the last vertex at the last entry
-        if( ( iEndVertex == nullptr ) && mPointBuffer.size() )
+        if( ( iEndVertex == nullptr ) && mPointBuffer.Num() )
         {
             BLMatrix2D& cubicPathInverseWorldMatrix = mCubicPath->GetInverseWorldMatrix();
-            FVector2D lastPointCoords = mPointBuffer.back().coords;
+            FVector2D lastPointCoords = mPointBuffer.Last().coords;
             BLPoint localPoint = { cubicPathInverseWorldMatrix.map_point( lastPointCoords.X
                                                                        , lastPointCoords.Y ) };
 
@@ -94,19 +94,19 @@ FOdysseyVectorPathTracer::Flush( FOdysseyVectorVertex* iPreviousVertex
     return newSegment;
 }
 
-std::vector<FTracerPoint>&
+TArray<FTracerPoint>&
 FOdysseyVectorPathTracer::GetPointBuffer()
 {
     return mPointBuffer;
 }
 
-std::vector<FTracerRecord>&
+TArray<FTracerRecord>&
 FOdysseyVectorPathTracer::GetRecordBuffer()
 {
     return mRecordBuffer;
 }
 
-std::vector<FTracerEdge>&
+TArray<FTracerEdge>&
 FOdysseyVectorPathTracer::GetEdgeBuffer()
 {
     return mEdgeBuffer;
@@ -117,7 +117,7 @@ FOdysseyVectorPathTracer::GetEdgeChainLength()
 {
     double length = 0.0f;
 
-    for( int i = 0; i < mEdgeBuffer.size(); i++ )
+    for( int i = 0; i < mEdgeBuffer.Num(); i++ )
     {
         length += mEdgeBuffer[i].length;
     }
@@ -167,7 +167,7 @@ FOdysseyVectorPathTracer::GetSamplePointAtParameter( double iEdgeChainLength, do
     double ti, tf = 0.0f;
     FVector2D samplePoint = FVector2D::ZeroVector;
 
-    for( int i = 0; i < mEdgeBuffer.size(); i++ )
+    for( int i = 0; i < mEdgeBuffer.Num(); i++ )
     {
         cumulEdgeLength += mEdgeBuffer[i].length;
 
@@ -339,18 +339,18 @@ FOdysseyVectorPathTracer::GetRawBezier()
 bool
 FOdysseyVectorPathTracer::MakeBezier( bool iForce )
 {
-    FTracerRecord* firstRecord = &mRecordBuffer.front();
-    FTracerRecord* lastRecord = &mRecordBuffer.back();
+    FTracerRecord* firstRecord = mRecordBuffer.GetData();
+    FTracerRecord* lastRecord = &mRecordBuffer.Last();
     FVector2D& firstRecordCoords = firstRecord->coords;
     FVector2D& lastRecordCoords = lastRecord->coords;
-    FTracerEdge* firstEdge = &mEdgeBuffer.front();
-    FTracerEdge* lastEdge = &mEdgeBuffer.back();
+    FTracerEdge* firstEdge = mEdgeBuffer.GetData();
+    FTracerEdge* lastEdge = &mEdgeBuffer.Last();
     double edgeChainLength = GetEdgeChainLength();
     FVector2D firstEdgeVector = firstRecord->smooth ? mSmoothVector * edgeChainLength * 0.33f
                                                             : firstEdge->vector * edgeChainLength * 0.33f;
     FVector2D lastEdgeVector = lastEdge->vector * edgeChainLength * 0.33f;
 
-    //UE_LOG(LogTemp,Warning,TEXT("mRecordBuffer:%d mEdgeBuffer:%d %f"),mPointBuffer.size(), mRecordBuffer.size(),mEdgeBuffer.size(),edgeChainLength);
+    //UE_LOG(LogTemp,Warning,TEXT("mRecordBuffer:%d mEdgeBuffer:%d %f"),mPointBuffer.Num(), mRecordBuffer.Num(),mEdgeBuffer.Num(),edgeChainLength);
 
     mCandidateBezier.inited = true;
     mCandidateBezier.firstRecordRadius = firstRecord->radius;
@@ -385,9 +385,9 @@ FOdysseyVectorPathTracer::MakeBezier( bool iForce )
     {
         mBestBezier = mCandidateBezier;
 
-        if( mEdgeBuffer.size() > 1 )
+        if( mEdgeBuffer.Num() > 1 )
         {
-            FTracerEdge* anteEdge = &mEdgeBuffer[mEdgeBuffer.size()-2];
+            FTracerEdge* anteEdge = &mEdgeBuffer[mEdgeBuffer.Num()-2];
             static double limit = 0.99939082701f; // cos( 2deg );
 
             if( ( FVector2D::DotProduct( anteEdge->vector, lastEdge->vector ) < limit ) || ( TestBezier( mCandidateBezier.pt ) == false ) )
@@ -417,17 +417,17 @@ FOdysseyVectorPathTracer::MakeBezier( bool iForce )
 void
 FOdysseyVectorPathTracer::ClearPointsTo( uint32 iPointID )
 {
-    std::vector<FTracerPoint> newPointArray;
+    TArray<FTracerPoint> newPointArray;
     int pointRank = 0;
 
     // clear points until the one passed as parameter (but keep it)
-    newPointArray.reserve( mPointBuffer.size() );
+    newPointArray.Reserve( mPointBuffer.Num() );
 
     while( mPointBuffer[pointRank++].id != iPointID );
 
-    for( int i = --pointRank, j = 0; i < mPointBuffer.size(); i++, j++ )
+    for( int i = --pointRank, j = 0; i < mPointBuffer.Num(); i++, j++ )
     {
-        newPointArray.push_back( mPointBuffer[i] );
+        newPointArray.Add( mPointBuffer[i] );
     }
 
     mPointBuffer = newPointArray;
@@ -436,30 +436,30 @@ FOdysseyVectorPathTracer::ClearPointsTo( uint32 iPointID )
 void
 FOdysseyVectorPathTracer::ClearTo( uint32 iRecordID, uint32 iEdgeID )
 {
-    std::vector<FTracerRecord> newRecordArray;
-    std::vector<FTracerEdge> newEdgeArray;
+    TArray<FTracerRecord> newRecordArray;
+    TArray<FTracerEdge> newEdgeArray;
     int recordRank = 0;
     int edgeRank = 0;
 
     // clear records until the one passed as parameter (but keep it)
-    newRecordArray.reserve( mRecordBuffer.size() );
+    newRecordArray.Reserve( mRecordBuffer.Num() );
 
     while( mRecordBuffer[recordRank++].id != iRecordID );
 
-    for( int i = --recordRank, j = 0; i < mRecordBuffer.size(); i++, j++ )
+    for( int i = --recordRank, j = 0; i < mRecordBuffer.Num(); i++, j++ )
     {
-        newRecordArray.push_back( mRecordBuffer[i] );
+        newRecordArray.Add( mRecordBuffer[i] );
     }
 
     mRecordBuffer = newRecordArray;
 
-    newEdgeArray.reserve( mEdgeBuffer.size() );
+    newEdgeArray.Reserve( mEdgeBuffer.Num() );
 
     while( mEdgeBuffer[edgeRank++].id != iEdgeID );
 
-    for( int i = edgeRank, j = 0; i < mEdgeBuffer.size(); i++, j++ )
+    for( int i = edgeRank, j = 0; i < mEdgeBuffer.Num(); i++, j++ )
     {
-        newEdgeArray.push_back( mEdgeBuffer[i] );
+        newEdgeArray.Add( mEdgeBuffer[i] );
     }
 
     mEdgeBuffer = newEdgeArray;
@@ -523,9 +523,9 @@ FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
                                                                                     , localHandlePoint[1].y
                                                                                     , iEndVertex
                                                                                     , true );
-        std::vector<double> pressureProfile;
+        TArray<double> pressureProfile;
 
-        if (mEdgeBuffer.size() < 2)
+        if (mEdgeBuffer.Num() < 2)
         {
             FOdysseyVectorSegment* PreviousSegment = iPreviousVertex->GetFirstSegment();
 
@@ -571,11 +571,11 @@ FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
         // build pressure profile
         /* unused - commented-out for now.
         {
-            pressureProfile.reserve( mRecordBuffer.size() );
+            pressureProfile.Reserve( mRecordBuffer.Num() );
 
             for( FTracerRecord& record : mRecordBuffer )
             {
-                pressureProfile.push_back( record.radius );
+                pressureProfile.Add( record.radius );
             }
 
             newCubicSegment->SetPressureProfile( pressureProfile );
@@ -610,7 +610,7 @@ FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
 FBox2D
 FOdysseyVectorPathTracer::GetRedrawRect()
 {
-    if( mPointBuffer.size() )
+    if( mPointBuffer.Num() )
     {
         double xmin = mPointBuffer[0].coords.X
              , ymin = mPointBuffer[0].coords.Y
@@ -618,7 +618,7 @@ FOdysseyVectorPathTracer::GetRedrawRect()
              , ymax = ymin;
         double maxRadius = mPointBuffer[0].radius;
 
-        for( int i = 1; i < mPointBuffer.size(); i++ )
+        for( int i = 1; i < mPointBuffer.Num(); i++ )
         {
             if( mPointBuffer[i].coords.X < xmin ) xmin = mPointBuffer[i].coords.X;
             if( mPointBuffer[i].coords.X > xmax ) xmax = mPointBuffer[i].coords.X;
@@ -628,7 +628,7 @@ FOdysseyVectorPathTracer::GetRedrawRect()
             if( mPointBuffer[i].radius > maxRadius ) maxRadius = mPointBuffer[i].radius;
         }
 
-        for( int i = 0; i < mRecordBuffer.size(); i++ )
+        for( int i = 0; i < mRecordBuffer.Num(); i++ )
         {
             if( mRecordBuffer[i].coords.X < xmin ) xmin = mRecordBuffer[i].coords.X;
             if( mRecordBuffer[i].coords.X > xmax ) xmax = mRecordBuffer[i].coords.X;
@@ -654,25 +654,25 @@ FOdysseyVectorPathTracer::Trace( FOdysseyVectorVertex* iPreviousVertex
                                , double iRadius )
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyVectorPathTracer::Trace);
-    uint32 indexn = mPointBuffer.size();
+    uint32 indexn = mPointBuffer.Num();
     FOdysseyVectorSegment* newSegment = nullptr;
 
-    mPointBuffer.emplace_back( mPointID, iWorldX, iWorldY, iRadius );
+    mPointBuffer.Emplace( mPointID, iWorldX, iWorldY, iRadius );
 
     if( indexn == 0 )
     {
-        mRecordBuffer.emplace_back( mPointID, iWorldX, iWorldY, iRadius );
+        mRecordBuffer.Emplace( mPointID, iWorldX, iWorldY, iRadius );
     }
     else
     {
-        FTracerRecord* lastRecord = mRecordBuffer.size() ? &mRecordBuffer.back() : nullptr;
+        FTracerRecord* lastRecord = mRecordBuffer.Num() ? &mRecordBuffer.Last() : nullptr;
         uint32 indexi = indexn - 1;
 
         if( FVector2D( lastRecord->coords.X - iWorldX
                      , lastRecord->coords.Y - iWorldY ).Length() > mSampleDistance )
         {
-            uint32 edgeCount = mEdgeBuffer.size();
-            FTracerEdge* lastEdge = edgeCount ? &mEdgeBuffer.back() : nullptr;
+            uint32 edgeCount = mEdgeBuffer.Num();
+            FTracerEdge* lastEdge = edgeCount ? &mEdgeBuffer.Last() : nullptr;
             FTracerRecord newRecord = FTracerRecord( mPointID, iWorldX, iWorldY, iRadius );
             FTracerEdge newEdge = FTracerEdge( lastRecord->id
                                              , lastRecord->coords.X
@@ -702,13 +702,13 @@ FOdysseyVectorPathTracer::Trace( FOdysseyVectorVertex* iPreviousVertex
                 newVertex = CommitVertex( lastRecord->smooth );
                 newSegment = CommitSegment( iPreviousVertex, newVertex );
 
-                mRecordBuffer.push_back( newRecord );
-                mEdgeBuffer.push_back( newEdge );
+                mRecordBuffer.Add( newRecord );
+                mEdgeBuffer.Add( newEdge );
             }
             else
             {
-                mRecordBuffer.push_back( newRecord );
-                mEdgeBuffer.push_back( newEdge );
+                mRecordBuffer.Add( newRecord );
+                mEdgeBuffer.Add( newEdge );
 
                 if( MakeBezier( false ) == false )
                 {

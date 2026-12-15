@@ -39,7 +39,7 @@ FPointQuadTree::~FPointQuadTree()
 
 FPointQuadTree::FPointQuadTree( const FBox2D& iRect
                               , uint32 iMaxPointsPerQuad
-                              , std::vector<FPointQuadTreeEntry>& iPointQuadTreeEntryArray
+                              , TArray<FPointQuadTreeEntry>& iPointQuadTreeEntryArray
                               , uint32 iDepth
                               , uint32 iMaxDepth )
     : mChildren { nullptr, nullptr, nullptr, nullptr }
@@ -69,21 +69,21 @@ FPointQuadTree::Draw( BLContext* iBLContext, FOdysseyVectorGroupPaint* iScene, u
 
 void
 FPointQuadTree::Build( uint32 iMaxPointsPerQuad
-                     , std::vector<FPointQuadTreeEntry>& iParentPointQuadTreeEntryArray
+                     , TArray<FPointQuadTreeEntry>& iParentPointQuadTreeEntryArray
                      , uint32 iDepth
                      , uint32 iMaxDepth )
 {
-    mPointQuadTreeEntryArray.reserve( iParentPointQuadTreeEntryArray.size() );
+    mPointQuadTreeEntryArray.Reserve( iParentPointQuadTreeEntryArray.Num() );
 
-    for( int i = 0; i < iParentPointQuadTreeEntryArray.size(); i++ )
+    for( int i = 0; i < iParentPointQuadTreeEntryArray.Num(); i++ )
     {
         if( mRect.IsInsideOrOn( iParentPointQuadTreeEntryArray[i].worldCoords ) )
         {
-            mPointQuadTreeEntryArray.push_back( iParentPointQuadTreeEntryArray[i] );
+            mPointQuadTreeEntryArray.Add( iParentPointQuadTreeEntryArray[i] );
         }
     }
 
-    if( ( mPointQuadTreeEntryArray.size() > iMaxPointsPerQuad ) && ( iDepth < iMaxDepth ) )
+    if( ( mPointQuadTreeEntryArray.Num() > (int32) iMaxPointsPerQuad ) && ( iDepth < iMaxDepth ) )
     {
         double minX =   mRect.Min.X;
         double minY =   mRect.Min.Y;
@@ -97,7 +97,7 @@ FPointQuadTree::Build( uint32 iMaxPointsPerQuad
         mChildren[2] = new FPointQuadTree( FBox2D( FVector2D( avgX, avgY ), FVector2D( maxX, maxY ) ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
         mChildren[3] = new FPointQuadTree( FBox2D( FVector2D( minX, avgY ), FVector2D( avgX, maxY ) ), iMaxPointsPerQuad, mPointQuadTreeEntryArray, iDepth + 1, iMaxDepth );
 
-        mPointQuadTreeEntryArray.clear();
+        mPointQuadTreeEntryArray.Empty();
     }
 }
 
@@ -105,7 +105,7 @@ void
 FPointQuadTree::PickPoints( double iWorldX
                           , double iWorldY
                           , double iSelectionRadius
-                          , std::vector<FOdysseyVectorPoint*>& oPickedPointArray )
+                          , TArray<FOdysseyVectorPoint*>& oPickedPointArray )
 {
     FBox2D rect = mRect.ExpandBy( iSelectionRadius );
 
@@ -113,14 +113,14 @@ FPointQuadTree::PickPoints( double iWorldX
     {
         if( mChildren[0] == nullptr )
         {
-            for( int i = 0; i < mPointQuadTreeEntryArray.size(); i++ )
+            for( int i = 0; i < mPointQuadTreeEntryArray.Num(); i++ )
             {
                 FVector2D dif = FVector2D( mPointQuadTreeEntryArray[i].worldCoords.X - iWorldX
                                          , mPointQuadTreeEntryArray[i].worldCoords.Y - iWorldY );
 
                 if( dif.Length() <= iSelectionRadius )
                 {
-                    oPickedPointArray.push_back( mPointQuadTreeEntryArray[i].point );
+                    oPickedPointArray.Add( mPointQuadTreeEntryArray[i].point );
                 }
             }
         }
@@ -137,7 +137,7 @@ FPointQuadTree::PickPoints( double iWorldX
 static void
 MapPath( FOdysseyVectorPath* iPath
        , const FBox2D& iRect
-       , std::vector<FPointQuadTreeEntry>& oPointQuadTreeEntryArray )
+       , TArray<FPointQuadTreeEntry>& oPointQuadTreeEntryArray )
 {
     for( FOdysseyVectorVertex* vertex : iPath->GetVertexList() )
     {
@@ -147,7 +147,7 @@ MapPath( FOdysseyVectorPath* iPath
 
         if( iRect.IsInsideOrOn( screenCoords ) )
         {
-            oPointQuadTreeEntryArray.push_back( FPointQuadTreeEntry( vertex, screenCoords ) );
+            oPointQuadTreeEntryArray.Add( FPointQuadTreeEntry( vertex, screenCoords ) );
         }
     }
 }
@@ -155,7 +155,7 @@ MapPath( FOdysseyVectorPath* iPath
 static void
 MapPoints( FOdysseyVectorObject* iObject
          , const FBox2D& iRect
-         , std::vector<FPointQuadTreeEntry>& oPointQuadTreeEntryArray )
+         , TArray<FPointQuadTreeEntry>& oPointQuadTreeEntryArray )
 {
     if( iObject->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
     {
@@ -188,8 +188,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawInbetweens( const FOdysseyHUDElement
 {
     iBreakdown->GetInbetweenerTag()->GetOwner()->LockDrawing();
 
-    FInbetweenerBreakdown* firstBreakdown = iBreakdown->GetInbetweenerTag()->GetBreakdownList().front();
-    FInbetweenerBreakdown* lastBreakdown = iBreakdown->GetInbetweenerTag()->GetBreakdownList().back();
+    FInbetweenerBreakdown* firstBreakdown = iBreakdown->GetInbetweenerTag()->GetBreakdownList()[0];
+    FInbetweenerBreakdown* lastBreakdown = iBreakdown->GetInbetweenerTag()->GetBreakdownList().Last();
 
     if( ( ShowInbetweens == eShowInbetweens::All )
      || ( ShowInbetweens == eShowInbetweens::SourceOnly )
@@ -268,14 +268,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::MakePointQuadTree( bool iFocusedObjectsO
                                                          , uint64 iHUDFlags )
 {
     FOdysseyVectorGroupPaint* scene = mBaseTool->GetWorkingCell()->GetScene();
-    std::vector<FPointQuadTreeEntry> pointQuadTreeEntryArray;
+    TArray<FPointQuadTreeEntry> pointQuadTreeEntryArray;
     uint32 width = scene->GetLayer()->GetWidth();
     uint32 height = scene->GetLayer()->GetHeight();
     FBox2D screenRect = scene->GetBBox( true, true );
 
     //screenRect = FBox2D( FVector2D::ZeroVector, FVector2D( width, height ) );
 
-    pointQuadTreeEntryArray.reserve( 200 );
+    pointQuadTreeEntryArray.Reserve( 200 );
 
     FOdysseyVectorObject::Traverse( scene
                           , iHUDFlags
@@ -307,7 +307,7 @@ void
 FOdysseyPainterEditorVectorBaseToolHUD::PickPoints( double iWorldX
                                                   , double iWorldY
                                                   , double iSelectionRadius
-                                                  , std::vector<FOdysseyVectorPoint*>& oPickedPointArray )
+                                                  , TArray<FOdysseyVectorPoint*>& oPickedPointArray )
 {
     if( mPointQuadTree )
     {
@@ -379,8 +379,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionInbetweenMode( bool iOnTa
     FOdysseyVectorLayer* sharedEnv = scene->GetLayer();
     int32 cellIndex = scene->GetCell()->GetIndex();
 
-    mSelectedInbetweenerTagList.clear();
-    mSelectedBreakdownList.clear();
+    mSelectedInbetweenerTagList.Empty();
+    mSelectedBreakdownList.Empty();
 
     for( FOdysseyVectorTag* tag : sharedEnv->GetSharedTagList() )
     {
@@ -393,7 +393,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionInbetweenMode( bool iOnTa
             {
                 FInbetweenerBreakdown* selectedBreakdown = nullptr;
 
-                mSelectedInbetweenerTagList.push_back( inbetweenerTag );
+                mSelectedInbetweenerTagList.Add( inbetweenerTag );
 
                 for( FInbetweenerBreakdown* breakdown : inbetweenerTag->GetBreakdownList() )
                 {
@@ -404,13 +404,13 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionInbetweenMode( bool iOnTa
                     {
                         if( iOnTargetCellOnly == false )
                         {
-                            mSelectedBreakdownList.push_back( breakdown );
+                            mSelectedBreakdownList.Add( breakdown );
                         }
                         else
                         {
                             if ( drawingIndex == breakdown->GetTargetDrawingIndex() )
                             {
-                                mSelectedBreakdownList.push_back( breakdown );
+                                mSelectedBreakdownList.Add( breakdown );
                             }
                         }
                     }
@@ -420,13 +420,13 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionInbetweenMode( bool iOnTa
     }
 }
 
-std::list<FInbetweenerBreakdown*>&
+TArray<FInbetweenerBreakdown*>&
 FOdysseyPainterEditorVectorBaseToolHUD::GetSelectedBreakdownList()
 {
     return mSelectedBreakdownList;
 }
 
-std::list<FOdysseyVectorTagInbetweener*>&
+TArray<FOdysseyVectorTagInbetweener*>&
 FOdysseyPainterEditorVectorBaseToolHUD::GetSelectedInbetweenerTagList()
 {
     return mSelectedInbetweenerTagList;
@@ -467,9 +467,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPath( FOdysseyVectorGroup* iSelectio
 
     for( FOdysseyVectorSegment* segment : iPath->GetSegmentList() )
     {
-        std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
+        TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
 
-        for( uint32 i = 0; i < fractionCache.size(); i++ )
+        for( int32 i = 0; i < fractionCache.Num(); i++ )
         {
             FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
             FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
@@ -527,7 +527,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::RecursivePick( FOdysseyVectorGroup* iSel
                                                      , FOdysseyVectorObject* iObj
                                                      , const BLImage& iHUDMaskImage
                                                      , const FBox2D& iHUDRoi
-                                                     , std::vector<FOdysseyVectorObject*>& oSelectedObjectArray )
+                                                     , TArray<FOdysseyVectorObject*>& oSelectedObjectArray )
 {
     FOdysseyVectorObject* pickedObject = ( iObj->HasAncestor( iSelectionSpace ) ) ? PickObject( iSelectionSpace
                                                                                               , iObj
@@ -545,7 +545,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::RecursivePick( FOdysseyVectorGroup* iSel
 
     if( pickedObject )
     {
-        oSelectedObjectArray.push_back( pickedObject );
+        oSelectedObjectArray.Add( pickedObject );
     }
 }
 
@@ -554,8 +554,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
                                                       , double iWorldX
                                                       , double iWorldY
                                                       , double iSelectionRadius
-                                                      , std::vector<FOdysseyVectorVertex*>& oPickedVertexArray
-                                                      , std::vector<FOdysseyVectorHandleSegment*>& oPickedHandleArray
+                                                      , TArray<FOdysseyVectorVertex*>& oPickedVertexArray
+                                                      , TArray<FOdysseyVectorHandleSegment*>& oPickedHandleArray
                                                       , uint64 iSelectionFlags )
 {
     FVector2D hudCoords = TextureToHUD( iWorldX, iWorldY );
@@ -581,7 +581,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
 
             if( dif.Length() <= iSelectionRadius )
             {
-                oPickedVertexArray.push_back( vertex );
+                oPickedVertexArray.Add( vertex );
 
                 anythingPicked = true;
             }
@@ -604,7 +604,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
 
                 if( dif.Length() <= iSelectionRadius )
                 {
-                    oPickedVertexArray.push_back( vertex );
+                    oPickedVertexArray.Add( vertex );
 
                     anythingPicked = true;
 
@@ -639,14 +639,14 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
 
             if( dif0.Length() <= iSelectionRadius )
             {
-                oPickedHandleArray.push_back( handle0 );
+                oPickedHandleArray.Add( handle0 );
 
                 anythingPicked = true;
             }
 
             if( dif1.Length() <= iSelectionRadius )
             {
-                oPickedHandleArray.push_back( handle1 );
+                oPickedHandleArray.Add( handle1 );
 
                 anythingPicked = true;
             }
@@ -661,9 +661,9 @@ bool
 FOdysseyPainterEditorVectorBaseToolHUD::Pick( FOdysseyVectorGroupPaint* iScene
                                             , const BLImage& iHUDMaskImage
                                             , const FBox2D& iHUDRoi
-                                            , std::vector<FOdysseyVectorObject*>& oPickedObjectArray )
+                                            , TArray<FOdysseyVectorObject*>& oPickedObjectArray )
 {
-    uint32 pickedObjectCount = oPickedObjectArray.size();
+    uint32 pickedObjectCount = oPickedObjectArray.Num();
 
     FOdysseyVectorGroup* selectionSpace = iScene->GetCell()->GetSelectionSpace();
 
@@ -673,7 +673,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::Pick( FOdysseyVectorGroupPaint* iScene
                  , iHUDRoi
                  , oPickedObjectArray );
 
-    return ( oPickedObjectArray.size() == pickedObjectCount ) ? false : true;
+    return ( oPickedObjectArray.Num() == pickedObjectCount ) ? false : true;
 }
 
 void
@@ -758,11 +758,11 @@ void
 FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxObjectMode( bool iForceWorld )
 {
     FOdysseyVectorGroupPaint* scene = mBaseTool->GetWorkingCell()->GetScene();
-    std::list<FOdysseyVectorObject*>& selectedObjectList = scene->GetCell()->GetSelectedObjectList();
+    TArray<FOdysseyVectorObject*>& selectedObjectList = scene->GetCell()->GetSelectedObjectList();
 
-    if( ( selectedObjectList.size() <= 1 ) && ( iForceWorld == false ) )
+    if( ( selectedObjectList.Num() <= 1 ) && ( iForceWorld == false ) )
     {
-        FOdysseyVectorObject* selectedObject = selectedObjectList.size() ? selectedObjectList.front() : scene;
+        FOdysseyVectorObject* selectedObject = selectedObjectList.Num() ? selectedObjectList[0] : scene;
         mSelectionBox.inited = true;
         mSelectionBox.aabb = false;
         mSelectionBox.rect = selectedObject->GetBBox( true, false );
@@ -823,9 +823,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxInbetweenMode( bool iF
 {
     FOdysseyVectorGroupPaint* scene = mBaseTool->GetWorkingCell()->GetScene();
 
-    if( mSelectedBreakdownList.size() == 1 )
+    if( mSelectedBreakdownList.Num() == 1 )
     {
-        FInbetweenerBreakdown* breakdown = mSelectedBreakdownList.front();
+        FInbetweenerBreakdown* breakdown = mSelectedBreakdownList[0];
 
         mSelectionBox.inited = true;
         mSelectionBox.aabb = false;
@@ -936,7 +936,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawSelectionBox( const FOdysseyHUDEleme
         for( uint32 i = 0; i < 4; i++ )
         {
             // draw box as white if nothing is selected, colored if something is selected
-            //line[i].SetColor( ( mScene->GetCell()->GetSelectedObjectList().size() == 0 ) ? white : iForegroundColor );
+            //line[i].SetColor( ( mScene->GetCell()->GetSelectedObjectList().Num() == 0 ) ? white : iForegroundColor );
             line[i].SetColor( iForegroundColor );
             line[i].LineThickness = 2.0;
 
@@ -1113,7 +1113,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawGroupPaint( const FOdysseyHUDElement
 {
     if( iHUDFlags & FOdysseyVectorHUD::HUD_GROUPPAINT_BUCKET )
     {
-        std::list<FOdysseyVectorBucket*>& bucketList = iPaintGroup->GetBucketList();
+        TArray<FOdysseyVectorBucket*>& bucketList = iPaintGroup->GetBucketList();
 
         for( FOdysseyVectorBucket *bucket : bucketList )
         {
@@ -1575,8 +1575,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveHandle( const FOdysseyHUDEl
 
 void
 FOdysseyPainterEditorVectorBaseToolHUD::DrawBatchedLines( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                                                        , const std::vector<BatchedLine>& iLineBuffer
-                                                        , const std::vector<FVector2D>& iPointBuffer
+                                                        , const TArray<BatchedLine>& iLineBuffer
+                                                        , const TArray<FVector2D>& iPointBuffer
                                                         , const FLinearColor& iColor
                                                         , float iThickness )
 {
@@ -1584,11 +1584,11 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawBatchedLines( const FOdysseyHUDEleme
     FVector2D averagePerpendicular0 = iLineBuffer[0].perpendicular;
     double radius = iThickness * 0.5f;
 
-    for( int32 i = 0; i < iLineBuffer.size(); i++ )
+    for( int32 i = 0; i < iLineBuffer.Num(); i++ )
     {
         int32 n = i + 1;
         const BatchedLine& line = iLineBuffer[i];
-        const BatchedLine* nextLine = ( n < iLineBuffer.size() ) ? &iLineBuffer[n] : nullptr;
+        const BatchedLine* nextLine = ( n < iLineBuffer.Num() ) ? &iLineBuffer[n] : nullptr;
         FVector2D averagePerpendicular1 = nextLine ? ( nextLine->perpendicular + line.perpendicular ) * 0.5f
                                                     : line.perpendicular;
         int32 idx0, idx1, idx2, idx3;
@@ -1665,13 +1665,13 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierCubic( const FOdyssey
     else // using DrawPrimitiveLine gives visually bad results when we need some transparency with thickness > 1.0f
          // So we draw it a a set of triangles.
     {
-        std::vector<FVector2D> pointBuffer;
-        std::vector<BatchedLine> lineBuffer;
+        TArray<FVector2D> pointBuffer;
+        TArray<BatchedLine> lineBuffer;
 
-        pointBuffer.reserve( iFractionCount + 1 );
-        lineBuffer.reserve( iFractionCount );
+        pointBuffer.Reserve( iFractionCount + 1 );
+        lineBuffer.Reserve( iFractionCount );
 
-        pointBuffer.push_back( FVector2D( p0.X, p0.Y ) );
+        pointBuffer.Add( FVector2D( p0.X, p0.Y ) );
 
         for( uint32 i = 0; i < iFractionCount; i++ )
         {
@@ -1682,16 +1682,16 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierCubic( const FOdyssey
                                                               , t );
             uint32 n = i + 1;
 
-            pointBuffer.push_back( FVector2D( p1.X, p1.Y ) );
+            pointBuffer.Add( FVector2D( p1.X, p1.Y ) );
 
-            lineBuffer.emplace_back( &pointBuffer[i], &pointBuffer[n] );
+            lineBuffer.Emplace( &pointBuffer[i], &pointBuffer[n] );
 
             t += stepT;
 
             p0 = p1;
         }
 
-        if( lineBuffer.size() )
+        if( lineBuffer.Num() )
         {
             DrawBatchedLines( iParams, lineBuffer, pointBuffer, iColor, iThickness );
         }
@@ -1734,13 +1734,13 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierQuadratic( const FOdy
     else // using DrawPrimitiveLine gives visually bad results when we need some transparency with thickness > 1.0f
          // So we draw it a a set of triangles.
     {
-        std::vector<FVector2D> pointBuffer;
-        std::vector<BatchedLine> lineBuffer;
+        TArray<FVector2D> pointBuffer;
+        TArray<BatchedLine> lineBuffer;
 
-        pointBuffer.reserve( iFractionCount + 1 );
-        lineBuffer.reserve( iFractionCount );
+        pointBuffer.Reserve( iFractionCount + 1 );
+        lineBuffer.Reserve( iFractionCount );
 
-        pointBuffer.push_back( FVector2D( p0.X, p0.Y ) );
+        pointBuffer.Add( FVector2D( p0.X, p0.Y ) );
 
         for( uint32 i = 0; i < iFractionCount; i++ )
         {
@@ -1750,16 +1750,16 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPrimitiveBezierQuadratic( const FOdy
                                                                   , t );
             uint32 n = i + 1;
 
-            pointBuffer.push_back( FVector2D( p1.X, p1.Y ) );
+            pointBuffer.Add( FVector2D( p1.X, p1.Y ) );
 
-            lineBuffer.emplace_back( &pointBuffer[i], &pointBuffer[n] );
+            lineBuffer.Emplace( &pointBuffer[i], &pointBuffer[n] );
 
             t += stepT;
 
             p0 = p1;
         }
 
-        if( lineBuffer.size() )
+        if( lineBuffer.Num() )
         {
             DrawBatchedLines( iParams, lineBuffer, pointBuffer, iColor, iThickness );
         }
@@ -1925,7 +1925,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawCubicSegment( const FOdysseyHUDEleme
                                  , hudHandle[0]
                                  , hudHandle[1]
                                  , hudVertex[1]
-                                 , iCubicSegment->GetFractionCache().size()
+                                 , iCubicSegment->GetFractionCache().Num()
                                  , fgColor
                                  , 1.0f );
 
@@ -1957,7 +1957,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawCubicSegment( const FOdysseyHUDEleme
 
 void
 FOdysseyPainterEditorVectorBaseToolHUD::DrawSectionArray( const FOdysseyHUDElement::FDrawHUDParams& iParams
-                                                        , std::vector<FOdysseyVectorSection*>& iSectionArray
+                                                        , TArray<FOdysseyVectorSection*>& iSectionArray
                                                         , const FLinearColor& fgColor
                                                         , const FLinearColor& bgColor
                                                         , uint64 iHUDFlags )
@@ -1978,9 +1978,9 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawSectionArray( const FOdysseyHUDEleme
         uint32 resolution;
     };
 
-    std::vector<HUDBezierCubic> HUDBezierCubicBuffer;
+    TArray<HUDBezierCubic> HUDBezierCubicBuffer;
 
-    HUDBezierCubicBuffer.reserve( iSectionArray.size() );
+    HUDBezierCubicBuffer.Reserve( iSectionArray.Num() );
 
     for( FOdysseyVectorSection* section : iSectionArray )
     {
@@ -1995,7 +1995,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawSectionArray( const FOdysseyHUDEleme
                                  , TextureToHUD( FVector2D( texBezier[2].X, texBezier[2].Y ) )
                                  , TextureToHUD( FVector2D( texBezier[3].X, texBezier[3].Y ) ) };
 
-        HUDBezierCubicBuffer.emplace_back( hudbezier, section->GetSegment()->GetFractionCache().size() );
+        HUDBezierCubicBuffer.Emplace( hudbezier, section->GetSegment()->GetFractionCache().Num() );
     }
 
     // we do it in to passes or else it creates some artefact. We first draw the outlines, then the inner lines.
@@ -2055,8 +2055,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawPath( const FOdysseyHUDElement::FDra
                                                 , const FLinearColor& hcColor
                                                 , uint64 iHUDFlags )
 {
-    std::list<FOdysseyVectorSegment*>& segmentList = iPath->GetSegmentList();
-    std::list<FOdysseyVectorVertex*>& vertexList = iPath->GetVertexList();
+    TArray<FOdysseyVectorSegment*>& segmentList = iPath->GetSegmentList();
+    TArray<FOdysseyVectorVertex*>& vertexList = iPath->GetVertexList();
 
     if( iHUDFlags & FOdysseyVectorHUD::HUD_PATH_SEGMENT )
     {
@@ -2105,8 +2105,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawGrid( const FOdysseyHUDElement::FDra
 {
     FOdysseyVectorTagInbetweener* inbetweenerTag = iGrid->GetBreakdown()->GetInbetweenerTag();
     BLMatrix2D worldMatrix = inbetweenerTag->GetOwner()->GetWorldMatrix();
-    std::vector<FInbetweenerPoint>& pointBuffer = iGrid->GetPointBuffer();
-    std::vector<FInbetweenerQuad>& quadBuffer = iGrid->GetQuadBuffer();
+    TArray<FInbetweenerPoint>& pointBuffer = iGrid->GetPointBuffer();
+    TArray<FInbetweenerQuad>& quadBuffer = iGrid->GetQuadBuffer();
 
     if( iPositionType == eInbetweenerPointPositionType::TargetPosition )
     {
@@ -2158,7 +2158,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawInbetweenerInterpolatedPathAt( const
                                                                          , FInbetweenerChart::Inbetween* iInbetween
                                                                          , const FLinearColor& iColor )
 {
-    uint32 pathPointCount = iInterpolatedPath->GetInterpolatedPointBuffer().size();
+    uint32 pathPointCount = iInterpolatedPath->GetInterpolatedPointBuffer().Num();
     uint32 inbetweenAbsoluteIndex = iInbetween->GetIndexInInbetweener();
     FInterpolatedPath::PointGeometry* interpolatedPointGeometryBuffer = &iInterpolatedPath->GetInterpolatedPointGeometryBuffer()[pathPointCount * inbetweenAbsoluteIndex];
     BLMatrix2D worldMatrix = iInbetweenerTag->GetOwner()->GetWorldMatrix();
@@ -2171,23 +2171,23 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawInbetweenerInterpolatedPathAt( const
 
     for( FInterpolatedSegment& interpolatedSegment : iInterpolatedPath->GetInterpolatedSegmentBuffer() )
     {
-        std::vector<FInterpolatedPoint*>& interpolatedPointArray = interpolatedSegment.GetInterpolatedPointArray();
+        TArray<FInterpolatedPoint*>& interpolatedPointArray = interpolatedSegment.GetInterpolatedPointArray();
         FOdysseyVectorSegment* segment = interpolatedSegment.GetOriginalSegment();
 
         if( mapAsPolyline )
         {
-            uint32 fractionCount = interpolatedSegment.GetInterpolatedPointArray().size() - 1;
+            uint32 fractionCount = interpolatedSegment.GetInterpolatedPointArray().Num() - 1;
             FInterpolatedPoint* point0 = interpolatedPointArray[0];
             FVector2D* localPointPosition0 = &interpolatedPointGeometryBuffer[point0->GetIndex()].position;
             FVector2D texCoords0 = FOdysseyVector::MapPoint( worldMatrix, *localPointPosition0 );
             FVector2D hudCoords0 = TextureToHUD( FVector2D( texCoords0.X, texCoords0.Y ) );
-            std::vector<FVector2D> pointBuffer;
-            std::vector<BatchedLine> lineBuffer;
+            TArray<FVector2D> pointBuffer;
+            TArray<BatchedLine> lineBuffer;
 
-            pointBuffer.reserve( fractionCount + 1 );
-            lineBuffer.reserve( fractionCount );
+            pointBuffer.Reserve( fractionCount + 1 );
+            lineBuffer.Reserve( fractionCount );
 
-            pointBuffer.push_back( hudCoords0 );
+            pointBuffer.Add( hudCoords0 );
 
             for( uint32 i = 0; i < fractionCount; i++ )
             {
@@ -2197,8 +2197,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawInbetweenerInterpolatedPathAt( const
                 FVector2D texCoords1 = FOdysseyVector::MapPoint( worldMatrix, *localPointPosition1 );
                 FVector2D hudCoords1 = TextureToHUD( FVector2D( texCoords1.X, texCoords1.Y ) );
 
-                pointBuffer.push_back( hudCoords1 );
-                lineBuffer.emplace_back( &pointBuffer[i], &pointBuffer[n] );
+                pointBuffer.Add( hudCoords1 );
+                lineBuffer.Emplace( &pointBuffer[i], &pointBuffer[n] );
             }
 
             DrawBatchedLines( iParams, lineBuffer, pointBuffer, iColor, 4.0f );
@@ -2250,8 +2250,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawBreakdown( const FOdysseyHUDElement:
     {
         int32 sourceDrawingIndex = iBreakdown->GetSourceDrawingIndex();
         int32 targetDrawingIndex = iBreakdown->GetTargetDrawingIndex();
-        double sourceDrawingSpacing = (double) sourceDrawingIndex / inbetweenerTag->GetDrawingBuffer().size();
-        double targetDrawingSpacing = (double) targetDrawingIndex / inbetweenerTag->GetDrawingBuffer().size();
+        double sourceDrawingSpacing = (double) sourceDrawingIndex / inbetweenerTag->GetDrawingBuffer().Num();
+        double targetDrawingSpacing = (double) targetDrawingIndex / inbetweenerTag->GetDrawingBuffer().Num();
 
         for( uint32 i = 1; i < iBreakdown->GetDrawingCount() - 1; i++ )
         {
@@ -2279,7 +2279,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawBreakdown( const FOdysseyHUDElement:
             DrawInbetweenerInterpolatedPathAt( iParams
                                              , inbetweenerTag
                                              , &interpolatedPath
-                                             , &iBreakdown->GetChart()->GetInbetweenBuffer().front()
+                                             , &iBreakdown->GetChart()->GetInbetweenBuffer()[0]
                                              , iSourceDrawingColor );
         }
     }
@@ -2291,7 +2291,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawBreakdown( const FOdysseyHUDElement:
             DrawInbetweenerInterpolatedPathAt( iParams
                                              , inbetweenerTag
                                              , &interpolatedPath
-                                             , &iBreakdown->GetChart()->GetInbetweenBuffer().back()
+                                             , &iBreakdown->GetChart()->GetInbetweenBuffer().Last()
                                              , iTargetDrawingColor );
         }
     }

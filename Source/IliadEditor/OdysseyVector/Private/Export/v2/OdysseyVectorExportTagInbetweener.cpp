@@ -62,7 +62,7 @@ FOdysseyVectorExportV2::WriteTagInbetweenerBreakdownsGeometry( FOdysseyVectorTag
     {
         for( FInbetweenerBreakdown* breakdown : iInbetweenerTag.GetBreakdownList() )
         {
-            std::vector<FInbetweenerPoint>& gridPointbuffer = breakdown->GetGrid()->GetPointBuffer();
+            TArray<FInbetweenerPoint>& gridPointbuffer = breakdown->GetGrid()->GetPointBuffer();
 
             for( FInbetweenerPoint& point : gridPointbuffer )
             {

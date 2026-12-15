@@ -52,7 +52,7 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
          * @param iSourcePositionBuffer source position of the points in the grid. Can be empty.
          * @param iTargetPositionBuffer target position of the points in the grid. Can be empty.
          */
-        virtual void Make( const std::vector<FVector2D>& iTargetPositionBuffer
+        virtual void Make( const TArray<FVector2D>& iTargetPositionBuffer
                          , bool iInvalidate );
 
         /**
@@ -82,20 +82,20 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
          * @brief Get the quad buffer
          * @return a reference to the quad buffer
          */
-        std::vector<FInbetweenerQuad>& GetQuadBuffer();
+        TArray<FInbetweenerQuad>& GetQuadBuffer();
 
         /**
          * @brief Get the point buffer
          * @return a reference to the point buffer
          */
-        std::vector<FInbetweenerPoint>& GetPointBuffer();
+        TArray<FInbetweenerPoint>& GetPointBuffer();
 
         /**
          * @brief Get the grid's geometry
          * @param oGeometry returned positions
          * @param iPositionType position type (source, target, interp, deform)
          */
-        void GetGeometry( std::vector<FVector2D>& oGeometry
+        void GetGeometry( TArray<FVector2D>& oGeometry
                         , eInbetweenerPointPositionType iPositionType );
 
         /**
@@ -103,7 +103,7 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
          * @param oGeometry positions to set
          * @param iPositionType position type (source, target, interp, deform)
          */
-        void SetGeometry( const std::vector<FVector2D>& iGeometry
+        void SetGeometry( const TArray<FVector2D>& iGeometry
                         , eInbetweenerPointPositionType iPositionType
                         , bool iInvalidate );
 
@@ -146,7 +146,7 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
                          , float iT
                          , bool iInverseOrientation );
         double PolarDecomp( Eigen::Matrix2d &A, Eigen::Matrix2d &S );
-        void GetValidRouteArray( std::vector<FInbetweenerRoute*>& oValidRouteArray );
+        void GetValidRouteArray( TArray<FInbetweenerRoute*>& oValidRouteArray );
 
     public:
         static const uint32 INVALIDATE_SOURCECENTEROFMASS = ( 1LL <<  0 );
@@ -158,8 +158,8 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
 
     protected:
         FInbetweenerBreakdown* mBreakdown;
-        std::vector<FInbetweenerPoint> mPointBuffer;
-        std::vector<FInbetweenerQuad> mQuadBuffer;
+        TArray<FInbetweenerPoint> mPointBuffer;
+        TArray<FInbetweenerQuad> mQuadBuffer;
 
     // ARAP interpolation (do not confuse with ARAP deformation)
     protected:

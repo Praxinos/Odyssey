@@ -126,9 +126,9 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathEditTool : public 
                                 , const FOdysseyPoint& iPointInTexture );
         uint64 OnMouseUpAddPoint( FOdysseyVectorGroupPaint* iScene
                                 , const FOdysseyPoint& iPointInTexture
-                                , const std::vector<FOdysseyVectorSegment*>& iPickedSegmentArray );
+                                , const TArray<FOdysseyVectorSegment*>& iPickedSegmentArray );
         uint64 OnMouseUpDeletePoint( FOdysseyVectorGroupPaint* iScene
-                                   , const std::vector<FOdysseyVectorPoint*>& iPickedPointArray );
+                                   , const TArray<FOdysseyVectorPoint*>& iPickedPointArray );
         uint64 OnMouseDownPickPoint( FOdysseyVectorGroupPaint* iScene
                                    , const FOdysseyPoint& iPointInTexture
                                    , const FKey& iKey );
@@ -154,13 +154,13 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathEditTool : public 
                              , bool iWidenAllAlong );
 
         void GetPathsFromSelection( FOdysseyVectorGroupPaint* iScene
-                                  , std::vector<FOdysseyVectorPath*>& oPathArray );
+                                  , TArray<FOdysseyVectorPath*>& oPathArray );
         virtual void ExtendContextMenuObject( FOdysseyVectorGroupPaint* iScene
                                             , FMenuBuilder& menu
                                             , uint64 iObjectMenuFlags ) override;
 
-        static void BuildSegmentAdjustments( const std::vector<FOdysseyVectorSegment*>& iSegmentArray
-                                           , std::vector<FSegmentAdjustment>& oSegmentAdjustmentArray );
+        static void BuildSegmentAdjustments( const TArray<FOdysseyVectorSegment*>& iSegmentArray
+                                           , TArray<FSegmentAdjustment>& oSegmentAdjustmentArray );
 
         void SetEditionMode( eVectorPathEditEditionMode inValue );
         TSharedRef<SWidget> CreateModifierSegmentControl();
@@ -169,13 +169,13 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathEditTool : public 
 
     private:
         FOdysseyPainterEditorVectorPathEditToolHUD *mPathEditHUD;
-        std::vector<FOdysseyVectorVertex*> mPickedVertexArray;
-        std::vector<FVector2D> mPickedVertexPositionArray;
-        std::vector<double> mPickedVertexRadiusArray;
-        std::vector<FOdysseyVectorHandleSegment*> mPickedHandleArray;
-        std::vector<FVector2D> mPickedHandlePositionArray;
-        std::vector<FSegmentAdjustment> mSegmentAdjustmentArray;
-        std::vector<FOdysseyVectorPath*> mSelectedPathArray;
+        TArray<FOdysseyVectorVertex*> mPickedVertexArray;
+        TArray<FVector2D> mPickedVertexPositionArray;
+        TArray<double> mPickedVertexRadiusArray;
+        TArray<FOdysseyVectorHandleSegment*> mPickedHandleArray;
+        TArray<FVector2D> mPickedHandlePositionArray;
+        TArray<FSegmentAdjustment> mSegmentAdjustmentArray;
+        TArray<FOdysseyVectorPath*> mSelectedPathArray;
         uint64 mPickingFlags;
         eVectorPathEditEditionMode mEditionMode;
         FVector2D mPointInTextureAtDown = FVector2D::ZeroVector;

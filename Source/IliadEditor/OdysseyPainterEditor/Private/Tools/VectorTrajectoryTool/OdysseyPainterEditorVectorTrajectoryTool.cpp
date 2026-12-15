@@ -163,9 +163,9 @@ UOdysseyPainterEditorVectorTrajectoryTool::OnKeyUpGlobalVector( FOdysseyVectorGr
 
 TOptional<FMouseCursor> UOdysseyPainterEditorVectorTrajectoryTool::GetMouseCursorOverride() const
 {
-    if( mTrajectoryHUD->GetSelectedInbetweenerTagList().size() )
+    if( mTrajectoryHUD->GetSelectedInbetweenerTagList().Num() )
     {
-        FOdysseyVectorTagInbetweener* inbetweenerTag = mTrajectoryHUD->GetSelectedInbetweenerTagList().front();
+        FOdysseyVectorTagInbetweener* inbetweenerTag = mTrajectoryHUD->GetSelectedInbetweenerTagList()[0];
 
         if( inbetweenerTag->GetInterpolationType() == eInbetweenerInterpolationType::Linear )
         {
@@ -204,9 +204,9 @@ UOdysseyPainterEditorVectorTrajectoryTool::OnMouseDownVector( FOdysseyVectorGrou
     {
         if( mEditionMode == eVectorTrajectoryEditionMode::Add )
         {
-            if( mTrajectoryHUD->GetSelectedInbetweenerTagList().size() )
+            if( mTrajectoryHUD->GetSelectedInbetweenerTagList().Num() )
             {
-                FOdysseyVectorTagInbetweener* inbetweenerTag = mTrajectoryHUD->GetSelectedInbetweenerTagList().front();
+                FOdysseyVectorTagInbetweener* inbetweenerTag = mTrajectoryHUD->GetSelectedInbetweenerTagList()[0];
 
                 if( inbetweenerTag->GetInterpolationType() == eInbetweenerInterpolationType::ARAP )
                 {
@@ -282,9 +282,9 @@ UOdysseyPainterEditorVectorTrajectoryTool::OnMouseDownVector( FOdysseyVectorGrou
 
         if( mEditionMode == eVectorTrajectoryEditionMode::Spacing )
         {
-            if( mTrajectoryHUD->GetSelectedInbetweenerTagList().size() )
+            if( mTrajectoryHUD->GetSelectedInbetweenerTagList().Num() )
             {
-                FOdysseyVectorTagInbetweener* inbetweenerTag = mTrajectoryHUD->GetSelectedInbetweenerTagList().front();
+                FOdysseyVectorTagInbetweener* inbetweenerTag = mTrajectoryHUD->GetSelectedInbetweenerTagList()[0];
                 mPickedWaypoint = mTrajectoryHUD->PickWaypoint( inbetweenerTag
                                                               , iPointInTexture.x
                                                               , iPointInTexture.y
@@ -344,14 +344,14 @@ UOdysseyPainterEditorVectorTrajectoryTool::OnMouseHoverVector( FOdysseyVectorGro
         // We use the breakdown list and not the inbetweener tag list because we only
         // want the trajectory to be displayed when the timeline cursor lies within the beginning
         // and the end of a breakdown
-        if( mTrajectoryHUD->GetSelectedBreakdownList().size() )
+        if( mTrajectoryHUD->GetSelectedBreakdownList().Num() )
         {
-            FInbetweenerBreakdown* breakdown = mTrajectoryHUD->GetSelectedBreakdownList().front();
+            FInbetweenerBreakdown* breakdown = mTrajectoryHUD->GetSelectedBreakdownList()[0];
             FOdysseyVectorTagInbetweener* inbetweenerTag = breakdown->GetInbetweenerTag();
 
             if( inbetweenerTag->GetInterpolationType() == eInbetweenerInterpolationType::ARAP )
             {
-                mHoveredQuad = mTrajectoryHUD->PickSourceQuad( inbetweenerTag->GetBreakdownList().front()->GetGrid()
+                mHoveredQuad = mTrajectoryHUD->PickSourceQuad( inbetweenerTag->GetBreakdownList()[0]->GetGrid()
                                                              , iPointInTexture.x
                                                              , iPointInTexture.y
                                                              , PickingRadius );

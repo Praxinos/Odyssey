@@ -214,7 +214,7 @@ SOdysseyPainterEditorVectorMassModifierView::GetOnPreviewPropertiesDelegate()
 void
 SOdysseyPainterEditorVectorMassModifierView::PreviewProperties()
 {
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectList;
     uint64 objectClass;
 
     UndoPreview();
@@ -253,12 +253,12 @@ SOdysseyPainterEditorVectorMassModifierView::PreviewProperties()
                                                                                    , mOptionsView.Get()->MatchCase ? ESearchCase::Type::IgnoreCase
                                                                                                                      : ESearchCase::Type::CaseSensitive ) )
                                               {
-                                                  objectList.push_back( object );
+                                                  objectList.Add( object );
                                               }
                                           }
                                           else
                                           {
-                                              objectList.push_back( object );
+                                              objectList.Add( object );
                                           }
                                       }
 
@@ -292,7 +292,7 @@ SOdysseyPainterEditorVectorMassModifierView::PreviewProperties()
 void
 SOdysseyPainterEditorVectorMassModifierView::ValidateProperties()
 {
-    std::list<FOdysseyVectorObject*> objectList;
+    TArray<FOdysseyVectorObject*> objectList;
     uint64 objectClass;
 
     switch( mOptionsView.Get()->ApplyTo )
@@ -332,12 +332,12 @@ SOdysseyPainterEditorVectorMassModifierView::ValidateProperties()
                                                                                          , mOptionsView.Get()->MatchCase ? ESearchCase::Type::IgnoreCase
                                                                                                                          : ESearchCase::Type::CaseSensitive ) )
                                                     {
-                                                        objectList.push_back( object );
+                                                        objectList.Add( object );
                                                     }
                                                 }
                                                 else
                                                 {
-                                                    objectList.push_back( object );
+                                                    objectList.Add( object );
                                                 }
                                             }
 

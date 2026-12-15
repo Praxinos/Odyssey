@@ -93,7 +93,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorTransformTool : public
         void ScaleObjectSelection( FOdysseyVectorGroupPaint* iScene
                                  , const FOdysseyPoint& iPointInTexture );
         void GetTransformedObjectList( FOdysseyVectorGroupPaint* iScene
-                                     , std::list<FOdysseyVectorObject*>& oObjectList );
+                                     , TArray<FOdysseyVectorObject*>& oObjectList );
 
         EVisibility IsModeInbetween() const;
         void MakeSpaceMatrixForScaling();
@@ -106,12 +106,12 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorTransformTool : public
         TSharedRef<SWidget> CreateModifierSegmentControl();
 
     private:
-        std::list<FInbetweenerBreakdown*> mTransformedBreakdownList;
+        TArray<FInbetweenerBreakdown*> mTransformedBreakdownList;
         FOdysseyPainterEditorVectorTransformToolHUD* mTransformHUD;
-        std::vector<FOdysseyVectorVertex*> mTransformedVertexArray;
-        std::vector<FVector2D> mTransformedVertexPositionArray;
-        std::vector<FOdysseyVectorHandleSegment*> mTransformedHandleArray;
-        std::vector<FVector2D> mTransformedHandlePositionArray;
+        TArray<FOdysseyVectorVertex*> mTransformedVertexArray;
+        TArray<FVector2D> mTransformedVertexPositionArray;
+        TArray<FOdysseyVectorHandleSegment*> mTransformedHandleArray;
+        TArray<FVector2D> mTransformedHandlePositionArray;
         FOdysseyVectorUndo* mUndo;
 
         FVector2D* mPickedPivot;
@@ -121,8 +121,8 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorTransformTool : public
         BLMatrix2D mSpaceMatrix;
         BLMatrix2D mInverseSpaceMatrix;
         FVector2D mSpaceGizmo = FVector2D::ZeroVector;
-        std::vector<TransformedObject> mTransformedObjectBuffer;
-        std::vector<TransformedBreakdown> mTransformedBreakdownBuffer;
+        TArray<TransformedObject> mTransformedObjectBuffer;
+        TArray<TransformedBreakdown> mTransformedBreakdownBuffer;
         double mScalingRatioX;
         double mScalingRatioY;
 

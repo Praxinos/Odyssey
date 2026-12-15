@@ -20,9 +20,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagRemove : public FOdysseyVectorUndo
         FOdysseyVectorUndoTagRemove( FOdysseyVectorGroupPaint* iScene
                                    , FOdysseyVectorTag* iTag );
         FOdysseyVectorUndoTagRemove( FOdysseyVectorGroupPaint* iScene
-                                   , const std::vector<FOdysseyVectorTag*>& iTagArray );
-        FOdysseyVectorUndoTagRemove( FOdysseyVectorGroupPaint* iScene
-                                   , const std::list<FOdysseyVectorTag*>& iTagList );
+                                   , const TArray<FOdysseyVectorTag*>& iTagArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -34,5 +32,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagRemove : public FOdysseyVectorUndo
         virtual FString ToString() const override;
 
     private:
-        std::vector<FOdysseyVectorTag*> mTagArray;
+        TArray<FOdysseyVectorTag*> mTagArray;
 };

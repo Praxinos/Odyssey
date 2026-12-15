@@ -18,9 +18,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoVertexRadius : public FOdysseyVectorUn
     public:
         ~FOdysseyVectorUndoVertexRadius();
         FOdysseyVectorUndoVertexRadius( FOdysseyVectorGroupPaint* iScene
-                                      , std::vector<FOdysseyVectorPath*>& iPathArray );
+                                      , TArray<FOdysseyVectorPath*>& iPathArray );
         FOdysseyVectorUndoVertexRadius( FOdysseyVectorGroupPaint* iScene
-                                      , std::vector<FOdysseyVectorVertex*>& iVertexArray );
+                                      , TArray<FOdysseyVectorVertex*>& iVertexArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -32,6 +32,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoVertexRadius : public FOdysseyVectorUn
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotPath> mPathSnapshotBuffer;
-        std::vector<FSnapshotVertex> mVertexSnapshotBuffer;
+        TArray<FSnapshotPath> mPathSnapshotBuffer;
+        TArray<FSnapshotVertex> mVertexSnapshotBuffer;
 };

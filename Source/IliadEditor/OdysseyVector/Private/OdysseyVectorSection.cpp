@@ -22,7 +22,7 @@ FOdysseyVectorSection::FOdysseyVectorSection( FOdysseyVectorObject* iOwner // pa
                                             , double iSegmentT0
                                             , double iSegmentT1
                                             , bool iStitchShortSections
-                                            , std::vector<FOdysseyVectorSection*>* oShortSectionArray
+                                            , TArray<FOdysseyVectorSection*>* oShortSectionArray
  )
 {
     Init( iOwner
@@ -38,7 +38,7 @@ FOdysseyVectorSection::FOdysseyVectorSection( FOdysseyVectorObject* iOwner // pa
 void
 FOdysseyVectorSection::Stitch()
 {
-    std::vector<FSectionLinkInfo> sectionLinkInfoArray;
+    TArray<FSectionLinkInfo> sectionLinkInfoArray;
 
     // unlink first or else it will be returned in the arrays
     Unlink( false );
@@ -109,7 +109,7 @@ FOdysseyVectorSection::Init( FOdysseyVectorObject* iOwner // usually the paintgr
                            , double iSegmentT0
                            , double iSegmentT1
                            , bool iStitchShortSections
-                           , std::vector<FOdysseyVectorSection*>* oShortSectionArray )
+                           , TArray<FOdysseyVectorSection*>* oShortSectionArray )
 {
     BLMatrix2D& ownerInverseWorldMatrix = iOwner->GetInverseWorldMatrix();
     static FVector2D zeroVector = FVector2D( 0.0f, 0.0f );
@@ -264,7 +264,7 @@ FOdysseyVectorSection::Init( FOdysseyVectorObject* iOwner // usually the paintgr
     {
         if( mLength == 0.0f )
         {
-            oShortSectionArray->push_back( this );
+            oShortSectionArray->Add( this );
         }
     }
 
@@ -524,14 +524,14 @@ FOdysseyVectorSection::GetVertex( int iNum )
 
 // static
 void
-FOdysseyVectorSection::ListToArray( const std::list<FOdysseyVectorSection*>& iSectionList
-                                  , std::vector<FOdysseyVectorSection*>& oSectionArray )
+FOdysseyVectorSection::ListToArray( const TArray<FOdysseyVectorSection*>& iSectionList
+                                  , TArray<FOdysseyVectorSection*>& oSectionArray )
 {
-    oSectionArray.reserve( iSectionList.size() );
+    oSectionArray.Reserve( iSectionList.Num() );
 
     for( FOdysseyVectorSection* section : iSectionList )
     {
-        oSectionArray.push_back( section );
+        oSectionArray.Add( section );
     }
 }
 

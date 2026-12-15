@@ -18,7 +18,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoMassModifier : public FOdysseyVectorUn
     public:
         ~FOdysseyVectorUndoMassModifier();
          FOdysseyVectorUndoMassModifier( FOdysseyVectorLayer* iLayer
-                                       , const std::list<FOdysseyVectorObject*>& iObjectList
+                                       , const TArray<FOdysseyVectorObject*>& iObjectList
                                        , const FName& iCategoryName
                                        , const FName& iMemberPropertyName
                                        , const FName& iPropertyName
@@ -34,5 +34,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoMassModifier : public FOdysseyVectorUn
         virtual FString ToString() const override;
 
     protected:
-        std::vector<FSnapshotPath> mPathSnapshotArray;
+        TArray<FSnapshotPath> mPathSnapshotArray;
 };

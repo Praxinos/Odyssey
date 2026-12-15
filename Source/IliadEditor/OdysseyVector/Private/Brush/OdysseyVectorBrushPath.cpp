@@ -13,7 +13,7 @@ FOdysseyVectorBrushPath::FOdysseyVectorBrushPath( FOdysseyVectorPath* iPath
 {
     for( FOdysseyVectorSegment* segment : iPath->GetSegmentList() )
     {
-        mBrushSegmentBuffer.emplace_back( segment, iBoundingBox );
+        mBrushSegmentBuffer.Emplace( segment, iBoundingBox );
     }
 }
 

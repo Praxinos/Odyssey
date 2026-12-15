@@ -18,22 +18,22 @@ FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility::~FOdysseyVectorUndoTa
 FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility::FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility( FOdysseyVectorLayer* iSharedEnv
                                                                                                                     , FInbetweenerBreakdown* iBreakdown )
     : FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility( iSharedEnv
-                                                               , std::list<FInbetweenerBreakdown*> ({ iBreakdown }) )
+                                                               , TArray<FInbetweenerBreakdown*> ({ iBreakdown }) )
 {
 
 }
 
 FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility::FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility( FOdysseyVectorLayer* iSharedEnv
-                                                                                                                    , const std::list<FInbetweenerBreakdown*>& iBreakdownList )
+                                                                                                                    , const TArray<FInbetweenerBreakdown*>& iBreakdownList )
     : FOdysseyVectorUndo( iSharedEnv )
 {
     //mEngineList = iEngineList;
 
     for( FInbetweenerBreakdown* breakdown : iBreakdownList )
     {
-        mBreakdownSnapshotBuffer.emplace_back( breakdown
-                                             , FSnapshotFlags::Breakdown::TARGETVISIBILITY )
-                                             .RecordState(  eSnapshotState::Initial );
+        mBreakdownSnapshotBuffer.Emplace_GetRef( breakdown
+                                               , FSnapshotFlags::Breakdown::TARGETVISIBILITY )
+                                               .RecordState(  eSnapshotState::Initial );
     }
 }
 

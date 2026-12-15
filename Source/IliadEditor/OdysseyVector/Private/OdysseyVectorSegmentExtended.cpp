@@ -21,8 +21,8 @@ FOdysseyVectorSegmentExtended::FOdysseyVectorSegmentExtended( FOdysseyVectorObje
 
     mLength = FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
 
-    mFractionCache.clear();
-    mFractionCache.emplace_back( GetVertex(0), 0.0f, GetVertex(1), 1.0f, mLength );
+    mFractionCache.Empty();
+    mFractionCache.Emplace( GetVertex(0), 0.0f, GetVertex(1), 1.0f, mLength );
 }
 
 bool

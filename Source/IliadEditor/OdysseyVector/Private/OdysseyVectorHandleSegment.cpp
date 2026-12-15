@@ -8,8 +8,8 @@
 
 // static
 void
-FOdysseyVectorHandleSegment::ArrayToVertexArray( const std::vector<FOdysseyVectorHandleSegment*>& iSegmentHandleArray
-                                               , std::vector<FOdysseyVectorVertex*>& oVertexArray )
+FOdysseyVectorHandleSegment::ArrayToVertexArray( const TArray<FOdysseyVectorHandleSegment*>& iSegmentHandleArray
+                                               , TArray<FOdysseyVectorVertex*>& oVertexArray )
 {
     for( FOdysseyVectorHandleSegment* segmentHandle : iSegmentHandleArray )
     {
@@ -19,7 +19,7 @@ FOdysseyVectorHandleSegment::ArrayToVertexArray( const std::vector<FOdysseyVecto
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
 
-            oVertexArray.push_back( segmentHandle->GetAttachedVertex() );
+            oVertexArray.Add( segmentHandle->GetAttachedVertex() );
         }
     }
 }

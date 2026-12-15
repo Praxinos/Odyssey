@@ -19,10 +19,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerMatching : public FOdyss
     public:
         ~FOdysseyVectorUndoTagInbetweenerMatching();
         FOdysseyVectorUndoTagInbetweenerMatching( FOdysseyVectorGroupPaint* iScene
-                                                , const std::list<FInbetweenerBreakdown*>& iBreakdownList );
+                                                , const TArray<FInbetweenerBreakdown*>& iBreakdownList );
 
         FOdysseyVectorUndoTagInbetweenerMatching( FOdysseyVectorGroupPaint* iScene
-                                                , const std::list<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList );
+                                                , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList );
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
 
@@ -36,5 +36,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerMatching : public FOdyss
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotInbetweenerBreakdown> mBreakdownSnapshotBuffer;
+        TArray<FSnapshotInbetweenerBreakdown> mBreakdownSnapshotBuffer;
 };

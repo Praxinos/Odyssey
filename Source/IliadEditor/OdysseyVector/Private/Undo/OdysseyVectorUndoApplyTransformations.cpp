@@ -11,14 +11,14 @@
 
 FOdysseyVectorUndoApplyTransformations::~FOdysseyVectorUndoApplyTransformations()
 {
-    for( int i = 0 ; i < mObjectSnapshotArray.size(); i++ )
+    for( int i = 0 ; i < mObjectSnapshotArray.Num(); i++ )
     {
         delete mObjectSnapshotArray[i];
     }
 }
 
 FOdysseyVectorUndoApplyTransformations::FOdysseyVectorUndoApplyTransformations( FOdysseyVectorGroupPaint* iScene
-                                                                              , std::list<FOdysseyVectorObject*>& iObjectList )
+                                                                              , TArray<FOdysseyVectorObject*>& iObjectList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     uint32 childrenCount = 0;
@@ -26,10 +26,10 @@ FOdysseyVectorUndoApplyTransformations::FOdysseyVectorUndoApplyTransformations( 
     // children transformations will also be affected. We need to save them
     for( FOdysseyVectorObject* object : iObjectList )
     {
-        childrenCount += object->GetChildrenList().size();
+        childrenCount += object->GetChildrenList().Num();
     }
 
-    mObjectSnapshotArray.reserve( iObjectList.size() + childrenCount );
+    mObjectSnapshotArray.Reserve( iObjectList.Num() + childrenCount );
 
     for( FOdysseyVectorObject* object : iObjectList )
     {
@@ -37,34 +37,34 @@ FOdysseyVectorUndoApplyTransformations::FOdysseyVectorUndoApplyTransformations( 
         {
             FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-            mObjectSnapshotArray.push_back( new FSnapshotPath( path
-                                                             , FSnapshotFlags::Object::TRANSFORMATIONS
-                                                             | FSnapshotFlags::Object::Path::VERTICES
-                                                             | FSnapshotFlags::Object::Path::SEGMENTS
-                                                             , eSnapshotState::Initial ) );
+            mObjectSnapshotArray.Add( new FSnapshotPath( path
+                                                       , FSnapshotFlags::Object::TRANSFORMATIONS
+                                                       | FSnapshotFlags::Object::Path::VERTICES
+                                                       | FSnapshotFlags::Object::Path::SEGMENTS
+                                                       , eSnapshotState::Initial ) );
         }
         else
         if( object->GetClass() == FOdysseyVectorGroupPaint::StaticClass() )
         {
             FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-            mObjectSnapshotArray.push_back( new FSnapshotGroupPaint( paintGroup
-                                                                   , FSnapshotFlags::Object::TRANSFORMATIONS
-                                                                   | FSnapshotFlags::Object::Group::Paint::BUCKETS
-                                                                   , eSnapshotState::Initial ) );
+            mObjectSnapshotArray.Add( new FSnapshotGroupPaint( paintGroup
+                                                             , FSnapshotFlags::Object::TRANSFORMATIONS
+                                                             | FSnapshotFlags::Object::Group::Paint::BUCKETS
+                                                             , eSnapshotState::Initial ) );
         }
         else
         {
-            mObjectSnapshotArray.push_back( new FSnapshotObject( object
-                                                               , FSnapshotFlags::Object::TRANSFORMATIONS
-                                                               , eSnapshotState::Initial ) );
+            mObjectSnapshotArray.Add( new FSnapshotObject( object
+                                                         , FSnapshotFlags::Object::TRANSFORMATIONS
+                                                         , eSnapshotState::Initial ) );
         }
 
         for( FOdysseyVectorObject* child :  object->GetChildrenList() )
         {
-            mObjectSnapshotArray.push_back( new FSnapshotObject( child
-                                                               , FSnapshotFlags::Object::TRANSFORMATIONS
-                                                               , eSnapshotState::Initial ) );
+            mObjectSnapshotArray.Add( new FSnapshotObject( child
+                                                         , FSnapshotFlags::Object::TRANSFORMATIONS
+                                                         , eSnapshotState::Initial ) );
         }
     }
 }
@@ -75,7 +75,7 @@ FOdysseyVectorUndoApplyTransformations::Apply( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Apply( iIgnored );
 
-    for( int i = 0; i < mObjectSnapshotArray.size(); i++ )
+    for( int i = 0; i < mObjectSnapshotArray.Num(); i++ )
     {
         mObjectSnapshotArray[i]->LoadState( eSnapshotState::Altered );
     }
@@ -90,13 +90,13 @@ FOdysseyVectorUndoApplyTransformations::Revert( UObject* iIgnored )
     // call method from base class
     FOdysseyVectorUndo::Revert( iIgnored );
 
-    for( int i = 0; i < mObjectSnapshotArray.size(); i++ )
+    for( int i = 0; i < mObjectSnapshotArray.Num(); i++ )
     {
         mObjectSnapshotArray[i]->RecordState( eSnapshotState::Altered );
     }
 
 
-    for( int i = 0; i < mObjectSnapshotArray.size(); i++ )
+    for( int i = 0; i < mObjectSnapshotArray.Num(); i++ )
     {
         mObjectSnapshotArray[i]->LoadState( eSnapshotState::Initial );
     }

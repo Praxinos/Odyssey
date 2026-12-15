@@ -44,7 +44,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorOffsetCurveCubic
          * @brief Get a reference to the bezier fragment array
          * @return a reference to the bezier fragment array
          */
-        std::vector<FOdysseyVectorBezierFragment>& GetBezierFragmentArray();
+        TArray<FOdysseyVectorBezierFragment>& GetBezierFragmentArray();
 
         /**
          * @brief Get a point located at iT. iT is in the range 0.0f-1.0f and is absolute to
@@ -58,7 +58,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorOffsetCurveCubic
         FVector2D GetFragmentPointAt( FOdysseyVectorBezierFragment* iFragment, double iT );
 
     protected:
-        std::vector<FOdysseyVectorBezierFragment> mBezierFragmentArray;
+        TArray<FOdysseyVectorBezierFragment> mBezierFragmentArray;
         FOdysseyVectorBezierFragment* mLastFragment;
         FOdysseyVectorBezierFragment* mNextFragment;
 };

@@ -660,7 +660,7 @@ UOdysseyAnimationLayerImageVector::GetRowHeight(FName iSubRowName) const
 {
     if (iSubRowName == "Inbetweening")
     {
-        const std::list<FOdysseyVectorTag*>& tagList = mVectorLayer->GetSharedTagList();
+        const TArray<FOdysseyVectorTag*>& tagList = mVectorLayer->GetSharedTagList();
         int numTags = 0;
         for (FOdysseyVectorTag* tag : tagList)
         {
@@ -685,7 +685,7 @@ UOdysseyAnimationLayerImageVector::IsRowVisible(FName iSubRowName) const
 #endif //WITH_EDITOR
 
 void
-UOdysseyAnimationLayerImageVector::MakeBreakdownTargetMap( std::list<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList )
+UOdysseyAnimationLayerImageVector::MakeBreakdownTargetMap( TArray<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList )
 {
     // Make breakdown lookup for adapting the length of the inbetweener tags
     for( FOdysseyVectorTag* sharedTag : mVectorLayer->GetSharedTagList() )
@@ -694,9 +694,9 @@ UOdysseyAnimationLayerImageVector::MakeBreakdownTargetMap( std::list<FOdysseyVec
         {
             FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>( sharedTag );
             // we copy the list because we may alter it.
-            std::list<FInbetweenerBreakdown*> breakdownList = inbetweenerTag->GetBreakdownList();
+            TArray<FInbetweenerBreakdown*> breakdownList = inbetweenerTag->GetBreakdownList();
 
-            oInbetweenerTagList.push_back( inbetweenerTag );
+            oInbetweenerTagList.Add( inbetweenerTag );
 
             for( FInbetweenerBreakdown* breakdown : breakdownList )
             {
@@ -780,11 +780,11 @@ UOdysseyAnimationLayerImageVector::PostEditChangeProperty( FPropertyChangedEvent
 void
 UOdysseyAnimationLayerImageVector::CellsChanged()
 {
-    std::list<FOdysseyVectorTagInbetweener*> inbetweenerTagList;
+    TArray<FOdysseyVectorTagInbetweener*> inbetweenerTagList;
 
     MakeBreakdownTargetMap( inbetweenerTagList );
 
-    if( inbetweenerTagList.size() )
+    if( inbetweenerTagList.Num() )
     {
         FOdysseyVectorUndo *undo = new FOdysseyVectorUndoTagInbetweenerBreakdownAlter( mVectorLayer.Get()
                                                                                      , inbetweenerTagList );

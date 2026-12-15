@@ -104,9 +104,9 @@ FOdysseyPainterEditorVectorMatchingToolHUD::PickTargetPoints( FInbetweenerBreakd
                                                             , double iWorldX
                                                             , double iWorldY
                                                             , double iRadius
-                                                            , std::vector<FInbetweenerPoint*>& oPointArray
-                                                            , std::vector<float>& oWorldDistanceArray
-                                                            , std::vector<FInbetweenerGrid*>& oGridArray )
+                                                            , TArray<FInbetweenerPoint*>& oPointArray
+                                                            , TArray<float>& oWorldDistanceArray
+                                                            , TArray<FInbetweenerGrid*>& oGridArray )
 {
     BLMatrix2D worldMatrix = iBreakdown->GetInbetweenerTag()->GetOwner()->GetWorldMatrix();
     BLMatrix2D& localMatrix = iBreakdown->GetTargetLocalMatrix();
@@ -123,8 +123,8 @@ FOdysseyPainterEditorVectorMatchingToolHUD::PickTargetPoints( FInbetweenerBreakd
 
         if( distance <= iRadius )
         {
-            oPointArray.push_back( &point );
-            oWorldDistanceArray.push_back( distance );
+            oPointArray.Add( &point );
+            oWorldDistanceArray.Add( distance );
 
             anyPointPicked = true;
         }
@@ -132,7 +132,7 @@ FOdysseyPainterEditorVectorMatchingToolHUD::PickTargetPoints( FInbetweenerBreakd
 
     if( anyPointPicked )
     {
-        oGridArray.push_back( iBreakdown->GetGrid() );
+        oGridArray.Add( iBreakdown->GetGrid() );
     }
 }
 

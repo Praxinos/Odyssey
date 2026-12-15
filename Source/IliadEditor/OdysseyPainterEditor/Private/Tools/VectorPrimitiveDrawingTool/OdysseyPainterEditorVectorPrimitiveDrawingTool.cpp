@@ -130,7 +130,7 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::GetParentObject( FOdysseyVector
     FOdysseyVectorObject* parentObject = iScene;
 
     // Add the path to the current unique selected group
-    if( iScene->GetCell()->GetSelectedObjectList().size() == 1 )
+    if( iScene->GetCell()->GetSelectedObjectList().Num() == 1 )
     {
         FOdysseyVectorObject* selectedObject = iScene->GetCell()->GetLastSelectedObject();
 

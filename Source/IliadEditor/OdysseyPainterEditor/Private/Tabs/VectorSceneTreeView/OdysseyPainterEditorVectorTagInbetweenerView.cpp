@@ -58,7 +58,7 @@ UOdysseyPainterEditorVectorTagInbetweenerView::UOdysseyPainterEditorVectorTagInb
 UOdysseyPainterEditorVectorTagInbetweenerView::UOdysseyPainterEditorVectorTagInbetweenerView( FOdysseyPainterEditor* iEditor
                                                                                             , FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorTagInbetweener*> emptyList;
+    TArray<FOdysseyVectorTagInbetweener*> emptyList;
 
     Update( iEditor, iScene );
 }
@@ -66,7 +66,7 @@ UOdysseyPainterEditorVectorTagInbetweenerView::UOdysseyPainterEditorVectorTagInb
 void
 UOdysseyPainterEditorVectorTagInbetweenerView::ImportParam()
 {
-    if( mSelectedInbetweenerTagArray.size() )
+    if( mSelectedInbetweenerTagArray.Num() )
     {
         FOdysseyVectorTagInbetweener* selectedInbetweenerTag = mSelectedInbetweenerTagArray[0];
 
@@ -98,9 +98,9 @@ UOdysseyPainterEditorVectorTagInbetweenerView::Update( FOdysseyPainterEditor* iE
     mEditor = iEditor;
     mScene = iScene;
 
-    mSelectedInbetweenerTagArray.clear();
+    mSelectedInbetweenerTagArray.Empty();
     // note: it may reserve more than needed.
-    mSelectedInbetweenerTagArray.reserve( iScene->GetLayer()->GetSharedTagList().size() );
+    mSelectedInbetweenerTagArray.Reserve( iScene->GetLayer()->GetSharedTagList().Num() );
 
     for( FOdysseyVectorTag* tag : iScene->GetLayer()->GetSharedTagList() )
     {
@@ -110,14 +110,14 @@ UOdysseyPainterEditorVectorTagInbetweenerView::Update( FOdysseyPainterEditor* iE
             {
                 FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(tag);
 
-                mSelectedInbetweenerTagArray.push_back( inbetweenerTag );
+                mSelectedInbetweenerTagArray.Add( inbetweenerTag );
             }
         }
     }
 
     ImportParam();
 
-    return ( mSelectedInbetweenerTagArray.size() > 0 );
+    return ( mSelectedInbetweenerTagArray.Num() > 0 );
 }
 
 bool
@@ -125,7 +125,7 @@ UOdysseyPainterEditorVectorTagInbetweenerView::SelectionHasRoutes()
 {
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : mSelectedInbetweenerTagArray )
     {
-        if( inbetweenerTag->GetRouteList().size() )
+        if( inbetweenerTag->GetRouteList().Num() )
         {
             return true;
         }
@@ -369,7 +369,7 @@ UOdysseyPainterEditorVectorTagInbetweenerView::PostEditChangeProperty( FProperty
     if (PropertyChangedEvent.ChangeType & EPropertyChangeType::Interactive )
         return;
 
-    if( mSelectedInbetweenerTagArray.size() )
+    if( mSelectedInbetweenerTagArray.Num() )
     {
         FOdysseyVectorUndo *undo = MakeUndo( PropertyChangedEvent.GetPropertyName()
                                            , PropertyChangedEvent.MemberProperty->GetFName()

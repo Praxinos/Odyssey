@@ -28,6 +28,6 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathStitchToolHUD : pu
     protected:
         FVector2D mPoint[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
         UOdysseyPainterEditorVectorPathStitchTool* mPathStitchTool;
-        std::vector<FOdysseyVectorPoint*> mPickedPointArray;
+        TArray<FOdysseyVectorPoint*> mPickedPointArray;
         FOdysseyVectorVertex* mStitchableVertex[2];
 };

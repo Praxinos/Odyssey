@@ -11,7 +11,7 @@ FInbetweenerStep::FInbetweenerStep( FInbetweenerRoute* iRoute )
     : mFlags ( ALIGNED )
     , mRoute( iRoute )
 {
-    mTrajectoryArray.reserve( 2 );
+    mTrajectoryArray.Reserve( 2 );
 }
 
 #pragma warning(push)
@@ -24,7 +24,7 @@ FInbetweenerStep::SetAligned( bool iIsAligned )
         mFlags |= ALIGNED;
 
         // force realigning now. Only needed for the first handle
-        FInbetweenerTrajectory* trajectory = mTrajectoryArray.size() > 0 ? mTrajectoryArray[0] : nullptr;
+        FInbetweenerTrajectory* trajectory = mTrajectoryArray.Num() > 0 ? mTrajectoryArray[0] : nullptr;
         if( trajectory )
         {
             if( trajectory->GetStep(0) == this )
@@ -70,7 +70,7 @@ FInbetweenerStep::GetRoute()
 void
 FInbetweenerStep::AddTrajectory( FInbetweenerTrajectory* iTrajectory )
 {
-    mTrajectoryArray.push_back( iTrajectory );
+    mTrajectoryArray.Add( iTrajectory );
 }
 
 void
@@ -78,7 +78,7 @@ FInbetweenerStep::SmoothTrajectories()
 {
     FVector2D combinedVector = FVector2D( 0, 0 );
 
-    if( mTrajectoryArray.size() == 2 )
+    if( mTrajectoryArray.Num() == 2 )
     {
         for( FInbetweenerTrajectory* trajectory : mTrajectoryArray )
         {

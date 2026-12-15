@@ -88,24 +88,8 @@ FOdysseyVectorUndo::Update()
 }
 
 void
-FOdysseyVectorUndo::GetInbetweenerTagList( const std::list<FOdysseyVectorObject*>& iObjectList
-                                         , std::list<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList )
-{
-    std::vector<FOdysseyVectorObject*> objectArray;
-
-    objectArray.reserve( iObjectList.size() );
-
-    for( FOdysseyVectorObject* object : iObjectList )
-    {
-        objectArray.push_back( object );
-    }
-
-    GetInbetweenerTagList( objectArray, oInbetweenerTagList );
-}
-
-void
-FOdysseyVectorUndo::GetInbetweenerTagList( const std::vector<FOdysseyVectorObject*>& iObjectArray
-                                         , std::list<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList )
+FOdysseyVectorUndo::GetInbetweenerTagList( const TArray<FOdysseyVectorObject*>& iObjectArray
+                                         , TArray<FOdysseyVectorTagInbetweener*>& oInbetweenerTagList )
 {
     uint32 inbetweenerClass = FOdysseyVectorTagInbetweener::StaticClass();
 
@@ -119,11 +103,9 @@ FOdysseyVectorUndo::GetInbetweenerTagList( const std::vector<FOdysseyVectorObjec
         {
             FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>( taggedAncestor->GetTagByType( inbetweenerClass ) );
 
-            if( std::find( oInbetweenerTagList.begin()
-                         , oInbetweenerTagList.end()
-                         , inbetweenerTag ) == oInbetweenerTagList.end() )
+            if( oInbetweenerTagList.Contains( inbetweenerTag ) == false )
             {
-                oInbetweenerTagList.push_back(  inbetweenerTag );
+                oInbetweenerTagList.Add(  inbetweenerTag );
             }
         }
     }
@@ -157,16 +139,16 @@ FSnapshotTrajectory::Clean( eSnapshotState iKeepState )
 // static
 void
 FSnapshotTrajectory::WaypointSpacingToArray( FInbetweenerTrajectory* iTrajectory
-                                           , std::vector<float>& oSpacingBuffer )
+                                           , TArray<float>& oSpacingBuffer )
 {
-    std::vector<FInbetweenerWaypoint>& waypointBuffer = iTrajectory->GetWaypointBuffer();
+    TArray<FInbetweenerWaypoint>& waypointBuffer = iTrajectory->GetWaypointBuffer();
 
-    oSpacingBuffer.clear();
-    oSpacingBuffer.reserve( waypointBuffer.size() );
+    oSpacingBuffer.Empty();
+    oSpacingBuffer.Reserve( waypointBuffer.Num() );
 
     for( FInbetweenerWaypoint& waypoint : waypointBuffer )
     {
-        oSpacingBuffer.emplace_back( waypoint.GetT() );
+        oSpacingBuffer.Emplace( waypoint.GetT() );
     }
 }
 
@@ -249,14 +231,14 @@ FSnapshotTrajectory::LoadState( eSnapshotState iStateType )
 
         if( mSnapshotFlags & FSnapshotFlags::Trajectory::WAYPOINTS )
         {
-            std::vector<FInbetweenerWaypoint>& waypointBuffer = trajectory->GetWaypointBuffer();
+            TArray<FInbetweenerWaypoint>& waypointBuffer = trajectory->GetWaypointBuffer();
 
-            waypointBuffer.clear();
-            waypointBuffer.reserve( requestedState->waypointSpacingBuffer.size() );
+            waypointBuffer.Empty();
+            waypointBuffer.Reserve( requestedState->waypointSpacingBuffer.Num() );
 
-            for( int i = 0; i < requestedState->waypointSpacingBuffer.size(); i++ )
+            for( int i = 0; i < requestedState->waypointSpacingBuffer.Num(); i++ )
             {
-                FInbetweenerWaypoint& waypoint = waypointBuffer.emplace_back( trajectory );
+                FInbetweenerWaypoint& waypoint = waypointBuffer.Emplace_GetRef( trajectory );
 
                 waypoint.SetT( requestedState->waypointSpacingBuffer[i] );
             }
@@ -471,8 +453,8 @@ FSnapshotRoute::RecordState( eSnapshotState iStateType )
 
                 if( trajectorySnapshot == nullptr )
                 {
-                    trajectorySnapshot = &mTrajectorySnapshotBuffer.emplace_back( &trajectory
-                                                                                , mTrajectorySnapshotFlags );
+                    trajectorySnapshot = &mTrajectorySnapshotBuffer.Emplace_GetRef( &trajectory
+                                                                                  , mTrajectorySnapshotFlags );
                 }
 
                 trajectorySnapshot->RecordState( iStateType );
@@ -487,7 +469,7 @@ FSnapshotRoute::RecordState( eSnapshotState iStateType )
 
                 if( stepSnapshot == nullptr )
                 {
-                    stepSnapshot = &mStepSnapshotBuffer.emplace_back( &step );
+                    stepSnapshot = &mStepSnapshotBuffer.Emplace_GetRef( &step );
                 }
 
                 stepSnapshot->RecordState( iStateType );
@@ -597,7 +579,7 @@ FSnapshotInbetweenerChart::RecordState( eSnapshotState iStateType )
         // save spacing
         if( mSnapshotFlags & FSnapshotFlags::Chart::SPACING )
         {
-            requestedState->spacing.resize( drawingCount );
+            requestedState->spacing.SetNumZeroed( drawingCount );
 
             for( uint32 i = 0; i < drawingCount; i++ )
             {
@@ -641,7 +623,7 @@ FSnapshotInbetweenerChart::LoadState( eSnapshotState iStateType )
         // restore spacing
         if( mSnapshotFlags & FSnapshotFlags::Chart::SPACING )
         {
-            for( uint32 i = 0; i < requestedState->spacing.size(); i++ )
+            for( int32 i = 0; i < requestedState->spacing.Num(); i++ )
             {
                 mChart->GetInbetweenBuffer()[i].SetSpacing( requestedState->spacing[i] );
             }
@@ -961,7 +943,7 @@ FSnapshotTagInbetweener::RecordState( eSnapshotState iStateType )
 
                 if( breakdownSnapshot == nullptr )
                 {
-                    breakdownSnapshot = &mBreakdownSnapshotBuffer.emplace_back( breakdown
+                    breakdownSnapshot = &mBreakdownSnapshotBuffer.Emplace_GetRef( breakdown
                                                                              , mBreakdownSnapshotFlags );
                 }
 
@@ -978,9 +960,9 @@ FSnapshotTagInbetweener::RecordState( eSnapshotState iStateType )
 
                 if( routeSnapshot == nullptr )
                 {
-                    routeSnapshot = &mRouteSnapshotBuffer.emplace_back( route
-                                                                      , mRouteSnapshotFlags
-                                                                      , mTrajectorySnapshotFlags );
+                    routeSnapshot = &mRouteSnapshotBuffer.Emplace_GetRef( route
+                                                                        , mRouteSnapshotFlags
+                                                                        , mTrajectorySnapshotFlags );
                 }
 
                 routeSnapshot->RecordState( iStateType );
@@ -1882,24 +1864,24 @@ FSnapshotPath::RecordState( eSnapshotState iStateType )
              // Snapshot vertices position & radius
             if( mSnapshotFlags & FSnapshotFlags::Object::Path::VERTICES )
             {
-                std::list<FOdysseyVectorVertex*>& vertexList = GetPath()->GetVertexList();
+                TArray<FOdysseyVectorVertex*>& vertexList = GetPath()->GetVertexList();
 
-                requestedState->vertexSnapshotBuffer.reserve( vertexList.size() );
+                requestedState->vertexSnapshotBuffer.Reserve( vertexList.Num() );
 
                 for( FOdysseyVectorVertex* vertex : vertexList )
                 {
-                    requestedState->vertexSnapshotBuffer.emplace_back( vertex
-                                                                     , FSnapshotFlags::ALL
-                                                                     , iStateType );
+                    requestedState->vertexSnapshotBuffer.Emplace( vertex
+                                                                , FSnapshotFlags::ALL
+                                                                , iStateType );
                 }
             }
 
              // Snapshot segments' handles position
             if( mSnapshotFlags & FSnapshotFlags::Object::Path::SEGMENTS )
             {
-                std::list<FOdysseyVectorSegment*>& segmentList = GetPath()->GetSegmentList();
+                TArray<FOdysseyVectorSegment*>& segmentList = GetPath()->GetSegmentList();
 
-                requestedState->cubicSegmentSnapshotBuffer.reserve( segmentList.size() );
+                requestedState->cubicSegmentSnapshotBuffer.Reserve( segmentList.Num() );
 
                 for( FOdysseyVectorSegment* segment : segmentList )
                 {
@@ -1907,9 +1889,9 @@ FSnapshotPath::RecordState( eSnapshotState iStateType )
                     {
                         FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
 
-                        requestedState->cubicSegmentSnapshotBuffer.emplace_back( cubicSegment
-                                                                               , FSnapshotFlags::ALL
-                                                                               , iStateType );
+                        requestedState->cubicSegmentSnapshotBuffer.Emplace( cubicSegment
+                                                                          , FSnapshotFlags::ALL
+                                                                          , iStateType );
                     }
                 }
             }
@@ -1980,7 +1962,7 @@ FSnapshotPath::LoadState( eSnapshotState iStateType )
 
             if( mSnapshotFlags & FSnapshotFlags::Object::Path::VERTICES )
             {
-                for( int i = 0; i < requestedState->vertexSnapshotBuffer.size(); i++ )
+                for( int i = 0; i < requestedState->vertexSnapshotBuffer.Num(); i++ )
                 {
                     requestedState->vertexSnapshotBuffer[i].LoadState( iStateType );
                 }
@@ -1988,7 +1970,7 @@ FSnapshotPath::LoadState( eSnapshotState iStateType )
 
             if( mSnapshotFlags & FSnapshotFlags::Object::Path::SEGMENTS )
             {
-                for( int i = 0; i < requestedState->cubicSegmentSnapshotBuffer.size(); i++ )
+                for( int i = 0; i < requestedState->cubicSegmentSnapshotBuffer.Num(); i++ )
                 {
                     requestedState->cubicSegmentSnapshotBuffer[i].LoadState( iStateType );
                 }
@@ -2192,15 +2174,15 @@ FSnapshotGroupPaint::RecordState( eSnapshotState iStateType )
         {
             if( mSnapshotFlags & FSnapshotFlags::Object::Group::Paint::BUCKETS )
             {
-                std::list<FOdysseyVectorBucket*>& bucketList = GetPaintGroup()->GetBucketList();
+                TArray<FOdysseyVectorBucket*>& bucketList = GetPaintGroup()->GetBucketList();
 
-                requestedState->bucketSnapshotBuffer.reserve( bucketList.size() );
+                requestedState->bucketSnapshotBuffer.Reserve( bucketList.Num() );
 
                 for( FOdysseyVectorBucket* bucket : bucketList )
                 {
-                    requestedState->bucketSnapshotBuffer.emplace_back( bucket
-                                                                     , FSnapshotFlags::ALL
-                                                                     , iStateType );
+                    requestedState->bucketSnapshotBuffer.Emplace( bucket
+                                                                , FSnapshotFlags::ALL
+                                                                , iStateType );
                 }
             }
 
@@ -2431,11 +2413,11 @@ FSnapshotCell::RecordState( eSnapshotState iStateType )
     {
         if( requestedState->inited == false )
         {
-            requestedState->selectedObjectArray.reserve( cell->GetSelectedObjectList().size() );
+            requestedState->selectedObjectArray.Reserve( cell->GetSelectedObjectList().Num() );
 
             for( FOdysseyVectorObject* selectedObject : cell->GetSelectedObjectList() )
             {
-                requestedState->selectedObjectArray.push_back( selectedObject );
+                requestedState->selectedObjectArray.Add( selectedObject );
             }
 
             requestedState->inited = true;

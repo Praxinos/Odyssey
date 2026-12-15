@@ -15,9 +15,9 @@ class ODYSSEYVECTOR_API FInterpolatedSegment
         virtual ~FInterpolatedSegment();
         FInterpolatedSegment( FOdysseyVectorSegment* iSegment );
         FInterpolatedSegment( FOdysseyVectorSegment* iSegment
-                            , const std::vector<FInterpolatedPoint*>& iPolylinePointArray );
+                            , const TArray<FInterpolatedPoint*>& iPolylinePointArray );
         FOdysseyVectorSegment* GetOriginalSegment();
-        std::vector<FInterpolatedPoint*>& GetInterpolatedPointArray();
+        TArray<FInterpolatedPoint*>& GetInterpolatedPointArray();
 
         friend class FOdysseyVectorTagInbetweener;
 
@@ -25,6 +25,6 @@ class ODYSSEYVECTOR_API FInterpolatedSegment
 
     protected:
         FOdysseyVectorSegment* mOriginalSegment;
-        std::vector<FInterpolatedPoint*> mInterpolatedPointArray;
-        //std::vector<FOdysseyVectorPoint> mThicknessPointBuffer[2];
+        TArray<FInterpolatedPoint*> mInterpolatedPointArray;
+        //TArray<FOdysseyVectorPoint> mThicknessPointBuffer[2];
 };

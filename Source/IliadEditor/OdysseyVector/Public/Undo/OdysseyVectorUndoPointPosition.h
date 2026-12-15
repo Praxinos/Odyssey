@@ -17,10 +17,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPointPosition : public FOdysseyVectorU
     public:
         ~FOdysseyVectorUndoPointPosition();
         FOdysseyVectorUndoPointPosition( FOdysseyVectorGroupPaint* iScene
-                                       , std::vector<FOdysseyVectorVertex*>& iVertexArray
-                                       , std::vector<FOdysseyVectorHandleSegment*>& iHandleArray );
+                                       , TArray<FOdysseyVectorVertex*>& iVertexArray
+                                       , TArray<FOdysseyVectorHandleSegment*>& iHandleArray );
         FOdysseyVectorUndoPointPosition( FOdysseyVectorGroupPaint* iScene
-                                       , std::vector<FOdysseyVectorPoint*>& iPointArray );
+                                       , TArray<FOdysseyVectorPoint*>& iPointArray );
         FOdysseyVectorUndoPointPosition( FOdysseyVectorGroupPaint* iScene
                                        , FOdysseyVectorPoint* iPoint );
 
@@ -34,5 +34,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoPointPosition : public FOdysseyVectorU
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotPoint> mPointSnapshotBuffer;
+        TArray<FSnapshotPoint> mPointSnapshotBuffer;
 };

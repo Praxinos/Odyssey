@@ -147,7 +147,7 @@ void
 SOdysseyAnimationTimelineInbetweeningHeader::OnSelectionChanged( TSharedPtr<FInbetweeningListViewItem> iItem
                                                                , ESelectInfo::Type SelectInfo )
 {
-    std::list<FOdysseyVectorCell*> cellList;
+    TArray<FOdysseyVectorCell*> cellList;
 
     UnbindLayerDelegates();
 
@@ -157,9 +157,9 @@ SOdysseyAnimationTimelineInbetweeningHeader::OnSelectionChanged( TSharedPtr<FInb
         {
             FOdysseyVectorCell* cell = item->GetInbetweenerTag()->GetOwner()->GetCell();
 
-            if( std::find( cellList.begin(), cellList.end(), cell ) == cellList.end() )
+            if( cellList.Contains( cell ) == false )
             {
-                cellList.push_back( cell );
+                cellList.Add( cell );
             }
         }
 

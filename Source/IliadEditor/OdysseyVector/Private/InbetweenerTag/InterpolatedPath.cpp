@@ -16,13 +16,13 @@ FInterpolatedPath::~FInterpolatedPath()
 void
 FInterpolatedPath::Alloc( bool iPolyline )
 {
-    uint32 pointCount = GetOriginalPath()->GetVertexList().size();
+    uint32 pointCount = GetOriginalPath()->GetVertexList().Num();
 
     if( iPolyline )
     {
         for( FOdysseyVectorSegment* segment : GetOriginalPath()->GetSegmentList() )
         {
-            pointCount += segment->GetFractionPointBuffer().size();
+            pointCount += segment->GetFractionPointBuffer().Num();
         }
     }
     else
@@ -36,7 +36,7 @@ FInterpolatedPath::Alloc( bool iPolyline )
         }
     }
 
-    mInterpolatedPointBuffer.reserve( pointCount );
+    mInterpolatedPointBuffer.Reserve( pointCount );
 }
 
 FInterpolatedPath::FInterpolatedPath( FOdysseyVectorTagInbetweener* iInbetweenerTag
@@ -52,7 +52,7 @@ FInterpolatedPath::FInterpolatedPath( FOdysseyVectorTagInbetweener* iInbetweener
     for( FOdysseyVectorVertex* vertex : iPath->GetVertexList() )
     {
             // Note: we add +1 for the target position
-        mInterpolatedPointBuffer.emplace_back( vertex, vertex->GetRadius(), mInterpolatedPointBuffer.size() );
+        mInterpolatedPointBuffer.Emplace( vertex, vertex->GetRadius(), mInterpolatedPointBuffer.Num() );
 
         vertex->SetID( pointID++ );
     }
@@ -70,26 +70,26 @@ FInterpolatedPath::FInterpolatedPath( FOdysseyVectorTagInbetweener* iInbetweener
             // when the segment is considered as a polyline, we map the intermediate points
             // the bezier is made of internally. They are of type FOdysseyVectorPoint.
             // We also map the end vertices which also derive from type FOdysseyVectorPoint
-            std::vector<FInterpolatedPoint*> polylinePointArray;
-            std::vector<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
+            TArray<FInterpolatedPoint*> polylinePointArray;
+            TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
             uint32 fractionCount = segment->GetFractionCount();
 
-            polylinePointArray.reserve( 2 + fractionCount - 1 );
-            polylinePointArray.push_back( &mInterpolatedPointBuffer[vertex0->GetID()] );
+            polylinePointArray.Reserve( 2 + fractionCount - 1 );
+            polylinePointArray.Add( &mInterpolatedPointBuffer[vertex0->GetID()] );
 
             for( uint32 i = 1; i < fractionCount; i++ )
             {
                 FOdysseyVectorFraction& fraction = fractionCache[i];
-                FInterpolatedPoint& interpolatedPoint = mInterpolatedPointBuffer.emplace_back( fraction.point[0]
-                                                                                             , radius0 + ( diffrad * fraction.fromT )
-                                                                                             , mInterpolatedPointBuffer.size() );
+                FInterpolatedPoint& interpolatedPoint = mInterpolatedPointBuffer.Emplace_GetRef( fraction.point[0]
+                                                                                               , radius0 + ( diffrad * fraction.fromT )
+                                                                                             , mInterpolatedPointBuffer.Num() );
 
-                polylinePointArray.push_back( &interpolatedPoint );
+                polylinePointArray.Add( &interpolatedPoint );
             }
 
-            polylinePointArray.push_back( &mInterpolatedPointBuffer[vertex1->GetID()] );
+            polylinePointArray.Add( &mInterpolatedPointBuffer[vertex1->GetID()] );
 
-            mInterpolatedSegmentBuffer.emplace_back( segment, polylinePointArray );
+            mInterpolatedSegmentBuffer.Emplace( segment, polylinePointArray );
         }
         else
         {
@@ -100,22 +100,22 @@ FInterpolatedPath::FInterpolatedPath( FOdysseyVectorTagInbetweener* iInbetweener
                 FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
                 FOdysseyVectorHandleSegment* handle0 = cubicSegment->GetHandle(0);
                 FOdysseyVectorHandleSegment* handle1 = cubicSegment->GetHandle(1);
-                std::vector<FInterpolatedPoint*> cubicSegmentPointArray;
+                TArray<FInterpolatedPoint*> cubicSegmentPointArray;
 
                 // Note: we add +1 for the target position
-                mInterpolatedPointBuffer.emplace_back( handle0, 0.0f, mInterpolatedPointBuffer.size() );
+                mInterpolatedPointBuffer.Emplace( handle0, 0.0f, mInterpolatedPointBuffer.Num() );
                 handle0->SetID( pointID++ );
                 // Note: we add +1 for the target position
-                mInterpolatedPointBuffer.emplace_back( handle1, 0.0f, mInterpolatedPointBuffer.size() );
+                mInterpolatedPointBuffer.Emplace( handle1, 0.0f, mInterpolatedPointBuffer.Num() );
                 handle1->SetID( pointID++ );
 
-                cubicSegmentPointArray.resize( 4 );
+                cubicSegmentPointArray.SetNumZeroed( 4 );
                 cubicSegmentPointArray[0] = &mInterpolatedPointBuffer[vertex0->GetID()];
                 cubicSegmentPointArray[1] = &mInterpolatedPointBuffer[handle0->GetID()];
                 cubicSegmentPointArray[2] = &mInterpolatedPointBuffer[handle1->GetID()];
                 cubicSegmentPointArray[3] = &mInterpolatedPointBuffer[vertex1->GetID()];
 
-                mInterpolatedSegmentBuffer.emplace_back( cubicSegment, cubicSegmentPointArray );
+                mInterpolatedSegmentBuffer.Emplace( cubicSegment, cubicSegmentPointArray );
             }
 
             segment->SetID( segmentID++ );
@@ -123,7 +123,7 @@ FInterpolatedPath::FInterpolatedPath( FOdysseyVectorTagInbetweener* iInbetweener
     }
 }
 
-std::vector<FInterpolatedSegment>&
+TArray<FInterpolatedSegment>&
 FInterpolatedPath::GetInterpolatedSegmentBuffer()
 {
     return mInterpolatedSegmentBuffer;

@@ -18,7 +18,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoVertexAlignment : public FOdysseyVecto
     public:
         ~FOdysseyVectorUndoVertexAlignment();
         FOdysseyVectorUndoVertexAlignment( FOdysseyVectorGroupPaint* iScene
-                                         , const std::vector<FOdysseyVectorVertex*>& iVertexArray );
+                                         , const TArray<FOdysseyVectorVertex*>& iVertexArray );
         FOdysseyVectorUndoVertexAlignment( FOdysseyVectorGroupPaint* iScene
                                          , FOdysseyVectorVertex* iVertex );
         /** Called when redoing */
@@ -31,6 +31,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoVertexAlignment : public FOdysseyVecto
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotVertex> mVertexSnapshotBuffer;
-        std::vector<FSnapshotSegmentCubic> mCubicSegmentSnapshotBuffer;
+        TArray<FSnapshotVertex> mVertexSnapshotBuffer;
+        TArray<FSnapshotSegmentCubic> mCubicSegmentSnapshotBuffer;
 };

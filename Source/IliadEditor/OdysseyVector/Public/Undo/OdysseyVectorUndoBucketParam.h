@@ -19,8 +19,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoBucketParam : public FOdysseyVectorUnd
          FOdysseyVectorUndoBucketParam( FOdysseyVectorGroupPaint* iScene
                                       , FOdysseyVectorBucket* iBucket );
         FOdysseyVectorUndoBucketParam( FOdysseyVectorGroupPaint* iScene
-                                     , std::vector<FOdysseyVectorBucket*>& iAddedBucketArray
-                                     , std::vector<FOdysseyVectorBucket*>& iParamBucketArray );
+                                     , TArray<FOdysseyVectorBucket*>& iAddedBucketArray
+                                     , TArray<FOdysseyVectorBucket*>& iParamBucketArray );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -32,6 +32,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoBucketParam : public FOdysseyVectorUnd
         virtual FString ToString() const override;
 
     private:
-        std::vector<FOdysseyVectorBucket*> mAddedBucketArray;
-        std::vector<FSnapshotBucket> mBucketSnapshotBuffer;
+        TArray<FOdysseyVectorBucket*> mAddedBucketArray;
+        TArray<FSnapshotBucket> mBucketSnapshotBuffer;
 };

@@ -15,12 +15,12 @@ FOdysseyVectorImportV1::Read( FOdysseyVectorGroupPaint* iScene, FArchive &Ar, ui
     // prevent reloading when the scene already exists.
     // This happens when undoing layer deletion for example.
     // Emptying the scene would create inconsistencies in the undo layer stack.
-    if( iScene && ( iScene->GetChildrenList().size() == 0 ) )
+    if( iScene && ( iScene->GetChildrenList().Num() == 0 ) )
     {
-        std::vector<FOdysseyVectorObject*> vectorObjectArray;
+        TArray<FOdysseyVectorObject*> vectorObjectArray;
 
         // first record must be the scene
-        vectorObjectArray.push_back( iScene );
+        vectorObjectArray.Add( iScene );
 
         FOdysseyFile::ReadChunks( iChunkEnd
                                 , Ar

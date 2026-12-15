@@ -47,7 +47,7 @@ FOdysseyVectorExportV2::WriteTrajectoryCoords( FInbetweenerTrajectory& iTrajecto
                             , [&iTrajectory](FArchive &Ar) -> void
     {
 /*--------------
-        std::vector<FInbetweenerQuad>& quadBuffer = iTrajectory.GetInbetweenerTag()->GetGrid()->GetQuadBuffer();
+        TArray<FInbetweenerQuad>& quadBuffer = iTrajectory.GetInbetweenerTag()->GetGrid()->GetQuadBuffer();
         uint32 quadIndex = iTrajectory.GetQuadIndex();
         double quadU = iTrajectory.GetQuadU();
         double quadV = iTrajectory.GetQuadV();
@@ -69,7 +69,7 @@ FOdysseyVectorExportV2::WriteTrajectoryWaypointsRatio( FInbetweenerTrajectory& i
     {
 /*-----------
         uint32 inbetweenCount = iTrajectory.GetInbetweenerTag()->GetInbetweenCount();
-        std::vector<FInbetweenerWaypoint>& waypointBuffer = iTrajectory.GetWaypointBuffer();
+        TArray<FInbetweenerWaypoint>& waypointBuffer = iTrajectory.GetWaypointBuffer();
 
         for( uint32 i = 0; i < inbetweenCount; i++ )
         {

@@ -19,7 +19,7 @@ FOdysseyVectorUndoUngroup::~FOdysseyVectorUndoUngroup()
         // nothing to do
     }
 
-    mUngroupedObjectList.clear();
+    mUngroupedObjectList.Empty();
 }
 
 FOdysseyVectorUndoUngroup::FOdysseyVectorUndoUngroup( FOdysseyVectorGroupPaint* iScene

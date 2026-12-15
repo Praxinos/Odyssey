@@ -104,8 +104,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
 
         uint32 GetIntersectionCount();
 
-        void GetIntersectionVertices( std::vector<FOdysseyVectorVertex*>& oVertexArray );
-        void GetAllVertices( std::vector<FOdysseyVectorVertex*>& oVertexArray );
+        void GetIntersectionVertices( TArray<FOdysseyVectorVertex*>& oVertexArray );
+        void GetAllVertices( TArray<FOdysseyVectorVertex*>& oVertexArray );
         virtual FVector2D GetHandleVector( uint32 iHandleID, bool iNormalize );
         virtual FVector2D GetHandleVector( FOdysseyVectorVertex* iVertex, bool iNormalize );
 
@@ -122,7 +122,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
                                   , double iDistanceTolerance
                                   , double &oSmallestDistance ){ return false; };
 
-        std::list<FOdysseyVectorIntersection*>& GetIntersectionList();
+        TArray<FOdysseyVectorIntersection*>& GetIntersectionList();
 
        /**
          * @brief Get a pointer to the path this segment belongs to
@@ -177,7 +177,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
          * @brief Get the polygons in cache.
          * @return a reference to the array of polygons.
          */
-        std::vector<FOdysseyVectorFraction>& GetFractionCache();
+        TArray<FOdysseyVectorFraction>& GetFractionCache();
 
        /**
          * @brief Get the segment's bounding box.
@@ -202,7 +202,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
         FOdysseyVectorVertex* GetOtherVertex( FOdysseyVectorVertex* iVertex );
 
         virtual FVector2D GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize );
-        void BuildExplorationPairs( std::vector<FExplorationPair>& iExplorationPairsArray );
+        void BuildExplorationPairs( TArray<FExplorationPair>& iExplorationPairsArray );
         virtual FOdysseyVectorHandleSegment* GetHandle( FOdysseyVectorVertex* iVertex );
         virtual FOdysseyVectorHandleSegment* GetHandle( int iCtrlPointNum );
 
@@ -217,7 +217,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
 
         virtual FOdysseyVectorSegment* Sample( double iFromT
                                              , double iToT
-                                             , std::vector<FOdysseyVectorVertex*>& oNewVertexArray ){ return nullptr; };
+                                             , TArray<FOdysseyVectorVertex*>& oNewVertexArray ){ return nullptr; };
 
         FBox2D& GetBBoxInParent();
         void SetBBoxInParent( const FBox2D& iBBoxInParent );
@@ -231,9 +231,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
                                 , FVector2D& oProjectedPoint );
         virtual void Split( const FVector2D& iPoint
                           , double iPoinT
-                          , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                          , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray );
-        std::vector<FOdysseyVectorPoint>& GetFractionPointBuffer();
+                          , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                          , TArray<FOdysseyVectorSegment*>& oNewSegmentArray );
+        TArray<FOdysseyVectorPoint>& GetFractionPointBuffer();
         void   SetTextureU( double iTextureStartU, double iTextureEndU );
         double GetTextureStartU();
         double GetTextureEndU();
@@ -242,10 +242,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
         uint32 GetSectionCount();
         void ResetSectionBuffer();
         void CreateSections( FOdysseyVectorObject* iSectionOwner
-                           , std::vector<FOdysseyVectorSection>& iSectionBuffer
+                           , TArray<FOdysseyVectorSection>& iSectionBuffer
                            , bool iStitchShortSections
-                           , std::vector<FOdysseyVectorSection*>* iShortSectionArray );
-        void SetPressureProfile( const std::vector<double>& iPressureProfile );
+                           , TArray<FOdysseyVectorSection*>* iShortSectionArray );
+        void SetPressureProfile( const TArray<double>& iPressureProfile );
         void ClearPressureProfile();
 
     protected:
@@ -256,9 +256,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
         // here we use C-style allocation to avoir unnecessary constructor calls
         // that a std::vector would perform. Moreover, we don't need to iterate
         // among the items, thus we don't need to know the size of it afterwards.
-        std::vector<FOdysseyVectorPoint> mFractionPointBuffer;
-        std::vector<FOdysseyVectorFraction> mFractionCache;
-        std::list<FOdysseyVectorIntersection*> mIntersectionList;
+        TArray<FOdysseyVectorPoint> mFractionPointBuffer;
+        TArray<FOdysseyVectorFraction> mFractionCache;
+        TArray<FOdysseyVectorIntersection*> mIntersectionList;
         FOdysseyVectorObject* mOwner;
         FBox2D mBBox = FBox2D( ForceInit );
         FBox2D mBBoxInParent = FBox2D( ForceInit );
@@ -273,5 +273,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
         bool mNeedsWidth;
         FOdysseyVectorSection* mSectionBuffer;
         uint32 mSectionCount;
-        std::vector<double> mPressureProfile;
+        TArray<double> mPressureProfile;
 };

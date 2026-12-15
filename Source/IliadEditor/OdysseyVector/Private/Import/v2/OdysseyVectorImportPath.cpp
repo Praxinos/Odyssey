@@ -11,7 +11,7 @@
 
 void
 FOdysseyVectorImportV2::ReadPathGeometryCubicSegments( FOdysseyVectorPath& iPath
-                                                     , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                                     , TArray<FOdysseyVectorVertex*>& vertexArray
                                                      , FArchive &Ar )
 {
     uint32 segmentCount;
@@ -103,7 +103,7 @@ FOdysseyVectorImportV2::ReadPathGeometryVertexPosition( FOdysseyVectorVertex& iV
 
 void
 FOdysseyVectorImportV2::ReadPathGeometryVertices( FOdysseyVectorPath& iPath
-                                                , std::vector<FOdysseyVectorVertex*>& vertexArray
+                                                , TArray<FOdysseyVectorVertex*>& vertexArray
                                                 , FArchive &Ar )
 {
     uint32 vertexCount;
@@ -131,14 +131,14 @@ FOdysseyVectorImportV2::ReadPathGeometryVertices( FOdysseyVectorPath& iPath
         iPath.AddVertex( cubicVertex );
 
         // indexation required for creating segments
-        vertexArray.push_back( cubicVertex );
+        vertexArray.Add( cubicVertex );
     }
 }
 
 void
 FOdysseyVectorImportV2::ReadPath( FOdysseyVectorPath& iPath, uint64 iChunkEnd, FArchive &Ar )
 {
-    std::vector<FOdysseyVectorVertex*> vertexArray;
+    TArray<FOdysseyVectorVertex*> vertexArray;
     FOdysseyVectorVertex* currentVertex;
     FOdysseyVectorBrush* currentBrush;
 
@@ -189,7 +189,7 @@ FOdysseyVectorImportV2::ReadPath( FOdysseyVectorPath& iPath, uint64 iChunkEnd, F
 
                     iPath.AddVertex( currentVertex );
                     // indexation required for creating segments
-                    vertexArray.push_back( currentVertex );
+                    vertexArray.Add( currentVertex );
                 }
                 break;
 

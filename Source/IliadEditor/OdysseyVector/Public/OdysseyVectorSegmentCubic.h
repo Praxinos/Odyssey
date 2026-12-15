@@ -144,7 +144,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
          */
         //virtual uint32 Intersect( FOdysseyVectorSegment* iOther
                                 //, double iTolerance
-                               // , std::vector<FOdysseyVectorIntersection*>& iIntersectionArray ) override;
+                               // , TArray<FOdysseyVectorIntersection*>& iIntersectionArray ) override;
 
        /**
          * @brief Builds the variable thickness segment (stores values into polygon cache).
@@ -199,8 +199,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
          */
         bool Cut( const FVector2D& linePoint0
                 , const FVector2D& linePoint1
-                , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray );
+                , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                , TArray<FOdysseyVectorSegment*>& oNewSegmentArray );
 
        /**
          * @brief Extract a cubic segment from this cubic segment. For T values 0.0 or 1.0, new vertices are not allocated
@@ -212,7 +212,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
          */
         virtual FOdysseyVectorSegment* Sample( double iFromT
                                              , double iToT
-                                             , std::vector<FOdysseyVectorVertex*>& oNewVertexArray ) override;
+                                             , TArray<FOdysseyVectorVertex*>& oNewVertexArray ) override;
 
 
         virtual FVector2D GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize ) override;
@@ -225,8 +225,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
 
         virtual void Split( const FVector2D& iPoint
                           , double iPoinT
-                          , std::vector<FOdysseyVectorVertex*>& oNewVertexArray
-                          , std::vector<FOdysseyVectorSegment*>& oNewSegmentArray ) override;
+                          , TArray<FOdysseyVectorVertex*>& oNewVertexArray
+                          , TArray<FOdysseyVectorSegment*>& oNewSegmentArray ) override;
 
     private:
         // static
@@ -250,8 +250,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                                   , uint32 iRecurseDepth
                                   , uint32 iMinRecurse
                                   , uint32 iMaxRecurse
-                                  , std::vector<FOdysseyVectorPoint>& iSubPointBuffer
-                                  , std::vector<FSegmentSubLine>& iSubLineBuffer );
+                                  , TArray<FOdysseyVectorPoint>& iSubPointBuffer
+                                  , TArray<FSegmentSubLine>& iSubLineBuffer );
         void PrepareOffsetBeziers( double iSegmentStartRadius
                                  , double iSegmentEndRadius
                                  , FOdysseyVectorBezierFragment& iFragment
@@ -265,14 +265,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                                        , uint32 iMinRecurse
                                        , uint32 iMaxRecurse
                                        , uint32 iCurrentRecurse
-                                       , std::vector<FOdysseyVectorBezierFragment>& oBezierFragmentArray );
+                                       , TArray<FOdysseyVectorBezierFragment>& oBezierFragmentArray );
         double ThickenFraction( FOdysseyVectorFraction* iFraction
                               , double iStartU
                               , double& oXmin
                               , double& oYmin
                               , double& oXmax
                               , double& oYmax );
-        void SmoothOffsetCurves( std::vector<FOdysseyVectorBezierFragment>& iGuideBezierFragmentArray );
+        void SmoothOffsetCurves( TArray<FOdysseyVectorBezierFragment>& iGuideBezierFragmentArray );
 
     protected:
         FOdysseyVectorOffsetCurveCubic mOffsetCurve[2];

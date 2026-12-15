@@ -8,7 +8,6 @@
 #include <blend2d.h>
 #include <Core/Core.h>
 #include <Image/Block.h>
-#include <list>
 #include "OdysseyVectorPoint.h"
 //#include "OdysseyVectorCycle.h"
 
@@ -40,11 +39,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorSection
                              , double iSectionT0
                              , double iSectionT1
                              , bool iStitchShortSections
-                             , std::vector<FOdysseyVectorSection*>* oShortSectionArray );
+                             , TArray<FOdysseyVectorSection*>* oShortSectionArray );
 
 
-        static void ListToArray( const std::list<FOdysseyVectorSection*>& iSectionList
-                               , std::vector<FOdysseyVectorSection*>& oSectionArray );
+        static void ListToArray( const TArray<FOdysseyVectorSection*>& iSectionList
+                               , TArray<FOdysseyVectorSection*>& oSectionArray );
 
         void Init( FOdysseyVectorObject* iOwner
                  , FOdysseyVectorSegment* iSegment
@@ -53,7 +52,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSection
                  , double iSectionT0
                  , double iSectionT1
                  , bool iStitchShortSections
-                 , std::vector<FOdysseyVectorSection*>* oShortSectionArray );
+                 , TArray<FOdysseyVectorSection*>* oShortSectionArray );
 
        /**
          * @brief Get the segment it lies on.

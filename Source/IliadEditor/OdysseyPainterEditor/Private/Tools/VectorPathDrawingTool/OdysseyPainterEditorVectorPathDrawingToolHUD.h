@@ -31,7 +31,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathDrawingToolHUD : p
         virtual bool OnMouseUp( const FOdysseyPoint& iPointInTexture, const FKey& iKey ) override;
 
         virtual void SetCursorPosition( double iWorldX, double iWorldY ) override;
-        std::vector<FOdysseyVectorPoint*>& GetStitchedPointArray();
+        TArray<FOdysseyVectorPoint*>& GetStitchedPointArray();
 
     private:
         void DrawEdge( BLContext* iBLContext
@@ -42,7 +42,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathDrawingToolHUD : p
     private:
         double mX;
         double mY;
-        std::vector<FOdysseyVectorPoint*> mStitchedPointArray;
+        TArray<FOdysseyVectorPoint*> mStitchedPointArray;
         UOdysseyPainterEditorVectorPathDrawingTool* mPathDrawingTool;
         FOdysseyVectorObject mOwnerObject;
         FOdysseyVectorVertex mVertex[2];

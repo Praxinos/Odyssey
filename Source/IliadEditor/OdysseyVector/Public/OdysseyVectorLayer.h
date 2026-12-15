@@ -79,10 +79,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorLayer : public FOdysseyVectorObject
         bool HasSharedTag( FOdysseyVectorTag* iTag );
         FOdysseyVectorTag* GetSelectedTagByClassType( uint32 iClassType );
         void GetSelectedTagByClassType( uint32 iClassType
-                                      , std::list<FOdysseyVectorTag*>& oSelectedTagList );
+                                      , TArray<FOdysseyVectorTag*>& oSelectedTagList );
 
-        std::list<FOdysseyVectorTag*>& GetSharedTagList();
-        const std::list<FOdysseyVectorTag*>& GetSharedTagList() const;
+        TArray<FOdysseyVectorTag*>& GetSharedTagList();
+        const TArray<FOdysseyVectorTag*>& GetSharedTagList() const;
         std::mutex& GetSharedTagMutex();
         void RequestRedraw( FOdysseyVectorCell *iCell, uint64 iRedrawFlags );
 
@@ -96,20 +96,20 @@ class ODYSSEYVECTOR_API FOdysseyVectorLayer : public FOdysseyVectorObject
         uint32 GetHeight();
         void InvalidateCell( FOdysseyVectorCell* iCell );
         virtual uint32 RemoveChild( FOdysseyVectorObject* iChild ) override;
-        std::list<FOdysseyVectorCell*>& GetInvalidateCellList();
+        TArray<FOdysseyVectorCell*>& GetInvalidateCellList();
         FUpdateDelegate& OnUpdateDelegate();
-        std::list<IOdysseyVectorHUD*>& GetHUDList();
+        TArray<IOdysseyVectorHUD*>& GetHUDList();
         void AddHUD( IOdysseyVectorHUD* iHUDObject );
         void RemoveHUD( IOdysseyVectorHUD* iHUDObject );
         void ClearHUD();
         void ResetHUD( FOdysseyVectorGroupPaint* iScene );
 
     private:
-        std::list<FOdysseyVectorCell*> mInvalidatedCellList;
-        std::list<FOdysseyVectorObject*> mSharedObjectList;
-        std::list<FOdysseyVectorTag*> mSharedTagList;
+        TArray<FOdysseyVectorCell*> mInvalidatedCellList;
+        TArray<FOdysseyVectorObject*> mSharedObjectList;
+        TArray<FOdysseyVectorTag*> mSharedTagList;
         std::mutex mSharedTagMutex;
         IOdysseyVectorLayer* mLayerInterface;
         FUpdateDelegate mOnUpdateDelegate;
-        std::list<IOdysseyVectorHUD*> mHUDList;
+        TArray<IOdysseyVectorHUD*> mHUDList;
 };

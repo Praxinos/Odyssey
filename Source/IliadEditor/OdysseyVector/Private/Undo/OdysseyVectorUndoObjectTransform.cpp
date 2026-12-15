@@ -15,22 +15,22 @@ FOdysseyVectorUndoObjectTransform::FOdysseyVectorUndoObjectTransform( FOdysseyVe
                                                                     , FOdysseyVectorObject* iObject )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mObjectSnapshotBuffer.emplace_back( iObject
-                                      , FSnapshotFlags::Object::TRANSFORMATIONS
-                                      , eSnapshotState::Initial );
+    mObjectSnapshotBuffer.Emplace( iObject
+                                 , FSnapshotFlags::Object::TRANSFORMATIONS
+                                 , eSnapshotState::Initial );
 }
 
 FOdysseyVectorUndoObjectTransform::FOdysseyVectorUndoObjectTransform( FOdysseyVectorGroupPaint* iScene
-                                                                    , std::list<FOdysseyVectorObject*>& iObjectList )
+                                                                    , TArray<FOdysseyVectorObject*>& iObjectList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mObjectSnapshotBuffer.reserve( iObjectList.size() );
+    mObjectSnapshotBuffer.Reserve( iObjectList.Num() );
 
     for( FOdysseyVectorObject* vectorObject : iObjectList )
     {
-        mObjectSnapshotBuffer.emplace_back( vectorObject
-                                          , FSnapshotFlags::Object::TRANSFORMATIONS
-                                          , eSnapshotState::Initial );
+        mObjectSnapshotBuffer.Emplace( vectorObject
+                                     , FSnapshotFlags::Object::TRANSFORMATIONS
+                                     , eSnapshotState::Initial );
     }
 }
 

@@ -9,7 +9,7 @@
 void
 FOdysseyVectorExportV1::WriteGroupPaintBuckets( FOdysseyVectorGroupPaint& iPaintGroup, FArchive &Ar )
 {
-    if ( iPaintGroup.GetBucketList().size() )
+    if ( iPaintGroup.GetBucketList().Num() )
     {
         FOdysseyFile::WriteChunk( FOdysseyFile::VectorV1::CHUNK_GROUPPAINT_BUCKETS
                                 , Ar

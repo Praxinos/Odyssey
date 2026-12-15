@@ -149,13 +149,13 @@ UOdysseyPainterEditorVectorBaseTool::PickSegments( FOdysseyVectorGroupPaint* iSc
                                                  , double iWorldRadius
                                                  , bool iRestrictToSelection
                                                  , bool iStopImmediately
-                                                 , std::vector<FOdysseyVectorSegment*>& oPickedSegmentArray )
+                                                 , TArray<FOdysseyVectorSegment*>& oPickedSegmentArray )
 {
     FOdysseyVectorSegment* closestSegment = nullptr;
-    std::vector<double> distanceArray;
+    TArray<double> distanceArray;
     double smallestDistance = DBL_MAX;
 
-    oPickedSegmentArray.clear();
+    oPickedSegmentArray.Empty();
 
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -182,7 +182,7 @@ UOdysseyPainterEditorVectorBaseTool::PickSegments( FOdysseyVectorGroupPaint* iSc
                                     , oPickedSegmentArray
                                     , &distanceArray );
 
-                  if( oPickedSegmentArray.size() && iStopImmediately )
+                  if( oPickedSegmentArray.Num() && iStopImmediately )
                   {
                       return FOdysseyVectorObject::TRAVERSE_STOP;
                   }
@@ -194,7 +194,7 @@ UOdysseyPainterEditorVectorBaseTool::PickSegments( FOdysseyVectorGroupPaint* iSc
           return 0;
       } );
 
-    for( int i = 0; i < oPickedSegmentArray.size(); i++ )
+    for( int i = 0; i < oPickedSegmentArray.Num(); i++ )
     {
         if( distanceArray[i] < smallestDistance )
         {
@@ -210,9 +210,9 @@ UOdysseyPainterEditorVectorBaseTool::PickSegments( FOdysseyVectorGroupPaint* iSc
 
 void
 UOdysseyPainterEditorVectorBaseTool::GetSelectedVertices( FOdysseyVectorGroupPaint* iScene
-                                                        , std::vector<FOdysseyVectorVertex*>& oSelectedVertexArray )
+                                                        , TArray<FOdysseyVectorVertex*>& oSelectedVertexArray )
 {
-    oSelectedVertexArray.clear();
+    oSelectedVertexArray.Empty();
 
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -258,7 +258,7 @@ UOdysseyPainterEditorVectorBaseTool::GetWorkingGroup() const
         FOdysseyVectorGroup* workingGroup = scene;
 
         // Add the path to the current unique selected group
-        if( mWorkingCell->GetSelectedObjectList().size() == 1 )
+        if( mWorkingCell->GetSelectedObjectList().Num() == 1 )
         {
             FOdysseyVectorObject* selectedObject = mWorkingCell->GetLastSelectedObject();
 
@@ -274,8 +274,8 @@ UOdysseyPainterEditorVectorBaseTool::GetWorkingGroup() const
 }
 
 void
-UOdysseyPainterEditorVectorBaseTool::GetSegmentHandlesFromVertices( const std::vector<FOdysseyVectorVertex*>& iVertexArray
-                                                                  , std::vector<FOdysseyVectorHandleSegment*>& oSegmentHandleArray )
+UOdysseyPainterEditorVectorBaseTool::GetSegmentHandlesFromVertices( const TArray<FOdysseyVectorVertex*>& iVertexArray
+                                                                  , TArray<FOdysseyVectorHandleSegment*>& oSegmentHandleArray )
 {
     for( FOdysseyVectorVertex* vertex : iVertexArray )
     {
@@ -285,7 +285,7 @@ UOdysseyPainterEditorVectorBaseTool::GetSegmentHandlesFromVertices( const std::v
             {
                 FOdysseyVectorHandleSegment* handle = segment->GetHandle( vertex );
 
-                oSegmentHandleArray.push_back( handle );
+                oSegmentHandleArray.Add( handle );
             }
         }
     }
@@ -1483,7 +1483,7 @@ UOdysseyPainterEditorVectorBaseTool::ExtendContextMenuObject( FOdysseyVectorGrou
 void
 UOdysseyPainterEditorVectorBaseTool::MakeDemoBrush( FOdysseyVectorGroupPaint* iScene )
 {
-   std::list<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
+   TArray<FOdysseyVectorObject*>& selectedObjectList = iScene->GetCell()->GetSelectedObjectList();
 /*
    FOdysseyVectorBrush::MakeDemoBrush( selectedObjectList
                                      , FOdysseyVectorObject::GetBoundingBoxFromList( selectedObjectList ) );
@@ -1551,7 +1551,7 @@ UOdysseyPainterEditorVectorBaseTool::ExtendContextMenuInbetween( FOdysseyVectorG
 // See FOdysseyPainterEditor::AddEditMenuEntry() for details
 //     menu.BeginSection("Context");
 //     {
-    if( iScene->GetCell()->GetSelectedObjectList().size() > 1 )
+    if( iScene->GetCell()->GetSelectedObjectList().Num() > 1 )
     {
         menu.AddMenuEntry(
                   LOCTEXT("vector-tool.inbetween-context-menu.groupadd-inbetweener-tag.name", "Group and Add Inbetweener Tag")
@@ -1694,11 +1694,11 @@ UOdysseyPainterEditorVectorBaseTool::CanAddTag( FOdysseyVectorGroupPaint* iScene
 bool
 UOdysseyPainterEditorVectorBaseTool::CanAlterTag( FOdysseyVectorGroupPaint* iScene )
 {
-    std::list<FOdysseyVectorTag*> selectedTagList;
+    TArray<FOdysseyVectorTag*> selectedTagList;
 
     iScene->GetLayer()->GetSelectedTagByClassType( FOdysseyVectorTagInbetweener::StaticClass(), selectedTagList );
 
-    return selectedTagList.size() ? true : false;
+    return selectedTagList.Num() ? true : false;
 }
 
 void
@@ -1800,9 +1800,9 @@ UOdysseyPainterEditorVectorBaseTool::MakeTest( FOdysseyVectorGroupPaint* iScene 
                                                               , 60.0f
                                                               , 60.0f
                                                               , width );
-    std::vector<FOdysseyVectorPath*> raysArray;
+    TArray<FOdysseyVectorPath*> raysArray;
 
-    raysArray.reserve( rayCount );
+    raysArray.Reserve( rayCount );
 
     for( uint32 i = 0; i < rayCount; i++ )
     {
@@ -1821,7 +1821,7 @@ UOdysseyPainterEditorVectorBaseTool::MakeTest( FOdysseyVectorGroupPaint* iScene 
 
         iScene->AppendChild( path );
 
-        raysArray.push_back( path );
+        raysArray.Add( path );
 
         angle += angleStep;
     }

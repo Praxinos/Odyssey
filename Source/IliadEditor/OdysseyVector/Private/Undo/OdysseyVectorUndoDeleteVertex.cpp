@@ -12,10 +12,10 @@ FOdysseyVectorUndoDeleteVertex::~FOdysseyVectorUndoDeleteVertex()
 }
 
 FOdysseyVectorUndoDeleteVertex::FOdysseyVectorUndoDeleteVertex( FOdysseyVectorGroupPaint* iScene
-                                                              , const std::list<FOdysseyVectorObject*>& iObjectList )
+                                                              , const TArray<FOdysseyVectorObject*>& iObjectList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mPathSnapshotBuffer.reserve( iObjectList.size() );
+    mPathSnapshotBuffer.Reserve( iObjectList.Num() );
 
     for( FOdysseyVectorObject* object : iObjectList )
     {
@@ -23,10 +23,10 @@ FOdysseyVectorUndoDeleteVertex::FOdysseyVectorUndoDeleteVertex( FOdysseyVectorGr
         {
             FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-            mPathSnapshotBuffer.emplace_back( path
-                                            , FSnapshotFlags::Object::Path::TOPOLOGY
-                                            | FSnapshotFlags::Object::Path::SELECTED_VERTICES
-                                            , eSnapshotState::Initial );
+            mPathSnapshotBuffer.Emplace( path
+                                       , FSnapshotFlags::Object::Path::TOPOLOGY
+                                       | FSnapshotFlags::Object::Path::SELECTED_VERTICES
+                                       , eSnapshotState::Initial );
         }
     }
 }

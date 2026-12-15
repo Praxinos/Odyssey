@@ -134,14 +134,14 @@ UOdysseyPainterEditorVectorPathStitchTool::OnMouseDownVector( FOdysseyVectorGrou
     {
         FOdysseyVectorVertex* knotVertex;
         // for undos
-        std::vector<FOdysseyVectorPath*> addedPathArray; // stays empty
-        std::vector<FOdysseyVectorVertex*> addedVertexArray;
-        std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-        std::vector<FOdysseyVectorPath*> removedPathArray; // receives the merged path if any
-        std::vector<FOdysseyVectorSegment*> removedSegmentArray;
-        std::vector<FOdysseyVectorVertex*> removedVertexArray;
-        std::vector<FOdysseyVectorSegment*> mergedSegmentArray;
-        std::vector<FOdysseyVectorVertex*> mergedVertexArray;
+        TArray<FOdysseyVectorPath*> addedPathArray; // stays empty
+        TArray<FOdysseyVectorVertex*> addedVertexArray;
+        TArray<FOdysseyVectorSegment*> addedSegmentArray;
+        TArray<FOdysseyVectorPath*> removedPathArray; // receives the merged path if any
+        TArray<FOdysseyVectorSegment*> removedSegmentArray;
+        TArray<FOdysseyVectorVertex*> removedVertexArray;
+        TArray<FOdysseyVectorSegment*> mergedSegmentArray;
+        TArray<FOdysseyVectorVertex*> mergedVertexArray;
         FOdysseyVectorVertex** stitchableVertex = mPathStitchHUD->GetStitchableVertices();
 
         //pickedPointArray.reserve(500); // crashes if I don't reserve. I don't know why.
@@ -180,16 +180,16 @@ UOdysseyPainterEditorVectorPathStitchTool::OnMouseDownVector( FOdysseyVectorGrou
                     iScene->GetCell()->SelectObject( vertexA->GetOwnerAsPath() );
                 }
 
-                removedPathArray.push_back( mergedPath );
+                removedPathArray.Add( mergedPath );
             }
 
             knotVertex = FOdysseyVectorCell::Stitch( vertexA, vertexB, addedSegmentArray, removedSegmentArray, true );
 
             if( knotVertex )
             {
-                addedVertexArray.push_back( knotVertex );
-                removedVertexArray.push_back( vertexA );
-                removedVertexArray.push_back( vertexB );
+                addedVertexArray.Add( knotVertex );
+                removedVertexArray.Add( vertexA );
+                removedVertexArray.Add( vertexB );
 
                 // needed for valid GUndo pointer
                 GEditor->BeginTransaction(LOCTEXT("vector-path-stitch-tool.transaction.stitch-path","Vector Path Stitch Tool"));

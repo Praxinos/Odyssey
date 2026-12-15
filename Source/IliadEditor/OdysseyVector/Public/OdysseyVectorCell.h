@@ -84,21 +84,21 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
         FOdysseyVectorGroupPaint* GetScene();
         FOdysseyVectorLayer* GetLayer();
         IOdysseyVectorCell* GetCellInterface();
-        void GetFocusedObjectList( std::list<FOdysseyVectorObject*>& oObjectList );
-        void GetFocusedAncestorList( std::list<FOdysseyVectorObject*>& oObjectList );
+        void GetFocusedObjectList( TArray<FOdysseyVectorObject*>& oObjectList );
+        void GetFocusedAncestorList( TArray<FOdysseyVectorObject*>& oObjectList );
 
         FOdysseyVectorObject* GetLastSelectedObject();
-        std::list<FOdysseyVectorObject*>& GetSelectedObjectList();
+        TArray<FOdysseyVectorObject*>& GetSelectedObjectList();
         void UnselectObject( FOdysseyVectorObject* iVecObj );
         void SelectObject( FOdysseyVectorObject* iVecObj );
         void ClearObjectSelection();
         bool ObjectHasFocus( FOdysseyVectorObject* iObject
                            , uint64 iTraversalFlags );
-        void GetFocusedInbetweenerTagList( std::list<FOdysseyVectorTagInbetweener*>& oFocusedInbetweenerTagList );
-        void GetSelectedInbetweenerTagList( std::list<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList );
+        void GetFocusedInbetweenerTagList( TArray<FOdysseyVectorTagInbetweener*>& oFocusedInbetweenerTagList );
+        void GetSelectedInbetweenerTagList( TArray<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList );
         void InvalidateRect( const FBox2D& iRect );
         void InvalidateRect();
-        void GetSelectedVerticesFromFocusedObjects( std::vector<FOdysseyVectorVertex*>& oVertexArray );
+        void GetSelectedVerticesFromFocusedObjects( TArray<FOdysseyVectorVertex*>& oVertexArray );
 /*
         void PickPathPoints( FOdysseyVectorGroupPaint* iScene
                            , double iWorldX
@@ -106,11 +106,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
                            , double iWorldRadius
                            , uint64 iPickingFlags
                            , bool iStopAtFirstSuccess
-                           , std::vector<FOdysseyVectorVertex*>& oPickedVertexArray
-                           , std::vector<FOdysseyVectorHandleSegment*>& oPickedHandleArray );
+                           , TArray<FOdysseyVectorVertex*>& oPickedVertexArray
+                           , TArray<FOdysseyVectorHandleSegment*>& oPickedHandleArray );
 */
-        void RemoveObjects( const std::list<FOdysseyVectorObject*>& iObjectList
-                          , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray );
+        void RemoveObjects( const TArray<FOdysseyVectorObject*>& iObjectList
+                          , TArray<FOdysseyVectorObject*>& oRemovedObjectArray );
 
         FBox2D GetInvalidatedRect();
 
@@ -131,8 +131,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
          */
         static FOdysseyVectorVertex* Stitch( FOdysseyVectorVertex* iVertexA
                                            , FOdysseyVectorVertex* iVertexB
-                                           , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                                           , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                                           , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                                           , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                                            , bool iSmooth );
 
         /**
@@ -154,7 +154,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
 /*
         static void RecursivePick( FOdysseyVectorGroup* iSelectionSpace
                                  , FOdysseyVectorObject* iObj
-                                 , std::vector<FOdysseyVectorObject*>& iSelectedObjectArray
+                                 , TArray<FOdysseyVectorObject*>& iSelectedObjectArray
                                  , const FBox2D& iRoi
                                  , uint32 iSelectionFlags );
 */
@@ -163,7 +163,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
         IOdysseyVectorCell* mCellInterface;
         FOdysseyVectorGroupPaint* mScene;
         FOdysseyVectorGroup* mSelectionSpace;
-        std::list<FOdysseyVectorObject*> mSelectedObjectList;
+        TArray<FOdysseyVectorObject*> mSelectedObjectList;
         FBox2D mInvalidatedRect = FBox2D( ForceInit );
         BLImage* mBLMask;
         bool bPendingRedraw;

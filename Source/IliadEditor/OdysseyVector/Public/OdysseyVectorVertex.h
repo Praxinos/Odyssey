@@ -115,8 +115,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         FOdysseyVectorVertex ( double iX, double iY, double iRadius );
         ~FOdysseyVectorVertex();
 
-        static void ArrayToSegmentArray( const std::vector<FOdysseyVectorVertex*>& iVertexArray
-                                       , std::vector<FOdysseyVectorSegment*>& oSegmentArray );
+        static void ArrayToSegmentArray( const TArray<FOdysseyVectorVertex*>& iVertexArray
+                                       , TArray<FOdysseyVectorSegment*>& oSegmentArray );
 
         /**
          * @brief Add a section to the list of section connected to this vertex
@@ -160,14 +160,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         FBox2D GetBoundingBox( bool iWorld );
 
         /**
-         * @brief Get a pointer to the first segment stored in the list. Equals to a call to GetSegmentList().front().
+         * @brief Get a pointer to the first segment stored in the list. Equals to a call to GetSegmentList()[0].
          * @return first last segment stored in the list. If there is only 1 segment, it will return the same
          * result as GetLastSegment().
          */
         FOdysseyVectorSegment* GetFirstSegment();
 
         /**
-         * @brief Get a pointer to the last segment stored in the list. Equals to a call to GetSegmentList().back().
+         * @brief Get a pointer to the last segment stored in the list. Equals to a call to GetSegmentList().Last().
          * @return the last segment stored in the list. If there is only 1 segment, it will return the same
          * result as GetFirstSegment().
          */
@@ -226,10 +226,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          * @brief Get a reference to the list of sections connected to this vertex.
          * @return a reference to the list of sections connected to this vertex.
          */
-        std::list<FSectionLinkInfo>& GetSectionLinkInfoList();
+        TArray<FSectionLinkInfo>& GetSectionLinkInfoList();
 
         /**
-         * @brief Get the number of segments connected to this vertex. Equals to a call to "GetSegmentList().size()".
+         * @brief Get the number of segments connected to this vertex. Equals to a call to "GetSegmentList().Num()".
          * @return the number of segments connected to this vertex.
          */
         uint32 GetSegmentCount();
@@ -238,7 +238,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          * @brief Get a reference to the list of segments connected to this vertex.
          * @return a reference to the list of segments connected to this vertex.
          */
-        std::list<FOdysseyVectorSegment*>& GetSegmentList();
+        TArray<FOdysseyVectorSegment*>& GetSegmentList();
 
         /**
          * @brief Get the position of the vertex on the segment passed as parameter.
@@ -277,7 +277,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         FSectionLinkInfo* GetCycleNextSection( FSectionLinkInfo* iLastSectionLinkInfo
                                              , double iOrientation );
         FSectionLinkInfo* GetCycleNextSection( FSectionLinkInfo* iLastSectionLinkInfo
-                                             , const std::vector<FSectionLinkInfo*> iCandidateSectionArray
+                                             , const TArray<FSectionLinkInfo*> iCandidateSectionArray
                                              , double iOrientation );
 
         FSectionLinkInfo* GetSectionLinkInfo( FOdysseyVectorSection* iSection
@@ -329,7 +329,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          *        a leaving section, and a vertex in between.
          * @param oExplorationPairsArray the output pairs.
          */
-        virtual void BuildExplorationPairs( std::vector<FExplorationPair>& oExplorationPairsArray );
+        virtual void BuildExplorationPairs( TArray<FExplorationPair>& oExplorationPairsArray );
 
 
         /**
@@ -366,7 +366,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
 
         void SetRadius( double iRadius );
 
-        static bool GetMinMaxFromList( std::list<FOdysseyVectorVertex*>& iVertexList
+        static bool GetMinMaxFromList( TArray<FOdysseyVectorVertex*>& iVertexList
                                      , bool iWithHandles
                                      , bool iWorld
                                      , double& oXMin
@@ -399,8 +399,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         bool HasLengthySection();
         void GetCandidateSections( FOdysseyVectorSection* iLastSection
                                  , uint32 iLastSectionVertexIndex
-                                 , std::vector<FOdysseyVectorVertex*>& oPartnerVertexArray
-                                 , std::vector<FSectionLinkInfo*>& oCandidateSectionArray );
+                                 , TArray<FOdysseyVectorVertex*>& oPartnerVertexArray
+                                 , TArray<FSectionLinkInfo*>& oCandidateSectionArray );
         void SetLocked( bool iIsLocked );
         bool IsLocked();
 
@@ -411,9 +411,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          */
         void SetID( uint32 iID );
 
-        void GetSurroundingSections( std::vector<FOdysseyVectorVertex*>& oPartnerVertexArray
-                                   , std::vector<FSectionLinkInfo*>& oSurroundingSectionArray );
-        void GetSectionLinkInfo( std::vector<FSectionLinkInfo>& oSectionLinkInfoArray );
+        void GetSurroundingSections( TArray<FOdysseyVectorVertex*>& oPartnerVertexArray
+                                   , TArray<FSectionLinkInfo*>& oSurroundingSectionArray );
+        void GetSectionLinkInfo( TArray<FSectionLinkInfo>& oSectionLinkInfoArray );
         FSectionLinkInfo* GetOtherSectionLinkInfo( FSectionLinkInfo* iLastSectionLinkInfo );
         FOdysseyVectorSection* GetFirstSection();
         FSectionLinkInfo* GetSectionLinkInfo( FOdysseyVectorSegment* iSegment );
@@ -445,9 +445,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
     protected:
         FOdysseyVectorJoint mJoint;
         //eJointType mJointType;
-        std::list<FOdysseyVectorSegment*> mSegmentList;
-        std::list<FSectionLinkInfo> mSectionLinkInfoList;
-        std::list<FOdysseyVectorVertex*> mPartnerList;
+        TArray<FOdysseyVectorSegment*> mSegmentList;
+        TArray<FSectionLinkInfo> mSectionLinkInfoList;
+        TArray<FOdysseyVectorVertex*> mPartnerList;
         FOdysseyVectorObject* mOwner;
         uint32 mFlags;
         double mRadius;

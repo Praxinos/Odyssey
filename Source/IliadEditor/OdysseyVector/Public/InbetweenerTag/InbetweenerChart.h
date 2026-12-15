@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <vector>
 #include "CoreMinimal.h"
 #include <blend2d.h>
 #include <ULIS>
@@ -67,15 +66,15 @@ class ODYSSEYVECTOR_API FInbetweenerChart
                 // returns spacing T
                 double HitTest( const FVector2D& iWorldPt, uint32 iWorldRadius );
                 double GetQuadraticT( float iSpacingT );
-                std::vector<Fraction>& GetFractionBuffer();
-                std::vector<FVector2D>& GetFractionPointBuffer();
+                TArray<Fraction>& GetFractionBuffer();
+                TArray<FVector2D>& GetFractionPointBuffer();
                 Point *GetPoints();
                 bool IsInvalidated();
                 FInbetweenerChart* GetChart();
 
             private:
-                std::vector<FVector2D> mFractionPointBuffer;
-                std::vector<Fraction> mFractionBuffer;
+                TArray<FVector2D> mFractionPointBuffer;
+                TArray<Fraction> mFractionBuffer;
                 FInbetweenerChart* mChart;
                 bool bInvalidated;
                 Point mPoint[3];
@@ -90,9 +89,9 @@ class ODYSSEYVECTOR_API FInbetweenerChart
         HUDBezier* GetHUDBezier();
 
         FInbetweenerBreakdown* GetBreakdown();
-        std::vector<FInbetweenerChart::Inbetween>& GetInbetweenBuffer();
+        TArray<FInbetweenerChart::Inbetween>& GetInbetweenBuffer();
         //FInbetweenerDrawing* GetDrawing( uint32 iIndex );
-        void GetSpacing( std::vector<float>& oSpacingArray );
+        void GetSpacing( TArray<float>& oSpacingArray );
 
         static const uint32 DEFAULT_POSITION_P0_X = 200;
         static const uint32 DEFAULT_POSITION_P0_Y = 40;
@@ -103,6 +102,6 @@ class ODYSSEYVECTOR_API FInbetweenerChart
 
     private:
         FInbetweenerBreakdown* mBreakdown;
-        std::vector<FInbetweenerChart::Inbetween> mInbetweenBuffer;
+        TArray<FInbetweenerChart::Inbetween> mInbetweenBuffer;
         HUDBezier mHUDBezier;
 };

@@ -45,7 +45,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorCutTool : public UOdys
 
         virtual void ExtendToolbar( UToolMenu* iToolMenu ) override;
 
-        std::vector<FVector2D>& GetPointArray();
+        TArray<FVector2D>& GetPointArray();
 
         EOdysseyVectorCutShape GetCutShape();
 
@@ -77,12 +77,12 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorCutTool : public UOdys
 
         void CutPaths( FOdysseyVectorGroupPaint* iScene
                      , const FBox2D& iErasureArea
-                     , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
-                     , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                     , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                     , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                     , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                     , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray );
+                     , TArray<FOdysseyVectorObject*>& oAddedObjectArray
+                     , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                     , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                     , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                     , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                     , TArray<FOdysseyVectorObject*>& oRemovedObjectArray );
 
     protected:
         uint64 OnMouseUpVectorObjectMode( FOdysseyVectorGroupPaint* iScene
@@ -92,7 +92,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorCutTool : public UOdys
 
     protected:
         FOdysseyPainterEditorVectorCutToolHUD* mPickHUD;
-        std::vector<FVector2D> mPointArray;
+        TArray<FVector2D> mPointArray;
         bool mIsLayerHovered = false;
 
     public:

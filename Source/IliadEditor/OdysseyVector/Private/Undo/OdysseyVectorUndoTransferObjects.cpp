@@ -25,23 +25,23 @@ FOdysseyVectorUndoTransferObjects::FOdysseyVectorUndoTransferObjects( FOdysseyVe
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mScene( iScene )
 {
-    mTransferredObjectSnapshotBuffer.emplace_back( iTransferredObject
-                                                 , FSnapshotFlags::Object::HIERARCHY
-                                                 , eSnapshotState::Initial );
+    mTransferredObjectSnapshotBuffer.Emplace( iTransferredObject
+                                            , FSnapshotFlags::Object::HIERARCHY
+                                            , eSnapshotState::Initial );
 }
 
 FOdysseyVectorUndoTransferObjects::FOdysseyVectorUndoTransferObjects( FOdysseyVectorGroupPaint* iScene
-                                                                    , const std::list<FOdysseyVectorObject*>& iTransferredObjectList )
+                                                                    , const TArray<FOdysseyVectorObject*>& iTransferredObjectList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mScene( iScene )
 {
-    mTransferredObjectSnapshotBuffer.reserve( iTransferredObjectList.size() );
+    mTransferredObjectSnapshotBuffer.Reserve( iTransferredObjectList.Num() );
 
     for( FOdysseyVectorObject* transferredObject : iTransferredObjectList )
     {
-        mTransferredObjectSnapshotBuffer.emplace_back( transferredObject
-                                                     , FSnapshotFlags::Object::HIERARCHY
-                                                     , eSnapshotState::Initial );
+        mTransferredObjectSnapshotBuffer.Emplace( transferredObject
+                                                , FSnapshotFlags::Object::HIERARCHY
+                                                , eSnapshotState::Initial );
     }
 }
 

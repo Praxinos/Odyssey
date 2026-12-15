@@ -74,8 +74,8 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathPushTool : public 
 
     private:
         FPushedPoint* GetPushedPoint( FOdysseyVectorPoint* iPoint );
-        std::vector<FPushedPoint> mPushedPointArray;
-        std::vector<FOdysseyVectorSegment*> mSegmentArray;
+        TArray<FPushedPoint> mPushedPointArray;
+        TArray<FOdysseyVectorSegment*> mSegmentArray;
         //FOdysseyVectorHUDPicking mPickingHUD;
         FOdysseyPainterEditorVectorPathPushToolHUD *mPathPushHUD;
         double mMaxDistance;

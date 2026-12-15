@@ -19,9 +19,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerCommit : public FOdyssey
     public:
         ~FOdysseyVectorUndoTagInbetweenerCommit();
         FOdysseyVectorUndoTagInbetweenerCommit( FOdysseyVectorLayer* iSharedEnv
-                                              , const std::list<FOdysseyVectorTag*>& iRemovedTagList
-                                              , const std::list<FOdysseyVectorObject*>& iAddedObjectList
-                                              , const std::list<FOdysseyVectorGroupPaint*>& iCommittedSceneList );
+                                              , const TArray<FOdysseyVectorTag*>& iRemovedTagList
+                                              , const TArray<FOdysseyVectorObject*>& iAddedObjectList
+                                              , const TArray<FOdysseyVectorGroupPaint*>& iCommittedSceneList );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -33,7 +33,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerCommit : public FOdyssey
         virtual FString ToString() const override;
 
     private:
-        std::list<FOdysseyVectorTag*> mRemovedTagList;
-        std::list<FOdysseyVectorObject*> mAddedObjectList;
-        std::list<FOdysseyVectorGroupPaint*> mCommittedSceneList;
+        TArray<FOdysseyVectorTag*> mRemovedTagList;
+        TArray<FOdysseyVectorObject*> mAddedObjectList;
+        TArray<FOdysseyVectorGroupPaint*> mCommittedSceneList;
 };

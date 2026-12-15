@@ -25,7 +25,7 @@ FOdysseyVectorLayer::FOdysseyVectorLayer()
     bSystem = true;
 }
 
-std::list<FOdysseyVectorCell*>&
+TArray<FOdysseyVectorCell*>&
 FOdysseyVectorLayer::GetInvalidateCellList()
 {
     return mInvalidatedCellList;
@@ -34,11 +34,9 @@ FOdysseyVectorLayer::GetInvalidateCellList()
 void
 FOdysseyVectorLayer::InvalidateCell( FOdysseyVectorCell* iCell )
 {
-    if( std::find( mInvalidatedCellList.begin()
-                    , mInvalidatedCellList.end()
-                    , iCell ) == mInvalidatedCellList.end() )
+    if( mInvalidatedCellList.Contains( iCell ) == false )
     {
-        mInvalidatedCellList.push_back( iCell );
+        mInvalidatedCellList.Add( iCell );
     }
 
     iCell->SetPendingRedraw( true );
@@ -98,7 +96,7 @@ FOdysseyVectorLayer::OnUpdateDelegate()
     return mOnUpdateDelegate;
 }
 
-std::list<IOdysseyVectorHUD*>&
+TArray<IOdysseyVectorHUD*>&
 FOdysseyVectorLayer::GetHUDList()
 {
     return mHUDList;
@@ -109,7 +107,7 @@ FOdysseyVectorLayer::AddHUD( IOdysseyVectorHUD* iHUDObject )
 {
     LockDrawing();
 
-    GetHUDList().push_back( iHUDObject );
+    GetHUDList().Add( iHUDObject );
 
     UnlockDrawing();
 }
@@ -119,7 +117,7 @@ FOdysseyVectorLayer::RemoveHUD( IOdysseyVectorHUD* iHUDObject )
 {
     LockDrawing();
 
-    GetHUDList().remove( iHUDObject );
+    GetHUDList().Remove( iHUDObject );
 
     UnlockDrawing();
 }
@@ -129,7 +127,7 @@ FOdysseyVectorLayer::ClearHUD()
 {
     LockDrawing();
 
-    GetHUDList().clear();
+    GetHUDList().Empty();
 
     UnlockDrawing();
 }
@@ -165,7 +163,7 @@ FOdysseyVectorLayer::RequestRedraw( FOdysseyVectorCell *iCell, uint64 iRedrawFla
     }
 
     // the item will be removed from the list only in non-interactive modes
-    mInvalidatedCellList.remove_if( [ iRedrawFlags ] ( FOdysseyVectorCell* cell )
+    mInvalidatedCellList.RemoveAll( [ iRedrawFlags ] ( FOdysseyVectorCell* cell )
     {
         cell->OnRequestRedrawDelegate().Broadcast( cell->GetScene(), iRedrawFlags );
 
@@ -178,7 +176,7 @@ FOdysseyVectorLayer::RemoveChild( FOdysseyVectorObject* iChild )
 {
     if( iChild->GetClass() == FOdysseyVectorCell::StaticClass() )
     {
-        mInvalidatedCellList.remove ( static_cast<FOdysseyVectorCell*>( iChild ) );
+        mInvalidatedCellList.Remove ( static_cast<FOdysseyVectorCell*>( iChild ) );
     }
 
     return FOdysseyVectorObject::RemoveChild( iChild );
@@ -198,13 +196,13 @@ FOdysseyVectorLayer::HasBaseClass( uint32 iBaseClassID )
 void
 FOdysseyVectorLayer::AddSharedObject( FOdysseyVectorObject* iVectorObject )
 {
-    mSharedObjectList.push_back( iVectorObject );
+    mSharedObjectList.Add( iVectorObject );
 }
 
 void
 FOdysseyVectorLayer::RemoveSharedObject( FOdysseyVectorObject* iVectorObject )
 {
-    mSharedObjectList.remove( iVectorObject );
+    mSharedObjectList.Remove( iVectorObject );
 }
 
 void
@@ -214,7 +212,7 @@ FOdysseyVectorLayer::AddSharedTag( FOdysseyVectorTag* iVectorTag )
     // to the list of shared tags
     mSharedTagMutex.lock();
 
-    mSharedTagList.push_back( iVectorTag );
+    mSharedTagList.Add( iVectorTag );
 
     mSharedTagMutex.unlock();
 }
@@ -226,18 +224,18 @@ FOdysseyVectorLayer::RemoveSharedTag( FOdysseyVectorTag* iVectorTag )
     // to the list of shared tags
     mSharedTagMutex.lock();
 
-    mSharedTagList.remove( iVectorTag );
+    mSharedTagList.Remove( iVectorTag );
 
     mSharedTagMutex.unlock();
 }
 
-std::list<FOdysseyVectorTag*>&
+TArray<FOdysseyVectorTag*>&
 FOdysseyVectorLayer::GetSharedTagList()
 {
     return mSharedTagList;
 }
 
-const std::list<FOdysseyVectorTag*>&
+const TArray<FOdysseyVectorTag*>&
 FOdysseyVectorLayer::GetSharedTagList() const
 {
     return mSharedTagList;
@@ -268,7 +266,7 @@ FOdysseyVectorLayer::GetSelectedTagByClassType( uint32 iClassType )
 
 void
 FOdysseyVectorLayer::GetSelectedTagByClassType( uint32 iClassType
-                                              , std::list<FOdysseyVectorTag*>& oSelectedTagList )
+                                              , TArray<FOdysseyVectorTag*>& oSelectedTagList )
 {
     for( FOdysseyVectorTag* tag : mSharedTagList )
     {
@@ -276,7 +274,7 @@ FOdysseyVectorLayer::GetSelectedTagByClassType( uint32 iClassType
         {
             if( tag->GetOwner()->IsSelected() )
             {
-                oSelectedTagList.push_back(tag);
+                oSelectedTagList.Add(tag);
             }
         }
     }
@@ -285,5 +283,5 @@ FOdysseyVectorLayer::GetSelectedTagByClassType( uint32 iClassType
 bool
 FOdysseyVectorLayer::HasSharedTag( FOdysseyVectorTag* iTag )
 {
-    return ( std::find( mSharedTagList.begin(), mSharedTagList.end(), iTag ) == mSharedTagList.end() ) ? false : true;
+    return ( mSharedTagList.Contains( iTag ) == false ) ? false : true;
 }

@@ -25,11 +25,11 @@ FOdysseyVectorUndoRemoveObjects::~FOdysseyVectorUndoRemoveObjects()
 }
 
 FOdysseyVectorUndoRemoveObjects::FOdysseyVectorUndoRemoveObjects( FOdysseyVectorGroupPaint* iScene
-                                                                , const std::vector<FOdysseyVectorObject*>& iRemovedObjectArray )
+                                                                , const TArray<FOdysseyVectorObject*>& iRemovedObjectArray )
     : FOdysseyVectorUndo( iScene->GetLayer() )
     , mCell ( iScene->GetCell() )
 {
-    std::list<FOdysseyVectorTagInbetweener*> inbetweenerTagList;
+    TArray<FOdysseyVectorTagInbetweener*> inbetweenerTagList;
 
     mRemovedObjectArray = iRemovedObjectArray;
 
@@ -37,12 +37,12 @@ FOdysseyVectorUndoRemoveObjects::FOdysseyVectorUndoRemoveObjects( FOdysseyVector
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : inbetweenerTagList )
     {
-        mInbetweenerTagSnapshotBuffer.emplace_back( inbetweenerTag
-                                                  , FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
-                                                  , FSnapshotFlags::Breakdown::GRIDGEOMETRY
-                                                  , 0
-                                                  , 0 )
-                                                  .RecordState( eSnapshotState::Initial );
+        mInbetweenerTagSnapshotBuffer.Emplace_GetRef( inbetweenerTag
+                                                    , FSnapshotFlags::Tag::Inbetweener::BREAKDOWNS
+                                                    , FSnapshotFlags::Breakdown::GRIDGEOMETRY
+                                                    , 0
+                                                    , 0 )
+                                                    .RecordState( eSnapshotState::Initial );
     }
 }
 

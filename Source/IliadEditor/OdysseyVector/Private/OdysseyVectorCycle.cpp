@@ -30,8 +30,8 @@ FOdysseyVectorCycle::~FOdysseyVectorCycle()
 
 //static
 FOdysseyVectorCycle::FOdysseyVectorCycle( FOdysseyVectorObject* iOwner
-                                        , const std::vector<uint32>& iVertexIndexArray
-                                        , const std::vector<FOdysseyVectorSection*>& iSectionArray )
+                                        , const TArray<uint32>& iVertexIndexArray
+                                        , const TArray<FOdysseyVectorSection*>& iSectionArray )
     : mOwner( iOwner )
     , mBucket( nullptr )
     , mPropagatedBucket( nullptr )
@@ -51,13 +51,13 @@ FOdysseyVectorCycle::FOdysseyVectorCycle( FOdysseyVectorObject* iOwner
     }
 }
 
-std::vector<FOdysseyVectorSection*>&
+TArray<FOdysseyVectorSection*>&
 FOdysseyVectorCycle::GetContourSectionArray()
 {
     return mContourSectionArray;
 }
 
-std::vector<FOdysseyVectorSection*>&
+TArray<FOdysseyVectorSection*>&
 FOdysseyVectorCycle::GetInnerSectionArray()
 {
     return mInnerSectionArray;
@@ -66,7 +66,7 @@ FOdysseyVectorCycle::GetInnerSectionArray()
 void
 FOdysseyVectorCycle::Merge( FOdysseyVectorCycle* iMergeCycle )
 {
-    for( int i = 0; i < iMergeCycle->mContourSectionArray.size(); i++ )
+    for( int i = 0; i < iMergeCycle->mContourSectionArray.Num(); i++ )
     {
         // This will add the cycle C to the section ONLY if the section does not already
         // belongs to 2 cycles. Indeed, in the case described below, some sections may
@@ -86,7 +86,7 @@ FOdysseyVectorCycle::Merge( FOdysseyVectorCycle* iMergeCycle )
         {
             iMergeCycle->mContourSectionArray[i]->AddCycle( this );
 
-            mInnerSectionArray.push_back( iMergeCycle->mContourSectionArray[i] );
+            mInnerSectionArray.Add( iMergeCycle->mContourSectionArray[i] );
         }
     }
 
@@ -95,22 +95,22 @@ FOdysseyVectorCycle::Merge( FOdysseyVectorCycle* iMergeCycle )
 
 //static
 void
-FOdysseyVectorCycle::ToBucketArray( std::vector<FOdysseyVectorCycle*>& iCyleArray
-                                  , std::vector<FOdysseyVectorBucket*>& oBucketArray )
+FOdysseyVectorCycle::ToBucketArray( TArray<FOdysseyVectorCycle*>& iCyleArray
+                                  , TArray<FOdysseyVectorBucket*>& oBucketArray )
 {
-    oBucketArray.clear();
+    oBucketArray.Empty();
 
-    if( iCyleArray.size() )
+    if( iCyleArray.Num() )
     {
-        oBucketArray.reserve( iCyleArray.size() );
+        oBucketArray.Reserve( iCyleArray.Num() );
 
-        for( int i = 0; i < iCyleArray.size(); i++ )
+        for( int i = 0; i < iCyleArray.Num(); i++ )
         {
             FOdysseyVectorBucket* bucket = iCyleArray[i]->GetBucket();
 
             if( bucket )
             {
-                oBucketArray.push_back( bucket );
+                oBucketArray.Add( bucket );
             }
         }
     }
@@ -133,7 +133,7 @@ FOdysseyVectorCycle::HasVertex( FOdysseyVectorVertex* iVertex )
 {
     // First test : get sure they don't share a common section
     // which would in that case mean that we do not fit in the parent cycle
-    for( int i = 0; i < mContourSectionArray.size(); i++ )
+    for( int i = 0; i < mContourSectionArray.Num(); i++ )
     {
         FOdysseyVectorSection* section = mContourSectionArray[i];
         uint32 contourVertexIndex = mContourVertexIndexArray[i];
@@ -153,7 +153,7 @@ FOdysseyVectorCycle::FitsIn( FOdysseyVectorCycle* iParentCandidate )
 {
     // First test : get sure they don't share a common section
     // which would in that case mean that we do not fit in the parent cycle
-    for( int i = 0; i < mContourSectionArray.size(); i++ )
+    for( int i = 0; i < mContourSectionArray.Num(); i++ )
     {
         FOdysseyVectorSection* section = mContourSectionArray[i];
         uint32 contourVertexIndex = mContourVertexIndexArray[i];
@@ -179,7 +179,7 @@ FOdysseyVectorCycle::FitsIn( FOdysseyVectorCycle* iParentCandidate )
 
 /*
     // Then check if all vertices lies within the parent candidate
-    for( int i = 0; i < mContourSectionArray.size(); i++ )
+    for( int i = 0; i < mContourSectionArray.Num(); i++ )
     {
         FOdysseyVectorSection* section = mContourSectionArray[i];
         uint32 contourVertexIndex = mContourVertexIndexArray[i];
@@ -198,14 +198,14 @@ FOdysseyVectorCycle::FitsIn( FOdysseyVectorCycle* iParentCandidate )
 }
 
 void
-FOdysseyVectorCycle::Build( /*std::vector<FOdysseyVectorVertex*>& iVertexArray
-                          , std::vector<FOdysseyVectorSection*>& iSectionArray*/ )
+FOdysseyVectorCycle::Build( /*TArray<FOdysseyVectorVertex*>& iVertexArray
+                          , TArray<FOdysseyVectorSection*>& iSectionArray*/ )
 {
-    int32 arraySize = mContourSectionArray.size();
+    int32 arraySize = mContourSectionArray.Num();
     int seg = 0;
     BLBox bbox;
 
-    if ( mContourSectionArray.size() )
+    if ( mContourSectionArray.Num() )
     {
         FOdysseyVectorSection* firstSection = mContourSectionArray[0];
         FOdysseyVectorVertex* firstVertex = firstSection->GetVertex( mContourVertexIndexArray[0] );
@@ -275,11 +275,11 @@ FOdysseyVectorCycle::GetPropagatedBucket()
 }
 
 void
-FOdysseyVectorCycle::PropagateBucket( std::vector<FOdysseyVectorSection*> iSectionArray
-                                    , std::vector<FOdysseyVectorCycle*>& oNextCycleArray )
+FOdysseyVectorCycle::PropagateBucket( TArray<FOdysseyVectorSection*> iSectionArray
+                                    , TArray<FOdysseyVectorCycle*>& oNextCycleArray )
 {
     // test outer sections
-    for( int i = 0; i < iSectionArray.size(); i++ )
+    for( int i = 0; i < iSectionArray.Num(); i++ )
     {
         FOdysseyVectorCycle* neighbourCycle = iSectionArray[i]->GetOtherCycle( this );
 
@@ -291,14 +291,14 @@ FOdysseyVectorCycle::PropagateBucket( std::vector<FOdysseyVectorSection*> iSecti
             {
                 neighbourCycle->SetPropagatedBucket( this->GetPropagatedBucket() );
 
-                oNextCycleArray.push_back( neighbourCycle );
+                oNextCycleArray.Add( neighbourCycle );
             }
         }
     }
 }
 
 void
-FOdysseyVectorCycle::PropagateBucket( std::vector<FOdysseyVectorCycle*>& oNextCycleArray )
+FOdysseyVectorCycle::PropagateBucket( TArray<FOdysseyVectorCycle*>& oNextCycleArray )
 {
     FOdysseyVectorBucket* bucket = mBucket ? mBucket : mPropagatedBucket;
 
@@ -347,7 +347,7 @@ FOdysseyVectorCycle::StrokePath( BLContext* iBLContext, bool iWorld )
 
         iBLContext->stroke_path( contourPath );
 
-        for( int i = 0; i < mInnerSectionArray.size(); i++ )
+        for( int i = 0; i < mInnerSectionArray.Num(); i++ )
         {
             FVector2D* bezier = mInnerSectionArray[i]->GetBezier();
             BLPoint pt[4] = { iWorld ? worldMatrix.map_point( bezier[0].X, bezier[0].Y ) : BLPoint( bezier[0].X, bezier[0].Y )
@@ -370,12 +370,12 @@ FOdysseyVectorCycle::StrokePath( BLContext* iBLContext, bool iWorld )
 
 // for debugging purposes
 static void
-ShowCycle( std::vector<FOdysseyVectorVertex*>& vertexArray
-          , std::vector<FOdysseyVectorSection*>& sectionArray)
+ShowCycle( TArray<FOdysseyVectorVertex*>& vertexArray
+          , TArray<FOdysseyVectorSection*>& sectionArray)
 {
-    UE_LOG(LogTemp,Warning,TEXT("Array size: %d"), static_cast<int>(vertexArray.size()) );
+    UE_LOG(LogTemp,Warning,TEXT("Array size: %d"), static_cast<int>(vertexArray.Num()) );
 
-    for( int i = 0; i < vertexArray.size(); i++ )
+    for( int i = 0; i < vertexArray.Num(); i++ )
     {
         FOdysseyVectorSegment* segment = sectionArray[i]->GetSegment();
         FOdysseyVectorVertex* vertex0 = segment->GetVertex(0);
@@ -549,7 +549,7 @@ FOdysseyVectorCycle::Draw( BLContext* iBLContext
     // section is the cycle that was first attached to the section. That way we don't draw it twice. The paint group could be
     // responsible for drawing the sections as well, but then we have to retrieve the bucket color, if any. this would be to
     // complicated. We draw in world coordinates to be sure to get 1 pixel-width strokes.
-    for( int i = 0; i < mContourSectionArray.size(); i++ )
+    for( int i = 0; i < mContourSectionArray.Num(); i++ )
     {
         FOdysseyVectorSection* section = mContourSectionArray[i];
 

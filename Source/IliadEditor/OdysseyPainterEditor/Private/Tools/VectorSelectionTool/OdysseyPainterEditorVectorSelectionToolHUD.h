@@ -21,7 +21,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorSelectionToolHUD : pub
         virtual void Unload() override;
         virtual void Reset( ) override;
         void Init( uint32 iWidth, uint32 iHeight );
-        void GetSelectedVertices( std::vector<FOdysseyVectorPoint*>& oPointArray );
+        void GetSelectedVertices( TArray<FOdysseyVectorPoint*>& oPointArray );
 
         void ClearMask();
         BLImage* GetMask();
@@ -30,7 +30,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorSelectionToolHUD : pub
          * @brief Fill the mask image with a shape defined by a array of points.
          * @param iPointArray a reference to the array of points.
          */
-        void GenerateFreehandMask( const std::vector<FVector2D>& iTexPointArray );
+        void GenerateFreehandMask( const TArray<FVector2D>& iTexPointArray );
 
         /**
          * @brief Fill the mask image with an alpha Circle.
@@ -46,12 +46,12 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorSelectionToolHUD : pub
          * @param iRect the rectangle
          * @return the bounding box including the rectangle.
          */
-        void GenerateRectangleMask( const std::vector<FVector2D>& iTexPointArray );
-        void GenerateMask( const std::vector<FVector2D>& iTexPointArray
+        void GenerateRectangleMask( const TArray<FVector2D>& iTexPointArray );
+        void GenerateMask( const TArray<FVector2D>& iTexPointArray
                          , EOdysseyShapeType iActiveShapeType );
         virtual void DrawHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams ) override;
         void SelectObject( FOdysseyVectorGroupPaint* iScene
-                         , std::vector<FOdysseyVectorObject*>& oPickedObjectArray );
+                         , TArray<FOdysseyVectorObject*>& oPickedObjectArray );
 
     protected:
         void DrawPickingArea( BLContext* iBLContext
@@ -69,7 +69,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorSelectionToolHUD : pub
 
     protected:
         UOdysseyPainterEditorVectorSelectionTool* mSelectionTool;
-        std::vector<FVector2D>* mPointArray;
+        TArray<FVector2D>* mPointArray;
         //bool mSelecting;
         BLContext mBLSelectionContext;
         BLImage mBLSelectionMask;

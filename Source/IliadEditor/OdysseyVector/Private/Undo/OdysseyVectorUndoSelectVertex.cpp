@@ -12,7 +12,7 @@ FOdysseyVectorUndoSelectVertex::~FOdysseyVectorUndoSelectVertex()
 }
 
 FOdysseyVectorUndoSelectVertex::FOdysseyVectorUndoSelectVertex( FOdysseyVectorGroupPaint* iScene
-                                                              , const std::list<FOdysseyVectorObject*>& iObjectList )
+                                                              , const TArray<FOdysseyVectorObject*>& iObjectList )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
     uint32 pathCount = 0;
@@ -31,8 +31,8 @@ FOdysseyVectorUndoSelectVertex::FOdysseyVectorUndoSelectVertex( FOdysseyVectorGr
         }
     }
 
-    mPathSnapshotBuffer.reserve( pathCount );
-    mPaintgroupSnapshotBuffer.reserve( groupCount );
+    mPathSnapshotBuffer.Reserve( pathCount );
+    mPaintgroupSnapshotBuffer.Reserve( groupCount );
 
     for( FOdysseyVectorObject* object : iObjectList )
     {
@@ -40,18 +40,18 @@ FOdysseyVectorUndoSelectVertex::FOdysseyVectorUndoSelectVertex( FOdysseyVectorGr
         {
             FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-            mPathSnapshotBuffer.emplace_back( path
-                                            , FSnapshotFlags::Object::Path::SELECTED_VERTICES
-                                            , eSnapshotState::Initial );
+            mPathSnapshotBuffer.Emplace( path
+                                       , FSnapshotFlags::Object::Path::SELECTED_VERTICES
+                                       , eSnapshotState::Initial );
         }
 
         if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
         {
             FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-            mPaintgroupSnapshotBuffer.emplace_back( paintGroup
-                                                  , FSnapshotFlags::Object::Group::Paint::SELECTED_BUCKETS
-                                                  , eSnapshotState::Initial );
+            mPaintgroupSnapshotBuffer.Emplace( paintGroup
+                                             , FSnapshotFlags::Object::Group::Paint::SELECTED_BUCKETS
+                                             , eSnapshotState::Initial );
         }
     }
 }

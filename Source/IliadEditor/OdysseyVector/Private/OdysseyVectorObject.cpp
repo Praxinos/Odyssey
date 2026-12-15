@@ -18,14 +18,14 @@
 
 FOdysseyVectorObject::~FOdysseyVectorObject()
 {
-    mTagList.remove_if( []( FOdysseyVectorTag *tag ) -> bool
+    mTagList.RemoveAll( []( FOdysseyVectorTag *tag ) -> bool
                           {
                               delete tag;
 
                               return true;
                           } );
 
-    mChildrenList.remove_if( []( FOdysseyVectorObject *obj )
+    mChildrenList.RemoveAll( []( FOdysseyVectorObject *obj )
                                 {
                                     delete obj;
 
@@ -95,7 +95,7 @@ FOdysseyVectorObject::SetOpacity( double iOpacity )
 void
 FOdysseyVectorObject::AddTag( FOdysseyVectorTag* iTag )
 {
-    mTagList.push_back( iTag );
+    mTagList.Add( iTag );
 
     iTag->Added();
 
@@ -105,7 +105,7 @@ FOdysseyVectorObject::AddTag( FOdysseyVectorTag* iTag )
 void
 FOdysseyVectorObject::RemoveTag( FOdysseyVectorTag* iTag )
 {
-    mTagList.remove( iTag );
+    mTagList.Remove( iTag );
 
     iTag->Removed();
 
@@ -139,9 +139,9 @@ FOdysseyVectorObject::IsExpanded()
 }
 
 static uint32
-CheckCommonClass( std::list<FOdysseyVectorObject*>& iObjectList, uint32 iCommonClass )
+CheckCommonClass( TArray<FOdysseyVectorObject*>& iObjectList, uint32 iCommonClass )
 {
-    if( iObjectList.size() )
+    if( iObjectList.Num() )
     {
         for( FOdysseyVectorObject* object : iObjectList )
         {
@@ -182,7 +182,7 @@ FOdysseyVectorObject::GetHUDColor()
 }
 
 uint32
-FOdysseyVectorObject::GetCommonClass( std::list<FOdysseyVectorObject*>& iObjectList )
+FOdysseyVectorObject::GetCommonClass( TArray<FOdysseyVectorObject*>& iObjectList )
 {
     return CheckCommonClass( iObjectList, FOdysseyVectorObject::StaticClass() );
 }
@@ -286,7 +286,7 @@ FOdysseyVectorObject::Update( uint32 iUpdateFlags )
     {
         // update children first by recursively calling the Update function and, if needed,
         // removing the object from the invalidated object list, in the same call.
-        mInvalidatedChildrenList.remove_if( [childUpdateFlags] ( FOdysseyVectorObject* child )
+        mInvalidatedChildrenList.RemoveAll( [childUpdateFlags] ( FOdysseyVectorObject* child )
                                             {
                                                 child->Update( childUpdateFlags );
 
@@ -330,34 +330,16 @@ FOdysseyVectorObject::Update( uint32 iUpdateFlags )
 void
 FOdysseyVectorObject::GetBucketsFromPaletteEntryRecursively( FOdysseyVectorObject* iObject
                                                            , UOdysseyPaletteEntry* iPaletteEntry
-                                                           , TArray<FOdysseyVectorBucket*>& oBucketArray )
-{
-    std::list<FOdysseyVectorBucket*> bucketList;
-
-    GetBucketsFromPaletteEntryRecursively( iObject, iPaletteEntry, bucketList );
-
-    oBucketArray.Reserve( oBucketArray.Num() + bucketList.size() );
-
-    for( FOdysseyVectorBucket* bucket : bucketList )
-    {
-        oBucketArray.Add( bucket );
-    }
-}
-
-// static
-void
-FOdysseyVectorObject::GetBucketsFromPaletteEntryRecursively( FOdysseyVectorObject* iObject
-                                                           , UOdysseyPaletteEntry* iPaletteEntry
-                                                           , std::list<FOdysseyVectorBucket*>& oBucketList )
+                                                           , TArray<FOdysseyVectorBucket*>& oBucketList )
 {
     if( iObject->GetForegroundBucket().GetPaletteEntry() == iPaletteEntry )
     {
-        oBucketList.push_back( &iObject->GetForegroundBucket() );
+        oBucketList.Add( &iObject->GetForegroundBucket() );
     }
 
     if( iObject->GetBackgroundBucket().GetPaletteEntry() == iPaletteEntry )
     {
-        oBucketList.push_back( &iObject->GetBackgroundBucket() );
+        oBucketList.Add( &iObject->GetBackgroundBucket() );
     }
 
     if( iObject->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
@@ -368,7 +350,7 @@ FOdysseyVectorObject::GetBucketsFromPaletteEntryRecursively( FOdysseyVectorObjec
         {
             if( bucket->GetPaletteEntry() == iPaletteEntry )
             {
-                oBucketList.push_back( bucket );
+                oBucketList.Add( bucket );
             }
         }
     }
@@ -562,13 +544,13 @@ FOdysseyVectorObject::ResetTransform()
 
 void
 FOdysseyVectorObject::RecursiveRemoveTagByType( uint32 iTagType
-                                              , std::list<FOdysseyVectorTag*>& oRemovedTagList )
+                                              , TArray<FOdysseyVectorTag*>& oRemovedTagList )
 {
     FOdysseyVectorTag* tag = GetTagByType( iTagType );
 
     if( tag )
     {
-        oRemovedTagList.push_back( tag );
+        oRemovedTagList.Add( tag );
 
         RemoveTag( tag );
     }
@@ -641,8 +623,8 @@ FOdysseyVectorObject::CopyShape( uint64 iCopyFlags )
 
 FOdysseyVectorObject*
 FOdysseyVectorObject::Copy( uint64 iCopyFlags
-                          , std::function<uint64(FOdysseyVectorObject*,uint64)> iPreCallback
-                          , std::function<uint64(FOdysseyVectorObject*
+                          , TFunction<uint64(FOdysseyVectorObject*,uint64)> iPreCallback
+                          , TFunction<uint64(FOdysseyVectorObject*
                                                , FOdysseyVectorObject*,uint64)> iPostCallback )
 {
     uint64 copyFlags = iPreCallback( this, iCopyFlags );
@@ -783,7 +765,7 @@ FOdysseyVectorObject::UpdateMatrix()
 //static
 /*
 FBox2D
-FOdysseyVectorObject::GetBoundingBoxFromList( std::list<FOdysseyVectorObject*>& iObjectList )
+FOdysseyVectorObject::GetBoundingBoxFromList( TArray<FOdysseyVectorObject*>& iObjectList )
 {
     FBox2D bbox = FBox2D( ForceInit );
     int init = 0;
@@ -916,7 +898,7 @@ FOdysseyVectorObject::GetPreviousChild( FOdysseyVectorObject* iChild )
 FOdysseyVectorObject*
 FOdysseyVectorObject::GetLastChild()
 {
-    return mChildrenList.size() ? mChildrenList.back() : nullptr;
+    return mChildrenList.Num() ? mChildrenList.Last() : nullptr;
 }
 
 void
@@ -1015,10 +997,10 @@ FOdysseyVectorObject::InvalidateChild( FOdysseyVectorObject* iChild
                                      , const FOdysseyVectorObjectInvalidationFlags& iChildInvalidationFlags )
 {
     // this is temporary and should be optimized somehow
-    if( std::find( mInvalidatedChildrenList.begin(), mInvalidatedChildrenList.end(), iChild ) == mInvalidatedChildrenList.end() )
+    if( mInvalidatedChildrenList.Contains( iChild ) == false )
         /*mInvalidationFlags & INVALIDATE_PARENT ) == 0*/
     {
-        mInvalidatedChildrenList.push_back( iChild );
+        mInvalidatedChildrenList.Add( iChild );
     }
 
     for( uint32 i = 0; i < iChildInvalidationFlags.bits.size(); i++ )
@@ -1108,24 +1090,14 @@ FOdysseyVectorObject::SendBackward()
 {
     if ( mParent )
     {
-        std::list<FOdysseyVectorObject*>::iterator it1 = mParent->mChildrenList.begin();
-        std::list<FOdysseyVectorObject*>::iterator it2 = it1++;
+        int32 index = mParent->mChildrenList.Find( this );
 
-        if ( mParent->mChildrenList.size() )
+        // the first child cannot go further backward
+        if( index > 0 )
         {
-            for( ; it1 != mParent->mChildrenList.end(); it1++, it2++ )
-            {
-                FOdysseyVectorObject *child = static_cast<FOdysseyVectorObject*>(*it1);
+            mParent->mChildrenList.Swap( index, index - 1 );
 
-                if ( this == child )
-                {
-                    std::swap(*it1, *it2);
-
-                    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
-
-                    return;
-                }
-            }
+            Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
         }
     }
 }
@@ -1135,27 +1107,15 @@ FOdysseyVectorObject::BringForward()
 {
     if ( mParent )
     {
-        std::list<FOdysseyVectorObject*>::iterator it2 = mParent->mChildrenList.begin();
-        std::list<FOdysseyVectorObject*>::iterator it1 = it2++;
+        int32 index = mParent->mChildrenList.Find( this );
 
-        if ( mParent->mChildrenList.size() )
+        // the last child cannot go further forward
+        if( ( index != INDEX_NONE ) && ( index < mParent->mChildrenList.Num() - 1 ) )
         {
-            for( ; it2 != mParent->mChildrenList.end(); it1++, it2++ )
-            {
-                FOdysseyVectorObject *child = static_cast<FOdysseyVectorObject*>(*it1);
+            mParent->mChildrenList.Swap( index, index + 1 );
 
-                if ( this == child )
-                {
-                    std::swap(*it1, *it2);
-
-                    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
-
-                    return;
-                }
-            }
+            Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
         }
-
-
     }
 }
 
@@ -1212,7 +1172,7 @@ FOdysseyVectorObject::Recurse( void (FOdysseyVectorObject::*Func)() )
 uint32
 FOdysseyVectorObject::AppendChild( FOdysseyVectorObject* iChild )
 {
-    FOdysseyVectorObject* lastItem = mChildrenList.size() ? mChildrenList.back() : nullptr;
+    FOdysseyVectorObject* lastItem = mChildrenList.Num() ? mChildrenList.Last() : nullptr;
 
     return AddChild( iChild, lastItem );
 }
@@ -1238,33 +1198,26 @@ FOdysseyVectorObject::AddChild( FOdysseyVectorObject* iChild, FOdysseyVectorObje
 
         if( iInsertAfter == nullptr )
         {
-            mChildrenList.push_front( iChild );
+            mChildrenList.Insert( iChild, 0 );
 
             ret = HIERARCHY_CHANGE_SUCCESS;
         }
         else
         if( iInsertAfter == lastItem )
         {
-            mChildrenList.push_back( iChild );
+            mChildrenList.Add( iChild );
 
             ret = HIERARCHY_CHANGE_SUCCESS;
         }
         else
         {
-            std::list<FOdysseyVectorObject*>::iterator it;
+            int32 insertAfterIndex = mChildrenList.Find( iInsertAfter );
 
-            for( it = mChildrenList.begin(); it != mChildrenList.end(); ++it )
+            if( insertAfterIndex != INDEX_NONE )
             {
-                FOdysseyVectorObject* item = (*it);
+                mChildrenList.Insert( iChild, insertAfterIndex + 1 );
 
-                if( item == iInsertAfter )
-                {
-                    mChildrenList.insert( ++it, iChild );
-
-                    ret = HIERARCHY_CHANGE_SUCCESS;
-
-                    break;
-                }
+                ret = HIERARCHY_CHANGE_SUCCESS;
             }
         }
 
@@ -1303,8 +1256,8 @@ FOdysseyVectorObject::RemoveChild( FOdysseyVectorObject* iChild )
 
     if( iChild->mParent == this )
     {
-        mChildrenList.remove( iChild );
-        mInvalidatedChildrenList.remove( iChild );
+        mChildrenList.Remove( iChild );
+        mInvalidatedChildrenList.Remove( iChild );
 
         Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::CHILD_HIERARCHY) );
         // needed for undoing
@@ -1357,8 +1310,8 @@ FOdysseyVectorObject::RemoveAllChildren()
         child->Recurse( &FOdysseyVectorObject::Removed );
     }
 
-    mChildrenList.clear();
-    mInvalidatedChildrenList.clear();
+    mChildrenList.Empty();
+    mInvalidatedChildrenList.Empty();
 
     UnlockDrawing();
 
@@ -1431,7 +1384,7 @@ FOdysseyVectorObject::TransferChild( FOdysseyVectorObject* iFosterChild
 bool
 FOdysseyVectorObject::HasChild( FOdysseyVectorObject* iChild )
 {
-    if( std::find( mChildrenList.begin(), mChildrenList.end(), iChild ) != mChildrenList.end() )
+    if( mChildrenList.Contains( iChild ) == true )
     {
         return true;
     }
@@ -1475,7 +1428,7 @@ FOdysseyVectorObject::CopyTransformation( FOdysseyVectorObject& iDestinationObje
                                    , mSkewY );
 }
 
-std::list<FOdysseyVectorObject*>&
+TArray<FOdysseyVectorObject*>&
 FOdysseyVectorObject::GetChildrenList()
 {
     return mChildrenList;
@@ -1506,19 +1459,19 @@ FOdysseyVectorObject::GetInverseWorldMatrix()
 }
 
 uint32
-FOdysseyVectorObject::TreeToList( FOdysseyVectorObject* iObject, std::list<FOdysseyVectorObject*>& iOutList )
+FOdysseyVectorObject::TreeToList( FOdysseyVectorObject* iObject, TArray<FOdysseyVectorObject*>& iOutList )
 {
-    iOutList.push_back( iObject );
+    iOutList.Add( iObject );
 
     for( FOdysseyVectorObject* childObject : iObject->mChildrenList )
     {
         TreeToList( childObject, iOutList );
     }
 
-    return iOutList.size();
+    return iOutList.Num();
 }
 
-std::list<FOdysseyVectorTag*>&
+TArray<FOdysseyVectorTag*>&
 FOdysseyVectorObject::GetTagList()
 {
     return mTagList;
@@ -1526,18 +1479,18 @@ FOdysseyVectorObject::GetTagList()
 
 //static
 uint32
-FOdysseyVectorObject::TreeToArray( FOdysseyVectorObject* iObject, std::vector<FOdysseyVectorObject*>& iOutArray )
+FOdysseyVectorObject::TreeToArray( FOdysseyVectorObject* iObject, TArray<FOdysseyVectorObject*>& iOutArray )
 {
-    uint32 size = iObject->mChildrenList.size();
+    uint32 size = iObject->mChildrenList.Num();
 
-    iOutArray.push_back( iObject );
+    iOutArray.Add( iObject );
 
     for( FOdysseyVectorObject* childObject : iObject->mChildrenList )
     {
         TreeToArray( childObject, iOutArray );
     }
 
-    return iOutArray.size();
+    return iOutArray.Num();
 }
 
 FColor
@@ -1578,21 +1531,21 @@ FOdysseyVectorObject::SetID( uint32 iID )
 
 // static
 void
-FOdysseyVectorObject::FlipObjectsHorizontal( const std::list<FOdysseyVectorObject*>& iObjectList )
+FOdysseyVectorObject::FlipObjectsHorizontal( const TArray<FOdysseyVectorObject*>& iObjectList )
 {
     FlipObjects( iObjectList, -1.0f, 1.0f );
 }
 
 // static
 void
-FOdysseyVectorObject::FlipObjectsVertical( const std::list<FOdysseyVectorObject*>& iObjectList )
+FOdysseyVectorObject::FlipObjectsVertical( const TArray<FOdysseyVectorObject*>& iObjectList )
 {
     FlipObjects( iObjectList, 1.0f, -1.0f );
 }
 
 // static
 void
-FOdysseyVectorObject::FlipObjects( const std::list<FOdysseyVectorObject*>& iObjectList
+FOdysseyVectorObject::FlipObjects( const TArray<FOdysseyVectorObject*>& iObjectList
                                  , double iXFactor
                                  , double iYFactor )
 {
@@ -1629,13 +1582,13 @@ FOdysseyVectorObject::FlipObjects( const std::list<FOdysseyVectorObject*>& iObje
 // static
 FOdysseyVectorGroup*
 FOdysseyVectorObject::GroupObjects( FOdysseyVectorObject* iParent
-                                  , const std::list<FOdysseyVectorObject*>& iObjectList
-                                  , std::vector<FOdysseyVectorObject*>& oObjectArray )
+                                  , const TArray<FOdysseyVectorObject*>& iObjectList
+                                  , TArray<FOdysseyVectorObject*>& oObjectArray )
 {
     FOdysseyVectorGroupPaint* scene = iParent->GetScene();
     BLPoint averageTranslation = { 0.0f, 0.0f };
 
-    if ( iObjectList.size() )
+    if ( iObjectList.Num() )
     {
         FOdysseyVectorGroup* group = new FOdysseyVectorGroup( FString("Group") );
 
@@ -1644,13 +1597,13 @@ FOdysseyVectorObject::GroupObjects( FOdysseyVectorObject* iParent
         //group->Translate( averageTranslation.x, averageTranslation.y );
         group->UpdateMatrix();
 
-        oObjectArray.reserve( iObjectList.size() );
+        oObjectArray.Reserve( iObjectList.Num() );
 
         for( FOdysseyVectorObject *obj : iObjectList )
         {
             if( obj != scene )
             {
-                oObjectArray.push_back( obj );
+                oObjectArray.Add( obj );
 
                 group->TransferChild( obj, group->GetLastChild() );
             }
@@ -1669,7 +1622,7 @@ FOdysseyVectorObject::GroupObjects( FOdysseyVectorObject* iParent
 uint64
 FOdysseyVectorObject::Traverse( FOdysseyVectorObject* iObject
                               , uint64 iTraversalFlags
-                              , std::function<uint64(FOdysseyVectorObject*,uint64)> iCallback )
+                              , TFunction<uint64(FOdysseyVectorObject*,uint64)> iCallback )
 {
     uint64 objectTraversalFlags = iCallback( iObject, iTraversalFlags );
 
@@ -1702,14 +1655,14 @@ FOdysseyVectorObject::Traverse( FOdysseyVectorObject* iObject
 // static
 FOdysseyVectorGroupPaint*
 FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
-                                               , const std::list<FOdysseyVectorObject*>& iObjectList
-                                               , std::vector<FOdysseyVectorObject*>& oCubicPathArray
-                                               , std::vector<FOdysseyVectorBucket*>& oRemovedBucketArray )
+                                               , const TArray<FOdysseyVectorObject*>& iObjectList
+                                               , TArray<FOdysseyVectorObject*>& oCubicPathArray
+                                               , TArray<FOdysseyVectorBucket*>& oRemovedBucketArray )
 {
     // this array will help us to transfer buckets as well
-    std::vector<FOdysseyVectorGroupPaint*> parentPaintGroupArray;
+    TArray<FOdysseyVectorGroupPaint*> parentPaintGroupArray;
 
-    if( iObjectList.size() )
+    if( iObjectList.Num() )
     {
         FOdysseyVectorGroupPaint* paintGroup = new FOdysseyVectorGroupPaint( "Paint Group" );
 
@@ -1723,11 +1676,11 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
             {
                 FOdysseyVectorPath* selectedCubicPath = static_cast<FOdysseyVectorPath*>( selectedObject );
 
-                oCubicPathArray.push_back( selectedCubicPath );
+                oCubicPathArray.Add( selectedCubicPath );
             }
         }
 
-        for( int i = 0; i < oCubicPathArray.size(); i++ )
+        for( int i = 0; i < oCubicPathArray.Num(); i++ )
         {
             FOdysseyVectorObject* parentObject = oCubicPathArray[i]->GetParent();
 
@@ -1738,9 +1691,9 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
             {
                 FOdysseyVectorGroupPaint* parentPaintGroup = static_cast<FOdysseyVectorGroupPaint*>(parentObject);
 
-                if( std::find( parentPaintGroupArray.begin(), parentPaintGroupArray.end(), parentPaintGroup ) == parentPaintGroupArray.end() )
+                if( parentPaintGroupArray.Contains( parentPaintGroup ) == false )
                 {
-                    parentPaintGroupArray.push_back( parentPaintGroup );
+                    parentPaintGroupArray.Add( parentPaintGroup );
                     // the gap tolerance will be set multiple times
                     // if there are multiples former parent paintgroups
                     // but this does not matter.
@@ -1755,7 +1708,7 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
         // extract buckets if over
         for( FOdysseyVectorGroupPaint* parentPaintGroup : parentPaintGroupArray )
         {
-            std::list<FOdysseyVectorBucket*>& bucketList = parentPaintGroup->GetBucketList();
+            TArray<FOdysseyVectorBucket*>& bucketList = parentPaintGroup->GetBucketList();
             BLMatrix2D& parentWorldMatrix = parentPaintGroup->GetWorldMatrix();
 
             for( FOdysseyVectorBucket* bucket : bucketList )
@@ -1773,14 +1726,14 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
 
                     paintGroup->AddBucket( importedBucket );
 
-                    oRemovedBucketArray.push_back( bucket );
+                    oRemovedBucketArray.Add( bucket );
                 }
             }
         }
 
         // we can't remove the bucket in the previous loop as it would alter the std:list
         // we are looping into (unless we copy the list, yes I know).
-        for( int i = 0; i < oRemovedBucketArray.size(); i++ )
+        for( int i = 0; i < oRemovedBucketArray.Num(); i++ )
         {
             FOdysseyVectorObject* ownerObject = oRemovedBucketArray[i]->GetOwner();
 
@@ -1800,11 +1753,11 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
 
 // static
 FVector2D
-FOdysseyVectorObject::GetPositionFromObjects( const std::list<FOdysseyVectorObject*>& iObjectList )
+FOdysseyVectorObject::GetPositionFromObjects( const TArray<FOdysseyVectorObject*>& iObjectList )
 {
     BLPoint averagePosition = BLPoint( 0.0f, 0.0f );
 
-    if ( iObjectList.size() )
+    if ( iObjectList.Num() )
     {
         for( FOdysseyVectorObject* obj : iObjectList )
         {
@@ -1816,8 +1769,8 @@ FOdysseyVectorObject::GetPositionFromObjects( const std::list<FOdysseyVectorObje
             averagePosition.y += middle.y;
         }
 
-        averagePosition.x /= iObjectList.size();
-        averagePosition.y /= iObjectList.size();
+        averagePosition.x /= iObjectList.Num();
+        averagePosition.y /= iObjectList.Num();
     }
 
     return FVector2D( averagePosition.x, averagePosition.y );

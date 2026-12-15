@@ -21,7 +21,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorCutToolHUD : public FO
         virtual void Unload() override;
         virtual void Reset( ) override;
         void Init( uint32 iWidth, uint32 iHeight );
-        void GetSelectedVertices( std::vector<FOdysseyVectorPoint*>& oPointArray );
+        void GetSelectedVertices( TArray<FOdysseyVectorPoint*>& oPointArray );
 
         void ClearMask();
         BLImage* GetMask();
@@ -30,7 +30,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorCutToolHUD : public FO
          * @brief Fill the mask image with a shape defined by a array of points.
          * @param iPointArray a reference to the array of points.
          */
-        FBox2D GenerateFreehandMask( std::vector<FVector2D>& iPointArray, bool iStroke );
+        FBox2D GenerateFreehandMask( TArray<FVector2D>& iPointArray, bool iStroke );
 
         /**
          * @brief Fill the mask image with an alpha Circle.
@@ -69,7 +69,7 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorCutToolHUD : public FO
 
     protected:
         UOdysseyPainterEditorVectorCutTool* mCutTool;
-        std::vector<FVector2D>* mPointArray;
+        TArray<FVector2D>* mPointArray;
         //bool mSelecting;
         BLContext mBLSelectionContext;
         BLImage mBLSelectionMask;

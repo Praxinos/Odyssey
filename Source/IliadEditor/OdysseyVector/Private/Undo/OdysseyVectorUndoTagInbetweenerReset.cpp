@@ -17,23 +17,23 @@ FOdysseyVectorUndoTagInbetweenerReset::~FOdysseyVectorUndoTagInbetweenerReset()
 }
 
 FOdysseyVectorUndoTagInbetweenerReset::FOdysseyVectorUndoTagInbetweenerReset( FOdysseyVectorGroupPaint* iScene
-                                                                            , const std::list<FInbetweenerBreakdown*>& iBreakdownList
+                                                                            , const TArray<FInbetweenerBreakdown*>& iBreakdownList
                                                                             , bool iResetGridGeometry
                                                                             , bool iResetTransformations )
     : FOdysseyVectorUndo( iScene->GetLayer() )
 {
-    mBreakdownSnapshotBuffer.reserve( iBreakdownList.size() );
+    mBreakdownSnapshotBuffer.Reserve( iBreakdownList.Num() );
 
     for( FInbetweenerBreakdown* breakdown : iBreakdownList )
     {
-        mBreakdownSnapshotBuffer.emplace_back( breakdown
-                                             , ( iResetGridGeometry    ? FSnapshotFlags::Breakdown::GRIDGEOMETRY    : 0 )
-                                             | ( iResetTransformations ? FSnapshotFlags::Breakdown::TRANSFORMATIONS : 0 ) );
+        mBreakdownSnapshotBuffer.Emplace( breakdown
+                                        , ( iResetGridGeometry    ? FSnapshotFlags::Breakdown::GRIDGEOMETRY    : 0 )
+                                        | ( iResetTransformations ? FSnapshotFlags::Breakdown::TRANSFORMATIONS : 0 ) );
     }
 }
 
 FOdysseyVectorUndoTagInbetweenerReset::FOdysseyVectorUndoTagInbetweenerReset( FOdysseyVectorGroupPaint* iScene
-                                                                            , const std::list<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList
+                                                                            , const TArray<FOdysseyVectorTagInbetweener*>& iInbetweenerTagList
                                                                             , bool iResetGridGeometry
                                                                             , bool iResetTransformations )
     : FOdysseyVectorUndo( iScene->GetLayer() )
@@ -45,15 +45,15 @@ FOdysseyVectorUndoTagInbetweenerReset::FOdysseyVectorUndoTagInbetweenerReset( FO
         breakdownCount += inbetweenerTag->GetBreakdownCount();
     }
 
-    mBreakdownSnapshotBuffer.reserve( breakdownCount );
+    mBreakdownSnapshotBuffer.Reserve( breakdownCount );
 
     for( FOdysseyVectorTagInbetweener* inbetweenerTag : iInbetweenerTagList )
     {
         for( FInbetweenerBreakdown* breakdown : inbetweenerTag->GetBreakdownList() )
         {
-            mBreakdownSnapshotBuffer.emplace_back( breakdown
-                                                 , ( iResetGridGeometry    ? FSnapshotFlags::Breakdown::GRIDGEOMETRY    : 0 )
-                                                 | ( iResetTransformations ? FSnapshotFlags::Breakdown::TRANSFORMATIONS : 0 ) );
+            mBreakdownSnapshotBuffer.Emplace( breakdown
+                                            , ( iResetGridGeometry    ? FSnapshotFlags::Breakdown::GRIDGEOMETRY    : 0 )
+                                            | ( iResetTransformations ? FSnapshotFlags::Breakdown::TRANSFORMATIONS : 0 ) );
         }
     }
 }

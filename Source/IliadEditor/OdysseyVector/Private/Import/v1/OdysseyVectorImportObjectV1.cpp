@@ -38,7 +38,7 @@ FOdysseyVectorImportV1::CreateObject( uint32 iObjectType )
 }
 
 void
-FOdysseyVectorImportV1::ReadObjectsDeclare( std::vector<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar )
+FOdysseyVectorImportV1::ReadObjectsDeclare( TArray<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar )
 {
     FOdysseyFile::ReadChunks( iChunkEnd
                             , Ar
@@ -57,7 +57,7 @@ FOdysseyVectorImportV1::ReadObjectsDeclare( std::vector<FOdysseyVectorObject*>& 
 
                     if ( newObject )
                     {
-                        vectorObjectArray.push_back( newObject );
+                        vectorObjectArray.Add( newObject );
                     }
                 }
                 break;
@@ -147,7 +147,7 @@ FOdysseyVectorImportV1::ReadObjectsDefineObjectBucket( FOdysseyVectorBucket& iBu
 }
 
 void
-FOdysseyVectorImportV1::ReadObjectsDefine( std::vector<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar )
+FOdysseyVectorImportV1::ReadObjectsDefine( TArray<FOdysseyVectorObject*>& vectorObjectArray, uint64 iChunkEnd, FArchive &Ar )
 {
     FOdysseyFile::ReadChunks( iChunkEnd
                             , Ar

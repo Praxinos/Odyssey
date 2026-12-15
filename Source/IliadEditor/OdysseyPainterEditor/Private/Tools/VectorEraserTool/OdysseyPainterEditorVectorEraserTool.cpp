@@ -195,14 +195,14 @@ UOdysseyPainterEditorVectorEraserTool::OnMouseDragVector( FOdysseyVectorGroupPai
 void
 UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* iScene
                                                     , const FBox2D& iErasureArea
-                                                    , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
-                                                    , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                                                    , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                                                    , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray
-                                                    , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                                                    , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray )
+                                                    , TArray<FOdysseyVectorObject*>& oAddedObjectArray
+                                                    , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                                                    , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                                                    , TArray<FOdysseyVectorObject*>& oRemovedObjectArray
+                                                    , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                                                    , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray )
 {
-    std::vector<FOdysseyVectorGroupPaint*> oPaintGroupArray;
+    TArray<FOdysseyVectorGroupPaint*> oPaintGroupArray;
 
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -219,11 +219,9 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
               {
                   FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-                  if( std::find ( oPaintGroupArray.begin()
-                                , oPaintGroupArray.end()
-                                , paintGroup ) == oPaintGroupArray.end() )
+                  if( oPaintGroupArray.Contains( paintGroup ) == false )
                   {
-                      oPaintGroupArray.push_back( paintGroup );
+                      oPaintGroupArray.Add( paintGroup );
                   }
               }
 
@@ -236,11 +234,9 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
                   {
                       FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(parent);
 
-                      if( std::find ( oPaintGroupArray.begin()
-                                    , oPaintGroupArray.end()
-                                    , paintGroup ) == oPaintGroupArray.end() )
+                      if( oPaintGroupArray.Contains( paintGroup ) == false )
                       {
-                          oPaintGroupArray.push_back( paintGroup );
+                          oPaintGroupArray.Add( paintGroup );
                       }
                   }
               }
@@ -273,7 +269,7 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
         }
     }
 
-    for( int i = 0; i < oAddedObjectArray.size(); i++ )
+    for( int i = 0; i < oAddedObjectArray.Num(); i++ )
     {
         // parent is stored in mParent variable byt the Erase function even though it does not
         // belong to the parent. It kinda sucks but it is easier that way, otherwise Traverse()
@@ -286,9 +282,9 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
     // Also here, we remove AFTER the Traverse() has been executed, because traverse is recursive
     // so we can't alter the hierarchy, unles traverse works on copies of the children list but that
     // would be very inefficient.
-    for( int i = 0; i < oRemovedObjectArray.size(); i++ )
+    for( int i = 0; i < oRemovedObjectArray.Num(); i++ )
     {
-        if( oRemovedObjectArray[i]->GetChildrenList().size() == 0 )
+        if( oRemovedObjectArray[i]->GetChildrenList().Num() == 0 )
         {
             oRemovedObjectArray[i]->GetParent()->RemoveChild( oRemovedObjectArray[i] );
 
@@ -310,12 +306,12 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
 void
 UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iScene
                                                  , const FBox2D& iErasureArea
-                                                 , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
-                                                 , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                                                 , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                                                 , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                                                 , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                                                 , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray )
+                                                 , TArray<FOdysseyVectorObject*>& oAddedObjectArray
+                                                 , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                                                 , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                                                 , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                                                 , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                                                 , TArray<FOdysseyVectorObject*>& oRemovedObjectArray )
 {
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -354,7 +350,7 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
                                          , false
                                          , SplitPath ) )
                           {
-                              oRemovedObjectArray.push_back( path );
+                              oRemovedObjectArray.Add( path );
                           }
                       }
 
@@ -368,7 +364,7 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
                                         , iErasureArea
                                         , *mEraserHUD->GetMask() ) )
                           {
-                              oRemovedObjectArray.push_back( path );
+                              oRemovedObjectArray.Add( path );
                           }
                       }
                   }
@@ -380,7 +376,7 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
           return 0;
       } );
 
-    for( int i = 0; i < oAddedObjectArray.size(); i++ )
+    for( int i = 0; i < oAddedObjectArray.Num(); i++ )
     {
         // parent is stored in mParent variable byt the Erase function even though it does not
         // belong to the parent. It kinda sucks but it is easier that way, otherwise Traverse()
@@ -393,9 +389,9 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
     // Also here, we remove AFTER the Traverse() has been executed, because traverse is recursive
     // so we can't alter the hierarchy, unless traverse works on copies of the children list but that
     // would be very inefficient.
-    for( int i = 0; i < oRemovedObjectArray.size(); i++ )
+    for( int i = 0; i < oRemovedObjectArray.Num(); i++ )
     {
-        if( oRemovedObjectArray[i]->GetChildrenList().size() == 0 )
+        if( oRemovedObjectArray[i]->GetChildrenList().Num() == 0 )
         {
             oRemovedObjectArray[i]->GetParent()->RemoveChild( oRemovedObjectArray[i] );
 
@@ -430,12 +426,12 @@ UOdysseyPainterEditorVectorEraserTool::OnMouseUpVector( FOdysseyVectorGroupPaint
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        std::vector<FOdysseyVectorObject*> addedObjectArray;
-        std::vector<FOdysseyVectorVertex*> addedVertexArray;
-        std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-        std::vector<FOdysseyVectorObject*> removedObjectArray;
-        std::vector<FOdysseyVectorVertex*> removedVertexArray;
-        std::vector<FOdysseyVectorSegment*> removedSegmentArray;
+        TArray<FOdysseyVectorObject*> addedObjectArray;
+        TArray<FOdysseyVectorVertex*> addedVertexArray;
+        TArray<FOdysseyVectorSegment*> addedSegmentArray;
+        TArray<FOdysseyVectorObject*> removedObjectArray;
+        TArray<FOdysseyVectorVertex*> removedVertexArray;
+        TArray<FOdysseyVectorSegment*> removedSegmentArray;
         FBox2D roi = FBox2D( ForceInit );
 
         mEraserHUD->BlendMask( false );

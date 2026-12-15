@@ -69,16 +69,16 @@ FOdysseyVectorPoint::GetY()
 
 //static
 void
-FOdysseyVectorPoint::ArrayToVertexArray( std::vector<FOdysseyVectorPoint*>& iPointArray
-                                       , std::vector<FOdysseyVectorVertex*>& oVertexArray )
+FOdysseyVectorPoint::ArrayToVertexArray( TArray<FOdysseyVectorPoint*>& iPointArray
+                                       , TArray<FOdysseyVectorVertex*>& oVertexArray )
 {
-    if( iPointArray.size() )
+    if( iPointArray.Num() )
     {
-        oVertexArray.reserve( iPointArray.size() );
+        oVertexArray.Reserve( iPointArray.Num() );
 
-        for( int i = 0; i < iPointArray.size(); i++ )
+        for( int i = 0; i < iPointArray.Num(); i++ )
         {
-            oVertexArray.push_back( static_cast<FOdysseyVectorVertex*>(iPointArray[i]) );
+            oVertexArray.Add( static_cast<FOdysseyVectorVertex*>(iPointArray[i]) );
         }
     }
 }

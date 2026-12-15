@@ -7,7 +7,6 @@
 
 #include <blend2d.h>
 #include <Core/Core.h>
-#include <list>
 #include <Image/Block.h>
 
 class FOdysseyVectorObject;
@@ -25,15 +24,15 @@ class ODYSSEYVECTOR_API FOdysseyVectorCycle
          * @param iVertexArray
          * @param iSectionArray drawing flags.
          */
-        void Build( /*std::vector<FOdysseyVectorVertex*>& iVertexArray
-                  , std::vector<FOdysseyVectorSection*>& iSectionArray*/ );
+        void Build( /*TArray<FOdysseyVectorVertex*>& iVertexArray
+                  , TArray<FOdysseyVectorSection*>& iSectionArray*/ );
 
 
-        void ToBucketArray( std::vector<FOdysseyVectorCycle*>& iCyleArray
-                          , std::vector<FOdysseyVectorBucket*>& oBucketArray );
+        void ToBucketArray( TArray<FOdysseyVectorCycle*>& iCyleArray
+                          , TArray<FOdysseyVectorBucket*>& oBucketArray );
 
-        std::vector<FOdysseyVectorSection*>& GetContourSectionArray();
-        std::vector<FOdysseyVectorSection*>& GetInnerSectionArray();
+        TArray<FOdysseyVectorSection*>& GetContourSectionArray();
+        TArray<FOdysseyVectorSection*>& GetInnerSectionArray();
 
         /**
          * @brief destructor.
@@ -48,8 +47,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorCycle
          * @param iSectionArray the section array.
          */
          FOdysseyVectorCycle( FOdysseyVectorObject* iOwner
-                            , const std::vector<uint32>& iVertexIndexArray
-                            , const std::vector<FOdysseyVectorSection*>& iSectionArray );
+                            , const TArray<uint32>& iVertexIndexArray
+                            , const TArray<FOdysseyVectorSection*>& iSectionArray );
 
         /**
          * @brief draw the cycle (in parent coordinates system).
@@ -115,7 +114,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCycle
          * @brief Gets a propagated bucket from any neighbour cycle
          * @return true if it got any, false otherwise
          */
-        void PropagateBucket( std::vector<FOdysseyVectorCycle*>& oNextCycleArray );
+        void PropagateBucket( TArray<FOdysseyVectorCycle*>& oNextCycleArray );
 
         /**
          * @brief Attach a bucket. Can be nullptr.
@@ -142,8 +141,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorCycle
         void StrokePath( BLContext* iBLContext, bool iWorld );
 
     private :
-        void PropagateBucket( std::vector<FOdysseyVectorSection*> iSectionArray
-                            , std::vector<FOdysseyVectorCycle*>& oNextCycleArray );
+        void PropagateBucket( TArray<FOdysseyVectorSection*> iSectionArray
+                            , TArray<FOdysseyVectorCycle*>& oNextCycleArray );
 
         bool HasVertex( FOdysseyVectorVertex* iVertex );
 
@@ -153,10 +152,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorCycle
         FOdysseyVectorObject* mOwner;
         FOdysseyVectorBucket* mBucket;
         FOdysseyVectorBucket* mPropagatedBucket;
-        std::vector<uint32> mContourVertexIndexArray;
-        std::vector<FOdysseyVectorSection*> mContourSectionArray;
-        std::vector<FOdysseyVectorSection*> mInnerSectionArray;
-        std::list<FOdysseyVectorCycle*> mChildrenList;
+        TArray<uint32> mContourVertexIndexArray;
+        TArray<FOdysseyVectorSection*> mContourSectionArray;
+        TArray<FOdysseyVectorSection*> mInnerSectionArray;
+        TArray<FOdysseyVectorCycle*> mChildrenList;
         FOdysseyVectorCycle* mParentCycle;
         FBox2D mBBox = FBox2D( ForceInit );
         bool mPropagated;

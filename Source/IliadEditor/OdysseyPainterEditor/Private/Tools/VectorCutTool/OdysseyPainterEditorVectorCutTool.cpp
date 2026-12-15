@@ -114,18 +114,18 @@ UOdysseyPainterEditorVectorCutTool::OnMouseDownVector( FOdysseyVectorGroupPaint*
     if( ( mIsLayerHovered )
      && ( iKey == EKeys::LeftMouseButton ) )
     {
-        mPointArray.clear();
+        mPointArray.Empty();
 
         switch( Shapes.GetActiveShapeType() )
         {
             case EOdysseyShapeType::kLine :
-                mPointArray.resize( 2, FVector2D::ZeroVector );
+                mPointArray.Init( FVector2D::ZeroVector, 2 );
 
                 mPointArray[0] = mPointArray[1] = FVector2D( iPointInTexture.x, iPointInTexture.y );
             break;
 
             default:
-                mPointArray.push_back( FVector2D( iPointInTexture.x, iPointInTexture.y ) );
+                mPointArray.Add( FVector2D( iPointInTexture.x, iPointInTexture.y ) );
             break;
         }
     }
@@ -153,14 +153,14 @@ UOdysseyPainterEditorVectorCutTool::OnMouseDragVector( FOdysseyVectorGroupPaint*
             {
                 FVector2D downPoint = mPointArray[0];
 
-                mPointArray.clear();
-                mPointArray.push_back( downPoint );
-                mPointArray.push_back( point );
+                mPointArray.Empty();
+                mPointArray.Add( downPoint );
+                mPointArray.Add( point );
             }
             break;
 
             case EOdysseyShapeType::kFreehand :
-                mPointArray.push_back( point );
+                mPointArray.Add( point );
             break;
 
             case EOdysseyShapeType::kLine :
@@ -183,7 +183,7 @@ UOdysseyPainterEditorVectorCutTool::GenerateMask( bool iStroke )
 
     mPickHUD->ClearMask();
 
-    if( mPointArray.size() > 1 )
+    if( mPointArray.Num() > 1 )
     {
         switch( Shapes.GetActiveShapeType() )
         {
@@ -229,7 +229,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVectorObjectMode( FOdysseyVectorGro
                                                              , const FOdysseyPoint& iPointInTexture
                                                              , const FKey& iKey )
 {
-    std::vector<FOdysseyVectorObject*> pickedObjectArray;
+    TArray<FOdysseyVectorObject*> pickedObjectArray;
     FBox2D roi = FBox2D( ForceInit );
 
     // deselect all if control key is not pressed
@@ -239,14 +239,14 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVectorObjectMode( FOdysseyVectorGro
     }
 
     // dragging occured
-    if ( mPointArray.size() > 1 )
+    if ( mPointArray.Num() > 1 )
     {
-        std::vector<FOdysseyVectorObject*> addedObjectArray;
-        std::vector<FOdysseyVectorVertex*> addedVertexArray;
-        std::vector<FOdysseyVectorSegment*> addedSegmentArray;
-        std::vector<FOdysseyVectorVertex*> removedVertexArray;
-        std::vector<FOdysseyVectorSegment*> removedSegmentArray;
-        std::vector<FOdysseyVectorObject*> removedObjectArray;
+        TArray<FOdysseyVectorObject*> addedObjectArray;
+        TArray<FOdysseyVectorVertex*> addedVertexArray;
+        TArray<FOdysseyVectorSegment*> addedSegmentArray;
+        TArray<FOdysseyVectorVertex*> removedVertexArray;
+        TArray<FOdysseyVectorSegment*> removedSegmentArray;
+        TArray<FOdysseyVectorObject*> removedObjectArray;
 
         // the mask as strokes
         roi = GenerateMask( true );
@@ -270,7 +270,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVectorObjectMode( FOdysseyVectorGro
             iScene->GetCell()->Pick( iScene, roi, pickedObjectArray, FOdysseyVectorObject::PICK_MASK_BASED );
 */
             // when dragging occured, we select all objects lying in the selection area.
-            for ( int i = 0; i < pickedObjectArray.size(); i++ )
+            for ( int i = 0; i < pickedObjectArray.Num(); i++ )
             {
                 iScene->GetCell()->SelectObject( pickedObjectArray[i] );
             }
@@ -303,12 +303,12 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVectorObjectMode( FOdysseyVectorGro
 void
 UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
                                             , const FBox2D& iErasureArea
-                                            , std::vector<FOdysseyVectorObject*>& oAddedObjectArray
-                                            , std::vector<FOdysseyVectorVertex*>& oAddedVertexArray
-                                            , std::vector<FOdysseyVectorSegment*>& oAddedSegmentArray
-                                            , std::vector<FOdysseyVectorVertex*>& oRemovedVertexArray
-                                            , std::vector<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                                            , std::vector<FOdysseyVectorObject*>& oRemovedObjectArray )
+                                            , TArray<FOdysseyVectorObject*>& oAddedObjectArray
+                                            , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
+                                            , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
+                                            , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
+                                            , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
+                                            , TArray<FOdysseyVectorObject*>& oRemovedObjectArray )
 {
     FOdysseyVectorObject::Traverse
     ( iScene
@@ -341,7 +341,7 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
                                       , false
                                       , true ) )
                       {
-                          oRemovedObjectArray.push_back( path );
+                          oRemovedObjectArray.Add( path );
                       }
                   }
               }
@@ -352,7 +352,7 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
           return 0;
       } );
 
-    for( int i = 0; i < oAddedObjectArray.size(); i++ )
+    for( int i = 0; i < oAddedObjectArray.Num(); i++ )
     {
         // parent is stored in mParent variable byt the Erase function even though it does not
         // belong to the parent. It kinda sucks but it is easier that way, otherwise Traverse()
@@ -363,9 +363,9 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
     // Also here, we remove AFTER the Traverse() has been executed, because traverse is recursive
     // so we can't alter the hierarchy, unless traverse works on copies of the children list but that
     // would be very inefficient.
-    for( int i = 0; i < oRemovedObjectArray.size(); i++ )
+    for( int i = 0; i < oRemovedObjectArray.Num(); i++ )
     {
-        if( oRemovedObjectArray[i]->GetChildrenList().size() == 0 )
+        if( oRemovedObjectArray[i]->GetChildrenList().Num() == 0 )
         {
             oRemovedObjectArray[i]->GetParent()->RemoveChild( oRemovedObjectArray[i] );
 
@@ -406,7 +406,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVector( FOdysseyVectorGroupPaint* i
             OnMouseUpVectorObjectMode( iScene, iPointInTexture, iKey );
         }
 
-        mPointArray.clear();
+        mPointArray.Empty();
     }
 
     // force redraw
@@ -418,7 +418,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVector( FOdysseyVectorGroupPaint* i
     return true;
 }
 
-std::vector<FVector2D>&
+TArray<FVector2D>&
 UOdysseyPainterEditorVectorCutTool::GetPointArray()
 {
     return mPointArray;

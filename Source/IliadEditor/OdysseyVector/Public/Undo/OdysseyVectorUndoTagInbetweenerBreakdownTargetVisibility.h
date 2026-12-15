@@ -21,7 +21,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibilit
         FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility( FOdysseyVectorLayer* iSharedEnv
                                                                  , FInbetweenerBreakdown* iBreakdown );
         FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibility( FOdysseyVectorLayer* iSharedEnv
-                                                                 , const std::list<FInbetweenerBreakdown*>& iBreakdownList );
+                                                                 , const TArray<FInbetweenerBreakdown*>& iBreakdownList );
 
         /** Called when redoing */
         virtual void Apply( UObject* iIgnored ) override;
@@ -33,5 +33,5 @@ class ODYSSEYVECTOR_API FOdysseyVectorUndoTagInbetweenerBreakdownTargetVisibilit
         virtual FString ToString() const override;
 
     private:
-        std::vector<FSnapshotInbetweenerBreakdown> mBreakdownSnapshotBuffer;
+        TArray<FSnapshotInbetweenerBreakdown> mBreakdownSnapshotBuffer;
 };

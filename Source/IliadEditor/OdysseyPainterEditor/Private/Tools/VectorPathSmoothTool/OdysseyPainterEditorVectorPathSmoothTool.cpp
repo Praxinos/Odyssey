@@ -198,13 +198,13 @@ UOdysseyPainterEditorVectorPathSmoothTool::OnMouseDragVector( FOdysseyVectorGrou
     // Left mouse button clicked
     if( iPointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE )
     {
-        std::vector<FOdysseyVectorPoint*> pickedPointArray;
+        TArray<FOdysseyVectorPoint*> pickedPointArray;
 
         mPathSmoothHUD->SetCursorPosition( iPointInTexture.x, iPointInTexture.y );
 
         pickedPointArray = mPathSmoothHUD->GetPickedPointArray();
 
-        for( int i = 0; i < pickedPointArray.size(); i++ )
+        for( int i = 0; i < pickedPointArray.Num(); i++ )
         {
             if( pickedPointArray[i]->GetClass() == FOdysseyVectorVertex::StaticClass() )
             {
@@ -254,9 +254,9 @@ UOdysseyPainterEditorVectorPathSmoothTool::OnMouseUpVector( FOdysseyVectorGroupP
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        std::vector<FOdysseyVectorVertex*> vertexArray;
-        std::vector<FOdysseyVectorSegment*> segmentArray;
-        std::vector<FOdysseyVectorPoint*> pickedPointArray = mPathSmoothHUD->GetPickedPointArray();
+        TArray<FOdysseyVectorVertex*> vertexArray;
+        TArray<FOdysseyVectorSegment*> segmentArray;
+        TArray<FOdysseyVectorPoint*> pickedPointArray = mPathSmoothHUD->GetPickedPointArray();
 
         iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS ); // update invalidated objects
 

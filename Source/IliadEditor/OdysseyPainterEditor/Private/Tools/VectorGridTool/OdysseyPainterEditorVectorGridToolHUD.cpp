@@ -68,7 +68,7 @@ FOdysseyPainterEditorVectorGridToolHUD::DeformCell( FGridCell& iCell )
     FVector2D p3p2 = p2 - p3; // same way as p0p1
     FVector2D p0p3 = p3 - p0; // same way as p1p2
 
-    for( int i = 0; i < iCell.mPointArray.size(); i++ )
+    for( int i = 0; i < iCell.mPointArray.Num(); i++ )
     {
         FVector2D p0p1s = p0 + ( p0p1 * iCell.mPointArray[i].s );
         FVector2D p3p2s = p3 + ( p3p2 * iCell.mPointArray[i].s );
@@ -109,7 +109,7 @@ FOdysseyPainterEditorVectorGridToolHUD::DragSelectionRectangle( double iWorldX, 
 }
 
 void
-FOdysseyPainterEditorVectorGridToolHUD::EndSelectionRectangle( std::vector<FGridNode*>& oNodeArray )
+FOdysseyPainterEditorVectorGridToolHUD::EndSelectionRectangle( TArray<FGridNode*>& oNodeArray )
 {
     double xmin = ::ULIS::FMath::Min( mWorldSelDrag.X, mWorldSelStart.X );
     double ymin = ::ULIS::FMath::Min( mWorldSelDrag.Y, mWorldSelStart.Y );
@@ -124,15 +124,15 @@ FOdysseyPainterEditorVectorGridToolHUD::EndSelectionRectangle( std::vector<FGrid
 }
 
 void
-FOdysseyPainterEditorVectorGridToolHUD::GetSelection( std::vector<FGridNode*>& oNodeArray )
+FOdysseyPainterEditorVectorGridToolHUD::GetSelection( TArray<FGridNode*>& oNodeArray )
 {
-    oNodeArray.clear();
+    oNodeArray.Empty();
 
-    for( int i = 0; i < mNodeArray.size(); i++ )
+    for( int i = 0; i < mNodeArray.Num(); i++ )
     {
         if( mNodeArray[i].IsSelected() )
         {
-            oNodeArray.push_back( &mNodeArray[i] );
+            oNodeArray.Add( &mNodeArray[i] );
         }
     }
 }
@@ -140,7 +140,7 @@ FOdysseyPainterEditorVectorGridToolHUD::GetSelection( std::vector<FGridNode*>& o
 void
 FOdysseyPainterEditorVectorGridToolHUD::ClearSelection()
 {
-    for( int i = 0; i < mNodeArray.size(); i++ )
+    for( int i = 0; i < mNodeArray.Num(); i++ )
     {
         mNodeArray[i].SetSelected( false );
     }
@@ -150,7 +150,7 @@ void
 FOdysseyPainterEditorVectorGridToolHUD::PickNodes( double iTexX
                                                  , double iTexY
                                                  , double iRadius
-                                                 , std::vector<FGridNode*>& oNodeArray )
+                                                 , TArray<FGridNode*>& oNodeArray )
 {
     FVector2D hudCoords = TextureToHUD( iTexX, iTexY );
     bool picked = false;
@@ -159,7 +159,7 @@ FOdysseyPainterEditorVectorGridToolHUD::PickNodes( double iTexX
     {
         BLMatrix2D worldMatrix = mSelectionBox.worldMatrix;
 
-        for( int i = 0; i < mNodeArray.size(); i++ )
+        for( int i = 0; i < mNodeArray.Num(); i++ )
         {
             FGridNode* node = &mNodeArray[i];
             FVector2D worldNode = FOdysseyVector::MapPoint( worldMatrix, node->GetX(), node->GetY() );
@@ -169,7 +169,7 @@ FOdysseyPainterEditorVectorGridToolHUD::PickNodes( double iTexX
 
             if ( vec.Length() <= iRadius )
             {
-                oNodeArray.push_back( node );
+                oNodeArray.Add( node );
             }
         }
     }
@@ -177,13 +177,13 @@ FOdysseyPainterEditorVectorGridToolHUD::PickNodes( double iTexX
 
 void
 FOdysseyPainterEditorVectorGridToolHUD::PickNodes( FBox2D& iWorldRect
-                                                  , std::vector<FGridNode*>& oNodeArray )
+                                                  , TArray<FGridNode*>& oNodeArray )
 {
     if( mSelectionBox.rect.GetArea() )
     {
         BLMatrix2D worldMatrix = mSelectionBox.worldMatrix;
 
-        for( int i = 0; i < mNodeArray.size(); i++ )
+        for( int i = 0; i < mNodeArray.Num(); i++ )
         {
             FGridNode* node = &mNodeArray[i];
             BLPoint pt = worldMatrix.map_point( node->GetX(), node->GetY() );
@@ -191,7 +191,7 @@ FOdysseyPainterEditorVectorGridToolHUD::PickNodes( FBox2D& iWorldRect
 
             if ( iWorldRect.IsInsideOrOn( coords ) )
             {
-                oNodeArray.push_back( node );
+                oNodeArray.Add( node );
             }
         }
     }
@@ -272,7 +272,7 @@ FOdysseyPainterEditorVectorGridToolHUD::DrawHUD( const FOdysseyHUDElement::FDraw
 
         DrawSelectionRectangle( iParams, hcColor );
 
-        for( int i = 0; i < mCellArray.size(); i++ )
+        for( int i = 0; i < mCellArray.Num(); i++ )
         {
             FVector2D texCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[0]->GetCoords() ),
                                        FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[1]->GetCoords() ),
@@ -291,7 +291,7 @@ FOdysseyPainterEditorVectorGridToolHUD::DrawHUD( const FOdysseyHUDElement::FDraw
             }
         }
 
-        for( int i = 0; i < mNodeArray.size(); i++ )
+        for( int i = 0; i < mNodeArray.Num(); i++ )
         {
             FVector2D texCoords = FOdysseyVector::MapPoint( worldMatrix, mNodeArray[i].GetCoords() );
             FVector2D hudCoords = TextureToHUD( texCoords.X, texCoords.Y );
@@ -311,17 +311,17 @@ FOdysseyPainterEditorVectorGridToolHUD::DrawHUD( const FOdysseyHUDElement::FDraw
 }
 
 void
-FOdysseyPainterEditorVectorGridToolHUD::Export( std::vector<FOdysseyVectorPoint*>& oPointArray )
+FOdysseyPainterEditorVectorGridToolHUD::Export( TArray<FOdysseyVectorPoint*>& oPointArray )
 {
     uint32 count = 0;
 
     if( mSelectionBox.rect.GetArea() ) // else, mPointCount is undefined
     {
-        oPointArray.resize( mPointCount );
+        oPointArray.SetNumZeroed( mPointCount );
 
         for( uint32 i = 0; i < mGridTool->DivisionsY * mGridTool->DivisionsX; i++ )
         {
-            for( uint32 j = 0; j < mCellArray[i].mPointArray.size(); j++ )
+            for( int32 j = 0; j < mCellArray[i].mPointArray.Num(); j++ )
             {
                 oPointArray[count++] = mCellArray[i].mPointArray[j].mPoint;
             }
@@ -347,7 +347,7 @@ FOdysseyPainterEditorVectorGridToolHUD::MapPoint( FOdysseyVectorObject* iObject
         double t = ( iSpaceY - (double) colid * mCellSizeY ) / mCellSizeY;
         FGridPoint gridPoint = { iObject, iPoint, s, t };
 
-        mCellArray[offset].mPointArray.push_back( gridPoint );
+        mCellArray[offset].mPointArray.Add( gridPoint );
 
         return 1;
     }
@@ -394,8 +394,8 @@ uint32
 FOdysseyPainterEditorVectorGridToolHUD::MapPath( FOdysseyVectorPath* iPath
                                                , BLMatrix2D& iInverseGridMatrix )
 {
-    std::list<FOdysseyVectorVertex*>& vertexList = iPath->GetVertexList();
-    std::list<FOdysseyVectorSegment*>& segmentList = iPath->GetSegmentList();
+    TArray<FOdysseyVectorVertex*>& vertexList = iPath->GetVertexList();
+    TArray<FOdysseyVectorSegment*>& segmentList = iPath->GetSegmentList();
     BLMatrix2D conversionMatrix = iInverseGridMatrix;
     uint32 pointCount = 0;
 
@@ -435,7 +435,7 @@ uint32
 FOdysseyPainterEditorVectorGridToolHUD::MapPaintGroupBuckets( FOdysseyVectorGroupPaint* iPaintGroup
                                                             , BLMatrix2D& iInverseGridMatrix )
 {
-    std::list<FOdysseyVectorBucket*>& bucketList = iPaintGroup->GetBucketList();
+    TArray<FOdysseyVectorBucket*>& bucketList = iPaintGroup->GetBucketList();
     BLMatrix2D conversionMatrix = iInverseGridMatrix;
     uint32 pointCount = 0;
 
@@ -459,7 +459,7 @@ FOdysseyPainterEditorVectorGridToolHUD::MakeNodes()
 {
     double y = mSelectionBox.rect.Min.Y;
 
-    mNodeArray.clear();
+    mNodeArray.Empty();
 
     mCellSizeX = mSelectionBox.rect.GetSize().X / mGridTool->DivisionsX;
     mCellSizeY = mSelectionBox.rect.GetSize().Y / mGridTool->DivisionsY;
@@ -467,7 +467,7 @@ FOdysseyPainterEditorVectorGridToolHUD::MakeNodes()
     mNodeCountX = mGridTool->DivisionsX + 1;
     mNodeCountY = mGridTool->DivisionsY + 1;
 
-    mNodeArray.resize( mNodeCountX * mNodeCountY );
+    mNodeArray.SetNum( mNodeCountX * mNodeCountY );
 
     for( uint32 i = 0; i < mNodeCountY; i++ )
     {
@@ -488,9 +488,9 @@ FOdysseyPainterEditorVectorGridToolHUD::MakeNodes()
 void
 FOdysseyPainterEditorVectorGridToolHUD::MakeCells()
 {
-    mCellArray.clear();
+    mCellArray.Empty();
 
-    mCellArray.resize( mGridTool->DivisionsX * mGridTool->DivisionsY );
+    mCellArray.SetNumZeroed( mGridTool->DivisionsX * mGridTool->DivisionsY );
 
     for( uint32 i = 0; i < mGridTool->DivisionsY; i++ )
     {

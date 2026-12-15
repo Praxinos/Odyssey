@@ -13,7 +13,7 @@ FInbetweenerChart::HUDBezier::HUDBezier( FInbetweenerChart* iChart )
     : mChart ( iChart )
     , mPoint { this, this, this }
 {
-    mFractionBuffer.resize( FRACTIONCOUNT );
+    mFractionBuffer.SetNumZeroed( FRACTIONCOUNT );
 }
 
 bool
@@ -39,7 +39,7 @@ FInbetweenerChart::HUDBezier::Update()
         }
     }
 */
-    std::vector<double> fractionLengthBuffer;
+    TArray<double> fractionLengthBuffer;
     double quadraticT0 = 0.0f;
     double linearT0 = 0.0f;
     double stepT = 1.0f / FRACTIONCOUNT;
@@ -67,8 +67,8 @@ FInbetweenerChart::HUDBezier::Update()
         quadraticT0 = quadraticT1;
         linearT0 = linearT1;
     }
-    mFractionBuffer.back().linearT1 = 1.0f;
-    mFractionBuffer.back().quadraticT1 = 1.0f;
+    mFractionBuffer.Last().linearT1 = 1.0f;
+    mFractionBuffer.Last().quadraticT1 = 1.0f;
 
     bInvalidated = false;
 }
@@ -220,13 +220,13 @@ FInbetweenerChart::HUDBezier::Point::GetPosition()
 //////////////////////////////////////////////////////////////////////////////
 
 
-std::vector<FInbetweenerChart::HUDBezier::Fraction>&
+TArray<FInbetweenerChart::HUDBezier::Fraction>&
 FInbetweenerChart::HUDBezier::GetFractionBuffer()
 {
     return mFractionBuffer;
 }
 
-std::vector<FVector2D>&
+TArray<FVector2D>&
 FInbetweenerChart::HUDBezier::GetFractionPointBuffer()
 {
     return mFractionPointBuffer;
@@ -319,10 +319,10 @@ FInbetweenerChart::FInbetweenerChart( FInbetweenerBreakdown* iBreakdown )
     mHUDBezier.GetPoints()[1].SetPosition( DEFAULT_POSITION_P1_X, DEFAULT_POSITION_P1_Y );
     mHUDBezier.GetPoints()[2].SetPosition( DEFAULT_POSITION_P2_X, DEFAULT_POSITION_P2_Y );
 
-    mInbetweenBuffer.reserve( 16 );
+    mInbetweenBuffer.Reserve( 16 );
 
-    mInbetweenBuffer.emplace_back( this ).SetSpacing( 0.0f );
-    mInbetweenBuffer.emplace_back( this ).SetSpacing( 1.0f );
+    mInbetweenBuffer.Emplace_GetRef( this ).SetSpacing( 0.0f );
+    mInbetweenBuffer.Emplace_GetRef( this ).SetSpacing( 1.0f );
 }
 
 FInbetweenerBreakdown*
@@ -331,21 +331,21 @@ FInbetweenerChart::GetBreakdown()
     return mBreakdown;
 }
 
-std::vector<FInbetweenerChart::Inbetween>&
+TArray<FInbetweenerChart::Inbetween>&
 FInbetweenerChart::GetInbetweenBuffer()
 {
     return mInbetweenBuffer;
 }
 
 void
-FInbetweenerChart::GetSpacing( std::vector<float>& oSpacingArray )
+FInbetweenerChart::GetSpacing( TArray<float>& oSpacingArray )
 {
-    oSpacingArray.clear();
-    oSpacingArray.reserve( mInbetweenBuffer.size() );
+    oSpacingArray.Empty();
+    oSpacingArray.Reserve( mInbetweenBuffer.Num() );
 
     for( FInbetweenerChart::Inbetween& inbetween : mInbetweenBuffer )
     {
-        oSpacingArray.push_back( inbetween.GetSpacing() );
+        oSpacingArray.Add( inbetween.GetSpacing() );
     }
 }
 
@@ -363,7 +363,7 @@ FInbetweenerChart::Reset( bool iResetPositionning )
         nextT += stepT;
     }
     // due to float imprecision, we get sure the last one is 1.0f
-    mInbetweenBuffer.back().SetSpacing ( 1.0f );
+    mInbetweenBuffer.Last().SetSpacing ( 1.0f );
 
     if( iResetPositionning )
     {
@@ -383,17 +383,25 @@ void
 FInbetweenerChart::Resize()
 {
     uint32 drawingCount = mBreakdown->GetDrawingCount();
-    FInbetweenerChart::Inbetween& lastInbetween = *std::prev( mInbetweenBuffer.end(), 2 );
+    FInbetweenerChart::Inbetween& lastInbetween = mInbetweenBuffer[mInbetweenBuffer.Num() - 2];
     uint32 fromIndex = lastInbetween.GetIndex();
     float fromT = lastInbetween.GetSpacing();
     float stepT = (  1.0f - fromT ) / ( drawingCount - fromIndex - 1 );
     float nextT = fromT;
-    std::vector<float> spacingArray;
+    TArray<float> spacingArray;
 
     // remember former spacing
     GetSpacing( spacingArray );
 
-    mInbetweenBuffer.resize( drawingCount, this );
+    // grow with inbetweens built from this chart, or shrink
+    while( mInbetweenBuffer.Num() < (int32) drawingCount )
+    {
+        mInbetweenBuffer.Emplace( this );
+    }
+    if( mInbetweenBuffer.Num() > (int32) drawingCount )
+    {
+        mInbetweenBuffer.RemoveAt( drawingCount, mInbetweenBuffer.Num() - drawingCount );
+    }
 
     if( drawingCount )
     {
@@ -406,10 +414,10 @@ FInbetweenerChart::Resize()
     }
     else
     {
-        mInbetweenBuffer.front().SetSpacing ( 0.0f );
+        mInbetweenBuffer[0].SetSpacing ( 0.0f );
     }
 
-    mInbetweenBuffer.back().SetSpacing ( 1.0f );
+    mInbetweenBuffer.Last().SetSpacing ( 1.0f );
 
     mBreakdown->GetInbetweenerTag()->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
                                                                                                     .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );

@@ -9,7 +9,6 @@
 #include <blend2d.h>
 #include <Core/Core.h>
 #include <Image/Block.h>
-#include <list>
 
 #include "OdysseyVectorBrush.generated.h"
 
@@ -54,7 +53,7 @@ struct ODYSSEYVECTOR_API FOdysseyVectorBrush
              , meta = ( ToolTip = "Revert" ) )
     bool Revert;
 
-    static void MakeDemoBrush( const std::list<FOdysseyVectorObject*>& iObjectList
+    static void MakeDemoBrush( const TArray<FOdysseyVectorObject*>& iObjectList
                              , const FBox2D& iBoundingBox );
     static FOdysseyVectorBrush* GetDemoBrush();
     void Draw( BLContext* iBLContext
@@ -103,7 +102,7 @@ struct ODYSSEYVECTOR_API FOdysseyVectorBrush
     }
 
     FOdysseyVectorBrush( FOdysseyVectorObject* iOwner // can be NULL
-                       , const std::list<FOdysseyVectorObject*>& iObjectList
+                       , const TArray<FOdysseyVectorObject*>& iObjectList
                        , const FBox2D& iBoundingBox );
 
 
@@ -121,5 +120,5 @@ struct ODYSSEYVECTOR_API FOdysseyVectorBrush
         //UTexture2D* texture;
         FOdysseyVectorObject* owner;
         // Experimental. Vector brush
-        std::vector<FOdysseyVectorBrushObject*> brushObjectArray;
+        TArray<FOdysseyVectorBrushObject*> brushObjectArray;
 };
