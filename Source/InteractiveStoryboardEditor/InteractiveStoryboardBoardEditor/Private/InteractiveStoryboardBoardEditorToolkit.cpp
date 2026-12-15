@@ -9,7 +9,6 @@
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/Commands/UICommandList.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
-#include "Framework/MultiBox/MultiBoxExtender.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "GraphEditAction.h"
 #include "GraphEditor.h"
@@ -21,9 +20,12 @@
 #include "ScopedTransaction.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Docking/SDockTab.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Navigation/SBreadcrumbTrail.h"
 #include "Widgets/Notifications/SNotificationList.h"
+#include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
 #include "Graph/InteractiveStoryboardBoardGraph.h"
@@ -117,8 +119,6 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
 
     const TSharedRef<FTabManager::FLayout> Layout = CreateLayout();
     InitAssetEditor( Mode, InToolkitHost, ToolkitName, Layout, /* bCreateDefaultStandaloneMenu */ true, /* bCreateDefaultToolbar */ true, InRootBoard );
-
-    ExtendToolbar();
 }
 
 TSharedRef<FInteractiveStoryboardBoardEditorViewModel>
@@ -368,7 +368,35 @@ FInteractiveStoryboardBoardEditorToolkit::SpawnGraphTab( const FSpawnTabArgs& Ar
     return SNew( SDockTab )
         .Label( LOCTEXT( "tab.graph", "Graph" ) )
         [
-            GraphEditorBox.ToSharedRef()
+            SNew( SVerticalBox )
+            + SVerticalBox::Slot()
+            .AutoHeight()
+            [
+                // Bar of the graph: the path of the entered boards on the right, the left is free for the options of the graph
+                SNew( SBorder )
+                .BorderImage( FAppStyle::GetBrush( "Brushes.Panel" ) )
+                .Padding( FMargin( 4.f, 2.f ) )
+                [
+                    SNew( SHorizontalBox )
+                    + SHorizontalBox::Slot()
+                    .FillWidth( 1.f )
+                    [
+                        SNew( SSpacer )
+                    ]
+                    + SHorizontalBox::Slot()
+                    .AutoWidth()
+                    .HAlign( HAlign_Right )
+                    .VAlign( VAlign_Center )
+                    [
+                        Breadcrumb.ToSharedRef()
+                    ]
+                ]
+            ]
+            + SVerticalBox::Slot()
+            .FillHeight( 1.f )
+            [
+                GraphEditorBox.ToSharedRef()
+            ]
         ];
 }
 
@@ -495,29 +523,6 @@ FInteractiveStoryboardBoardEditorToolkit::OpenNode( const FInteractiveStoryboard
         Notification.ExpireDuration = 4.f;
         FSlateNotificationManager::Get().AddNotification( Notification );
     }
-}
-
-void
-FInteractiveStoryboardBoardEditorToolkit::ExtendToolbar()
-{
-    const TSharedRef<FExtender> ToolbarExtender = MakeShared<FExtender>();
-    ToolbarExtender->AddToolBarExtension( "Asset", EExtensionHook::After, GetToolkitCommands(), FToolBarExtensionDelegate::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::FillNavigationToolbar ) );
-    AddToolbarExtender( ToolbarExtender );
-
-    RegenerateMenusAndToolbars();
-}
-
-void
-FInteractiveStoryboardBoardEditorToolkit::FillNavigationToolbar( FToolBarBuilder& ToolbarBuilder )
-{
-    ToolbarBuilder.BeginSection( "InteractiveStoryboardBoardNavigation" );
-    ToolbarBuilder.AddWidget(
-        SNew( SBox )
-        .VAlign( VAlign_Center )
-        [
-            Breadcrumb.ToSharedRef()
-        ] );
-    ToolbarBuilder.EndSection();
 }
 
 void

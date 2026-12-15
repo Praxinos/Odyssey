@@ -13,7 +13,6 @@
 class FUICommandList;
 class IDetailsView;
 template<typename ItemType> class SBreadcrumbTrail;
-class FToolBarBuilder;
 class SBox;
 class SDockTab;
 class SGraphEditor;
@@ -68,9 +67,10 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  * view-model: the board the editor is opened on (the root board), or
  * a board played by a board panel, entered by a double click on the
  * panel. The Graph tab is unique: it shows the graph of the focused
- * board, and each visited board keeps its graph and its view. The
- * toolbar shows the path of the entered boards, to go back to one of
- * them; a star follows the name of a modified board of the path.
+ * board, and each visited board keeps its graph and its view. Above
+ * the graph, on the right, the tab shows the path of the entered
+ * boards, to go back to one of them; a star follows the name of a
+ * modified board of the path.
  * The visited boards are not registered as edited by the editor, so
  * they can still be opened in their own editor; they are saved with
  * the root board when they are modified.
@@ -122,7 +122,7 @@ public:
     TSharedPtr<SInteractiveStoryboardBoardNodeList> GetBoardNodeList() const;
 
     /**
-     * Return the text of a board of the path of the toolbar: its name
+     * Return the text of a board of the path of the Graph tab: its name
      * (see FInteractiveStoryboardBoardEditorViewModel::GetFocusName()),
      * followed by a star when the board is modified and not saved.
      *
@@ -187,7 +187,7 @@ private:
     /** Create a tab without content yet, displaying a message. */
     TSharedRef<SDockTab> SpawnPlaceholderTab( const FSpawnTabArgs& Args, FText Label, FText Message );
 
-    /** Create the Graph tab. */
+    /** Create the Graph tab: a bar with the path of the entered boards, above the graph editor of the focused board. */
     TSharedRef<SDockTab> SpawnGraphTab( const FSpawnTabArgs& Args );
 
     /** Create the Details tab. */
@@ -208,22 +208,16 @@ private:
      */
     void ShowFocusedGraph();
 
-    /** Show the focused board in the tabs and in the toolbar, after another board is focused. */
+    /** Show the focused board in the tabs and in the path of the Graph tab, after another board is focused. */
     void HandleViewModelFocusChanged();
 
     /** Enter the board played by a board panel, after a double click on its node. */
     void HandleNodeDoubleClicked( UEdGraphNode* Node );
 
-    /** Add the path of the entered boards to the toolbar. */
-    void ExtendToolbar();
-
-    /** Fill the part of the toolbar about the navigation between the boards. */
-    void FillNavigationToolbar( FToolBarBuilder& ToolbarBuilder );
-
-    /** Make the path of the toolbar match the boards entered from the root board. */
+    /** Make the path of the Graph tab match the boards entered from the root board. */
     void RefreshBreadcrumb();
 
-    /** Focus again a board of the path of the toolbar. */
+    /** Focus again a board of the path of the Graph tab. */
     void HandleCrumbClicked( const int32& Depth );
 
     /** Give the selection of the focused graph editor to the view-model. */
@@ -371,7 +365,7 @@ private:
     /** Content of the Graph tab, holding the graph editor of the focused board. */
     TSharedPtr<SBox> GraphEditorBox;
 
-    /** Path of the boards entered from the root board, in the toolbar. */
+    /** Path of the boards entered from the root board, above the graph in the Graph tab. */
     TSharedPtr<SBreadcrumbTrail<int32>> Breadcrumb;
 
     /**
