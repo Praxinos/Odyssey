@@ -155,8 +155,7 @@ public:
 
     UPROPERTY( EditAnywhere
              , NoClear
-             , Category = PaintBucketTool
-             , meta = ( NoResetToDefault ) )
+             , Category = PaintBucketTool )
     UMaterialInterface* MaterialInterface;
 
 protected:

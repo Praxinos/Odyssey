@@ -129,6 +129,8 @@ protected:
                    , const FArianePointerState& State
                    , bool bInteractive );
 
+    // During a gesture, the mode frozen at mouse down (the one the gesture applies), otherwise the current one
+    EArianePathEditToolEditionMode GetDisplayedEditionMode();
     FArianeEditorHUD::FDrawingFlags EditonModeToHUDDrawingFlags();
     FPickingFlags EditonModeToPickingFlags();
 

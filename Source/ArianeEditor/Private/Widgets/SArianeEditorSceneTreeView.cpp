@@ -18,6 +18,7 @@
 // Unreal Headers
 #include "Editor.h"
 #include "Framework/Commands/GenericCommands.h"
+#include "ScopedTransaction.h"
 
 
 #define LOCTEXT_NAMESPACE "ArianeEditor"
@@ -317,10 +318,12 @@ SArianeEditorSceneTreeView::OnSelectionChanged( TSharedPtr<FSceneTreeViewItem> I
         // only if the action is interactive (user action via GUI)
         if ( SelectInfo != ESelectInfo::Type::Direct )
         {
-            // needed for valid GUndo pointer
-            ////GEditor->BeginTransaction(LOCTEXT("vector-scene-tree-view.transaction.selection-changed","Selection Changed"));
+            FScopedTransaction Transaction( LOCTEXT( "vector-scene-tree-view.transaction.selection-changed", "Selection Changed" ) );
 
             TArray<TSharedPtr<FSceneTreeViewItem>> selectedItems = GetSelectedItems();
+
+            // Modify( false ): a selection does not dirty the level
+            RootGroup->GetDrawing()->Modify( false );
 
             RootGroup->GetDrawing()->ClearObjectSelection();
 

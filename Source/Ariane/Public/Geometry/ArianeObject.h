@@ -369,6 +369,11 @@ protected:
     UPROPERTY()
     int32 ChildIndex = 0;
 
+    // Transient: neither saved nor copied, but recorded by the transactions so that undo restores the selection.
+    // UArianeDrawing::Reset rebuilds SelectedObjects from it.
+    UPROPERTY( Transient )
+    bool bSelected;
+
 protected:
     // Declared UPROPERTY to prevent GC.
     // Transient because it's rebuilt by UArianeDrawing::Reset: a copy from a template (spawnable, blueprint) still
@@ -385,7 +390,6 @@ protected:
     TArray<FArianeObject*> InvalidatedChildren;
     TArray<FArianeObject*> Children;
     FBox BoundingBox;
-    bool bSelected;
     bool bInvalidatedInParent;
     //FSimpleMulticastDelegate  OnPostInvalidated;
 };

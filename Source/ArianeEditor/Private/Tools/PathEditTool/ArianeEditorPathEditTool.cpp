@@ -108,7 +108,7 @@ UArianeEditorPathEditTool::UArianeEditorPathEditTool()
     , bWidenAllAlong( true )
     , bMouseButtonDown ( false )
     , EditionMode  ( EArianePathEditToolEditionMode::Vertex )
-    , GestureEditionMode ( EArianePathEditToolEditionMode::Vertex )
+    , GestureEditionMode ( EditionMode )
 {
     Icon = FArianeEditorStyle::Get().GetBrush( "ArianeEditor.ToolsTab.PathEdit64");
 
@@ -1288,6 +1288,12 @@ UArianeEditorPathEditTool::OnMouseUp( FEditorViewportClient* ViewportClient
     return false;
 }
 
+EArianePathEditToolEditionMode
+UArianeEditorPathEditTool::GetDisplayedEditionMode()
+{
+    return IsMouseButtonDown() ? GestureEditionMode : EditionMode;
+}
+
 UArianeEditorTool::FPickingFlags
 UArianeEditorPathEditTool::EditonModeToPickingFlags()
 {
@@ -1329,7 +1335,7 @@ UArianeEditorPathEditTool::EditonModeToHUDDrawingFlags()
 {
     FArianeEditorHUD::FDrawingFlags HUDDrawingFlags = Editor->GetHUDDrawingFlags();
 
-    switch( EditionMode )
+    switch( GetDisplayedEditionMode() )
     {
         case EArianePathEditToolEditionMode::Alter :
         case EArianePathEditToolEditionMode::Vertex :
@@ -1435,7 +1441,7 @@ UArianeEditorPathEditTool::DrawToolHUD ( FCanvas* Canvas, IToolsContextRenderAPI
             }
         }
 
-        if( EditionMode == EArianePathEditToolEditionMode::Alter )
+        if( GetDisplayedEditionMode() == EArianePathEditToolEditionMode::Alter )
         {
             // Draw a minus sign
             if( HoveredPoints.Num() )

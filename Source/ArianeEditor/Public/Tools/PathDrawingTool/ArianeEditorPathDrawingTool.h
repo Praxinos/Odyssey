@@ -411,8 +411,7 @@ public:
 
     UPROPERTY( EditAnywhere
              , NoClear
-             , Category = PathDrawingTool
-             , meta = ( NoResetToDefault ) )
+             , Category = PathDrawingTool )
     UMaterialInterface* MaterialInterface;
 
 

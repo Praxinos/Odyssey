@@ -81,7 +81,7 @@ UArianeDrawing::Reset()
 
     // Empty the map before reloading. Each path will populate or increment the attached value.
     UsedMaterials.Empty();
-    // Empty the selection
+    // Empty the selection, rebuilt below from the objects' bSelected (restored by undo, false after a load)
     SelectedObjects.Empty();
 
     for (FInstancedStruct& InstancedStruct : InstancedObjects)
@@ -89,6 +89,11 @@ UArianeDrawing::Reset()
         FArianeObject* Object = InstancedStruct.GetMutablePtr<FArianeObject>();
 
         Object->ResetDrawing( this );
+
+        if( Object->IsSelected() )
+        {
+            SelectedObjects.Add( Object );
+        }
     }
 
     for (FInstancedStruct& InstancedStruct : InstancedObjects)

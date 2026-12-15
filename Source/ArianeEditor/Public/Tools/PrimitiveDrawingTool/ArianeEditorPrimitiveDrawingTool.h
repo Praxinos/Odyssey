@@ -118,8 +118,7 @@ public:
 
     UPROPERTY( EditAnywhere
              , NoClear
-             , Category = PrimitiveDrawingTool
-             , meta = ( NoResetToDefault ) )
+             , Category = PrimitiveDrawingTool )
     UMaterialInterface* MaterialInterface;
 
     //UPROPERTY( EditAnywhere

@@ -143,10 +143,10 @@ FArianeObject::FArianeObject( UArianeDrawing* InDrawing
     , bVisible ( true )
     , bExpanded ( true )
     , AllocationModel ( InAllocationModel  )
+    , bSelected ( false )
     , Drawing( InDrawing )
     , WorldTransformVersion( 0 )
     , BoundingBox( FBox(ForceInit) )
-    , bSelected ( false )
     , bInvalidatedInParent ( false )
 {
 }
@@ -200,7 +200,6 @@ FArianeObject::ResetDrawing( UArianeDrawing* InDrawing )
     InvalidatedChildren.Empty();
     Children.Empty();
     BoundingBox = FBox(ForceInit);
-    bSelected = false;
     //OnPostInvalidated.Clear();
 }
 
