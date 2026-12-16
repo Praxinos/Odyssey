@@ -74,9 +74,6 @@ class ODYSSEYRENDERING_API IOdysseyRenderingAbility
 public:
     DECLARE_MULTICAST_DELEGATE_OneParam(FOnChanged, const FOdysseyRenderingChangedEvent&);
 
-    //Called before OnChanged() is called, so that some part of Odyssey can react prior to other parts (ex: animation Proxy invalidation)
-    static FOnChanged& OnRenderingPreChangedDelegate();
-
     //Called when some data of this object, related with image rendering changed interactively
     static FOnChanged& OnRenderingChangedDelegate();
 

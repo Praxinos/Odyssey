@@ -42,16 +42,6 @@ const FOdysseyRenderContext& FOdysseyRenderPreview::GetContext() const
     return Context;
 }
 
-const FGuid& FOdysseyRenderPreview::GetId() const
-{
-    return Id;
-}
-
-uint64 FOdysseyRenderPreview::GetRevision() const
-{
-    return Revision;
-}
-
 FOdysseyRenderPreview::FOnInvalidated& FOdysseyRenderPreview::OnInvalidated()
 {
     return Invalidated;
@@ -68,7 +58,6 @@ void FOdysseyRenderPreview::SetContext(FOdysseyRenderContext InContext, bool bIn
 
 void FOdysseyRenderPreview::Invalidate(const TArray<FIntRect>& Rects)
 {
-    ++Revision;
     Invalidated.Broadcast(Rects);
 }
 

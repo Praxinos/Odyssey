@@ -36,6 +36,6 @@ children), whose content is the blend of its children. A layer stack is not comp
 
 ## Previews
 
-An `FOdysseyRenderPreview` is a view-local render context, with a revision and an `OnInvalidated(rects)` delegate.
+An `FOdysseyRenderPreview` is a view-local render context, with an `OnInvalidated(rects)` delegate.
 `UOdysseyTextureLayerStack::SetRenderPreview()` and `UOdysseyAnimationPlayer::SetRenderPreview()` make a view render
 with it. The painter editor sources give them the preview of their `FOdysseyRasterEditPreview`.

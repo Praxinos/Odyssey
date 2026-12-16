@@ -32,7 +32,6 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorCutTool : public UOdys
         GENERATED_BODY()
 
     public:
-        static bool DoubleClicked();
         // Destructor
         virtual ~UOdysseyPainterEditorVectorCutTool();
 

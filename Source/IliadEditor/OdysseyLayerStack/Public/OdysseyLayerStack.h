@@ -247,7 +247,6 @@ public:
     float GetTimelineSplitterPosition() const;
 #endif
     UOdysseyLayer* GetLayerRoot() const;
-    TSubclassOf<UOdysseyLayer> GetLayerRootClass() const;
 
 public:
     virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override;
@@ -344,9 +343,6 @@ protected:
 
     UPROPERTY()
     TObjectPtr<UOdysseyLayer> LayerRoot;
-
-    UPROPERTY(Transient)
-    TObjectPtr<UClass> LayerRootClass;
 
 #if WITH_EDITORONLY_DATA
     UPROPERTY(config)

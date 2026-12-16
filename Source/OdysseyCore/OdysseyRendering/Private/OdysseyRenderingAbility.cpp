@@ -38,13 +38,6 @@ FOdysseyRenderingChangedEvent::GetRects() const
 }
 
 IOdysseyRenderingAbility::FOnChanged&
-IOdysseyRenderingAbility::OnRenderingPreChangedDelegate()
-{
-    static FOnChanged onPreChanged;
-    return onPreChanged;
-}
-
-IOdysseyRenderingAbility::FOnChanged&
 IOdysseyRenderingAbility::OnRenderingChangedDelegate()
 {
     static FOnChanged onChanged;
@@ -94,7 +87,6 @@ void
 IOdysseyRenderingAbility::BroadcastValueChange(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags) const
 {
     FOdysseyRenderingChangedEvent eventChanged(EOdysseyRenderingChangeType::Pixels, iFlags, GetRenderingId(), iRects);
-    OnRenderingPreChangedDelegate().Broadcast(eventChanged);
     OnRenderingChangedDelegate().Broadcast(eventChanged);
 }
 
@@ -102,11 +94,6 @@ void
 IOdysseyRenderingAbility::BroadcastCompositionChange(EOdysseyRenderingChangeFlags iFlags) const
 {
     FOdysseyRenderingChangedEvent eventChanged(EOdysseyRenderingChangeType::Composition, iFlags, GetRenderingId(), {});
-    {
-        TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::BroadcastCompositionChange::PreChange);
-        OnRenderingPreChangedDelegate().Broadcast(eventChanged);
-    }
-
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::BroadcastCompositionChange::Change);
         OnRenderingChangedDelegate().Broadcast(eventChanged);

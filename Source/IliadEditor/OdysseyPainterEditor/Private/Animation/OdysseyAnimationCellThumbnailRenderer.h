@@ -14,7 +14,6 @@
 
 class UOdysseyAnimationCell;
 class UTexture2D;
-class IOdysseyImageRenderer;
 
 struct FOdysseyAnimationCellThumbnailTask
 {

@@ -24,7 +24,6 @@
 #include "ScopedTransaction.h"
 #include "Shortcuts/Global/OdysseyPainterEditorGlobalShortcuts.h"
 #include "PropertyHandle.h"
-#include <chrono>
 
 #include "ULISLoaderModule.h"
 
@@ -128,19 +127,6 @@ UOdysseyPainterEditorRasterBaseTool::ExtendMenu(TSharedRef<FExtender> iExtender)
         )
     );
 
-}
-
-//static
-bool
-UOdysseyPainterEditorRasterBaseTool::DoubleClicked()
-{
-    uint64 clickTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    static uint64 previousClickTime = 0;
-    bool doubleClicked = ( ( clickTime - previousClickTime ) < 200 ) ? true : false;
-
-    previousClickTime = clickTime;
-
-    return doubleClicked;
 }
 
 TSharedPtr<SWidget> UOdysseyPainterEditorRasterBaseTool::CreatePropertyWidget(TSharedPtr<class IPropertyHandle> iPropertyHandle, const TSharedPtr<ISinglePropertyView> iView)

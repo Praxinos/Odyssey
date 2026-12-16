@@ -459,13 +459,6 @@ UOdysseyAnimationLayer::GetLighttableImageRenderingComposition(int iFrameIndex) 
     return idComposition;
 }
 
-UOdysseyAnimationLayer::FOnDisplayCellNamesChanged&
-UOdysseyAnimationLayer::OnDisplayCellNamesChanged()
-{
-    static FOnDisplayCellNamesChanged onDisplayCellNamesChanged;
-    return onDisplayCellNamesChanged;
-}
-
 UOdysseyAnimationLayer::FOnCellsChanged&
 UOdysseyAnimationLayer::OnCellsChanged()
 {
@@ -707,12 +700,6 @@ UOdysseyAnimationLayer::GetCellsFrameRanges() const
     }
 
     return mCellsFrameRanges;
-}
-
-void
-UOdysseyAnimationLayer::AddCellInteractive(int Index)
-{
-    AddCellsInteractive(Index);
 }
 
 void
@@ -1174,7 +1161,6 @@ void
 UOdysseyAnimationLayer::SetDisplayCellNames(bool Value)
 {
     bDisplayCellNames = Value;
-    OnDisplayCellNamesChanged().Broadcast(this);
 }
 
 void
