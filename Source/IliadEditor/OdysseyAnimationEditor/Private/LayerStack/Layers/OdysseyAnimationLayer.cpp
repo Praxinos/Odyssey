@@ -93,7 +93,7 @@ UOdysseyAnimationLayer::BuildRenderPipelineInternal(
 
     IOdysseyTextureRenderingAbility::FRenderFunction lighttableRenderFunction;
     if (showLighttable)
-        showLighttable = BuildLighttableRenderPipeline(lighttableRenderFunction, iParents, RenderContext);
+        showLighttable = BuildLighttableRenderPipeline(lighttableRenderFunction, iParents, RenderContext, EffectiveLighttable);
 
     oRenderFunction = [this, renderFunction, showLighttable, lighttablePosition, lighttableRenderFunction](
             FRDGBuilder& iGraphBuilder,
@@ -249,25 +249,15 @@ UOdysseyAnimationLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) 
 bool
 UOdysseyAnimationLayer::BuildLighttableRenderPipeline(
     IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext,
+    const FOdysseyLighttable& EffectiveLighttable
 ) const
 {
     const FOdysseyAnimationRenderContext* AnimationContext = RenderContext ? RenderContext->GetExtension<FOdysseyAnimationRenderContext>() : nullptr;
     const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
-    const FOdysseyLayerStackRenderContext* LayerContext = RenderContext ? RenderContext->GetExtension<FOdysseyLayerStackRenderContext>() : nullptr;
-    const FOdysseyLayerPropertiesOverride* LayerOverride = LayerContext ? LayerContext->Find(GetRenderingId()) : nullptr;
-    const FOdysseyLighttable EffectiveLighttable = LayerOverride && LayerOverride->Lighttable ? *LayerOverride->Lighttable : Lighttable;
+    // The keys are rendered with the overrides of the request, as final renders: a key never shows its own lighttable.
     FOdysseyRenderContext LighttableContext = RenderContext ? *RenderContext : FOdysseyRenderContext();
     LighttableContext.Type = EOdysseyRenderingType::Render;
-    FOdysseyLayerStackRenderContext& LighttableLayerContext = LighttableContext.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
-    LighttableLayerContext.bLighttablePass = true;
-    for (TMap<FGuid, FOdysseyRenderOverride>::TIterator OverrideIt = LighttableContext.Overrides.CreateIterator(); OverrideIt; ++OverrideIt)
-    {
-        if (!LighttableLayerContext.Find(OverrideIt.Key()))
-        {
-            OverrideIt.RemoveCurrent();
-        }
-    }
     UOdysseyAnimationCell* cell = GetCellAtFrame(Frame.Value);
     if (!cell)
         return false;

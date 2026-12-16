@@ -145,10 +145,8 @@ bool FOdysseyTextureRenderContextCopyTest::RunTest(const FString& Parameters)
     FOdysseyLayerStackRenderContext& Extension = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
     // Every member away from its default value, so that a member Clone() forgets reads as its default.
     Extension.bUseDisplayOnlyCurrentLayer = false;
-    Extension.bLighttablePass = true;
     FOdysseyLayerPropertiesOverride& LayerOverride = Extension.Overrides.FindOrAdd(Id);
     LayerOverride.Opacity = 0.25f;
-    LayerOverride.bApplyToLighttable = true;
 
     FOdysseyRenderContext ContextCopy = Context;
     if (!TestNotNull(TEXT("The copy holds the extension"), ContextCopy.GetExtension<FOdysseyLayerStackRenderContext>()))
@@ -157,16 +155,13 @@ bool FOdysseyTextureRenderContextCopyTest::RunTest(const FString& Parameters)
     }
     FOdysseyLayerStackRenderContext* Copy = &ContextCopy.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
     TestFalse(TEXT("The copy keeps bUseDisplayOnlyCurrentLayer"), Copy->bUseDisplayOnlyCurrentLayer);
-    TestTrue(TEXT("The copy keeps bLighttablePass"), Copy->bLighttablePass);
     const FOdysseyLayerPropertiesOverride* CopiedOverride = Copy->Overrides.Find(Id);
     if (TestNotNull(TEXT("The copy keeps the overrides"), CopiedOverride))
     {
         TestTrue(TEXT("The copied override keeps its opacity"), CopiedOverride->Opacity.IsSet() && FMath::IsNearlyEqual(CopiedOverride->Opacity.GetValue(), 0.25f));
-        TestTrue(TEXT("The copied override keeps bApplyToLighttable"), CopiedOverride->bApplyToLighttable);
     }
 
     Copy->bUseDisplayOnlyCurrentLayer = true;
-    Copy->bLighttablePass = false;
     Copy->Overrides.Reset();
     const FOdysseyLayerStackRenderContext* Original = Context.GetExtension<FOdysseyLayerStackRenderContext>();
     if (!TestNotNull(TEXT("The original keeps its extension"), Original))
@@ -174,7 +169,6 @@ bool FOdysseyTextureRenderContextCopyTest::RunTest(const FString& Parameters)
         return false;
     }
     TestFalse(TEXT("Changing the copy leaves bUseDisplayOnlyCurrentLayer of the original unchanged"), Original->bUseDisplayOnlyCurrentLayer);
-    TestTrue(TEXT("Changing the copy leaves bLighttablePass of the original unchanged"), Original->bLighttablePass);
     TestNotNull(TEXT("Changing the copy leaves the overrides of the original unchanged"), Original->Overrides.Find(Id));
     return true;
 }

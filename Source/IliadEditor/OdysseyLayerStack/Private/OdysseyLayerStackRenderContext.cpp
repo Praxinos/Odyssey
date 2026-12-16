@@ -14,13 +14,11 @@ TUniquePtr<IOdysseyRenderContextExtension> FOdysseyLayerStackRenderContext::Clon
 {
     TUniquePtr<FOdysseyLayerStackRenderContext> Copy = MakeUnique<FOdysseyLayerStackRenderContext>();
     Copy->Overrides = Overrides;
-    Copy->bLighttablePass = bLighttablePass;
     Copy->bUseDisplayOnlyCurrentLayer = bUseDisplayOnlyCurrentLayer;
     return Copy;
 }
 
 const FOdysseyLayerPropertiesOverride* FOdysseyLayerStackRenderContext::Find(const FGuid& Id) const
 {
-    const FOdysseyLayerPropertiesOverride* LayerOverride = Overrides.Find(Id);
-    return LayerOverride && (!bLighttablePass || LayerOverride->bApplyToLighttable) ? LayerOverride : nullptr;
+    return Overrides.Find(Id);
 }

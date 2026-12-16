@@ -34,6 +34,27 @@ children), whose content is the blend of its children. A layer stack is not comp
   - `FOdysseyLayerStackRenderContext`: overrides of the properties of layers (visibility, opacity, blending, lighttable)
     for one request, without changing the layers.
 
+The lighttable keys of an animation layer are rendered with the overrides of the request: a cell that has an override
+is rendered with it wherever it is shown, as the current cell or as a lighttable key.
+
+### Rendering something else than the asset
+
+A request changes what is rendered without changing the asset. Each override is found by the rendering id of its node:
+
+```cpp
+FOdysseyRenderContext Context;
+
+// Render a layer hidden, and another one at half opacity.
+FOdysseyLayerStackRenderContext& LayerStackContext = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
+LayerStackContext.Overrides.FindOrAdd(HiddenLayer->GetRenderingId()).bVisible = false;
+LayerStackContext.Overrides.FindOrAdd(DimmedLayer->GetRenderingId()).Opacity = 0.5f;
+
+// Replace the content of a raster layer or cell by another render.
+Context.Overrides.FindOrAdd(RasterLayer->GetRenderingId()).ContentReplacement = MyRenderFunction;
+
+LayerStack->Render_GameThread(RenderTarget, EOdysseyRenderingType::Render, &Context);
+```
+
 ## Previews
 
 An `FOdysseyRenderPreview` is a view-local render context, with an `OnInvalidated(rects)` delegate.

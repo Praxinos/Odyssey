@@ -21,9 +21,6 @@ struct ODYSSEYLAYERSTACK_API FOdysseyLayerPropertiesOverride
 
     /** Replaces the lighttable of an animation layer. */
     TSharedPtr<const FOdysseyLighttable> Lighttable;
-
-    /** When false, the override is ignored while the lighttable keys of the layer are rendered (see bLighttablePass). */
-    bool bApplyToLighttable = false;
 };
 
 /**
@@ -39,14 +36,11 @@ struct ODYSSEYLAYERSTACK_API FOdysseyLayerStackRenderContext : IOdysseyRenderCon
 
     virtual TUniquePtr<IOdysseyRenderContextExtension> Clone() const override;
 
-    /** Returns the override of a layer, by its rendering id; null when none applies, e.g. during a lighttable pass. */
+    /** Returns the override of a layer, by its rendering id; null when the request has none. */
     const FOdysseyLayerPropertiesOverride* Find(const FGuid& Id) const;
 
     /** The overrides, by rendering id of the layer. */
     TMap<FGuid, FOdysseyLayerPropertiesOverride> Overrides;
-
-    /** True while the lighttable keys are rendered: only overrides with bApplyToLighttable apply. */
-    bool bLighttablePass = false;
 
     /** False to ignore the "display only the current layer" option of the stack, e.g. to render every layer at full opacity. */
     bool bUseDisplayOnlyCurrentLayer = true;

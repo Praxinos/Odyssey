@@ -270,9 +270,13 @@ public:
     virtual bool IsRowVisible(FName iSubRowName) const override;
     virtual void PostTransacted(const FTransactionObjectEvent& iTransactionEvent) override;
 private:
-    /** Builds the surrounding animation keys using the request's frame. */
+    /**
+     * Builds the surrounding animation keys using the request's frame. The keys are rendered with the overrides of the request.
+     * @param EffectiveLighttable The lighttable to render: the one of the request when it overrides it, else the one of the layer.
+     */
     bool BuildLighttableRenderPipeline(FRenderFunction& oRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const;
+        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext,
+        const FOdysseyLighttable& EffectiveLighttable) const;
     TArray<FOdysseyRenderingCompositionEntry> GetLighttableImageRenderingComposition(int iFrameIndex) const;
 
 protected:

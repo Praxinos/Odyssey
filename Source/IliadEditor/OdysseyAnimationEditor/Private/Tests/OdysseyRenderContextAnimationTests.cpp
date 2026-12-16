@@ -143,9 +143,9 @@ bool CheckExportedFill(FAutomationTestBase& Test, FStringView What, const FStrin
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextLighttablePreviewTest, "Odyssey.Animation.RenderContext.LighttablePreviewOptIn",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextLighttablePreviewTest, "Odyssey.Animation.RenderContext.LighttableKeysFollowOverrides",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-/** The decorator of a cell, e.g. its edit preview, applies to the lighttable keys showing the cell only when its override opts in. */
+/** The override of a cell, e.g. its edit preview, also applies when the cell is rendered as a lighttable key. */
 bool FOdysseyRenderContextLighttablePreviewTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::RenderContextAnimationTests;
@@ -183,17 +183,7 @@ bool FOdysseyRenderContextLighttablePreviewTest::RunTest(const FString& Paramete
         return false;
     }
 
-    TestEqual(TEXT("The preview is excluded from the lighttable by default"), DecoratorCalls, 0);
-
-    FOdysseyLayerStackRenderContext& PreviewLayerStackContext = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
-    PreviewLayerStackContext.Overrides.FindOrAdd(FirstId).bApplyToLighttable = true;
-    const bool bRebuilt = Animation->BuildRenderPipeline(Draw, {}, &Context);
-    if (!TestTrue(TEXT("Build the render with the preview applied to the lighttable"), bRebuilt))
-    {
-        return false;
-    }
-
-    TestEqual(TEXT("The preview applies to the lighttable key showing its cell"), DecoratorCalls, 1);
+    TestEqual(TEXT("The override applies to the lighttable key showing its cell"), DecoratorCalls, 1);
     return true;
 }
 
