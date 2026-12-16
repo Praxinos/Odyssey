@@ -25,11 +25,11 @@ class FOdysseyTileAtlasTexture
 {
 public:
     /** Creates the texture of an atlas of at least InNumTiles slots, on the render thread; InNumTiles is 1 or more. */
-    FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList, uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles,
+    FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList, int32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles,
         EOdysseyTileAtlasUsage InUsage = EOdysseyTileAtlasUsage::Creation);
 
     /** Returns the description of the texture the constructor creates for the same arguments, e.g. to size it first; InNumTiles is 1 or more. */
-    static FRHITextureCreateDesc GetTextureDesc(uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, EOdysseyTileAtlasUsage InUsage);
+    static FRHITextureCreateDesc GetTextureDesc(int32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, EOdysseyTileAtlasUsage InUsage);
 
     /** Returns the GPU memory a texture of this description takes; at least its texels. */
     static uint64 GetSizeInBytes(const FRHITextureCreateDesc& InDesc);

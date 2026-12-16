@@ -52,7 +52,7 @@ FOdysseyTileGPUCache::AddPending(const FKey& InKey, TSharedFuture<TSharedPtr<FOd
 }
 
 void
-FOdysseyTileGPUCache::UploadBatch(uint32 InTileSize, EPixelFormat InFormat, TArray<FUpload> InUploads)
+FOdysseyTileGPUCache::UploadBatch(int32 InTileSize, EPixelFormat InFormat, TArray<FUpload> InUploads)
 {
     ENQUEUE_RENDER_COMMAND(FOdysseyTileGPUCache_UploadBatch)(
         [
@@ -513,7 +513,7 @@ FOdysseyTileGPUCache::TryPublish(uint64 InStartRevision, TMap<FKey, FCachedTile>
 }
 
 uint32
-FOdysseyTileGPUCache::GetMaxTilesPerAtlas(uint32 InTileSize, EPixelFormat InFormat) const
+FOdysseyTileGPUCache::GetMaxTilesPerAtlas(int32 InTileSize, EPixelFormat InFormat) const
 {
     FScopeLock Lock(&Mutex);
     const uint64 BytesPerTile = uint64(InTileSize) * InTileSize * GPixelFormats[InFormat].BlockBytes;
@@ -560,7 +560,7 @@ END_SHADER_PARAMETER_STRUCT()
 
 //static
 void
-FOdysseyTileGPUCache::AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint InTilePositionInAtlas, uint32 InTileSize, FSharedBuffer InBuffer)
+FOdysseyTileGPUCache::AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint InTilePositionInAtlas, int32 InTileSize, FSharedBuffer InBuffer)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileGPUCache::AddWriteTilePass);
 

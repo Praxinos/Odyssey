@@ -117,7 +117,7 @@ public:
         UTexture* InTexture,
         FIntRect InRect,
         FIntPoint InPosition,
-        uint32 InTileSize,
+        int32 InTileSize,
         EPixelFormat InTileFormat,
         const FGetExistingTileId& InGetExistingTileId = FGetExistingTileId()
     );
@@ -127,7 +127,7 @@ public:
         UTexture* InTexture,
         TConstArrayView<FIntRect> InRects,
         FIntPoint InOffset,
-        uint32 InTileSize,
+        int32 InTileSize,
         EPixelFormat InTileFormat,
         const FGetExistingTileId& InGetExistingTileId = FGetExistingTileId()
     );
@@ -147,7 +147,7 @@ public:
         const FOdysseyTileWriteSource& InSource,
         TConstArrayView<FIntRect> InRects,
         FIntPoint InOffset,
-        uint32 InTileSize,
+        int32 InTileSize,
         EPixelFormat InTileFormat,
         const FGetExistingTileId& InGetExistingTileId = FGetExistingTileId()
     );
@@ -170,7 +170,7 @@ public:
      * @return For each tile coordinate the area touches, its new tile; an invalid id for an empty tile.
      *         Empty when InTileSize is invalid, InSize is not positive, InPixels is too short or InTileFormat is unsupported.
      */
-    TArray<FCreatedTile> CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, uint32 InTileSize, EPixelFormat InTileFormat);
+    TArray<FCreatedTile> CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, int32 InTileSize, EPixelFormat InTileFormat);
 
     /**
      * Returns a future of the texture of each id of InTileIds at InTileSize and InTileFormat, in order. A future holds a
@@ -180,7 +180,7 @@ public:
      * Does not wait for queued render commands: consume the futures in a render command queued after this call, or once
      * IsReady(). The pixels of an evicted tile may be decompressed or read from the disk cache synchronously.
      */
-    TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const;
+    TArray<TSharedFuture<TSharedPtr<FTileTextureHandle>>> GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, int32 InTileSize, EPixelFormat InTileFormat) const;
 
     /** Blocking game-thread access for serialization; may wait for GPU readback, compression and disk I/O.
      * Returns true with a null buffer for an empty tile, and false on a data retrieval error. */

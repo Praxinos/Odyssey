@@ -28,7 +28,7 @@ public:
     struct FKey
     {
         /** Creates the key of the texture of InTileData at InTileSize and InFormat. */
-        FKey(const FOdysseyTileData* InTileData, uint32 InTileSize, EPixelFormat InFormat)
+        FKey(const FOdysseyTileData* InTileData, int32 InTileSize, EPixelFormat InFormat)
             : TileData(InTileData), TileSize(InTileSize), Format(InFormat)
         {
         }
@@ -36,7 +36,7 @@ public:
         /** The tile data whose pixels the texture holds; the tile data store keeps it alive for the session. */
         const FOdysseyTileData* TileData;
         /** The width and height of the tile, in pixels. */
-        uint32 TileSize;
+        int32 TileSize;
         /** The pixel format of the texture. */
         EPixelFormat Format;
 
@@ -79,7 +79,7 @@ public:
      * one when the budget left no room. Every upload has InTileSize and InFormat, and its buffer holds exactly
      * InTileSize x InTileSize pixels of InFormat in bytes. Game thread.
      */
-    void UploadBatch(uint32 InTileSize, EPixelFormat InFormat, TArray<FUpload> InUploads);
+    void UploadBatch(int32 InTileSize, EPixelFormat InFormat, TArray<FUpload> InUploads);
 
     /** Caches InHandle as the texture of InKey, unless the budget is 0 or InKey is cached; the upload of InKey is no longer pending. Render thread. */
     void Add(const FKey& InKey, TSharedPtr<FOdysseyTileTextureHandle> InHandle);
@@ -100,7 +100,7 @@ public:
     void Maintain(FRHICommandListImmediate& RHICmdList);
 
     /** Returns the number of tiles of InTileSize and InFormat an upload atlas holds at most: a power of two within the budget. */
-    uint32 GetMaxTilesPerAtlas(uint32 InTileSize, EPixelFormat InFormat) const;
+    uint32 GetMaxTilesPerAtlas(int32 InTileSize, EPixelFormat InFormat) const;
 
     /** Returns the number of atlases the cached textures use. For tests. */
     int32 GetNumAtlasesForTests() const;
@@ -134,7 +134,7 @@ private:
     struct FGroup
     {
         /** The width and height of the tiles, in pixels. */
-        uint32 TileSize;
+        int32 TileSize;
         /** The pixel format of the tiles. */
         EPixelFormat Format;
         /** The number of tiles of a full cache page. */
@@ -227,7 +227,7 @@ private:
     bool TryPublish(uint64 InStartRevision, TMap<FKey, FCachedTile>& InOutPacked);
 
     /** Adds to GraphBuilder a pass writing the InTileSize x InTileSize pixels of InBuffer into OutAtlasTexture at InTilePositionInAtlas. */
-    static void AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint InTilePositionInAtlas, uint32 InTileSize, FSharedBuffer InBuffer);
+    static void AddWriteTilePass(FRDGBuilder& GraphBuilder, FRDGTextureRef OutAtlasTexture, FIntPoint InTilePositionInAtlas, int32 InTileSize, FSharedBuffer InBuffer);
 
 private:
     /** Counts the cached tiles, their bytes and the uploads. */

@@ -28,7 +28,7 @@ FOdysseyTileReader::FOdysseyTileReader(const FOdysseyTileTable& InTable, FOdysse
 // FOdysseyTileGPUCache::UploadBatch() requires, and a creation texture of another geometry is never returned; the
 // mismatches known on the game thread are logged once per call.
 TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>>
-FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const
+FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, int32 InTileSize, EPixelFormat InTileFormat) const
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileReader::GetTileTextures);
 
@@ -114,12 +114,12 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
 
     if (NumMismatchedTiles > 0)
     {
-        UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: %d tiles do not hold the %llu bytes of %ux%u pixels of %ls.", NumMismatchedTiles, ExpectedTileBytes, InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
+        UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: %d tiles do not hold the %llu bytes of %dx%d pixels of %ls.", NumMismatchedTiles, ExpectedTileBytes, InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
     }
 
     if (NumMismatchedCreationTextures > 0)
     {
-        UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: %d tiles are drawn in textures of another size or format than %ux%u pixels of %ls.", NumMismatchedCreationTextures, InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
+        UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: %d tiles are drawn in textures of another size or format than %dx%d pixels of %ls.", NumMismatchedCreationTextures, InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
     }
 
     if (!Uploads.IsEmpty())
@@ -134,7 +134,7 @@ FOdysseyTileReader::GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, u
 // fulfils the promise without blocking, and a copy of the future keeps its shared state alive independently of InTile.
 // The geometry of a pending creation texture is only known once the producer ran, so the render command checks it.
 FOdysseyTileReader::ETextureRequest
-FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, uint32 InTileSize, EPixelFormat InTileFormat, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise)
+FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, int32 InTileSize, EPixelFormat InTileFormat, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise)
 {
     if (!InTile.CreationTexture.IsValid())
     {
@@ -151,7 +151,7 @@ FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, uint3
                 const TSharedPtr<FOdysseyTileTextureHandle>& PendingHandle = PendingTexture.Get();
                 if (PendingHandle.IsValid() && !HasGeometry(*PendingHandle, InTileSize, InTileFormat))
                 {
-                    UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: a tile is drawn in a texture of another size or format than %ux%u pixels of %ls.", InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
+                    UE_LOGF(LogOdysseyTileManager, Error, "GetTileTextures: a tile is drawn in a texture of another size or format than %dx%d pixels of %ls.", InTileSize, InTileSize, GPixelFormats[InTileFormat].Name);
                     Promise.SetValue(TSharedPtr<FOdysseyTileTextureHandle>());
                     return;
                 }
@@ -178,7 +178,7 @@ FOdysseyTileReader::ResolveFromCreationTexture(const FOdysseyTile& InTile, uint3
 }
 
 bool
-FOdysseyTileReader::HasGeometry(const FOdysseyTileTextureHandle& InHandle, uint32 InTileSize, EPixelFormat InTileFormat)
+FOdysseyTileReader::HasGeometry(const FOdysseyTileTextureHandle& InHandle, int32 InTileSize, EPixelFormat InTileFormat)
 {
     const FTextureRHIRef TextureRHI = InHandle.GetTextureRHI();
     if (!TextureRHI)
@@ -188,8 +188,7 @@ FOdysseyTileReader::HasGeometry(const FOdysseyTileTextureHandle& InHandle, uint3
 
     const FIntRect SlotRect = InHandle.GetRectInTexture();
     const FIntPoint SlotSize = SlotRect.Size();
-    const int32 TileSizeInPixels = static_cast<int32>(InTileSize);
-    const FIntPoint RequestedSize(TileSizeInPixels, TileSizeInPixels);
+    const FIntPoint RequestedSize(InTileSize, InTileSize);
     return SlotSize == RequestedSize && TextureRHI->GetFormat() == InTileFormat;
 }
 

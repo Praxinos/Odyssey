@@ -29,5 +29,5 @@ struct FTileBuffer
  * area are transparent. InPosition is a multiple of InTileSize, which is valid, InSize is positive, InPixels holds the
  * whole area and InTileFormat is PF_R8G8B8A8, PF_FloatRGBA or PF_A32B32G32R32F.
  */
-[[nodiscard]] TArray<FTileBuffer> CreateTileBuffers(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, uint32 InTileSize, EPixelFormat InTileFormat);
+[[nodiscard]] TArray<FTileBuffer> CreateTileBuffers(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, int32 InTileSize, EPixelFormat InTileFormat);
 }

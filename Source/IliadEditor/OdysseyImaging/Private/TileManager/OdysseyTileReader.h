@@ -26,7 +26,7 @@ public:
     FOdysseyTileReader(const FOdysseyTileTable& InTable, FOdysseyTileGPUCache& InGPUCache, FOdysseyTileManagerStats& InStats);
 
     /** Returns the textures of InTileIds, as FOdysseyTileManager::GetTileTextures() states. */
-    TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>> GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const;
+    TArray<TSharedFuture<TSharedPtr<FOdysseyTileTextureHandle>>> GetTileTextures(TConstArrayView<FOdysseyTileId> InTileIds, int32 InTileSize, EPixelFormat InTileFormat) const;
 
 private:
     /** Whether a step of GetTileTextures settled the promise or future of a request. */
@@ -48,10 +48,10 @@ private:
      * holds a null handle. A pending creation texture of another size or format resolves to a null handle, with an error
      * logged on the render thread.
      */
-    static ETextureRequest ResolveFromCreationTexture(const FOdysseyTile& InTile, uint32 InTileSize, EPixelFormat InTileFormat, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise);
+    static ETextureRequest ResolveFromCreationTexture(const FOdysseyTile& InTile, int32 InTileSize, EPixelFormat InTileFormat, FScopeLock& InOutTileLock, TPromise<TSharedPtr<FOdysseyTileTextureHandle>>& InOutPromise);
 
     /** Returns whether InHandle designates a slot of InTileSize pixels in a texture of InTileFormat. */
-    static bool HasGeometry(const FOdysseyTileTextureHandle& InHandle, uint32 InTileSize, EPixelFormat InTileFormat);
+    static bool HasGeometry(const FOdysseyTileTextureHandle& InHandle, int32 InTileSize, EPixelFormat InTileFormat);
 
     /**
      * Resolves the request of InKey from GPUCache: fulfils InOutPromise with a cached texture, or replaces

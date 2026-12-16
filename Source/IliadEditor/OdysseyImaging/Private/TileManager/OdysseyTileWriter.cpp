@@ -56,9 +56,9 @@ namespace UE::Odyssey::TileWriter::Private
         const void* Data = InPixelsReadback.Readback->Lock(Width, &Height);
         const uint64 BytesPerTextureRow = uint64(Width) * InPixelsReadback.BytesPerPixel;
 
-        const uint64 BufferSize = InPixelsReadback.TileSize * InPixelsReadback.TileSize * InPixelsReadback.BytesPerPixel;
+        const uint64 BufferSize = uint64(InPixelsReadback.TileSize) * InPixelsReadback.TileSize * InPixelsReadback.BytesPerPixel;
         FUniqueBuffer TileBuffer = FUniqueBuffer::Alloc(BufferSize);
-        for (uint32 Row = 0; Row < InPixelsReadback.TileSize; ++Row)
+        for (int32 Row = 0; Row < InPixelsReadback.TileSize; ++Row)
         {
             const uint8* Source =
                 static_cast<const uint8*>(Data)
@@ -86,7 +86,7 @@ FOdysseyTileWriter::CreateOrUpdateTiles(
     const FOdysseyTileWriteSource& InSource,
     TConstArrayView<FIntRect> InRects,
     FIntPoint InOffset,
-    uint32 InTileSize,
+    int32 InTileSize,
     EPixelFormat InTileFormat,
     const FOdysseyGetExistingTileId& InGetExistingTileId
 )
@@ -101,7 +101,7 @@ FOdysseyTileWriter::CreateOrUpdateTiles(
 
     if (!Odyssey::TileUtils::IsValidTileSize(InTileSize))
     {
-        UE_LOGF(LogOdysseyTileManager, Warning, "Cannot create tiles of invalid size %u.", InTileSize);
+        UE_LOGF(LogOdysseyTileManager, Warning, "Cannot create tiles of invalid size %d.", InTileSize);
         return {};
     }
 
@@ -133,14 +133,13 @@ FOdysseyTileWriter::CreateOrUpdateTiles(
 }
 
 TArray<FOdysseyTileWriter::FTileToCreate>
-FOdysseyTileWriter::SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, uint32 InTileSize)
+FOdysseyTileWriter::SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, int32 InTileSize)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::SplitIntoTileDraws);
 
     // TileIndices maps each tile coordinate to its entry, so that the rects touching one tile add their draws to it.
     const FIntRect SourceBounds(FIntPoint::ZeroValue, InSourceExtent);
-    const int32 TileSizeInPixels = static_cast<int32>(InTileSize);
-    const FIntPoint TileExtent(TileSizeInPixels, TileSizeInPixels);
+    const FIntPoint TileExtent(InTileSize, InTileSize);
     TArray<FTileToCreate> TilesToCreate;
     TMap<FIntPoint, int32> TileIndices;
     for (FIntRect SourceRect : InRects)
@@ -155,7 +154,7 @@ FOdysseyTileWriter::SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView
         const TArray<FIntPoint> RectTileCoords = Odyssey::TileUtils::GetTileCoordsInRect(InTileSize, DestinationRect);
         for (const FIntPoint& TileCoord : RectTileCoords)
         {
-            const FIntPoint TileOrigin = TileCoord * TileSizeInPixels;
+            const FIntPoint TileOrigin = TileCoord * InTileSize;
             FIntRect TileDestinationRect(TileOrigin, TileOrigin + TileExtent);
             TileDestinationRect.Clip(DestinationRect);
             int32& TileIndex = TileIndices.FindOrAdd(TileCoord, INDEX_NONE);
@@ -178,7 +177,7 @@ FOdysseyTileWriter::SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView
 }
 
 void
-FOdysseyTileWriter::ReadPartialTiles(TArrayView<FTileToCreate> InOutTilesToCreate, uint32 InTileSize, EPixelFormat InTileFormat, const FOdysseyGetExistingTileId& InGetExistingTileId) const
+FOdysseyTileWriter::ReadPartialTiles(TArrayView<FTileToCreate> InOutTilesToCreate, int32 InTileSize, EPixelFormat InTileFormat, const FOdysseyGetExistingTileId& InGetExistingTileId) const
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::ReadPartialTiles);
 
@@ -241,7 +240,7 @@ FOdysseyTileWriter::AllocateTiles(TArrayView<FTileToCreate> InOutTilesToCreate)
 }
 
 void
-FOdysseyTileWriter::CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, const FOdysseyTileWriteSource& InSource, uint32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const
+FOdysseyTileWriter::CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, const FOdysseyTileWriteSource& InSource, int32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const
 {
     // Each atlas is drawn then read back before the next one, all in one render graph.
     FRDGBuilder GraphBuilder(InRHICmdList);
@@ -269,7 +268,7 @@ FOdysseyTileWriter::CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdLi
 }
 
 FOdysseyTileWriter::FDrawnAtlas
-FOdysseyTileWriter::DrawAtlas(FRDGBuilder& InGraphBuilder, FRHICommandListImmediate& InRHICmdList, FRDGTextureRef InSourceTexture, TArrayView<FTileToCreate> InOutAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat)
+FOdysseyTileWriter::DrawAtlas(FRDGBuilder& InGraphBuilder, FRHICommandListImmediate& InRHICmdList, FRDGTextureRef InSourceTexture, TArrayView<FTileToCreate> InOutAtlasTiles, int32 InTileSize, EPixelFormat InPixelFormat)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::DrawAtlas);
 
@@ -294,7 +293,7 @@ FOdysseyTileWriter::DrawAtlas(FRDGBuilder& InGraphBuilder, FRHICommandListImmedi
 }
 
 void
-FOdysseyTileWriter::DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourceTexture, FRDGTextureRef InAtlasTexture, const FTileToCreate& InTileToCreate, uint32 InTileSize)
+FOdysseyTileWriter::DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourceTexture, FRDGTextureRef InAtlasTexture, const FTileToCreate& InTileToCreate, int32 InTileSize)
 {
     // An uncovered tile keeps its old pixels outside the draws, or is cleared when it has none (see FTileToCreate::bCovered).
     TSharedPtr<FOdysseyTileTextureHandle> OldTileTextureHandle;
@@ -340,7 +339,7 @@ FOdysseyTileWriter::DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourc
 }
 
 void
-FOdysseyTileWriter::AddReadbacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat)
+FOdysseyTileWriter::AddReadbacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, int32 InTileSize, EPixelFormat InPixelFormat)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileWriter::AddReadbacks);
 
@@ -506,7 +505,7 @@ FOdysseyTileWriter::EnqueueReadback(TSharedPtr<FOdysseyTile> InTile)
 }
 
 void
-FOdysseyTileWriter::PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, uint32 InTileSize)
+FOdysseyTileWriter::PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, int32 InTileSize)
 {
     // The store scope encloses GPUCache.Add, giving the declaration's guarantee; GPUCache.Add precedes CompleteReadback
     // under the tile mutex, so a reader of this tile sees either the creation texture or the cached data.

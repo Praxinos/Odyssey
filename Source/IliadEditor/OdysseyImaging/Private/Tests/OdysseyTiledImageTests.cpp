@@ -62,7 +62,7 @@ struct FOdysseyTileManagerTestAccess
         const FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
         return Manager.GPUCache.IsCompactedForTests();
     }
-    static bool IsCached(FOdysseyTileId Id, uint32 Size = 32, EPixelFormat Format = PF_R8G8B8A8)
+    static bool IsCached(FOdysseyTileId Id, int32 Size = 32, EPixelFormat Format = PF_R8G8B8A8)
     {
         FOdysseyTileManager& Manager = FOdysseyTileManager::Get();
         TSharedPtr<FOdysseyTileManager::FTile> Tile;
@@ -926,7 +926,7 @@ struct FGPUCacheTestScope
     }
 };
 
-FGPUHandle GetHandle(FOdysseyTileId Id, uint32 Size = 32, EPixelFormat Format = PF_R8G8B8A8)
+FGPUHandle GetHandle(FOdysseyTileId Id, int32 Size = 32, EPixelFormat Format = PF_R8G8B8A8)
 {
     TArray<TSharedFuture<FGPUHandle>> Handles = FOdysseyTileManager::Get().GetTileTextures({Id}, Size, Format);
     FlushRenderingCommands();

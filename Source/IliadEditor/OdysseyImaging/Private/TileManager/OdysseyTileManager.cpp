@@ -130,7 +130,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
     UTexture* InTexture,
     FIntRect InRect,
     FIntPoint InPosition,
-    uint32 InTileSize,
+    int32 InTileSize,
     EPixelFormat InTileFormat,
     const FGetExistingTileId& InGetExistingTileId
 )
@@ -145,7 +145,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
     UTexture* InTexture,
     TConstArrayView<FIntRect> InRects,
     FIntPoint InOffset,
-    uint32 InTileSize,
+    int32 InTileSize,
     EPixelFormat InTileFormat,
     const FGetExistingTileId& InGetExistingTileId
 )
@@ -165,7 +165,7 @@ FOdysseyTileManager::CreateOrUpdateTiles(
     const FOdysseyTileWriteSource& InSource,
     TConstArrayView<FIntRect> InRects,
     FIntPoint InOffset,
-    uint32 InTileSize,
+    int32 InTileSize,
     EPixelFormat InTileFormat,
     const FGetExistingTileId& InGetExistingTileId
 )
@@ -190,7 +190,7 @@ FOdysseyTileManager::CreateTile(const FIoHash& InHash, const FCompressedBuffer& 
 }
 
 TArray<FOdysseyTileManager::FCreatedTile>
-FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, uint32 InTileSize, EPixelFormat InTileFormat)
+FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, int32 InTileSize, EPixelFormat InTileFormat)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyTileManager::CreateTilesFromPixels);
     check(IsInGameThread());
@@ -199,7 +199,7 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
     const uint64 SourcePitch = uint64(FMath::Max(InSize.X, 0)) * BytesPerPixel;
     if (!Odyssey::TileUtils::IsValidTileSize(InTileSize))
     {
-        UE_LOGF(LogOdysseyTileManager, Error, "CreateTilesFromPixels: invalid tile size %u.", InTileSize);
+        UE_LOGF(LogOdysseyTileManager, Error, "CreateTilesFromPixels: invalid tile size %d.", InTileSize);
         return {};
     }
 
@@ -221,7 +221,7 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
         UE_LOGF(LogOdysseyTileManager, Error, "CreateTilesFromPixels: %llu bytes of pixels for %llu needed.", InPixels.GetSize(), NeededBytes);
         return {};
     }
-    check(InPosition.X % int32(InTileSize) == 0 && InPosition.Y % int32(InTileSize) == 0);
+    check(InPosition.X % InTileSize == 0 && InPosition.Y % InTileSize == 0);
 
     const TArray<Odyssey::TilePixels::FTileBuffer> TileBuffers = Odyssey::TilePixels::CreateTileBuffers(InPosition, InSize, InPixels, InTileSize, InTileFormat);
 
@@ -247,7 +247,7 @@ FOdysseyTileManager::CreateTilesFromPixels(FIntPoint InPosition, FIntPoint InSiz
 }
 
 TArray<TSharedFuture<TSharedPtr<FOdysseyTileManager::FTileTextureHandle>>>
-FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, uint32 InTileSize, EPixelFormat InTileFormat) const
+FOdysseyTileManager::GetTileTextures(const TArray<FOdysseyTileId>& InTileIds, int32 InTileSize, EPixelFormat InTileFormat) const
 {
     return Reader.GetTileTextures(InTileIds, InTileSize, InTileFormat);
 }

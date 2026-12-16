@@ -37,7 +37,7 @@ public:
         const FOdysseyTileWriteSource& InSource,
         TConstArrayView<FIntRect> InRects,
         FIntPoint InOffset,
-        uint32 InTileSize,
+        int32 InTileSize,
         EPixelFormat InTileFormat,
         const FOdysseyGetExistingTileId& InGetExistingTileId
     );
@@ -103,25 +103,25 @@ private:
      * Clips InRects to the source, of InSourceExtent pixels, and splits them into one entry per tile they touch, in the order the rects first touch
      * each tile, each with its draws in the order of the rects. Game thread.
      */
-    static TArray<FTileToCreate> SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, uint32 InTileSize);
+    static TArray<FTileToCreate> SplitIntoTileDraws(FIntPoint InSourceExtent, TConstArrayView<FIntRect> InRects, FIntPoint InOffset, int32 InTileSize);
 
     /** Sets the old texture of each tile of InOutTilesToCreate its draws do not cover. Game thread. */
-    void ReadPartialTiles(TArrayView<FTileToCreate> InOutTilesToCreate, uint32 InTileSize, EPixelFormat InTileFormat, const FOdysseyGetExistingTileId& InGetExistingTileId) const;
+    void ReadPartialTiles(TArrayView<FTileToCreate> InOutTilesToCreate, int32 InTileSize, EPixelFormat InTileFormat, const FOdysseyGetExistingTileId& InGetExistingTileId) const;
 
     /** Allocates the new version of each tile of InOutTilesToCreate, in order, queues its readback, and returns the created tiles. Game thread. */
     TArray<FOdysseyCreatedTile> AllocateTiles(TArrayView<FTileToCreate> InOutTilesToCreate);
 
     /** Draws the new versions of InOutTilesToCreate into atlases, reads them back, and publishes their textures. Render thread. */
-    void CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, const FOdysseyTileWriteSource& InSource, uint32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const;
+    void CreateTilesRenderThread(FRHICommandListImmediate& InRHICmdList, const FOdysseyTileWriteSource& InSource, int32 InTileSize, EPixelFormat InPixelFormat, TArrayView<FTileToCreate> InOutTilesToCreate) const;
 
     /** Creates an atlas for InOutAtlasTiles, reserves a slot for each, and draws each tile into it. Render thread. */
-    static FDrawnAtlas DrawAtlas(FRDGBuilder& InGraphBuilder, FRHICommandListImmediate& InRHICmdList, FRDGTextureRef InSourceTexture, TArrayView<FTileToCreate> InOutAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat);
+    static FDrawnAtlas DrawAtlas(FRDGBuilder& InGraphBuilder, FRHICommandListImmediate& InRHICmdList, FRDGTextureRef InSourceTexture, TArrayView<FTileToCreate> InOutAtlasTiles, int32 InTileSize, EPixelFormat InPixelFormat);
 
     /** Draws the old pixels of InTileToCreate, or clears it when uncovered, then draws its draws, into InAtlasTexture. Render thread. */
-    static void DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourceTexture, FRDGTextureRef InAtlasTexture, const FTileToCreate& InTileToCreate, uint32 InTileSize);
+    static void DrawTile(FRDGBuilder& InGraphBuilder, FRDGTextureRef InSourceTexture, FRDGTextureRef InAtlasTexture, const FTileToCreate& InTileToCreate, int32 InTileSize);
 
     /** Adds the empty test and the readback of InAtlas, and sets both readback promises of each of InAtlasTiles. Render thread. */
-    static void AddReadbacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, uint32 InTileSize, EPixelFormat InPixelFormat);
+    static void AddReadbacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas& InAtlas, TConstArrayView<FTileToCreate> InAtlasTiles, int32 InTileSize, EPixelFormat InPixelFormat);
 
     /** Sets the creation texture promise of each of InTilesToCreate; call once the render graph has executed. Render thread. */
     static void PublishCreationTextures(TConstArrayView<FTileToCreate> InTilesToCreate);
@@ -130,7 +130,7 @@ private:
      * Adds the pixels InTileBuffer of InTile to the store and the GPU cache, and completes its readback. Render thread.
      * Once the data can be found in the store, its creation texture is already in the GPU cache.
      */
-    void PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, uint32 InTileSize);
+    void PublishTileData(FOdysseyTile& InTile, const FSharedBuffer& InTileBuffer, int32 InTileSize);
 
     /** Starts the readback of InTile if it has not started and its GPU copies are ready. Game thread. */
     void TryStartReadback(TSharedPtr<FOdysseyTile> InTile);

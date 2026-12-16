@@ -70,7 +70,7 @@ public:
         /** The size of a pixel, in bytes. */
         uint32 BytesPerPixel;
         /** The width and height of the version, in pixels. */
-        uint32 TileSize;
+        int32 TileSize;
     };
 
     /** Guards the futures, the promises and the readback state of the version; held while reading or writing them. */
