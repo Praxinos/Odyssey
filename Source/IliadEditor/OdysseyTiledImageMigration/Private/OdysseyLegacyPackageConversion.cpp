@@ -315,7 +315,7 @@ const UObject* FindCompilingObject(TNotNull<const UPackage*> Package)
 void UnloadPackages(const TSet<FName>& PackageNames)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Odyssey::TiledImageMigration::UnloadPackages);
-    // The frames an animation rebakes when saved may still compile.
+    // The images an animation renders again when saved may still compile.
     FAssetCompilingManager& CompilingManager = FAssetCompilingManager::Get();
     CompilingManager.FinishAllCompilation();
     CompilingManager.ProcessAsyncTasks();

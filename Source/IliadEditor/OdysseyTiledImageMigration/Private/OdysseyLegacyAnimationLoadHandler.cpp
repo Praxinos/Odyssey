@@ -9,7 +9,7 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationPalettesUserData.h"
 #include "OdysseyAnimationToolCollectionsUserData.h"
-#include "OdysseyLegacyMigrationNotifier.h"
+#include "Legacy/OdysseyLegacyMigrationNotifier.h"
 
 void
 FOdysseyLegacyAnimationLoadHandler::Start()

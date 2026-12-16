@@ -27,8 +27,6 @@ public:
     //Constructor
     UOdysseyPainterEditorRasterBaseTool();
 
-    static bool DoubleClicked();
-
     TSharedPtr<SWidget> CreatePropertyWidget( TSharedPtr<class IPropertyHandle> iPropertyHandle
                                             , const TSharedPtr<ISinglePropertyView> iView );
     virtual bool OnKeyDown( const FKey& iKey ) override;

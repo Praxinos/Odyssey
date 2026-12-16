@@ -400,7 +400,7 @@ UOdysseyPainterEditorRasterEraserTool::UpdateStampBlockMask()
 void
 UOdysseyPainterEditorRasterEraserTool::UpdateStampBlock()
 {
-    TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.PaintBlock();
+    TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.GetPaintBlock();
     if (!paintBlock)
         return;
 
@@ -421,7 +421,7 @@ void
 UOdysseyPainterEditorRasterEraserTool::Stamp(const FOdysseyPoint& iPoint)
 {
     //No paint block once the edit ended, e.g. a stamp queued before an undo
-    TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.PaintBlock();
+    TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.GetPaintBlock();
     if (!paintBlock)
         return;
 

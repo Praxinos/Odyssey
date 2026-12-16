@@ -216,7 +216,7 @@ UOdysseyPainterEditorRasterDrawingTool::OnMouseDown(const FOdysseyPoint& iPointI
     if (!BeginOrKeepEdit(mPaintEngine, mediaRaster))
         return false;
     if ( BrushInstance )
-        BrushInstance->SetBlock(mPaintEngine.PaintBlock());
+        BrushInstance->SetBlock(mPaintEngine.GetPaintBlock());
 
     mSubPixelPoint = iPointInTexture;
     if (!SubPixel)
@@ -826,7 +826,7 @@ UOdysseyPainterEditorRasterDrawingTool::ConfigureBrushInstance(UOdysseyBrushAsse
     iBrushInstance->SetBrushOptions(BrushOptions); //Share BrushOptions between every selected brushes
     //Set BrushContexts
     iBrushInstance->SetContexts(mBrushContexts); //Set the brush context so that context nodes can be used
-    iBrushInstance->SetBlock(mPaintEngine.PaintBlock());
+    iBrushInstance->SetBlock(mPaintEngine.GetPaintBlock());
 }
 
 void

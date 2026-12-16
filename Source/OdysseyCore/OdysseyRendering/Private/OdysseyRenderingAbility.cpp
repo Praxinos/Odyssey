@@ -6,42 +6,35 @@
 #define LOCTEXT_NAMESPACE "Imaging"
 
 FOdysseyRenderingChangedEvent::FOdysseyRenderingChangedEvent(EOdysseyRenderingChangeType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects)
-    : mType(iType)
-    , mFlags(iFlags)
-    , mId(iId)
-    , mRects(iRects)
+    : Type(iType)
+    , Flags(iFlags)
+    , Id(iId)
+    , Rects(iRects)
 {
 }
 
 EOdysseyRenderingChangeType
 FOdysseyRenderingChangedEvent::GetType() const
 {
-    return mType;
+    return Type;
 }
 
 EOdysseyRenderingChangeFlags
 FOdysseyRenderingChangedEvent::GetFlags() const
 {
-    return mFlags;
+    return Flags;
 }
 
 const FGuid&
 FOdysseyRenderingChangedEvent::GetId() const
 {
-    return mId;
+    return Id;
 }
 
 const TArray<FIntRect>&
 FOdysseyRenderingChangedEvent::GetRects() const
 {
-    return mRects;
-}
-
-IOdysseyRenderingAbility::FOnChanged&
-IOdysseyRenderingAbility::OnRenderingPreChangedDelegate()
-{
-    static FOnChanged onPreChanged;
-    return onPreChanged;
+    return Rects;
 }
 
 IOdysseyRenderingAbility::FOnChanged&
@@ -94,7 +87,6 @@ void
 IOdysseyRenderingAbility::BroadcastValueChange(const TArray<FIntRect>& iRects, EOdysseyRenderingChangeFlags iFlags) const
 {
     FOdysseyRenderingChangedEvent eventChanged(EOdysseyRenderingChangeType::Pixels, iFlags, GetRenderingId(), iRects);
-    OnRenderingPreChangedDelegate().Broadcast(eventChanged);
     OnRenderingChangedDelegate().Broadcast(eventChanged);
 }
 
@@ -102,11 +94,6 @@ void
 IOdysseyRenderingAbility::BroadcastCompositionChange(EOdysseyRenderingChangeFlags iFlags) const
 {
     FOdysseyRenderingChangedEvent eventChanged(EOdysseyRenderingChangeType::Composition, iFlags, GetRenderingId(), {});
-    {
-        TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::BroadcastCompositionChange::PreChange);
-        OnRenderingPreChangedDelegate().Broadcast(eventChanged);
-    }
-
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(IOdysseyRenderingAbility::BroadcastCompositionChange::Change);
         OnRenderingChangedDelegate().Broadcast(eventChanged);

@@ -7,9 +7,9 @@
 #include "RHICommandList.h"
 
 FRHITextureCreateDesc
-FOdysseyTileAtlasTexture::GetTextureDesc(uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, EOdysseyTileAtlasUsage InUsage)
+FOdysseyTileAtlasTexture::GetTextureDesc(int32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles, EOdysseyTileAtlasUsage InUsage)
 {
-    const FOdysseyTileAtlasLayout AtlasLayout(static_cast<int32>(InTileSize), static_cast<int32>(InNumTiles));
+    const FOdysseyTileAtlasLayout AtlasLayout(InTileSize, static_cast<int32>(InNumTiles));
     ETextureCreateFlags UsageFlags = ETextureCreateFlags::RenderTargetable;
     if (InUsage == EOdysseyTileAtlasUsage::Cache)
     {
@@ -25,9 +25,9 @@ FOdysseyTileAtlasTexture::GetTextureDesc(uint32 InTileSize, EPixelFormat InTileF
     return Desc;
 }
 
-FOdysseyTileAtlasTexture::FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList, uint32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles,
+FOdysseyTileAtlasTexture::FOdysseyTileAtlasTexture(FRHICommandList& InRHICmdList, int32 InTileSize, EPixelFormat InTileFormat, uint32 InNumTiles,
     EOdysseyTileAtlasUsage InUsage)
-    : Layout(static_cast<int32>(InTileSize), static_cast<int32>(InNumTiles))
+    : Layout(InTileSize, static_cast<int32>(InNumTiles))
     , Usage(InUsage)
 {
     const FRHITextureCreateDesc CreateDesc = GetTextureDesc(InTileSize, InTileFormat, InNumTiles, InUsage);

@@ -254,9 +254,9 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
         return;
     }
 
-    int w = mPaintEngine.PaintBlock()->Width();
-    int h = mPaintEngine.PaintBlock()->Height();
-    ::ULIS::eFormat format = mPaintEngine.PaintBlock()->Format();
+    int w = mPaintEngine.GetPaintBlock()->Width();
+    int h = mPaintEngine.GetPaintBlock()->Height();
+    ::ULIS::eFormat format = mPaintEngine.GetPaintBlock()->Format();
 
     TSharedPtr<::ULIS::FBlock> maskBlock = MakeShared<ULIS::FBlock>(w, h, ::ULIS::Format_BGRA8);
 
@@ -354,11 +354,11 @@ UOdysseyPainterEditorRasterPrimitiveDrawingTool::OnShapeCommit(const TArray<FOdy
     ulisCtx.ConvertFormat(*maskBlock, *dstBlock, invalidRect);
     ulisCtx.Finish();
 
-    formatCtx.Blend(*dstBlock, *mPaintEngine.PaintBlock(), dstBlock->Rect(), invalidRect.Position());
+    formatCtx.Blend(*dstBlock, *mPaintEngine.GetPaintBlock(), dstBlock->Rect(), invalidRect.Position());
     formatCtx.Finish();
 
     // Only the bounds of the shape changed: the other tiles are neither composed nor committed.
-    const TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.PaintBlock();
+    const TSharedPtr<::ULIS::FBlock> paintBlock = mPaintEngine.GetPaintBlock();
     paintBlock->Dirty(invalidRect);
 
     Flush();

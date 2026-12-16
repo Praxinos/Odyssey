@@ -13,7 +13,7 @@
 #include "OdysseyBlendShader.h"
 #include "OdysseyMediaRaster.h"
 #include "OdysseyPixelFormat.h"
-#include "OdysseyLegacyMigrationNotifier.h"
+#include "Legacy/OdysseyLegacyMigrationNotifier.h"
 #include "Legacy/OdysseyLegacyRasterBlock.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyStyle.h"

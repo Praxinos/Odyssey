@@ -394,7 +394,7 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     const bool bWriteCookFixtures = FParse::Value(FCommandLine::Get(), TEXT("OdysseyCookFixtureId="), FixtureId);
     const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
     const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationTest/"));
-    const FString Suffix = TEXT("Baked");
+    const FString Suffix = TEXT("CookFixture");
     const FString PackageName = MountPoint.Mount + Id + Suffix;
     UPackage* Package = CreatePackage(*PackageName);
     UOdysseyAnimation* const NewAnimation = MakeAnimation(Package, EOdysseyAnimationFormat::BGRA8);

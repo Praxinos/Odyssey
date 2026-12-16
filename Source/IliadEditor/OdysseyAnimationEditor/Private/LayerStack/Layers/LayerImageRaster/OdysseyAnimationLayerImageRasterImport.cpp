@@ -7,8 +7,8 @@
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationCellImageStagger.h"
 #include "OdysseyLighttable.h"
-#include "OdysseyLighttableImport.h"
-#include "OdysseyAnimationCellsContainerImport.h"
+#include "LayerStack/Lighttable/OdysseyLighttableImport.h"
+#include "LayerStack/Cells/OdysseyAnimationCellsContainerImport.h"
 #include "OdysseyFile.h"
 
 bool

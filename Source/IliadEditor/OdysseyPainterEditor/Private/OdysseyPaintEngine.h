@@ -33,11 +33,11 @@ class FOdysseyStrokeEdit;
  * Transitional: the edit is a stroke edit, composed on the GPU, or a block edit, composed on the CPU.
  * TODO(GPU-tools): remove the block edit.
  */
-class ODYSSEYPAINTEREDITOR_API FOdysseyPaintEngine
+class FOdysseyPaintEngine
 {
 public:
     /** Ends the edit, if any. */
-    virtual ~FOdysseyPaintEngine();
+    ~FOdysseyPaintEngine();
 
     FOdysseyPaintEngine();
 
@@ -62,7 +62,7 @@ public:
     void SetMaskBlock(TSharedPtr<::ULIS::FBlock> iMaskBlock);
 
     /** Returns the block tools draw the stroke into; null before the first edit and after EndEdit(). */
-    TSharedPtr<::ULIS::FBlock> PaintBlock();
+    TSharedPtr<::ULIS::FBlock> GetPaintBlock();
 
     /** Returns true from BeginEdit() until Commit(), EndEdit() or the Update() that discards an edit that ended by itself. */
     bool HasEdit() const;
@@ -110,7 +110,7 @@ private:
     void ReleaseEdit();
 
     /** Composes the original pixels of a block edit with the stroke, for the invalid areas and, when the blend changed, every edited area. */
-    void UpdateLegacy(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
+    void UpdateBlock(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
 
     /** Composes the original pixels with the stroke into the working block, for the invalid areas. */
     bool UpdateEditedBlock(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& iBlendParameters);
@@ -125,7 +125,7 @@ private:
     void MarkStrokeChanges(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
 
     /** Updates a block edit, then writes it into the content. */
-    bool CommitLegacy(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
+    bool CommitBlock(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
 
     /** Composes every change of the stroke into a stroke edit, then writes it into the content; the paint block is cleared after. */
     bool CommitStroke(const TSharedRef<FOdysseyStrokeEdit>& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
@@ -139,12 +139,12 @@ private:
     TVariant<FEmptyVariantState, TSharedRef<FOdysseyRasterBlockEdit>, TSharedRef<FOdysseyStrokeEdit>> CurrentEdit;
 
     /** The stroke only, as large as the edited content. */
-    TSharedPtr<::ULIS::FBlock> mPaintBlock;
-    TSharedPtr<::ULIS::FBlock> mMaskBlock;
+    TSharedPtr<::ULIS::FBlock> PaintBlock;
+    TSharedPtr<::ULIS::FBlock> MaskBlock;
 
-    FOdysseyBlendParameters mPreviousBlendParameters;
+    FOdysseyBlendParameters PreviousBlendParameters;
 
     /** The areas of the paint block changed since the previous update. */
-    TArray<::ULIS::FRectI> mInvalidRects;
-    bool mIsBeforeUndoBound;
+    TArray<::ULIS::FRectI> InvalidRects;
+    bool bIsBeforeUndoBound;
 };

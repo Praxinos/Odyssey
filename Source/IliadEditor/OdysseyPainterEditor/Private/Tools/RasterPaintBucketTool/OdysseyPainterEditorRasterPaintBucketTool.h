@@ -51,15 +51,11 @@ public:
     virtual void Load();
     virtual void Unload();
 
-    static bool DoubleClicked();
-
     // Destructor
     virtual ~UOdysseyPainterEditorRasterPaintBucketTool();
 
     //Constructor
     UOdysseyPainterEditorRasterPaintBucketTool();
-
-    void Initialize(FOdysseyPaintEngine* iPaintEngine);
 
     virtual bool OnKeyDown( const FKey& iKey ) override;
     virtual bool OnKeyUp( const FKey& iKey ) override;

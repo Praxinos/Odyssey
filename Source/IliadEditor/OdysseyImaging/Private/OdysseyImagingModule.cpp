@@ -4,7 +4,7 @@
 #include "OdysseyImagingModule.h"
 
 #include "Modules/ModuleManager.h"
-#include "OdysseyLegacyMigrationNotifier.h"
+#include "Legacy/OdysseyLegacyMigrationNotifier.h"
 #include "TileManager/OdysseyTileManager.h"
 #include "TileManager/OdysseyTileManagerSettings.h"
 #include "ISettingsModule.h"

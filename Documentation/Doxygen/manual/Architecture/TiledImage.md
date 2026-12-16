@@ -35,7 +35,7 @@ No `FChange` is needed: undo goes through `UObject::Modify()` of the tiled image
 The singleton, created and destroyed by the `OdysseyImaging` module, holds every tile of the editor session.
 It is a facade over the components of `Private/TileManager/`:
 
-- `FOdysseyTileTable`: the tile slots; a stale id, whose version was found empty, finds nothing.
+- `FOdysseyTileTable`: the tile slots; an expired id, whose version was found empty, finds nothing.
 - `FOdysseyTile`: one version of a tile, and its readback.
 - `FOdysseyTileData`: the pixels of one content: uncompressed and compressed buffers, compression, disk cache.
 - `FOdysseyTileDataStore`: one tile data per content hash, so that duplicated cells and layers cost almost nothing.

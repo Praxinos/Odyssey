@@ -85,8 +85,6 @@ class ODYSSEYRENDERING_API FOdysseyRenderPreview
 public:
     DECLARE_MULTICAST_DELEGATE_OneParam(FOnInvalidated, const TArray<FIntRect>&);
     const FOdysseyRenderContext& GetContext() const;
-    const FGuid& GetId() const;
-    uint64 GetRevision() const;
     FOnInvalidated& OnInvalidated();
     /**
      * @param InContext The context of the next renders.
@@ -98,8 +96,6 @@ public:
     void Invalidate(const TArray<FIntRect>& Rects);
     void Reset();
 private:
-    FGuid Id = FGuid::NewGuid();
-    uint64 Revision = 0;
     FOdysseyRenderContext Context;
     FOnInvalidated Invalidated;
 };

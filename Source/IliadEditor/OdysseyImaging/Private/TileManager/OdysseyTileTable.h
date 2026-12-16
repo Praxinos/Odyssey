@@ -16,13 +16,13 @@ enum class EOdysseyTileLookup : uint8
     /** The id designates a record of the table. */
     Found,
     /** The id designates a version whose tile was found empty and whose slot was reused or freed. */
-    Stale,
+    Expired,
     /** No slot of the table has the index of the id, e.g. an invalid id. */
     OutOfRange,
 };
 
 /**
- * Holds the table of the tile slots, where a stale id finds nothing. Used from the game thread, and from the render thread
+ * Holds the table of the tile slots, where an expired id finds nothing. Used from the game thread, and from the render thread
  * through ReleaseEmptyTile(); its lock is the table lock.
  */
 class FOdysseyTileTable
@@ -45,7 +45,7 @@ public:
     TSharedPtr<FOdysseyTile> AllocateTile(TSharedPtr<FOdysseyTileData> InTileData);
 
     /**
-     * Completes the readback of a version found empty and frees its slot for the next generation, so that its id becomes stale.
+     * Completes the readback of a version found empty and frees its slot for the next generation, so that its id expires.
      * The caller must not hold the mutex of InTile. Any thread.
      */
     void ReleaseEmptyTile(FOdysseyTile& InTile);

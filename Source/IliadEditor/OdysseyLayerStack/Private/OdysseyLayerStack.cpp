@@ -728,12 +728,6 @@ UOdysseyLayerStack::GetLayerRoot() const
     return LayerRoot;
 }
 
-TSubclassOf<UOdysseyLayer>
-UOdysseyLayerStack::GetLayerRootClass() const
-{
-    return LayerRootClass;
-}
-
 bool
 UOdysseyLayerStack::BuildRenderPipelineInternal(
     IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,

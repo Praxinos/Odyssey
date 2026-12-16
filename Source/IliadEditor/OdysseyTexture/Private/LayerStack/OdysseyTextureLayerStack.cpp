@@ -239,12 +239,6 @@ UOdysseyTextureLayerStack::OnObjectPropertyChanged(UObject* Object, FPropertyCha
 }
 
 void
-UOdysseyTextureLayerStack::PostInitProperties()
-{
-    Super::PostInitProperties();
-}
-
-void
 UOdysseyTextureLayerStack::PostLoad()
 {
     Super::PostLoad();

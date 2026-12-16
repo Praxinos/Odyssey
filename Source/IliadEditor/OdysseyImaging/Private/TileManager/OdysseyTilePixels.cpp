@@ -69,7 +69,7 @@ IsTileEmpty(FMemoryView InTile, EPixelFormat InTileFormat)
 namespace Odyssey::TilePixels
 {
 TArray<FTileBuffer>
-CreateTileBuffers(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, uint32 InTileSize, EPixelFormat InTileFormat)
+CreateTileBuffers(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, int32 InTileSize, EPixelFormat InTileFormat)
 {
     const uint64 BytesPerPixel = GPixelFormats[InTileFormat].BlockBytes;
     const uint64 SourcePitch = uint64(FMath::Max(InSize.X, 0)) * BytesPerPixel;
@@ -83,16 +83,16 @@ CreateTileBuffers(FIntPoint InPosition, FIntPoint InSize, FMemoryView InPixels, 
     ParallelFor(TileCoords.Num(), [&](int32 Index) -> void
     {
         TileBuffers[Index].TileCoord = TileCoords[Index];
-        const FIntPoint TileOrigin = TileCoords[Index] * int32(InTileSize);
+        const FIntPoint TileOrigin = TileCoords[Index] * InTileSize;
         const int32 FirstX = FMath::Max(TileOrigin.X, Area.Min.X);
-        const int32 EndX = FMath::Min(TileOrigin.X + int32(InTileSize), Area.Max.X);
+        const int32 EndX = FMath::Min(TileOrigin.X + InTileSize, Area.Max.X);
         FUniqueBuffer Tile = FUniqueBuffer::Alloc(TileRowBytes * InTileSize);
         FMemory::Memzero(Tile.GetData(), Tile.GetSize());
         uint8* TileBytes = static_cast<uint8*>(Tile.GetData());
         const uint8* SourceBytes = static_cast<const uint8*>(InPixels.GetData());
-        for (uint32 Row = 0; Row < InTileSize; ++Row)
+        for (int32 Row = 0; Row < InTileSize; ++Row)
         {
-            const int32 PixelY = TileOrigin.Y + int32(Row);
+            const int32 PixelY = TileOrigin.Y + Row;
             if (PixelY < Area.Min.Y || PixelY >= Area.Max.Y || EndX <= FirstX)
             {
                 continue;

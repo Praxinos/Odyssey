@@ -144,7 +144,7 @@ TFunction<void()> BeginOtherEdit(FOdysseyRasterContent& Content, EBackend Backen
 /** Draws an opaque color into a rect of the BGRA8 paint block, as a brush does; nothing without paint block. */
 void PaintRect(FOdysseyPaintEngine& Engine, FIntRect Rect, FColor Color)
 {
-    const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.PaintBlock();
+    const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.GetPaintBlock();
     if (!PaintBlock)
     {
         UE_LOGF(LogTemp, Error, "Cannot paint: the paint engine has no paint block.");
@@ -435,7 +435,7 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.PaintBlock();
+    const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.GetPaintBlock();
     const bool bPaintBlock = PaintBlock.IsValid();
     if (!TestTrue(TEXT("The edit has a paint block"), bPaintBlock))
     {
@@ -461,7 +461,7 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Ending the edit ends it"), bEditAfterEnd);
     const bool bShownAfterEnd = IsShown(Layer);
     TestFalse(TEXT("Ending the edit stops showing it"), bShownAfterEnd);
-    const TSharedPtr<::ULIS::FBlock> PaintBlockAfterEnd = Engine.PaintBlock();
+    const TSharedPtr<::ULIS::FBlock> PaintBlockAfterEnd = Engine.GetPaintBlock();
     const bool bPaintBlockAfterEnd = PaintBlockAfterEnd.IsValid();
     TestFalse(TEXT("Ending the edit frees the paint block"), bPaintBlockAfterEnd);
     const FLinearColor CommittedAfterEnd = ReadCommitted(Test, Inside);
@@ -506,7 +506,7 @@ bool FOdysseyPaintEngineLifecycleTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("A commit ends the edit"), bEditAfterCommit);
     const bool bShownAfterCommit = IsShown(Layer);
     TestFalse(TEXT("A commit stops showing the edit"), bShownAfterCommit);
-    const TSharedPtr<::ULIS::FBlock> PaintBlockAfterCommit = Engine.PaintBlock();
+    const TSharedPtr<::ULIS::FBlock> PaintBlockAfterCommit = Engine.GetPaintBlock();
     const bool bPaintBlockAfterCommit = PaintBlockAfterCommit.IsValid();
     TestTrue(TEXT("A commit keeps the paint block for the next stroke"), bPaintBlockAfterCommit);
     const FLinearColor CommittedStroke = ReadCommitted(Test, Inside);
@@ -655,7 +655,7 @@ bool FOdysseyPaintEngineMaskTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The selected pixels are painted"), ShownLeft.Equals(Red, Tolerance));
     const FLinearColor ShownRight = ReadShown(Test, Right);
     TestTrue(TEXT("The unselected pixels are not painted"), ShownRight.Equals(Background, Tolerance));
-    const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.PaintBlock();
+    const TSharedPtr<::ULIS::FBlock> PaintBlock = Engine.GetPaintBlock();
     const uint8* UnselectedStroke = PaintBlock->PixelBits(static_cast<uint16>(Right.X), static_cast<uint16>(Right.Y));
     TestEqual(TEXT("The paint block keeps the unmasked red of the stroke"), int32(UnselectedStroke[2]), 255);
     TestEqual(TEXT("The paint block keeps the unmasked alpha of the stroke"), int32(UnselectedStroke[3]), 255);

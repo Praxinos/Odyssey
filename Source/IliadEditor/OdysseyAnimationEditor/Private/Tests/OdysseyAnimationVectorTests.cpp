@@ -478,13 +478,13 @@ bool FOdysseyAnimationVectorPersistenceTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorDisplayOptionsBakeTest, "Odyssey.Animation.Vector.DisplayOptionsStayOutOfBake", Odyssey::AnimationVectorTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationVectorDisplayOptionsImageTest, "Odyssey.Animation.Vector.DisplayOptionsStayOutOfImages", Odyssey::AnimationVectorTests::Flags)
 
 /**
  * The colors off and the wireframe of a vector layer are display options: the editor shows the scene drawn with them,
  * whereas the images rendered when the animation is saved, and so cooked, show the scene in its colors.
  */
-bool FOdysseyAnimationVectorDisplayOptionsBakeTest::RunTest(const FString& Parameters)
+bool FOdysseyAnimationVectorDisplayOptionsImageTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationVectorTests;
     FScopedDisableValidateOnSave DisableValidation;

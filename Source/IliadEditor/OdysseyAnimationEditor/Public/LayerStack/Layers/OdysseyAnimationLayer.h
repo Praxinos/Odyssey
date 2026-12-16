@@ -35,13 +35,7 @@ class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationLayer
     GENERATED_BODY()
 
 public:
-#if WITH_EDITOR
-    DECLARE_MULTICAST_DELEGATE_OneParam(FOnDisplayCellNamesChanged, UOdysseyLayer*);
-#endif
     DECLARE_MULTICAST_DELEGATE_TwoParams(FOnCellsChanged, UOdysseyLayer*, bool);
-#if WITH_EDITOR
-    static FOnDisplayCellNamesChanged& OnDisplayCellNamesChanged();
-#endif
     static bool AreCellsContiguous( const TArray<UOdysseyAnimationCell*>& iCellsToReverse );
     static bool AreCellsContiguous( const TArray<UOdysseyAnimationCell*>& iCellsToReverse
                                   , TArray<UOdysseyAnimationCell*>& oSortedCells  );
@@ -259,7 +253,6 @@ public:
     TArray<UOdysseyAnimationCell*> CopyCells(TArray<UOdysseyAnimationCell*> Cells, int Index = -1);
 #if WITH_EDITOR
     void SetLighttableInteractive(FOdysseyLighttable Value);
-    void AddCellInteractive(int Index = -1 );
     void AddCellsInteractive(int Index = -1, int Count = 1 );
     void SetCellsOffsetInteractive(float Value);
     void CellsChangedInteractive();
