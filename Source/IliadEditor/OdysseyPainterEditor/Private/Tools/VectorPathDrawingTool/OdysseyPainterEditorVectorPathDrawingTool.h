@@ -20,13 +20,6 @@ enum class ePathDrawingMode : uint8
 };
 
 UENUM()
-enum class eTracingType : uint8
-{
-    Organic  = 0,
-    Mechanic = 1
-};
-
-UENUM()
 enum class eTracingFidelity: uint8
 {
     Lowest  = 10,
@@ -107,9 +100,6 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathDrawingTool : publ
                  , meta = ( ToolTip = "Brush" ) )
         FOdysseyVectorBrush Brush;
 
-        //UPROPERTY( EditAnywhere, Category="Odyssey PathDrawing Tool" )
-        eTracingType TracingType;
-
         UPROPERTY( EditAnywhere
                  , Category=PathDrawingTool
                  , meta=(DisplayName = "Tracing Fidelity", ToolTip = "Tracing Fidelity", UIMin="0", ClampMin="0", UIMax="100", ClampMax="100", Units=Percent))
@@ -130,6 +120,14 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathDrawingTool : publ
                  , Category=PathDrawingTool
                  , meta = ( ToolTip = "Pressure Sensitive" ) )
         bool PressureSensitive;
+
+        UPROPERTY( EditAnywhere
+                 , Category=PathDrawingTool
+                 , meta=( DisplayName = "Record pressure profile"
+                        , ToolTip = "Keep the pressure between the vertices, or interpolate the radius linearly between them"
+                        , EditCondition = "PressureSensitive"
+                        , EditConditionHides ) )
+        bool bRecordPressureProfile;
 
         //UPROPERTY( EditAnywhere, Category=PathDrawingTool )
         //bool Absolute;
@@ -175,6 +173,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathDrawingTool : publ
         FOdysseyPainterEditorVectorPathDrawingToolHUD* mPathDrawingHUD;
         FOdysseyVectorPathTracer mPathTracer;
         FOdysseyVectorVertex* mStitchedVertex;
+        FOdysseyVectorSegmentCubic* mCurrentSegment;
         uint32 mPathNumber;
         ePathDrawingMode mPathDrawingMode;
 };

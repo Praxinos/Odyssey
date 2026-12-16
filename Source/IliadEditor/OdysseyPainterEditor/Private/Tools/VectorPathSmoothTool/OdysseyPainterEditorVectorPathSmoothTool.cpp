@@ -223,14 +223,14 @@ UOdysseyPainterEditorVectorPathSmoothTool::OnMouseDragVector( FOdysseyVectorGrou
                     {
                         FOdysseyVectorPath::SharpSegments( vertex, PreserveHandleLength );
 
-                        vertex->SetHandleAligned( false );
+                        vertex->DisableHandleAlignment();
                     }
 
                     if( SmoothingMode == ePathSmoothingMode::Round )
                     {
                         FOdysseyVectorPath::SmoothSegments( vertex, PreserveHandleLength );
 
-                        vertex->SetHandleAligned( true );
+                        vertex->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::TangentVector );
                     }
                 }
             }

@@ -2781,6 +2781,7 @@ FOdysseyVectorGroupPaint::CopyShape( uint64 iCopyFlags )
     return groupPaintCopy;
 }
 
+/*
 void
 FOdysseyVectorGroupPaint::AlterContourWidth( double iValue, bool iAbsolute )
 {
@@ -2841,6 +2842,7 @@ FOdysseyVectorGroupPaint::AlterContourWidth( double iValue, bool iAbsolute )
         Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
     }
 }
+*/
 /*
 bool
 FOdysseyVectorGroupPaint::GetBBoxFromSelectedVertices( FBox2D& oBBox, bool iWorld )

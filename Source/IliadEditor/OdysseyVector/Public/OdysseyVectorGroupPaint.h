@@ -174,7 +174,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
 
         virtual void UpdateMatrix() override; // updates the canvas path
 
-        void AlterContourWidth( double iValue, bool iAbsolute );
+        //void AlterContourWidth( double iValue, bool iAbsolute );
         bool PickSection( FOdysseyVectorSection* iSection
                         , const BLImageData& iMaskData );
         void PickErasedSections( TArray<FOdysseyVectorSection*>& oErasedSectionArray

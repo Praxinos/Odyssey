@@ -13,140 +13,117 @@
 #include "OdysseyVectorSegment.h"
 #include "OdysseyVectorPath.h"
 
-//#include "OdysseyVectorPathBuilder.generated.h"
-
-typedef struct _FTracerPoint
-{
-    FVector2D coords = FVector2D::ZeroVector;
-    double radius;
-    uint32 id;
-    bool smooth;
-
-    _FTracerPoint()
-    {
-        coords.X = coords.Y = radius = 0.0f;
-        smooth = false;
-    }
-
-    _FTracerPoint( uint32 iID, double iX, double iY, double iRadius )
-    {
-        id = iID;
-        coords.X = iX;
-        coords.Y = iY;
-        radius = iRadius;
-        smooth = false;
-    }
-} FTracerPoint, FTracerRecord;
-
-typedef struct _FTracerEdge
-{
-    FVector2D vector = FVector2D::ZeroVector;
-    FVector2D p0 = FVector2D::ZeroVector;
-    FVector2D p1 = FVector2D::ZeroVector;
-    double radius0;
-    double radius1;
-    double length;
-    uint32 id;
-
-    _FTracerEdge()
-    {
-    }
-
-    _FTracerEdge( uint32 iID, double iX0, double iY0, double iX1, double iY1, double iRadius0, double iRadius1 )
-    {
-        id = iID;
-
-        p0.X = iX0;
-        p0.Y = iY0;
-
-        p1.X = iX1;
-        p1.Y = iY1;
-
-        radius0 = iRadius0;
-        radius1 = iRadius1;
-
-        vector = p1 - p0;
-
-        length = vector.Length();
-
-        if( length )
-        {
-            vector.Normalize();
-        }
-    }
-} FTracerEdge;
-
-typedef struct _FTracerBezier
-{
-    bool inited;
-    double firstRecordRadius;
-    double lastRecordRadius;
-    uint32 firstRecordID;
-    uint32 lastRecordID;
-    uint32 firstEdgeID;
-    uint32 lastEdgeID;
-    FVector2D pt[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };
-
-    _FTracerBezier()
-    {
-        inited = false;
-    }
-} FTracerBezier;
+class FOdysseyVectorSegmentCubic;
 
 class ODYSSEYVECTOR_API FOdysseyVectorPathTracer
 {
-    public:
-        ~FOdysseyVectorPathTracer();
-        FOdysseyVectorPathTracer();
+public:
+    // positions are in world coordinates
+    struct FTracerPoint
+    {
+        FVector2D Position;
+        double Radius;
 
-        FTracerBezier& GetBestBezier();
-        FTracerBezier& GetRawBezier();
-        void AttachPath( FOdysseyVectorPath* iCubicPath );
-        FOdysseyVectorPath* GetPath();
-        FOdysseyVectorSegment* Trace( FOdysseyVectorVertex* iStitchedVertex
-                                    , double iWorldX
-                                    , double iWorldY
-                                    , double iRadius );
-        bool MakeBezier( bool iForce );
-        bool TestBezier( FVector2D iBezier[4] );
-        void Init( FOdysseyVectorGroupPaint* iScene );
-        TArray<FTracerPoint>& GetPointBuffer();
-        TArray<FTracerRecord>& GetRecordBuffer();
-        TArray<FTracerEdge>& GetEdgeBuffer();
-        FOdysseyVectorSegment* Flush( FOdysseyVectorVertex* iPreviousVertex
-                                    , FOdysseyVectorVertex* iEndVertex );
-        FOdysseyVectorSegment* CommitSegment( FOdysseyVectorVertex* iPreviousVertex
-                                            , FOdysseyVectorVertex* iEndVertex );
-        FOdysseyVectorVertex* CommitVertex( bool iIsHandleAligned );
-        void Reset();
-        void ClearPointsTo( uint32 iPointID );
-        void ClearTo( uint32 iRecordID, uint32 iEdgeID );
-        void AdjustBezier( FVector2D iBezier[4], double iEdgeChainLength );
-        void AdjustBezierHandle( FVector2D iBezier[4]
-                               , FVector2D& expectedPoint
-                               , FVector2D& sampledPoint
-                               , uint32 iAt );
-        FVector2D GetSamplePointAtParameter( double iEdgeChainLength, double iAt );
-        double GetEdgeChainLength();
-        void SetDotLimit( double iDotLimit );
-        void SetTracingWidth( double iTracingWidth );
-        FBox2D GetRedrawRect();
-        bool SetupAlignment( FOdysseyVectorSegment* Segment0
-                           , FOdysseyVectorVertex* Vertex
-                           , FOdysseyVectorSegment* Segment1 );
+        FTracerPoint()
+            : Position( FVector2D::ZeroVector )
+            , Radius( 0.0 )
+        {
+        }
 
-    private:
-        double mDotLimit;
-        uint32 mPointID;
-        double mSampleDistance;
-        double mTracingWidth;
-        TArray<FTracerPoint> mPointBuffer;
-        TArray<FTracerRecord> mRecordBuffer;
-        TArray<FTracerEdge> mEdgeBuffer;
-        FVector2D mSmoothVector = FVector2D::ZeroVector;
-        FTracerBezier mCandidateBezier;
-        FTracerBezier mBestBezier;
-        FTracerBezier mRawBezier;
-        FOdysseyVectorPath* mCubicPath;
-        uint32 mWidth, mHeight;
+        FTracerPoint( const FVector2D& InPosition
+                    , double InRadius )
+            : Position( InPosition )
+            , Radius( InRadius )
+        {
+        }
+    };
+
+    typedef struct FTracerPoint FTracerRecord;
+
+    struct FTracerEdge
+    {
+        FTracerRecord P0;
+        FTracerRecord P1;
+        FVector2D Vector;
+        double Length;
+
+        FTracerEdge( const FTracerRecord& InP0
+                   , const FTracerRecord& InP1 )
+            : P0( InP0 )
+            , P1( InP1 )
+            , Vector( P1.Position - P0.Position )
+            , Length( Vector.Length() )
+        {
+            Vector.Normalize();
+        }
+    };
+
+    struct FTracerBezier
+    {
+        bool bInited;
+        // the bezier was fitted on RecordBuffer[FirstRecordIndex .. LastRecordIndex]
+        int32 FirstRecordIndex;
+        int32 LastRecordIndex;
+        FVector2D Points[4];
+
+        FTracerBezier()
+            : bInited( false )
+            , FirstRecordIndex( 0 )
+            , LastRecordIndex( 0 )
+            , Points{ FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector }
+        {
+        }
+    };
+
+public:
+    ~FOdysseyVectorPathTracer();
+    FOdysseyVectorPathTracer();
+
+public:
+    FTracerBezier& GetBestBezier();
+    void AttachPath( FOdysseyVectorPath* InCubicPath );
+    FOdysseyVectorPath* GetPath();
+    FOdysseyVectorSegmentCubic* Trace( FOdysseyVectorVertex* StartingVertex
+                                     , FOdysseyVectorSegmentCubic* CurrentCubicSegment
+                                     , const FVector2D& Position
+                                     , double Radius );
+    bool TestBezierSamples( FVector2D Bezier[4]
+                          , uint32 Samples );
+    bool TestBezier( FOdysseyVectorSegment* PreviousSegment
+                   , FOdysseyVectorVertex* FirstVertex
+                   , FVector2D OutBezier[4] );
+    void Init( FOdysseyVectorGroupPaint* Scene );
+    TArray<FTracerPoint>& GetPointBuffer();
+    TArray<FTracerRecord>& GetRecordBuffer();
+    TArray<FTracerEdge>& GetEdgeBuffer();
+    FOdysseyVectorSegment* Flush( FOdysseyVectorVertex* EndVertex );
+    FOdysseyVectorSegmentCubic* CreateCubicSegment( FOdysseyVectorVertex* StartingVertex
+                                                  , FOdysseyVectorVertex* EndingVertex );
+    void ExportBestBezier( FOdysseyVectorSegmentCubic* CubicSegment );
+    void ExportPressureProfile( FOdysseyVectorSegment* Segment );
+    void CommitBestBezier( FOdysseyVectorSegmentCubic* CubicSegment );
+    FOdysseyVectorVertex* CommitVertex( const FTracerRecord& CommitRecord );
+    void Reset();
+    void AdjustBezier( FVector2D Bezier[4], double EdgeChainLength );
+    FVector2D GetSamplePointAtParameter( double EdgeChainLength, double At );
+    double GetEdgeChainLength();
+    void SetDotLimit( double InDotLimit );
+    void SetTracingWidth( double InTracingWidth );
+    void SetRecordPressureProfile( bool bInRecordPressureProfile );
+
+private:
+    // the tracer works in world coordinates, the path in local coordinates
+    FVector2D GetLocalPosition( const FVector2D& Position );
+    double GetLocalRadius( double Radius );
+
+private:
+    double DotLimit;
+    double SampleDistance;
+    double TracingWidth;
+    bool bRecordPressureProfile;
+    TArray<FTracerPoint> PointBuffer;
+    TArray<FTracerRecord> RecordBuffer;
+    TArray<FTracerEdge> EdgeBuffer;
+    FTracerBezier BestBezier;
+    FOdysseyVectorPath* CubicPath;
 };

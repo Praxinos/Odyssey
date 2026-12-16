@@ -70,6 +70,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorImportV2
     void ReadPathGeometryCubicSegments( FOdysseyVectorPath& iPath
                                       , TArray<FOdysseyVectorVertex*>& vertexArray
                                       , FArchive &Ar );
+    void ReadPathGeometryPressureProfiles( FOdysseyVectorPath& iPath
+                                         , FArchive &Ar );
     void ReadObjectBucket( FOdysseyVectorBucket& iBucket, uint64 iChunkEnd, FArchive &Ar );
     void ReadObjectTransform( FOdysseyVectorObject& iObject, uint64 iChunkEnd, FArchive &Ar );
     void ReadTagInbetweener( FOdysseyVectorTagInbetweener& iInbetweenerTag

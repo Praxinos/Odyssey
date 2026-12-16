@@ -11,6 +11,7 @@
 
 #define MINRECURSE 0
 #define MAXRECURSE 7
+#define PRESSURETOLERANCE 0.1
 #define MAXSUBLINE ( 1 << MAXRECURSE )
 
 #ifndef M_PI
@@ -465,11 +466,8 @@ FOdysseyVectorSegmentCubic::Sample( double iFromT
     FVector2D& ctrlPoint1 = mCtrlPoint[1].GetCoords();
     FVector2D pointAt0 = GetPointAt( iFromT );
     FVector2D pointAt1 = GetPointAt( iToT );
-    double radius0 = GetVertex(0)->GetRadius();
-    double radius1 = GetVertex(1)->GetRadius();
-    double deltaRadius = ( radius1 - radius0 );
-    double fromRadius = radius0 + ( deltaRadius * iFromT );
-    double toRadius = radius0 + ( deltaRadius * iToT );
+    double fromRadius = GetRadiusAt( iFromT, true );
+    double toRadius = GetRadiusAt( iToT, true );
     FOdysseyVectorVertex* vertex0 = ( iFromT == 0.0f ) ? static_cast<FOdysseyVectorVertex*>(mPoint[0]) : new FOdysseyVectorVertex( pointAt0.X, pointAt0.Y, fromRadius );
     FOdysseyVectorVertex* vertex1 = ( iToT   == 1.0f ) ? static_cast<FOdysseyVectorVertex*>(mPoint[1]) : new FOdysseyVectorVertex( pointAt1.X, pointAt1.Y, toRadius   );
     FOdysseyVectorSegmentCubic* sampleSegment = new FOdysseyVectorSegmentCubic( mOwner, vertex0, vertex1, true );
@@ -491,6 +489,8 @@ FOdysseyVectorSegmentCubic::Sample( double iFromT
     FOdysseyVector::BezierExtract( point0, ctrlPoint0, ctrlPoint1, point1
                                  , iFromT, iToT
                                  , samplePoint0, sampleCtrlPoint0, sampleCtrlPoint1, samplePoint1 );
+
+    ExtractPressureProfile( iFromT, iToT, sampleSegment );
 
     return sampleSegment;
 }
@@ -515,13 +515,12 @@ FOdysseyVectorSegmentCubic::Split( const FVector2D& iPoint
 {
     FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( iPoint.X
                                                               , iPoint.Y
-                                                              , ( GetVertex(0)->GetRadius()
-                                                                + GetVertex(1)->GetRadius() ) * 0.5f );
+                                                              , GetRadiusAt( iPoinT, true ) );
     FVector2D tmpBezier0[4] = { mBezier[0], mBezier[1], mBezier[2], mBezier[3] };
     FVector2D tmpBezier1[4] = { mBezier[0], mBezier[1], mBezier[2], mBezier[3] };
     FOdysseyVectorSegmentCubic* newCubicSegment[2];
 
-    newVertex->SetHandleAligned( true );
+    newVertex->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
 
     ::ULIS::CubicBezierSplitAtParameter<FVector2D>( &tmpBezier0[0]
                                                   , &tmpBezier0[1]
@@ -563,6 +562,9 @@ FOdysseyVectorSegmentCubic::Split( const FVector2D& iPoint
                                                        , GetVertex(1)
                                                        , true );
 
+    ExtractPressureProfile( 0.0, iPoinT, newCubicSegment[0] );
+    ExtractPressureProfile( iPoinT, 1.0, newCubicSegment[1] );
+
     oNewVertexArray.Add( newVertex );
 
     oNewSegmentArray.Add( newCubicSegment[0] );
@@ -576,7 +578,6 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
                                , TArray<FOdysseyVectorSegment*>& oNewSegmentArray )
 {
     FOdysseyVectorVertex* vertex0 = GetVertex(0);
-    FOdysseyVectorVertex* vertex1 = GetVertex(1);
     FVector2D& point0 = GetVertex(0)->GetCoords();
     FVector2D& point1 = GetVertex(1)->GetCoords();
     FVector2D& ctrlPoint0 = GetHandle(0)->GetCoords();
@@ -587,7 +588,6 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
     uint32 pointCount = 1;
     FVector2D ctrlPoint0Vector = GetVectorAtStart( true );
     FVector2D ctrlPoint1Vector = GetVectorAtEnd( true );
-    double difRadius = vertex1->GetRadius() - vertex0->GetRadius();
 
     for( int i = 0; i < mFractionCache.Num(); i++ )
     {
@@ -614,7 +614,7 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
             FVector2D pointAt = p0Coords + ( ( p1Coords - p0Coords ) * polySubT );
             FOdysseyVectorVertex* newCubicPoint = new FOdysseyVectorVertex( pointAt.X, pointAt.Y, 0.0f );
 
-            newCubicPoint->SetRadius( vertex0->GetRadius() + ( difRadius * segmentT ) );
+            newCubicPoint->SetRadius( GetRadiusAt( segmentT, true ) );
 
             tChain[pointCount] = segmentT;
             pointChain[pointCount] = newCubicPoint;
@@ -640,6 +640,8 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
                                                                                    , static_cast<FOdysseyVectorVertex*>(pointChain[i])
                                                                                    , static_cast<FOdysseyVectorVertex*>(pointChain[n])
                                                                                    , true );
+
+            ExtractPressureProfile( tChain[i], tChain[n], newSegment );
 
             FVector2D& newSegmentCtrlPoint0 = newSegment->GetHandle(0)->GetCoords();
             FVector2D& newSegmentCtrlPoint1 = newSegment->GetHandle(1)->GetCoords();
@@ -769,12 +771,34 @@ FOdysseyVectorSegmentCubic::ThickenFraction( FOdysseyVectorFraction* iFraction
                                            , double& oXmax
                                            , double& oYmax )
 {
-    FVector2D point[6] = { GetPointAt( iFraction->fromT )
-                         , mOffsetCurve[0].GetPointAt( iFraction->fromT )
-                         , mOffsetCurve[0].GetPointAt( iFraction->toT   )
-                         , GetPointAt( iFraction->toT )
-                         , mOffsetCurve[1].GetPointAt( iFraction->toT   )
-                         , mOffsetCurve[1].GetPointAt( iFraction->fromT ) };
+    FVector2D center[2] = { GetPointAt( iFraction->fromT )
+                          , GetPointAt( iFraction->toT ) };
+    double fractionT[2] = { iFraction->fromT, iFraction->toT };
+    // the offset curves carry the radius interpolated linearly between the vertices:
+    // a pressure profile scales the offset points by the ratio of its radius to that linear radius.
+    // A null linear radius keeps the offset points on the center: the stroke follows its vertices
+    double ratio[2] = { 1.0, 1.0 };
+
+    if( mPressureProfile.Num() )
+    {
+        for( uint32 i = 0; i < 2; i++ )
+        {
+            double linearRadius = GetRadiusAt( fractionT[i], false );
+
+            if( linearRadius > 0.0 )
+            {
+                // the profile can only thin the stroke inside the offset curves, never widen it beyond them
+                ratio[i] = FMath::Clamp( GetRadiusAt( fractionT[i], true ) / linearRadius, 0.0, 1.0 );
+            }
+        }
+    }
+
+    FVector2D point[6] = { center[0]
+                         , center[0] + ( mOffsetCurve[0].GetPointAt( iFraction->fromT ) - center[0] ) * ratio[0]
+                         , center[1] + ( mOffsetCurve[0].GetPointAt( iFraction->toT   ) - center[1] ) * ratio[1]
+                         , center[1]
+                         , center[1] + ( mOffsetCurve[1].GetPointAt( iFraction->toT   ) - center[1] ) * ratio[1]
+                         , center[0] + ( mOffsetCurve[1].GetPointAt( iFraction->fromT ) - center[0] ) * ratio[0] };
     double startU = iStartU;
     double endU = mLength ? ( startU + ( iFraction->length / mLength ) ) : startU;
     //double startU = iFraction->fromT;
@@ -833,6 +857,35 @@ FOdysseyVectorSegmentCubic::ThickenFraction( FOdysseyVectorFraction* iFraction
     return endU;
 }
 
+bool
+FOdysseyVectorSegmentCubic::HasPressureVariation( double iFromT
+                                                , double iToT
+                                                , double iRadiusFrom
+                                                , double iRadiusTo
+                                                , double iTolerance )
+{
+    int32 Count = mPressureProfile.Num();
+    // radius k of the profile is at T = ( k + 1 ) / ( Count + 1 ): the ones strictly inside ] iFromT, iToT [
+    int32 FirstIndex = FMath::FloorToInt( iFromT * ( Count + 1 ) );
+    int32 LastIndex = FMath::CeilToInt( iToT * ( Count + 1 ) ) - 2;
+    double InvCount = 1.0 / ( Count + 1 );
+    // iToT > iFromT: the interval comes from halving [0, 1] at most MAXRECURSE times
+    double Slope = ( iRadiusTo - iRadiusFrom ) / ( iToT - iFromT );
+
+    for( int32 k = FirstIndex; k <= LastIndex; k++ )
+    {
+        double T = ( k + 1 ) * InvCount;
+        double LinearRadius = iRadiusFrom + Slope * ( T - iFromT );
+
+        if( FMath::Abs( mPressureProfile[k] - LinearRadius ) > iTolerance )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // De Casteljau algorithm. Stopping condition : dot product between p0p3-p0p1 is bigger than some limit value. Same for p3p0-p3p2.
 void
 FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoint
@@ -845,6 +898,7 @@ FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoi
                                                  , uint32 iRecurseDepth
                                                  , uint32 iMinRecurse
                                                  , uint32 iMaxRecurse
+                                                 , double iPressureTolerance
                                                  , TArray<FOdysseyVectorPoint>& iSubPointBuffer
                                                  , TArray<FSegmentSubLine>& iSubLineBuffer )
 {
@@ -887,17 +941,22 @@ FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoi
         ctrlVector[1] = -straightVector;
     }
 
+    // the radius must follow the pressure profile as well as the curve
+    bool bPressureSubDiv = ( iRecurseDepth < iMaxRecurse )
+                        && HasPressureVariation( iFromT, iToT, iRadiusFrom, iRadiusTo, iPressureTolerance );
+
     if( midTangent.SquaredLength() // check the bezier is not too small (i.e check it can still be subdivided without rounding errors)
     && ( ( iRecurseDepth < iMinRecurse  )// <-- Force at least N subdivisions
      || ( ( iRecurseDepth < iMaxRecurse ) // <--- do not subdivide forever though.
        && ( ( FVector2D::DotProduct( ctrlVector[0], straightVector ) < dotLimit )
-         || ( FVector2D::DotProduct( ctrlVector[1], -straightVector ) < dotLimit ) ) ) ) )
+         || ( FVector2D::DotProduct( ctrlVector[1], -straightVector ) < dotLimit ) ) )
+     || bPressureSubDiv ) )
     {
         //if( midTangent.SquaredLength() )
         {
             FOdysseyVectorPoint* splitPoint;
-            double radiusAt = ( iRadiusFrom + iRadiusTo ) * 0.5f;
             double splitsAt = ( iToT + iFromT ) * 0.5f;
+            double radiusAt = GetRadiusAt( splitsAt, true );
 
             memcpy( childBezier[0], iBezier, sizeof( childBezier[0] ) );
             memcpy( childBezier[1], iBezier, sizeof( childBezier[1] ) );
@@ -923,6 +982,7 @@ FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoi
                                   , iRecurseDepth + 1
                                   , iMinRecurse
                                   , iMaxRecurse
+                                  , iPressureTolerance
                                   , iSubPointBuffer
                                   , iSubLineBuffer );
 
@@ -943,6 +1003,7 @@ FOdysseyVectorSegmentCubic::BuildVariableAdaptive( FOdysseyVectorPoint* iFromPoi
                                   , iRecurseDepth + 1
                                   , iMinRecurse
                                   , iMaxRecurse
+                                  , iPressureTolerance
                                   , iSubPointBuffer
                                   , iSubLineBuffer );
         }
@@ -1285,14 +1346,31 @@ FOdysseyVectorSegmentCubic::Update( uint32 iUpdateFlags )
                                     , mBezier[2].Y
                                     , mBezier[3].Y );
 
-    if( mNeedsWidth )
+    if( bNeedsWidth )
     {
-        BuildVariable( iUpdateFlags & FOdysseyVectorObject::UPDATE_NEEDPOLYLINE ? 5 : MINRECURSE
-                     , MAXRECURSE
-                     , xmin
-                     , ymin
-                     , xmax
-                     , ymax );
+        if( bAutoFractioned )
+        {
+            BuildVariable( iUpdateFlags & FOdysseyVectorObject::UPDATE_NEEDPOLYLINE ? 5 : MINRECURSE
+                         , MAXRECURSE
+                         , xmin
+                         , ymin
+                         , xmax
+                         , ymax );
+        }
+        else
+        {
+            // the live polygons come from SetFractions: the traced points can be outside the bezier hull
+            for( FOdysseyVectorFraction& Fraction : mFractionCache )
+            {
+                for( uint32 k = 0; k < 6; k++ )
+                {
+                    xmin = FMath::Min( xmin, Fraction.polygon.point[k].X );
+                    ymin = FMath::Min( ymin, Fraction.polygon.point[k].Y );
+                    xmax = FMath::Max( xmax, Fraction.polygon.point[k].X );
+                    ymax = FMath::Max( ymax, Fraction.polygon.point[k].Y );
+                }
+            }
+        }
     }
 
     mBBox = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
@@ -1359,6 +1437,13 @@ FOdysseyVectorSegmentCubic::BuildVariable( uint32 iMinRecurse
         double segmentStartRadius = static_cast<FOdysseyVectorVertex*>(mPoint[0])->GetRadius();
         double segmentEndRadius = static_cast<FOdysseyVectorVertex*>(mPoint[1])->GetRadius();
         double startU = 0.0f;
+        // the tolerance follows the stroke's size: a fraction of its largest radius
+        double maxRadius = FMath::Max( segmentStartRadius, segmentEndRadius );
+
+        for( float radius : mPressureProfile )
+        {
+            maxRadius = FMath::Max( maxRadius, (double) radius );
+        }
 
         BuildOffsetCurves();
         // offset curves must be built before the polygon cache is built, as the builidng process
@@ -1374,6 +1459,7 @@ FOdysseyVectorSegmentCubic::BuildVariable( uint32 iMinRecurse
                               , 0
                               , iMinRecurse
                               , iMaxRecurse
+                              , maxRadius * PRESSURETOLERANCE
                               , subPointBuffer
                               , subLineBuffer );
 
@@ -1436,6 +1522,22 @@ FOdysseyVectorSegmentCubic::BuildVariable( uint32 iMinRecurse
 FVector2D
 FOdysseyVectorSegmentCubic::GetOffsetPoint( uint32 iSide, double iT )
 {
+    if( bAutoFractioned == false )
+    {
+        // a live segment has no offset curves: the offset point is read on the edges of its polygons,
+        // side 0 runs from point 1 to point 2, side 1 from point 5 to point 4.
+        // SetFractions spreads the fractions evenly in T, so the fraction holding iT is found directly
+        int32 FractionIndex = FMath::Min( FMath::FloorToInt( iT * mFractionCache.Num() ), mFractionCache.Num() - 1 );
+        FOdysseyVectorFraction& Fraction = mFractionCache[FractionIndex];
+        double Alpha = ( iT - Fraction.fromT ) / ( Fraction.toT - Fraction.fromT );
+        uint32 FromIndex = ( iSide == 0 ) ? 1 : 5;
+        uint32 ToIndex = ( iSide == 0 ) ? 2 : 4;
+        FVector2D FromPoint = FVector2D( Fraction.polygon.point[FromIndex].X, Fraction.polygon.point[FromIndex].Y );
+        FVector2D ToPoint = FVector2D( Fraction.polygon.point[ToIndex].X, Fraction.polygon.point[ToIndex].Y );
+
+        return FMath::Lerp( FromPoint, ToPoint, Alpha );
+    }
+
     return mOffsetCurve[iSide].GetPointAt( iT );
 }
 

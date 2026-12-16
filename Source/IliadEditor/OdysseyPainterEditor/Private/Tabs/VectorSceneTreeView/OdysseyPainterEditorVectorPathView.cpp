@@ -124,10 +124,8 @@ UOdysseyPainterEditorVectorPathView::ApplyPropertyBits( FOdysseyVectorObject* iO
         {
             if( mPathPropertyBits.PathWidthInPercent )
             {
-                for( FOdysseyVectorVertex* vertex : path->GetVertexList() )
-                {
-                    vertex->SetRadius( vertex->GetRadius() * PathWidthInPercent * 0.01f );
-                }
+                // also scales the pressure profiles, whose radii follow the vertices' ones
+                path->AlterRadius( PathWidthInPercent * 0.01f );
             }
         }
 
@@ -138,6 +136,12 @@ UOdysseyPainterEditorVectorPathView::ApplyPropertyBits( FOdysseyVectorObject* iO
                 for( FOdysseyVectorVertex* vertex : path->GetVertexList() )
                 {
                     vertex->SetRadius( PathWidthInUnits );
+                }
+
+                // a width in units is constant along the path: the pressure profiles no longer apply
+                for( FOdysseyVectorSegment* segment : path->GetSegmentList() )
+                {
+                    segment->ClearPressureProfile();
                 }
             }
         }

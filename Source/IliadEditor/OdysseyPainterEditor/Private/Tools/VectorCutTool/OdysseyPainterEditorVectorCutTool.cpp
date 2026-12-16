@@ -330,7 +330,7 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
                   FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
                   FBox2D pathWorldBBox = path->GetBBox( false, true );
 
-                  if( pathWorldBBox.Overlap( iErasureArea ).GetArea() > 0 )
+                  if( pathWorldBBox.Intersect( iErasureArea ) )
                   {
                       if( path->Erase( oAddedObjectArray
                                       , oAddedVertexArray

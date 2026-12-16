@@ -194,6 +194,7 @@ namespace FOdysseyFile
                                 static const uint32 CHUNK_PATH_GEOMETRY_VERTEX_LOCK =  0x4fdf582c; // uint32(bool)
 
                             static const uint32 CHUNK_PATH_GEOMETRY_CUBICSEGMENTS = 0x76cacf19; // uint32(count), array[uint32(P0ID)-uint32(P1ID)-double(CX0)-double(CY0)-double(CX1)-double(CY1)]
+                            static const uint32 CHUNK_PATH_GEOMETRY_PRESSUREPROFILES = 0x766ce138; // array[int32(count)-array[float(radius)]], one per cubic segment, in the CUBICSEGMENTS order
                         static const uint32 CHUNK_PATH_BRUSH =  0x4b77b632; // container
                             static const uint32 CHUNK_BRUSH =  0xd697217f; // container
                                 static const uint32 CHUNK_BRUSH_TEXTURE =  0xd3070f03; // FName(path)

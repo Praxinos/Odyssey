@@ -100,6 +100,12 @@ struct ODYSSEYVECTOR_API FSectionLinkInfo
 
 class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
 {
+    public:
+        // None : the flag only, the handles stay where they are
+        // TangentVector : both handles turn to the average of their directions, each keeps its length
+        // StraightVector : not implemented (as in Ariane)
+        enum class EHandleAlignmentPolicy : uint8 { None, TangentVector, StraightVector };
+
     private:
         static const uint32 mStaticClass =  0xc591efcf; // value is crc32 FOdysseyVectorVertex
 
@@ -351,12 +357,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          */
         void SetSelected( bool iSelected );
 
-        /**
-         * @brief Set the vertex as HANDLE_ALIGNED.
-         * @param iHandleAligned
-         */
-        void SetHandleAligned( bool iHandleAligned );
-        void SetHandleAligned( bool iHandleAligned, bool iAlignNow );
+        void DisableHandleAlignment();
+        void EnableHandleAlignment( EHandleAlignmentPolicy iHandleAlignmentPolicy );
+        void AlignHandles( EHandleAlignmentPolicy iHandleAlignmentPolicy );
 
         /**
          * @brief Set the vertex as VISITED. Internal use only for the GroupPaint class.

@@ -306,16 +306,11 @@ FArianeEditorPathTracer::ExportBestBezier( FArianeSegmentCubic* CubicSegment )
 }
 
 void
-FArianeEditorPathTracer::CommitBestBezier( FArianeSegmentCubic* CubicSegment )
+FArianeEditorPathTracer::ExportPressureProfile( FArianeSegment* Segment )
 {
     int32 FirstRecordIndex = BestBezier.FirstRecordIndex;
     int32 LastRecordIndex = BestBezier.LastRecordIndex;
     TArray<float> PressureProfile;
-
-    ExportBestBezier( CubicSegment );
-
-    // the ending vertex was created at the start of the segment, its radius must match where it ends
-    CubicSegment->GetVertex( 1 )->SetRadius( RecordBuffer[LastRecordIndex].Radius );
 
     // the first and last records are the vertices' ones: the profile holds the records in between.
     // Without recording, the profile stays empty: the radius is linear between the vertices
@@ -329,7 +324,18 @@ FArianeEditorPathTracer::CommitBestBezier( FArianeSegmentCubic* CubicSegment )
         }
     }
 
-    CubicSegment->SetPressureProfile( PressureProfile );
+    Segment->SetPressureProfile( PressureProfile );
+}
+
+void
+FArianeEditorPathTracer::CommitBestBezier( FArianeSegmentCubic* CubicSegment )
+{
+    ExportBestBezier( CubicSegment );
+
+    // the ending vertex was created at the start of the segment, its radius must match where it ends
+    CubicSegment->GetVertex( 1 )->SetRadius( RecordBuffer[BestBezier.LastRecordIndex].Radius );
+
+    ExportPressureProfile( CubicSegment );
 
     // very important. there is no best bezier anymore.
     BestBezier.bInited = false;

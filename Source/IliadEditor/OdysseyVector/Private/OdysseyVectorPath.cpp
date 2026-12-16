@@ -1101,7 +1101,7 @@ FOdysseyVectorPath::Cut( const FVector2D& iLinePoint0
 
     for( int i = vertexCount; i < oNewVertexArray.Num(); i++ )
     {
-        oNewVertexArray[i]->SetHandleAligned( true );
+        oNewVertexArray[i]->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
 
         AddVertex( oNewVertexArray[i] );
     }
@@ -1343,6 +1343,12 @@ FOdysseyVectorPath::AlterRadius( double iRatioRadius )
     for( FOdysseyVectorVertex* vertex : mVertexList )
     {
         vertex->SetRadius( vertex->GetRadius() * iRatioRadius );
+    }
+
+    // the profile's radii are absolute: they follow the vertices' ones
+    for( FOdysseyVectorSegment* segment : mSegmentList )
+    {
+        segment->ScalePressureProfile( iRatioRadius );
     }
 }
 
@@ -1726,7 +1732,14 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                                             , originalVertexCoords.Y
                                             , originalVertexRadius );
 
-        newVertex->SetHandleAligned( originalVertex->IsHandleAligned() );
+        if( originalVertex->IsHandleAligned() )
+        {
+            newVertex->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+        }
+        else
+        {
+            newVertex->DisableHandleAlignment();
+        }
 
         lookupTable.Add( originalVertex, newVertex );
 
@@ -1830,6 +1843,8 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                                                                                             , lookupTable[vertex1]
                                                                                             , true );
 
+                newCubicSegment->SetPressureProfile( originalCubicSegment->GetPressureProfile() );
+
                 cubicPathCopy->AddSegment( newCubicSegment );
             }
             //newSegment->BuildVariable();
@@ -1877,6 +1892,10 @@ FOdysseyVectorPath::Merge( FOdysseyVectorPath* iMergedPath
             AddVertex( newVertex );
         }
 
+        // the profile's radii are absolute: they follow the vertices' ones through the conversion
+        BLPoint unitRadius = conversionMatrix.map_vector( 0.7071, 0.7071 );
+        double radiusScale = FVector2D( unitRadius.x, unitRadius.y ).Length();
+
         for( FOdysseyVectorSegment* segment : segmentList )
         {
             if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
@@ -1898,6 +1917,10 @@ FOdysseyVectorPath::Merge( FOdysseyVectorPath* iMergedPath
                                                                                             , pt[1].y
                                                                                             , newVertex1
                                                                                             , true );
+
+                newCubicSegment->SetPressureProfile( cubicSegment->GetPressureProfile() );
+                newCubicSegment->ScalePressureProfile( radiusScale );
+
                 oAddedSegmentArray.Add( newCubicSegment );
 
                 AddSegment( newCubicSegment ); // this also invalidates the segment
@@ -1923,6 +1946,10 @@ FOdysseyVectorPath::ApplyMatrix( BLMatrix2D& iMatrix )
         vertex->SetRadius( vec.Length() );
     }
 
+    // the profile's radii are absolute: they follow the vertices' ones through the matrix
+    BLPoint unitRadius = iMatrix.map_vector( 0.70710678118f, 0.70710678118f );
+    double radiusScale = FVector2D( unitRadius.x, unitRadius.y ).Length();
+
     for( FOdysseyVectorSegment* segment : mSegmentList )
     {
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
@@ -1935,14 +1962,31 @@ FOdysseyVectorPath::ApplyMatrix( BLMatrix2D& iMatrix )
             bool isAligned0 = cubicSegment->GetVertex(0)->IsHandleAligned();
             bool isAligned1 = cubicSegment->GetVertex(1)->IsHandleAligned();
 
-            cubicSegment->GetVertex(0)->SetHandleAligned( false, false );
-            cubicSegment->GetVertex(1)->SetHandleAligned( false, false );
+            cubicSegment->GetVertex(0)->DisableHandleAlignment();
+            cubicSegment->GetVertex(1)->DisableHandleAlignment();
 
             cubicSegment->GetHandle(0)->Set( localPt0.x, localPt0.y );
             cubicSegment->GetHandle(1)->Set( localPt1.x, localPt1.y );
 
-            cubicSegment->GetVertex(0)->SetHandleAligned( isAligned0, false );
-            cubicSegment->GetVertex(1)->SetHandleAligned( isAligned1, false );
+            if( isAligned0 )
+            {
+                cubicSegment->GetVertex(0)->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+            }
+            else
+            {
+                cubicSegment->GetVertex(0)->DisableHandleAlignment();
+            }
+
+            if( isAligned1 )
+            {
+                cubicSegment->GetVertex(1)->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+            }
+            else
+            {
+                cubicSegment->GetVertex(1)->DisableHandleAlignment();
+            }
+
+            cubicSegment->ScalePressureProfile( radiusScale );
         }
 
         InvalidateSegment( segment );

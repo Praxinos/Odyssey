@@ -59,6 +59,24 @@ FOdysseyVectorImportV2::ReadPathGeometryCubicSegments( FOdysseyVectorPath& iPath
 }
 
 void
+FOdysseyVectorImportV2::ReadPathGeometryPressureProfiles( FOdysseyVectorPath& iPath
+                                                        , FArchive &Ar )
+{
+    // written after the cubic segments, one profile per cubic segment in the same order
+    for( FOdysseyVectorSegment* segment : iPath.GetSegmentList() )
+    {
+        if( segment->HasBaseClass( FOdysseyVectorSegmentCubic::StaticClass() ) )
+        {
+            TArray<float> pressureProfile;
+
+            Ar << pressureProfile;
+
+            segment->SetPressureProfile( pressureProfile );
+        }
+    }
+}
+
+void
 FOdysseyVectorImportV2::ReadPathGeometryVertexLock( FOdysseyVectorVertex& iVertex
                                                   , FArchive &Ar )
 {
@@ -77,7 +95,14 @@ FOdysseyVectorImportV2::ReadPathGeometryVertexHandleAlignment( FOdysseyVectorVer
 
     Ar << handleAlignment;
 
-    iVertex.SetHandleAligned( handleAlignment ? true : false );
+    if( handleAlignment )
+    {
+        iVertex.EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+    }
+    else
+    {
+        iVertex.DisableHandleAlignment();
+    }
 }
 
 void
@@ -211,6 +236,10 @@ FOdysseyVectorImportV2::ReadPath( FOdysseyVectorPath& iPath, uint64 iChunkEnd, F
 
                 case FOdysseyFile::VectorV2::CHUNK_PATH_GEOMETRY_CUBICSEGMENTS:
                     ReadPathGeometryCubicSegments( iPath, vertexArray, Ar );
+                break;
+
+                case FOdysseyFile::VectorV2::CHUNK_PATH_GEOMETRY_PRESSUREPROFILES:
+                    ReadPathGeometryPressureProfiles( iPath, Ar );
                 break;
 
                 default:

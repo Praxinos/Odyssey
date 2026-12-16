@@ -1074,6 +1074,7 @@ UOdysseyPainterEditorVectorBaseTool::SelectAll()
     }
 }
 
+/*
 void
 UOdysseyPainterEditorVectorBaseTool::IncreaseContourWidth()
 {
@@ -1091,6 +1092,7 @@ UOdysseyPainterEditorVectorBaseTool::DecreaseContourWidth()
         FOdysseyPainterEditor::AlterContourWidth( mWorkingCell->GetScene(), 0.9f, false );
     }
 }
+*/
 
 void
 UOdysseyPainterEditorVectorBaseTool::Cut()

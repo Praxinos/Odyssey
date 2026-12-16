@@ -153,8 +153,8 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorBaseTool : public UOdy
         void Copy();
         void Paste();
         void SelectAll();
-        void IncreaseContourWidth();
-        void DecreaseContourWidth();
+        //void IncreaseContourWidth();
+        //void DecreaseContourWidth();
         void Cut();
 
         void ActionDelete();

@@ -44,10 +44,10 @@ FOdysseyVectorEllipse::FOdysseyVectorEllipse( const FString& iName
     AddSegment ( mCubicSegment[2] );
     AddSegment ( mCubicSegment[3] );
 
-    mCubicVertex[0]->SetHandleAligned( true );
-    mCubicVertex[1]->SetHandleAligned( true );
-    mCubicVertex[2]->SetHandleAligned( true );
-    mCubicVertex[3]->SetHandleAligned( true );
+    mCubicVertex[0]->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+    mCubicVertex[1]->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+    mCubicVertex[2]->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+    mCubicVertex[3]->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
 
     UpdateShape( 0 );
 }

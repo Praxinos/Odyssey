@@ -1441,7 +1441,14 @@ FSnapshotVertex::LoadState( eSnapshotState iStateType )
     {
         if( mSnapshotFlags & FSnapshotFlags::Point::Vertex::ALIGNMENT )
         {
-            GetVertex()->SetHandleAligned( requestedState->alignment );
+            if( requestedState->alignment )
+            {
+                GetVertex()->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+            }
+            else
+            {
+                GetVertex()->DisableHandleAlignment();
+            }
         }
 
         if( mSnapshotFlags & FSnapshotFlags::Point::Vertex::LOCK )

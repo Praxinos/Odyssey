@@ -266,9 +266,9 @@ FArianeSegment::SetFractions( const TArray<FArianePoint>& InFractionPoints
 
         Vertices[0].GetVertex( Drawing )->SetPosition( FractionPoints[0].GetPosition() );
 
-        for( int32 i = 1, n = 2; i < FractionPoints.Num() - 1; i++, n++ )
+        for( int32 i = 1; i < FractionPoints.Num() - 1; i++ )
         {
-            FFractionStep* Step1 = &FractionSteps.Emplace_GetRef ( &FractionPoints[i], ( float ) n / FractionStepCount, Radii[i] );
+            FFractionStep* Step1 = &FractionSteps.Emplace_GetRef ( &FractionPoints[i], ( float ) i / ( FractionStepCount - 1 ), Radii[i] );
 
             Length += Fractions.Emplace_GetRef( Step0, Step1 ).Length;
 

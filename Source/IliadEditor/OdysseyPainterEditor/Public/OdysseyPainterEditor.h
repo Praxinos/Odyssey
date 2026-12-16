@@ -314,9 +314,9 @@ public:
     static void PasteTransformation( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene );
     static void MergeScenes( FOdysseyVectorGroupPaint* iDestinationScene
                            , const TArray<FOdysseyVectorGroupPaint*>& iSourceSceneArray );
-    static void AlterContourWidth( FOdysseyVectorGroupPaint* iScene
-                                 , double iValue
-                                 , bool   iAbsolute );
+    //static void AlterContourWidth( FOdysseyVectorGroupPaint* iScene
+    //                             , double iValue
+    //                             , bool   iAbsolute );
     static void AddInbetweenerTag( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene );
     static void RemoveInbetweenerTag( FOdysseyPainterEditor* iEditor, FOdysseyVectorGroupPaint* iScene );
     static void ResetSpacingChart( FOdysseyPainterEditor* iEditor

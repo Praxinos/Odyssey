@@ -14,32 +14,38 @@ FOdysseyVectorPathTracer::~FOdysseyVectorPathTracer()
 }
 
 FOdysseyVectorPathTracer::FOdysseyVectorPathTracer()
-    : mDotLimit ( 0.0 ) // 90 deg
-    //, mDotLimit ( 0.7071f ) // cos 45deg
-    , mPointID( 0 )
-    , mSampleDistance( 3.0f )
-    , mTracingWidth( 6.0f )
-    , mCubicPath(nullptr)
+    : DotLimit ( 0.0 ) // 90 deg
+    //, DotLimit ( 0.7071f ) // cos 45deg
+    , SampleDistance( 3.0f )
+    , TracingWidth( 6.0f )
+    , bRecordPressureProfile( true )
+    , CubicPath( nullptr )
 {
-    mPointBuffer.Reserve(100);
-    mRecordBuffer.Reserve(100);
-    mEdgeBuffer.Reserve(100);
+    PointBuffer.Reserve(100);
+    RecordBuffer.Reserve(100);
+    EdgeBuffer.Reserve(100);
 }
 
 void
-FOdysseyVectorPathTracer::SetTracingWidth( double iTracingWidth )
+FOdysseyVectorPathTracer::SetTracingWidth( double InTracingWidth )
 {
-    mTracingWidth = iTracingWidth;
+    TracingWidth = InTracingWidth;
 }
 
 void
-FOdysseyVectorPathTracer::SetDotLimit( double iDotLimit )
+FOdysseyVectorPathTracer::SetRecordPressureProfile( bool bInRecordPressureProfile )
 {
-    mDotLimit = iDotLimit;
+    bRecordPressureProfile = bInRecordPressureProfile;
 }
 
 void
-FOdysseyVectorPathTracer::Init( FOdysseyVectorGroupPaint* iScene )
+FOdysseyVectorPathTracer::SetDotLimit( double InDotLimit )
+{
+    DotLimit = InDotLimit;
+}
+
+void
+FOdysseyVectorPathTracer::Init( FOdysseyVectorGroupPaint* Scene )
 {
     Reset();
 }
@@ -47,274 +53,261 @@ FOdysseyVectorPathTracer::Init( FOdysseyVectorGroupPaint* iScene )
 void
 FOdysseyVectorPathTracer::Reset()
 {
-    mBestBezier.inited = false;
-    mPointBuffer.Empty();
-    mRecordBuffer.Empty();
-    mEdgeBuffer.Empty();
-    mCubicPath = nullptr;
-    mPointID = 0;
+    BestBezier.bInited = false;
+    PointBuffer.Empty();
+    RecordBuffer.Empty();
+    EdgeBuffer.Empty();
+    CubicPath = nullptr;
 }
 
 FOdysseyVectorSegment*
-FOdysseyVectorPathTracer::Flush( FOdysseyVectorVertex* iPreviousVertex
-                               , FOdysseyVectorVertex* iEndVertex )
+FOdysseyVectorPathTracer::Flush( FOdysseyVectorVertex* EndVertex )
 {
-    FOdysseyVectorSegment* newSegment = nullptr;
+    // the live segment is the last one added to the path
+    FOdysseyVectorSegmentCubic* CurrentCubicSegment = static_cast<FOdysseyVectorSegmentCubic*>( CubicPath->GetSegmentList().Last() );
+    FOdysseyVectorVertex* Vertex0 = CurrentCubicSegment->GetVertex( 0 );
+    FOdysseyVectorVertex* Vertex1 = CurrentCubicSegment->GetVertex( 1 );
+    FOdysseyVectorSegment* CommittedSegment = nullptr;
 
-    // forbid path with a signle vertex that has a segment that loops on itself
-    if ( ( mCubicPath->GetVertexList().Num() == 1 )
-      && ( mCubicPath->GetVertexList()[0] == iEndVertex ) )
+    // a segment that would loop on its own starting vertex is forbidden
+    if( EdgeBuffer.Num() && ( EndVertex != Vertex0 ) )
     {
-        Reset();
+        FVector2D CandidateBezier[4];
 
-        return nullptr;
-    }
+        // the last bezier is fitted on all the remaining edges, fitting or not:
+        // BestBezier may be stale (not computed since the last commit) or one record behind
+        TestBezier( Vertex0->GetOtherSegment( CurrentCubicSegment ), Vertex0, CandidateBezier );
 
-    if( mEdgeBuffer.Num() )
-    {
-        MakeBezier( true );
-        // newSegment will be nullptr if iEndVertex == mPreviousVertex
-        newSegment = CommitSegment( iPreviousVertex
-                                  , iEndVertex ? iEndVertex : CommitVertex( false ) );
+        memcpy( BestBezier.Points, CandidateBezier, sizeof( CandidateBezier ) );
+        // CandidateBezier only holds positions: the records it is fitted on, whose radius
+        // CommitBestBezier reads, must be updated as well
+        BestBezier.FirstRecordIndex = 0;
+        BestBezier.LastRecordIndex = RecordBuffer.Num() - 1;
 
-        // relocate the last vertex at the last entry
-        if( ( iEndVertex == nullptr ) && mPointBuffer.Num() )
+        if( EndVertex )
         {
-            BLMatrix2D& cubicPathInverseWorldMatrix = mCubicPath->GetInverseWorldMatrix();
-            FVector2D lastPointCoords = mPointBuffer.Last().coords;
-            BLPoint localPoint = { cubicPathInverseWorldMatrix.map_point( lastPointCoords.X
-                                                                       , lastPointCoords.Y ) };
+            // stitched at mouse up: the bezier ends on the targeted vertex, which keeps its position and radius.
+            // The live segment's handle 1 is attached to Vertex1: a new segment replaces the live one
+            FVector2D LocalHandle0 = GetLocalPosition( BestBezier.Points[1] );
+            FVector2D LocalHandle1 = GetLocalPosition( BestBezier.Points[2] );
+            FOdysseyVectorSegmentCubic* StitchedSegment = new FOdysseyVectorSegmentCubic( CubicPath
+                                                                                        , Vertex0
+                                                                                        , LocalHandle0.X
+                                                                                        , LocalHandle0.Y
+                                                                                        , LocalHandle1.X
+                                                                                        , LocalHandle1.Y
+                                                                                        , EndVertex
+                                                                                        , true );
 
-            newSegment->GetVertex(1)->Set( localPoint.x, localPoint.y );
+            ExportPressureProfile( StitchedSegment );
+
+            CubicPath->RemoveSegment( CurrentCubicSegment );
+            CubicPath->RemoveVertex( Vertex1 );
+            CubicPath->AddSegment( StitchedSegment );
+
+            delete CurrentCubicSegment;
+            delete Vertex1;
+
+            CommittedSegment = StitchedSegment;
         }
+        else
+        {
+            CommitBestBezier( CurrentCubicSegment );
+
+            // relocate the last vertex at the last entry
+            Vertex1->Set( GetLocalPosition( PointBuffer.Last().Position ) );
+            // the stroke ends here: a stroke resumed from this vertex is free to leave it in any direction
+            Vertex1->DisableHandleAlignment();
+
+            CommittedSegment = CurrentCubicSegment;
+        }
+    }
+    else
+    {
+        // a click without drag, or a loop on the starting vertex: remove the zero length segment
+        // and its vertex created at mouse down, the tool then removes a path left with a single vertex
+        CubicPath->RemoveSegment( CurrentCubicSegment );
+        CubicPath->RemoveVertex( Vertex1 );
+
+        delete CurrentCubicSegment;
+        delete Vertex1;
     }
 
     Reset();
 
-    return newSegment;
+    return CommittedSegment;
 }
 
-TArray<FTracerPoint>&
+TArray<FOdysseyVectorPathTracer::FTracerPoint>&
 FOdysseyVectorPathTracer::GetPointBuffer()
 {
-    return mPointBuffer;
+    return PointBuffer;
 }
 
-TArray<FTracerRecord>&
+TArray<FOdysseyVectorPathTracer::FTracerRecord>&
 FOdysseyVectorPathTracer::GetRecordBuffer()
 {
-    return mRecordBuffer;
+    return RecordBuffer;
 }
 
-TArray<FTracerEdge>&
+TArray<FOdysseyVectorPathTracer::FTracerEdge>&
 FOdysseyVectorPathTracer::GetEdgeBuffer()
 {
-    return mEdgeBuffer;
+    return EdgeBuffer;
 }
 
 double
 FOdysseyVectorPathTracer::GetEdgeChainLength()
 {
-    double length = 0.0f;
+    double Length = 0.0f;
 
-    for( int i = 0; i < mEdgeBuffer.Num(); i++ )
+    for( int32 i = 0; i < EdgeBuffer.Num(); i++ )
     {
-        length += mEdgeBuffer[i].length;
+        Length += EdgeBuffer[i].Length;
     }
 
-    return length;
+    return Length;
 }
 
 /* AdjustBezier()
  *
- * The idea here is to adjust the cubic curve if it drifts away too much from the sample points
- * How do we do that ? We have the samples points :
+ * The candidate cubic is built from the entry and exit vectors, with handles at 0.33 the edge chain length.
+ * If it bulges more than the traced edges, we shorten both handles by the same ratio.
  *
- *      o o o o o o o
- *   A                 B
+ *                 M        M = middle of the candidate cubic, B(0.5)
+ *                 |
+ *        S .      | E      S = point at half the edge chain length
+ *           \     |        E = M - C
+ *   A ------------C------------ B     C = middle of the chord [A,B]
  *
- * and we have computed the cubic curve from entry vector and exit vector (first and last sample points).
- * The length of the handles by default is 0.35 the length of the distance between A and B.
- *      _____________
- *     /             \
- *    /               \
- *   A                 B
+ * Scaling both handles by Ratio moves M along E : M becomes C + E * Ratio.
+ * Ratio is the projection of S - C on E, divided by the length of E : ( S - C ).E / |E|^2
+ * (1 when S = M, 0 when S = C). The projection keeps only the part of S - C that runs along E.
+ * Ratio is clamped to [0,1] : handles are only shortened, never lengthened.
  *
- * We then pick a point P1 at position 0.33f and P2 at 0.66f on this cubic curve :
- *      _____________
- *     P1           P2
- *    /               \
- *   A                 B
- *
- * we compare this position with an interpolated sample point "s" located at 0.33f and 0.66f as well.
- *      _____________
- *     P1           P2
- *    /   s1     s2   \
- *   A                 B
- *
- * from the angles between vectors [A-B,A-P1] and [A-B,A-s1], we get a ratio that we use to decrease the length of the handles.
- * same goes for A-P2 and A-s2. Not perfect but not bad. Works only when decreasing the handles' length though, not increasing.
- *      _____________
- *    /               \
- *   A                 B
- *
+ * Projection-based adjustment suggested by Claude Opus 5.5 (Anthropic).
  */
 
 FVector2D
-FOdysseyVectorPathTracer::GetSamplePointAtParameter( double iEdgeChainLength, double iAt )
+FOdysseyVectorPathTracer::GetSamplePointAtParameter( double EdgeChainLength, double At )
 {
-    double cumulEdgeLength = 0.0f;
-    double ti, tf = 0.0f;
-    FVector2D samplePoint = FVector2D::ZeroVector;
+    double CumulEdgeLength = 0.0f;
+    double Ti, Tf = 0.0f;
+    FVector2D SamplePoint = FVector2D::ZeroVector;
 
-    for( int i = 0; i < mEdgeBuffer.Num(); i++ )
+    for( int32 i = 0; i < EdgeBuffer.Num(); i++ )
     {
-        cumulEdgeLength += mEdgeBuffer[i].length;
+        CumulEdgeLength += EdgeBuffer[i].Length;
 
-        ti = tf;
-        tf = cumulEdgeLength / iEdgeChainLength;
+        Ti = Tf;
+        Tf = CumulEdgeLength / EdgeChainLength;
 
-        if( ( iAt >= ti ) && ( iAt <= tf ) )
+        if( ( At >= Ti ) && ( At <= Tf ) )
         {
-            // iAt is relative to the whole chain, t must be relative to this edge
-            double t = ( tf > ti ) ? ( iAt - ti ) / ( tf - ti ) : 0.0;
+            // At is relative to the whole chain, T must be relative to this edge
+            double T = ( Tf > Ti ) ? ( At - Ti ) / ( Tf - Ti ) : 0.0;
 
-            samplePoint = mEdgeBuffer[i].p0 + ( mEdgeBuffer[i].p1 - mEdgeBuffer[i].p0 ) * t;
+            SamplePoint = EdgeBuffer[i].P0.Position + ( EdgeBuffer[i].P1.Position - EdgeBuffer[i].P0.Position ) * T;
 
             break;
         }
     }
 
-    return samplePoint;
+    return SamplePoint;
 }
 
 void
-FOdysseyVectorPathTracer::AdjustBezier( FVector2D iBezier[4], double iEdgeChainLength )
+FOdysseyVectorPathTracer::AdjustBezier( FVector2D Bezier[4], double EdgeChainLength )
 {
-    FVector2D expectedPoint = ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                 , iBezier[1]
-                                                                 , iBezier[2]
-                                                                 , iBezier[3]
+    FVector2D ExpectedPoint = ::ULIS::CubicBezierPointAtParameter( Bezier[0]
+                                                                 , Bezier[1]
+                                                                 , Bezier[2]
+                                                                 , Bezier[3]
                                                                  , 0.5f );
-    FVector2D sampledPoint = GetSamplePointAtParameter( iEdgeChainLength, 0.5f );
+    FVector2D SampledPoint = GetSamplePointAtParameter( EdgeChainLength, 0.5f );
+    FVector2D ChordMiddle = ( Bezier[0] + Bezier[3] ) * 0.5;
+    FVector2D ExpectedOffset = ExpectedPoint - ChordMiddle;
+    double ExpectedOffsetSquaredLength = ExpectedOffset.SquaredLength();
 
-    AdjustBezierHandle( iBezier, expectedPoint, sampledPoint, 0 );
-    AdjustBezierHandle( iBezier, expectedPoint, sampledPoint, 3 );
-}
-
-void
-FOdysseyVectorPathTracer::AdjustBezierHandle( FVector2D iBezier[4]
-                                            , FVector2D& iExpectedPoint
-                                            , FVector2D& iSampledPoint
-                                            , uint32 iAt )
-{
-    uint32 pointID = iAt;
-    uint32 handleID = ( iAt == 0 ) ? 1 : 2;
-//    double totalLinkLength = GetTotalSampleLinkLength();
-
-//     FVector2D expectedPoint = CubicBezierPointAtParameter( iBezier[0]
-//                                                               , iBezier[1]
-//                                                               , iBezier[2]
-//                                                               , iBezier[3]
-//                                                               , 0.5f );
-    //FVector2D sampledPoint = GetSamplePointAtParameter( totalLinkLength, 0.5f );
-    FVector2D& endPoint = iBezier[pointID];
-    FVector2D& handlePoint = iBezier[handleID];
-    FVector2D endPointToExpectedPoint = iExpectedPoint - endPoint;
-    FVector2D endPointToSampledPoint = iSampledPoint - endPoint;
-    FVector2D endPointToHandlePoint = handlePoint - endPoint;
-
-    if ( endPointToExpectedPoint.SquaredLength()
-      && endPointToSampledPoint.SquaredLength()
-      && endPointToHandlePoint.SquaredLength() )
+    // a straight candidate has no offset to scale
+    if( ExpectedOffsetSquaredLength > 0.0 )
     {
-        FVector2D direction = endPointToHandlePoint;
-        endPointToExpectedPoint.Normalize();
-        endPointToSampledPoint.Normalize();
-        endPointToHandlePoint.Normalize();
+        double Ratio = ( SampledPoint - ChordMiddle ).Dot( ExpectedOffset ) / ExpectedOffsetSquaredLength;
 
-        double dot0 = FVector2D::DotProduct( endPointToHandlePoint, endPointToExpectedPoint );
-        double angle0 = acos( ULIS::FMath::Clamp<double>( dot0, -1.0f, 1.0f ) );
-        double dot1 = FVector2D::DotProduct( endPointToHandlePoint, endPointToSampledPoint );
-        double angle1 = acos( ULIS::FMath::Clamp<double>( dot1, -1.0f, 1.0f ) );
+        Ratio = ::FMath::Clamp( Ratio, 0.0, 1.0 );
 
-        if ( angle1 > 0.1f )
-        {
-            double ratio = angle0 / angle1;
-
-            handlePoint.X = endPoint.X + ( direction.X * ratio );
-            handlePoint.Y = endPoint.Y + ( direction.Y * ratio );
-        }
+        Bezier[1] = Bezier[0] + ( Bezier[1] - Bezier[0] ) * Ratio;
+        Bezier[2] = Bezier[3] + ( Bezier[2] - Bezier[3] ) * Ratio;
     }
 }
 
 bool
-FOdysseyVectorPathTracer::TestBezier( FVector2D iBezier[4] )
+FOdysseyVectorPathTracer::TestBezier( FOdysseyVectorSegment* PreviousSegment
+                                    , FOdysseyVectorVertex* FirstVertex
+                                    , FVector2D OutBezier[4] )
 {
-    // take 3 sample points are check how far they are from the edges
-    FVector2D samples[9] = { ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                , iBezier[1]
-                                                                , iBezier[2]
-                                                                , iBezier[3]
-                                                                , 0.10f )
-                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                , iBezier[1]
-                                                                , iBezier[2]
-                                                                , iBezier[3]
-                                                                , 0.20f )
-                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                , iBezier[1]
-                                                                , iBezier[2]
-                                                                , iBezier[3]
-                                                                , 0.30f )
-                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                , iBezier[1]
-                                                                , iBezier[2]
-                                                                , iBezier[3]
-                                                                , 0.40f )
-                           , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                , iBezier[1]
-                                                                , iBezier[2]
-                                                                , iBezier[3]
-                                                                , 0.50f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.60f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.70f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.80f )
-                                , ::ULIS::CubicBezierPointAtParameter( iBezier[0]
-                                                                     , iBezier[1]
-                                                                     , iBezier[2]
-                                                                     , iBezier[3]
-                                                                     , 0.90f ) };
-    double tolerance = mTracingWidth * 0.5f;
+    FTracerEdge& FirstEdge = EdgeBuffer[0];
+    FTracerEdge& LastEdge = EdgeBuffer.Last();
+    FVector2D& FirstRecordPosition = FirstEdge.P0.Position;
+    FVector2D& LastRecordPosition = LastEdge.P1.Position;
+    double EdgeChainLength = GetEdgeChainLength();
+    FVector2D FirstEdgeDirection = FirstEdge.Vector;
+    FVector2D FirstEdgeVector = FVector2D::ZeroVector;
+    FVector2D LastEdgeVector = LastEdge.Vector * EdgeChainLength * 0.33f;
 
-    for( uint32 i = 0; i < 9; i++ )
+    // a smooth vertex continues the previous segment: the new bezier leaves it along the previous segment's tangent.
+    // The segment is in local coordinates, the tracer in world coordinates
+    if( PreviousSegment && FirstVertex->IsHandleAligned() )
     {
-        double minDistance = DBL_MAX;
+        FVector2D LocalDirection = - PreviousSegment->GetVectorFromVertex( FirstVertex, true );
+        BLPoint WorldDirection = CubicPath->GetWorldMatrix().map_vector( LocalDirection.X, LocalDirection.Y );
 
-        for( FTracerEdge& edge : mEdgeBuffer )
+        FirstEdgeDirection = FVector2D( WorldDirection.x, WorldDirection.y ).GetSafeNormal();
+    }
+
+    FirstEdgeVector = FirstEdgeDirection * EdgeChainLength * 0.33f;
+
+    OutBezier[0] = FirstRecordPosition;
+    OutBezier[1] = FirstRecordPosition + FirstEdgeVector;
+    OutBezier[2] = LastRecordPosition - LastEdgeVector;
+    OutBezier[3] = LastRecordPosition;
+
+    AdjustBezier( OutBezier, EdgeChainLength );
+
+    return TestBezierSamples( OutBezier, 5 );
+}
+
+bool
+FOdysseyVectorPathTracer::TestBezierSamples( FVector2D Bezier[4]
+                                           , uint32 Samples )
+{
+    float SampleStep = 1.0f / ( Samples + 1 );
+    double Tolerance = TracingWidth * 0.5f;
+
+    for( uint32 i = 0; i < Samples; i++ )
+    {
+        // take sample point to check how far it is from the edges
+        FVector2D SampleAt = ::ULIS::CubicBezierPointAtParameter( Bezier[0]
+                                                                , Bezier[1]
+                                                                , Bezier[2]
+                                                                , Bezier[3]
+                                                                , SampleStep * ( i + 1 ) );
+        double MinDistance = DBL_MAX;
+
+        for( FTracerEdge& Edge : EdgeBuffer )
         {
-            double dist;
-            double t = FOdysseyVector::DistanceToSegmentConstrained( samples[i], edge.p0, edge.p1, dist );
+            double Dist;
 
-            if( dist < minDistance )
+            FOdysseyVector::DistanceToSegmentConstrained( SampleAt, Edge.P0.Position, Edge.P1.Position, Dist );
+
+            if( Dist < MinDistance )
             {
-                minDistance = dist;
+                MinDistance = Dist;
             }
         }
 
-        if( minDistance > tolerance )
+        // one sample too far from the traced edges is enough to reject the bezier
+        if( MinDistance > Tolerance )
         {
             return false;
         }
@@ -323,417 +316,268 @@ FOdysseyVectorPathTracer::TestBezier( FVector2D iBezier[4] )
     return true;
 }
 
-FTracerBezier&
+FOdysseyVectorPathTracer::FTracerBezier&
 FOdysseyVectorPathTracer::GetBestBezier()
 {
-    return mBestBezier;
+    return BestBezier;
 }
 
-FTracerBezier&
-FOdysseyVectorPathTracer::GetRawBezier()
+FVector2D
+FOdysseyVectorPathTracer::GetLocalPosition( const FVector2D& Position )
 {
-    return mRawBezier;
+    BLPoint LocalPoint = CubicPath->GetInverseWorldMatrix().map_point( Position.X, Position.Y );
+
+    return FVector2D( LocalPoint.x, LocalPoint.y );
 }
 
-// is there a bezier that matches ? return true if yes, false otherwise.
-bool
-FOdysseyVectorPathTracer::MakeBezier( bool iForce )
+double
+FOdysseyVectorPathTracer::GetLocalRadius( double Radius )
 {
-    FTracerRecord* firstRecord = mRecordBuffer.GetData();
-    FTracerRecord* lastRecord = &mRecordBuffer.Last();
-    FVector2D& firstRecordCoords = firstRecord->coords;
-    FVector2D& lastRecordCoords = lastRecord->coords;
-    FTracerEdge* firstEdge = mEdgeBuffer.GetData();
-    FTracerEdge* lastEdge = &mEdgeBuffer.Last();
-    double edgeChainLength = GetEdgeChainLength();
-    FVector2D firstEdgeVector = firstRecord->smooth ? mSmoothVector * edgeChainLength * 0.33f
-                                                            : firstEdge->vector * edgeChainLength * 0.33f;
-    FVector2D lastEdgeVector = lastEdge->vector * edgeChainLength * 0.33f;
+    BLPoint LocalVector = CubicPath->GetInverseWorldMatrix().map_vector( Radius * 0.7071f, Radius * 0.7071f );
 
-    //UE_LOG(LogTemp,Warning,TEXT("mRecordBuffer:%d mEdgeBuffer:%d %f"),mPointBuffer.Num(), mRecordBuffer.Num(),mEdgeBuffer.Num(),edgeChainLength);
-
-    mCandidateBezier.inited = true;
-    mCandidateBezier.firstRecordRadius = firstRecord->radius;
-    mCandidateBezier.lastRecordRadius = lastRecord->radius;
-
-    mCandidateBezier.firstRecordID = firstRecord->id;
-    mCandidateBezier.lastRecordID = lastRecord->id;
-    mCandidateBezier.firstEdgeID = firstEdge->id;
-    mCandidateBezier.lastEdgeID = lastEdge->id;
-
-    mCandidateBezier.pt[0] = firstRecordCoords;
-    mCandidateBezier.pt[1] = firstRecordCoords + firstEdgeVector;
-    mCandidateBezier.pt[2] = lastRecordCoords - lastEdgeVector;
-    mCandidateBezier.pt[3] = lastRecordCoords;
-
-    // raw bezier is the bezier before adjustement. For debugging purposes only
-    mRawBezier = mCandidateBezier;
-
-    AdjustBezier( mCandidateBezier.pt, edgeChainLength );
-
-    if( 1 ) // the else statement is disabled for now
-    {
-        if( ( iForce == true ) || ( TestBezier( mCandidateBezier.pt ) == true ) )
-        {
-            mBestBezier = mCandidateBezier;
-
-            return true;
-        }
-    }
-    /*else // disabled for now. Testing some "perfect mode" thats generates 1 bezier everytime the direction changes
-         // or everytime we can't find a better bezier
-    {
-        mBestBezier = mCandidateBezier;
-
-        if( mEdgeBuffer.Num() > 1 )
-        {
-            FTracerEdge* anteEdge = &mEdgeBuffer[mEdgeBuffer.Num()-2];
-            static double limit = 0.99939082701f; // cos( 2deg );
-
-            if( ( FVector2D::DotProduct( anteEdge->vector, lastEdge->vector ) < limit ) || ( TestBezier( mCandidateBezier.pt ) == false ) )
-            {
-                return false;
-            }
-            else
-            {
-                return true;
-            }
-        }
-        else
-        {
-            return true;
-        }
-    }*/
-
-    // if we never found any best bezier, then we use the last candidate
-    if( mBestBezier.inited == false )
-    {
-        mBestBezier = mCandidateBezier;
-    }
-
-    return false;
-}
-
-void
-FOdysseyVectorPathTracer::ClearPointsTo( uint32 iPointID )
-{
-    TArray<FTracerPoint> newPointArray;
-    int pointRank = 0;
-
-    // clear points until the one passed as parameter (but keep it)
-    newPointArray.Reserve( mPointBuffer.Num() );
-
-    while( mPointBuffer[pointRank++].id != iPointID );
-
-    for( int i = --pointRank, j = 0; i < mPointBuffer.Num(); i++, j++ )
-    {
-        newPointArray.Add( mPointBuffer[i] );
-    }
-
-    mPointBuffer = newPointArray;
-}
-
-void
-FOdysseyVectorPathTracer::ClearTo( uint32 iRecordID, uint32 iEdgeID )
-{
-    TArray<FTracerRecord> newRecordArray;
-    TArray<FTracerEdge> newEdgeArray;
-    int recordRank = 0;
-    int edgeRank = 0;
-
-    // clear records until the one passed as parameter (but keep it)
-    newRecordArray.Reserve( mRecordBuffer.Num() );
-
-    while( mRecordBuffer[recordRank++].id != iRecordID );
-
-    for( int i = --recordRank, j = 0; i < mRecordBuffer.Num(); i++, j++ )
-    {
-        newRecordArray.Add( mRecordBuffer[i] );
-    }
-
-    mRecordBuffer = newRecordArray;
-
-    newEdgeArray.Reserve( mEdgeBuffer.Num() );
-
-    while( mEdgeBuffer[edgeRank++].id != iEdgeID );
-
-    for( int i = edgeRank, j = 0; i < mEdgeBuffer.Num(); i++, j++ )
-    {
-        newEdgeArray.Add( mEdgeBuffer[i] );
-    }
-
-    mEdgeBuffer = newEdgeArray;
+    return FVector2D( LocalVector.x, LocalVector.y ).Length();
 }
 
 FOdysseyVectorVertex*
-FOdysseyVectorPathTracer::CommitVertex( bool iIsHandleAligned )
+FOdysseyVectorPathTracer::CommitVertex( const FTracerRecord& CommitRecord )
 {
-    BLMatrix2D& cubicPathInverseWorldMatrix = mCubicPath->GetInverseWorldMatrix();
-    BLPoint localPoint = { cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[3].X
-                                                               , mBestBezier.pt[3].Y ) };
-    BLPoint localVector = cubicPathInverseWorldMatrix.map_vector( mBestBezier.lastRecordRadius * 0.7071f
-                                                               , mBestBezier.lastRecordRadius * 0.7071f );
-    double localRadius = FVector2D( localVector.x, localVector.y ).Length();
-    FOdysseyVectorVertex* newVertex = new FOdysseyVectorVertex( localPoint.x
-                                                              , localPoint.y
-                                                              , localRadius );
+    FVector2D LocalPosition = GetLocalPosition( CommitRecord.Position );
+    FOdysseyVectorVertex* NewVertex = new FOdysseyVectorVertex( LocalPosition.X
+                                                              , LocalPosition.Y
+                                                              , GetLocalRadius( CommitRecord.Radius ) );
 
-    mCubicPath->AddVertex( newVertex );
+    CubicPath->AddVertex( NewVertex );
 
-    newVertex->SetHandleAligned( iIsHandleAligned );
-
-    return newVertex;
-}
-
-bool
-FOdysseyVectorPathTracer::SetupAlignment( FOdysseyVectorSegment* Segment0
-                                        , FOdysseyVectorVertex* Vertex
-                                        , FOdysseyVectorSegment* Segment1 )
-{
-    FVector2D Segment0Vector = Segment0->GetVectorFromVertex( Vertex, true );
-    FVector2D Segment1Vector = Segment1->GetVectorFromVertex( Vertex, true );
-    double DotProduct = FVector2D::DotProduct( Segment1Vector, - Segment0Vector );
-
-    if ( DotProduct > mDotLimit )
-    {
-        Vertex->SetHandleAligned( true, false );
-
-        return true;
-    }
-
-    return false;
-}
-
-FOdysseyVectorSegment*
-FOdysseyVectorPathTracer::CommitSegment( FOdysseyVectorVertex* iPreviousVertex
-                                       , FOdysseyVectorVertex* iEndVertex )
-{
-    if( iEndVertex != iPreviousVertex )
-    {
-        BLMatrix2D& cubicPathInverseWorldMatrix = mCubicPath->GetInverseWorldMatrix();
-        BLPoint localHandlePoint[2] = { cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[1].X
-                                                                            , mBestBezier.pt[1].Y )
-                                      , cubicPathInverseWorldMatrix.map_point( mBestBezier.pt[2].X
-                                                                            , mBestBezier.pt[2].Y ) };
-        FOdysseyVectorSegmentCubic* newCubicSegment = new FOdysseyVectorSegmentCubic( mCubicPath
-                                                                                    , iPreviousVertex
-                                                                                    , localHandlePoint[0].x
-                                                                                    , localHandlePoint[0].y
-                                                                                    , localHandlePoint[1].x
-                                                                                    , localHandlePoint[1].y
-                                                                                    , iEndVertex
-                                                                                    , true );
-        TArray<double> pressureProfile;
-
-        if (mEdgeBuffer.Num() < 2)
-        {
-            FOdysseyVectorSegment* PreviousSegment = iPreviousVertex->GetFirstSegment();
-
-            if ( (PreviousSegment) && ( SetupAlignment( PreviousSegment, iPreviousVertex, newCubicSegment ) == true ) )
-            {
-                FOdysseyVectorVertex* FirstVertex = PreviousSegment->GetVertex(0); //Get FIrst Vertex
-                FVector2D FirstVertexCoords = FirstVertex->GetWorldCoords();
-                FVector2D PreviousVertexCoords = iPreviousVertex->GetWorldCoords();
-                FVector2D EndVertexCoords = iEndVertex->GetWorldCoords();
-                FVector2D Direction = EndVertexCoords - FirstVertexCoords;
-
-                if (Direction.Length())
-                {
-                    Direction.Normalize();
-                    FOdysseyVectorHandleSegment* PreviousSegmentHandle = PreviousSegment->GetHandle(iPreviousVertex);
-                    FOdysseyVectorHandleSegment* CurrentSegmentHandle = newCubicSegment->GetHandle(iPreviousVertex);
-
-                    FVector2D PreviousSegmentHandleCoords = PreviousSegmentHandle->GetCoords();
-                    FVector2D CurrentSegmentHandleCoords = CurrentSegmentHandle->GetCoords();
-
-                    //UE_LOG(LogTemp,Warning,TEXT("Direction:%f %f"),Direction.X, Direction.Y);
-                    //UE_LOG(LogTemp,Warning,TEXT("PreviousSegmentHandleCoords:%f %f"),PreviousSegmentHandleCoords.X, PreviousSegmentHandleCoords.Y);
-                    //UE_LOG(LogTemp,Warning,TEXT("CurrentSegmentHandleCoords:%f %f"),CurrentSegmentHandleCoords.X, CurrentSegmentHandleCoords.Y);
-
-                    PreviousSegmentHandleCoords = Direction * -1 *(PreviousSegmentHandleCoords - PreviousVertexCoords).Length() + PreviousVertexCoords;
-                    CurrentSegmentHandleCoords = Direction * (CurrentSegmentHandleCoords - PreviousVertexCoords).Length() + PreviousVertexCoords;
-
-                    //UE_LOG(LogTemp,Warning,TEXT("PreviousSegmentHandleCoords:%f %f"),PreviousSegmentHandleCoords.X, PreviousSegmentHandleCoords.Y);
-                    //UE_LOG(LogTemp,Warning,TEXT("CurrentSegmentHandleCoords:%f %f"),CurrentSegmentHandleCoords.X, CurrentSegmentHandleCoords.Y);
-
-                    PreviousSegmentHandle->SetCoordsSilent(PreviousSegmentHandleCoords);
-                    CurrentSegmentHandle->SetCoordsSilent(CurrentSegmentHandleCoords);
-
-                    PreviousSegment->Update( 0 );
-                }
-            }
-        }
-
-        mCubicPath->AddSegment( newCubicSegment );
-
-        newCubicSegment->Update( 0 );
-
-        // build pressure profile
-        /* unused - commented-out for now.
-        {
-            pressureProfile.Reserve( mRecordBuffer.Num() );
-
-            for( FTracerRecord& record : mRecordBuffer )
-            {
-                pressureProfile.Add( record.radius );
-            }
-
-            newCubicSegment->SetPressureProfile( pressureProfile );
-        }
-        */
-
-        ClearTo( mBestBezier.lastRecordID, mBestBezier.lastEdgeID );
-
-        // must be done after segments are added to the path
-        // so that the topology exists
-        if( iPreviousVertex->IsHandleAligned() )
-        {
-            iPreviousVertex->SetHandleAligned( true );
-        }
-
-        mSmoothVector = mBestBezier.pt[3] - mBestBezier.pt[2];
-
-        if( mSmoothVector.Length() )
-        {
-            mSmoothVector.Normalize();
-        }
-
-        // very important. there is no best bezier anymore.
-        mBestBezier.inited = false;
-
-        return newCubicSegment;
-    }
-
-    return  nullptr;
-}
-
-FBox2D
-FOdysseyVectorPathTracer::GetRedrawRect()
-{
-    if( mPointBuffer.Num() )
-    {
-        double xmin = mPointBuffer[0].coords.X
-             , ymin = mPointBuffer[0].coords.Y
-             , xmax = xmin
-             , ymax = ymin;
-        double maxRadius = mPointBuffer[0].radius;
-
-        for( int i = 1; i < mPointBuffer.Num(); i++ )
-        {
-            if( mPointBuffer[i].coords.X < xmin ) xmin = mPointBuffer[i].coords.X;
-            if( mPointBuffer[i].coords.X > xmax ) xmax = mPointBuffer[i].coords.X;
-            if( mPointBuffer[i].coords.Y < ymin ) ymin = mPointBuffer[i].coords.Y;
-            if( mPointBuffer[i].coords.Y > ymax ) ymax = mPointBuffer[i].coords.Y;
-
-            if( mPointBuffer[i].radius > maxRadius ) maxRadius = mPointBuffer[i].radius;
-        }
-
-        for( int i = 0; i < mRecordBuffer.Num(); i++ )
-        {
-            if( mRecordBuffer[i].coords.X < xmin ) xmin = mRecordBuffer[i].coords.X;
-            if( mRecordBuffer[i].coords.X > xmax ) xmax = mRecordBuffer[i].coords.X;
-            if( mRecordBuffer[i].coords.Y < ymin ) ymin = mRecordBuffer[i].coords.Y;
-            if( mRecordBuffer[i].coords.Y > ymax ) ymax = mRecordBuffer[i].coords.Y;
-
-            if( mRecordBuffer[i].radius > maxRadius ) maxRadius = mRecordBuffer[i].radius;
-        }
-
-        return FBox2D( FVector2D( xmin - maxRadius
-                                , ymin - maxRadius )
-                     , FVector2D( xmax + maxRadius
-                                , ymax + maxRadius ) );
-    }
-
-    return FBox2D( ForceInit );
-}
-
-FOdysseyVectorSegment*
-FOdysseyVectorPathTracer::Trace( FOdysseyVectorVertex* iPreviousVertex
-                               , double iWorldX
-                               , double iWorldY
-                               , double iRadius )
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyVectorPathTracer::Trace);
-    uint32 indexn = mPointBuffer.Num();
-    FOdysseyVectorSegment* newSegment = nullptr;
-
-    mPointBuffer.Emplace( mPointID, iWorldX, iWorldY, iRadius );
-
-    if( indexn == 0 )
-    {
-        mRecordBuffer.Emplace( mPointID, iWorldX, iWorldY, iRadius );
-    }
-    else
-    {
-        FTracerRecord* lastRecord = mRecordBuffer.Num() ? &mRecordBuffer.Last() : nullptr;
-        uint32 indexi = indexn - 1;
-
-        if( FVector2D( lastRecord->coords.X - iWorldX
-                     , lastRecord->coords.Y - iWorldY ).Length() > mSampleDistance )
-        {
-            uint32 edgeCount = mEdgeBuffer.Num();
-            FTracerEdge* lastEdge = edgeCount ? &mEdgeBuffer.Last() : nullptr;
-            FTracerRecord newRecord = FTracerRecord( mPointID, iWorldX, iWorldY, iRadius );
-            FTracerEdge newEdge = FTracerEdge( lastRecord->id
-                                             , lastRecord->coords.X
-                                             , lastRecord->coords.Y
-                                             , iWorldX
-                                             , iWorldY
-                                             , lastRecord->radius
-                                             , iRadius );
-
-            ClearPointsTo( mPointID );
-
-            // detect if smooth or not
-            if( lastEdge )
-            {
-                if ( FVector2D::DotProduct( lastEdge->vector, newEdge.vector ) > mDotLimit )
-                {
-                    lastRecord->smooth = true;
-                }
-            }
-
-            if( ( lastRecord->smooth == false ) && ( lastEdge != nullptr ) )
-            {
-                FOdysseyVectorVertex* newVertex;
-
-                MakeBezier( true );
-
-                newVertex = CommitVertex( lastRecord->smooth );
-                newSegment = CommitSegment( iPreviousVertex, newVertex );
-
-                mRecordBuffer.Add( newRecord );
-                mEdgeBuffer.Add( newEdge );
-            }
-            else
-            {
-                mRecordBuffer.Add( newRecord );
-                mEdgeBuffer.Add( newEdge );
-
-                if( MakeBezier( false ) == false )
-                {
-                    FOdysseyVectorVertex* newVertex;
-
-                    newVertex = CommitVertex( lastRecord->smooth );
-                    newSegment = CommitSegment( iPreviousVertex, newVertex );
-                }
-            }
-        }
-    }
-
-    mPointID++;
-
-    return newSegment;
+    return NewVertex;
 }
 
 void
-FOdysseyVectorPathTracer::AttachPath( FOdysseyVectorPath* iCubicPath )
+FOdysseyVectorPathTracer::ExportBestBezier( FOdysseyVectorSegmentCubic* CubicSegment )
 {
-    mCubicPath = iCubicPath;
+    FVector2D LocalPoints[4] = { GetLocalPosition( BestBezier.Points[0] )
+                               , GetLocalPosition( BestBezier.Points[1] )
+                               , GetLocalPosition( BestBezier.Points[2] )
+                               , GetLocalPosition( BestBezier.Points[3] ) };
+
+    CubicSegment->GetVertex(0)->Set( LocalPoints[0] );
+    CubicSegment->GetHandle( 0 )->Set( LocalPoints[1] );
+    CubicSegment->GetHandle( 1 )->Set( LocalPoints[2] );
+    CubicSegment->GetVertex(1)->Set( LocalPoints[3] );
+}
+
+void
+FOdysseyVectorPathTracer::ExportPressureProfile( FOdysseyVectorSegment* Segment )
+{
+    int32 FirstRecordIndex = BestBezier.FirstRecordIndex;
+    int32 LastRecordIndex = BestBezier.LastRecordIndex;
+    TArray<float> PressureProfile;
+
+    // the first and last records are the vertices' ones: the profile holds the records in between.
+    // Without recording, the profile stays empty: the radius is linear between the vertices
+    if( bRecordPressureProfile )
+    {
+        PressureProfile.Reserve( FMath::Max( LastRecordIndex - FirstRecordIndex - 1, 0 ) );
+
+        for( int32 i = FirstRecordIndex + 1; i < LastRecordIndex; i++ )
+        {
+            PressureProfile.Add( (float) GetLocalRadius( RecordBuffer[i].Radius ) );
+        }
+    }
+
+    Segment->SetPressureProfile( PressureProfile );
+}
+
+void
+FOdysseyVectorPathTracer::CommitBestBezier( FOdysseyVectorSegmentCubic* CubicSegment )
+{
+    ExportBestBezier( CubicSegment );
+
+    // the ending vertex was created at the start of the segment, its radius must match where it ends
+    CubicSegment->GetVertex(1)->SetRadius( GetLocalRadius( RecordBuffer[BestBezier.LastRecordIndex].Radius ) );
+
+    ExportPressureProfile( CubicSegment );
+
+    // very important. there is no best bezier anymore.
+    BestBezier.bInited = false;
+
+    CubicSegment->SetAutoFractioned( true );
+}
+
+FOdysseyVectorSegmentCubic*
+FOdysseyVectorPathTracer::CreateCubicSegment( FOdysseyVectorVertex* StartingVertex
+                                            , FOdysseyVectorVertex* EndingVertex )
+{
+    FVector2D StartingPosition = StartingVertex->GetCoords();
+    FVector2D EndingPosition = EndingVertex->GetCoords();
+    FOdysseyVectorSegmentCubic* NewCubicSegment = new FOdysseyVectorSegmentCubic( CubicPath
+                                                                                , StartingVertex
+                                                                                , StartingPosition.X
+                                                                                , StartingPosition.Y
+                                                                                , EndingPosition.X
+                                                                                , EndingPosition.Y
+                                                                                , EndingVertex
+                                                                                , true );
+
+    CubicPath->AddSegment( NewCubicSegment );
+
+    NewCubicSegment->SetAutoFractioned( false );
+
+    // a live segment always has fractions: the joints and the rendering read them
+    NewCubicSegment->SetFractions( { StartingPosition, EndingPosition }
+                                 , { StartingVertex->GetRadius(), EndingVertex->GetRadius() } );
+
+    return NewCubicSegment;
+}
+
+FOdysseyVectorSegmentCubic*
+FOdysseyVectorPathTracer::Trace( FOdysseyVectorVertex* StartingVertex
+                               , FOdysseyVectorSegmentCubic* CurrentCubicSegment
+                               , const FVector2D& Position
+                               , double Radius )
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(FOdysseyVectorPathTracer::Trace);
+    int32 Indexn = PointBuffer.Num();
+
+    PointBuffer.Emplace( Position, Radius );
+
+    if( CurrentCubicSegment == nullptr )
+    {
+        CurrentCubicSegment = CreateCubicSegment( StartingVertex, CommitVertex( PointBuffer[0] ) );
+    }
+
+    if( Indexn == 0 )
+    {
+        RecordBuffer.Emplace( Position, Radius );
+    }
+    else
+    {
+        // a copy: the Emplace() calls below may reallocate RecordBuffer
+        FTracerRecord PreviousRecord = RecordBuffer.Last();
+        FOdysseyVectorVertex* EndingVertex = CurrentCubicSegment->GetVertex( 1 );
+
+        // A record is a point that is separated from the previous record by at least SampleDistance
+        if( ( Position - PreviousRecord.Position ).Length() > SampleDistance )
+        {
+            if( EdgeBuffer.Num() )
+            {
+                FVector2D CandidateBezier[4];
+                // the candidate is fitted on the edges so far, up to PreviousRecord
+                bool bBezierFits = TestBezier( StartingVertex->GetOtherSegment( CurrentCubicSegment )
+                                             , StartingVertex
+                                             , CandidateBezier );
+                FVector2D NewEdgeVector = ( Position - PreviousRecord.Position ).GetSafeNormal();
+                // detect if smooth or not
+                bool bPreviousRecordSmooth = EdgeBuffer.Last().Vector.Dot( NewEdgeVector ) > DotLimit;
+
+                // the first bezier fits no matter what,
+                // and a corner must end the bezier, fitting or not
+                if( ( BestBezier.bInited == false ) || ( bPreviousRecordSmooth == false ) )
+                {
+                    bBezierFits = true;
+                }
+
+                if( bBezierFits )
+                {
+                    BestBezier.bInited = true;
+
+                    // the fit runs from the first record to PreviousRecord, the last record so far
+                    BestBezier.FirstRecordIndex = 0;
+                    BestBezier.LastRecordIndex = RecordBuffer.Num() - 1;
+
+                    memcpy( BestBezier.Points, CandidateBezier, sizeof( CandidateBezier ) );
+
+                    // the live handles follow the fit, so that the tangents of the live segment are right
+                    CurrentCubicSegment->GetHandle( 0 )->Set( GetLocalPosition( CandidateBezier[1] ) );
+                    CurrentCubicSegment->GetHandle( 1 )->Set( GetLocalPosition( CandidateBezier[2] ) );
+                }
+
+                if( bPreviousRecordSmooth )
+                {
+                    EndingVertex->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+                }
+                else
+                {
+                    EndingVertex->DisableHandleAlignment();
+                }
+
+                RecordBuffer.Emplace( Position, Radius );
+                EdgeBuffer.Emplace( PreviousRecord, RecordBuffer.Last() );
+
+                // if the angle between the last 2 edges has passed a certain limit, commit the segment no matter what
+                if( ( bPreviousRecordSmooth == false )
+                // if the angle is smooth BUT the bezier does not fit anymore, commit the segment as well
+                 || ( bBezierFits == false ) )
+                {
+                    FTracerRecord NewRecord = RecordBuffer.Last();
+                    FTracerEdge NewEdge = EdgeBuffer.Last();
+                    FTracerRecord BestBezierLastRecord = RecordBuffer[BestBezier.LastRecordIndex];
+
+                    CommitBestBezier( CurrentCubicSegment );
+
+                    // start a new bezier
+                    CurrentCubicSegment = CreateCubicSegment( EndingVertex, CommitVertex( NewRecord ) );
+
+                    PointBuffer.Empty();
+                    RecordBuffer.Empty();
+                    EdgeBuffer.Empty();
+
+                    // repopulate buffers from the end of the committed bezier, so that the shared vertex
+                    // stays where the bezier was fitted and the next bezier starts on it.
+                    // When it did not fit, the best bezier ends one record before PreviousRecord.
+                    if( bBezierFits == false )
+                    {
+                        PointBuffer.Add( BestBezierLastRecord );
+                        RecordBuffer.Add( BestBezierLastRecord );
+
+                        EdgeBuffer.Emplace( BestBezierLastRecord, PreviousRecord );
+                    }
+
+                    PointBuffer.Add( PreviousRecord );
+                    RecordBuffer.Add( PreviousRecord );
+
+                    PointBuffer.Add( NewRecord );
+                    RecordBuffer.Add( NewRecord );
+
+                    EdgeBuffer.Add( NewEdge );
+                }
+            }
+            else
+            {
+                RecordBuffer.Emplace( Position, Radius );
+                EdgeBuffer.Emplace( PreviousRecord, RecordBuffer.Last() );
+            }
+        }
+    }
+
+    // the live segment shows the records traced since the last commit
+    if( RecordBuffer.Num() >= 2 )
+    {
+        TArray<FVector2D> FractionPoints;
+        TArray<double> FractionRadii;
+
+        FractionPoints.Reserve( RecordBuffer.Num() );
+        FractionRadii.Reserve( RecordBuffer.Num() );
+
+        for( const FTracerRecord& Record : RecordBuffer )
+        {
+            FractionPoints.Add( GetLocalPosition( Record.Position ) );
+            FractionRadii.Add( GetLocalRadius( Record.Radius ) );
+        }
+
+        CurrentCubicSegment->SetFractions( FractionPoints, FractionRadii );
+    }
+
+    return CurrentCubicSegment;
+}
+
+void
+FOdysseyVectorPathTracer::AttachPath( FOdysseyVectorPath* InCubicPath )
+{
+    CubicPath = InCubicPath;
 }
 
 FOdysseyVectorPath*
 FOdysseyVectorPathTracer::GetPath()
 {
-    return mCubicPath;
+    return CubicPath;
 }

@@ -17,6 +17,7 @@
 #include "OdysseyPainterEditor.h"
 #include "OdysseyVectorLayer.h"
 #include "OdysseyVectorCell.h"
+#include "OdysseyVectorSegmentCubic.h"
 #include "OdysseyMediaVector.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyPainterEditorCommands.h"
@@ -37,10 +38,10 @@ UOdysseyPainterEditorVectorPathDrawingTool::UOdysseyPainterEditorVectorPathDrawi
     : UOdysseyPainterEditorVectorBaseTool( MakeShared<FOdysseyPainterEditorVectorPathDrawingToolHUD>( this ), true, false )
     , Opacity( 1.0f )
     , Brush( nullptr )
-    , TracingType( eTracingType::Organic )
     , TracingFidelityPercent( 90.0f )
     , Radius( 5.0f )
     , PressureSensitive( true )
+    , bRecordPressureProfile( true )
     //, Absolute( true )
     , UpdatePaintGroups( true )
     , Stitch( false )
@@ -49,11 +50,13 @@ UOdysseyPainterEditorVectorPathDrawingTool::UOdysseyPainterEditorVectorPathDrawi
     , StitchingRadius( 10 )
     , Debug( false )
     , mStitchedVertex( nullptr )
+    , mCurrentSegment( nullptr )
     , mPathNumber( 0 )
 {
     mIconStyleSet = FName(TEXT("PainterEditor.ToolsTab.PathDrawing64"));
 
     mPathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
+    mPathTracer.SetRecordPressureProfile( PressureSensitive && bRecordPressureProfile );
 
     mPathDrawingHUD = static_cast<FOdysseyPainterEditorVectorPathDrawingToolHUD*>( mBaseHUD.Get() );
 }
@@ -354,10 +357,11 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDownVector( FOdysseyVectorGro
 
         mPathTracer.AttachPath( path );
 
-        mPathTracer.Trace( nullptr
-                         , iPointInTexture.x
-                         , iPointInTexture.y
-                         , pointRadius );
+        // the first point is the starting vertex: the live segment moves its vertex 0 on it
+        mCurrentSegment = mPathTracer.Trace( mStitchedVertex
+                                           , nullptr
+                                           , mStitchedVertex->GetWorldCoords()
+                                           , pointRadius );
 
         path->SetBrush( Brush );
 
@@ -388,67 +392,29 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDragVector( FOdysseyVectorGro
     //if( iPointInTexture.keysDown.Find( EKeys::LeftMouseButton ) != INDEX_NONE )
     if( mPathTracer.GetPath() && GetWorkingGroup() && GetWorkingGroup()->IsVisible( true ) )
     {
-        FOdysseyVectorPath* path = mPathTracer.GetPath();
         double pointRadius = PressureSensitive ? ( iPointInTexture.pressure * Radius ) : Radius;
-        FOdysseyVectorSegment* newSegment;
-        FOdysseyVectorSegment* prevSegment = nullptr;
+        FOdysseyVectorSegment* newSegment = nullptr;
+        FOdysseyVectorSegmentCubic* currentSegment;
 
         // mandatory for stitching vertices
         mPathDrawingHUD->SetCursorPosition( iPointInTexture.x, iPointInTexture.y );
 
-        if( mPathTracer.GetPointBuffer().Num() == 1 )
+        currentSegment = mPathTracer.Trace( mStitchedVertex
+                                          , mCurrentSegment
+                                          , FVector2D( iPointInTexture.x, iPointInTexture.y )
+                                          , pointRadius );
+
+        // the tracer committed the live segment and started a new one
+        if( currentSegment != mCurrentSegment )
         {
-            BLMatrix2D& pathInverseWorldMatrix = path->GetInverseWorldMatrix();
-            BLPoint localVector = pathInverseWorldMatrix.map_vector( pointRadius * 0.7071f
-                                                                  , pointRadius * 0.7071f );
-            double localRadius = FVector2D( localVector.x, localVector.y ).Length();
+            newSegment = mCurrentSegment;
 
-            mPathTracer.GetPointBuffer()[0].radius = pointRadius;
-            mStitchedVertex->SetRadius( localRadius );
-        }
-
-        newSegment = mPathTracer.Trace( mStitchedVertex
-                                      , iPointInTexture.x
-                                      , iPointInTexture.y
-                                      , pointRadius );
-
-        if( newSegment )
-        {
             mAddedVertexArray.Add( newSegment->GetVertex(1) );
             mAddedSegmentArray.Add( newSegment );
 
-            prevSegment = mStitchedVertex->GetOtherSegment( newSegment );
-
             // the newly created vertex is now the stitched vertex
             mStitchedVertex = mAddedVertexArray.Last();
-
-
-            //mUndoPathExtend->RecordSegment( newSegment, newSegment->GetVertex(1) );
-        }
-
-        // dont redraw everything if no new segment was created
-        if( newSegment == nullptr )
-        {
-            static double oldMouseX;
-            static double oldMouseY;
-            double x1 = oldMouseX
-                 , y1 = oldMouseY
-                 , x2 = iPointInTexture.x
-                 , y2 = iPointInTexture.y;
-            double xmin = ::ULIS::FMath::Min( x1, x2 ) - pointRadius
-                 , ymin = ::ULIS::FMath::Min( y1, y2 ) - pointRadius
-                 , xmax = ::ULIS::FMath::Max( x1, x2 ) + pointRadius
-                 , ymax = ::ULIS::FMath::Max( y1, y2 ) + pointRadius;
-
-            //vectorEngine->SetInvalidatedRect( mPathTracer.GetRedrawRect() );
-
-            iScene->GetCell()->InvalidateRect( FBox2D( FVector2D( xmin
-                                                                , ymin )
-                                                     , FVector2D( xmax
-                                                                , ymax ) ) );
-
-            oldMouseX = iPointInTexture.x;
-            oldMouseY = iPointInTexture.y;
+            mCurrentSegment = currentSegment;
         }
 
         // update invalidated objects. Updating via shared Env will invalidate the engine, thus redrawing the image
@@ -483,6 +449,12 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
                                                            , iPointInTexture.y
                                                            , StitchingRadius );
             TArray<FOdysseyVectorSegment*> pickedSegmentArray;
+
+            // vertex 1 of the live segment is the end of the stroke itself, neither a stitching nor a snapping target
+            if( endingVertex == mCurrentSegment->GetVertex(1) )
+            {
+                endingVertex = nullptr;
+            }
 
             // check for hovered segment before the new segment is added
             if( Snap )
@@ -530,7 +502,8 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
                 endingVertex = nullptr;
             }
 
-            newSegment = mPathTracer.Flush( mStitchedVertex, Stitch ? endingVertex : nullptr );
+            newSegment = mPathTracer.Flush( Stitch ? endingVertex : nullptr );
+            mCurrentSegment = nullptr;
 
             if( newSegment )
             {
@@ -540,7 +513,8 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
                 // this will snap to the correct location and do nothing in the worst case scenario.
                 newSegment->GetVertex(1)->Set( vertexLocalPoint.x, vertexLocalPoint.y );
 
-                if( endingVertex == nullptr )
+                // the ending vertex is new, unless the stroke was stitched to the targeted vertex
+                if( newSegment->GetVertex(1) != endingVertex )
                 {
                     mAddedVertexArray.Add( newSegment->GetVertex(1) );
                 }
@@ -602,26 +576,16 @@ void
 UOdysseyPainterEditorVectorPathDrawingTool::PropertyChangedVector( FOdysseyVectorGroupPaint* iScene
                                                                  , const FName& iPropertyName )
 {
-    if( iPropertyName == GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorVectorPathDrawingTool, TracingType) )
-    {
-        switch( TracingType )
-        {
-            case eTracingType::Organic :
-                mPathTracer.SetDotLimit( 0.0f ); // cos 90deg
-            break;
-
-            case eTracingType::Mechanic :
-                mPathTracer.SetDotLimit( 0.9659f ); // cos 15deg
-            break;
-
-            default :
-            break;
-        }
-    }
-
     if( iPropertyName == GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorVectorPathDrawingTool, TracingFidelityPercent) )
     {
         mPathTracer.SetTracingWidth( (100.0f - TracingFidelityPercent) / 100.f * 10.f );
+    }
+
+    if( ( iPropertyName == GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorVectorPathDrawingTool, PressureSensitive) )
+     || ( iPropertyName == GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorVectorPathDrawingTool, bRecordPressureProfile) ) )
+    {
+        // without pressure all the records have the same radius: a profile would be flat
+        mPathTracer.SetRecordPressureProfile( PressureSensitive && bRecordPressureProfile );
     }
 
     //vectorEngine->ResetHUD(); // rebuilds quadtree if stitch mode changes

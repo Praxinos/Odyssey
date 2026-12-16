@@ -250,8 +250,23 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                                   , uint32 iRecurseDepth
                                   , uint32 iMinRecurse
                                   , uint32 iMaxRecurse
+                                  , double iPressureTolerance
                                   , TArray<FOdysseyVectorPoint>& iSubPointBuffer
                                   , TArray<FSegmentSubLine>& iSubLineBuffer );
+        /**
+         * @brief Tell if the pressure profile strays from the line between two points of the curve
+         * @param iFromT the parameter at the start of the interval
+         * @param iToT the parameter at the end of the interval
+         * @param iRadiusFrom the radius at the start of the interval
+         * @param iRadiusTo the radius at the end of the interval
+         * @param iTolerance the radius gap allowed
+         * @return true if a radius of the profile inside the interval is further than iTolerance from the line
+         */
+        bool HasPressureVariation( double iFromT
+                                 , double iToT
+                                 , double iRadiusFrom
+                                 , double iRadiusTo
+                                 , double iTolerance );
         void PrepareOffsetBeziers( double iSegmentStartRadius
                                  , double iSegmentEndRadius
                                  , FOdysseyVectorBezierFragment& iFragment

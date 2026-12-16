@@ -131,6 +131,7 @@ public:
     void SetRecordPressureProfile( bool bInRecordPressureProfile );
     //::ULIS::FRectD GetRedrawRect();
     void ExportBestBezier( FArianeSegmentCubic* CubicSegment );
+    void ExportPressureProfile( FArianeSegment* Segment );
 
 private:
     double DotLimit;

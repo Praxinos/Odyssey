@@ -572,7 +572,14 @@ FOdysseyVectorChain::ParseWayPoints( TArray<FWayPoint>& iWayPointBuffer
 
                 // replaces the current original vertex. The latter is already saved in oRemovedVertexArray
                 wayPoint.vertex = new FOdysseyVectorVertex( coords.X, coords.Y, radius );
-                wayPoint.vertex->SetHandleAligned( handleAligned );
+                if( handleAligned )
+                {
+                    wayPoint.vertex->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
+                }
+                else
+                {
+                    wayPoint.vertex->DisableHandleAlignment();
+                }
 
                 // a new vertex for each former vertex
                 oAddedVertexArray.Add( wayPoint.vertex );

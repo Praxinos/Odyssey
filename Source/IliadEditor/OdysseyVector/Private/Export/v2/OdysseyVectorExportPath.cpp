@@ -153,6 +153,27 @@ FOdysseyVectorExportV2::WritePathGeometryVertices( FOdysseyVectorPath& iPath, FA
 
 //static
 void
+FOdysseyVectorExportV2::WritePathGeometryPressureProfiles( FOdysseyVectorPath& iPath, FArchive &Ar )
+{
+    FOdysseyFile::WriteChunk( FOdysseyFile::VectorV2::CHUNK_PATH_GEOMETRY_PRESSUREPROFILES
+                            , Ar
+                            , [&iPath](FArchive &Ar) -> void
+    {
+        for( FOdysseyVectorSegment* segment : iPath.GetSegmentList() )
+        {
+            if( segment->HasBaseClass( FOdysseyVectorSegmentCubic::StaticClass() ) )
+            {
+                // operator<< needs a non const array
+                TArray<float> pressureProfile = segment->GetPressureProfile();
+
+                Ar << pressureProfile;
+            }
+        }
+    } );
+}
+
+//static
+void
 FOdysseyVectorExportV2::WritePathGeometry( FOdysseyVectorPath& iPath, FArchive &Ar )
 {
     uint32 vertexID = 0;
@@ -174,6 +195,7 @@ FOdysseyVectorExportV2::WritePathGeometry( FOdysseyVectorPath& iPath, FArchive &
         }
 
         WritePathGeometrySegments( iPath, Ar );
+        WritePathGeometryPressureProfiles( iPath, Ar );
     } );
 }
 

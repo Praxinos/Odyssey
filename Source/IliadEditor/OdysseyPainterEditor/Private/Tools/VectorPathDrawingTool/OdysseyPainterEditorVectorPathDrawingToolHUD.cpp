@@ -78,64 +78,6 @@ FOdysseyPainterEditorVectorPathDrawingToolHUD::GetStitchedPointArray()
 }
 
 void
-FOdysseyPainterEditorVectorPathDrawingToolHUD::DrawEdge( BLContext* iBLContext
-                                                       , FTracerEdge* iPrevEdge
-                                                       , FTracerEdge* iCurrEdge
-                                                       , FTracerEdge* iNextEdge )
-{
-    FVector2D prevEdgeVector = ( iPrevEdge ) ? iPrevEdge->vector : FVector2D( 0.0f, 0.0f );
-    FVector2D currEdgeVector = ( iCurrEdge ) ? iCurrEdge->vector : FVector2D( 0.0f, 0.0f );
-    FVector2D nextEdgeVector = ( iNextEdge ) ? iNextEdge->vector : FVector2D( 0.0f, 0.0f );
-    FVector2D prevEdgePerpendicularVector = FVector2D::ZeroVector;
-    FVector2D nextEdgePerpendicularVector = FVector2D::ZeroVector;
-    FVector2D combinedVector = currEdgeVector;
-    BLPoint pt[4];
-
-    if( iPrevEdge )
-    {
-        combinedVector = prevEdgeVector + currEdgeVector;
-
-        if( combinedVector.SquaredLength() )
-        {
-            combinedVector.Normalize();
-        }
-    }
-
-    prevEdgePerpendicularVector = FVector2D( -combinedVector.Y, combinedVector.X ) * iCurrEdge->radius0;
-
-    if( iNextEdge )
-    {
-        combinedVector = currEdgeVector + nextEdgeVector;
-
-        if( combinedVector.SquaredLength() )
-        {
-            combinedVector.Normalize();
-        }
-    }
-
-    nextEdgePerpendicularVector = FVector2D( -combinedVector.Y, combinedVector.X ) * iCurrEdge->radius1;
-
-    pt[0] = BLPoint( iCurrEdge->p0.X + prevEdgePerpendicularVector.X
-                   , iCurrEdge->p0.Y + prevEdgePerpendicularVector.Y );
-
-    pt[1] = BLPoint( iCurrEdge->p1.X + nextEdgePerpendicularVector.X
-                   , iCurrEdge->p1.Y + nextEdgePerpendicularVector.Y );
-
-    pt[2] = BLPoint( iCurrEdge->p1.X - nextEdgePerpendicularVector.X
-                   , iCurrEdge->p1.Y - nextEdgePerpendicularVector.Y );
-
-    pt[3] = BLPoint( iCurrEdge->p0.X - prevEdgePerpendicularVector.X
-                   , iCurrEdge->p0.Y - prevEdgePerpendicularVector.Y );
-
-    iBLContext->fill_polygon( pt, 4 );
-
-    // draw a thin line between edges for better visual displaying
-    iBLContext->set_stroke_width( 1.0f );
-    iBLContext->stroke_line( pt[3], pt[0] );
-    iBLContext->stroke_line( pt[2], pt[1] );
-}
-
-void
 FOdysseyPainterEditorVectorPathDrawingToolHUD::DrawHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams )
 {
     mCurrentHUDParams = iParams;
@@ -201,68 +143,9 @@ FOdysseyPainterEditorVectorPathDrawingToolHUD::DrawHUD( const FOdysseyHUDElement
     //DrawDummyPlane( iParams );
 }
 
-// part of this HUD is drawn onto the image
-void
-FOdysseyPainterEditorVectorPathDrawingToolHUD::Draw( BLContext* iBLContext )
-{
-    FColor& fg = FOdysseyVectorHUD::GetForegroundColor();
-    FColor& bg = FOdysseyVectorHUD::GetBackgroundColor();
-    FColor& hc = FOdysseyVectorHUD::GetHighlightColor();
-    BLRgba32 fgColor = BLRgba32( fg.R, fg.G, fg.B, fg.A );
-    BLRgba32 bgColor = BLRgba32( bg.R, bg.G, bg.B, bg.A );
-    BLRgba32 hcColor = BLRgba32( hc.R, hc.G, hc.B, hc.A );
-    // PathTracer data
-    FOdysseyVectorPathTracer& pathTracer = mPathDrawingTool->GetPathTracer();
-    TArray<FTracerRecord>& recordBuffer = pathTracer.GetRecordBuffer();
-    TArray<FTracerPoint>& pointBuffer = pathTracer.GetPointBuffer();
-    TArray<FTracerEdge>& edgeBuffer = pathTracer.GetEdgeBuffer();
-    FOdysseyVectorPath* path = pathTracer.GetPath();
-    FTracerBezier& bestBezier = pathTracer.GetBestBezier();
-    FTracerBezier& rawBezier = pathTracer.GetRawBezier();
-    uint64 hudFlags = mPathDrawingTool->GetEditor()->GetVectorHUDFlags();
-
-    if( path )
-    {
-        FColor pathcolor = path->GetForegroundColor();
-
-        iBLContext->save();
-        iBLContext->reset_transform();
-
-        iBLContext->set_stroke_style( BLRgba32( pathcolor.R, pathcolor.G, pathcolor.B, pathcolor.A ) );
-        iBLContext->set_stroke_start_cap(BL_STROKE_CAP_BUTT);
-        iBLContext->set_stroke_end_cap(BL_STROKE_CAP_BUTT);
-
-        for( int n = 1; n < pointBuffer.Num(); n++)
-        {
-            int i = n - 1;
-
-            iBLContext->set_stroke_width( pointBuffer[i].radius * 2.0f );
-            iBLContext->stroke_line( pointBuffer[i].coords.X, pointBuffer[i].coords.Y
-                                  , pointBuffer[n].coords.X, pointBuffer[n].coords.Y );
-        }
-
-        iBLContext->set_fill_style( BLRgba32( pathcolor.R, pathcolor.G, pathcolor.B, pathcolor.A ) );
-
-        for( int i = 0; i < edgeBuffer.Num(); i++ )
-        {
-            int p = i - 1;
-            int n = i + 1;
-            FTracerEdge* prevEdge = ( p >= 0               ) ? prevEdge = &edgeBuffer[p] : nullptr;
-            FTracerEdge* nextEdge = ( n < edgeBuffer.Num() ) ? nextEdge = &edgeBuffer[n] : nullptr;
-
-            DrawEdge( iBLContext, prevEdge, &edgeBuffer[i], nextEdge );
-        }
-
-        iBLContext->restore();
-    }
-}
-
 void
 FOdysseyPainterEditorVectorPathDrawingToolHUD::SetCursorPosition( double iX, double iY )
 {
-    FOdysseyVectorPathTracer& pathTracer = mPathDrawingTool->GetPathTracer();
-    FTracerBezier& bestBezier = pathTracer.GetBestBezier();
-
     FOdysseyPainterEditorVectorBaseToolHUD::SetCursorPosition( iX, iY );
 
     // here we use the quadtree built buy the HUD to pick points

@@ -2161,7 +2161,7 @@ FOdysseyPainterEditor::UnalignPointSelection( FOdysseyPainterEditor* iEditor, FO
     // the actual unalignment
     for( FOdysseyVectorVertex* vertex : selectedVertexArray )
     {
-        vertex->SetHandleAligned( false );
+        vertex->DisableHandleAlignment();
     }
 
     iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
@@ -2203,7 +2203,7 @@ FOdysseyPainterEditor::AlignPointSelection( FOdysseyPainterEditor* iEditor, FOdy
 
         if( segment )
         {
-            vertex->SetHandleAligned( true );
+            vertex->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::TangentVector );
         }
     }
 
@@ -2896,6 +2896,7 @@ FOdysseyPainterEditor::DeleteBucket( FOdysseyPainterEditor* iEditor, FOdysseyVec
     scene->GetLayer()->RequestRedraw( nullptr, 0 );
 }
 
+/*
 void
 FOdysseyPainterEditor::AlterContourWidth( FOdysseyVectorGroupPaint* iScene
                                         , double iValue
@@ -2933,6 +2934,7 @@ FOdysseyPainterEditor::AlterContourWidth( FOdysseyVectorGroupPaint* iScene
     iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
+*/
 
 bool FOdysseyPainterEditor::HasCopyBlockClipboard()
 {

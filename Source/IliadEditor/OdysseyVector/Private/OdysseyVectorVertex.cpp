@@ -953,35 +953,85 @@ FOdysseyVectorVertex::GetHandlePosition( FVector2D iHandlePosition[2] )
 }
 
 void
-FOdysseyVectorVertex::SetHandleAligned( bool iHandleAligned )
+FOdysseyVectorVertex::EnableHandleAlignment( EHandleAlignmentPolicy iHandleAlignmentPolicy )
 {
-    SetHandleAligned( iHandleAligned, true );
-}
+    AlignHandles( iHandleAlignmentPolicy );
 
-// TODO: rename as SetSegmentAligned
-void
-FOdysseyVectorVertex::SetHandleAligned( bool iHandleAligned, bool iAlignNow )
-{
-    if( iHandleAligned == true )
-    {
-        FOdysseyVectorSegment* firstSegment = GetFirstSegment();
-
-        mFlags |= HANDLE_ALIGNED;
-
-        if( iAlignNow && firstSegment )
-        {
-            FOdysseyVectorHandleSegment* handle = firstSegment->GetHandle( this );
-
-            // force alignment of handles
-            handle->Set( handle->GetCoords() );
-        }
-    }
-    else
-    {
-        mFlags &= (~HANDLE_ALIGNED);
-    }
+    mFlags |= HANDLE_ALIGNED;
 
     Invalidate();
+}
+
+void
+FOdysseyVectorVertex::DisableHandleAlignment()
+{
+    mFlags &= (~HANDLE_ALIGNED);
+
+    Invalidate();
+}
+
+void
+FOdysseyVectorVertex::AlignHandles( EHandleAlignmentPolicy iHandleAlignmentPolicy )
+{
+    uint32 savedFlags = mFlags;
+
+    // a handle moved while the vertex is aligned drags the other one: clear the flag while both are set
+    mFlags &= (~HANDLE_ALIGNED);
+
+    if( ( mSegmentList.Num() == 2 ) && ( iHandleAlignmentPolicy != EHandleAlignmentPolicy::None ) )
+    {
+        FOdysseyVectorSegment* segment0 = mSegmentList[0];
+        FOdysseyVectorSegment* segment1 = mSegmentList[1];
+        FVector2D segment0Vector = FVector2D::ZeroVector;
+        FVector2D segment1Vector = FVector2D::ZeroVector;
+        FOdysseyVectorHandleSegment* segment0Handle = nullptr;
+        FOdysseyVectorHandleSegment* segment1Handle = nullptr;
+
+        switch( iHandleAlignmentPolicy )
+        {
+            case EHandleAlignmentPolicy::StraightVector :
+            break;
+
+            case EHandleAlignmentPolicy::TangentVector :
+                if( segment0->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
+                {
+                    FOdysseyVectorSegmentCubic* cubicSegment0 = static_cast<FOdysseyVectorSegmentCubic*>( segment0 );
+
+                    segment0Handle = cubicSegment0->GetHandle( this );
+                    segment0Vector = segment0Handle->GetCoords() - GetCoords();
+                }
+
+                if( segment1->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
+                {
+                    FOdysseyVectorSegmentCubic* cubicSegment1 = static_cast<FOdysseyVectorSegmentCubic*>( segment1 );
+
+                    segment1Handle = cubicSegment1->GetHandle( this );
+                    segment1Vector = segment1Handle->GetCoords() - GetCoords();
+                }
+            break;
+
+            default :
+            break;
+        }
+
+        FVector2D averageVector = ( segment0Vector.GetSafeNormal() - segment1Vector.GetSafeNormal() ).GetSafeNormal();
+
+        if( segment0Handle )
+        {
+            double length0 = segment0Vector.Length();
+
+            segment0Handle->Set( GetCoords() + ( averageVector * length0 ) );
+        }
+
+        if( segment1Handle )
+        {
+            double length1 = segment1Vector.Length();
+
+            segment1Handle->Set( GetCoords() - ( averageVector * length1 ) );
+        }
+    }
+
+    mFlags = savedFlags;
 }
 
 // TODO: rename as IsSegmentAligned

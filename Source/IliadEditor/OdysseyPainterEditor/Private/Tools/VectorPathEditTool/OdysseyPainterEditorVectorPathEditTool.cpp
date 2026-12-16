@@ -589,7 +589,14 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
         GEditor->EndTransaction();
         //---------- end of undo ------------//
 
-        vertex->SetHandleAligned( vertex->IsHandleAligned() ? false : true );
+        if( vertex->IsHandleAligned() == false )
+        {
+            vertex->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::TangentVector );
+        }
+        else
+        {
+            vertex->DisableHandleAlignment();
+        }
     }
     // Else, save point coordinates before changing them
     else

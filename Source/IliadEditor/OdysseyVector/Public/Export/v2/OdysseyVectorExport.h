@@ -86,6 +86,7 @@ namespace FOdysseyVectorExportV2
     ////////////////////////////////////
     void ODYSSEYVECTOR_API WritePath( FOdysseyVectorPath& iPath, FArchive &Ar );
     void WritePathGeometrySegments( FOdysseyVectorPath& iPath, FArchive &Ar );
+    void WritePathGeometryPressureProfiles( FOdysseyVectorPath& iPath, FArchive &Ar );
     void WritePathGeometryVertices( FOdysseyVectorPath& iPath, FArchive &Ar );
     void WritePathGeometryVertex( FOdysseyVectorVertex& iVertex, FArchive &Ar );
     void WritePathGeometryVertexPosition( FOdysseyVectorVertex& iVertex, FArchive &Ar );

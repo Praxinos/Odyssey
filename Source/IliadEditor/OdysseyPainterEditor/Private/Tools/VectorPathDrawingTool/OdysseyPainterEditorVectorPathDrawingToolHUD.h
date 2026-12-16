@@ -20,7 +20,6 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathDrawingToolHUD : p
         FOdysseyPainterEditorVectorPathDrawingToolHUD( UOdysseyPainterEditorVectorPathDrawingTool* iPathDrawingTool );
 
         virtual void DrawHUD( const FOdysseyHUDElement::FDrawHUDParams& iParams ) override;
-        virtual void Draw( BLContext* iBLContext ) override;
         virtual void Reset() override;
         virtual void Load() override;
         virtual void Unload() override;
@@ -32,12 +31,6 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathDrawingToolHUD : p
 
         virtual void SetCursorPosition( double iWorldX, double iWorldY ) override;
         TArray<FOdysseyVectorPoint*>& GetStitchedPointArray();
-
-    private:
-        void DrawEdge( BLContext* iBLContext
-                     , FTracerEdge* iPrevEdge
-                     , FTracerEdge* iCurrEdge
-                     , FTracerEdge* iNextEdge );
 
     private:
         double mX;

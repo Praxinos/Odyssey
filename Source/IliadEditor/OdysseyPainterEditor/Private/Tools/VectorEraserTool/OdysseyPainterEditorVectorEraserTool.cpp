@@ -252,7 +252,7 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
     {
         FBox2D paintGroupWorldBBox = paintGroup->GetBBox( true, true );
 
-        if( paintGroupWorldBBox.Overlap( iErasureArea ).GetArea() > 0 )
+        if( paintGroupWorldBBox.Intersect( iErasureArea ) )
         {
             // Note: this piece of code only works in the "texture coordinates system".
             // The picking system used in the selection tool e.g works in the Viewport coordinates system
@@ -333,7 +333,7 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
                   FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
                   FBox2D pathWorldBBox = path->GetBBox( false, true );
 
-                  if( pathWorldBBox.Overlap( iErasureArea ).GetArea() > 0 )
+                  if( pathWorldBBox.Intersect( iErasureArea ) )
                   {
                       if( mEditionMode == eVectorEraserEditionMode::Default )
                       {

@@ -24,7 +24,8 @@ FOdysseyVectorSegment::FOdysseyVectorSegment( FOdysseyVectorObject* iOwner
     , mIntersectionSlotCount( 0 )
     , mTextureStartU ( 0.0f )
     , mTextureEndU ( 0.0f )
-    , mNeedsWidth ( iNeedsWidth )
+    , bNeedsWidth ( iNeedsWidth )
+    , bAutoFractioned ( true )
     , mSectionBuffer ( nullptr ) // used for erasing sections
     , mSectionCount ( 0 ) // used for erasing sections
 {
@@ -482,7 +483,106 @@ FOdysseyVectorSegment::Update( uint32 iUpdateFlags )
 {
     mIsInvalidated = false;
 
-    mLength = FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
+    // a live segment gets its length from SetFractions
+    if( bAutoFractioned )
+    {
+        mLength = FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
+    }
+}
+
+void
+FOdysseyVectorSegment::SetAutoFractioned( bool bInAutoFractioned )
+{
+    bAutoFractioned = bInAutoFractioned;
+
+    Invalidate();
+}
+
+bool
+FOdysseyVectorSegment::IsAutoFractioned()
+{
+    return bAutoFractioned;
+}
+
+void
+FOdysseyVectorSegment::SetFractions( const TArray<FVector2D>& InFractionPoints
+                                   , const TArray<double>& Radii )
+{
+    mFractionPointBuffer.Empty();
+    mFractionCache.Empty();
+    mLength = 0.0f;
+
+    if( InFractionPoints.Num() >= 2 )
+    {
+        int32 LastIndex = InFractionPoints.Num() - 1;
+        double StartU = 0.0f;
+        TArray<FVector2D> Normals;
+
+        // the end points are the vertices and don't belong to the buffer.
+        // The buffer is filled before the fractions point into it: it is not reallocated afterwards
+        mFractionPointBuffer.Reserve( LastIndex - 1 );
+
+        for( int32 i = 1; i < LastIndex; i++ )
+        {
+            mFractionPointBuffer.Emplace( InFractionPoints[i].X, InFractionPoints[i].Y );
+        }
+
+        GetVertex(0)->Set( InFractionPoints[0].X, InFractionPoints[0].Y );
+        GetVertex(1)->Set( InFractionPoints[LastIndex].X, InFractionPoints[LastIndex].Y );
+
+        mFractionCache.Reserve( LastIndex );
+
+        for( int32 i = 0; i < LastIndex; i++ )
+        {
+            FOdysseyVectorPoint* Point0 = ( i == 0 ) ? mPoint[0] : &mFractionPointBuffer[i - 1];
+            FOdysseyVectorPoint* Point1 = ( i == LastIndex - 1 ) ? mPoint[1] : &mFractionPointBuffer[i];
+            double Length = ( Point1->GetCoords() - Point0->GetCoords() ).Length();
+
+            mFractionCache.Emplace( Point0, double( i ) / LastIndex, Point1, double( i + 1 ) / LastIndex, Length );
+
+            mLength += Length;
+        }
+
+        // the perpendicular at each point is taken on the tracing direction through it
+        // (previous point to next point), so that consecutive polygons share their edge
+        Normals.Reserve( LastIndex + 1 );
+
+        for( int32 i = 0; i <= LastIndex; i++ )
+        {
+            FVector2D Direction = ( InFractionPoints[FMath::Min( i + 1, LastIndex )] - InFractionPoints[FMath::Max( i - 1, 0 )] ).GetSafeNormal();
+
+            Normals.Emplace( -Direction.Y, Direction.X );
+        }
+
+        // same hexagon and U/V layout as ThickenFraction: 0 and 3 on the trace, 1-2 on side 0, 4-5 on side 1
+        for( int32 i = 0; i < LastIndex; i++ )
+        {
+            FOdysseyVectorFraction& Fraction = mFractionCache[i];
+            double EndU = mLength ? ( StartU + ( Fraction.length / mLength ) ) : StartU;
+            FVector2D Offset0 = Normals[i] * Radii[i];
+            FVector2D Offset1 = Normals[i + 1] * Radii[i + 1];
+            FVector2D Polygon[6] = { InFractionPoints[i]
+                                   , InFractionPoints[i] + Offset0
+                                   , InFractionPoints[i + 1] + Offset1
+                                   , InFractionPoints[i + 1]
+                                   , InFractionPoints[i + 1] - Offset1
+                                   , InFractionPoints[i] - Offset0 };
+            double U[6] = { StartU, StartU, EndU, EndU, EndU, StartU };
+            double V[6] = { 0.5f, 0.0f, 0.0f, 0.5f, 1.0f, 1.0f };
+
+            for( uint32 k = 0; k < 6; k++ )
+            {
+                Fraction.polygon.point[k].X = Polygon[k].X;
+                Fraction.polygon.point[k].Y = Polygon[k].Y;
+                Fraction.polygon.U[k] = U[k];
+                Fraction.polygon.V[k] = V[k];
+            }
+
+            StartU = EndU;
+        }
+    }
+
+    Invalidate();
 }
 
 TArray<FOdysseyVectorIntersection*>&
@@ -594,15 +694,84 @@ FOdysseyVectorSegment::GetFractionPointBuffer()
 }
 
 void
-FOdysseyVectorSegment::SetPressureProfile( const TArray<double>& iPressureProfile )
+FOdysseyVectorSegment::SetPressureProfile( const TArray<float>& iPressureProfile )
 {
     mPressureProfile = iPressureProfile;
+
+    // the profile changes the stroke's width: the fractions must be rebuilt
+    Invalidate();
 }
 
 void
 FOdysseyVectorSegment::ClearPressureProfile()
 {
     mPressureProfile.Empty();
+
+    // the stroke's width becomes linear between the vertices: the fractions must be rebuilt
+    Invalidate();
+}
+
+const TArray<float>&
+FOdysseyVectorSegment::GetPressureProfile()
+{
+    return mPressureProfile;
+}
+
+void
+FOdysseyVectorSegment::ScalePressureProfile( double iRatio )
+{
+    for( float& Radius : mPressureProfile )
+    {
+        Radius *= iRatio;
+    }
+
+    Invalidate();
+}
+
+void
+FOdysseyVectorSegment::ExtractPressureProfile( double iT0, double iT1, FOdysseyVectorSegment* oNewSegment )
+{
+    // inner radii covered by the cut ; 0 makes a linear segment
+    int32 Count = FMath::RoundToInt( ( iT1 - iT0 ) * mPressureProfile.Num() );
+    // Count inner radii make Count + 1 intervals
+    double TStep = ( iT1 - iT0 ) / ( Count + 1 );
+    TArray<float> NewPressureProfile;
+
+    NewPressureProfile.SetNum( Count );
+
+    for( int32 i = 0; i < Count; i++ )
+    {
+        NewPressureProfile[i] = (float) GetRadiusAt( iT0 + TStep * ( i + 1 ), true );
+    }
+
+    oNewSegment->SetPressureProfile( NewPressureProfile );
+}
+
+double
+FOdysseyVectorSegment::GetRadiusAt( double iT, bool bReadPressureProfile )
+{
+    double Radius0 = GetVertex(0)->GetRadius();
+    double Radius1 = GetVertex(1)->GetRadius();
+    int32 Count = mPressureProfile.Num();
+
+    // without a profile to read, the radius is linear between the vertices
+    if( ( bReadPressureProfile == false ) || ( Count == 0 ) )
+    {
+        return Radius0 + ( Radius1 - Radius0 ) * iT;
+    }
+    else
+    {
+        // the sequence R0, profile, R1 has Count + 1 intervals
+        double X = iT * ( Count + 1 );
+        // T == 1 must read the last interval, not overflow
+        int32 Index = FMath::Min( (int32) X, Count );
+        double Frac = X - Index;
+        // the ends of the sequence are the vertices' radii
+        double RadiusFrom = ( Index == 0 ) ? Radius0 : mPressureProfile[Index - 1];
+        double RadiusTo = ( Index == Count ) ? Radius1 : mPressureProfile[Index];
+
+        return RadiusFrom + ( RadiusTo - RadiusFrom ) * Frac;
+    }
 }
 
 /*

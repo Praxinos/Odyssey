@@ -149,6 +149,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
 
         bool IsInvalidated();
 
+        // live segment (path drawing): while it is not auto-fractioned, its fractions come from SetFractions
+        void SetAutoFractioned( bool bInAutoFractioned );
+        bool IsAutoFractioned();
+        void SetFractions( const TArray<FVector2D>& InFractionPoints
+                         , const TArray<double>& Radii );
+
         virtual FVector2D GetVectorAtEnd( bool iNormalize );
         virtual FVector2D GetVectorAtStart( bool iNormalize );
 
@@ -245,8 +251,28 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
                            , TArray<FOdysseyVectorSection>& iSectionBuffer
                            , bool iStitchShortSections
                            , TArray<FOdysseyVectorSection*>* iShortSectionArray );
-        void SetPressureProfile( const TArray<double>& iPressureProfile );
+        void SetPressureProfile( const TArray<float>& iPressureProfile );
         void ClearPressureProfile();
+        const TArray<float>& GetPressureProfile();
+        /**
+         * @brief Scale the pressure profile's radii, which are absolute: they follow the vertices' ones
+         * @param iRatio the scale ratio
+         */
+        void ScalePressureProfile( double iRatio );
+        /**
+         * @brief Give a segment the part of the pressure profile between two parameters
+         * @param iT0 the parameter where the new segment starts
+         * @param iT1 the parameter where the new segment ends
+         * @param oNewSegment the extracted segment
+         */
+        void ExtractPressureProfile( double iT0, double iT1, FOdysseyVectorSegment* oNewSegment );
+        /**
+         * @brief Get the radius at parameter T
+         * @param iT must be on interval 0.0 - 1.0
+         * @param bReadPressureProfile read the pressure profile, or interpolate linearly between the vertices
+         * @return the radius at T
+         */
+        double GetRadiusAt( double iT, bool bReadPressureProfile );
 
     protected:
         void DrawFractionCache( BLContext* iBLContext
@@ -270,8 +296,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
         uint32 mIntersectionSlotCount;
         double mTextureStartU;
         double mTextureEndU;
-        bool mNeedsWidth;
+        bool bNeedsWidth;
+        bool bAutoFractioned;
         FOdysseyVectorSection* mSectionBuffer;
         uint32 mSectionCount;
-        TArray<double> mPressureProfile;
+        TArray<float> mPressureProfile;
 };
