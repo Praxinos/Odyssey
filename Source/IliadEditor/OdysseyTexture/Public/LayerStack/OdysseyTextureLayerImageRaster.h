@@ -89,8 +89,7 @@ public:
 public:
     /** Converts the tiled image when the sRGB setting of the texture changed. */
     virtual void ColorSettingsChanged() override;
-    virtual bool BuildRenderPipelineInternal(FRenderFunction& OutRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& Parents, const FOdysseyRenderContext* RenderContext) const override;
+    virtual bool BuildContentRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutRenderFunction) const override;
 
 private:
     ::ULIS::eFormat GetRasterFormat() const;

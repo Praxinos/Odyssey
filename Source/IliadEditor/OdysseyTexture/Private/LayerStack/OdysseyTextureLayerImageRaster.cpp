@@ -133,8 +133,7 @@ UOdysseyTextureLayerImageRaster::ColorSettingsChanged()
 }
 
 bool
-UOdysseyTextureLayerImageRaster::BuildRenderPipelineInternal(FRenderFunction& OutRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& Parents, const FOdysseyRenderContext* RenderContext) const
+UOdysseyTextureLayerImageRaster::BuildContentRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutRenderFunction) const
 {
     return GetRasterContent().BuildRenderFunction(OutRenderFunction, FMatrix::Identity);
 }

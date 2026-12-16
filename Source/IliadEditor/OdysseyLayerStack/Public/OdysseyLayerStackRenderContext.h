@@ -25,7 +25,7 @@ struct ODYSSEYLAYERSTACK_API FOdysseyLayerPropertiesOverride
 
 /**
  * The layer stack part of a render request (an extension of FOdysseyRenderContext), read on the game thread when the
- * render pipeline is built, and copied with the request.
+ * render function is built, and copied with the request.
  */
 struct ODYSSEYLAYERSTACK_API FOdysseyLayerStackRenderContext : IOdysseyRenderContextExtension
 {

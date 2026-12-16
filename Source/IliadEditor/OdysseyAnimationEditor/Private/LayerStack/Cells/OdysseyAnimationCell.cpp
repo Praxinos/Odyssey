@@ -339,9 +339,8 @@ UOdysseyAnimationCell::GetContentColorConversion(const FOdysseyRenderContext* Re
 }
 
 bool
-UOdysseyAnimationCell::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyAnimationCell::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
     // Cells render the content their subclass holds.

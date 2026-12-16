@@ -351,7 +351,7 @@ bool FOdysseyTextureRenderContextFilterTest::RunTest(const FString& Parameters)
     FOdysseyRenderOverride& ChildOverride = Context.Overrides.FindOrAdd(ChildId);
     ChildOverride.RenderReplacement = Solid(FLinearColor::Green);
     const FGuid ExcludedId = LayerId;
-    Context.Filter = [ExcludedId](const IOdysseyTextureRenderingAbility& Node, const TArray<const IOdysseyTextureRenderingAbility*>&) -> bool
+    Context.Filter = [ExcludedId](const IOdysseyTextureRenderingAbility& Node) -> bool
     {
         return Node.GetRenderingId() != ExcludedId;
     };
@@ -370,7 +370,7 @@ bool FOdysseyTextureRenderContextRejectAllTest::RunTest(const FString& Parameter
     FStackFixture Fixture = MakeStack();
     FOdysseyRenderContext Context;
     AddLayerContext(Context);
-    Context.Filter = [](const IOdysseyTextureRenderingAbility&, const TArray<const IOdysseyTextureRenderingAbility*>&) -> bool
+    Context.Filter = [](const IOdysseyTextureRenderingAbility&) -> bool
     {
         return false;
     };

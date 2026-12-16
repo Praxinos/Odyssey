@@ -126,8 +126,7 @@ UOdysseyMagicWandShape::GetForegroundLayersBlock() const
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
 
     FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
-    renderContext.Filter = [layersToExclude](const IOdysseyTextureRenderingAbility& Ability,
-        const TArray<const IOdysseyTextureRenderingAbility*>& Parents) -> bool
+    renderContext.Filter = [layersToExclude](const IOdysseyTextureRenderingAbility& Ability) -> bool
     {
         return !layersToExclude.Contains(&Ability);
     };
@@ -168,8 +167,7 @@ UOdysseyMagicWandShape::GetBackgroundLayersBlock() const
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
 
     FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
-    renderContext.Filter = [layersToExclude](const IOdysseyTextureRenderingAbility& Ability,
-        const TArray<const IOdysseyTextureRenderingAbility*>& Parents) -> bool
+    renderContext.Filter = [layersToExclude](const IOdysseyTextureRenderingAbility& Ability) -> bool
     {
         return !layersToExclude.Contains(&Ability);
     };

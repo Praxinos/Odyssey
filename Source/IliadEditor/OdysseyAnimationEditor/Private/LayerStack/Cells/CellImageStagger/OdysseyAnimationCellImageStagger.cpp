@@ -266,12 +266,11 @@ UOdysseyAnimationCellImageStagger::Break(int Frame, bool bClear)
 }
 
 bool
-UOdysseyAnimationCellImageStagger::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyAnimationCellImageStagger::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext ? RenderContext->GetExtension<FOdysseyAnimationRenderContext>() : nullptr;
+    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext.GetExtension<FOdysseyAnimationRenderContext>();
     const int32 GlobalFrame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)).Value : GetFrameRange().GetLowerBoundValue();
     const int32 LocalFrame = GlobalFrame - GetFrameRange().GetLowerBoundValue();
     int staggerFrame = GetReferenceFrameAtFrame(LocalFrame);
@@ -282,9 +281,9 @@ UOdysseyAnimationCellImageStagger::BuildRenderPipelineInternal(
     if ( !cell )
         return false;
 
-    FOdysseyRenderContext ReferencedCellContext = RenderContext ? *RenderContext : FOdysseyRenderContext();
+    FOdysseyRenderContext ReferencedCellContext = RenderContext;
     ReferencedCellContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(staggerFrame);
-    return cell->BuildRenderPipeline(oRenderFunction, iParents, &ReferencedCellContext);
+    return cell->BuildRenderFunction(ReferencedCellContext, oRenderFunction);
 }
 
 EOdysseyColorConversion

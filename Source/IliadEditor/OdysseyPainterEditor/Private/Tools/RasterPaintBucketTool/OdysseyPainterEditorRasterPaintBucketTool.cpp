@@ -43,8 +43,7 @@ namespace
 FOdysseyRenderContext MakeRenderContext(FFrameNumber iFrame, const TArray<IOdysseyRenderingAbility*>& iExcludedLayers)
 {
     FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(iFrame);
-    renderContext.Filter = [iExcludedLayers](const IOdysseyTextureRenderingAbility& Ability,
-        const TArray<const IOdysseyTextureRenderingAbility*>& Parents)
+    renderContext.Filter = [iExcludedLayers](const IOdysseyTextureRenderingAbility& Ability)
     {
         return !iExcludedLayers.Contains(&Ability);
     };

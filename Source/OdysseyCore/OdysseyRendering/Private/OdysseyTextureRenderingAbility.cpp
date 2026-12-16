@@ -76,7 +76,7 @@ IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRend
     IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
     FOdysseyRenderContext Request = RenderContext ? *RenderContext : FOdysseyRenderContext();
     Request.Type = iType;
-    if (!BuildRenderPipeline(renderFunction, {}, &Request))
+    if (!BuildRenderFunction(Request, renderFunction))
     {
         ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
             [this, iRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
@@ -139,7 +139,7 @@ IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget
     IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
     FOdysseyRenderContext Request = RenderContext ? *RenderContext : FOdysseyRenderContext();
     Request.Type = iType;
-    if (!BuildRenderPipeline(renderFunction, {}, &Request))
+    if (!BuildRenderFunction(Request, renderFunction))
     {
         ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
             [this, iDstRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
@@ -211,38 +211,81 @@ IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget
 
 #undef LOCTEXT_NAMESPACE
 
-bool IOdysseyTextureRenderingAbility::BuildRenderPipeline(FRenderFunction& OutRenderFunction,
-    TArray<const IOdysseyTextureRenderingAbility*> Parents, const FOdysseyRenderContext* RenderContext) const
+namespace
+{
+/**
+ * Returns a render function drawing one phase of a node (its underlay, its content or its overlay) over what the
+ * destination area holds: the phase is rendered into a texture of its own, then blended normally at full opacity.
+ * An empty phase gives an empty function.
+ */
+IOdysseyTextureRenderingAbility::FRenderFunction BuildPhaseRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction Phase, const TCHAR* DebugName)
+{
+    if (!Phase)
+    {
+        return Phase;
+    }
+    return [Phase = MoveTemp(Phase), DebugName](
+        FRDGBuilder& GraphBuilder,
+        EShaderPlatform ShaderPlatform,
+        FRDGTextureRef Destination,
+        const FIntRect& SourceRect,
+        const FIntRect& DestinationRect,
+        const FMatrix& Transform
+    )
+    {
+        const FRDGTextureDesc PhaseDesc = FRDGTextureDesc::Create2D(
+            Destination->Desc.Extent,
+            Destination->Desc.Format,
+            FClearValueBinding::Transparent,
+            ETextureCreateFlags::ShaderResource | ETextureCreateFlags::RenderTargetable
+        );
+        FRDGTextureRef PhaseTexture = GraphBuilder.CreateTexture(PhaseDesc, DebugName);
+        Phase(GraphBuilder, ShaderPlatform, PhaseTexture, SourceRect, DestinationRect, Transform);
+        FOdysseyBlendShader::BlendRect(
+            GraphBuilder,
+            ShaderPlatform,
+            Destination,
+            PhaseTexture,
+            Destination,
+            DestinationRect,
+            DestinationRect,
+            FMatrix::Identity,
+            EOdysseyColorBlendMode::Normal,
+            EOdysseyAlphaBlendMode::Normal,
+            1.0f,
+            EOdysseyAntiAliasing::AnisotropicLinear
+        );
+    };
+}
+}
+
+bool IOdysseyTextureRenderingAbility::BuildRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutRenderFunction) const
 {
     OutRenderFunction = FRenderFunction();
-    if (RenderContext && !RenderContext->ShouldRender(*this, Parents))
+    if (!RenderContext.ShouldRender(*this))
     {
         return false;
     }
-    Parents.Add(this);
-    const FOdysseyRenderOverride* Override = RenderContext ? RenderContext->Find(*this) : nullptr;
-    // A content replacement takes the place of the content: building the content would only load tiles it never shows.
-    const bool bReplacesContent = Override && !Override->RenderReplacement && Override->ContentReplacement && !BuildsCompositeContent();
+    const FOdysseyRenderOverride* Override = RenderContext.Find(*this);
     if (Override && Override->RenderReplacement)
     {
         OutRenderFunction = Override->RenderReplacement;
     }
-    else if (!bReplacesContent)
+    else
     {
-        BuildRenderPipelineInternal(OutRenderFunction, Parents, RenderContext);
-    }
-    if (Override && !Override->RenderReplacement && !BuildsCompositeContent())
-    {
-        if (Override->ContentReplacement)
+        FRenderFunction Content;
+        if (Override && Override->ContentReplacement)
         {
-            const FMatrix ContentTransform = GetContentTransform(RenderContext);
+            // A replacement takes the place of the content: building the content would only load tiles it never shows.
+            // It is given in content space, so it is drawn with the content transform.
+            const FMatrix ContentTransform = GetContentTransform(&RenderContext);
             if (ContentTransform.Equals(FMatrix::Identity))
             {
-                OutRenderFunction = Override->ContentReplacement;
+                Content = Override->ContentReplacement;
             }
             else
             {
-                OutRenderFunction = [Replacement = Override->ContentReplacement, ContentTransform](FRDGBuilder& GraphBuilder,
+                Content = [Replacement = Override->ContentReplacement, ContentTransform](FRDGBuilder& GraphBuilder,
                     EShaderPlatform ShaderPlatform, FRDGTextureRef Destination, const FIntRect& SourceRect,
                     const FIntRect& DestinationRect, const FMatrix& Transform)
                 {
@@ -250,14 +293,57 @@ bool IOdysseyTextureRenderingAbility::BuildRenderPipeline(FRenderFunction& OutRe
                 };
             }
         }
-        if (Override->ContentDecorator)
+        else
         {
-            OutRenderFunction = Override->ContentDecorator(MoveTemp(OutRenderFunction));
+            BuildContentRenderFunction(RenderContext, Content);
         }
-    }
-    if (!BuildsCompositeContent() && !(Override && Override->RenderReplacement))
-    {
-        OutRenderFunction = BuildColorConvertRenderFunction(MoveTemp(OutRenderFunction), GetContentColorConversion(RenderContext));
+        if (Override && Override->ContentDecorator)
+        {
+            Content = Override->ContentDecorator(MoveTemp(Content));
+        }
+        if (!BuildsCompositeContent())
+        {
+            Content = BuildColorConvertRenderFunction(MoveTemp(Content), GetContentColorConversion(&RenderContext));
+        }
+
+        FRenderFunction Underlay;
+        BuildUnderlayRenderFunction(RenderContext, Underlay);
+        FRenderFunction Overlay;
+        BuildOverlayRenderFunction(RenderContext, Overlay);
+        if (!Underlay && !Overlay)
+        {
+            // The content alone is drawn directly, without a texture of its own.
+            OutRenderFunction = MoveTemp(Content);
+        }
+        else
+        {
+            const FRenderFunction UnderlayPhase = BuildPhaseRenderFunction(MoveTemp(Underlay), TEXT("Odyssey.Node.Underlay"));
+            const FRenderFunction ContentPhase = BuildPhaseRenderFunction(MoveTemp(Content), TEXT("Odyssey.Node.Content"));
+            const FRenderFunction OverlayPhase = BuildPhaseRenderFunction(MoveTemp(Overlay), TEXT("Odyssey.Node.Overlay"));
+            OutRenderFunction = [UnderlayPhase, ContentPhase, OverlayPhase](
+                FRDGBuilder& GraphBuilder,
+                EShaderPlatform ShaderPlatform,
+                FRDGTextureRef Destination,
+                const FIntRect& SourceRect,
+                const FIntRect& DestinationRect,
+                const FMatrix& Transform
+            )
+            {
+                AddClearRenderTargetPass(GraphBuilder, Destination, FLinearColor::Transparent, DestinationRect);
+                if (UnderlayPhase)
+                {
+                    UnderlayPhase(GraphBuilder, ShaderPlatform, Destination, SourceRect, DestinationRect, Transform);
+                }
+                if (ContentPhase)
+                {
+                    ContentPhase(GraphBuilder, ShaderPlatform, Destination, SourceRect, DestinationRect, Transform);
+                }
+                if (OverlayPhase)
+                {
+                    OverlayPhase(GraphBuilder, ShaderPlatform, Destination, SourceRect, DestinationRect, Transform);
+                }
+            };
+        }
     }
     if (Override && Override->RenderDecorator)
     {

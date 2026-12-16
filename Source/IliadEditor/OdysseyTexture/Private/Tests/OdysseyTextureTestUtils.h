@@ -158,7 +158,7 @@ enum class EEditSessionDisplay : uint8
  * Renders the pipeline of a node into a new float render target cleared to transparent, and reads it back.
  * @param SessionDisplay Shown to render as a view does, showing the active edit sessions.
  * @param RenderType The EOdysseyRenderingType flags of the render context.
- * @return The pixels, or an empty array, after logging a warning, when the node builds no render pipeline.
+ * @return The pixels, or an empty array, after logging a warning, when the node builds no render function.
  */
 inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbility* Renderer, FIntPoint Size, EEditSessionDisplay SessionDisplay,
     FIntRect SourceRect, FIntRect DestinationRect, const FMatrix& Transform, uint64 RenderType = EOdysseyRenderingType::Render)
@@ -171,9 +171,9 @@ inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbi
     }
 
     IOdysseyTextureRenderingAbility::FRenderFunction Draw;
-    if (!Renderer->BuildRenderPipeline(Draw, {}, &Context))
+    if (!Renderer->BuildRenderFunction(Context, Draw))
     {
-        UE_LOGFMT(LogTemp, Warning, "Cannot read the render pipeline: the node builds none.");
+        UE_LOGFMT(LogTemp, Warning, "Cannot read the render function: the node builds none.");
         return {};
     }
 

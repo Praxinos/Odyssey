@@ -27,9 +27,9 @@ FOdysseyRenderContext& FOdysseyRenderContext::operator=(const FOdysseyRenderCont
     return *this;
 }
 
-bool FOdysseyRenderContext::ShouldRender(const IOdysseyTextureRenderingAbility& Node, const TArray<const IOdysseyTextureRenderingAbility*>& Parents) const
+bool FOdysseyRenderContext::ShouldRender(const IOdysseyTextureRenderingAbility& Node) const
 {
-    return !Filter || Filter(Node, Parents);
+    return !Filter || Filter(Node);
 }
 
 const FOdysseyRenderOverride* FOdysseyRenderContext::Find(const IOdysseyTextureRenderingAbility& Node) const

@@ -35,169 +35,64 @@ UOdysseyAnimationLayer::GetLayerStack() const
 }
 
 bool
-UOdysseyAnimationLayer::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyAnimationLayer::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext ? RenderContext->GetExtension<FOdysseyAnimationRenderContext>() : nullptr;
+    if ( bCanHaveChildren )
+        return BuildChildrenRenderFunction(RenderContext, oRenderFunction);
+
+    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext.GetExtension<FOdysseyAnimationRenderContext>();
     const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
-    const uint64 Type = RenderContext ? RenderContext->Type : EOdysseyRenderingType::Render;
-    const FOdysseyRenderOverride* ContentOverride = RenderContext ? RenderContext->Find(*this) : nullptr;
-    IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
-    if (ContentOverride && ContentOverride->ContentReplacement)
+    FInt32Range frameRange = GetFrameRange();
+    int frame = Frame.Value;
+    if ( frame < frameRange.GetLowerBoundValue() )
     {
-        renderFunction = ContentOverride->ContentReplacement;
+        frame = GetPreBehaviourFrame(PreBehaviour, frame);
     }
-    else if ( bCanHaveChildren )
+    else if ( frame > frameRange.GetUpperBoundValue() )
     {
-        if (!BuildRenderChildrenPipeline(renderFunction, iParents, RenderContext))
-            return false;
-    }
-    else
-    {
-        FInt32Range frameRange = GetFrameRange();
-        int frame = Frame.Value;
-        if ( frame < frameRange.GetLowerBoundValue() )
-        {
-            frame = GetPreBehaviourFrame(PreBehaviour, frame);
-        }
-        else if ( frame > frameRange.GetUpperBoundValue() )
-        {
-            frame = GetPostBehaviourFrame(PostBehaviour, frame);
-        }
-
-        if ( frame == INDEX_NONE )
-            return false;
-
-        UOdysseyAnimationCell* cell = GetCellAtFrame(frame);
-        if ( !cell )
-            return false;
-
-        FOdysseyRenderContext CellContext = RenderContext ? *RenderContext : FOdysseyRenderContext();
-        CellContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(frame);
-        if(!cell->BuildRenderPipeline(renderFunction, iParents, &CellContext))
-            return false;
+        frame = GetPostBehaviourFrame(PostBehaviour, frame);
     }
 
-    if (ContentOverride && ContentOverride->ContentDecorator)
-    {
-        renderFunction = ContentOverride->ContentDecorator(MoveTemp(renderFunction));
-    }
-    if (!renderFunction) return false;
-    const FOdysseyLayerStackRenderContext* LayerContext = RenderContext ? RenderContext->GetExtension<FOdysseyLayerStackRenderContext>() : nullptr;
+    if ( frame == INDEX_NONE )
+        return false;
+
+    UOdysseyAnimationCell* cell = GetCellAtFrame(frame);
+    if ( !cell )
+        return false;
+
+    FOdysseyRenderContext CellContext = RenderContext;
+    CellContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(frame);
+    return cell->BuildRenderFunction(CellContext, oRenderFunction);
+}
+
+bool
+UOdysseyAnimationLayer::BuildUnderlayRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutUnderlay) const
+{
+    return BuildLighttableRenderFunctionAt(EOdysseyLighttableDisplayPosition::UnderLayer, RenderContext, OutUnderlay);
+}
+
+bool
+UOdysseyAnimationLayer::BuildOverlayRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutOverlay) const
+{
+    return BuildLighttableRenderFunctionAt(EOdysseyLighttableDisplayPosition::AboveLayer, RenderContext, OutOverlay);
+}
+
+bool
+UOdysseyAnimationLayer::BuildLighttableRenderFunctionAt(EOdysseyLighttableDisplayPosition Position, const FOdysseyRenderContext& RenderContext,
+    FRenderFunction& OutRenderFunction) const
+{
+    const FOdysseyLayerStackRenderContext* LayerContext = RenderContext.GetExtension<FOdysseyLayerStackRenderContext>();
     const FOdysseyLayerPropertiesOverride* LayerOverride = LayerContext ? LayerContext->Find(GetRenderingId()) : nullptr;
-    const FOdysseyLighttable EffectiveLighttable = LayerOverride && LayerOverride->Lighttable ? *LayerOverride->Lighttable : Lighttable;
-    bool showLighttable = Type & EOdysseyRenderingType::Editor && EffectiveLighttable.bIsActivated;
-    EOdysseyLighttableDisplayPosition lighttablePosition = EffectiveLighttable.DisplayPosition;
-
-    IOdysseyTextureRenderingAbility::FRenderFunction lighttableRenderFunction;
-    if (showLighttable)
-        showLighttable = BuildLighttableRenderPipeline(lighttableRenderFunction, iParents, RenderContext, EffectiveLighttable);
-
-    oRenderFunction = [this, renderFunction, showLighttable, lighttablePosition, lighttableRenderFunction](
-            FRDGBuilder& iGraphBuilder,
-            EShaderPlatform iShaderPlatform,
-            FRDGTextureRef iDestinationTexture,
-            const FIntRect& iSrcRect,
-            const FIntRect& iDstRect,
-            const FMatrix& iSrcTransform
-        )
-        {
-            AddClearRenderTargetPass(iGraphBuilder, iDestinationTexture, FLinearColor::Transparent, iDstRect);
-
-            FRDGTextureDesc renderTextureDesc = FRDGTextureDesc::Create2D(
-                iDestinationTexture->Desc.Extent,
-                iDestinationTexture->Desc.Format,
-                FClearValueBinding::Transparent,
-                ETextureCreateFlags::ShaderResource | ETextureCreateFlags::RenderTargetable
-            );
-
-            FRDGTextureRef renderTexture = iGraphBuilder.CreateTexture(renderTextureDesc, TEXT("UOdysseyAnimationLayer::renderTexture"));
-
-            renderFunction(
-                iGraphBuilder,
-                iShaderPlatform,
-                renderTexture,
-                iSrcRect,
-                iDstRect,
-                iSrcTransform
-            );
-
-            FRDGTextureRef lighttableTexture = nullptr;
-            if ( showLighttable )
-            {
-                FRDGTextureDesc lighttableTextureDesc = FRDGTextureDesc::Create2D(
-                    iDestinationTexture->Desc.Extent,
-                    iDestinationTexture->Desc.Format,
-                    FClearValueBinding::Transparent,
-                    ETextureCreateFlags::ShaderResource | ETextureCreateFlags::RenderTargetable
-                );
-
-                lighttableTexture = iGraphBuilder.CreateTexture(lighttableTextureDesc, TEXT("UOdysseyAnimationLayer::LighttableTexture"));
-
-                lighttableRenderFunction(
-                    iGraphBuilder,
-                    iShaderPlatform,
-                    lighttableTexture,
-                    iSrcRect,
-                    iDstRect,
-                    iSrcTransform
-                );
-            }
-
-            if ( showLighttable && lighttablePosition == EOdysseyLighttableDisplayPosition::UnderLayer )
-            {
-                FOdysseyBlendShader::BlendRect(
-                    iGraphBuilder,
-                    iShaderPlatform,
-                    iDestinationTexture,
-                    lighttableTexture,
-                    iDestinationTexture,
-                    iDstRect,
-                    iDstRect,
-                    FMatrix::Identity,
-                    EOdysseyColorBlendMode::Normal,
-                    EOdysseyAlphaBlendMode::Normal,
-                    1.0f,
-                    EOdysseyAntiAliasing::AnisotropicLinear
-                );
-            }
-
-            FOdysseyBlendShader::BlendRect(
-                iGraphBuilder,
-                iShaderPlatform,
-                iDestinationTexture,
-                renderTexture,
-                iDestinationTexture,
-                iDstRect,
-                iDstRect,
-                FMatrix::Identity,
-                EOdysseyColorBlendMode::Normal,
-                EOdysseyAlphaBlendMode::Normal,
-                1.0f,
-                EOdysseyAntiAliasing::AnisotropicLinear
-            );
-
-            if ( showLighttable && lighttablePosition == EOdysseyLighttableDisplayPosition::AboveLayer )
-            {
-                FOdysseyBlendShader::BlendRect(
-                    iGraphBuilder,
-                    iShaderPlatform,
-                    iDestinationTexture,
-                    lighttableTexture,
-                    iDestinationTexture,
-                    iDstRect,
-                    iDstRect,
-                    FMatrix::Identity,
-                    EOdysseyColorBlendMode::Normal,
-                    EOdysseyAlphaBlendMode::Normal,
-                    1.0f,
-                    EOdysseyAntiAliasing::AnisotropicLinear
-                );
-            }
-        };
-    return true;
+    const FOdysseyLighttable& EffectiveLighttable = LayerOverride && LayerOverride->Lighttable ? *LayerOverride->Lighttable : Lighttable;
+    // The lighttable is an editor display: final renders never show it.
+    const bool bIsEditorRender = (RenderContext.Type & EOdysseyRenderingType::Editor) != 0;
+    if (!bIsEditorRender || !EffectiveLighttable.bIsActivated || EffectiveLighttable.DisplayPosition != Position)
+    {
+        return false;
+    }
+    return BuildLighttableRenderFunction(RenderContext, EffectiveLighttable, OutRenderFunction);
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
@@ -226,7 +121,7 @@ UOdysseyAnimationLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) 
             frame = GetPostBehaviourFrame(PostBehaviour, iFrame);
         }
 
-        // As in BuildRenderPipeline(): a frame of INDEX_NONE draws no cell, so it lists none.
+        // As in BuildContentRenderFunction(): a frame of INDEX_NONE draws no cell, so it lists none.
         UOdysseyAnimationCell* cell = nullptr;
         if (frame != INDEX_NONE)
         {
@@ -247,16 +142,15 @@ UOdysseyAnimationLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) 
 }
 
 bool
-UOdysseyAnimationLayer::BuildLighttableRenderPipeline(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext,
-    const FOdysseyLighttable& EffectiveLighttable
+UOdysseyAnimationLayer::BuildLighttableRenderFunction(
+    const FOdysseyRenderContext& RenderContext, const FOdysseyLighttable& EffectiveLighttable,
+    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext ? RenderContext->GetExtension<FOdysseyAnimationRenderContext>() : nullptr;
+    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext.GetExtension<FOdysseyAnimationRenderContext>();
     const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
     // The keys are rendered with the overrides of the request, as final renders: a key never shows its own lighttable.
-    FOdysseyRenderContext LighttableContext = RenderContext ? *RenderContext : FOdysseyRenderContext();
+    FOdysseyRenderContext LighttableContext = RenderContext;
     LighttableContext.Type = EOdysseyRenderingType::Render;
     UOdysseyAnimationCell* cell = GetCellAtFrame(Frame.Value);
     if (!cell)
@@ -285,7 +179,7 @@ UOdysseyAnimationLayer::BuildLighttableRenderPipeline(
                     const int frame = Frame.Value - cell->GetFrameRange().GetLowerBoundValue();
                     LighttableContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(keyCell->GetFrameRange().GetLowerBoundValue() + frame);
                     IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
-                    if (keyCell->BuildRenderPipeline(renderFunction, iParents, &LighttableContext))
+                    if (keyCell->BuildRenderFunction(LighttableContext, renderFunction))
                     {
                         keysRenderParams.Add(
                             {
@@ -312,7 +206,7 @@ UOdysseyAnimationLayer::BuildLighttableRenderPipeline(
                     const int frame = Frame.Value - cell->GetFrameRange().GetLowerBoundValue();
                     LighttableContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(keyCell->GetFrameRange().GetLowerBoundValue() + frame);
                     IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
-                    if (keyCell->BuildRenderPipeline(renderFunction, iParents, &LighttableContext))
+                    if (keyCell->BuildRenderFunction(LighttableContext, renderFunction))
                     {
                         keysRenderParams.Add(
                             {

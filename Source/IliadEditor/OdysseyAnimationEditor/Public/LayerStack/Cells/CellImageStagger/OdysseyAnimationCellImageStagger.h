@@ -23,9 +23,8 @@ class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationCellImageStagger
 
 public:
     //IOdysseyRenderingAbility overrides
-    virtual bool BuildRenderPipelineInternal(
-        IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+    virtual bool BuildContentRenderFunction(
+        const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
     ) const override;
     virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override;
     virtual FIntRect GetDefaultRenderRect() const override;

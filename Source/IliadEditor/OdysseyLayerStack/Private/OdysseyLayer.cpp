@@ -553,9 +553,8 @@ ResolveLayerSettings(const UOdysseyLayer& Layer, const FOdysseyLayerPropertiesOv
 }
 
 bool
-UOdysseyLayer::BuildRenderChildrenPipeline(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyLayer::BuildChildrenRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
     struct FChildRenderParams
@@ -571,9 +570,9 @@ UOdysseyLayer::BuildRenderChildrenPipeline(
     TArray<UOdysseyLayer*> parents = GetParents();
     bool bIsParentCurrentLayer = currentLayer == this || parents.Contains(currentLayer);
 
-    const FOdysseyLayerStackRenderContext* LayerContext = RenderContext ? RenderContext->GetExtension<FOdysseyLayerStackRenderContext>() : nullptr;
+    const FOdysseyLayerStackRenderContext* LayerContext = RenderContext.GetExtension<FOdysseyLayerStackRenderContext>();
     // "Display only current layer" is an editor display option: final renders, such as saved animation frames, are never dimmed.
-    const bool bIsEditorRender = RenderContext && (RenderContext->Type & EOdysseyRenderingType::Editor);
+    const bool bIsEditorRender = (RenderContext.Type & EOdysseyRenderingType::Editor) != 0;
     const bool bDimOtherLayers = bIsEditorRender && layerStack->GetDisplayOnlyCurrentLayer() && (!LayerContext || LayerContext->bUseDisplayOnlyCurrentLayer);
     TArray<FChildRenderParams> childrenRenderParams;
     for ( int i = Children.Num() - 1; i >= 0; i-- )
@@ -584,7 +583,7 @@ UOdysseyLayer::BuildRenderChildrenPipeline(
             continue;
 
         IOdysseyTextureRenderingAbility::FRenderFunction childRenderFunction;
-        if (child->BuildRenderPipeline(childRenderFunction, iParents, RenderContext))
+        if (child->BuildRenderFunction(RenderContext, childRenderFunction))
         {
             float opacity = settings.Opacity;
 
@@ -726,27 +725,11 @@ UOdysseyLayer::CreateExportTexture( const FString& iAssetName, const FString& iP
 
 /** Builds the static layer content without interpreting animation settings. */
 bool
-UOdysseyLayer::BuildRenderPipelineInternal(
-    FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyLayer::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, FRenderFunction& oRenderFunction
 ) const
 {
-    const FOdysseyRenderOverride* ContentOverride = RenderContext ? RenderContext->Find(*this) : nullptr;
-    FRenderFunction RenderFunction;
-    if (ContentOverride && ContentOverride->ContentReplacement)
-    {
-        RenderFunction = ContentOverride->ContentReplacement;
-    }
-    else if (!bCanHaveChildren || !BuildRenderChildrenPipeline(RenderFunction, iParents, RenderContext))
-    {
-        return false;
-    }
-    if (ContentOverride && ContentOverride->ContentDecorator)
-    {
-        RenderFunction = ContentOverride->ContentDecorator(MoveTemp(RenderFunction));
-    }
-    oRenderFunction = MoveTemp(RenderFunction);
-    return bool(oRenderFunction);
+    return bCanHaveChildren && BuildChildrenRenderFunction(RenderContext, oRenderFunction);
 }
 
 TArray<FOdysseyRenderingCompositionEntry>

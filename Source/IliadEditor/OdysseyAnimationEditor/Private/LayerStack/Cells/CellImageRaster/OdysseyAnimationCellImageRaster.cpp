@@ -39,12 +39,11 @@ UOdysseyAnimationCellImageRaster::GetDefaultRenderRect() const
 }
 
 bool
-UOdysseyAnimationCellImageRaster::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyAnimationCellImageRaster::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    return GetRasterContent().BuildRenderFunction(oRenderFunction, GetContentTransform(RenderContext));
+    return GetRasterContent().BuildRenderFunction(oRenderFunction, GetContentTransform(&RenderContext));
 }
 
 const UOdysseyTiledImage*

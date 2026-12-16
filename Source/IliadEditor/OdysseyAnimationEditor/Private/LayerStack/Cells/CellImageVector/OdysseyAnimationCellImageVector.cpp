@@ -57,18 +57,13 @@ UOdysseyAnimationCellImageVector::GetDefaultRenderRect() const
 }
 
 bool
-UOdysseyAnimationCellImageVector::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyAnimationCellImageVector::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    uint64 RenderType = EOdysseyRenderingType::Render;
-    if (RenderContext)
-    {
-        RenderType = RenderContext->Type;
-    }
+    const uint64 RenderType = RenderContext.Type;
 
-    const FMatrix ContentTransform = GetContentTransform(RenderContext);
+    const FMatrix ContentTransform = GetContentTransform(&RenderContext);
     FOdysseyVectorContent& Content = GetVectorContent();
     return Content.BuildRenderFunction(oRenderFunction, ContentTransform, RenderType);
 }

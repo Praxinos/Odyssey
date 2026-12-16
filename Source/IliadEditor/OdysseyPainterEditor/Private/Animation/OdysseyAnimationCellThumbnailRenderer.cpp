@@ -19,6 +19,7 @@
 #include "OdysseyTextureRenderingAbility.h"
 #include "RenderGraphBuilder.h"
 #include "OdysseyBlendShader.h"
+#include "OdysseyRenderContext.h"
 #include "ScreenPass.h"
 #include "GenerateMips.h"
 
@@ -54,9 +55,9 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     const EShaderPlatform shaderPlatform = Canvas->GetShaderPlatform();
     const ERHIFeatureLevel::Type featureLevel = Canvas->GetFeatureLevel();
 
-    // An empty cell builds no pipeline; its thumbnail is still cleared below.
+    // An empty cell builds no render function; its thumbnail is still cleared below.
     IOdysseyTextureRenderingAbility::FRenderFunction childRenderFunction;
-    cell->BuildRenderPipeline(childRenderFunction);
+    cell->BuildRenderFunction(FOdysseyRenderContext(), childRenderFunction);
 
     // Thumbnails show encoded colors, as the cells blended with encoded colors render them.
     const UOdysseyAnimation* Animation = cell->GetAnimation();

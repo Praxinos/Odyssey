@@ -33,14 +33,14 @@ Each page covers one subsystem and stays short: the details live in the comments
   @ref architecture-animation-frames.
 - In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationRenderingOverride` found on its asset user data
   (`UOdysseyAnimationLayerStackUserData`). A texture renders its `UOdysseyTextureLayerStack` into its source.
-- Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderPipeline()` and an `FOdysseyRenderContext`
+- Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderFunction()` and an `FOdysseyRenderContext`
   (see @ref architecture-rendering).
 
 ## Modules
 
 | Module | Type | Role |
 |---|---|---|
-| OdysseyRendering | Runtime | Render contexts, render pipeline of a node, color conversions (OpenColorIO), tile shaders. |
+| OdysseyRendering | Runtime | Render contexts, render function of a node, color conversions (OpenColorIO), tile shaders. |
 | OdysseyAnimation | Runtime | `UOdysseyAnimation` (images and runs of frames), `UOdysseyAnimationPlayer`, `FOdysseyAnimationRenderContext`. |
 | OdysseyImaging | Editor | `UOdysseyTiledImage`, `FOdysseyTileManager`, raster and vector contents, edit sessions, legacy loaders. |
 | OdysseyLayerStack | Editor | Generic layer stack (`UOdysseyLayerStack`, `UOdysseyLayer`), its widgets and commands. |

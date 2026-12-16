@@ -157,16 +157,11 @@ UOdysseyTextureLayerImageVector::PostInitProperties()
 }
 
 bool
-UOdysseyTextureLayerImageVector::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyTextureLayerImageVector::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    uint64 RenderType = EOdysseyRenderingType::Render;
-    if (RenderContext)
-    {
-        RenderType = RenderContext->Type;
-    }
+    const uint64 RenderType = RenderContext.Type;
 
     FOdysseyVectorContent& Content = GetVectorContent();
     return Content.BuildRenderFunction(oRenderFunction, FMatrix::Identity, RenderType);

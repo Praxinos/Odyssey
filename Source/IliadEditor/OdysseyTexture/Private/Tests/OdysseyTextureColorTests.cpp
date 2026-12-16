@@ -359,7 +359,7 @@ bool FOdysseyTextureColorRenderSideEffectTest::RunTest(const FString& Parameters
     // Change the setting without notifying the layer stack.
     Texture->SRGB = false;
     IOdysseyTextureRenderingAbility::FRenderFunction RenderFunction;
-    TestTrue(TEXT("The layer renders its tiles"), Layer->BuildRenderPipeline(RenderFunction));
+    TestTrue(TEXT("The layer renders its tiles"), Layer->BuildRenderFunction(FOdysseyRenderContext(), RenderFunction));
     TestEqual(TEXT("Rendering does not convert the tiles"), Layer->GetTiledImage()->GetFormat(), EOdysseyTiledImageFormat::RGBA16F);
 
     Layer->ColorSettingsChanged();

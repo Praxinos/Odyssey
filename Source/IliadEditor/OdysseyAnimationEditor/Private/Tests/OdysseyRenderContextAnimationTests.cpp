@@ -79,6 +79,61 @@ UOdysseyAnimationLayer* FirstLayer(TNotNull<UOdysseyAnimation*> Animation)
     return CastChecked<UOdysseyAnimationLayer>(Layer);
 }
 
+/** Returns an editor render context of frame 2 of MakeAnimation(), which shows the second cell, its layer showing the first cell as a lighttable key. */
+FOdysseyRenderContext MakeLighttableContext(TNotNull<UOdysseyAnimation*> Animation, EOdysseyLighttableDisplayPosition Position)
+{
+    FOdysseyRenderContext Context;
+    Context.Type = EOdysseyRenderingType::Editor;
+    SetFrame(Context, 2);
+    TSharedPtr<FOdysseyLighttable> Lighttable = MakeShared<FOdysseyLighttable>();
+    Lighttable->bIsActivated = true;
+    Lighttable->DisplayPosition = Position;
+    Lighttable->PreviousKeys[0].bIsActivated = true;
+    Lighttable->PreviousKeys[0].Opacity = 100.f;
+    FOdysseyLayerStackRenderContext& LayerStackContext = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation);
+    const FGuid LayerId = Layer->GetRenderingId();
+    LayerStackContext.Overrides.FindOrAdd(LayerId).Lighttable = Lighttable;
+    return Context;
+}
+
+/** Counts, in a render context, the renders built for the first cell of MakeAnimation(): on frame 2, the lighttable alone shows it. */
+void CountFirstCellRenders(FOdysseyRenderContext& Context, TNotNull<UOdysseyAnimation*> Animation, int32& OutCount)
+{
+    UOdysseyAnimationCellImageRaster* First = Cell(Animation, 0);
+    const FGuid FirstId = First->GetRenderingId();
+    Context.Overrides.FindOrAdd(FirstId).RenderDecorator = [&OutCount](IOdysseyTextureRenderingAbility::FRenderFunction Original)
+        -> IOdysseyTextureRenderingAbility::FRenderFunction
+    {
+        ++OutCount;
+        return Original;
+    };
+}
+
+/** Replaces the content of the layer of MakeAnimation() with opaque green, in a render context. */
+void ReplaceLayerContentWithGreen(FOdysseyRenderContext& Context, TNotNull<UOdysseyAnimation*> Animation)
+{
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation);
+    const FGuid LayerId = Layer->GetRenderingId();
+    Context.Overrides.FindOrAdd(LayerId).ContentReplacement = [](FRDGBuilder& Graph, EShaderPlatform, FRDGTextureRef Destination,
+        const FIntRect&, const FIntRect& Rect, const FMatrix&) -> void
+    {
+        AddClearRenderTargetPass(Graph, Destination, FLinearColor::Green, Rect);
+    };
+}
+
+/** Returns whether a render holds a pixel whose color is not the given one, within the tolerance on each channel. */
+bool HasPixelOtherThan(TConstArrayView<FLinearColor> Pixels, FLinearColor Color, float Tolerance)
+{
+    return Pixels.ContainsByPredicate([Color, Tolerance](const FLinearColor& Pixel) -> bool { return !Pixel.Equals(Color, Tolerance); });
+}
+
+/** Returns whether a render holds a pixel that is not fully transparent. */
+bool HasVisiblePixel(TConstArrayView<FLinearColor> Pixels)
+{
+    return Pixels.ContainsByPredicate([](const FLinearColor& Pixel) -> bool { return Pixel.A > 0.0f; });
+}
+
 /**
  * Adds a stagger cell of four frames after the cells of MakeAnimation(), on frames 5 to 8. It loops on every previous frame:
  * it shows the first cell on its frames 5 and 6, and the second cell on its frames 7 and 8.
@@ -177,13 +232,169 @@ bool FOdysseyRenderContextLighttablePreviewTest::RunTest(const FString& Paramete
     LayerStackContext.Overrides.FindOrAdd(SecondLayerId).Lighttable = Lighttable;
 
     IOdysseyTextureRenderingAbility::FRenderFunction Draw;
-    const bool bBuilt = Animation->BuildRenderPipeline(Draw, {}, &Context);
+    const bool bBuilt = Animation->BuildRenderFunction(Context, Draw);
     if (!TestTrue(TEXT("Build the render with the lighttable override"), bBuilt))
     {
         return false;
     }
 
     TestEqual(TEXT("The override applies to the lighttable key showing its cell"), DecoratorCalls, 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextUnderlayWithoutContentTest, "Odyssey.Animation.RenderContext.UnderlayRendersWithoutContent",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A node without content still renders its underlay: a lighttable shown under a layer whose content is empty. */
+bool FOdysseyRenderContextUnderlayWithoutContentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
+    const FGuid LayerId = Layer->GetRenderingId();
+
+    // The lighttable alone: the shown cell is replaced with nothing visible.
+    FOdysseyRenderContext KeysContext = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::UnderLayer);
+    UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
+    const FGuid SecondId = Second->GetRenderingId();
+    ReplaceWithColor(KeysContext, SecondId, FLinearColor::Transparent);
+    const TArray<FLinearColor> Keys = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Editor, &KeysContext);
+    if (!TestTrue(TEXT("The lighttable shows its key"), HasVisiblePixel(Keys)))
+    {
+        return false;
+    }
+
+    // The layer has no content at all: its content decorator returns no render.
+    FOdysseyRenderContext EmptyContext = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::UnderLayer);
+    EmptyContext.Overrides.FindOrAdd(LayerId).ContentDecorator = [](IOdysseyTextureRenderingAbility::FRenderFunction)
+        -> IOdysseyTextureRenderingAbility::FRenderFunction
+    {
+        return IOdysseyTextureRenderingAbility::FRenderFunction();
+    };
+    const TArray<FLinearColor> Rendered = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Editor, &EmptyContext);
+    ComparePixels(*this, TEXT("A layer without content renders its lighttable under it"), Keys, Rendered, ReplacementTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextOverlayWithoutContentTest, "Odyssey.Animation.RenderContext.OverlayRendersWithoutContent",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A node without content still renders its overlay: a lighttable shown above a layer whose content is empty. */
+bool FOdysseyRenderContextOverlayWithoutContentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
+    const FGuid LayerId = Layer->GetRenderingId();
+
+    // The lighttable alone: the shown cell is replaced with nothing visible.
+    FOdysseyRenderContext KeysContext = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::AboveLayer);
+    UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
+    const FGuid SecondId = Second->GetRenderingId();
+    ReplaceWithColor(KeysContext, SecondId, FLinearColor::Transparent);
+    const TArray<FLinearColor> Keys = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Editor, &KeysContext);
+    if (!TestTrue(TEXT("The lighttable shows its key"), HasVisiblePixel(Keys)))
+    {
+        return false;
+    }
+
+    // The layer has no content at all: its content decorator returns no render.
+    FOdysseyRenderContext EmptyContext = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::AboveLayer);
+    EmptyContext.Overrides.FindOrAdd(LayerId).ContentDecorator = [](IOdysseyTextureRenderingAbility::FRenderFunction)
+        -> IOdysseyTextureRenderingAbility::FRenderFunction
+    {
+        return IOdysseyTextureRenderingAbility::FRenderFunction();
+    };
+    const TArray<FLinearColor> Rendered = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Editor, &EmptyContext);
+    ComparePixels(*this, TEXT("A layer without content renders its lighttable above it"), Keys, Rendered, ReplacementTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextUnderlayUnderContentTest, "Odyssey.Animation.RenderContext.UnderlayIsDrawnUnderContent",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** The underlay of a node is drawn under its content: an opaque content hides a lighttable shown under its layer. */
+bool FOdysseyRenderContextUnderlayUnderContentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    FOdysseyRenderContext Context = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::UnderLayer);
+    ReplaceLayerContentWithGreen(Context, Animation.Get());
+    const TArray<FLinearColor> Rendered = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Editor, &Context);
+    CheckUniform(*this, TEXT("The opaque content hides the lighttable under it"), Rendered, FLinearColor::Green, ReplacementTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextOverlayOverContentTest, "Odyssey.Animation.RenderContext.OverlayIsDrawnOverContent",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** The overlay of a node is drawn over its content, replaced or not: a lighttable shown above its layer shows over an opaque replacement. */
+bool FOdysseyRenderContextOverlayOverContentTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    FOdysseyRenderContext Context = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::AboveLayer);
+    ReplaceLayerContentWithGreen(Context, Animation.Get());
+    const TArray<FLinearColor> Rendered = RenderWithContext(Animation.Get(), EOdysseyRenderingType::Editor, &Context);
+    const FLinearColor TopLeft = Rendered.IsEmpty() ? FLinearColor::Transparent : Rendered[0];
+    TestEqual(TEXT("The replaced content is rendered opaque"), TopLeft.A, 1.0f, ReplacementTolerance);
+    TestTrue(TEXT("The lighttable shows over the replaced content"), HasPixelOtherThan(Rendered, FLinearColor::Green, 0.05f));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextContentReplacementKeepsLighttableTest, "Odyssey.Animation.RenderContext.ContentReplacementKeepsLighttable",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Replacing the content of a node leaves its underlay as it is: the lighttable of a layer is still built. */
+bool FOdysseyRenderContextContentReplacementKeepsLighttableTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    FOdysseyRenderContext Context = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::UnderLayer);
+    int32 KeyRenders = 0;
+    CountFirstCellRenders(Context, Animation.Get(), KeyRenders);
+    ReplaceLayerContentWithGreen(Context, Animation.Get());
+
+    IOdysseyTextureRenderingAbility::FRenderFunction Draw;
+    const bool bBuilt = Animation->BuildRenderFunction(Context, Draw);
+    if (!TestTrue(TEXT("Build the render with the content of the layer replaced"), bBuilt))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("The lighttable key is built beside the replaced content"), KeyRenders, 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextRenderReplacementReplacesLighttableTest, "Odyssey.Animation.RenderContext.RenderReplacementReplacesLighttable",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Replacing the whole render of a node replaces its underlay too: the lighttable of a layer is not built. */
+bool FOdysseyRenderContextRenderReplacementReplacesLighttableTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    FOdysseyRenderContext Context = MakeLighttableContext(Animation.Get(), EOdysseyLighttableDisplayPosition::UnderLayer);
+    int32 KeyRenders = 0;
+    CountFirstCellRenders(Context, Animation.Get(), KeyRenders);
+    UOdysseyAnimationLayer* Layer = FirstLayer(Animation.Get());
+    const FGuid LayerId = Layer->GetRenderingId();
+    ReplaceWithColor(Context, LayerId, FLinearColor::Green);
+
+    IOdysseyTextureRenderingAbility::FRenderFunction Draw;
+    const bool bBuilt = Animation->BuildRenderFunction(Context, Draw);
+    if (!TestTrue(TEXT("Build the render with the layer replaced"), bBuilt))
+    {
+        return false;
+    }
+
+    TestEqual(TEXT("The replacement takes the place of the lighttable too"), KeyRenders, 0);
     return true;
 }
 
@@ -209,7 +420,7 @@ bool FOdysseyRenderContextLighttableAssetTest::RunTest(const FString& Parameters
     LayerStackContext.Overrides.FindOrAdd(LayerId).Lighttable = Lighttable;
 
     IOdysseyTextureRenderingAbility::FRenderFunction Draw;
-    const bool bBuilt = Animation->BuildRenderPipeline(Draw, {}, &Context);
+    const bool bBuilt = Animation->BuildRenderFunction(Context, Draw);
     if (!TestTrue(TEXT("Build the render with the lighttable override"), bBuilt))
     {
         return false;

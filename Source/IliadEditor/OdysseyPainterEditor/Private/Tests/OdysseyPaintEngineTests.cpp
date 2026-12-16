@@ -209,9 +209,9 @@ TArray<FLinearColor> RenderShown(const FTestLayer& Test)
     FOdysseyRenderContext Context;
     FOdysseyRasterEditSession::AddOverrides(Context);
     IOdysseyTextureRenderingAbility::FRenderFunction Draw;
-    if (!Test.Layer->BuildRenderPipeline(Draw, {}, &Context))
+    if (!Test.Layer->BuildRenderFunction(Context, Draw))
     {
-        UE_LOGF(LogTemp, Error, "Cannot build the render pipeline of %ls.", *GetNameSafe(Test.Layer));
+        UE_LOGF(LogTemp, Error, "Cannot build the render function of %ls.", *GetNameSafe(Test.Layer));
         return {};
     }
 

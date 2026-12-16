@@ -216,9 +216,8 @@ public:
 #if WITH_EDITOR
     virtual UTexture2D* CreateExportTexture( const FString& iAssetName, const FString& iPackagePath, UClass* iAssetClass, UFactory* iFactory ) override;
 #endif
-    virtual bool BuildRenderPipelineInternal(
-        IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+    virtual bool BuildContentRenderFunction(
+        const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
     ) const override;
 
 #if WITH_EDITOR

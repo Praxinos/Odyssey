@@ -90,9 +90,12 @@ public:
     void RenderAndResize_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FOdysseyRenderContext* RenderContext = nullptr) const;
     void RenderAndResize_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, const FOdysseyRenderContext* RenderContext = nullptr) const;
 
-    bool BuildRenderPipeline(FRenderFunction& OutRenderFunction,
-        TArray<const IOdysseyTextureRenderingAbility*> Parents = {},
-        const FOdysseyRenderContext* RenderContext = nullptr) const;
+    /**
+     * Builds the render of this node for a request: its underlay, its content and its overlay, with the overrides the
+     * request holds for it (see FOdysseyRenderOverride). Call on the game thread.
+     * @return false, leaving the function empty, when there is nothing to render.
+     */
+    bool BuildRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutRenderFunction) const;
 
     /**
      * Wraps a render function so that its output is converted: the function renders into an intermediate float texture
@@ -126,12 +129,24 @@ protected:
     virtual FMatrix GetContentTransform(const FOdysseyRenderContext* RenderContext) const { return FMatrix::Identity; }
 
     /**
-     * Builds the render of the content of this node. Returns false, leaving the function empty, when there is nothing to render.
-     * BuildRenderPipeline() skips it when the context replaces the whole render or the content of a non-composite node
-     * (FOdysseyRenderOverride::ContentReplacement): overrides must not rely on it for other effects, such as caches.
+     * Builds what is drawn under the content of this node, e.g. a lighttable. It is drawn even when the node has no content,
+     * and the content overrides of the request leave it as it is.
+     * @return false, leaving the function empty, when there is nothing to draw.
      */
-    virtual bool BuildRenderPipelineInternal(
-        FRenderFunction& oRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
-    ) const = 0;
+    virtual bool BuildUnderlayRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutUnderlay) const { return false; }
+
+    /**
+     * Builds the render of the content of this node. BuildRenderFunction() replaces and decorates it as the request asks,
+     * and skips it when the request replaces the content or the whole render: implementations must not rely on it for
+     * other effects, such as caches.
+     * @return false, leaving the function empty, when there is nothing to render.
+     */
+    virtual bool BuildContentRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& oRenderFunction) const = 0;
+
+    /**
+     * Builds what is drawn over the content of this node, e.g. a lighttable. It is drawn even when the node has no content,
+     * and the content overrides of the request leave it as it is.
+     * @return false, leaving the function empty, when there is nothing to draw.
+     */
+    virtual bool BuildOverlayRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutOverlay) const { return false; }
 };

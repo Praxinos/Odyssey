@@ -200,18 +200,17 @@ UOdysseyAnimation::GetDefaultRenderRect() const
 }
 
 bool
-UOdysseyAnimation::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyAnimation::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext ? RenderContext->GetExtension<FOdysseyAnimationRenderContext>() : nullptr;
+    const FOdysseyAnimationRenderContext* AnimationContext = RenderContext.GetExtension<FOdysseyAnimationRenderContext>();
     const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
 #if WITH_EDITOR
     const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
     if (renderingOverride)
     {
-        return renderingOverride->BuildRenderPipeline(oRenderFunction, iParents, RenderContext);
+        return renderingOverride->BuildRenderFunction(RenderContext, oRenderFunction);
     }
 #endif
 

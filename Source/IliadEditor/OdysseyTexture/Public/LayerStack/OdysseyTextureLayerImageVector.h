@@ -78,7 +78,7 @@ public:
 
 public:
     //IOdysseyRenderingAbility overrides
-    virtual bool BuildRenderPipelineInternal(IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction, const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const override;
+    virtual bool BuildContentRenderFunction(const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction) const override;
 
 private:
     /** Returns the flags the scene is drawn with. */
