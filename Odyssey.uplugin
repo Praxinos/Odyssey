@@ -321,6 +321,11 @@
             "LoadingPhase": "Default"
         },
         {
+            "Name": "InteractiveStoryboardBoardEditor",
+            "Type": "Editor",
+            "LoadingPhase": "Default"
+        },
+        {
             "Name": "InteractiveStoryboardEditor",
             "Type": "Editor",
             "LoadingPhase": "Default"

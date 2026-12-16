@@ -114,6 +114,36 @@ UInteractiveStoryboardBoard::RemoveLinks( const FInteractiveStoryboardEndpoint& 
     return Links.RemoveAll( [&Source]( const FInteractiveStoryboardLink& Link ) { return Link.Source == Source; } );
 }
 
+int32
+UInteractiveStoryboardBoard::RemoveLinksTo( const FInteractiveStoryboardEndpoint& Target )
+{
+    return Links.RemoveAll( [&Target]( const FInteractiveStoryboardLink& Link ) { return Link.Target == Target; } );
+}
+
+bool
+UInteractiveStoryboardBoard::CanLink( const FInteractiveStoryboardEndpoint& Source, const FInteractiveStoryboardEndpoint& Target, FText* OutReason ) const
+{
+    if( CheckEndpoint( Source, /* bIsSource */ true ) != EEndpointError::None )
+    {
+        if( OutReason )
+        {
+            *OutReason = FText::Format( LOCTEXT( "can-link-source", "The {0} is not an input value of the board, nor an output value of one of its panels" ), DescribeEndpoint( Source ) );
+        }
+        return false;
+    }
+
+    if( CheckEndpoint( Target, /* bIsSource */ false ) != EEndpointError::None )
+    {
+        if( OutReason )
+        {
+            *OutReason = FText::Format( LOCTEXT( "can-link-target", "The {0} is not an input value of one of the panels of the board, nor an output value of the board" ), DescribeEndpoint( Target ) );
+        }
+        return false;
+    }
+
+    return true;
+}
+
 FInteractiveStoryboardEndpoint
 UInteractiveStoryboardBoard::ResolveLink( const FInteractiveStoryboardEndpoint& Source ) const
 {
@@ -189,6 +219,56 @@ UInteractiveStoryboardBoard::GetPanelDisplayName( UInteractiveStoryboardPanel* P
 }
 
 #if WITH_EDITOR
+
+TOptional<FIntPoint>
+UInteractiveStoryboardBoard::GetInputValueNodePosition( FName Value ) const
+{
+    const FIntPoint* Position = InputNodePositions.Find( Value );
+    if( !Position )
+        return TOptional<FIntPoint>();
+
+    return *Position;
+}
+
+void
+UInteractiveStoryboardBoard::SetInputValueNodePosition( FName Value, const FIntPoint& Position )
+{
+    if( Value.IsNone() )
+        return;
+
+    InputNodePositions.Add( Value, Position );
+}
+
+void
+UInteractiveStoryboardBoard::ClearInputValueNodePosition( FName Value )
+{
+    InputNodePositions.Remove( Value );
+}
+
+TOptional<FIntPoint>
+UInteractiveStoryboardBoard::GetOutputValueNodePosition( FName Value ) const
+{
+    const FIntPoint* Position = OutputNodePositions.Find( Value );
+    if( !Position )
+        return TOptional<FIntPoint>();
+
+    return *Position;
+}
+
+void
+UInteractiveStoryboardBoard::SetOutputValueNodePosition( FName Value, const FIntPoint& Position )
+{
+    if( Value.IsNone() )
+        return;
+
+    OutputNodePositions.Add( Value, Position );
+}
+
+void
+UInteractiveStoryboardBoard::ClearOutputValueNodePosition( FName Value )
+{
+    OutputNodePositions.Remove( Value );
+}
 
 EDataValidationResult
 UInteractiveStoryboardBoard::IsDataValid( FDataValidationContext& Context ) const //override
@@ -504,6 +584,25 @@ UInteractiveStoryboardBoard::RenameBoardValuesInLinks( const TArray<FName>& OldV
             Endpoint.Value = *NewValue;
         }
     }
+
+    // The nodes of the renamed values stay where they are in the board editor.
+    // The positions are all taken first, then all given back: a new name may be the old name of another renamed value.
+    TMap<FName, FIntPoint>& NodePositions = bIsInput ? InputNodePositions : OutputNodePositions;
+    TMap<FName, FIntPoint> RenamedPositions;
+    for( const TPair<FName, FName>& Rename : Renames )
+    {
+        FIntPoint Position;
+        if( NodePositions.RemoveAndCopyValue( Rename.Key, Position ) )
+        {
+            RenamedPositions.Add( Rename.Value, Position );
+        }
+    }
+    for( const TPair<FName, FName>& Rename : Renames )
+    {
+        // A position left by a removed value with the new name is not the position of the renamed value
+        NodePositions.Remove( Rename.Value );
+    }
+    NodePositions.Append( RenamedPositions );
 }
 
 #endif // WITH_EDITOR
