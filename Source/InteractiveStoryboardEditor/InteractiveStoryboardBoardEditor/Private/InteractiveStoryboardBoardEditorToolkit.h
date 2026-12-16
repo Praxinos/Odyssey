@@ -168,6 +168,46 @@ public:
      */
     FText GetCrumbText( int32 Depth ) const;
 
+    /** Return the commands of the graph editors: delete, rename, duplicate, select all. For the automation tests only. */
+    TSharedPtr<FUICommandList> GetGraphCommands() const;
+
+    /** Return the commands of the list of the Board tab: delete, rename, duplicate. For the automation tests only. */
+    TSharedPtr<FUICommandList> GetBoardNodeListCommands() const;
+
+    /**
+     * Add an input value to the focused board, in a transaction, and
+     * select it.
+     *
+     * Used by the Add button of the Board tab; public for the automation tests only.
+     */
+    void AddInputValue();
+
+    /**
+     * Add an output value to the focused board, in a transaction, and
+     * select it.
+     *
+     * Used by the Add button of the Board tab; public for the automation tests only.
+     */
+    void AddOutputValue();
+
+    /**
+     * Add a panel to the focused board, in a transaction, and select
+     * it.
+     *
+     * Used by the Add button of the Board tab; public for the automation tests only.
+     */
+    void AddPanel( UClass* PanelClass );
+
+    /**
+     * Rename a node of the focused board, in a transaction named
+     * after it: after its name is edited in place in the list of the
+     * Board tab, or its title in the focused graph. Nothing is done,
+     * and no transaction is opened, for a refused name.
+     *
+     * Used by the list and by the graph editors; public for the automation tests only.
+     */
+    void HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName );
+
     //~ End Access for the automation tests only
 
 private:
@@ -240,9 +280,16 @@ private:
     void HandleNodeTitleCommitted( const FText& NewTitle, ETextCommit::Type CommitType, UEdGraphNode* Node );
 
     /**
-     * Refresh the tabs after an undo or a redo changed boards, and
-     * focus one of these boards if the focused board is not one of
-     * them (see ShouldFollowUndo()).
+     * After an undo or a redo changed boards: focus one of these
+     * boards if the focused board is not one of them (see
+     * ShouldFollowUndo()), then show the selection again, without
+     * the nodes which are gone.
+     *
+     * The graphs, the focus on a board still played by its panel and
+     * the list of the Board tab need nothing here: they follow the
+     * edition the engine notifies for each object restored by the
+     * undo (see UInteractiveStoryboardBoardGraph and
+     * HandleVisitedGraphChanged()).
      */
     void RefreshAfterUndo();
 
@@ -301,15 +348,6 @@ private:
     /** Create the menu of the Add button of the Board tab: the values and the panels to add to the focused board. */
     TSharedRef<SWidget> CreateAddNodeMenu();
 
-    /** Add an input value to the focused board, and select it. */
-    void AddInputValue();
-
-    /** Add an output value to the focused board, and select it. */
-    void AddOutputValue();
-
-    /** Add a panel to the focused board, and select it. */
-    void AddPanel( UClass* PanelClass );
-
     /**
      * Return a position for a node added without a position chosen by
      * the user: in the top left corner of the visible part of the focused
@@ -319,13 +357,6 @@ private:
 
     /** Start the edition in place of the name of the node selected in the list of the Board tab. */
     void RenameSelectedNodeInList();
-
-    /**
-     * Rename a node of the focused board, in a transaction named
-     * after it: after its name is edited in place in the list of the
-     * Board tab, or its title in the focused graph.
-     */
-    void HandleListNodeRenamed( const FInteractiveStoryboardBoardEditorNodeKey& Node, const FText& NewName );
 
 public:
     /** Name of the board editors, returned by GetToolkitFName(). */

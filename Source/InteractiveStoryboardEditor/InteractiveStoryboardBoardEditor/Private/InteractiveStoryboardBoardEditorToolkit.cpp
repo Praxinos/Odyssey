@@ -540,6 +540,18 @@ FInteractiveStoryboardBoardEditorToolkit::RefreshBreadcrumb()
     }
 }
 
+TSharedPtr<FUICommandList>
+FInteractiveStoryboardBoardEditorToolkit::GetGraphCommands() const
+{
+    return GraphCommands;
+}
+
+TSharedPtr<FUICommandList>
+FInteractiveStoryboardBoardEditorToolkit::GetBoardNodeListCommands() const
+{
+    return BoardNodeListCommands;
+}
+
 FText
 FInteractiveStoryboardBoardEditorToolkit::GetCrumbText( int32 Depth ) const
 {
@@ -629,16 +641,8 @@ FInteractiveStoryboardBoardEditorToolkit::HandleNodeTitleCommitted( const FText&
 void
 FInteractiveStoryboardBoardEditorToolkit::RefreshAfterUndo()
 {
-    for( const FGraphView& GraphView : VisitedGraphViews )
-    {
-        if( GraphView.Graph )
-        {
-            GraphView.Graph->RebuildFromBoard();
-        }
-    }
-
-    // The panel a board was entered from may be gone, or play another board
-    ViewModel->ValidateFocus();
+    // The visited graphs already follow the boards restored by the undo: the engine notifies an edition of each
+    // restored object, once they are all restored. The focus and the list of the Board tab follow the graphs.
 
     // The undo is shared by all the boards: when it did not change the focused board, a changed board is shown
     TArray<UInteractiveStoryboardBoard*> ChangedBoards;
@@ -664,10 +668,6 @@ FInteractiveStoryboardBoardEditorToolkit::RefreshAfterUndo()
     if( DetailsView.IsValid() )
     {
         DetailsView->ForceRefresh();
-    }
-    if( BoardNodeList.IsValid() )
-    {
-        BoardNodeList->Refresh();
     }
 }
 
