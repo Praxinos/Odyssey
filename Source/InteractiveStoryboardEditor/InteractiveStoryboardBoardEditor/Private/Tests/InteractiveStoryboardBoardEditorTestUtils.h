@@ -7,6 +7,7 @@
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphSchema.h"
 #include "Editor.h"
+#include "Editor/Transactor.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Guid.h"
 #include "Subsystems/AssetEditorSubsystem.h"
@@ -65,12 +66,12 @@ DestroyTestBoard( UInteractiveStoryboardBoard* Board )
     Board->MarkAsGarbage();
 }
 
-/** Open the board editor on a root board, and return it, or null if it did not open. */
+/** Return the board editor opened on a root board, or null if no board editor is opened on it. */
 inline FInteractiveStoryboardBoardEditorToolkit*
-OpenTestBoardEditor( UInteractiveStoryboardBoard* RootBoard )
+FindTestBoardEditor( UInteractiveStoryboardBoard* RootBoard )
 {
     UAssetEditorSubsystem* AssetEditorSubsystem = GetAssetEditorSubsystem();
-    if( !AssetEditorSubsystem || !IInteractiveStoryboardBoardEditorModule::Get().OpenBoardEditor( EToolkitMode::Standalone, nullptr, RootBoard ) )
+    if( !AssetEditorSubsystem || !RootBoard )
         return nullptr;
 
     IAssetEditorInstance* AssetEditor = AssetEditorSubsystem->FindEditorForAsset( RootBoard, /* bFocusIfOpen */ false );
@@ -78,6 +79,36 @@ OpenTestBoardEditor( UInteractiveStoryboardBoard* RootBoard )
         return nullptr;
 
     return static_cast<FInteractiveStoryboardBoardEditorToolkit*>( static_cast<FAssetEditorToolkit*>( AssetEditor ) );
+}
+
+/** Open the board editor on a root board, and return it, or null if it did not open. */
+inline FInteractiveStoryboardBoardEditorToolkit*
+OpenTestBoardEditor( UInteractiveStoryboardBoard* RootBoard )
+{
+    if( !GetAssetEditorSubsystem() || !IInteractiveStoryboardBoardEditorModule::Get().OpenBoardEditor( EToolkitMode::Standalone, nullptr, RootBoard ) )
+        return nullptr;
+
+    return FindTestBoardEditor( RootBoard );
+}
+
+/** Forget the transactions of the editor: the transactions of a test must not be undone by another test. */
+inline void
+ResetTestTransactions()
+{
+    if( GEditor )
+    {
+        GEditor->ResetTransaction( FText::FromString( TEXT( "Test of the board editor" ) ) );
+    }
+}
+
+/** Return the name of the last transaction of the editor, or an empty name without transaction. */
+inline FString
+GetLastTestTransactionName()
+{
+    const UTransactor* Transactor = GEditor ? GEditor->Trans : nullptr;
+    const FTransaction* Transaction = Transactor && Transactor->GetQueueLength() > 0 ? Transactor->GetTransaction( Transactor->GetQueueLength() - 1 ) : nullptr;
+
+    return Transaction ? Transaction->GetTitle().ToString() : FString();
 }
 
 /**
@@ -139,6 +170,47 @@ OutputKey( const TCHAR* Value )
 }
 
 /**
+ * Fill two empty boards with the content of the boards of the tests
+ * (see FTestBoards): the values of the boards, the two board panels
+ * of the root board playing the sub-board, and the four links of the
+ * root board.
+ *
+ * @param Root          Empty board becoming the board Root.
+ * @param Sub           Empty board becoming the board Sub.
+ * @param PanelFlags    Flags of the new panels.
+ * @param OutA          The first panel added to the root board.
+ * @param OutB          The second panel added to the root board.
+ */
+inline void
+FillTestBoards( UInteractiveStoryboardBoard& Root, UInteractiveStoryboardBoard& Sub, EObjectFlags PanelFlags, UInteractiveStoryboardBoardPanel*& OutA, UInteractiveStoryboardBoardPanel*& OutB )
+{
+    Sub.SetInputValues( { TEXT( "In" ) } );
+    Sub.SetOutputValues( { TEXT( "OutA" ), TEXT( "OutB" ) } );
+
+    Root.SetInputValues( { TEXT( "Start" ) } );
+    Root.SetOutputValues( { TEXT( "End" ) } );
+
+    OutA = NewObject<UInteractiveStoryboardBoardPanel>( &Root, NAME_None, PanelFlags );
+    OutA->SetBoard( &Sub );
+    Root.AddPanel( OutA );
+    OutB = NewObject<UInteractiveStoryboardBoardPanel>( &Root, NAME_None, PanelFlags );
+    OutB->SetBoard( &Sub );
+    Root.AddPanel( OutB );
+
+    Root.AddLink( BoardValue( TEXT( "Start" ) ), PanelValue( OutA, TEXT( "In" ) ) );
+    Root.AddLink( PanelValue( OutA, TEXT( "OutA" ) ), PanelValue( OutB, TEXT( "In" ) ) );
+    Root.AddLink( PanelValue( OutA, TEXT( "OutB" ) ), BoardValue( TEXT( "End" ) ) );
+    Root.AddLink( PanelValue( OutB, TEXT( "OutA" ) ), BoardValue( TEXT( "End" ) ) );
+}
+
+/** Return true if a link of a board goes from a source to a target; false without board. */
+inline bool
+HasTestLink( const UInteractiveStoryboardBoard* Board, const FInteractiveStoryboardEndpoint& Source, const FInteractiveStoryboardEndpoint& Target )
+{
+    return Board && Board->GetLinks().ContainsByPredicate( [&Source, &Target]( const FInteractiveStoryboardLink& Link ) { return Link.Source == Source && Link.Target == Target; } );
+}
+
+/**
  * Valid boards, without scenes:
  *
  *   Board 'Root' (inputs: Start / outputs: End)
@@ -158,24 +230,8 @@ struct FTestBoards
     void Create()
     {
         Sub = CreateTestBoard();
-        Sub->SetInputValues( { TEXT( "In" ) } );
-        Sub->SetOutputValues( { TEXT( "OutA" ), TEXT( "OutB" ) } );
-
         Root = CreateTestBoard();
-        Root->SetInputValues( { TEXT( "Start" ) } );
-        Root->SetOutputValues( { TEXT( "End" ) } );
-
-        A = NewObject<UInteractiveStoryboardBoardPanel>( Root );
-        A->SetBoard( Sub );
-        Root->AddPanel( A );
-        B = NewObject<UInteractiveStoryboardBoardPanel>( Root );
-        B->SetBoard( Sub );
-        Root->AddPanel( B );
-
-        Root->AddLink( BoardValue( TEXT( "Start" ) ), PanelValue( A, TEXT( "In" ) ) );
-        Root->AddLink( PanelValue( A, TEXT( "OutA" ) ), PanelValue( B, TEXT( "In" ) ) );
-        Root->AddLink( PanelValue( A, TEXT( "OutB" ) ), BoardValue( TEXT( "End" ) ) );
-        Root->AddLink( PanelValue( B, TEXT( "OutA" ) ), BoardValue( TEXT( "End" ) ) );
+        FillTestBoards( *Root, *Sub, RF_NoFlags, A, B );
     }
 
     /** Destroy the boards. */
@@ -190,13 +246,19 @@ struct FTestBoards
     /** Return true if a link of the root board goes from a source to a target. */
     bool HasLink( const FInteractiveStoryboardEndpoint& Source, const FInteractiveStoryboardEndpoint& Target ) const
     {
-        return Root->GetLinks().ContainsByPredicate( [&Source, &Target]( const FInteractiveStoryboardLink& Link ) { return Link.Source == Source && Link.Target == Target; } );
+        return HasTestLink( Root, Source, Target );
     }
 
+    /** Board Root, null before Create() and after Destroy(). */
     UInteractiveStoryboardBoard* Root = nullptr;
+
+    /** Board Sub, played by the panels A and B; null before Create() and after Destroy(). */
     UInteractiveStoryboardBoard* Sub = nullptr;
 
+    /** First board panel of the board Root, null before Create(). */
     UInteractiveStoryboardBoardPanel* A = nullptr;
+
+    /** Second board panel of the board Root, null before Create(). */
     UInteractiveStoryboardBoardPanel* B = nullptr;
 };
 

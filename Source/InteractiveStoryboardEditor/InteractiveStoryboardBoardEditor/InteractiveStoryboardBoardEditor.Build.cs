@@ -44,6 +44,8 @@ public class InteractiveStoryboardBoardEditor : ModuleRules
                 "Slate",
                 "SlateCore",
                 // [EDITOR]
+                "AssetRegistry", // Assets created by the automation tests
+                "DirectoryWatcher", // Files written by the automation tests
                 "GraphEditor", // SGraphNode
                 "PropertyEditor", // Details tab
                 "ToolMenus", // Context menu of the graph
