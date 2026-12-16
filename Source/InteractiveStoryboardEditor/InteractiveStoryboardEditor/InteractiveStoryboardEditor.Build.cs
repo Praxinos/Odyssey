@@ -44,8 +44,10 @@ public class InteractiveStoryboardEditor : ModuleRules
                 "SlateCore",
                 "UMG",
                 // [EDITOR]
+                "AssetRegistry", // Assets created by the automation tests
                 "AssetTools",
                 "BlueprintGraph", // Tests of the Blueprint nodes
+                "DirectoryWatcher", // Files written by the automation tests
                 "GraphEditor", // SGraphPinNameList
                 "PropertyEditor", // FInteractiveStoryboardSceneDetails
                 "UMGEditor", // UWidgetBlueprintEditorSubsystem, FWidgetBlueprintEditor

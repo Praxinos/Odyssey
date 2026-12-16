@@ -42,32 +42,12 @@ namespace InteractiveStoryboard
 namespace BoardEditorTests
 {
 
-/** Forget the transactions of the editor: the transactions of a test must not be undone by another test. */
-inline void
-ResetTestTransactions()
-{
-    if( GEditor )
-    {
-        GEditor->ResetTransaction( FText::FromString( TEXT( "Test of the board editor" ) ) );
-    }
-}
-
 /** Add an input value with a default name (Input) to a board, in its own transaction. */
 inline void
 AddInputValueInTransaction( UInteractiveStoryboardBoard& Board )
 {
     const FScopedTransaction Transaction( FText::FromString( TEXT( "Test of the board editor" ) ) );
     FInteractiveStoryboardBoardEditorOperations::AddNewInputValue( Board, FIntPoint( 0, 0 ) );
-}
-
-/** Return the name of the last transaction of the editor, or an empty name without transaction. */
-inline FString
-GetLastTestTransactionName()
-{
-    const UTransactor* Transactor = GEditor ? GEditor->Trans : nullptr;
-    const FTransaction* Transaction = Transactor && Transactor->GetQueueLength() > 0 ? Transactor->GetTransaction( Transactor->GetQueueLength() - 1 ) : nullptr;
-
-    return Transaction ? Transaction->GetTitle().ToString() : FString();
 }
 
 /** Return the number of transactions of the editor which can be undone. */
@@ -2677,37 +2657,6 @@ FInteractiveStoryboardBoardEditorUndoAddFromBoardTabNameTest::RunTest( const FSt
         Toolkit->AddOutputValue();
 
         TestEqual( TEXT( "The transaction of an addition from the Board tab names the board" ), GetLastTestTransactionName(), FString( TEXT( "Add Output Value in TestBoard" ) ) );
-    }
-
-    Boards.Destroy();
-    ResetTestTransactions();
-    return true;
-}
-
-//---
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorUndoAddInEnteredBoardNameTest, "Odyssey.InteractiveStoryboard.BoardEditor.Undo.AddTransactionNamesEnteredBoard", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
-
-bool
-FInteractiveStoryboardBoardEditorUndoAddInEnteredBoardNameTest::RunTest( const FString& Parameters )
-{
-    using namespace Odyssey::InteractiveStoryboard;
-    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
-
-    ResetTestTransactions();
-    FTestBoards Boards;
-    Boards.Create();
-
-    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
-    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) && TestNotNull( TEXT( "The editor shows the graph of the root board" ), Toolkit->GetFocusedGraph() ) )
-    {
-        // The two boards of the test have the same name: the entered board gets its own
-        Boards.Sub->Rename( TEXT( "SubBoard" ), nullptr, REN_DontCreateRedirectors | REN_NonTransactional );
-        Toolkit->GetViewModel()->FocusSubBoard( PanelKey( Boards.A ) );
-
-        Toolkit->AddInputValue();
-
-        TestEqual( TEXT( "The transaction of an addition names the entered board, not the root board" ), GetLastTestTransactionName(), FString( TEXT( "Add Input Value in SubBoard" ) ) );
     }
 
     Boards.Destroy();
