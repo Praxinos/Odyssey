@@ -143,6 +143,10 @@ UInteractiveStoryboardBoardGraph::RebuildFromBoard()
     {
         if( !BoardNodes.Contains( OldNode ) )
         {
+            if( UInteractiveStoryboardBoardGraphNode* OldBoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( OldNode ) )
+            {
+                OldBoardNode->ReleaseContentPreview();
+            }
             RemoveNode( OldNode, /* bBreakAllLinks */ true, /* bAlwaysMarkDirty */ false );
             bHasChanged = true;
         }
@@ -221,6 +225,15 @@ UInteractiveStoryboardBoardGraph::Detach()
         GEditor->OnBlueprintCompiled().Remove( BlueprintCompiledHandle );
     }
     BlueprintCompiledHandle.Reset();
+
+    // The nodes outlive the graph editor until the next garbage collection: their previews are not shown anymore
+    for( UEdGraphNode* Node : Nodes )
+    {
+        if( UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( Node ) )
+        {
+            BoardNode->ReleaseContentPreview();
+        }
+    }
 
     Board.Reset();
 }
@@ -329,13 +342,14 @@ UInteractiveStoryboardBoardGraph::PlaceNode( UInteractiveStoryboardBoardGraphNod
 {
     const bool bHasNewPins = Node.SyncPins();
     const bool bHasNewTitle = Node.SyncTitle();
+    const bool bHasNewContentPreview = Node.SyncContentPreview();
 
     const TOptional<FIntPoint> StoredPosition = Node.GetStoredPosition();
     const FIntPoint Position = StoredPosition.IsSet() ? StoredPosition.GetValue() : FIntPoint( Column * ColumnWidth, Row * RowHeight );
     Node.NodePosX = Position.X;
     Node.NodePosY = Position.Y;
 
-    return bHasNewPins || bHasNewTitle;
+    return bHasNewPins || bHasNewTitle || bHasNewContentPreview;
 }
 
 void

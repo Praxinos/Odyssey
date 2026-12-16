@@ -4,15 +4,19 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/CanvasPanel.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphSchema.h"
 #include "Editor.h"
 #include "Editor/Transactor.h"
+#include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Guid.h"
 #include "Subsystems/AssetEditorSubsystem.h"
 #include "Toolkits/AssetEditorToolkit.h"
 #include "UObject/Package.h"
+#include "WidgetBlueprint.h"
+#include "WidgetBlueprintEditorSubsystem.h"
 
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardEditorModule.h"
@@ -20,6 +24,7 @@
 #include "InteractiveStoryboardBoardEditorToolkit.h"
 #include "InteractiveStoryboardBoardPanel.h"
 #include "InteractiveStoryboardBoardTypes.h"
+#include "InteractiveStoryboardScene.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,6 +47,55 @@ CreateTestBoard()
     Package->SetFlags( RF_Transient );
 
     return NewObject<UInteractiveStoryboardBoard>( Package, TEXT( "TestBoard" ), RF_Public | RF_Standalone | RF_Transient );
+}
+
+/**
+ * Create the blueprint of an empty scene, compiled, in an empty
+ * transient package.
+ *
+ * @return  The blueprint of the scene, or null if it is not created.
+ */
+inline UWidgetBlueprint*
+CreateTestScene()
+{
+    const FString PackageName = FString::Printf( TEXT( "/Temp/InteractiveStoryboardBoardEditorTests/Scene_%s" ), *FGuid::NewGuid().ToString() );
+    UPackage* Package = CreatePackage( *PackageName );
+    Package->SetFlags( RF_Transient );
+
+    // Like the factory of the scenes does
+    UWidgetBlueprint* SceneBlueprint = UWidgetBlueprintEditorSubsystem::CreateWidgetBlueprint( Package, TEXT( "WBP_TestScene" ), BPTYPE_Normal, UInteractiveStoryboardScene::StaticClass(), UCanvasPanel::StaticClass(), NAME_None, /* bRegisterAndCompile */ false );
+    if( !SceneBlueprint )
+        return nullptr;
+
+    SceneBlueprint->SetFlags( RF_Public | RF_Standalone | RF_Transient );
+    // Without garbage collection: the objects of the test only held by the test, like a graph, must stay alive
+    FKismetEditorUtilities::CompileBlueprint( SceneBlueprint, EBlueprintCompileOptions::SkipGarbageCollection );
+
+    return SceneBlueprint;
+}
+
+/** Compile the blueprint of a test scene again, like the Compile button of its editor does. */
+inline void
+CompileTestScene( UWidgetBlueprint* SceneBlueprint )
+{
+    // Without garbage collection: the objects of the test only held by the test, like a graph, must stay alive
+    FKismetEditorUtilities::CompileBlueprint( SceneBlueprint, EBlueprintCompileOptions::SkipGarbageCollection );
+}
+
+/** Destroy the blueprint of a test scene, and its class. */
+inline void
+DestroyTestScene( UWidgetBlueprint* SceneBlueprint )
+{
+    if( !SceneBlueprint )
+        return;
+
+    if( UClass* SceneClass = SceneBlueprint->GeneratedClass )
+    {
+        SceneClass->ClassFlags |= CLASS_NewerVersionExists;
+        SceneClass->MarkAsGarbage();
+    }
+
+    SceneBlueprint->MarkAsGarbage();
 }
 
 /** Return the asset editor subsystem, or nullptr if there is no editor. */
