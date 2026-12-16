@@ -43,6 +43,7 @@ public class InteractiveStoryboardBoardEditor : ModuleRules
                 "InputCore", // EKeys, used by SListView
                 "Slate",
                 "SlateCore",
+                "UMG", // UUserWidget, to draw the preview of a scene
                 // [EDITOR]
                 "AssetRegistry", // Assets created by the automation tests
                 "DirectoryWatcher", // Files written by the automation tests
@@ -50,6 +51,7 @@ public class InteractiveStoryboardBoardEditor : ModuleRules
                 "PropertyEditor", // Details tab
                 "ToolMenus", // Context menu of the graph
                 "ToolWidgets", // SPositiveActionButton
+                "UMGEditor", // FWidgetBlueprintEditorUtils, to draw the preview of a scene
                 "UnrealEd", // FAssetEditorToolkit
                 // [RUNTIME] custom plugin dependencies
                 "InteractiveStoryboard",

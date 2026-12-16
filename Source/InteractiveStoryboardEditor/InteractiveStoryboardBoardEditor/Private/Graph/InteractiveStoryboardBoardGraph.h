@@ -37,7 +37,8 @@ class UInteractiveStoryboardPanel;
  * A rebuild keeps the nodes whose value or panel is still in the
  * board, so the selection and the interactions of the user in the
  * graph are not lost. The widgets of the graph are only refreshed
- * when a node, a pin or a connection changed.
+ * when a node, a pin, a connection, a title or the content previewed
+ * by a node (the scene of a scene panel) changed.
  *
  * The graph stops following the board when it is detached (see
  * Detach()): its editor does it when it closes, since the graph
@@ -110,7 +111,7 @@ private:
     /**
      * Give a node its pins, and its stored position or else a position in a column.
      *
-     * @return  True if the pins or the title of the node changed.
+     * @return  True if the pins, the title or the previewed content of the node changed.
      */
     bool PlaceNode( UInteractiveStoryboardBoardGraphNode& Node, int32 Column, int32 Row );
 

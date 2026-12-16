@@ -3,7 +3,17 @@
 
 #include "Graph/SInteractiveStoryboardBoardGraphNode.h"
 
+#include "Engine/Texture.h"
+#include "Styling/AppStyle.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+
 #include "Graph/InteractiveStoryboardBoardGraphNode.h"
+
+#define LOCTEXT_NAMESPACE "SInteractiveStoryboardBoardGraphNode"
 
 namespace Odyssey
 {
@@ -30,5 +40,114 @@ SInteractiveStoryboardBoardGraphNode::MoveTo( const FVector2f& NewPosition, FNod
     }
 }
 
+bool
+SInteractiveStoryboardBoardGraphNode::HasContentPreview() const
+{
+    return ContentPreviewBox.IsValid();
+}
+
+FVector2D
+SInteractiveStoryboardBoardGraphNode::GetContentPreviewDesiredSize() const
+{
+    if( !ContentPreviewBox.IsValid() )
+        return FVector2D::ZeroVector;
+
+    ContentPreviewBox->SlatePrepass( 1.f );
+    return FVector2D( ContentPreviewBox->GetDesiredSize() );
+}
+
+void
+SInteractiveStoryboardBoardGraphNode::CreateInputSideAddButton( TSharedPtr<SVerticalBox> InputBox ) //override
+{
+    // The content of the widget is created again each time the node is refreshed
+    ContentPreviewBox.Reset();
+
+    UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( GraphNode );
+    if( !BoardNode || !BoardNode->HasContentPreview() || !InputBox.IsValid() )
+        return;
+
+    // An image for a node with something to preview, else the place of the image, with a text
+    TSharedPtr<SWidget> PreviewWidget;
+    const bool bHasPreviewAsset = BoardNode->GetContentPreviewAsset() != nullptr;
+    if( bHasPreviewAsset )
+    {
+        // The image is rendered by the node, which keeps it when its widget is created again
+        BoardNode->OnContentPreviewRendered().RemoveAll( this );
+        BoardNode->OnContentPreviewRendered().AddSP( this, &SInteractiveStoryboardBoardGraphNode::HandleContentPreviewRendered );
+        BoardNode->RequestContentPreview();
+
+        // The image has the proportions of the scene: its brush gives it the size fitting in the square, and
+        // it is centered there, not stretched to the square
+        PreviewWidget = SNew( SImage )
+            .Image( this, &SInteractiveStoryboardBoardGraphNode::GetContentPreviewBrush );
+    }
+    else
+    {
+        PreviewWidget = SNew( STextBlock )
+            .Text( LOCTEXT( "content-preview.none", "No Scene" ) )
+            .ColorAndOpacity( FSlateColor::UseSubduedForeground() );
+    }
+
+    InputBox->AddSlot()
+        .AutoHeight()
+        .HAlign( HAlign_Left )
+        .Padding( FMargin( 10.f, 4.f, 4.f, 6.f ) )
+        [
+            SAssignNew( ContentPreviewBox, SBox )
+            .WidthOverride( ContentPreviewSize )
+            .HeightOverride( ContentPreviewSize )
+            [
+                SNew( SBorder )
+                .BorderImage( FAppStyle::GetBrush( "Brushes.Recessed" ) )
+                .Padding( 0.f )
+                .HAlign( HAlign_Center )
+                .VAlign( VAlign_Center )
+                [
+                    PreviewWidget.ToSharedRef()
+                ]
+            ]
+        ];
+}
+
+const FSlateBrush*
+SInteractiveStoryboardBoardGraphNode::GetContentPreviewBrush() const
+{
+    const UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( GraphNode );
+    UTexture* PreviewTexture = BoardNode ? BoardNode->GetContentPreviewTexture() : nullptr;
+    if( !PreviewTexture )
+    {
+        // Never keep an image the node does not keep alive anymore
+        ContentPreviewBrush.SetResourceObject( nullptr );
+        return FAppStyle::GetNoBrush();
+    }
+
+    // The node renders its image again after each compilation of its content: the size of the image may change with it
+    if( ContentPreviewBrush.GetResourceObject() != PreviewTexture )
+    {
+        ContentPreviewBrush.SetResourceObject( PreviewTexture );
+    }
+
+    // The largest size with the proportions of the image which fits in the place of the preview
+    const FVector2D TextureSize( PreviewTexture->GetSurfaceWidth(), PreviewTexture->GetSurfaceHeight() );
+    if( TextureSize.X < 1. || TextureSize.Y < 1. )
+        return FAppStyle::GetNoBrush();
+
+    const double FittingScale = FMath::Min( ContentPreviewSize / TextureSize.X, ContentPreviewSize / TextureSize.Y );
+    ContentPreviewBrush.ImageSize = TextureSize * FittingScale;
+
+    return &ContentPreviewBrush;
+}
+
+void
+SInteractiveStoryboardBoardGraphNode::HandleContentPreviewRendered()
+{
+    Invalidate( EInvalidateWidgetReason::Layout );
+
+    // The image is rendered outside the drawing of the editor, which may wait for an input of the user to draw again
+    RegisterActiveTimer( 0.f, FWidgetActiveTimerDelegate::CreateLambda( []( double CurrentTime, float DeltaTime ) { return EActiveTimerReturnType::Stop; } ) );
+}
+
 } // namespace InteractiveStoryboard
 } // namespace Odyssey
+
+#undef LOCTEXT_NAMESPACE
