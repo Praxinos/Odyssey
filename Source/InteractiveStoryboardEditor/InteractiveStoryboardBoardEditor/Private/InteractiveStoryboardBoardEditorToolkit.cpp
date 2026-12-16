@@ -18,6 +18,7 @@
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
 #include "ScopedTransaction.h"
+#include "Subsystems/AssetEditorSubsystem.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Layout/SBorder.h"
@@ -37,6 +38,7 @@
 #include "InteractiveStoryboardBoardEditorTransactionsLabel.h"
 #include "InteractiveStoryboardBoardEditorViewModel.h"
 #include "InteractiveStoryboardPanel.h"
+#include "InteractiveStoryboardScenePanel.h"
 #include "Widgets/SInteractiveStoryboardBoardNodeList.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardEditorToolkit"
@@ -511,18 +513,35 @@ FInteractiveStoryboardBoardEditorToolkit::HandleNodeDoubleClicked( UEdGraphNode*
 void
 FInteractiveStoryboardBoardEditorToolkit::OpenNode( const FInteractiveStoryboardBoardEditorNodeKey& Node )
 {
-    // Only the board panels are opened for now
+    // Only the panels are opened: a board panel in this editor, a scene panel in the editor of its scene
     const UInteractiveStoryboardBoardGraphNode_Panel* PanelNode = FocusedGraph ? Cast<UInteractiveStoryboardBoardGraphNode_Panel>( FocusedGraph->FindNode( Node ) ) : nullptr;
-    if( !PanelNode || !Cast<UInteractiveStoryboardBoardPanel>( PanelNode->GetPanel() ) )
+    if( !PanelNode )
         return;
 
     FText Reason;
-    if( !ViewModel->FocusSubBoard( Node, &Reason ) )
+    if( Cast<UInteractiveStoryboardBoardPanel>( PanelNode->GetPanel() ) )
     {
-        FNotificationInfo Notification( Reason );
-        Notification.ExpireDuration = 4.f;
-        FSlateNotificationManager::Get().AddNotification( Notification );
+        if( ViewModel->FocusSubBoard( Node, &Reason ) )
+            return;
     }
+    else if( Cast<UInteractiveStoryboardScenePanel>( PanelNode->GetPanel() ) )
+    {
+        // The asset of a scene is its blueprint, the one previewed by the node of the panel
+        UObject* SceneAsset = PanelNode->GetContentPreviewAsset();
+        UAssetEditorSubsystem* AssetEditorSubsystem = GEditor ? GEditor->GetEditorSubsystem<UAssetEditorSubsystem>() : nullptr;
+        if( SceneAsset && AssetEditorSubsystem && AssetEditorSubsystem->OpenEditorForAsset( SceneAsset ) )
+            return;
+
+        Reason = SceneAsset ? LOCTEXT( "open-node.scene-not-opened", "The editor of the scene cannot be opened" ) : LOCTEXT( "open-node.no-scene", "The panel plays no scene" );
+    }
+    else
+    {
+        return;
+    }
+
+    FNotificationInfo Notification( Reason );
+    Notification.ExpireDuration = 4.f;
+    FSlateNotificationManager::Get().AddNotification( Notification );
 }
 
 void

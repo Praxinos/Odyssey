@@ -66,7 +66,8 @@ struct FInteractiveStoryboardBoardEditorNodeKey;
  * The editor shows one board at a time, the board focused by the
  * view-model: the board the editor is opened on (the root board), or
  * a board played by a board panel, entered by a double click on the
- * panel. The Graph tab is unique: it shows the graph of the focused
+ * panel. A double click on a scene panel opens the editor of its
+ * scene. The Graph tab is unique: it shows the graph of the focused
  * board, and each visited board keeps its graph and its view. Above
  * the graph, on the right, the tab shows the path of the entered
  * boards, to go back to one of them; a star follows the name of a
@@ -117,8 +118,10 @@ public:
 
     /**
      * Open a node of the focused board, like a double click on it:
-     * enter the board played by a board panel. Nothing is done for
-     * another node; the user is told why a board panel is not entered.
+     * enter the board played by a board panel, or open the editor of
+     * the scene played by a scene panel (its Widget Blueprint editor).
+     * Nothing is done for another node; the user is told why a panel
+     * is not opened.
      */
     void OpenNode( const FInteractiveStoryboardBoardEditorNodeKey& Node );
 

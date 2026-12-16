@@ -705,6 +705,101 @@ FInteractiveStoryboardBoardEditorNavigationOpenValueTest::RunTest( const FString
 
 //---
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationOpenScenePanelTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.OpeningScenePanelOpensEditorOfItsScene", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationOpenScenePanelTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UWidgetBlueprint* Scene = CreateTestScene();
+    UInteractiveStoryboardScenePanel* ScenePanel = NewObject<UInteractiveStoryboardScenePanel>( Boards.Root );
+    Boards.Root->AddPanel( ScenePanel );
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The scene is created" ), Scene ) && TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        ScenePanel->SetSceneClass( static_cast<UClass*>( Scene->GeneratedClass ) );
+        TestNull( TEXT( "The scene has no editor before its panel is opened" ), GetAssetEditorSubsystem()->FindEditorForAsset( Scene, /* bFocusIfOpen */ false ) );
+
+        Toolkit->OpenNode( PanelKey( ScenePanel ) );
+
+        TestNotNull( TEXT( "The scene played by the opened scene panel is opened in an editor" ), GetAssetEditorSubsystem()->FindEditorForAsset( Scene, /* bFocusIfOpen */ false ) );
+
+        GetAssetEditorSubsystem()->CloseAllEditorsForAsset( Scene );
+    }
+
+    Boards.Destroy();
+    DestroyTestScene( Scene );
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationOpenScenePanelFocusTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.OpeningScenePanelKeepsFocus", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationOpenScenePanelFocusTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UWidgetBlueprint* Scene = CreateTestScene();
+    UInteractiveStoryboardScenePanel* ScenePanel = NewObject<UInteractiveStoryboardScenePanel>( Boards.Root );
+    Boards.Root->AddPanel( ScenePanel );
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The scene is created" ), Scene ) && TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        ScenePanel->SetSceneClass( static_cast<UClass*>( Scene->GeneratedClass ) );
+
+        Toolkit->OpenNode( PanelKey( ScenePanel ) );
+
+        TestTrue( TEXT( "The root board stays focused in the board editor" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Root );
+        TestNotNull( TEXT( "The board editor stays opened" ), GetAssetEditorSubsystem()->FindEditorForAsset( Boards.Root, /* bFocusIfOpen */ false ) );
+
+        GetAssetEditorSubsystem()->CloseAllEditorsForAsset( Scene );
+    }
+
+    Boards.Destroy();
+    DestroyTestScene( Scene );
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationOpenEmptyScenePanelTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.OpeningScenePanelWithoutSceneKeepsFocus", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorNavigationOpenEmptyScenePanelTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoards Boards;
+    Boards.Create();
+    UInteractiveStoryboardScenePanel* ScenePanel = NewObject<UInteractiveStoryboardScenePanel>( Boards.Root );
+    Boards.Root->AddPanel( ScenePanel );
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        Toolkit->OpenNode( PanelKey( ScenePanel ) );
+
+        TestTrue( TEXT( "The root board stays focused when the opened scene panel plays no scene" ), Toolkit->GetViewModel()->GetFocusedBoard() == Boards.Root );
+    }
+
+    Boards.Destroy();
+    return true;
+}
+
+//---
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorNavigationListOpensNodeTest, "Odyssey.InteractiveStoryboard.BoardEditor.Navigation.ListOpensBoardPanel", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
 
 bool
