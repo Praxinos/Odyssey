@@ -8,7 +8,7 @@
 #include "UObject/ObjectPtr.h"
 
 #include "OdysseyColorConversion.h"
-#include "OdysseyEditSessionAlpha.h"
+#include "Editing/OdysseyEditSessionAlpha.h"
 #include "OdysseyTextureRenderingAbility.h"
 
 #include <ULIS>

@@ -16,9 +16,9 @@
 
 #include "OdysseyCommandList.h"
 #include "OdysseyLayerStack.h"
-#include "OdysseyLayerStackEditorCommands.h"
+#include "Commands/OdysseyLayerStackEditorCommands.h"
 #include "OdysseyLayerStackSelection.h"
-#include "OdysseyLayerStackShortcuts.h"
+#include "Shortcuts/OdysseyLayerStackShortcuts.h"
 #include "OdysseyStyle.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
 #include "Widgets/SOdysseyLayerExpanderArrow.h"

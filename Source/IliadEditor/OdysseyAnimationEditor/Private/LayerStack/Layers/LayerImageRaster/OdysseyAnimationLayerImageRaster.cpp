@@ -15,7 +15,7 @@
 #include "OdysseyAnimationCellImageStagger.h"
 
 #include "OdysseyAnimation.h"
-#include "OdysseyAnimationCellsContainerImport.h"
+#include "LayerStack/Cells/OdysseyAnimationCellsContainerImport.h"
 #include "OdysseyAnimationLayerImageRasterImport.h"
 #include "OdysseyBlendShader.h"
 #include "OdysseyLighttable.h"

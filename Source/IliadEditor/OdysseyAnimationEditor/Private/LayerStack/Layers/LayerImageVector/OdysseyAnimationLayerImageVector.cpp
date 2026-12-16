@@ -10,7 +10,7 @@
 #include "ULISEventBuilder.h"
 #include "ULISLoaderModule.h"
 #include "OdysseyStyle.h"
-#include "OdysseyAnimationCellsContainerImport.h"
+#include "LayerStack/Cells/OdysseyAnimationCellsContainerImport.h"
 #include "OdysseyLighttable.h"
 #include "OdysseyAnimationLayerImageVectorImport.h"
 #include "OdysseyAnimation.h"

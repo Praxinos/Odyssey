@@ -5,10 +5,10 @@
 
 #include "OdysseyAnimationLayerImageVector.h"
 #include "OdysseyAnimationCellImageVector.h"
-#include "OdysseyAnimationCellsContainerImport.h"
+#include "LayerStack/Cells/OdysseyAnimationCellsContainerImport.h"
 #include "OdysseyAnimationCellImageStagger.h"
 #include "OdysseyLighttable.h"
-#include "OdysseyLighttableImport.h"
+#include "LayerStack/Lighttable/OdysseyLighttableImport.h"
 #include "OdysseyFile.h"
 
 bool
