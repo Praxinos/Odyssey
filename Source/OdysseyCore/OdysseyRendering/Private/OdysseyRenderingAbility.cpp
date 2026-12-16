@@ -6,35 +6,35 @@
 #define LOCTEXT_NAMESPACE "Imaging"
 
 FOdysseyRenderingChangedEvent::FOdysseyRenderingChangedEvent(EOdysseyRenderingChangeType iType, EOdysseyRenderingChangeFlags iFlags, const FGuid& iId, const TArray<FIntRect>& iRects)
-    : mType(iType)
-    , mFlags(iFlags)
-    , mId(iId)
-    , mRects(iRects)
+    : Type(iType)
+    , Flags(iFlags)
+    , Id(iId)
+    , Rects(iRects)
 {
 }
 
 EOdysseyRenderingChangeType
 FOdysseyRenderingChangedEvent::GetType() const
 {
-    return mType;
+    return Type;
 }
 
 EOdysseyRenderingChangeFlags
 FOdysseyRenderingChangedEvent::GetFlags() const
 {
-    return mFlags;
+    return Flags;
 }
 
 const FGuid&
 FOdysseyRenderingChangedEvent::GetId() const
 {
-    return mId;
+    return Id;
 }
 
 const TArray<FIntRect>&
 FOdysseyRenderingChangedEvent::GetRects() const
 {
-    return mRects;
+    return Rects;
 }
 
 IOdysseyRenderingAbility::FOnChanged&

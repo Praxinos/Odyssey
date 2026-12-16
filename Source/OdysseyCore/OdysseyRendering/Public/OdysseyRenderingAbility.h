@@ -55,10 +55,10 @@ public:
     const TArray<FIntRect>& GetRects() const;
 
 private:
-    EOdysseyRenderingChangeType mType;
-    EOdysseyRenderingChangeFlags mFlags;
-    FGuid mId;
-    TArray<FIntRect> mRects;
+    EOdysseyRenderingChangeType Type;
+    EOdysseyRenderingChangeFlags Flags;
+    FGuid Id;
+    TArray<FIntRect> Rects;
 };
 
 UINTERFACE(Blueprintable)

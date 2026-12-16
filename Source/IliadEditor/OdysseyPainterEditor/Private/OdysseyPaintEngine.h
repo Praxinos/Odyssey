@@ -33,11 +33,11 @@ class FOdysseyStrokeEdit;
  * Transitional: the edit is a stroke edit, composed on the GPU, or a block edit, composed on the CPU.
  * TODO(GPU-tools): remove the block edit.
  */
-class ODYSSEYPAINTEREDITOR_API FOdysseyPaintEngine
+class FOdysseyPaintEngine
 {
 public:
     /** Ends the edit, if any. */
-    virtual ~FOdysseyPaintEngine();
+    ~FOdysseyPaintEngine();
 
     FOdysseyPaintEngine();
 
@@ -62,7 +62,7 @@ public:
     void SetMaskBlock(TSharedPtr<::ULIS::FBlock> iMaskBlock);
 
     /** Returns the block tools draw the stroke into; null before the first edit and after EndEdit(). */
-    TSharedPtr<::ULIS::FBlock> PaintBlock();
+    TSharedPtr<::ULIS::FBlock> GetPaintBlock();
 
     /** Returns true from BeginEdit() until Commit(), EndEdit() or the Update() that discards an edit that ended by itself. */
     bool HasEdit() const;
@@ -139,12 +139,12 @@ private:
     TVariant<FEmptyVariantState, TSharedRef<FOdysseyRasterBlockEdit>, TSharedRef<FOdysseyStrokeEdit>> CurrentEdit;
 
     /** The stroke only, as large as the edited content. */
-    TSharedPtr<::ULIS::FBlock> mPaintBlock;
-    TSharedPtr<::ULIS::FBlock> mMaskBlock;
+    TSharedPtr<::ULIS::FBlock> PaintBlock;
+    TSharedPtr<::ULIS::FBlock> MaskBlock;
 
-    FOdysseyBlendParameters mPreviousBlendParameters;
+    FOdysseyBlendParameters PreviousBlendParameters;
 
     /** The areas of the paint block changed since the previous update. */
-    TArray<::ULIS::FRectI> mInvalidRects;
-    bool mIsBeforeUndoBound;
+    TArray<::ULIS::FRectI> InvalidRects;
+    bool bIsBeforeUndoBound;
 };

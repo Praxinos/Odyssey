@@ -39,5 +39,5 @@ public:
 
 private:
     FGuid ContentId;
-    TWeakPtr<FOdysseyRasterContent> mContent;
+    TWeakPtr<FOdysseyRasterContent> Content;
 };

@@ -440,7 +440,7 @@ void UOdysseyPainterEditorRasterTransformTool::UpdateTransformHUD()
 
     //Creating the data
     mPaintEngine.BeginEdit(edit.ToSharedRef());
-    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.PaintBlock();
+    TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.GetPaintBlock();
 
     ::ULIS::eFormat format = originalBlock->Format();
     ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(format);
@@ -679,7 +679,7 @@ void UOdysseyPainterEditorRasterTransformTool::BlendTransformAreaToPaintBlock()
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyPainterEditorRasterTransformTool::BlendTransformAreaToPaintBlock);
     if( mTransformAreaHUD )
     {
-        TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.PaintBlock();
+        TSharedPtr<::ULIS::FBlock, ESPMode::ThreadSafe> paintBlock = mPaintEngine.GetPaintBlock();
 
         if( !paintBlock || !mSelectionBlock || !mTransformedBlock )
             return;
