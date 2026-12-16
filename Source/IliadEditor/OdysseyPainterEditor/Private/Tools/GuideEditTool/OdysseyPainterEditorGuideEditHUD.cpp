@@ -61,7 +61,7 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
 {
     UOdysseyPainterEditorGuideEditTool* ToolObject = Tool.Get();
     UOdysseyPainterEditorGuide* Guide = ToolObject ? ToolObject->GetGuide() : nullptr;
-    const bool bCanDrawHandles = Guide && Guide->bVisible && ToolObject->GetEditor() && Params.mCanvas && Params.mTextureWidth > 0 && Params.mTextureHeight > 0;
+    const bool bCanDrawHandles = Guide && Guide->IsVisibleRecursively() && ToolObject->GetEditor() && Params.mCanvas && Params.mTextureWidth > 0 && Params.mTextureHeight > 0;
 
     // Handle positions in texture pixels; only the first HandleCount handles are used by the current guide.
     TArray<FVector2D> HandlePositions;
@@ -95,7 +95,7 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
         const TSharedPtr<FOdysseyHUDHandle>& Handle = Handles[HandleIndex];
         const bool bUsed = HandleIndex < HandleCount;
         Handle->SetIsVisible(TAttribute<bool>(bUsed));
-        Handle->IsInteractable(bUsed && !Guide->bLocked);
+        Handle->IsInteractable(bUsed && !Guide->IsLockedRecursively());
         if (!bUsed)
             continue;
 

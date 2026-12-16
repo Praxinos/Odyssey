@@ -8,10 +8,10 @@
 
 class FOdysseyPainterEditorAnimationTimelinePosition;
 class FScopedTransaction;
-class UOdysseyPainterEditorGuideCollection;
+class UOdysseyPainterEditorGuideTree;
 
 /**
- * Right column of the timeline's guides section: a dope sheet with one lane per guide.
+ * Right column of the timeline's guides section: a dope sheet with one lane per guide or folder, folders without keys.
  * Shows each key as a diamond and each span as a line (Linear) or a bar (Hold).
  * Click a key to jump to its frame, drag it to retime it, right-click for key actions, double-click a lane to add a key.
  */
@@ -24,7 +24,7 @@ public:
         : _RowHeight(20.0f)
         {}
         /** Guides of the edited asset, or nullptr if it has none yet. */
-        SLATE_ATTRIBUTE(UOdysseyPainterEditorGuideCollection*, GuideCollection)
+        SLATE_ATTRIBUTE(UOdysseyPainterEditorGuideTree*, GuideTree)
         /** Frame-to-pixel mapping shared with the rest of the timeline. */
         SLATE_ARGUMENT(TSharedPtr<FOdysseyPainterEditorAnimationTimelinePosition>, TimelinePosition)
         /** Frame shown by the editor, used by "Add Key at Current Frame". */
@@ -84,7 +84,7 @@ private:
     /** Height of the bar drawn for a Hold span. */
     static constexpr float HoldBarHeight = 6.0f;
 
-    TAttribute<UOdysseyPainterEditorGuideCollection*> mGuideCollection;
+    TAttribute<UOdysseyPainterEditorGuideTree*> mGuideTree;
     TSharedPtr<FOdysseyPainterEditorAnimationTimelinePosition> mTimelinePosition;
     TAttribute<int> mCurrentFrame;
     float mRowHeight = 20.0f;

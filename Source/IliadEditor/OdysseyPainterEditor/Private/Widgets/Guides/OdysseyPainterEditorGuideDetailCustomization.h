@@ -4,6 +4,7 @@
 #pragma once
 
 #include "IDetailCustomization.h"
+#include "Misc/Attribute.h"
 #include "UObject/StructOnScope.h"
 
 class IDetailPropertyRow;

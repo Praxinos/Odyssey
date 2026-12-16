@@ -8,6 +8,7 @@
 #include "DetailWidgetRow.h"
 #include "IDetailPropertyRow.h"
 #include "OdysseyPainterEditorGuide.h"
+#include "OdysseyPainterEditorGuideFolder.h"
 #include "PropertyHandle.h"
 #include "ScopedTransaction.h"
 
@@ -29,6 +30,13 @@ void FOdysseyPainterEditorGuideDetailCustomization::CustomizeDetails(IDetailLayo
     UOdysseyPainterEditorGuide* Guide = Cast<UOdysseyPainterEditorGuide>(Objects[0].Get());
     if (!Guide)
         return;
+
+    // A folder draws nothing: only its name and its color, shown in the timeline, apply.
+    if (Guide->IsA<UOdysseyPainterEditorGuideFolder>())
+    {
+        InDetailBuilder.HideProperty(GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorGuide, Opacity), UOdysseyPainterEditorGuide::StaticClass());
+        InDetailBuilder.HideProperty(GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorGuide, Thickness), UOdysseyPainterEditorGuide::StaticClass());
+    }
 
     const UScriptStruct* StateStruct = Guide->GetStateStruct();
     if (!StateStruct)
@@ -107,7 +115,7 @@ void FOdysseyPainterEditorGuideDetailCustomization::ApplyState()
 {
     UOdysseyPainterEditorGuide* Guide = mGuide.Get();
     const int32 Frame = mFrame.Get();
-    if (!Guide || Guide->bLocked || !mState.IsValid() || Frame == INDEX_NONE)
+    if (!Guide || Guide->IsLockedRecursively() || !mState.IsValid() || Frame == INDEX_NONE)
         return;
 
     // Merges into the property editor's transaction when one is open, such as during a slider drag.

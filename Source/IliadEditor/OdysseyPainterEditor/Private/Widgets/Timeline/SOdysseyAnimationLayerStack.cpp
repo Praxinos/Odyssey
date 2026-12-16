@@ -62,7 +62,7 @@ SOdysseyAnimationLayerStack::Construct(const FArguments& InArgs)
     mOnInactivateOutOfPegs = InArgs._OnInactivateOutOfPegs;
     mOnIsOutOfPegsChecked = InArgs._OnIsOutOfPegsChecked;
     mCustomValidRange = InArgs._CustomValidRange;
-    mGuideCollection = InArgs._GuideCollection;
+    mGuideTree = InArgs._GuideTree;
     mOnScrubStart = InArgs._OnScrubStart;
     mOnScrubEnd = InArgs._OnScrubEnd;
 
@@ -146,7 +146,7 @@ SOdysseyAnimationLayerStack::RebuildWidgets()
             [
                 SNew(SOdysseyPainterEditorGuideTimelineNames)
                 .Visibility(this, &SOdysseyAnimationLayerStack::GetGuidesRowsVisibility)
-                .GuideCollection(mGuideCollection)
+                .GuideTree(mGuideTree)
                 .RowHeight(GuideRowHeight)
             ]
         ]
@@ -192,7 +192,7 @@ SOdysseyAnimationLayerStack::RebuildWidgets()
                     [
                         SNew(SOdysseyPainterEditorGuideTimelineKeys)
                         .Visibility(this, &SOdysseyAnimationLayerStack::GetGuidesRowsVisibility)
-                        .GuideCollection(mGuideCollection)
+                        .GuideTree(mGuideTree)
                         .TimelinePosition(mTimelinePosition.Get())
                         .CurrentFrame(this, &SOdysseyAnimationLayerStack::GetCurrentFrame)
                         .RowHeight(GuideRowHeight)
@@ -367,13 +367,13 @@ SOdysseyAnimationLayerStack::CreateGuidesTitle()
 EVisibility
 SOdysseyAnimationLayerStack::GetGuidesSectionVisibility() const
 {
-    return mGuideCollection.IsBound() ? EVisibility::Visible : EVisibility::Collapsed;
+    return mGuideTree.IsBound() ? EVisibility::Visible : EVisibility::Collapsed;
 }
 
 EVisibility
 SOdysseyAnimationLayerStack::GetGuidesRowsVisibility() const
 {
-    return mGuideCollection.IsBound() && mAreGuidesExpanded ? EVisibility::Visible : EVisibility::Collapsed;
+    return mGuideTree.IsBound() && mAreGuidesExpanded ? EVisibility::Visible : EVisibility::Collapsed;
 }
 
 ECheckBoxState

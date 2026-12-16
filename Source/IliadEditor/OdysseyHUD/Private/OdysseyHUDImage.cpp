@@ -6,6 +6,7 @@
 #include "CanvasItem.h"
 #include "CanvasTypes.h"
 #include "Engine/Texture.h"
+#include "TextureResource.h"
 
 void
 FOdysseyHUDImage::DrawHUD(const FOdysseyHUDElement::FDrawHUDParams& iParams)

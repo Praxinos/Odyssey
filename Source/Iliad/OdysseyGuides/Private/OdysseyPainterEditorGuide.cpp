@@ -3,9 +3,33 @@
 
 #include "OdysseyPainterEditorGuide.h"
 
+#include "OdysseyPainterEditorGuideTree.h"
+#include "OdysseyPainterEditorGuideFolder.h"
+
 EOdysseyPainterEditorGuideType UOdysseyPainterEditorGuide::GetGuideType() const
 {
     return EOdysseyPainterEditorGuideType::Undefined;
+}
+
+bool UOdysseyPainterEditorGuide::IsVisibleRecursively() const
+{
+    if (!bVisible)
+        return false;
+
+    // Every guide is instanced beneath its tree, which knows the folder holding it.
+    const UOdysseyPainterEditorGuideTree* Tree = GetTypedOuter<UOdysseyPainterEditorGuideTree>();
+    const UOdysseyPainterEditorGuideFolder* Parent = Tree ? Tree->FindParentFolder(this) : nullptr;
+    return !Parent || Parent->IsVisibleRecursively();
+}
+
+bool UOdysseyPainterEditorGuide::IsLockedRecursively() const
+{
+    if (bLocked)
+        return true;
+
+    const UOdysseyPainterEditorGuideTree* Tree = GetTypedOuter<UOdysseyPainterEditorGuideTree>();
+    const UOdysseyPainterEditorGuideFolder* Parent = Tree ? Tree->FindParentFolder(this) : nullptr;
+    return Parent && Parent->IsLockedRecursively();
 }
 
 // A guide type without keys keeps these defaults: no keys to list, and key edits do nothing.

@@ -5,9 +5,9 @@
 
 #include "Widgets/SLeafWidget.h"
 
-class UOdysseyPainterEditorGuideCollection;
+class UOdysseyPainterEditorGuideTree;
 
-/** Left column of the timeline's guides section: one row per guide with its color and name. */
+/** Left column of the timeline's guides section: one row per guide or folder with its color and name, indented by depth. Collapsed folders hide their content. */
 class SOdysseyPainterEditorGuideTimelineNames : public SLeafWidget
 {
 public:
@@ -15,7 +15,7 @@ public:
         : _RowHeight(20.0f)
         {}
         /** Guides of the edited asset, or nullptr if it has none yet. */
-        SLATE_ATTRIBUTE(UOdysseyPainterEditorGuideCollection*, GuideCollection)
+        SLATE_ATTRIBUTE(UOdysseyPainterEditorGuideTree*, GuideTree)
         /** Height of one guide row, shared with the keys track. */
         SLATE_ARGUMENT(float, RowHeight)
     SLATE_END_ARGS()
@@ -27,6 +27,9 @@ protected:
     virtual int32 OnPaint(const FPaintArgs& InArgs, const FGeometry& InAllottedGeometry, const FSlateRect& InCullingRect, FSlateWindowElementList& OutDrawElements, int32 InLayerId, const FWidgetStyle& InWidgetStyle, bool bInParentEnabled) const override;
 
 private:
-    TAttribute<UOdysseyPainterEditorGuideCollection*> mGuideCollection;
+    TAttribute<UOdysseyPainterEditorGuideTree*> mGuideTree;
     float mRowHeight = 20.0f;
+
+    /** Indentation in pixels per folder depth. */
+    static constexpr float IndentPerDepth = 12.0f;
 };

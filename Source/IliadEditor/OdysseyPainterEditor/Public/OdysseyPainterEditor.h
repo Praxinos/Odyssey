@@ -27,7 +27,7 @@ class FOdysseyPainterEditorExtension;
 class UOdysseyLayerStack;
 class FOdysseyMeshSelector;
 class UOdysseyTextureLayerStackUserData;
-class UOdysseyPainterEditorGuideCollection;
+class UOdysseyPainterEditorGuideTree;
 class UOdysseyPainterEditorRasterSelection;
 class FOdysseyVectorGroupPaint;
 class FOdysseyVectorSegment;
@@ -246,10 +246,10 @@ public:
 
     UOdysseyAnimation*                                       GetAnimation() const;
     UOdysseyTextureLayerStackUserData*                       GetTextureUserData() const;
-    /** Guide collection of the edited asset: the animation's collection, or the texture's asset user data. Null if the asset has none yet. */
-    UOdysseyPainterEditorGuideCollection* GetGuideCollection() const;
-    /** Same as GetGuideCollection, but creates the collection on the asset when missing. The creation is undoable, and merges into the caller's transaction if any. */
-    UOdysseyPainterEditorGuideCollection* FindOrCreateGuideCollection();
+    /** Guide tree of the edited asset: the animation's tree, or the texture's asset user data. Null if the asset has none yet. */
+    UOdysseyPainterEditorGuideTree* GetGuideTree() const;
+    /** Same as GetGuideTree, but creates the tree on the asset when missing. The creation is undoable, and merges into the caller's transaction if any. */
+    UOdysseyPainterEditorGuideTree* FindOrCreateGuideTree();
     UOdysseyAnimationPlayer* GetAnimationPlayer() const;
     TSharedPtr<FOdysseyPainterEditorAnimationFlipSystem>            GetAnimationFlipSystem() const;
     TSharedRef<FOdysseyPainterEditorAnimationTimelinePosition>      GetAnimationTimelinePosition();

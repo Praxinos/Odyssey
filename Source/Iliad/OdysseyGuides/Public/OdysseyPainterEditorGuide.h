@@ -9,7 +9,7 @@
 #include "OdysseyPainterEditorGuidePath.h"
 #include "OdysseyPainterEditorGuide.generated.h"
 
-/** Identifies a guide shape that can be stored in an Odyssey guide collection. */
+/** Identifies a guide shape that can be stored in an Odyssey guide tree. */
 UENUM()
 enum class EOdysseyPainterEditorGuideType : uint8
 {
@@ -23,6 +23,8 @@ enum class EOdysseyPainterEditorGuideType : uint8
     Perspective,
     /** A reference image with an editable center, scale, and rotation. Strokes never snap to it. */
     Image,
+    /** A folder grouping guides and other folders, without shape of its own. */
+    Folder,
     /** Default value for UOdysseyPainterEditorGuide. */
     Undefined
 };
@@ -96,6 +98,11 @@ public:
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const;
     /** Appends the paths in texture pixels that a stroke starting at InStart can follow in Relative snapping. The base appends nothing. */
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const;
+    /** Whether the guide is drawn: visible itself and not inside a hidden folder. */
+    bool IsVisibleRecursively() const;
+    /** Whether the guide is protected from edits: locked itself or inside a locked folder. */
+    bool IsLockedRecursively() const;
+
     /** Whether the guide type supports InSnapping. Off and Absolute are always supported; Relative only by the types overriding GetRelativePaths. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const;
 

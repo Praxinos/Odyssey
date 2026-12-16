@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Containers/StaticArray.h"
 #include "OdysseyHUDElement.h"
 
 class UTexture;

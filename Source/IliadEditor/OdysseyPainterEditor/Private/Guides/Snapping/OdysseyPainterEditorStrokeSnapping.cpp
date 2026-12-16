@@ -5,7 +5,7 @@
 
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorGuide.h"
-#include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorGuideTree.h"
 #include "OdysseyPainterEditorSettings.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyPainterEditorViewportTab.h"
@@ -15,11 +15,11 @@ void FOdysseyPainterEditorStrokeSnapping::Begin(const FOdysseyPainterEditor& InE
 {
     End();
 
-    const UOdysseyPainterEditorGuideCollection* Collection = InEditor.GetGuideCollection();
+    const UOdysseyPainterEditorGuideTree* Tree = InEditor.GetGuideTree();
     const TSharedPtr<FOdysseyPainterEditorSource> Source = InEditor.GetSource();
     const int32 Frame = InEditor.GetDisplayedFrame();
     const double Zoom = GetViewportZoom(InEditor);
-    if (!InEditor.IsGuideSnappingEnabled() || !Collection || !Source.IsValid() || Frame == INDEX_NONE || Zoom <= UE_SMALL_NUMBER)
+    if (!InEditor.IsGuideSnappingEnabled() || !Tree || !Source.IsValid() || Frame == INDEX_NONE || Zoom <= UE_SMALL_NUMBER)
         return;
 
     const UOdysseyPainterEditorSettings* Settings = GetDefault<UOdysseyPainterEditorSettings>();
@@ -27,11 +27,11 @@ void FOdysseyPainterEditorStrokeSnapping::Begin(const FOdysseyPainterEditor& InE
     mTextureSize = FVector2D(Source->Width(), Source->Height());
     mSnappingDistance = Settings->GuideSnappingDistance / Zoom;
     mDeadZone = Settings->GuideSnappingDeadZone / Zoom;
-    for (const UOdysseyPainterEditorGuide* Guide : Collection->Guides)
+    // Snapping only follows what the user sees.
+    TArray<UOdysseyPainterEditorGuide*> VisibleGuides;
+    Tree->GetVisibleGuides(VisibleGuides);
+    for (const UOdysseyPainterEditorGuide* Guide : VisibleGuides)
     {
-        // Snapping only follows what the user sees.
-        if (!Guide || !Guide->bVisible)
-            continue;
 
         switch (Guide->Snapping)
         {

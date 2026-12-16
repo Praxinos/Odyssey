@@ -3,6 +3,7 @@
 
 #include "OdysseyPainterEditorImageGuideVisualizer.h"
 
+#include "Engine/Texture2D.h"
 #include "OdysseyHUDImage.h"
 #include "Shapes/OdysseyPainterEditorImageGuide.h"
 

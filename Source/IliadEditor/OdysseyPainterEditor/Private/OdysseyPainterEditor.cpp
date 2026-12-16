@@ -41,7 +41,7 @@
 #include "OdysseyPainterEditorFlipbookListener.h"
 #include "OdysseyPainterEditorFlipbookTimelineTab.h"
 #include "OdysseyPainterEditorGlobalShortcuts.h"
-#include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorGuideTree.h"
 #include "OdysseyPainterEditorModule.h"
 #include "OdysseyPainterEditorRasterSelection.h"
 #include "OdysseyPainterEditorSource.h"
@@ -1197,36 +1197,36 @@ FOdysseyPainterEditor::GetTextureUserData() const
     return textureSource->TextureUserData();
 }
 
-UOdysseyPainterEditorGuideCollection*
-FOdysseyPainterEditor::GetGuideCollection() const
+UOdysseyPainterEditorGuideTree*
+FOdysseyPainterEditor::GetGuideTree() const
 {
     if (UOdysseyAnimation* animation = GetAnimation())
-        return animation->GetGuideCollection();
+        return animation->GetGuideTree();
 
     TSharedPtr<FOdysseyPainterEditorTextureSource> textureSource = GetSourceTyped<FOdysseyPainterEditorTextureSource>();
     UTexture2D* texture = textureSource.IsValid() ? textureSource->GetTexture() : nullptr;
     if (!texture)
         return nullptr;
 
-    return Cast<UOdysseyPainterEditorGuideCollection>(texture->GetAssetUserDataOfClass(UOdysseyPainterEditorGuideCollection::StaticClass()));
+    return Cast<UOdysseyPainterEditorGuideTree>(texture->GetAssetUserDataOfClass(UOdysseyPainterEditorGuideTree::StaticClass()));
 }
 
-UOdysseyPainterEditorGuideCollection*
-FOdysseyPainterEditor::FindOrCreateGuideCollection()
+UOdysseyPainterEditorGuideTree*
+FOdysseyPainterEditor::FindOrCreateGuideTree()
 {
-    if (UOdysseyPainterEditorGuideCollection* collection = GetGuideCollection())
-        return collection;
+    if (UOdysseyPainterEditorGuideTree* tree = GetGuideTree())
+        return tree;
 
     // Nested in the caller's transaction when there is one, so the creation is undone with the caller's action.
-    FScopedTransaction transaction(LOCTEXT("create-guide-collection-transaction", "Create Guide Collection"));
+    FScopedTransaction transaction(LOCTEXT("create-guide-tree-transaction", "Create Guide Tree"));
 
     if (UOdysseyAnimation* animation = GetAnimation())
     {
-        UOdysseyPainterEditorGuideCollection* collection = NewObject<UOdysseyPainterEditorGuideCollection>(animation, NAME_None, RF_Transactional);
+        UOdysseyPainterEditorGuideTree* tree = NewObject<UOdysseyPainterEditorGuideTree>(animation, NAME_None, RF_Transactional);
         animation->Modify();
-        animation->SetGuideCollection(collection);
+        animation->SetGuideTree(tree);
         animation->MarkPackageDirty();
-        return collection;
+        return tree;
     }
 
     TSharedPtr<FOdysseyPainterEditorTextureSource> textureSource = GetSourceTyped<FOdysseyPainterEditorTextureSource>();
@@ -1234,11 +1234,11 @@ FOdysseyPainterEditor::FindOrCreateGuideCollection()
     if (!texture)
         return nullptr;
 
-    UOdysseyPainterEditorGuideCollection* collection = NewObject<UOdysseyPainterEditorGuideCollection>(texture, NAME_None, RF_Transactional);
+    UOdysseyPainterEditorGuideTree* tree = NewObject<UOdysseyPainterEditorGuideTree>(texture, NAME_None, RF_Transactional);
     texture->Modify();
-    texture->AddAssetUserData(collection);
+    texture->AddAssetUserData(tree);
     texture->MarkPackageDirty();
-    return collection;
+    return tree;
 }
 
 UOdysseyAnimationPlayer*

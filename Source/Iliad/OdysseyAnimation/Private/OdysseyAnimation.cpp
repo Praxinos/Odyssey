@@ -272,14 +272,14 @@ UOdysseyAnimation::CreateRenderingRenderTarget() const
 }
 
 #if WITH_EDITOR
-UOdysseyPainterEditorGuideCollection* UOdysseyAnimation::GetGuideCollection() const
+UOdysseyPainterEditorGuideTree* UOdysseyAnimation::GetGuideTree() const
 {
-    return GuideCollection;
+    return GuideTree;
 }
 
-void UOdysseyAnimation::SetGuideCollection(UOdysseyPainterEditorGuideCollection* InCollection)
+void UOdysseyAnimation::SetGuideTree(UOdysseyPainterEditorGuideTree* InTree)
 {
-    GuideCollection = InCollection;
+    GuideTree = InTree;
 }
 #endif
 

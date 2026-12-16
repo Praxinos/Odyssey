@@ -6,7 +6,7 @@
 #include "OdysseyHUDElement.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorGuideVisualizer.h"
-#include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorGuideTree.h"
 
 FOdysseyPainterEditorGuideOverlay::FOdysseyPainterEditorGuideOverlay(FOdysseyPainterEditor* InEditor)
     : Editor(InEditor)
@@ -20,18 +20,22 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
     if (!EditorPtr || !Params.mCanvas || Params.mTextureWidth <= 0 || Params.mTextureHeight <= 0)
         return;
 
-    UOdysseyPainterEditorGuideCollection* Collection = EditorPtr->GetGuideCollection();
-    if (!Collection)
+    UOdysseyPainterEditorGuideTree* Tree = EditorPtr->GetGuideTree();
+    if (!Tree)
     {
         GuideShapes.Empty();
         return;
     }
 
+    // Hidden guides, including those in hidden folders, are not listed: their shapes are dropped and created again when shown.
+    TArray<UOdysseyPainterEditorGuide*> VisibleGuides;
+    Tree->GetVisibleGuides(VisibleGuides);
+
     TArray<TWeakObjectPtr<UOdysseyPainterEditorGuide>> StaleGuideKeys;
     for (const TPair<TWeakObjectPtr<UOdysseyPainterEditorGuide>, TSharedPtr<FOdysseyHUDElement>>& ShapePair : GuideShapes)
     {
         UOdysseyPainterEditorGuide* Guide = ShapePair.Key.Get();
-        if (!Guide || !Collection->Guides.Contains(Guide))
+        if (!Guide || !VisibleGuides.Contains(Guide))
             StaleGuideKeys.Add(ShapePair.Key);
     }
     for (const TWeakObjectPtr<UOdysseyPainterEditorGuide>& StaleGuideKey : StaleGuideKeys)
@@ -39,12 +43,8 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
 
     const FVector2D TextureSize(Params.mTextureWidth, Params.mTextureHeight);
     const int32 Frame = EditorPtr->GetDisplayedFrame();
-    for (const TObjectPtr<UOdysseyPainterEditorGuide>& GuideObject : Collection->Guides)
+    for (UOdysseyPainterEditorGuide* Guide : VisibleGuides)
     {
-        UOdysseyPainterEditorGuide* Guide = GuideObject.Get();
-        if (!Guide)
-            continue;
-
         const FOdysseyPainterEditorGuideVisualizer* Visualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType());
         if (!Visualizer)
             continue;
@@ -54,7 +54,6 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
             Shape = &GuideShapes.Add(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Guide), Visualizer->CreateShape());
 
         Visualizer->UpdateShape(**Shape, *Guide, Frame, TextureSize);
-        (*Shape)->SetIsVisible(TAttribute<bool>(Guide->bVisible));
         AddElement(*Shape);
     }
 }

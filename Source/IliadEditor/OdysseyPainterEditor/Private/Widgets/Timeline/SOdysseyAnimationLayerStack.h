@@ -19,7 +19,7 @@ class FOdysseyPainterEditorAnimationTimelinePosition;
 class UOdysseyAnimation;
 class UOdysseyAnimationPlayer;
 class FOdysseyPainterEditor;
-class UOdysseyPainterEditorGuideCollection;
+class UOdysseyPainterEditorGuideTree;
 
 class SOdysseyAnimationLayerStack
     : public SCompoundWidget
@@ -41,7 +41,7 @@ public:
         SLATE_ATTRIBUTE( TSharedPtr<FOdysseyPainterEditorAnimationTimelinePosition>, TimelinePosition )
         SLATE_ATTRIBUTE( FInt32Range, CustomValidRange)
         /** Guides of the animation, shown as a dope sheet under the layers. Leave unbound to hide the guides section. */
-        SLATE_ATTRIBUTE( UOdysseyPainterEditorGuideCollection*, GuideCollection )
+        SLATE_ATTRIBUTE( UOdysseyPainterEditorGuideTree*, GuideTree )
         SLATE_EVENT(SOdysseyAnimationTimelineOutOfPegsKey::FOnActivateOutOfPegs, OnActivateOutOfPegs)
         SLATE_EVENT(FSimpleDelegate, OnInactivateOutOfPegs)
         SLATE_EVENT(SOdysseyAnimationTimelineOutOfPegsKey::FOnIsOutOfPegsChecked, OnIsOutOfPegsChecked)
@@ -95,7 +95,7 @@ private:
     TAttribute<float> mPlaybackFramesPerSecond;
     TAttribute<TSharedPtr<FOdysseyPainterEditorAnimationTimelinePosition>> mTimelinePosition;
     TAttribute<FInt32Range> mCustomValidRange;
-    TAttribute<UOdysseyPainterEditorGuideCollection*> mGuideCollection;
+    TAttribute<UOdysseyPainterEditorGuideTree*> mGuideTree;
     /** Whether the guides dope sheet rows are shown; the section title stays visible. */
     bool mAreGuidesExpanded = false;
     SOdysseyAnimationTimelineOutOfPegsKey::FOnActivateOutOfPegs mOnActivateOutOfPegs;

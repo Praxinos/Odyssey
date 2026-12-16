@@ -4,7 +4,7 @@
 #pragma once
 
 #include "Tools/OdysseyPainterEditorTool.h"
-#include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorGuideTree.h"
 #include "ScopedTransaction.h"
 #include "OdysseyPainterEditorGuideEditTool.generated.h"
 

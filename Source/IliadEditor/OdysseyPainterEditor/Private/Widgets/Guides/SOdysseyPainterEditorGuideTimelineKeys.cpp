@@ -6,7 +6,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "OdysseyPainterEditorAnimationTimelinePosition.h"
-#include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorGuideTree.h"
 #include "Rendering/DrawElements.h"
 #include "ScopedTransaction.h"
 #include "Styling/CoreStyle.h"
@@ -23,7 +23,7 @@ SOdysseyPainterEditorGuideTimelineKeys::~SOdysseyPainterEditorGuideTimelineKeys(
 
 void SOdysseyPainterEditorGuideTimelineKeys::Construct(const FArguments& InArgs)
 {
-    mGuideCollection = InArgs._GuideCollection;
+    mGuideTree = InArgs._GuideTree;
     mTimelinePosition = InArgs._TimelinePosition;
     mCurrentFrame = InArgs._CurrentFrame;
     mRowHeight = InArgs._RowHeight;
@@ -32,9 +32,11 @@ void SOdysseyPainterEditorGuideTimelineKeys::Construct(const FArguments& InArgs)
 
 FVector2D SOdysseyPainterEditorGuideTimelineKeys::ComputeDesiredSize(float InLayoutScaleMultiplier) const
 {
-    const UOdysseyPainterEditorGuideCollection* Collection = mGuideCollection.Get();
-    const int32 RowCount = Collection ? Collection->Guides.Num() : 0;
-    return FVector2D(0.0f, RowCount * mRowHeight);
+    const UOdysseyPainterEditorGuideTree* Tree = mGuideTree.Get();
+    TArray<FOdysseyPainterEditorGuideTreeRow> Rows;
+    if (Tree)
+        Tree->GetExpandedRows(Rows);
+    return FVector2D(0.0f, Rows.Num() * mRowHeight);
 }
 
 //--------------------------------------------------------------------------------------
@@ -42,15 +44,14 @@ FVector2D SOdysseyPainterEditorGuideTimelineKeys::ComputeDesiredSize(float InLay
 
 int32 SOdysseyPainterEditorGuideTimelineKeys::OnPaint(const FPaintArgs& InArgs, const FGeometry& InAllottedGeometry, const FSlateRect& InCullingRect, FSlateWindowElementList& OutDrawElements, int32 InLayerId, const FWidgetStyle& InWidgetStyle, bool bInParentEnabled) const
 {
-    const UOdysseyPainterEditorGuideCollection* Collection = mGuideCollection.Get();
-    if (!Collection || !mTimelinePosition.IsValid())
+    const UOdysseyPainterEditorGuideTree* Tree = mGuideTree.Get();
+    if (!Tree || !mTimelinePosition.IsValid())
         return InLayerId;
 
-    for (int32 RowIndex = 0; RowIndex < Collection->Guides.Num(); ++RowIndex)
-    {
-        if (const UOdysseyPainterEditorGuide* Guide = Collection->Guides[RowIndex])
-            PaintLane(*Guide, RowIndex, InAllottedGeometry, OutDrawElements, InLayerId);
-    }
+    TArray<FOdysseyPainterEditorGuideTreeRow> Rows;
+    Tree->GetExpandedRows(Rows);
+    for (int32 RowIndex = 0; RowIndex < Rows.Num(); ++RowIndex)
+        PaintLane(*Rows[RowIndex].Guide, RowIndex, InAllottedGeometry, OutDrawElements, InLayerId);
 
     return InLayerId + 4;
 }
@@ -250,15 +251,17 @@ void SOdysseyPainterEditorGuideTimelineKeys::EndDrag()
 
 UOdysseyPainterEditorGuide* SOdysseyPainterEditorGuideTimelineKeys::FindGuideAt(float InLocalY) const
 {
-    const UOdysseyPainterEditorGuideCollection* Collection = mGuideCollection.Get();
-    if (!Collection || InLocalY < 0.0f)
+    const UOdysseyPainterEditorGuideTree* Tree = mGuideTree.Get();
+    if (!Tree || InLocalY < 0.0f)
         return nullptr;
 
+    TArray<FOdysseyPainterEditorGuideTreeRow> Rows;
+    Tree->GetExpandedRows(Rows);
     const int32 RowIndex = FMath::FloorToInt32(InLocalY / mRowHeight);
-    if (!Collection->Guides.IsValidIndex(RowIndex))
+    if (!Rows.IsValidIndex(RowIndex))
         return nullptr;
 
-    return Collection->Guides[RowIndex];
+    return Rows[RowIndex].Guide;
 }
 
 int32 SOdysseyPainterEditorGuideTimelineKeys::FindKeyFrameAt(const UOdysseyPainterEditorGuide& InGuide, float InLocalX) const
@@ -428,7 +431,7 @@ bool SOdysseyPainterEditorGuideTimelineKeys::IsKeyInterpolation(TWeakObjectPtr<U
 bool SOdysseyPainterEditorGuideTimelineKeys::CanEditGuide(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide) const
 {
     const UOdysseyPainterEditorGuide* Guide = InGuide.Get();
-    return Guide && !Guide->bLocked;
+    return Guide && !Guide->IsLockedRecursively();
 }
 
 #undef LOCTEXT_NAMESPACE

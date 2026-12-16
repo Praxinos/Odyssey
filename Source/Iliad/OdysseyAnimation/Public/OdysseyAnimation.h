@@ -9,7 +9,7 @@
 #include "OdysseyTextureRenderingAbility.h"
 #include "UObject/SoftObjectPath.h"
 #include "OdysseyPaletteReferencer.h"
-#include "OdysseyPainterEditorGuideCollection.h"
+#include "OdysseyPainterEditorGuideTree.h"
 
 #include "OdysseyAnimation.generated.h"
 
@@ -176,10 +176,10 @@ public:
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;
 
 #if WITH_EDITOR
-    /** Returns this animation's visual guide collection, if one exists. */
-    UOdysseyPainterEditorGuideCollection* GetGuideCollection() const;
-    /** Assigns this animation's visual guide collection. */
-    void SetGuideCollection(UOdysseyPainterEditorGuideCollection* InCollection);
+    /** Returns this animation's visual guide tree, if one exists. */
+    UOdysseyPainterEditorGuideTree* GetGuideTree() const;
+    /** Assigns this animation's visual guide tree. */
+    void SetGuideTree(UOdysseyPainterEditorGuideTree* InTree);
 
     virtual UTexture2D* CreateExportTexture(const FString& iAssetName, const FString& iPackagePath, UClass* iAssetClass, UFactory* iFactory) override;
 #endif
@@ -226,7 +226,7 @@ protected:
 #if WITH_EDITORONLY_DATA
     /** Visual guides drawn over the animation in the painter editor. Editor-only, stripped from cooked builds. */
     UPROPERTY(Instanced)
-    TObjectPtr<UOdysseyPainterEditorGuideCollection> GuideCollection;
+    TObjectPtr<UOdysseyPainterEditorGuideTree> GuideTree;
 #endif
 
     /**

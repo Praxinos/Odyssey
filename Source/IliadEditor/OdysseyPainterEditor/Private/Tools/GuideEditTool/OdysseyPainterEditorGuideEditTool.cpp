@@ -37,7 +37,7 @@ UOdysseyPainterEditorGuide* UOdysseyPainterEditorGuideEditTool::GetGuide() const
 
 bool UOdysseyPainterEditorGuideEditTool::IsActivable() const
 {
-    return Guide && Guide->bVisible && !Guide->bLocked && GetEditor() && GetEditor()->GetSource().IsValid() && Super::IsActivable();
+    return Guide && Guide->IsVisibleRecursively() && !Guide->IsLockedRecursively() && GetEditor() && GetEditor()->GetSource().IsValid() && Super::IsActivable();
 }
 
 void UOdysseyPainterEditorGuideEditTool::Inactivate()
@@ -55,7 +55,7 @@ FText UOdysseyPainterEditorGuideEditTool::GetTooltip() const
 
 void UOdysseyPainterEditorGuideEditTool::BeginHandleDrag(int32 HandleIndex)
 {
-    if (!Guide || !Guide->bVisible || Guide->bLocked || HandleIndex < 0 || HandleIndex >= FOdysseyPainterEditorGuideEditHUD::MaxHandles)
+    if (!Guide || !Guide->IsVisibleRecursively() || Guide->IsLockedRecursively() || HandleIndex < 0 || HandleIndex >= FOdysseyPainterEditorGuideEditHUD::MaxHandles)
         return;
 
     ActiveHandle = HandleIndex;
@@ -87,7 +87,7 @@ void UOdysseyPainterEditorGuideEditTool::EndHandleDrag()
 bool UOdysseyPainterEditorGuideEditTool::OnMouseDown(const FOdysseyPoint& InPointInTexture, const FKey& InKey)
 {
     Super::OnMouseDown(InPointInTexture, InKey);
-    if (InKey != EKeys::LeftMouseButton || !Guide || !Guide->bVisible || Guide->bLocked)
+    if (InKey != EKeys::LeftMouseButton || !Guide || !Guide->IsVisibleRecursively() || Guide->IsLockedRecursively())
         return false;
 
     const FVector2D Position(InPointInTexture.x, InPointInTexture.y);
