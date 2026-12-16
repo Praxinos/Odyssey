@@ -7,7 +7,7 @@
 #include "Components/CanvasPanel.h"
 #include "IAssetTools.h"
 #include "WidgetBlueprint.h"
-#include "WidgetBlueprintOperationUtils.h"
+#include "WidgetBlueprintEditorSubsystem.h"
 
 #include "InteractiveStoryboardScene.h"
 
@@ -26,7 +26,7 @@ UInteractiveStoryboardSceneFactory::FactoryCreateNew( UClass* Class, UObject* In
 {
     // The hierarchy around the content is built natively by the scene: the content only needs a canvas root
     // The registration and the compilation are handled by the calling framework, like for UWidgetBlueprintFactory
-    UWidgetBlueprint* Blueprint = FWidgetBlueprintOperationUtils::CreateWidgetBlueprint( InParent, Name, BPTYPE_Normal, UInteractiveStoryboardScene::StaticClass(), UCanvasPanel::StaticClass(), CallingContext, /* bRegisterAndCompile */ false );
+    UWidgetBlueprint* Blueprint = UWidgetBlueprintEditorSubsystem::CreateWidgetBlueprint( InParent, Name, BPTYPE_Normal, UInteractiveStoryboardScene::StaticClass(), UCanvasPanel::StaticClass(), CallingContext, /* bRegisterAndCompile */ false );
     if( Blueprint )
     {
         Blueprint->SetFlags( Flags );

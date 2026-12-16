@@ -4,6 +4,7 @@
 #include "InteractiveStoryboardBoardAssetTypeActions.h"
 
 #include "InteractiveStoryboardBoard.h"
+#include "InteractiveStoryboardBoardEditorModule.h"
 
 #define LOCTEXT_NAMESPACE "InteractiveStoryboardBoardAssetTypeActions"
 
@@ -46,6 +47,22 @@ FInteractiveStoryboardBoardAssetTypeActions::GetSubMenus() const //override
 {
     static const TArray<FText> SubMenus { LOCTEXT( "sub-menu.interactive-storyboard", "Interactive Storyboard" ) };
     return SubMenus;
+}
+
+void
+FInteractiveStoryboardBoardAssetTypeActions::OpenAssetEditor( const TArray<UObject*>& InObjects, TSharedPtr<IToolkitHost> EditWithinLevelEditor ) //override
+{
+    const EToolkitMode::Type Mode = EditWithinLevelEditor.IsValid() ? EToolkitMode::WorldCentric : EToolkitMode::Standalone;
+    IInteractiveStoryboardBoardEditorModule& BoardEditorModule = IInteractiveStoryboardBoardEditorModule::Get();
+
+    // One editor per board
+    for( UObject* Object : InObjects )
+    {
+        if( UInteractiveStoryboardBoard* Board = Cast<UInteractiveStoryboardBoard>( Object ) )
+        {
+            BoardEditorModule.OpenBoardEditor( Mode, EditWithinLevelEditor, Board );
+        }
+    }
 }
 
 } // namespace InteractiveStoryboard

@@ -2,10 +2,12 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #include "AssetToolsModule.h"
+#include "Editor.h"
 #include "IAssetTools.h"
 #include "IAssetTypeActions.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/DataValidation.h"
+#include "Subsystems/AssetEditorSubsystem.h"
 #include "UObject/UnrealType.h"
 #include "WidgetBlueprint.h"
 
@@ -459,6 +461,152 @@ FInteractiveStoryboardBoardEditFixupDuplicatedPanelTest::RunTest( const FString&
     TestTrue( TEXT( "The links still lead to the original" ), Board->ResolveLink( BoardValue( TEXT( "Start" ) ) ) == PanelValue( Storyboard.Intro, TEXT( "Enter" ) ) );
 
     Storyboard.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditFixupRenameNodePositionsTest, "Odyssey.InteractiveStoryboard.Board.EditFixup.RenameBoardValueNodePositions", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditFixupRenameNodePositionsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard::Tests;
+
+    FTestStoryboard Storyboard;
+    if( !TestTrue( TEXT( "The test storyboard is created" ), Storyboard.Create() ) )
+    {
+        Storyboard.Destroy();
+        return false;
+    }
+
+    UInteractiveStoryboardBoard* Board = Storyboard.ChapterBoard;
+    Board->SetInputValueNodePosition( TEXT( "Start" ), FIntPoint( 10, 20 ) );
+    Board->SetInputValueNodePosition( TEXT( "Retry" ), FIntPoint( 30, 40 ) );
+    Board->SetOutputValueNodePosition( TEXT( "Win" ), FIntPoint( 50, 60 ) );
+
+    TestTrue( TEXT( "InputValues is edited" ), EditBoardProperty( *Board, TEXT( "InputValues" ), EPropertyChangeType::ValueSet, [Board]() { Board->SetInputValues( { TEXT( "Begin" ), TEXT( "Retry" ) } ); } ) );
+    TestTrue( TEXT( "The node of a renamed input stays at its position" ), Board->GetInputValueNodePosition( TEXT( "Begin" ) ) == TOptional<FIntPoint>( FIntPoint( 10, 20 ) ) );
+    TestFalse( TEXT( "The old name of a renamed input has no position anymore" ), Board->GetInputValueNodePosition( TEXT( "Start" ) ).IsSet() );
+    TestTrue( TEXT( "The node of an unchanged input stays at its position" ), Board->GetInputValueNodePosition( TEXT( "Retry" ) ) == TOptional<FIntPoint>( FIntPoint( 30, 40 ) ) );
+    TestTrue( TEXT( "The rename of an input does not move the nodes of the outputs" ), Board->GetOutputValueNodePosition( TEXT( "Win" ) ) == TOptional<FIntPoint>( FIntPoint( 50, 60 ) ) );
+
+    TestTrue( TEXT( "OutputValues is edited" ), EditBoardProperty( *Board, TEXT( "OutputValues" ), EPropertyChangeType::ValueSet, [Board]() { Board->SetOutputValues( { TEXT( "Victory" ), TEXT( "Lose" ) } ); } ) );
+    TestTrue( TEXT( "The node of a renamed output stays at its position" ), Board->GetOutputValueNodePosition( TEXT( "Victory" ) ) == TOptional<FIntPoint>( FIntPoint( 50, 60 ) ) );
+    TestFalse( TEXT( "The old name of a renamed output has no position anymore" ), Board->GetOutputValueNodePosition( TEXT( "Win" ) ).IsSet() );
+
+    Storyboard.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardRemoveLinksToTest, "Odyssey.InteractiveStoryboard.Board.Links.RemoveLinksTo", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardRemoveLinksToTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard::Tests;
+
+    FTestStoryboard Storyboard;
+    if( !TestTrue( TEXT( "The test storyboard is created" ), Storyboard.Create() ) )
+    {
+        Storyboard.Destroy();
+        return false;
+    }
+
+    UInteractiveStoryboardBoard* Board = Storyboard.ChapterBoard;
+
+    // Combat.Start is reached from the board input Retry, and from Intro.Next
+    const FInteractiveStoryboardEndpoint CombatStart = PanelValue( Storyboard.Combat, TEXT( "Start" ) );
+    TestEqual( TEXT( "The links of all the sources leading to the target are removed" ), Board->RemoveLinksTo( CombatStart ), 2 );
+    TestEqual( TEXT( "The links leading to other targets are kept" ), Board->GetLinks().Num(), 5 );
+    TestFalse( TEXT( "No link leads to the target anymore" ), Board->GetLinks().ContainsByPredicate( [&CombatStart]( const FInteractiveStoryboardLink& Link ) { return Link.Target == CombatStart; } ) );
+
+    // Combat.Won is a source: it is the target of no link
+    TestEqual( TEXT( "A source is not a target: nothing is removed" ), Board->RemoveLinksTo( PanelValue( Storyboard.Combat, TEXT( "Won" ) ) ), 0 );
+    TestEqual( TEXT( "The links are kept when nothing is removed" ), Board->GetLinks().Num(), 5 );
+
+    Storyboard.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardCanLinkTest, "Odyssey.InteractiveStoryboard.Board.Links.CanLink", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardCanLinkTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard::Tests;
+
+    FTestStoryboard Storyboard;
+    if( !TestTrue( TEXT( "The test storyboard is created" ), Storyboard.Create() ) )
+    {
+        Storyboard.Destroy();
+        return false;
+    }
+
+    const UInteractiveStoryboardBoard* Board = Storyboard.ChapterBoard;
+    const FInteractiveStoryboardEndpoint EndEnter = PanelValue( Storyboard.End, TEXT( "Enter" ) );
+
+    TestTrue( TEXT( "Board input -> panel input" ), Board->CanLink( BoardValue( TEXT( "Start" ) ), EndEnter ) );
+    TestTrue( TEXT( "Panel output -> panel input" ), Board->CanLink( PanelValue( Storyboard.Intro, TEXT( "Next" ) ), EndEnter ) );
+    TestTrue( TEXT( "Panel output -> board output" ), Board->CanLink( PanelValue( Storyboard.Intro, TEXT( "Next" ) ), BoardValue( TEXT( "Win" ) ) ) );
+
+    /** An invalid link, and the reason it must be refused with. */
+    struct FInvalidLink
+    {
+        const TCHAR* Description;
+        FInteractiveStoryboardEndpoint Source;
+        FInteractiveStoryboardEndpoint Target;
+        const TCHAR* ExpectedReason;
+    };
+
+    const TArray<FInvalidLink> InvalidLinks {
+        { TEXT( "Output value the panel does not have" ), PanelValue( Storyboard.Intro, TEXT( "Done" ) ), EndEnter, TEXT( "The value 'Done' of panel 'WBP_TestScene' is not an input value of the board, nor an output value of one of its panels" ) },
+        { TEXT( "Panel input used as source" ), EndEnter, BoardValue( TEXT( "Win" ) ), TEXT( "The value 'Enter' of panel 'WBP_TestScene (2)' is not an input value of the board, nor an output value of one of its panels" ) },
+        { TEXT( "Board output used as source" ), BoardValue( TEXT( "Win" ) ), EndEnter, TEXT( "The board value 'Win' is not an input value of the board, nor an output value of one of its panels" ) },
+        { TEXT( "Board input used as target" ), PanelValue( Storyboard.Intro, TEXT( "Next" ) ), BoardValue( TEXT( "Start" ) ), TEXT( "The board value 'Start' is not an input value of one of the panels of the board, nor an output value of the board" ) },
+        { TEXT( "Panel of another board used as target" ), PanelValue( Storyboard.Intro, TEXT( "Next" ) ), PanelValue( Storyboard.Fight, TEXT( "Enter" ) ), TEXT( "is not an input value of one of the panels of the board, nor an output value of the board" ) },
+    };
+
+    for( const FInvalidLink& InvalidLink : InvalidLinks )
+    {
+        FText Reason;
+        TestFalse( FString::Printf( TEXT( "%s: the link is refused" ), InvalidLink.Description ), Board->CanLink( InvalidLink.Source, InvalidLink.Target, &Reason ) );
+        TestTrue( FString::Printf( TEXT( "%s: the reason tells the invalid end: %s" ), InvalidLink.Description, *Reason.ToString() ), Reason.ToString().Contains( InvalidLink.ExpectedReason ) );
+    }
+
+    Storyboard.Destroy();
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardOpensInBoardEditorTest, "Odyssey.InteractiveStoryboard.Board.AssetTypeActions.OpensInBoardEditor", Odyssey::InteractiveStoryboard::Tests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardOpensInBoardEditorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard::Tests;
+
+    UAssetEditorSubsystem* AssetEditorSubsystem = GEditor ? GEditor->GetEditorSubsystem<UAssetEditorSubsystem>() : nullptr;
+    if( !TestNotNull( TEXT( "The asset editor subsystem exists" ), AssetEditorSubsystem ) )
+        return false;
+
+    UInteractiveStoryboardBoard* Board = NewObject<UInteractiveStoryboardBoard>( CreateTestPackage( TEXT( "Board" ) ), TEXT( "TestBoard" ), RF_Public | RF_Standalone | RF_Transient );
+
+    // Like a double click in the Content Browser
+    TestTrue( TEXT( "The board opens in an editor" ), AssetEditorSubsystem->OpenEditorForAsset( Board ) );
+    IAssetEditorInstance* AssetEditor = AssetEditorSubsystem->FindEditorForAsset( Board, /* bFocusIfOpen */ false );
+    if( TestNotNull( TEXT( "The editor of the board is found" ), AssetEditor ) )
+    {
+        TestEqual( TEXT( "The board opens in the board editor, not in the generic property editor" ), AssetEditor->GetEditorName(), FName( TEXT( "InteractiveStoryboardBoardEditor" ) ) );
+    }
+
+    AssetEditorSubsystem->CloseAllEditorsForAsset( Board );
+    Board->MarkAsGarbage();
     return true;
 }
 
