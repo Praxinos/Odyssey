@@ -13,6 +13,8 @@
 #include "Shapes/OdysseyPainterEditorPerspectiveGuide.h"
 #include "Shapes/OdysseyPainterEditorLineGuide.h"
 #include "Tools/GuideEditTool/OdysseyPainterEditorGuideEditTool.h"
+#include "Framework/Commands/GenericCommands.h"
+#include "Framework/Commands/UICommandList.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Input/DragAndDrop.h"
 #include "IDetailsView.h"
@@ -20,9 +22,10 @@
 #include "Modules/ModuleManager.h"
 #include "OdysseyStyle.h"
 #include "ScopedTransaction.h"
+#include "UObject/Package.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
-#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Text/SInlineEditableTextBlock.h"
 #include "Widgets/Input/SComboButton.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBox.h"
@@ -38,9 +41,10 @@
 
 #define LOCTEXT_NAMESPACE "PainterEditorGuides"
 
-FGuideReorderDragDropOp::FGuideReorderDragDropOp(TWeakObjectPtr<UOdysseyPainterEditorGuide> InGuide)
-    : Guide(InGuide)
+FGuideReorderDragDropOp::FGuideReorderDragDropOp(TConstArrayView<UOdysseyPainterEditorGuide*> InGuides)
 {
+    for (UOdysseyPainterEditorGuide* InGuide : InGuides)
+        Guides.Add(InGuide);
 }
 
 void SOdysseyPainterEditorGuidesPanel::Construct(const FArguments& Args)
@@ -57,13 +61,31 @@ void SOdysseyPainterEditorGuidesPanel::Construct(const FArguments& Args)
     mDetailsView->SetIsPropertyEditingEnabledDelegate(FIsPropertyEditingEnabled::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::IsSelectedGuideEditable));
     mDetailsView->RegisterInstancedCustomPropertyLayout(UOdysseyPainterEditorGuide::StaticClass(), FOnGetDetailCustomizationInstance::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::CreateGuideDetails));
 
+    mCommandList = MakeShared<FUICommandList>();
+    mCommandList->MapAction(FGenericCommands::Get().Duplicate,
+        FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::DuplicateSelectedGuides),
+        FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::HasSelection));
+    mCommandList->MapAction(FGenericCommands::Get().Delete,
+        FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::DeleteSelectedGuides),
+        FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::HasSelection));
+    mCommandList->MapAction(FGenericCommands::Get().Rename,
+        FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::RenameSelectedGuide),
+        FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::IsSingleGuideSelected));
+    mCommandList->MapAction(FGenericCommands::Get().Copy,
+        FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::CopySelectedGuides),
+        FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::HasSelection));
+    mCommandList->MapAction(FGenericCommands::Get().Paste,
+        FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::PasteGuides),
+        FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::CanPasteGuides));
+
     SAssignNew(mTreeView, STreeView<TWeakObjectPtr<UOdysseyPainterEditorGuide>>)
         .TreeItemsSource(&mGuideItems)
-        .SelectionMode(ESelectionMode::Single)
+        .SelectionMode(ESelectionMode::Multi)
         .OnGenerateRow(this, &SOdysseyPainterEditorGuidesPanel::MakeGuideRow)
         .OnGetChildren(this, &SOdysseyPainterEditorGuidesPanel::GetGuideChildren)
         .OnExpansionChanged(this, &SOdysseyPainterEditorGuidesPanel::SetFolderExpansion)
-        .OnSelectionChanged(this, &SOdysseyPainterEditorGuidesPanel::SelectGuide);
+        .OnSelectionChanged(this, &SOdysseyPainterEditorGuidesPanel::SelectGuide)
+        .OnContextMenuOpening(this, &SOdysseyPainterEditorGuidesPanel::MakeGuideContextMenu);
 
     ChildSlot
     [
@@ -139,6 +161,15 @@ void SOdysseyPainterEditorGuidesPanel::Tick(const FGeometry& AllottedGeometry, c
     // The shown geometry follows playback, scrubbing, and edits made in the viewport or the timeline.
     if (TSharedPtr<FOdysseyPainterEditorGuideDetailCustomization> GuideDetails = mGuideDetails.Pin())
         GuideDetails->RefreshState();
+
+    if (mGuidePendingRename.IsValid())
+    {
+        const TWeakPtr<SInlineEditableTextBlock>* NameBoxReference = mNameBoxes.Find(mGuidePendingRename);
+        const TSharedPtr<SInlineEditableTextBlock> NameBox = NameBoxReference ? NameBoxReference->Pin() : nullptr;
+        if (NameBox.IsValid())
+            NameBox->EnterEditingMode();
+        mGuidePendingRename = nullptr;
+    }
 }
 
 TSharedRef<IDetailCustomization> SOdysseyPainterEditorGuidesPanel::CreateGuideDetails()
@@ -219,25 +250,78 @@ void SOdysseyPainterEditorGuidesPanel::AddGuide(UClass* GuideClass)
 
     // Guides at any depth are instanced beneath the tree, which finds their folder when needed.
     UOdysseyPainterEditorGuide* Guide = NewObject<UOdysseyPainterEditorGuide>(Tree, GuideClass, NAME_None, RF_Transactional);
-    // In an animation, a guide always has at least one key, so it shows in the timeline's dope sheet.
-    if (mEditor->GetAnimation())
-        Guide->AddKey(FMath::Max(mEditor->GetDisplayedFrame(), 0));
+    AddMissingKeys(*Guide);
+    InsertNextToSelection(*Tree, { Guide });
+}
 
-    UOdysseyPainterEditorGuide* SelectedGuide = mSelectedGuide.Get();
-    UOdysseyPainterEditorGuideFolder* Parent = Cast<UOdysseyPainterEditorGuideFolder>(SelectedGuide);
-    int32 Index = Parent ? Parent->Children.Num() : Tree->Guides.Num();
-    if (SelectedGuide && !Parent && Tree->Contains(SelectedGuide))
+void SOdysseyPainterEditorGuidesPanel::InsertNextToSelection(UOdysseyPainterEditorGuideTree& InTree, TConstArrayView<UOdysseyPainterEditorGuide*> InGuides)
+{
+    TArray<UOdysseyPainterEditorGuide*> SelectedGuides;
+    GetSelectedGuides(SelectedGuides);
+    UOdysseyPainterEditorGuide* LastSelectedGuide = SelectedGuides.IsEmpty() ? nullptr : SelectedGuides.Last();
+
+    UOdysseyPainterEditorGuideFolder* Parent = Cast<UOdysseyPainterEditorGuideFolder>(LastSelectedGuide);
+    int32 Index = Parent ? Parent->Children.Num() : InTree.Guides.Num();
+    if (LastSelectedGuide && !Parent)
     {
-        Parent = Tree->FindParentFolder(SelectedGuide);
-        Index = Tree->GetChildren(Parent).IndexOfByKey(SelectedGuide) + 1;
+        Parent = InTree.FindParentFolder(LastSelectedGuide);
+        Index = InTree.GetChildren(Parent).IndexOfByKey(LastSelectedGuide) + 1;
     }
-    Tree->InsertGuide(Guide, Parent, Index);
-    Tree->MarkPackageDirty();
+    for (int32 GuideIndex = 0; GuideIndex < InGuides.Num(); ++GuideIndex)
+        InTree.InsertGuide(InGuides[GuideIndex], Parent, Index + GuideIndex);
+    InTree.MarkPackageDirty();
     Refresh();
     if (Parent && mTreeView.IsValid())
         mTreeView->SetItemExpansion(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Parent), true);
-    if (mTreeView.IsValid())
-        mTreeView->SetSelection(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Guide));
+    SelectGuides(InGuides);
+}
+
+void SOdysseyPainterEditorGuidesPanel::GetSelectedGuides(TArray<UOdysseyPainterEditorGuide*>& OutGuides) const
+{
+    const UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
+    if (!Tree || !mTreeView.IsValid())
+        return;
+
+    // The tree view's selection can still hold guides that an undo or a delete just removed: the tree leaves them out.
+    TArray<UOdysseyPainterEditorGuide*> SelectedItems;
+    for (const TWeakObjectPtr<UOdysseyPainterEditorGuide>& Item : mTreeView->GetSelectedItems())
+    {
+        if (UOdysseyPainterEditorGuide* Guide = Item.Get())
+            SelectedItems.Add(Guide);
+    }
+    Tree->GetOutermostInOrder(SelectedItems, OutGuides);
+}
+
+void SOdysseyPainterEditorGuidesPanel::SelectGuides(TConstArrayView<UOdysseyPainterEditorGuide*> InGuides)
+{
+    if (!mTreeView.IsValid())
+        return;
+
+    mTreeView->ClearSelection();
+    for (UOdysseyPainterEditorGuide* Guide : InGuides)
+        mTreeView->SetItemSelection(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Guide), true);
+}
+
+void SOdysseyPainterEditorGuidesPanel::AddMissingKeys(UOdysseyPainterEditorGuide& InGuide) const
+{
+    // In an animation, a guide always has at least one key, so it shows in the timeline's dope sheet.
+    if (!mEditor || !mEditor->GetAnimation())
+        return;
+
+    if (UOdysseyPainterEditorGuideFolder* Folder = Cast<UOdysseyPainterEditorGuideFolder>(&InGuide))
+    {
+        for (UOdysseyPainterEditorGuide* Child : Folder->Children)
+        {
+            if (Child)
+                AddMissingKeys(*Child);
+        }
+        return;
+    }
+
+    TArray<FOdysseyPainterEditorGuideKeyTime> KeyTimes;
+    InGuide.GetKeyTimes(KeyTimes);
+    if (KeyTimes.IsEmpty())
+        InGuide.AddKey(FMath::Max(mEditor->GetDisplayedFrame(), 0));
 }
 
 TSharedRef<ITableRow> SOdysseyPainterEditorGuidesPanel::MakeGuideRow(TWeakObjectPtr<UOdysseyPainterEditorGuide> GuideReference, const TSharedRef<STableViewBase>& OwnerTable)
@@ -258,6 +342,7 @@ TSharedRef<ITableRow> SOdysseyPainterEditorGuidesPanel::MakeGuideRow(TWeakObject
     // one column and only the type icon and the name are indented, by the tree icon placed before the name.
     Row->SetExpanderArrowVisibility(EVisibility::Collapsed);
 
+    TSharedPtr<SInlineEditableTextBlock> NameBox;
     Row->SetContent(
         SNew(SHorizontalBox)
         + SHorizontalBox::Slot().AutoWidth().Padding(2.f)
@@ -304,24 +389,16 @@ TSharedRef<ITableRow> SOdysseyPainterEditorGuidesPanel::MakeGuideRow(TWeakObject
             SNew(SOdysseyPainterEditorGuideTreeIcon, Row)
             .Image(this, &SOdysseyPainterEditorGuidesPanel::GetTypeBrush, Guide)
         ]
-        + SHorizontalBox::Slot().FillWidth(1.f).Padding(2.f)
+        + SHorizontalBox::Slot().FillWidth(1.f).Padding(2.f).VAlign(VAlign_Center)
         [
-            SNew(SEditableTextBox)
+            // As in the layer stack, a click on the name of the only selected guide starts editing it, so the first
+            // click selects the guide and a later one renames it.
+            SAssignNew(NameBox, SInlineEditableTextBlock)
             .Text(this, &SOdysseyPainterEditorGuidesPanel::GetGuideName, Guide)
             .OnTextCommitted(this, &SOdysseyPainterEditorGuidesPanel::RenameGuide, Guide)
-        ]
-        + SHorizontalBox::Slot().AutoWidth().Padding(2.f)
-        [
-            SNew(SButton)
-            .ButtonStyle(&FOdysseyStyle::GetWidgetStyle<FButtonStyle>("SimpleButton.NoPadding"))
-            .ToolTipText(bIsFolder ? LOCTEXT("delete-guide-folder-tooltip", "Delete folder and its content") : LOCTEXT("delete-guide-tooltip", "Delete guide"))
-            .OnClicked(this, &SOdysseyPainterEditorGuidesPanel::DeleteGuide, Guide)
-            [
-                SNew(SImage)
-                .Image(FOdysseyStyle::GetBrush("PainterEditor.Clear16"))
-                .ColorAndOpacity(FSlateColor::UseForeground())
-            ]
+            .IsSelected(Row, &STableRow<TWeakObjectPtr<UOdysseyPainterEditorGuide>>::IsSelectedExclusively)
         ]);
+    mNameBoxes.Add(GuideReference, NameBox);
     return Row;
 }
 
@@ -361,15 +438,14 @@ void SOdysseyPainterEditorGuidesPanel::RestoreFolderExpansion()
 
 TOptional<EItemDropZone> SOdysseyPainterEditorGuidesPanel::CanDropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuideReference)
 {
-    const TSharedPtr<FGuideReorderDragDropOp> Operation = Event.GetOperationAs<FGuideReorderDragDropOp>();
     const UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
-    const UOdysseyPainterEditorGuide* SourceGuide = Operation.IsValid() ? Operation->Guide.Get() : nullptr;
     const UOdysseyPainterEditorGuide* TargetGuide = TargetGuideReference.Get();
-    if (!Tree || !SourceGuide || !TargetGuide || SourceGuide == TargetGuide)
+    if (!Tree || !TargetGuide)
         return TOptional<EItemDropZone>();
 
-    // A folder cannot go inside itself, at any depth.
-    if (Tree->IsInside(TargetGuide, SourceGuide))
+    TArray<UOdysseyPainterEditorGuide*> DraggedGuides;
+    GetDraggedGuides(Event, *Tree, DraggedGuides);
+    if (!CanDropGuidesAt(*Tree, DraggedGuides, *TargetGuide))
         return TOptional<EItemDropZone>();
     // Only folders accept guides onto them.
     if (Zone == EItemDropZone::OntoItem && !TargetGuide->IsA<UOdysseyPainterEditorGuideFolder>())
@@ -379,36 +455,35 @@ TOptional<EItemDropZone> SOdysseyPainterEditorGuidesPanel::CanDropGuide(const FD
 
 FReply SOdysseyPainterEditorGuidesPanel::DropGuide(const FDragDropEvent& Event, EItemDropZone Zone, TWeakObjectPtr<UOdysseyPainterEditorGuide> TargetGuideReference)
 {
-    const TSharedPtr<FGuideReorderDragDropOp> Operation = Event.GetOperationAs<FGuideReorderDragDropOp>();
     UOdysseyPainterEditorGuideTree* Tree = mEditor->GetGuideTree();
-    UOdysseyPainterEditorGuide* SourceGuide = Operation.IsValid() ? Operation->Guide.Get() : nullptr;
     UOdysseyPainterEditorGuide* TargetGuide = TargetGuideReference.Get();
-    if (!SourceGuide || !TargetGuide || !Tree || SourceGuide == TargetGuide || Tree->IsInside(TargetGuide, SourceGuide))
-        return FReply::Unhandled();
-    if (!Tree->Contains(SourceGuide) || !Tree->Contains(TargetGuide))
+    if (!Tree || !TargetGuide || !Tree->Contains(TargetGuide))
         return FReply::Unhandled();
 
-    FScopedTransaction Transaction(LOCTEXT("move-guide-transaction", "Move Guide"));
-    // Removing first means the target's index below already accounts for the source leaving the same folder.
-    Tree->RemoveGuide(SourceGuide);
+    TArray<UOdysseyPainterEditorGuide*> DraggedGuides;
+    GetDraggedGuides(Event, *Tree, DraggedGuides);
+    if (!CanDropGuidesAt(*Tree, DraggedGuides, *TargetGuide))
+        return FReply::Unhandled();
+
+    FScopedTransaction Transaction(DraggedGuides.Num() > 1 ? LOCTEXT("move-guides-transaction", "Move Guides") : LOCTEXT("move-guide-transaction", "Move Guide"));
+    // Removing first means the target's index below already accounts for the dragged guides leaving the same folder.
+    // The target stays in the tree, since it is neither dragged nor inside a dragged folder.
+    for (UOdysseyPainterEditorGuide* DraggedGuide : DraggedGuides)
+        Tree->RemoveGuide(DraggedGuide);
 
     UOdysseyPainterEditorGuideFolder* TargetFolder = Cast<UOdysseyPainterEditorGuideFolder>(TargetGuide);
-    if (Zone == EItemDropZone::OntoItem && TargetFolder)
-    {
-        Tree->InsertGuide(SourceGuide, TargetFolder, TargetFolder->Children.Num());
-    }
-    else
-    {
-        UOdysseyPainterEditorGuideFolder* Parent = Tree->FindParentFolder(TargetGuide);
-        int32 Index = Tree->GetChildren(Parent).IndexOfByKey(TargetGuide);
-        if (Zone == EItemDropZone::BelowItem)
-            ++Index;
-        Tree->InsertGuide(SourceGuide, Parent, Index);
-    }
+    const bool bDropOntoFolder = Zone == EItemDropZone::OntoItem && TargetFolder;
+    UOdysseyPainterEditorGuideFolder* Parent = bDropOntoFolder ? TargetFolder : Tree->FindParentFolder(TargetGuide);
+    int32 Index = bDropOntoFolder ? TargetFolder->Children.Num() : Tree->GetChildren(Parent).IndexOfByKey(TargetGuide);
+    if (Zone == EItemDropZone::BelowItem)
+        ++Index;
+    for (int32 i = 0; i < DraggedGuides.Num(); ++i)
+        Tree->InsertGuide(DraggedGuides[i], Parent, Index + i);
     Tree->MarkPackageDirty();
     Refresh();
-    if (TargetFolder && Zone == EItemDropZone::OntoItem && mTreeView.IsValid())
+    if (bDropOntoFolder && mTreeView.IsValid())
         mTreeView->SetItemExpansion(TargetGuideReference, true);
+    SelectGuides(DraggedGuides);
     return FReply::Handled();
 }
 
@@ -416,21 +491,57 @@ FReply SOdysseyPainterEditorGuidesPanel::BeginGuideDrag(const FGeometry&, const 
 {
     if (!Event.IsMouseButtonDown(EKeys::LeftMouseButton) || !Guide.IsValid())
         return FReply::Unhandled();
-    TSharedRef<FGuideReorderDragDropOp> Operation = MakeShared<FGuideReorderDragDropOp>(Guide);
+
+    // Dragging a selected row moves the whole selection, as in the layer stack. Dragging another row moves only that row.
+    TArray<UOdysseyPainterEditorGuide*> DraggedGuides;
+    if (mTreeView.IsValid() && mTreeView->IsItemSelected(Guide))
+        GetSelectedGuides(DraggedGuides);
+    if (DraggedGuides.IsEmpty())
+        DraggedGuides.Add(Guide.Get());
+
+    TSharedRef<FGuideReorderDragDropOp> Operation = MakeShared<FGuideReorderDragDropOp>(DraggedGuides);
     Operation->Construct();
     return FReply::Handled().BeginDragDrop(Operation);
 }
 
-void SOdysseyPainterEditorGuidesPanel::SelectGuide(TWeakObjectPtr<UOdysseyPainterEditorGuide> Guide, ESelectInfo::Type)
+void SOdysseyPainterEditorGuidesPanel::GetDraggedGuides(const FDragDropEvent& Event, const UOdysseyPainterEditorGuideTree& Tree, TArray<UOdysseyPainterEditorGuide*>& OutGuides) const
 {
-    mSelectedGuide = Guide;
+    const TSharedPtr<FGuideReorderDragDropOp> Operation = Event.GetOperationAs<FGuideReorderDragDropOp>();
+    if (!Operation.IsValid())
+        return;
+    for (const TWeakObjectPtr<UOdysseyPainterEditorGuide>& GuideReference : Operation->Guides)
+    {
+        UOdysseyPainterEditorGuide* Guide = GuideReference.Get();
+        if (Guide && Tree.Contains(Guide))
+            OutGuides.Add(Guide);
+    }
+}
+
+bool SOdysseyPainterEditorGuidesPanel::CanDropGuidesAt(const UOdysseyPainterEditorGuideTree& Tree, TConstArrayView<UOdysseyPainterEditorGuide*> DraggedGuides, const UOdysseyPainterEditorGuide& TargetGuide)
+{
+    if (DraggedGuides.IsEmpty())
+        return false;
+    for (const UOdysseyPainterEditorGuide* DraggedGuide : DraggedGuides)
+    {
+        // A folder cannot go inside itself, at any depth.
+        if (DraggedGuide == &TargetGuide || Tree.IsInside(&TargetGuide, DraggedGuide))
+            return false;
+    }
+    return true;
+}
+
+void SOdysseyPainterEditorGuidesPanel::SelectGuide(TWeakObjectPtr<UOdysseyPainterEditorGuide>, ESelectInfo::Type)
+{
+    // The Details view and the viewport edit show one guide: they follow the selection only while it holds a single one.
+    const TArray<TWeakObjectPtr<UOdysseyPainterEditorGuide>> SelectedItems = mTreeView.IsValid() ? mTreeView->GetSelectedItems() : TArray<TWeakObjectPtr<UOdysseyPainterEditorGuide>>();
+    mSelectedGuide = SelectedItems.Num() == 1 ? SelectedItems[0] : nullptr;
     if (mDetailsView.IsValid())
-        mDetailsView->SetObject(Guide.Get());
+        mDetailsView->SetObject(mSelectedGuide.Get());
     FOdysseyPainterEditor* Editor = mEditor;
     if (Editor && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool())
     {
-        Editor->GetGuideEditTool()->SetGuide(Guide.Get());
-        // The viewport edit stops when the newly selected guide is locked or hidden.
+        Editor->GetGuideEditTool()->SetGuide(mSelectedGuide.Get());
+        // The viewport edit stops when the newly selected guide is locked or hidden, or when several are selected.
         if (!Editor->GetGuideEditTool()->IsActivable())
             Editor->InactivateTemporaryTool();
     }
@@ -438,15 +549,13 @@ void SOdysseyPainterEditorGuidesPanel::SelectGuide(TWeakObjectPtr<UOdysseyPainte
 
 FReply SOdysseyPainterEditorGuidesPanel::ToggleVisibility(UOdysseyPainterEditorGuide* Guide)
 {
-    FOdysseyPainterEditor* Editor = mEditor;
     FScopedTransaction Transaction(LOCTEXT("toggle-guide-visibility-transaction", "Toggle Guide Visibility"));
     Guide->Modify();
     Guide->bVisible = !Guide->bVisible;
     Guide->MarkPackageDirty();
     Refresh();
     // Hiding a folder also hides the guide being edited when it is inside.
-    if (Editor && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool() && !Editor->GetGuideEditTool()->IsActivable())
-        Editor->InactivateTemporaryTool();
+    StopHiddenGuideEditing();
     return FReply::Handled();
 }
 
@@ -492,17 +601,222 @@ EOdysseyPainterEditorGuideSnapping SOdysseyPainterEditorGuidesPanel::GetNextSnap
     return EOdysseyPainterEditorGuideSnapping::Off;
 }
 
-FReply SOdysseyPainterEditorGuidesPanel::DeleteGuide(UOdysseyPainterEditorGuide* Guide)
+TSharedPtr<SWidget> SOdysseyPainterEditorGuidesPanel::MakeGuideContextMenu()
 {
-    if (UOdysseyPainterEditorGuideTree* Tree = mEditor->GetGuideTree())
+    // A right click on a row selects it first. Entries that need a selection are disabled without one.
+    FMenuBuilder MenuBuilder(true, mCommandList);
+    MenuBuilder.AddMenuEntry(FGenericCommands::Get().Rename);
+    MenuBuilder.AddMenuEntry(FGenericCommands::Get().Duplicate);
+    MenuBuilder.AddMenuEntry(FGenericCommands::Get().Delete);
+    MenuBuilder.AddSeparator();
+    MenuBuilder.AddMenuEntry(FGenericCommands::Get().Copy);
+    MenuBuilder.AddMenuEntry(FGenericCommands::Get().Paste);
+    MenuBuilder.AddSeparator();
+    MenuBuilder.AddMenuEntry(
+        LOCTEXT("group-guide", "Group into Folder"),
+        LOCTEXT("group-guide-tooltip", "Puts the selected guides in a new folder"),
+        FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.FolderClosed"),
+        FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::GroupSelectedGuides), FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::HasSelection)));
+    MenuBuilder.AddMenuEntry(
+        LOCTEXT("ungroup-guide-folder", "Ungroup Folder"),
+        LOCTEXT("ungroup-guide-folder-tooltip", "Replaces the folder with its content"),
+        FSlateIcon(),
+        FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::UngroupSelectedFolder), FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::IsFolderSelected)));
+    MenuBuilder.AddSeparator();
+    MenuBuilder.AddMenuEntry(
+        LOCTEXT("show-only-guide", "Show Only Selected"),
+        LOCTEXT("show-only-guide-tooltip", "Hides every guide that is not selected"),
+        FSlateIcon(),
+        FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::ShowOnlySelectedGuides), FCanExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::HasSelection)));
+    MenuBuilder.AddMenuEntry(
+        LOCTEXT("show-all-guides", "Show All"),
+        LOCTEXT("show-all-guides-tooltip", "Shows every guide and folder"),
+        FSlateIcon(),
+        FUIAction(FExecuteAction::CreateSP(this, &SOdysseyPainterEditorGuidesPanel::ShowAllGuides)));
+    return MenuBuilder.MakeWidget();
+}
+
+bool SOdysseyPainterEditorGuidesPanel::HasSelection() const
+{
+    TArray<UOdysseyPainterEditorGuide*> SelectedGuides;
+    GetSelectedGuides(SelectedGuides);
+    return !SelectedGuides.IsEmpty();
+}
+
+bool SOdysseyPainterEditorGuidesPanel::IsSingleGuideSelected() const
+{
+    return mSelectedGuide.IsValid();
+}
+
+bool SOdysseyPainterEditorGuidesPanel::IsFolderSelected() const
+{
+    return mSelectedGuide.IsValid() && mSelectedGuide->IsA<UOdysseyPainterEditorGuideFolder>();
+}
+
+bool SOdysseyPainterEditorGuidesPanel::CanPasteGuides() const
+{
+    // Pasting into an asset that cannot hold guides does nothing.
+    return !GuideClipboard.IsEmpty() && mEditor;
+}
+
+void SOdysseyPainterEditorGuidesPanel::RenameSelectedGuide()
+{
+    mGuidePendingRename = mSelectedGuide;
+}
+
+void SOdysseyPainterEditorGuidesPanel::CopySelectedGuides()
+{
+    TArray<UOdysseyPainterEditorGuide*> SelectedGuides;
+    GetSelectedGuides(SelectedGuides);
+    if (SelectedGuides.IsEmpty())
+        return;
+
+    for (UOdysseyPainterEditorGuide* Copy : GuideClipboard)
+        Copy->RemoveFromRoot();
+    GuideClipboard.Reset();
+    // The copies are transient: they are never saved, and Paste copies them again into the target tree.
+    for (const UOdysseyPainterEditorGuide* Guide : SelectedGuides)
     {
-        FScopedTransaction Transaction(LOCTEXT("delete-guide-transaction", "Delete Guide"));
-        // Refresh() stops the viewport edit and clears the selection when they were inside the deleted folder.
-        Tree->RemoveGuide(Guide);
-        Tree->MarkPackageDirty();
+        UOdysseyPainterEditorGuide* Copy = UOdysseyPainterEditorGuideTree::CopyGuide(*Guide, GetTransientPackage());
+        Copy->AddToRoot();
+        GuideClipboard.Add(Copy);
     }
+}
+
+void SOdysseyPainterEditorGuidesPanel::PasteGuides()
+{
+    if (GuideClipboard.IsEmpty() || !mEditor)
+        return;
+
+    FScopedTransaction Transaction(LOCTEXT("paste-guide-transaction", "Paste Guides"));
+    UOdysseyPainterEditorGuideTree* Tree = mEditor->FindOrCreateGuideTree();
+    if (!Tree)
+        return;
+
+    TArray<UOdysseyPainterEditorGuide*> Guides;
+    for (const UOdysseyPainterEditorGuide* Copy : GuideClipboard)
+    {
+        UOdysseyPainterEditorGuide* Guide = UOdysseyPainterEditorGuideTree::CopyGuide(*Copy, Tree);
+        AddMissingKeys(*Guide);
+        Guides.Add(Guide);
+    }
+    InsertNextToSelection(*Tree, Guides);
+}
+
+void SOdysseyPainterEditorGuidesPanel::GroupSelectedGuides()
+{
+    UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
+    TArray<UOdysseyPainterEditorGuide*> SelectedGuides;
+    GetSelectedGuides(SelectedGuides);
+    if (!Tree || SelectedGuides.IsEmpty())
+        return;
+
+    FScopedTransaction Transaction(LOCTEXT("group-guide-transaction", "Group Guides"));
+    UOdysseyPainterEditorGuideFolder* Folder = Tree->GroupGuides(SelectedGuides);
+    if (!Folder)
+        return;
+
+    Tree->MarkPackageDirty();
     Refresh();
-    return FReply::Handled();
+    if (mTreeView.IsValid())
+        mTreeView->SetItemExpansion(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Folder), true);
+    SelectGuides({ Folder });
+}
+
+void SOdysseyPainterEditorGuidesPanel::UngroupSelectedFolder()
+{
+    UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
+    UOdysseyPainterEditorGuideFolder* Folder = Cast<UOdysseyPainterEditorGuideFolder>(mSelectedGuide.Get());
+    if (!Tree || !Folder)
+        return;
+
+    FScopedTransaction Transaction(LOCTEXT("ungroup-guide-folder-transaction", "Ungroup Folder"));
+    if (!Tree->UngroupFolder(Folder))
+        return;
+
+    // The folder may have been hiding or locking its content: ungrouped guides follow their own state again.
+    Tree->MarkPackageDirty();
+    Refresh();
+}
+
+void SOdysseyPainterEditorGuidesPanel::ShowOnlySelectedGuides()
+{
+    UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
+    TArray<UOdysseyPainterEditorGuide*> SelectedGuides;
+    GetSelectedGuides(SelectedGuides);
+    if (!Tree || SelectedGuides.IsEmpty())
+        return;
+
+    FScopedTransaction Transaction(LOCTEXT("show-only-guide-transaction", "Show Only Selected Guides"));
+    Tree->ShowOnly(SelectedGuides);
+    Tree->MarkPackageDirty();
+    Refresh();
+    StopHiddenGuideEditing();
+}
+
+void SOdysseyPainterEditorGuidesPanel::ShowAllGuides()
+{
+    UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
+    if (!Tree)
+        return;
+
+    FScopedTransaction Transaction(LOCTEXT("show-all-guides-transaction", "Show All Guides"));
+    Tree->ShowAll();
+    Tree->MarkPackageDirty();
+    Refresh();
+}
+
+void SOdysseyPainterEditorGuidesPanel::StopHiddenGuideEditing()
+{
+    FOdysseyPainterEditor* Editor = mEditor;
+    if (Editor && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool() && !Editor->GetGuideEditTool()->IsActivable())
+        Editor->InactivateTemporaryTool();
+}
+
+void SOdysseyPainterEditorGuidesPanel::DuplicateSelectedGuides()
+{
+    UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
+    TArray<UOdysseyPainterEditorGuide*> SelectedGuides;
+    GetSelectedGuides(SelectedGuides);
+    if (!Tree || SelectedGuides.IsEmpty())
+        return;
+
+    FScopedTransaction Transaction(LOCTEXT("duplicate-guide-transaction", "Duplicate Guides"));
+    TArray<UOdysseyPainterEditorGuide*> Copies;
+    for (UOdysseyPainterEditorGuide* Guide : SelectedGuides)
+    {
+        if (UOdysseyPainterEditorGuide* Copy = Tree->DuplicateGuide(Guide))
+            Copies.Add(Copy);
+    }
+
+    Tree->MarkPackageDirty();
+    Refresh();
+    SelectGuides(Copies);
+}
+
+void SOdysseyPainterEditorGuidesPanel::DeleteSelectedGuides()
+{
+    UOdysseyPainterEditorGuideTree* Tree = mEditor ? mEditor->GetGuideTree() : nullptr;
+    TArray<UOdysseyPainterEditorGuide*> SelectedGuides;
+    GetSelectedGuides(SelectedGuides);
+    if (!Tree || SelectedGuides.IsEmpty())
+        return;
+
+    FScopedTransaction Transaction(LOCTEXT("delete-guides-transaction", "Delete Guides"));
+    for (UOdysseyPainterEditorGuide* Guide : SelectedGuides)
+        Tree->RemoveGuide(Guide);
+    Tree->MarkPackageDirty();
+    mTreeView->ClearSelection();
+    // Refresh() stops the viewport edit when its guide was among the deleted ones.
+    Refresh();
+}
+
+FReply SOdysseyPainterEditorGuidesPanel::OnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+    // Reached when the tree has the focus and does not use the key; a name being edited keeps its own Delete key.
+    if (mCommandList.IsValid() && mCommandList->ProcessCommandBindings(InKeyEvent))
+        return FReply::Handled();
+    return SCompoundWidget::OnKeyDown(InGeometry, InKeyEvent);
 }
 
 FReply SOdysseyPainterEditorGuidesPanel::ToggleViewportEditing()
@@ -654,14 +968,14 @@ void SOdysseyPainterEditorGuidesPanel::Refresh()
     if (GuideEditTool && Editor->GetCurrentTemporaryTool() == GuideEditTool && (!Tree || !Tree->Contains(GuideEditTool->GetGuide())))
         Editor->InactivateTemporaryTool();
 
-    // So may the selected guide.
-    if (mSelectedGuide.IsValid() && (!Tree || !Tree->Contains(mSelectedGuide.Get())))
+    // So may the selected guides. Deselecting them updates the Details view through SelectGuide.
+    if (mTreeView.IsValid())
     {
-        mSelectedGuide = nullptr;
-        if (mTreeView.IsValid())
-            mTreeView->ClearSelection();
-        if (mDetailsView.IsValid())
-            mDetailsView->SetObject(nullptr);
+        for (const TWeakObjectPtr<UOdysseyPainterEditorGuide>& Item : mTreeView->GetSelectedItems())
+        {
+            if (!Tree || !Tree->Contains(Item.Get()))
+                mTreeView->SetItemSelection(Item, false);
+        }
     }
 
     RestoreFolderExpansion();

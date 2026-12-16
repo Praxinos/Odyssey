@@ -47,6 +47,8 @@ public:
     void GetVisibleGuides(TArray<UOdysseyPainterEditorGuide*>& OutGuides) const;
     /** Appends the guides and folders that a collapsed folder does not hide, depth first in display order. */
     void GetExpandedRows(TArray<FOdysseyPainterEditorGuideTreeRow>& OutRows) const;
+    /** Appends the guides of InGuides that are in the tree, in display order, leaving out those inside a folder of InGuides. */
+    void GetOutermostInOrder(TConstArrayView<UOdysseyPainterEditorGuide*> InGuides, TArray<UOdysseyPainterEditorGuide*>& OutGuides) const;
     /** Whether InGuide is in the tree, at any depth. */
     bool Contains(const UOdysseyPainterEditorGuide* InGuide) const;
     /** Returns the folder holding InGuide, or null if InGuide is at the root or not in the tree. */
@@ -62,12 +64,30 @@ public:
     bool RemoveGuide(UOdysseyPainterEditorGuide* InGuide);
     /** Inserts InGuide at InIndex among the children of InFolder, or among the root guides for a null folder. */
     void InsertGuide(UOdysseyPainterEditorGuide* InGuide, UOdysseyPainterEditorGuideFolder* InFolder, int32 InIndex);
+    /** Inserts a copy of InGuide, with the copied content of a folder, just after it. Returns the copy, or null if InGuide is not in the tree. */
+    UOdysseyPainterEditorGuide* DuplicateGuide(UOdysseyPainterEditorGuide* InGuide);
+    /**
+     * Puts InGuides in a new folder, in their order, at the place of the first one. InGuides come from GetOutermostInOrder.
+     * Returns the folder, or null if InGuides is empty.
+     */
+    UOdysseyPainterEditorGuideFolder* GroupGuides(TConstArrayView<UOdysseyPainterEditorGuide*> InGuides);
+    /** Replaces InFolder with its content, in the same order. Returns false if InFolder is not in the tree. */
+    bool UngroupFolder(UOdysseyPainterEditorGuideFolder* InFolder);
+    /** Hides every guide and folder except InGuides, their content and their folders, which are shown. */
+    void ShowOnly(TConstArrayView<UOdysseyPainterEditorGuide*> InGuides);
+    /** Shows every guide and folder. */
+    void ShowAll();
+
+    /** Copies InGuide beneath InOuter, and the content of a folder recursively. The copy is not inserted in any tree. */
+    static UOdysseyPainterEditorGuide* CopyGuide(const UOdysseyPainterEditorGuide& InGuide, UObject* InOuter);
 
     /** Root guides and folders in display order. */
     UPROPERTY(EditAnywhere, Instanced, Category="Guides")
     TArray<TObjectPtr<UOdysseyPainterEditorGuide>> Guides;
 
 private:
+    /** Sets InGuide's own visibility, recording undo only when it changes. */
+    static void SetGuideVisibility(UOdysseyPainterEditorGuide& InGuide, bool bInVisible);
     /** Visits InGuides and their folders' children depth first, as VisitGuides does. Returns false once InVisitor asked to stop. */
     static bool VisitGuideArray(const TArray<TObjectPtr<UOdysseyPainterEditorGuide>>& InGuides, int32 InDepth, TFunctionRef<EOdysseyPainterEditorGuideVisit(UOdysseyPainterEditorGuide&, int32)> InVisitor);
     /** Records undo for a change to the children of InFolder, or of the root for a null folder. */
