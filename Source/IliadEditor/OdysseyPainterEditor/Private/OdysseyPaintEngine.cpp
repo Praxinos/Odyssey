@@ -117,7 +117,7 @@ FOdysseyPaintEngine::Update(const FOdysseyBlendParameters& iBlendParameters)
 
     if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
     {
-        UpdateLegacy(**BlockEdit, iBlendParameters);
+        UpdateBlock(**BlockEdit, iBlendParameters);
     }
     else
     {
@@ -145,7 +145,7 @@ FOdysseyPaintEngine::Commit(const FOdysseyBlendParameters& iBlendParameters)
     if (const TSharedRef<FOdysseyRasterBlockEdit>* BlockEdit = CurrentEdit.TryGet<TSharedRef<FOdysseyRasterBlockEdit>>())
     {
         const TSharedRef<FOdysseyRasterBlockEdit> Edit = *BlockEdit;
-        return CommitLegacy(Edit, iBlendParameters);
+        return CommitBlock(Edit, iBlendParameters);
     }
 
     const TSharedRef<FOdysseyStrokeEdit> Edit = CurrentEdit.Get<TSharedRef<FOdysseyStrokeEdit>>();
@@ -285,7 +285,7 @@ FOdysseyPaintEngine::ReleaseEdit()
 }
 
 void
-FOdysseyPaintEngine::UpdateLegacy(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters)
+FOdysseyPaintEngine::UpdateBlock(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters)
 {
     //If blend parameters are different from the previous one used
     //Force refreshing all edited tiles, instead of just newly edited tiles
@@ -418,9 +418,9 @@ FOdysseyPaintEngine::MarkStrokeChanges(FOdysseyStrokeEdit& StrokeEdit, const FOd
 }
 
 bool
-FOdysseyPaintEngine::CommitLegacy(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters)
+FOdysseyPaintEngine::CommitBlock(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters)
 {
-    UpdateLegacy(*BlockEdit, BlendParameters);
+    UpdateBlock(*BlockEdit, BlendParameters);
     mPreviousBlendParameters = BlendParameters;
 
     UnbindBeforeRedoUndo();
@@ -437,7 +437,7 @@ FOdysseyPaintEngine::CommitStroke(const TSharedRef<FOdysseyStrokeEdit>& StrokeEd
     mPreviousBlendParameters = BlendParameters;
 
     UnbindBeforeRedoUndo();
-    //As in CommitLegacy()
+    //As in CommitBlock()
     CurrentEdit.Emplace<FEmptyVariantState>();
     const FOdysseyBlendSettings Blend = UE::Odyssey::PaintEngine::Private::MakeBlendSettings(BlendParameters);
     //The compose copies what it uploads: the paint block can be cleared after

@@ -110,7 +110,7 @@ private:
     void ReleaseEdit();
 
     /** Composes the original pixels of a block edit with the stroke, for the invalid areas and, when the blend changed, every edited area. */
-    void UpdateLegacy(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
+    void UpdateBlock(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
 
     /** Composes the original pixels with the stroke into the working block, for the invalid areas. */
     bool UpdateEditedBlock(FOdysseyRasterBlockEdit& BlockEdit, const FOdysseyBlendParameters& iBlendParameters);
@@ -125,7 +125,7 @@ private:
     void MarkStrokeChanges(FOdysseyStrokeEdit& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
 
     /** Updates a block edit, then writes it into the content. */
-    bool CommitLegacy(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
+    bool CommitBlock(const TSharedRef<FOdysseyRasterBlockEdit>& BlockEdit, const FOdysseyBlendParameters& BlendParameters);
 
     /** Composes every change of the stroke into a stroke edit, then writes it into the content; the paint block is cleared after. */
     bool CommitStroke(const TSharedRef<FOdysseyStrokeEdit>& StrokeEdit, const FOdysseyBlendParameters& BlendParameters);
