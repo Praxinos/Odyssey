@@ -44,172 +44,130 @@ IOdysseyTextureRenderingAbility::RenderRectAtPosition_Implementation(UTextureRen
 void
 IOdysseyTextureRenderingAbility::RenderRectAtRect_Implementation(UTextureRenderTarget2D* iRenderTarget, const FIntRect& iSrcRect, const FIntRect& iDstRect) const
 {
-    Render_GameThread(iRenderTarget, EOdysseyRenderingType::Render, iSrcRect, iDstRect);
+    Render_GameThread(iRenderTarget, FOdysseyRenderContext(), iSrcRect, iDstRect);
 }
 
 //---
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FOdysseyRenderContext* RenderContext) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext) const
 {
-    FIntRect defaultRect = GetDefaultRenderRect();
-    Render_GameThread(iRenderTarget, iType, defaultRect, defaultRect, RenderContext);
+    const FIntRect DefaultRect = GetDefaultRenderRect();
+    RenderToTarget(RenderTarget, RenderContext, DefaultRect, DefaultRect, ERenderScaling::None);
 }
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntPoint& iPos, const FOdysseyRenderContext* RenderContext) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect) const
 {
-    Render_GameThread(iRenderTarget, iType, iSrcRect, FIntRect(iPos.X, iPos.Y, iPos.X + iSrcRect.Width(), iPos.Y + iSrcRect.Height()), RenderContext);
+    RenderToTarget(RenderTarget, RenderContext, SourceRect, SourceRect, ERenderScaling::None);
 }
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FOdysseyRenderContext* RenderContext) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect, const FIntPoint& Position) const
 {
-    Render_GameThread(iRenderTarget, iType, iSrcRect, iSrcRect, RenderContext);
+    const FIntRect DestinationRect(Position, Position + SourceRect.Size());
+    RenderToTarget(RenderTarget, RenderContext, SourceRect, DestinationRect, ERenderScaling::None);
 }
 
 void
-IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, const FOdysseyRenderContext* RenderContext) const
+IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect, const FIntRect& DestinationRect) const
 {
-    const EShaderPlatform shaderPlatform = iRenderTarget->GetWorld() ? GetFeatureLevelShaderPlatform( iRenderTarget->GetWorld()->GetFeatureLevel() ) : GMaxRHIShaderPlatform;
-
-    IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
-    FOdysseyRenderContext Request = RenderContext ? *RenderContext : FOdysseyRenderContext();
-    Request.Type = iType;
-    if (!BuildRenderFunction(Request, renderFunction))
-    {
-        ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
-            [this, iRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
-            {
-                FRDGBuilder graphBuilder(RHICmdList);
-
-                FRDGTextureRef destinationTexture = iRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture( graphBuilder );
-                AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, iDstRect);
-
-                graphBuilder.Execute();
-            }
-        );
-        return;
-    }
-
-    checkf(iRenderTarget, TEXT( "Render_GameThread::iRenderTarget is Null" ))
-    checkf(iRenderTarget->GameThread_GetRenderTargetResource(), TEXT( "Render_GameThread::GetRenderTargetResource is Null" ))
-
-    ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
-        [this, renderFunction, iRenderTarget, shaderPlatform, iSrcRect, iDstRect](FRHICommandListImmediate& RHICmdList)
-        {
-            FRDGBuilder graphBuilder(RHICmdList);
-
-            FRDGTextureRef destinationTexture = iRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture( graphBuilder );
-
-            //ensure the render target is cleared
-            //this ensures that, if there is nothing to render the result will be a fully transparent texture
-            AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, iDstRect);
-
-            renderFunction(
-                graphBuilder,
-                shaderPlatform,
-                destinationTexture,
-                iSrcRect,
-                iDstRect,
-                FMatrix::Identity
-            );
-
-            graphBuilder.Execute();
-        }
-    );
+    RenderToTarget(RenderTarget, RenderContext, SourceRect, DestinationRect, ERenderScaling::None);
 }
 
 //---
 
 void
-IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FOdysseyRenderContext* RenderContext) const
+IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext) const
 {
-    FIntRect srcDefaultRect = GetDefaultRenderRect();
-    FIntRect dstDefaultRect( 0, 0, iRenderTarget->SizeX, iRenderTarget->SizeY );
-    RenderAndResize_GameThread(iRenderTarget, iType, srcDefaultRect, dstDefaultRect, RenderContext);
+    checkf(RenderTarget, TEXT("RenderAndResize_GameThread: the render target is null"));
+    const FIntRect SourceRect = GetDefaultRenderRect();
+    const FIntRect DestinationRect(0, 0, RenderTarget->SizeX, RenderTarget->SizeY);
+    RenderToTarget(RenderTarget, RenderContext, SourceRect, DestinationRect, ERenderScaling::Scale);
 }
 
 void
-IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* iDstRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, const FOdysseyRenderContext* RenderContext) const
+IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect, const FIntRect& DestinationRect) const
 {
-    const EShaderPlatform shaderPlatform = iDstRenderTarget->GetWorld() ? GetFeatureLevelShaderPlatform( iDstRenderTarget->GetWorld()->GetFeatureLevel() ) : GMaxRHIShaderPlatform;
-    const ERHIFeatureLevel::Type featureLevel = iDstRenderTarget->GetWorld() ? iDstRenderTarget->GetWorld()->GetFeatureLevel() : GMaxRHIFeatureLevel;
+    RenderToTarget(RenderTarget, RenderContext, SourceRect, DestinationRect, ERenderScaling::Scale);
+}
 
-    IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
-    FOdysseyRenderContext Request = RenderContext ? *RenderContext : FOdysseyRenderContext();
-    Request.Type = iType;
-    if (!BuildRenderFunction(Request, renderFunction))
+//---
+
+void
+IOdysseyTextureRenderingAbility::RenderToTarget(TNotNull<UTextureRenderTarget2D*> RenderTarget, const FOdysseyRenderContext& RenderContext,
+    FIntRect SourceRect, FIntRect DestinationRect, ERenderScaling Scaling) const
+{
+    checkf(RenderTarget->GameThread_GetRenderTargetResource(), TEXT("RenderToTarget: the render target has no resource"));
+
+    ERHIFeatureLevel::Type FeatureLevel = GMaxRHIFeatureLevel;
+    EShaderPlatform ShaderPlatform = GMaxRHIShaderPlatform;
+    const UWorld* World = RenderTarget->GetWorld();
+    if (World != nullptr)
     {
-        ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
-            [this, iDstRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
-            {
-                FRDGBuilder graphBuilder(RHICmdList);
-
-                FRDGTextureRef destinationTexture = iDstRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture( graphBuilder );
-                AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, iDstRect);
-
-                graphBuilder.Execute();
-            }
-        );
-        return;
+        FeatureLevel = World->GetFeatureLevel();
+        ShaderPlatform = GetFeatureLevelShaderPlatform(FeatureLevel);
     }
 
-    ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
-        [this, renderFunction, iDstRenderTarget, shaderPlatform, featureLevel, iSrcRect, iDstRect](FRHICommandListImmediate& RHICmdList)
+    // An empty render function leaves the destination rect cleared: the result is a fully transparent area.
+    FRenderFunction RenderFunction;
+    BuildRenderFunction(RenderContext, RenderFunction);
+
+    ENQUEUE_RENDER_COMMAND(OdysseyRenderToTarget)(
+        [RenderFunction = MoveTemp(RenderFunction), RenderTarget, ShaderPlatform, FeatureLevel, SourceRect, DestinationRect, Scaling](
+            FRHICommandListImmediate& RHICmdList
+        ) -> void
         {
-            FRDGBuilder graphBuilder( RHICmdList );
+            FRDGBuilder GraphBuilder(RHICmdList);
+            FTextureRenderTargetResource* RenderTargetResource = RenderTarget->GetRenderTargetResource();
+            FRDGTextureRef Destination = RenderTargetResource->GetRenderTargetTexture(GraphBuilder);
+            AddClearRenderTargetPass(GraphBuilder, Destination, FLinearColor::Transparent, DestinationRect);
 
-            FRDGTextureRef destinationTexture = graphBuilder.RegisterExternalTexture(
-                CreateRenderTarget(
-                    iDstRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture(),
-                    TEXT( "UOdysseyAnimationCellThumbnailRenderer::destinationTexture" )
-                )
-            );
+            if (!RenderFunction)
+            {
+                GraphBuilder.Execute();
+                return;
+            }
 
-            AddClearRenderTargetPass( graphBuilder, destinationTexture, FLinearColor::Transparent, iDstRect );
+            if (Scaling == ERenderScaling::None)
+            {
+                RenderFunction(GraphBuilder, ShaderPlatform, Destination, SourceRect, DestinationRect, FMatrix::Identity);
+            }
+            else
+            {
+                // Mipmaps filter the reduction.
+                const int32 LargestSide = FMath::Max(SourceRect.Width(), SourceRect.Height());
+                const uint8 MipCount = FMath::CeilLogTwo(LargestSide);
+                const FRDGTextureDesc SourceDesc = FRDGTextureDesc::Create2D(
+                    SourceRect.Size(),
+                    Destination->Desc.Format,
+                    FClearValueBinding::Transparent,
+                    ETextureCreateFlags::ShaderResource | ETextureCreateFlags::RenderTargetable,
+                    MipCount
+                );
+                FRDGTextureRef Source = GraphBuilder.CreateTexture(SourceDesc, TEXT("Odyssey.RenderToTarget.Source"));
+                RenderFunction(GraphBuilder, ShaderPlatform, Source, SourceRect, SourceRect, FMatrix::Identity);
+                FGenerateMips::Execute(GraphBuilder, FeatureLevel, Source);
+                FOdysseyBlendShader::BlendRect(
+                    GraphBuilder,
+                    ShaderPlatform,
+                    Destination,
+                    Source,
+                    Destination,
+                    SourceRect,
+                    DestinationRect,
+                    FMatrix::Identity,
+                    EOdysseyColorBlendMode::Normal,
+                    EOdysseyAlphaBlendMode::Normal,
+                    1.0f,
+                    EOdysseyAntiAliasing::Anisotropic
+                );
+            }
 
-            FRDGTextureDesc renderTextureDesc = FRDGTextureDesc::Create2D(
-                iSrcRect.Size(),
-                destinationTexture->Desc.Format,
-                FClearValueBinding::Transparent,
-                ETextureCreateFlags::ShaderResource | ETextureCreateFlags::RenderTargetable,
-                FMath::CeilLogTwo(FMath::Max(iSrcRect.Width(), iSrcRect.Height())) //NumMips
-            );
-            FRDGTextureRef renderTexture = graphBuilder.CreateTexture( renderTextureDesc, TEXT( "UOdysseyLayer::renderTexture" ) );
-
-            renderFunction(
-                graphBuilder,
-                shaderPlatform,
-                renderTexture,
-                iSrcRect,
-                iSrcRect,
-                FMatrix::Identity
-            );
-
-            FGenerateMips::Execute(graphBuilder, featureLevel, renderTexture);
-
-            FOdysseyBlendShader::BlendRect(
-                graphBuilder,
-                shaderPlatform,
-                destinationTexture,
-                renderTexture,
-                destinationTexture,
-                iSrcRect,
-                iDstRect,
-                FMatrix::Identity,
-                EOdysseyColorBlendMode::Normal,
-                EOdysseyAlphaBlendMode::Normal,
-                1.0f,
-                EOdysseyAntiAliasing::Anisotropic
-            );
-
-            graphBuilder.Execute();
+            GraphBuilder.Execute();
         }
     );
 }
-
-#undef LOCTEXT_NAMESPACE
 
 namespace
 {
@@ -278,7 +236,7 @@ bool IOdysseyTextureRenderingAbility::BuildRenderFunction(const FOdysseyRenderCo
         {
             // A replacement takes the place of the content: building the content would only load tiles it never shows.
             // It is given in content space, so it is drawn with the content transform.
-            const FMatrix ContentTransform = GetContentTransform(&RenderContext);
+            const FMatrix ContentTransform = GetContentTransform(RenderContext);
             if (ContentTransform.Equals(FMatrix::Identity))
             {
                 Content = Override->ContentReplacement;
@@ -303,7 +261,7 @@ bool IOdysseyTextureRenderingAbility::BuildRenderFunction(const FOdysseyRenderCo
         }
         if (!BuildsCompositeContent())
         {
-            Content = BuildColorConvertRenderFunction(MoveTemp(Content), GetContentColorConversion(&RenderContext));
+            Content = Odyssey::Rendering::BuildColorConvertRenderFunction(MoveTemp(Content), GetContentColorConversion(RenderContext));
         }
 
         FRenderFunction Underlay;
@@ -352,39 +310,4 @@ bool IOdysseyTextureRenderingAbility::BuildRenderFunction(const FOdysseyRenderCo
     return bool(OutRenderFunction);
 }
 
-IOdysseyTextureRenderingAbility::FRenderFunction
-IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(FRenderFunction RenderFunction, EOdysseyColorConversion Conversion)
-{
-    if (!RenderFunction)
-    {
-        return RenderFunction;
-    }
-    FOdysseyColorConversionPass Pass = FOdysseyColorConversions::Prepare(Conversion);
-    if (!Pass.IsValid())
-    {
-        return RenderFunction;
-    }
-
-    return [RenderFunction = MoveTemp(RenderFunction), Pass = MoveTemp(Pass)](FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
-        FRDGTextureRef Destination, const FIntRect& SourceRect, const FIntRect& DestinationRect, const FMatrix& Transform)
-    {
-        // Only the visible part of the destination area is converted.
-        FIntRect Visible = DestinationRect;
-        Visible.Clip(FIntRect(FIntPoint::ZeroValue, Destination->Desc.Extent));
-        if (Visible.Width() <= 0 || Visible.Height() <= 0)
-        {
-            return;
-        }
-
-        // The intermediate covers the destination area only, not the whole destination: a node rendered into a small
-        // area of a large canvas does not allocate a canvas-sized texture. The function renders into it at (0, 0).
-        // Full float precision, so that the conversion is not altered by an intermediate quantization.
-        const FIntRect IntermediateRect(FIntPoint::ZeroValue, DestinationRect.Size());
-        FRDGTextureRef Intermediate = GraphBuilder.CreateTexture(FRDGTextureDesc::Create2D(DestinationRect.Size(),
-            PF_A32B32G32R32F, FClearValueBinding::Transparent, TexCreate_ShaderResource | TexCreate_RenderTargetable),
-            TEXT("Odyssey.ColorSpace.Intermediate"));
-        AddClearRenderTargetPass(GraphBuilder, Intermediate, FLinearColor::Transparent);
-        RenderFunction(GraphBuilder, ShaderPlatform, Intermediate, SourceRect, IntermediateRect, Transform);
-        Pass.Add(GraphBuilder, ShaderPlatform, Intermediate, Visible - DestinationRect.Min, Destination, Visible);
-    };
-}
+#undef LOCTEXT_NAMESPACE

@@ -164,7 +164,7 @@ UOdysseyAnimation::FindCookedImages(const ITargetPlatform* TargetPlatform) const
 #endif
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyAnimation::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
+UOdysseyAnimation::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimation::GetRenderingComposition);
     TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };

@@ -89,7 +89,7 @@ UOdysseyMagicWandShape::GetCurrentLayerBlock() const
     FIntRect rect = layer->GetDefaultRenderRect();
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
     FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
-    layer->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
+    layer->Render_GameThread(renderTarget.Get(), renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -130,7 +130,7 @@ UOdysseyMagicWandShape::GetForegroundLayersBlock() const
     {
         return !layersToExclude.Contains(&Ability);
     };
-    layerStack->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
+    layerStack->Render_GameThread(renderTarget.Get(), renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -171,7 +171,7 @@ UOdysseyMagicWandShape::GetBackgroundLayersBlock() const
     {
         return !layersToExclude.Contains(&Ability);
     };
-    layerStack->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
+    layerStack->Render_GameThread(renderTarget.Get(), renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -201,7 +201,7 @@ UOdysseyMagicWandShape::GetAllLayersBlock() const
     FIntRect rect = layerStack->GetDefaultRenderRect();
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
     FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(currentFrame);
-    layerStack->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &renderContext);
+    layerStack->Render_GameThread(renderTarget.Get(), renderContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))

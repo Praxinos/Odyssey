@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 
+#include "OdysseyRenderingFlags.h"
+#include "OdysseyRenderingType.h"
 #include "OdysseyTextureRenderingAbility.h"
 
 struct FOdysseyRenderOverride;
@@ -74,8 +76,10 @@ struct ODYSSEYRENDERING_API FOdysseyRenderContext
 
     TMap<FGuid, FOdysseyRenderOverride> Overrides;
     FFilter Filter;
-    /** Rendering flags shared by every node in this request. */
-    uint64 Type = EOdysseyRenderingType::Render;
+    /** What every node of this request shows. */
+    EOdysseyRenderingType Type = EOdysseyRenderingType::Render;
+    /** The options shared by every node of this request. */
+    EOdysseyRenderingFlags Flags = EOdysseyRenderingFlags::None;
 
 private:
     TMap<FName, TUniquePtr<IOdysseyRenderContextExtension>> Extensions;

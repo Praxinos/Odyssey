@@ -8,6 +8,7 @@
 #include "RHIShaderPlatform.h"
 
 #include "OdysseyColorConversion.h"
+#include "OdysseyTextureRenderingAbility.h"
 
 struct FOpenColorIORenderPassResources;
 
@@ -53,3 +54,14 @@ public:
     /** Returns true when the conversions are available, compiling them on first call. Call on the game thread. */
     static bool IsAvailable();
 };
+
+namespace Odyssey::Rendering
+{
+/**
+ * Wraps a render function so that its output is converted: the function renders into an intermediate float texture
+ * of the size of the destination area, at (0, 0), which is then converted into the destination area. Call on the game thread.
+ * The function is returned unchanged with None, or when the conversion is unavailable.
+ */
+ODYSSEYRENDERING_API IOdysseyTextureRenderingAbility::FRenderFunction BuildColorConvertRenderFunction(
+    IOdysseyTextureRenderingAbility::FRenderFunction RenderFunction, EOdysseyColorConversion Conversion);
+}

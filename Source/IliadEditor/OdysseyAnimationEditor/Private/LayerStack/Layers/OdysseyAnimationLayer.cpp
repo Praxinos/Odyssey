@@ -87,7 +87,7 @@ UOdysseyAnimationLayer::BuildLighttableRenderFunctionAt(EOdysseyLighttableDispla
     const FOdysseyLayerPropertiesOverride* LayerOverride = LayerContext ? LayerContext->Find(GetRenderingId()) : nullptr;
     const FOdysseyLighttable& EffectiveLighttable = LayerOverride && LayerOverride->Lighttable ? *LayerOverride->Lighttable : Lighttable;
     // The lighttable is an editor display: final renders never show it.
-    const bool bIsEditorRender = (RenderContext.Type & EOdysseyRenderingType::Editor) != 0;
+    const bool bIsEditorRender = RenderContext.Type == EOdysseyRenderingType::Editor;
     if (!bIsEditorRender || !EffectiveLighttable.bIsActivated || EffectiveLighttable.DisplayPosition != Position)
     {
         return false;
@@ -96,11 +96,11 @@ UOdysseyAnimationLayer::BuildLighttableRenderFunctionAt(EOdysseyLighttableDispla
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyAnimationLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) const
+UOdysseyAnimationLayer::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrame) const
 {
     TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
-    bool showLighttable = iRenderType & EOdysseyRenderingType::Editor && Lighttable.bIsActivated;
+    bool showLighttable = iRenderType == EOdysseyRenderingType::Editor && Lighttable.bIsActivated;
     if ( showLighttable && Lighttable.DisplayPosition == EOdysseyLighttableDisplayPosition::UnderLayer )
         idComposition.Append(GetLighttableImageRenderingComposition(iFrame));
 
@@ -152,6 +152,8 @@ UOdysseyAnimationLayer::BuildLighttableRenderFunction(
     // The keys are rendered with the overrides of the request, as final renders: a key never shows its own lighttable.
     FOdysseyRenderContext LighttableContext = RenderContext;
     LighttableContext.Type = EOdysseyRenderingType::Render;
+    // The out of pegs transform of a key is applied when the key is drawn, not in its own render.
+    EnumRemoveFlags(LighttableContext.Flags, EOdysseyRenderingFlags::OutOfPegs);
     UOdysseyAnimationCell* cell = GetCellAtFrame(Frame.Value);
     if (!cell)
         return false;

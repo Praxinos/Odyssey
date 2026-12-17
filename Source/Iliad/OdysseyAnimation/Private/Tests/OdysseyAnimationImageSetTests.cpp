@@ -55,7 +55,7 @@ public:
     }
 
     /** Returns the entry of the cell shown at a frame; nothing outside the frames. */
-    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const override
     {
         int32 CellEnd = 0;
         for (int32 CellIndex = 0; CellIndex < Exposures.Num(); CellIndex++)

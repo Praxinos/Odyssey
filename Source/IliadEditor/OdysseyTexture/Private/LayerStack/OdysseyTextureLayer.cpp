@@ -28,7 +28,7 @@ UOdysseyTextureLayer::ColorSettingsChanged()
 }
 
 EOdysseyColorConversion
-UOdysseyTextureLayer::GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const
+UOdysseyTextureLayer::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     UOdysseyTextureLayerStack* layerStack = Cast<UOdysseyTextureLayerStack>(GetLayerStack());
     return layerStack ? layerStack->GetLayerColorConversion() : EOdysseyColorConversion::None;

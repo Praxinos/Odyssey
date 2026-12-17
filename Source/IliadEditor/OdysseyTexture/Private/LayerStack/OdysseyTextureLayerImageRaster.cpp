@@ -163,7 +163,7 @@ UOdysseyTextureLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
 
     for ( UOdysseyLayer* layer : iLayers )
     {
-        layer->Render_GameThread(layerRenderTarget.Get(), EOdysseyRenderingType::Render);
+        layer->Render_GameThread(layerRenderTarget.Get(), FOdysseyRenderContext());
 
         const EShaderPlatform shaderPlatform = GMaxRHIShaderPlatform;
 
@@ -199,7 +199,7 @@ UOdysseyTextureLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
     }
 
     // The layers were blended in compositing space: their colors are converted back into the linear colors the layer holds.
-    GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(GetContentColorConversion(nullptr)));
+    GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(GetContentColorConversion(FOdysseyRenderContext())));
 }
 
 FOdysseyMediaProvider

@@ -100,6 +100,10 @@ public:
     /** Return the range of frames covered by this Cell in its layer. */
     UFUNCTION(BlueprintCallable, Category="Odyssey|Cell")
     virtual FInt32Range GetFrameRange() const override;
+    /** Returns the nodes the image of the cell is rendered from: implemented by each kind of cell. */
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType RenderType, int32 FrameIndex = 0) const override PURE_VIRTUAL(UOdysseyAnimationCell::GetRenderingComposition, return {};);
+    /** Returns the rect of the image of the cell: implemented by each kind of cell. */
+    virtual FIntRect GetDefaultRenderRect() const override PURE_VIRTUAL(UOdysseyAnimationCell::GetDefaultRenderRect, return FIntRect(););
 
     /** Return the index of this Cell in its layer. */
     UFUNCTION(BlueprintPure, Category="Odyssey|Cell")
@@ -253,11 +257,11 @@ private:
 
 protected:
     /** The out of pegs transform, when the render context asks for it. */
-    virtual FMatrix GetContentTransform(const FOdysseyRenderContext* RenderContext) const override;
+    virtual FMatrix GetContentTransform(const FOdysseyRenderContext& RenderContext) const override;
 
 public:
     /** Encodes the linear colors of the cell when its animation blends sRGB encoded colors. */
-    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const override;
+    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const override;
 
 public: //Public needed for the shortcuts
     UPROPERTY()//TODO: meta (minvalue 1)

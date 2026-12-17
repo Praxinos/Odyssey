@@ -35,10 +35,17 @@ IOdysseyTextureRenderingAbility::FRenderFunction Solid(FLinearColor Color)
 }
 
 /** Renders a node through Render_GameThread() with an optional context, and reads the whole canvas back. */
-TArray<FLinearColor> ReadAs(IOdysseyTextureRenderingAbility* Renderer, uint64 Type, const FOdysseyRenderContext* Context)
+TArray<FLinearColor> ReadAs(IOdysseyTextureRenderingAbility* Renderer, EOdysseyRenderingType Type, const FOdysseyRenderContext* Context)
 {
     TStrongObjectPtr<UTextureRenderTarget2D> Target = TextureTests::MakeFloatRenderTarget(FIntPoint(TextureTests::PatternWidth, TextureTests::PatternHeight));
-    Renderer->Render_GameThread(Target.Get(), Type, Context);
+    // The context of the caller is copied: the type is set without changing it. No context is a default one.
+    FOdysseyRenderContext RenderContext;
+    if (Context)
+    {
+        RenderContext = *Context;
+    }
+    RenderContext.Type = Type;
+    Renderer->Render_GameThread(Target.Get(), RenderContext);
     return TextureTests::ReadRenderTarget(Target.Get());
 }
 

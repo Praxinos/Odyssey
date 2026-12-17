@@ -62,8 +62,8 @@ private:
 public:
     void Render();
     void Update(int iFrameIndex, int64 iSequenceIndex, int64 iLoopIndex);
-    uint64 GetRenderType() const;
-    void SetRenderType(uint64 iRenderType);
+    EOdysseyRenderingType GetRenderType() const;
+    void SetRenderType(EOdysseyRenderingType iRenderType);
 
 protected:
     // FTickableGameObject implementation
@@ -95,7 +95,7 @@ private:
     TArray<FGuid> mImageRenderingComposition;
     TStrongObjectPtr<UTextureRenderTarget2D> mRenderTarget; //PATCH: Needs to be in this class, otherwise gets destriyed on the wrong thread
     FOdysseyInvalidTileMap mInvalidTileMap;
-    uint64 mRenderType = EOdysseyRenderingType::Render;
+    EOdysseyRenderingType mRenderType = EOdysseyRenderingType::Render;
 
     /** The stream of the cooked images of the animation; valid between OnOpen() and OnClose(). */
     TUniquePtr<FOdysseyAnimationImageStream> ImageStream;

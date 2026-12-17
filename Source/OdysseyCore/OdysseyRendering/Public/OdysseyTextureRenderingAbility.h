@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/NotNull.h"
 #include "RenderGraphFwd.h"
 #include "RHI.h"
 
@@ -82,13 +83,26 @@ public:
     void RenderRectAtRect_Implementation(UTextureRenderTarget2D* iRenderTarget, const FIntRect& iSrcRect, const FIntRect& iDstRect) const;
 
 public:
-    void Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FOdysseyRenderContext* RenderContext = nullptr) const;
-    void Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FOdysseyRenderContext* RenderContext = nullptr) const;
-    void Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntPoint& iPos, const FOdysseyRenderContext* RenderContext = nullptr) const;
-    void Render_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, const FOdysseyRenderContext* RenderContext = nullptr) const;
+    /**
+     * Renders this node as a request asks into a render target, whose rendered area is cleared first. Call on the game thread:
+     * the render is built now and drawn later on the render thread.
+     * The default render rect is rendered at the same place.
+     */
+    void Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext) const;
+    /** Renders a rect of this node at the same place in the render target. */
+    void Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect) const;
+    /** Renders a rect of this node with its top-left corner at a position in the render target. */
+    void Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect, const FIntPoint& Position) const;
+    /** Renders a rect of this node into a rect of the render target. */
+    void Render_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect, const FIntRect& DestinationRect) const;
 
-    void RenderAndResize_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FOdysseyRenderContext* RenderContext = nullptr) const;
-    void RenderAndResize_GameThread(UTextureRenderTarget2D* iRenderTarget, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, const FOdysseyRenderContext* RenderContext = nullptr) const;
+    /**
+     * Renders this node as Render_GameThread() does, then scales it down with mipmaps into the destination area: for a
+     * destination smaller than the source, e.g. a thumbnail. The default render rect is scaled into the whole render target.
+     */
+    void RenderAndResize_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext) const;
+    /** Renders a rect of this node, scaled with mipmaps into a rect of the render target. */
+    void RenderAndResize_GameThread(UTextureRenderTarget2D* RenderTarget, const FOdysseyRenderContext& RenderContext, const FIntRect& SourceRect, const FIntRect& DestinationRect) const;
 
     /**
      * Builds the render of this node for a request: its underlay, its content and its overlay, with the overrides the
@@ -98,19 +112,12 @@ public:
     bool BuildRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutRenderFunction) const;
 
     /**
-     * Wraps a render function so that its output is converted: the function renders into an intermediate float texture
-     * of the size of the destination area, at (0, 0), which is then converted into the destination area. Call on the game thread.
-     * The function is returned unchanged with None, or when the conversion is unavailable.
-     */
-    static FRenderFunction BuildColorConvertRenderFunction(FRenderFunction RenderFunction, EOdysseyColorConversion Conversion);
-
-    /**
      * Returns the conversion applied to the content of this node, a content replacement included, e.g. the sRGB encoding
      * of the linear colors of a layer whose stack blends encoded colors, or the conversion of a stack to its output.
      * Not applied to composite content, whose children convert their own.
      * A render of the node is written back into its content with the inverse conversion.
      */
-    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const { return EOdysseyColorConversion::None; }
+    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const { return EOdysseyColorConversion::None; }
 
 public:
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const = 0;
@@ -126,7 +133,7 @@ protected:
      * e.g. the out of pegs transform of an animation cell. A content replacement is rendered with it too,
      * so that a replacement is given in content space.
      */
-    virtual FMatrix GetContentTransform(const FOdysseyRenderContext* RenderContext) const { return FMatrix::Identity; }
+    virtual FMatrix GetContentTransform(const FOdysseyRenderContext& RenderContext) const { return FMatrix::Identity; }
 
     /**
      * Builds what is drawn under the content of this node, e.g. a lighttable. It is drawn even when the node has no content,
@@ -149,4 +156,18 @@ protected:
      * @return false, leaving the function empty, when there is nothing to draw.
      */
     virtual bool BuildOverlayRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutOverlay) const { return false; }
+
+private:
+    /** How a render reaches its destination area. */
+    enum class ERenderScaling : uint8
+    {
+        /** The render function draws the source rect into the destination rect itself. */
+        None,
+        /** The source rect is rendered at its own size, then scaled into the destination rect with mipmaps. */
+        Scale,
+    };
+
+    /** Clears the destination rect of a render target, then draws this node into it as a request asks. */
+    void RenderToTarget(TNotNull<UTextureRenderTarget2D*> RenderTarget, const FOdysseyRenderContext& RenderContext,
+        FIntRect SourceRect, FIntRect DestinationRect, ERenderScaling Scaling) const;
 };

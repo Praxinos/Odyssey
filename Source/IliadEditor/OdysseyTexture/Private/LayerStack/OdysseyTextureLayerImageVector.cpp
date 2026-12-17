@@ -161,7 +161,7 @@ UOdysseyTextureLayerImageVector::BuildContentRenderFunction(
     const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    const uint64 RenderType = RenderContext.Type;
+    const EOdysseyRenderingType RenderType = RenderContext.Type;
 
     FOdysseyVectorContent& Content = GetVectorContent();
     return Content.BuildRenderFunction(oRenderFunction, FMatrix::Identity, RenderType);

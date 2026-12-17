@@ -44,7 +44,7 @@ public:
     /** Called when cells change outside undo/redo. */
     static FOnCellsChanged& OnCellsChanged();
     virtual UOdysseyAnimationLayerStack* GetLayerStack() const override;
-    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrame) const override;
     /** Renders the children of a folder, else the cell shown on the frame of the request, pre and post behaviours included. */
     virtual bool BuildContentRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& oRenderFunction) const override;
     /** Renders the lighttable when it is shown under the layer. */

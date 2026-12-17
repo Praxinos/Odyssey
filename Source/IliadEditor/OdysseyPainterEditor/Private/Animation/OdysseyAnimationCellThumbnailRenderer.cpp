@@ -19,6 +19,7 @@
 #include "OdysseyTextureRenderingAbility.h"
 #include "RenderGraphBuilder.h"
 #include "OdysseyBlendShader.h"
+#include "OdysseyColorConversionPass.h"
 #include "OdysseyRenderContext.h"
 #include "ScreenPass.h"
 #include "GenerateMips.h"
@@ -63,7 +64,7 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     const UOdysseyAnimation* Animation = cell->GetAnimation();
     if (!Animation || Animation->UsesLinearCompositing())
     {
-        childRenderFunction = IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), EOdysseyColorConversion::Encode);
+        childRenderFunction = Odyssey::Rendering::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), EOdysseyColorConversion::Encode);
     }
 
     FIntRect srcRect = cell->GetDefaultRenderRect();

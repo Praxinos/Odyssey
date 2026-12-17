@@ -41,6 +41,7 @@
 #include "Editing/OdysseyRasterEditSession.h"
 #include "OdysseyRenderContext.h"
 #include "OdysseyRenderingAbility.h"
+#include "OdysseyRenderingFlags.h"
 #include "OdysseyRenderingType.h"
 
 /** Fixtures shared by the automation tests of the OdysseyAnimationEditor module. */
@@ -183,21 +184,34 @@ inline TArray<FLinearColor> ReadPixels(TNotNull<UTextureRenderTarget2D*> Target)
     return Pixels;
 }
 
-/** Renders an animation with a render context, as given, and returns its linear pixels. */
-inline TArray<FLinearColor> RenderWithContext(TNotNull<UOdysseyAnimation*> Animation, uint64 Type, const FOdysseyRenderContext* RenderContext)
+/** Renders an animation with a copy of a render context, or a default one when null, given the rendering type, and returns its linear pixels. */
+inline TArray<FLinearColor> RenderWithContext(TNotNull<UOdysseyAnimation*> Animation, EOdysseyRenderingType Type, const FOdysseyRenderContext* RenderContext)
 {
     TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeRenderTarget();
-    Animation->Render_GameThread(Target.Get(), Type, RenderContext);
+    FOdysseyRenderContext TypedContext;
+    if (RenderContext)
+    {
+        TypedContext = *RenderContext;
+    }
+    TypedContext.Type = Type;
+    Animation->Render_GameThread(Target.Get(), TypedContext);
     return ReadPixels(Target.Get());
 }
 
-/** Renders a frame of an animation as a view does, showing the active edit sessions, and returns its linear pixels. */
-inline TArray<FLinearColor> Render(TNotNull<UOdysseyAnimation*> Animation, int32 Frame, uint64 Type)
+/** Renders a frame of an animation as a view does, showing the active edit sessions, with rendering options, and returns its linear pixels. */
+inline TArray<FLinearColor> Render(TNotNull<UOdysseyAnimation*> Animation, int32 Frame, EOdysseyRenderingType Type, EOdysseyRenderingFlags RenderingFlags)
 {
     FOdysseyRenderContext RenderContext;
+    RenderContext.Flags = RenderingFlags;
     FOdysseyRasterEditSession::AddOverrides(RenderContext);
     RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(Frame);
     return RenderWithContext(Animation, Type, &RenderContext);
+}
+
+/** Render() without rendering option. */
+inline TArray<FLinearColor> Render(TNotNull<UOdysseyAnimation*> Animation, int32 Frame, EOdysseyRenderingType Type)
+{
+    return Render(Animation, Frame, Type, EOdysseyRenderingFlags::None);
 }
 
 /** Checks that two renders of the size of the animations of MakeAnimation() match, pixel by pixel. */

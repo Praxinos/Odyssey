@@ -3,12 +3,12 @@
 
 #pragma once
 
-namespace EOdysseyRenderingType
+/** What a render request shows (FOdysseyRenderContext::Type). */
+enum class EOdysseyRenderingType : uint8
 {
-    enum Type
-    {
-        Render = 0, //renders only the expected final render result
-        Editor = 1 << 0, //renders what is expected in an editor (can render the animation lighttable for example)
-        OutOfPegs = 1 << 1, //explicitly asks to render the cells using their out of pegs transform
-    };
-}
+    /** The final render only. */
+    Render,
+
+    /** What an editor shows as well, e.g. the lighttable of an animation layer. */
+    Editor,
+};

@@ -21,6 +21,7 @@
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationExport.h"
 #include "OdysseyAnimationLayer.h"
+#include "OdysseyAnimationPlayer.h"
 #include "OdysseyAnimationRenderContext.h"
 #include "OdysseyExportImage.h"
 #include "OdysseyLayer.h"
@@ -445,7 +446,7 @@ bool FOdysseyRenderContextOverrideLifetimeTest::RunTest(const FString& Parameter
         UOdysseyAnimationCellImageRaster* Second = Cell(Animation.Get(), 1);
         const FGuid SecondId = Second->GetRenderingId();
         ReplaceWithColor(Context, SecondId, FLinearColor::Green);
-        Animation->Render_GameThread(Target.Get(), EOdysseyRenderingType::Render, &Context);
+        Animation->Render_GameThread(Target.Get(), Context);
         // Submitted commands must own the resolved replacement.
         Context.Overrides.Empty();
     }
@@ -599,11 +600,90 @@ bool FOdysseyRenderContextResizeFrameTest::RunTest(const FString& Parameters)
     FOdysseyAnimationRenderContext& AnimationContext = Context.FindOrAddExtension<FOdysseyAnimationRenderContext>();
     AnimationContext.Frame.Reset();
     TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeRenderTarget();
-    Animation->RenderAndResize_GameThread(Target.Get(), EOdysseyRenderingType::Render, &Context);
+    Animation->RenderAndResize_GameThread(Target.Get(), Context);
 
     const TArray<FLinearColor> Expected = ExpectedFillPixels(FirstSeed);
     const TArray<FLinearColor> Rendered = ReadPixels(Target.Get());
     ComparePixels(*this, TEXT("The resized render shows frame 0"), Expected, Rendered, FillTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextOutOfPegsKeyTest, "Odyssey.Animation.RenderContext.OutOfPegsFlagTransformsKeyOnce",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A lighttable key out of pegs is drawn at the same place whether the request asks for cells out of pegs or not. */
+bool FOdysseyRenderContextOutOfPegsKeyTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimation* const RenderedAnimation = Animation.Get();
+    FOdysseyRenderContext Context = MakeLighttableContext(RenderedAnimation, EOdysseyLighttableDisplayPosition::AboveLayer);
+    const TArray<FLinearColor> OnPegs = RenderWithContext(RenderedAnimation, EOdysseyRenderingType::Editor, &Context);
+
+    // Only the key is out of pegs: the cell of the frame is drawn at the same place by both requests.
+    UOdysseyAnimationCellImageRaster* Key = Cell(RenderedAnimation, 0);
+    FOdysseyAnimationCellOutOfPegs Pegs;
+    Pegs.Pan = FVector2D(3, -2);
+    Key->SetOutOfPegs(Pegs);
+    const TArray<FLinearColor> WithoutFlag = RenderWithContext(RenderedAnimation, EOdysseyRenderingType::Editor, &Context);
+    Context.Flags = EOdysseyRenderingFlags::OutOfPegs;
+    const TArray<FLinearColor> WithFlag = RenderWithContext(RenderedAnimation, EOdysseyRenderingType::Editor, &Context);
+
+    TestFalse(TEXT("The key out of pegs is moved"), WithoutFlag == OnPegs);
+    ComparePixels(*this, TEXT("The key is moved once, with or without the out of pegs flag"), WithoutFlag, WithFlag, FillTolerance);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextPlayerFlagsTest, "Odyssey.Animation.RenderContext.PlayerFollowsRenderFlags",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A player renders its frame again when its rendering flags change, the composition of the frame being the same. */
+bool FOdysseyRenderContextPlayerFlagsTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    UOdysseyAnimation* const PlayedAnimation = Animation.Get();
+    UOdysseyAnimationCellImageRaster* First = Cell(PlayedAnimation, 0);
+    FOdysseyAnimationCellOutOfPegs Pegs;
+    Pegs.Pan = FVector2D(3, -2);
+    First->SetOutOfPegs(Pegs);
+
+    UOdysseyAnimationPlayer* const NewPlayer = NewObject<UOdysseyAnimationPlayer>();
+    TStrongObjectPtr<UOdysseyAnimationPlayer> Player(NewPlayer);
+    Player->SetAnimation(PlayedAnimation);
+    // The player updates its render target when it ticks, as in the editor.
+    FTickableEditorObject* const Tickable = Player.Get();
+    auto ReadPlayer = [&Player, Tickable]() -> TArray<FLinearColor>
+    {
+        Tickable->Tick(0.0f);
+        UTextureRenderTarget2D* const Target = Player->GetRenderTarget();
+        if (!Target)
+        {
+            UE_LOGF(LogTemp, Error, "The player of %ls has no render target.", *GetNameSafe(Player->GetAnimation()));
+            return {};
+        }
+        return ReadPixels(Target);
+    };
+
+    const TArray<FLinearColor> OnPegs = ReadPlayer();
+    if (!TestFalse(TEXT("The player renders the frame"), OnPegs.IsEmpty()))
+    {
+        return false;
+    }
+
+    Player->SetRenderFlags(EOdysseyRenderingFlags::OutOfPegs);
+    const TArray<FLinearColor> OutOfPegs = ReadPlayer();
+    if (!TestFalse(TEXT("The player renders the frame with the out of pegs flag"), OutOfPegs.IsEmpty()))
+    {
+        return false;
+    }
+
+    TestFalse(TEXT("With the out of pegs flag, the player shows the cell moved"), OutOfPegs == OnPegs);
+    Player->SetRenderFlags(EOdysseyRenderingFlags::None);
+    const TArray<FLinearColor> OnPegsAgain = ReadPlayer();
+    TestTrue(TEXT("Without the flag, the player shows the cell on pegs again"), OnPegsAgain == OnPegs);
     return true;
 }
 
@@ -615,10 +695,12 @@ bool FOdysseyRenderContextCopyTest::RunTest(const FString& Parameters)
 {
     FOdysseyRenderContext Original = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(2));
     Original.Type = EOdysseyRenderingType::Editor;
+    Original.Flags = EOdysseyRenderingFlags::OutOfPegs;
     const FGuid OverriddenId = FGuid::NewGuid();
     Original.Overrides.FindOrAdd(OverriddenId);
     FOdysseyRenderContext Copy = Original;
     TestTrue(TEXT("The copy has the rendering type of the original"), Copy.Type == Original.Type);
+    TestTrue(TEXT("The copy has the rendering flags of the original"), Copy.Flags == Original.Flags);
     TestTrue(TEXT("The copy has the overrides of the original"), Copy.Overrides.Contains(OverriddenId));
     const FOdysseyAnimationRenderContext* CopiedExtension = Copy.GetExtension<FOdysseyAnimationRenderContext>();
     if (!TestNotNull(TEXT("The copy has the extension"), CopiedExtension))

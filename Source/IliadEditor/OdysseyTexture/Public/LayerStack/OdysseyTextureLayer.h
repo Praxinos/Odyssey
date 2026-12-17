@@ -36,7 +36,7 @@ public:
 
 protected:
     /** Encodes the linear colors of the layer when its stack blends sRGB encoded colors. */
-    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const override;
+    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const override;
 
     /** Returns the source format of the pixels of a layer for a texture of the given source format. */
     static ETextureSourceFormat GetLayerTextureFormat(ETextureSourceFormat TextureFormat);

@@ -241,6 +241,8 @@ public:
     /** Return the range of frames covered by all the layers of the stack. */
     UFUNCTION(BlueprintCallable, Category="Odyssey|LayerStack")
     virtual FInt32Range GetFrameRange() const override;
+    /** Returns the rect of the canvas of the stack: implemented by the stack of each kind of asset. */
+    virtual FIntRect GetDefaultRenderRect() const override PURE_VIRTUAL(UOdysseyLayerStack::GetDefaultRenderRect, return FIntRect(););
 
 #if WITH_EDITOR
     void SetTimelineSplitterPosition(float iValue);
@@ -249,7 +251,7 @@ public:
     UOdysseyLayer* GetLayerRoot() const;
 
 public:
-    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const override;
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;
 #if WITH_EDITOR
     virtual UTexture2D* CreateExportTexture( const FString& iAssetName, const FString& iPackagePath, UClass* iAssetClass, UFactory* iFactory ) override;

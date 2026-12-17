@@ -41,7 +41,7 @@ UOdysseyAnimationCellImageVector::UOdysseyAnimationCellImageVector()
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyAnimationCellImageVector::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
+UOdysseyAnimationCellImageVector::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const
 {
     return { GetRenderingCompositionEntry() };
 }
@@ -61,9 +61,9 @@ UOdysseyAnimationCellImageVector::BuildContentRenderFunction(
     const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    const uint64 RenderType = RenderContext.Type;
+    const EOdysseyRenderingType RenderType = RenderContext.Type;
 
-    const FMatrix ContentTransform = GetContentTransform(&RenderContext);
+    const FMatrix ContentTransform = GetContentTransform(RenderContext);
     FOdysseyVectorContent& Content = GetVectorContent();
     return Content.BuildRenderFunction(oRenderFunction, ContentTransform, RenderType);
 }

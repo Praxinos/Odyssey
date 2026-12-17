@@ -189,9 +189,8 @@ bool FOdysseyAnimationVectorOutOfPegsTest::RunTest(const FString& Parameters)
         Pegs.Scale = FVector2D(80, 80);
         Cell->SetOutOfPegs(Pegs);
         RasterCell->SetOutOfPegs(Pegs);
-        const uint64 OutOfPegs = EOdysseyRenderingType::Editor | EOdysseyRenderingType::OutOfPegs;
-        const TArray<FLinearColor> Moved = Render(Animation.Get(), 0, OutOfPegs);
-        const TArray<FLinearColor> RasterMoved = Render(RasterAnimation.Get(), 0, OutOfPegs);
+        const TArray<FLinearColor> Moved = Render(Animation.Get(), 0, EOdysseyRenderingType::Editor, EOdysseyRenderingFlags::OutOfPegs);
+        const TArray<FLinearColor> RasterMoved = Render(RasterAnimation.Get(), 0, EOdysseyRenderingType::Editor, EOdysseyRenderingFlags::OutOfPegs);
         ComparePixels(*this, Name + TEXT(": the vector cell is moved out of pegs as a raster cell"), RasterMoved, Moved, Precision);
         TestFalse(Name + TEXT(": the out of pegs transform changes the render"), Moved == Plain);
     }

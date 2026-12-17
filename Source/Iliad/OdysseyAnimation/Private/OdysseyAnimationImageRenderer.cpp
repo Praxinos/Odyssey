@@ -34,7 +34,7 @@ FSharedBuffer
 RenderFramePixels(const TNotNull<const UObject*> Owner, const IOdysseyTextureRenderingAbility& Source, const TNotNull<UTextureRenderTarget2D*> RenderTarget, const int32 Frame)
 {
     FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(Frame));
-    Source.Render_GameThread(RenderTarget, EOdysseyRenderingType::Render, &RenderContext);
+    Source.Render_GameThread(RenderTarget, RenderContext);
 
     FTextureRenderTargetResource* Resource = RenderTarget->GameThread_GetRenderTargetResource();
     if (!Resource)

@@ -547,13 +547,16 @@ UOdysseyAnimationPlayer::UpdateTexture()
     }
 
     FFrameTime frame = mDisplayedFrame;
-    uint64 renderType = mRenderType.Get();
+    EOdysseyRenderingType renderType = mRenderType.Get();
+    const EOdysseyRenderingFlags CurrentRenderFlags = RenderFlags.Get();
     const TArray<FOdysseyRenderingCompositionEntry> renderingComposition = Animation->GetRenderingComposition(renderType, frame.GetFrame().Value);
     TArray<FGuid> imageRenderingComposition = UE::OdysseyRendering::GetRenderingIds(renderingComposition);
     // e.g. the editor display options are shown when stopped, not while playing.
-    if ( imageRenderingComposition != mImageRenderingComposition || renderType != RenderedType )
+    if ( imageRenderingComposition != mImageRenderingComposition || renderType != RenderedType || CurrentRenderFlags != RenderedFlags )
     {
         FOdysseyRenderContext RenderContext = RenderPreview ? RenderPreview->GetContext() : FOdysseyRenderContext();
+        RenderContext.Type = renderType;
+        RenderContext.Flags = CurrentRenderFlags;
         RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
         if (!AcquireCookedImage(RenderContext))
         {
@@ -563,11 +566,12 @@ UOdysseyAnimationPlayer::UpdateTexture()
 
         mImageRenderingComposition = imageRenderingComposition;
         RenderedType = renderType;
+        RenderedFlags = CurrentRenderFlags;
 
         RenderTarget->WaitForPendingInitOrStreaming();
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimationPlayer::RenderFrame);
-            Animation->Render_GameThread(RenderTarget, renderType, &RenderContext);
+            Animation->Render_GameThread(RenderTarget, RenderContext);
         }
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(UOdysseyAnimationPlayer::UpdateTargetMips);
@@ -581,6 +585,8 @@ UOdysseyAnimationPlayer::UpdateTexture()
     if (!mInvalidTileMap.InvalidTiles().IsEmpty())
     {
         FOdysseyRenderContext RenderContext = RenderPreview ? RenderPreview->GetContext() : FOdysseyRenderContext();
+        RenderContext.Type = renderType;
+        RenderContext.Flags = CurrentRenderFlags;
         RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = frame.GetFrame();
         if (!AcquireCookedImage(RenderContext))
         {
@@ -593,7 +599,7 @@ UOdysseyAnimationPlayer::UpdateTexture()
         TArray<FIntRect> invalidTiles = mInvalidTileMap.InvalidRects();
         for (const FIntRect& rect : invalidTiles)
         {
-            Animation->Render_GameThread(RenderTarget, renderType, rect, &RenderContext);
+            Animation->Render_GameThread(RenderTarget, RenderContext, rect);
         }
         RenderTarget->UpdateResourceImmediate(false); //Update MipMaps
 
@@ -957,15 +963,27 @@ UOdysseyAnimationPlayer::GetLODGroup() const
 #if WITH_EDITOR
 
 void
-UOdysseyAnimationPlayer::SetRenderType(TAttribute<uint64> iRenderType)
+UOdysseyAnimationPlayer::SetRenderType(TAttribute<EOdysseyRenderingType> iRenderType)
 {
     mRenderType = iRenderType;
 }
 
-uint64
+EOdysseyRenderingType
 UOdysseyAnimationPlayer::GetRenderType() const
 {
     return mRenderType.Get();
+}
+
+void
+UOdysseyAnimationPlayer::SetRenderFlags(TAttribute<EOdysseyRenderingFlags> InRenderFlags)
+{
+    RenderFlags = MoveTemp(InRenderFlags);
+}
+
+EOdysseyRenderingFlags
+UOdysseyAnimationPlayer::GetRenderFlags() const
+{
+    return RenderFlags.Get();
 }
 
 void

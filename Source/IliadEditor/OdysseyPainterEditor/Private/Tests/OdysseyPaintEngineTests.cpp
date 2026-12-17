@@ -365,14 +365,16 @@ UOdysseyAnimation* MakeAnimation(UObject* Outer)
     return Animation;
 }
 
-/** Renders a frame of an animation as a view does, showing the active edit sessions. */
-TArray<FLinearColor> RenderAnimation(UOdysseyAnimation* Animation, uint64 Type)
+/** Renders a frame of an animation as a view does, showing the active edit sessions, with rendering options. */
+TArray<FLinearColor> RenderAnimation(UOdysseyAnimation* Animation, EOdysseyRenderingType Type, EOdysseyRenderingFlags RenderingFlags)
 {
     const TStrongObjectPtr<UTextureRenderTarget2D> Target = CreateTarget(FIntPoint(AnimationWidth, AnimationHeight));
     FOdysseyRenderContext RenderContext;
+    RenderContext.Type = Type;
+    RenderContext.Flags = RenderingFlags;
     FOdysseyRasterEditSession::AddOverrides(RenderContext);
     RenderContext.FindOrAddExtension<FOdysseyAnimationRenderContext>().Frame = FFrameNumber(0);
-    Animation->Render_GameThread(Target.Get(), Type, &RenderContext);
+    Animation->Render_GameThread(Target.Get(), RenderContext);
     return ReadTarget(Target.Get());
 }
 
@@ -908,8 +910,7 @@ bool FOdysseyPaintEngineOutOfPegsTest::RunTest(const FString& Parameters)
     Pegs.Rotation = 17;
     Pegs.Scale = FVector2D(125, 125);
     Cell->SetOutOfPegs(Pegs);
-    const uint64 OutOfPegs = EOdysseyRenderingType::Editor | EOdysseyRenderingType::OutOfPegs;
-    const TArray<FLinearColor> Before = RenderAnimation(Animation.Get(), OutOfPegs);
+    const TArray<FLinearColor> Before = RenderAnimation(Animation.Get(), EOdysseyRenderingType::Editor, EOdysseyRenderingFlags::OutOfPegs);
 
     FOdysseyPaintEngine Engine;
     FOdysseyRasterContent& Content = Cell->GetRasterContent();
@@ -922,7 +923,7 @@ bool FOdysseyPaintEngineOutOfPegsTest::RunTest(const FString& Parameters)
     PaintStroke(Engine);
     const FOdysseyBlendParameters Blend(EOdysseyBlendMode::Normal, 100.f);
     Engine.Update(Blend);
-    const TArray<FLinearColor> Preview = RenderAnimation(Animation.Get(), OutOfPegs);
+    const TArray<FLinearColor> Preview = RenderAnimation(Animation.Get(), EOdysseyRenderingType::Editor, EOdysseyRenderingFlags::OutOfPegs);
     const float ChangeFromBefore = MaxDifference(Before, Preview);
     TestTrue(TEXT("The views show the stroke"), ChangeFromBefore > 0.1f);
     {
@@ -930,7 +931,7 @@ bool FOdysseyPaintEngineOutOfPegsTest::RunTest(const FString& Parameters)
         const bool bCommitted = Engine.Commit(Blend);
         TestTrue(TEXT("Commit the stroke"), bCommitted);
     }
-    const TArray<FLinearColor> Committed = RenderAnimation(Animation.Get(), OutOfPegs);
+    const TArray<FLinearColor> Committed = RenderAnimation(Animation.Get(), EOdysseyRenderingType::Editor, EOdysseyRenderingFlags::OutOfPegs);
     const float PreviewDifference = MaxDifference(Committed, Preview);
     TestTrue(TEXT("The stroke is shown out of pegs as the committed cell"), PreviewDifference <= 0.0001f);
     Engine.EndEdit();

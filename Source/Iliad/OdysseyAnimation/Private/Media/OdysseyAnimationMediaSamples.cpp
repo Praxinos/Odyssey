@@ -48,14 +48,14 @@ FOdysseyAnimationMediaSamples::OnOpen(UOdysseyAnimation* iAnimation)
     ImageStream = MakeUnique<FOdysseyAnimationImageStream>(CookedImages);
 }
 
-uint64
+EOdysseyRenderingType
 FOdysseyAnimationMediaSamples::GetRenderType() const
 {
     return mRenderType;
 }
 
 void
-FOdysseyAnimationMediaSamples::SetRenderType(uint64 iRenderType)
+FOdysseyAnimationMediaSamples::SetRenderType(EOdysseyRenderingType iRenderType)
 {
     if (!mAnimation)
         return;
@@ -360,7 +360,7 @@ FOdysseyAnimationMediaSamples::Update(int iFrameIndex, int64 iSequenceIndex, int
     }
 
     mImageRenderingComposition = imageRenderingComposition;
-    mAnimation->Render_GameThread(mRenderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
+    mAnimation->Render_GameThread(mRenderTarget.Get(), RenderContext);
 }
 
 bool
@@ -457,7 +457,7 @@ FOdysseyAnimationMediaSamples::Render()
 
     for (const FIntRect& rect : mInvalidTileMap.InvalidRects())
     {
-        mAnimation->Render_GameThread(mRenderTarget.Get(), EOdysseyRenderingType::Render, rect, &RenderContext);
+        mAnimation->Render_GameThread(mRenderTarget.Get(), RenderContext, rect);
     }
 
     mInvalidTileMap.Clear();

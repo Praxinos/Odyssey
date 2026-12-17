@@ -37,7 +37,7 @@ bool FOdysseyColorConversionDestinationAreaTest::RunTest(const FString& Paramete
     {
         AddClearRenderTargetPass(GraphBuilder, Destination, Content, DestinationRect);
     };
-    IOdysseyTextureRenderingAbility::FRenderFunction Converted = IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(Fill, EOdysseyColorConversion::Encode);
+    IOdysseyTextureRenderingAbility::FRenderFunction Converted = Odyssey::Rendering::BuildColorConvertRenderFunction(Fill, EOdysseyColorConversion::Encode);
 
     for (const FIntRect& Area : { FIntRect(16, 8, 40, 30), FIntRect(48, 50, 80, 70) })
     {

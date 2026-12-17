@@ -318,9 +318,9 @@ UOdysseyAnimationCell::OnOutOfPegsChanged()
 }
 
 FMatrix
-UOdysseyAnimationCell::GetContentTransform(const FOdysseyRenderContext* RenderContext) const
+UOdysseyAnimationCell::GetContentTransform(const FOdysseyRenderContext& RenderContext) const
 {
-    if (RenderContext && (RenderContext->Type & EOdysseyRenderingType::OutOfPegs))
+    if (EnumHasAnyFlags(RenderContext.Flags, EOdysseyRenderingFlags::OutOfPegs))
     {
         return OutOfPegsTransform();
     }
@@ -328,7 +328,7 @@ UOdysseyAnimationCell::GetContentTransform(const FOdysseyRenderContext* RenderCo
 }
 
 EOdysseyColorConversion
-UOdysseyAnimationCell::GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const
+UOdysseyAnimationCell::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     const UOdysseyAnimation* Animation = GetAnimation();
     if (Animation && !Animation->UsesLinearCompositing())

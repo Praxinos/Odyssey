@@ -44,6 +44,22 @@ GetFileFormatExtension(EOdysseyExportImageFormat iFormat)
     return TEXT("");
 }
 
+namespace
+{
+/** Returns the request of an export: the one of the caller, if any, as a final render whatever its type. */
+FOdysseyRenderContext MakeExportContext(const FOdysseyRenderContext* RenderContext)
+{
+    FOdysseyRenderContext ExportContext;
+    if (RenderContext)
+    {
+        ExportContext = *RenderContext;
+    }
+    ExportContext.Type = EOdysseyRenderingType::Render;
+    ExportContext.Flags = EOdysseyRenderingFlags::None;
+    return ExportContext;
+}
+}
+
 UTexture2D*
 ExportAsTexture(UObject* iObject, const FOdysseyRenderContext* RenderContext, FString iAssetName, FString iPath )
 {
@@ -53,7 +69,8 @@ ExportAsTexture(UObject* iObject, const FOdysseyRenderContext* RenderContext, FS
     //Render in a RenderTarget
     IOdysseyTextureRenderingAbility* ability = Cast<IOdysseyTextureRenderingAbility>(iObject);
     TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(ability->CreateRenderingRenderTarget());
-    ability->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, RenderContext);
+    const FOdysseyRenderContext ExportContext = MakeExportContext(RenderContext);
+    ability->Render_GameThread(renderTarget.Get(), ExportContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))
@@ -78,7 +95,8 @@ ExportAsImage(UObject* iObject, const FOdysseyRenderContext* RenderContext, EOdy
 
     IOdysseyTextureRenderingAbility* ability = Cast<IOdysseyTextureRenderingAbility>(iObject);
     TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(ability->CreateRenderingRenderTarget());
-    ability->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, RenderContext);
+    const FOdysseyRenderContext ExportContext = MakeExportContext(RenderContext);
+    ability->Render_GameThread(renderTarget.Get(), ExportContext);
 
     FImage OutImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))

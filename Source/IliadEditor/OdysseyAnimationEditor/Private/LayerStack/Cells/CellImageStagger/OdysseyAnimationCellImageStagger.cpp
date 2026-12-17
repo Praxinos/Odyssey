@@ -184,7 +184,7 @@ UOdysseyAnimationCellImageStagger::PostTransacted(const FTransactionObjectEvent&
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyAnimationCellImageStagger::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
+UOdysseyAnimationCellImageStagger::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const
 {
     TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
@@ -287,7 +287,7 @@ UOdysseyAnimationCellImageStagger::BuildContentRenderFunction(
 }
 
 EOdysseyColorConversion
-UOdysseyAnimationCellImageStagger::GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const
+UOdysseyAnimationCellImageStagger::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     return EOdysseyColorConversion::None;
 }

@@ -737,7 +737,7 @@ UOdysseyLayerStack::BuildContentRenderFunction(
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyLayerStack::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
+UOdysseyLayerStack::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const
 {
     TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 

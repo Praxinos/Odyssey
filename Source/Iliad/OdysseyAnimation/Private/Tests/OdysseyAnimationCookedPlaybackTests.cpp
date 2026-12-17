@@ -161,7 +161,7 @@ bool FOdysseyAnimationCookedPlaybackTest::RunTest(const FString& Parameters)
             return false;
         }
 
-        Animation->Render_GameThread(Target.Get(), EOdysseyRenderingType::Render, &RenderContext);
+        Animation->Render_GameThread(Target.Get(), RenderContext);
         FlushRenderingCommands();
         TArray<FLinearColor> Pixels;
         FReadSurfaceDataFlags ReadFlags(RCM_MinMax);

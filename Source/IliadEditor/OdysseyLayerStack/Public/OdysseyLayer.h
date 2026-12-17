@@ -309,7 +309,7 @@ public:
 
     virtual void PostLoad() override;
     virtual void PostDuplicate(EDuplicateMode::Type iDuplicateMode) override;
-    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrame) const override;
     virtual FIntRect GetDefaultRenderRect() const override;
 
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;
@@ -326,7 +326,7 @@ protected:
      * entry of this layer again: the two entries of the layer bracket its children, so the list tells which layer
      * holds which.
      */
-    void AppendChildrenRenderingComposition(TArray<FOdysseyRenderingCompositionEntry>& InOutComposition, uint64 RenderType, int32 Frame) const;
+    void AppendChildrenRenderingComposition(TArray<FOdysseyRenderingCompositionEntry>& InOutComposition, EOdysseyRenderingType RenderType, int32 Frame) const;
 
     bool BuildChildrenRenderFunction( const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction) const;
 

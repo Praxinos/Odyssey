@@ -27,7 +27,7 @@
 UOdysseyAnimationCellImageRaster::UOdysseyAnimationCellImageRaster() = default;
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyAnimationCellImageRaster::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
+UOdysseyAnimationCellImageRaster::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const
 {
     return { GetRenderingCompositionEntry() };
 }
@@ -43,7 +43,7 @@ UOdysseyAnimationCellImageRaster::BuildContentRenderFunction(
     const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    return GetRasterContent().BuildRenderFunction(oRenderFunction, GetContentTransform(&RenderContext));
+    return GetRasterContent().BuildRenderFunction(oRenderFunction, GetContentTransform(RenderContext));
 }
 
 const UOdysseyTiledImage*

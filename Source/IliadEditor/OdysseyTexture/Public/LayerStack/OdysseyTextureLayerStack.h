@@ -135,7 +135,7 @@ public:
 
 protected:
     /** Encodes the blended colors when they are linear: the texture holds encoded colors. */
-    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const override;
+    virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const override;
 
 public:
     //IOdysseyRenderingAbility overrides

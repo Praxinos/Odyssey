@@ -157,11 +157,11 @@ enum class EEditSessionDisplay : uint8
 /**
  * Renders the pipeline of a node into a new float render target cleared to transparent, and reads it back.
  * @param SessionDisplay Shown to render as a view does, showing the active edit sessions.
- * @param RenderType The EOdysseyRenderingType flags of the render context.
+ * @param RenderType The EOdysseyRenderingType of the render context.
  * @return The pixels, or an empty array, after logging a warning, when the node builds no render function.
  */
 inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbility* Renderer, FIntPoint Size, EEditSessionDisplay SessionDisplay,
-    FIntRect SourceRect, FIntRect DestinationRect, const FMatrix& Transform, uint64 RenderType = EOdysseyRenderingType::Render)
+    FIntRect SourceRect, FIntRect DestinationRect, const FMatrix& Transform, EOdysseyRenderingType RenderType = EOdysseyRenderingType::Render)
 {
     FOdysseyRenderContext Context;
     Context.Type = RenderType;
@@ -193,7 +193,7 @@ inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbi
 
 /** Renders the whole canvas of a node, of the given size, without transform. */
 inline TArray<FLinearColor> ReadRenderPipeline(const IOdysseyTextureRenderingAbility* Renderer, FIntPoint Size,
-    EEditSessionDisplay SessionDisplay = EEditSessionDisplay::Shown, uint64 RenderType = EOdysseyRenderingType::Render)
+    EEditSessionDisplay SessionDisplay = EEditSessionDisplay::Shown, EOdysseyRenderingType RenderType = EOdysseyRenderingType::Render)
 {
     const FIntRect Rect(FIntPoint::ZeroValue, Size);
     return ReadRenderPipeline(Renderer, Size, SessionDisplay, Rect, Rect, FMatrix::Identity, RenderType);

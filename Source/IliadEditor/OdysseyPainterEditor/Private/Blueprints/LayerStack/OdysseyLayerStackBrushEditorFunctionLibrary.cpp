@@ -105,7 +105,7 @@ namespace
         TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(iLayer->CreateRenderingRenderTarget());
         renderTarget->InitAutoFormat(rect.w, rect.h);
         FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(frame));
-        iLayer->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, ::ULISUtils::ToIntRect(rect), FIntPoint(0, 0), &RenderContext);
+        iLayer->Render_GameThread(renderTarget.Get(), RenderContext, ::ULISUtils::ToIntRect(rect), FIntPoint(0, 0));
 
         FImage OutImage;
         if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), OutImage))

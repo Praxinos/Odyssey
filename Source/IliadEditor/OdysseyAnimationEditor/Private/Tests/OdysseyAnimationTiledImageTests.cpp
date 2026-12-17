@@ -62,7 +62,10 @@ const TCHAR* FormatName(EOdysseyAnimationFormat Format)
  * then once these edits are committed into the tiles. Both renders must match, including out of pegs.
  */
 // Transitional: built on FOdysseyRasterBlockEdit; rewrite once edit sessions render through render targets.
-bool Compare(FAutomationTestBase& Test, UOdysseyAnimation* Animation, int32 Frame, uint64 Type = EOdysseyRenderingType::Render)
+bool Compare(
+    FAutomationTestBase& Test, UOdysseyAnimation* Animation, int32 Frame, EOdysseyRenderingType Type = EOdysseyRenderingType::Render,
+    EOdysseyRenderingFlags RenderingFlags = EOdysseyRenderingFlags::None
+)
 {
     TArray<TSharedPtr<FOdysseyRasterBlockEdit>> Edits;
     for (UOdysseyAnimationCellImageRaster* RasterCell : RasterCells(Animation))
@@ -74,13 +77,14 @@ bool Compare(FAutomationTestBase& Test, UOdysseyAnimation* Animation, int32 Fram
             Edits.Add(Edit);
         }
     }
-    const TArray<FLinearColor> Preview = Render(Animation, Frame, Type);
+    const TArray<FLinearColor> Preview = Render(Animation, Frame, Type, RenderingFlags);
     for (const TSharedPtr<FOdysseyRasterBlockEdit>& Edit : Edits)
     {
         Edit->Commit();
     }
-    const TArray<FLinearColor> Tiles = Render(Animation, Frame, Type);
-    return ComparePixels(Test, FString::Printf(TEXT("Frame %d render type %llu"), Frame, Type), Preview, Tiles, 0.0001f);
+    const TArray<FLinearColor> Tiles = Render(Animation, Frame, Type, RenderingFlags);
+    const FString What = FString::Printf(TEXT("Frame %d render type %d flags %d"), Frame, static_cast<int32>(Type), static_cast<int32>(RenderingFlags));
+    return ComparePixels(Test, What, Preview, Tiles, 0.0001f);
 }
 
 /**
@@ -169,8 +173,8 @@ bool FOdysseyAnimationTiledSessionRenderOutOfPegsTest::RunTest(const FString& Pa
         Pegs.Scale = FVector2D(125, 125);
         UOdysseyAnimationCellImageRaster* FirstCell = Cell(Animation.Get(), 0);
         FirstCell->SetOutOfPegs(Pegs);
-        Compare(*this, Animation.Get(), 0, EOdysseyRenderingType::Editor | EOdysseyRenderingType::OutOfPegs);
-        Compare(*this, Animation.Get(), 2, EOdysseyRenderingType::Editor | EOdysseyRenderingType::OutOfPegs);
+        Compare(*this, Animation.Get(), 0, EOdysseyRenderingType::Editor, EOdysseyRenderingFlags::OutOfPegs);
+        Compare(*this, Animation.Get(), 2, EOdysseyRenderingType::Editor, EOdysseyRenderingFlags::OutOfPegs);
     }
     return true;
 }

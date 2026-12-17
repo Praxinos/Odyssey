@@ -87,10 +87,10 @@ public:
      * Builds the function rendering the tiles, once brought up to date. Uncommitted edits are shown by the views through the edit session.
      * @param OutRenderFunction The render function.
      * @param ContentTransform Applied to the content before the transform given to the render function.
-     * @param RenderType The EOdysseyRenderingType flags of the render, which select the drawing flags (see the class comment).
+     * @param RenderType The EOdysseyRenderingType of the render, which selects the drawing flags (see the class comment).
      * @return False when there is nothing to render.
      */
-    bool BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform, uint64 RenderType);
+    bool BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform, EOdysseyRenderingType RenderType);
 
     /**
      * Called by the owner when the display flags changed: the editor renders are drawn again when displayed and the final
@@ -118,8 +118,8 @@ private:
     };
 
 private:
-    /** Returns the flags the scene is drawn with in a render of the given EOdysseyRenderingType flags. */
-    uint64 GetDrawingFlagsForRenderType(uint64 RenderType) const;
+    /** Returns the flags the scene is drawn with in a render of the given type. */
+    uint64 GetDrawingFlagsForRenderType(EOdysseyRenderingType RenderType) const;
 
     /** Returns the render drawn with DrawingFlags: the final render without flags, the editor render otherwise. */
     FCachedRender& SelectRender(uint64 DrawingFlags);

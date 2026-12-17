@@ -572,7 +572,7 @@ UOdysseyLayer::BuildChildrenRenderFunction(
 
     const FOdysseyLayerStackRenderContext* LayerContext = RenderContext.GetExtension<FOdysseyLayerStackRenderContext>();
     // "Display only current layer" is an editor display option: final renders, such as saved animation frames, are never dimmed.
-    const bool bIsEditorRender = (RenderContext.Type & EOdysseyRenderingType::Editor) != 0;
+    const bool bIsEditorRender = RenderContext.Type == EOdysseyRenderingType::Editor;
     const bool bDimOtherLayers = bIsEditorRender && layerStack->GetDisplayOnlyCurrentLayer() && (!LayerContext || LayerContext->bUseDisplayOnlyCurrentLayer);
     TArray<FChildRenderParams> childrenRenderParams;
     for ( int i = Children.Num() - 1; i >= 0; i-- )
@@ -733,7 +733,7 @@ UOdysseyLayer::BuildContentRenderFunction(
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) const
+UOdysseyLayer::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrame) const
 {
     TArray<FOdysseyRenderingCompositionEntry> Composition = { GetRenderingCompositionEntry() };
     if (bCanHaveChildren)
@@ -744,7 +744,7 @@ UOdysseyLayer::GetRenderingComposition(uint64 iRenderType, int iFrame) const
 }
 
 void
-UOdysseyLayer::AppendChildrenRenderingComposition(TArray<FOdysseyRenderingCompositionEntry>& InOutComposition, uint64 RenderType, int32 Frame) const
+UOdysseyLayer::AppendChildrenRenderingComposition(TArray<FOdysseyRenderingCompositionEntry>& InOutComposition, EOdysseyRenderingType RenderType, int32 Frame) const
 {
     const TConstArrayView<UOdysseyLayer*> LayerChildren = GetChildren();
     for (const UOdysseyLayer* Child : LayerChildren)

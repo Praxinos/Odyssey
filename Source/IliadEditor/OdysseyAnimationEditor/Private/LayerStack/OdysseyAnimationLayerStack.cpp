@@ -103,7 +103,7 @@ UOdysseyAnimationLayerStack::GetDisplayColorConversion(const UOdysseyLayer* Rend
 }
 
 EOdysseyColorConversion
-UOdysseyAnimationLayerStack::GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const
+UOdysseyAnimationLayerStack::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     const UOdysseyAnimation* Animation = GetAnimation();
     if (Animation && !Animation->UsesLinearCompositing())

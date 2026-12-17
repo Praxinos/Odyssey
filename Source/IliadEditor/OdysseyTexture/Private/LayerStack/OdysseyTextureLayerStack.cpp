@@ -175,7 +175,7 @@ UOdysseyTextureLayerStack::GetDisplayColorConversion(const UOdysseyLayer* Render
 }
 
 EOdysseyColorConversion
-UOdysseyTextureLayerStack::GetContentColorConversion(const FOdysseyRenderContext* RenderContext) const
+UOdysseyTextureLayerStack::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     return IsSRGB() && UsesLinearCompositing() ? EOdysseyColorConversion::Encode : EOdysseyColorConversion::None;
 }
@@ -475,14 +475,16 @@ UOdysseyTextureLayerStack::FastUpdateTexture(const TArray<FIntRect>& Rects)
 
     FTextureCompilingManager::Get().FinishCompilation({ texture });
 
-    const FOdysseyRenderContext* RenderContext = nullptr;
+    // The context of the preview is copied: the edited render is asked without changing the request of the preview.
+    FOdysseyRenderContext RenderContext;
     if (RenderPreview)
     {
-        RenderContext = &RenderPreview->GetContext();
+        RenderContext = RenderPreview->GetContext();
     }
+    RenderContext.Type = EOdysseyRenderingType::Editor;
     for (const FIntRect& Rect : Rects)
     {
-        Render_GameThread(RenderTarget, EOdysseyRenderingType::Editor, Rect, RenderContext);
+        Render_GameThread(RenderTarget, RenderContext, Rect);
     }
 
     //Fence ?
@@ -511,7 +513,7 @@ UOdysseyTextureLayerStack::RenderFinalPixels(const TConstArrayView<FIntRect> Rec
     UpdateRenderTargetFormat();
     for (const FIntRect& Rect : Rects)
     {
-        Render_GameThread(RenderTarget, EOdysseyRenderingType::Render, Rect);
+        Render_GameThread(RenderTarget, FOdysseyRenderContext(), Rect);
     }
 
     for (const FIntRect& Rect : Rects)

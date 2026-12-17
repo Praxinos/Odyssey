@@ -53,7 +53,11 @@ step 5 comes from the node itself. When RenderReplacement is set, steps 3 to 6 a
 
 - `Overrides`: one `FOdysseyRenderOverride` per rendering id. The edit sessions use `ContentReplacement`
   (see @ref architecture-raster-editing); the other callbacks are extension points of the API.
-- `Filter` and `Type` (`EOdysseyRenderingType` flags).
+- `Filter`, which may skip nodes, and `Type`: the `EOdysseyRenderingType` of the request (`Render` by default, `Editor`
+  to show what an editor shows). The type of a render comes from its request only.
+- `Flags`: the `EOdysseyRenderingFlags` options of the request, whatever its type (`None` by default, `OutOfPegs` to render the
+  cells with their out of pegs transform). The keys of a lighttable are rendered without `OutOfPegs`: their transform is
+  applied when they are drawn.
 - Extensions, cloned with the context and found by type: `FindOrAddExtension<T>()`, where `T` derives from
   `IOdysseyRenderContextExtension` and defines `static FName TypeName()`.
   - `FOdysseyAnimationRenderContext`: the frame to render. `FOdysseyAnimationRenderContext::MakeForFrame(Frame)` builds a
@@ -79,8 +83,11 @@ LayerStackContext.Overrides.FindOrAdd(DimmedLayer->GetRenderingId()).Opacity = 0
 // Replace the content of a raster layer or cell by another render.
 Context.Overrides.FindOrAdd(RasterLayer->GetRenderingId()).ContentReplacement = MyRenderFunction;
 
-LayerStack->Render_GameThread(RenderTarget, EOdysseyRenderingType::Render, &Context);
+LayerStack->Render_GameThread(RenderTarget, Context);
 ```
+
+`Render_GameThread()` and `RenderAndResize_GameThread()` always take a request: a default `FOdysseyRenderContext()` renders the
+asset as it is. `RenderAndResize_GameThread()` renders the same way, then scales the render down with mipmaps, e.g. for a thumbnail.
 
 ## Previews
 

@@ -445,14 +445,15 @@ FOdysseyPainterEditorAnimationFlipSystem::IsFlipping() const
     return mIsFlipping;
 }
 
-uint64
-FOdysseyPainterEditorAnimationFlipSystem::GetRenderType() const
+EOdysseyRenderingFlags
+FOdysseyPainterEditorAnimationFlipSystem::GetRenderFlags() const
 {
-    uint64 renderType = EOdysseyRenderingType::Render;
     if (mEditor->GetAnimationPlayer()->GetCursorFrame().FrameNumber.Value != mStartFrame && mFlipConfiguration.OutOfPegs)
-        renderType |= EOdysseyRenderingType::OutOfPegs;
+    {
+        return EOdysseyRenderingFlags::OutOfPegs;
+    }
 
-    return renderType;
+    return EOdysseyRenderingFlags::None;
 }
 
 void
