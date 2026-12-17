@@ -276,7 +276,7 @@ public:
 
     /** Guide stroke opacity, from 0 (transparent) to 1 (opaque). */
     UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.0", UIMin="0.0", ClampMax="1.0", UIMax="1.0"))
-    float Opacity = 1.0f;
+    float Opacity = 0.5f;
 
     /** Guide stroke width in viewport units. */
     UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.5", UIMin="0.5", ClampMax="10.0", UIMax="10.0"))
