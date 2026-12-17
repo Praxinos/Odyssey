@@ -30,8 +30,8 @@
 #include "OdysseyAnimationImageRenderer.h"
 #include "OdysseyAnimationImageTexture.h"
 #include "OdysseyAnimationLog.h"
-#include "OdysseyAnimationRenderingOverride.h"
 #include "OdysseyAnimationRenderContext.h"
+#include "OdysseyAnimationSource.h"
 #include "OdysseyTextureHelper.h"
 #include "OdysseyRenderContext.h"
 
@@ -170,10 +170,10 @@ UOdysseyAnimation::GetRenderingComposition(EOdysseyRenderingType iRenderType, in
     TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
 #if WITH_EDITOR
-    const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
-    if (renderingOverride)
+    const IOdysseyTextureRenderingAbility* source = GetSource();
+    if (source)
     {
-        idComposition.Append(renderingOverride->GetRenderingComposition(iRenderType, iFrameIndex));
+        idComposition.Append(source->GetRenderingComposition(iRenderType, iFrameIndex));
         return idComposition;
     }
 #endif
@@ -207,10 +207,10 @@ UOdysseyAnimation::BuildContentRenderFunction(
     const FOdysseyAnimationRenderContext* AnimationContext = RenderContext.GetExtension<FOdysseyAnimationRenderContext>();
     const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
 #if WITH_EDITOR
-    const IOdysseyTextureRenderingAbility* renderingOverride = GetRenderingOverride();
-    if (renderingOverride)
+    const IOdysseyTextureRenderingAbility* source = GetSource();
+    if (source)
     {
-        return renderingOverride->BuildRenderFunction(RenderContext, oRenderFunction);
+        return source->BuildRenderFunction(RenderContext, oRenderFunction);
     }
 #endif
 
@@ -299,7 +299,7 @@ UOdysseyAnimation::GetLeftBoundValue() const
     {
         case EOdysseyAnimationBoundMode::Automatic:
         {
-            const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+            const IOdysseyTextureRenderingAbility* source = GetSource();
             if ( !source )
                 return 0;
 
@@ -322,7 +322,7 @@ UOdysseyAnimation::GetRightBoundValue() const
     {
         case EOdysseyAnimationBoundMode::Automatic:
         {
-            const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+            const IOdysseyTextureRenderingAbility* source = GetSource();
             if ( !source )
                 return 0;
 
@@ -414,7 +414,7 @@ UOdysseyAnimation::PostTransacted(const FTransactionObjectEvent& iTransactionEve
 void
 UOdysseyAnimation::OnLeftBoundModeChanged()
 {
-    const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+    const IOdysseyTextureRenderingAbility* source = GetSource();
     if ( !source )
         return;
 
@@ -426,7 +426,7 @@ UOdysseyAnimation::OnLeftBoundModeChanged()
 void
 UOdysseyAnimation::OnRightBoundModeChanged()
 {
-    const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+    const IOdysseyTextureRenderingAbility* source = GetSource();
     if ( !source )
         return;
 
@@ -440,7 +440,7 @@ UOdysseyAnimation::OnLeftBoundChanged()
 {
     if (LeftBoundMode == EOdysseyAnimationBoundMode::Automatic)
     {
-        const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+        const IOdysseyTextureRenderingAbility* source = GetSource();
         if ( !source )
             return;
 
@@ -458,7 +458,7 @@ UOdysseyAnimation::OnRightBoundChanged()
 {
     if (RightBoundMode == EOdysseyAnimationBoundMode::Automatic)
     {
-        const IOdysseyTextureRenderingAbility* source = GetRenderingOverride();
+        const IOdysseyTextureRenderingAbility* source = GetSource();
         if ( !source )
             return;
 
@@ -544,7 +544,7 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
         return;
 
     // Without the editable content, nothing tells what the frames show: the saved images and runs stay.
-    if (GetRenderingOverride() == nullptr)
+    if (GetSource() == nullptr)
     {
         return;
     }
@@ -754,7 +754,7 @@ UOdysseyAnimation::InitializeImageReferences()
         ContentObject->ConditionalPostLoad();
     }
 
-    if (GetRenderingOverride() == nullptr)
+    if (GetSource() == nullptr)
     {
         return;
     }
@@ -766,7 +766,7 @@ bool
 UOdysseyAnimation::AreImagesOfContent() const
 {
     // Without the editable content, the states of the saved images are all there is to check, and the cooker checks them.
-    if (GetRenderingOverride() == nullptr)
+    if (GetSource() == nullptr)
     {
         return true;
     }
@@ -805,14 +805,14 @@ UOdysseyAnimation::AreImagesOfContent() const
 }
 
 const IOdysseyTextureRenderingAbility*
-UOdysseyAnimation::GetRenderingOverride() const
+UOdysseyAnimation::GetSource() const
 {
     for (UAssetUserData* userData : AssetUserData)
     {
-        const IOdysseyAnimationRenderingOverride* renderingOverride = Cast<IOdysseyAnimationRenderingOverride>(userData);
-        const IOdysseyTextureRenderingAbility* overridingAbility = renderingOverride ? renderingOverride->GetAnimationRenderingOverride() : nullptr;
-        if (overridingAbility)
-            return overridingAbility;
+        const IOdysseyAnimationSource* source = Cast<IOdysseyAnimationSource>(userData);
+        const IOdysseyTextureRenderingAbility* renderingAbility = source ? source->GetRenderingAbility() : nullptr;
+        if (renderingAbility)
+            return renderingAbility;
     }
 
     return nullptr;

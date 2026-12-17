@@ -31,7 +31,7 @@ Each page covers one subsystem and stays short: the details live in the comments
   renders the images of the frames whose content changed, the cook compresses each image to the block format of its
   platform, and a reader of a cooked animation streams the images it shows to GPU textures. See
   @ref architecture-animation-frames.
-- In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationRenderingOverride` found on its asset user data
+- In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationSource` found on its asset user data
   (`UOdysseyAnimationLayerStackUserData`). A texture renders its `UOdysseyTextureLayerStack` into its source.
 - Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderFunction()` and an `FOdysseyRenderContext`
   (see @ref architecture-rendering).

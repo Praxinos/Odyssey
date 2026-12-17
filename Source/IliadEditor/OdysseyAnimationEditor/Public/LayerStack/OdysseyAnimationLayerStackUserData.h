@@ -6,7 +6,7 @@
 #include "CoreMinimal.h"
 #include "Engine/AssetUserData.h"
 
-#include "OdysseyAnimationRenderingOverride.h"
+#include "OdysseyAnimationSource.h"
 #include "OdysseyPaletteReferencer.h"
 
 #include "OdysseyAnimationLayerStackUserData.generated.h"
@@ -18,14 +18,14 @@ class UOdysseyPalette;
 /**
  * @brief Editor-only layer stack of a UOdysseyAnimation, attached to it as an asset user data
  *
- * Overrides the animation rendering with its layer stack, so that edits are displayed live in editor.
+ * Is the source of the animation: the animation renders through its layer stack, so that edits are displayed live in editor.
  * Use OdysseyAnimationEditor::GetLayerStack() to access the layer stack of an animation.
  * Its class lives in an editor module, so it is never cooked: the runtime only plays the saved images.
  */
 UCLASS(BlueprintType)
 class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationLayerStackUserData
     : public UAssetUserData
-    , public IOdysseyAnimationRenderingOverride
+    , public IOdysseyAnimationSource
     , public IOdysseyPaletteReferencer
 {
     GENERATED_BODY()
@@ -46,9 +46,9 @@ public:
     /** Returns the animation owning this user data */
     UOdysseyAnimation* GetAnimation() const;
 
-    //~ Begin IOdysseyAnimationRenderingOverride Interface
-    virtual const IOdysseyTextureRenderingAbility* GetAnimationRenderingOverride() const override;
-    //~ End IOdysseyAnimationRenderingOverride Interface
+    //~ Begin IOdysseyAnimationSource Interface
+    virtual const IOdysseyTextureRenderingAbility* GetRenderingAbility() const override;
+    //~ End IOdysseyAnimationSource Interface
 
 private:
     //~ Begin IOdysseyPaletteReferencer Interface

@@ -93,11 +93,11 @@ public:
 
 #if WITH_EDITOR
     /**
-     * @brief Returns the rendering ability overriding the rendering of this animation in editor
+     * @brief Returns the rendering ability this animation renders, composes and bounds itself through in editor
      *
-     * @return The override of the first asset user data implementing IOdysseyAnimationRenderingOverride that provides one, or nullptr
+     * @return The rendering ability of the first asset user data implementing IOdysseyAnimationSource that has one, or nullptr
      */
-    const IOdysseyTextureRenderingAbility* GetRenderingOverride() const;
+    const IOdysseyTextureRenderingAbility* GetSource() const;
 #endif
 
 #if WITH_EDITORONLY_DATA

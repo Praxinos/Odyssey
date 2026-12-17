@@ -12,7 +12,7 @@
  * The layers of an animation, edited in the painter editor.
  *
  * Owned by the UOdysseyAnimationLayerStackUserData of the UOdysseyAnimation (asset user data, editor only), which renders
- * the animation in the editor through IOdysseyAnimationRenderingOverride; reach it with OdysseyAnimationEditor::GetLayerStack().
+ * the animation in the editor through IOdysseyAnimationSource; reach it with OdysseyAnimationEditor::GetLayerStack().
  * At runtime, the animation plays the frames saved from this stack.
  * Layers are blended with encoded colors unless UOdysseyAnimation::bLinearCompositing is set (see GetContentColorConversion()).
  */

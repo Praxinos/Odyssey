@@ -422,7 +422,7 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("Reload animation"), Loaded)) { return false; }
     const UOdysseyAnimationLayerStackUserData* LoadedEditorData = Loaded->GetAssetUserData<UOdysseyAnimationLayerStackUserData>();
     if (!TestNotNull(TEXT("Editor data is saved with the animation"), LoadedEditorData)) { return false; }
-    TestTrue(TEXT("Saved layer stack overrides the animation rendering"), Loaded->GetRenderingOverride() == LoadedEditorData->LayerStack.Get());
+    TestTrue(TEXT("The loaded animation renders through its saved layer stack"), Loaded->GetSource() == LoadedEditorData->LayerStack.Get());
     if (!TestNotNull(TEXT("Editor animation retains its layer stack"), LoadedEditorData->LayerStack.Get())) { return false; }
     TestEqual(TEXT("Saved layer stack keeps its layers"), LoadedEditorData->LayerStack->GetRootLayers().Num(), 1);
     const int32 NumSavedTextures = Odyssey::AnimationEditorTests::CountTextures(LoadedPackage);

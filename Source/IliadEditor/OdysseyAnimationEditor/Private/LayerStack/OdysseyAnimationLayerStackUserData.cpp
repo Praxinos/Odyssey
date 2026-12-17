@@ -38,7 +38,7 @@ UOdysseyAnimationLayerStackUserData::GetAnimation() const
 }
 
 const IOdysseyTextureRenderingAbility*
-UOdysseyAnimationLayerStackUserData::GetAnimationRenderingOverride() const
+UOdysseyAnimationLayerStackUserData::GetRenderingAbility() const
 {
     return LayerStack;
 }
