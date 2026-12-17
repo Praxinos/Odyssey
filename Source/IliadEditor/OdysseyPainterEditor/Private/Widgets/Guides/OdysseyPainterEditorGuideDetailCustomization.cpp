@@ -33,11 +33,12 @@ void FOdysseyPainterEditorGuideDetailCustomization::CustomizeDetails(IDetailLayo
         return;
 
     // A folder draws nothing: only its name and its color, shown in the timeline, apply.
-    if (Guide->IsA<UOdysseyPainterEditorGuideFolder>())
-    {
+    // An image guide draws no stroke: its opacity fades the image, but nothing uses its thickness.
+    const bool bIsFolder = Guide->IsA<UOdysseyPainterEditorGuideFolder>();
+    if (bIsFolder)
         InDetailBuilder.HideProperty(GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorGuide, Opacity), UOdysseyPainterEditorGuide::StaticClass());
+    if (bIsFolder || Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Image)
         InDetailBuilder.HideProperty(GET_MEMBER_NAME_CHECKED(UOdysseyPainterEditorGuide, Thickness), UOdysseyPainterEditorGuide::StaticClass());
-    }
 
     const UScriptStruct* StateStruct = Guide->GetStateStruct();
     if (!StateStruct)

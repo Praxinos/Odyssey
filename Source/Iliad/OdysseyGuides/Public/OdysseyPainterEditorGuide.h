@@ -272,5 +272,5 @@ public:
 
     /** Guide stroke width in viewport units. */
     UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.5", UIMin="0.5", ClampMax="10.0", UIMax="10.0"))
-    float Thickness = 2.0f;
+    float Thickness = 1.0f;
 };

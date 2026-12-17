@@ -87,8 +87,9 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
     float OutlineThickness = 1.f;
     float HandleOpacity = 1.f;
     if (Guide)
-    {
         OutlineColor = Guide->Color;
+    if (Guide && Visualizer && Visualizer->UsesStrokeStyle())
+    {
         OutlineThickness = Guide->Thickness;
         HandleOpacity = Guide->Opacity;
     }

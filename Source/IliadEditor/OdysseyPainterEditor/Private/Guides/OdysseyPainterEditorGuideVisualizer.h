@@ -48,4 +48,10 @@ public:
 
     /** Rotates the guide at InFrame around its center by the angle from InFrom to InTo. Only called for guides with an edit outline; the base does nothing. */
     virtual void Rotate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InFrom, const FVector2D& InTo, const FVector2D& InTextureSize) const;
+
+    /**
+     * Whether the guide's Opacity and Thickness style its strokes, and so its edit handles and outline too.
+     * The base returns true; a guide that uses them for something else draws its edit HUD opaque, one pixel thick.
+     */
+    virtual bool UsesStrokeStyle() const { return true; }
 };
