@@ -13,8 +13,12 @@
 
 #include "Editor.h"
 #include "Misc/AutomationTest.h"
+#include "ScopedTransaction.h"
 #include "Templates/Function.h"
 
+#include "Graph/InteractiveStoryboardBoardGraph.h"
+#include "Graph/InteractiveStoryboardBoardGraphNode.h"
+#include "Graph/SInteractiveStoryboardBoardGraphNode.h"
 #include "InteractiveStoryboardBoard.h"
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
 #include "InteractiveStoryboardBoardEditorOperations.h"
@@ -109,6 +113,24 @@ TestEditionsOfSavedBoards( FAutomationTestBase& Test, const TArray<FTestBoardEdi
         }
         Test.TestFalse( FString::Printf( TEXT( "%s: the sub-board is not modified" ), Edition.Name ), IsModified( Boards.Sub ) );
     }
+}
+
+/**
+ * Create the widget of the node of a panel in the graph displayed by
+ * a board editor, or return null without such a node.
+ *
+ * The widget is the one the graph panel moves while the user drags
+ * the node: the tests call its MoveTo() like the graph panel does
+ * (see SNodePanel::OnMouseMove() and SNodePanel::FinalizeNodeMovements()).
+ */
+static TSharedPtr<SInteractiveStoryboardBoardGraphNode>
+CreatePanelNodeWidget( const FInteractiveStoryboardBoardEditorToolkit& Toolkit, const UInteractiveStoryboardPanel* Panel )
+{
+    const UInteractiveStoryboardBoardGraph* Graph = Toolkit.GetFocusedGraph();
+    UEdGraphNode* Node = Graph ? Graph->FindPanelNode( Panel ) : nullptr;
+
+    // The nodes of the graph of a board all have this widget
+    return Node ? StaticCastSharedPtr<SInteractiveStoryboardBoardGraphNode>( Node->CreateVisualWidget() ) : nullptr;
 }
 
 } // namespace BoardEditorTests
@@ -1008,6 +1030,110 @@ FInteractiveStoryboardBoardEditorAssetsRefusedEditionsLeaveBoardUnmodifiedTest::
     };
 
     TestEditionsOfSavedBoards( *this, Editions, /* bIsModifiedExpected */ false );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorAssetsNodeMovedDuringDragLeavesBoardUnmodifiedTest, "Odyssey.InteractiveStoryboard.BoardEditor.Assets.NodeMovedDuringDragLeavesBoardUnmodified", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorAssetsNodeMovedDuringDragLeavesBoardUnmodifiedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoardAssets Boards;
+    Boards.Create();
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        const TSharedPtr<SInteractiveStoryboardBoardGraphNode> NodeWidget = CreatePanelNodeWidget( *Toolkit, Boards.A );
+        if( TestTrue( TEXT( "The node of the panel has a widget" ), NodeWidget.IsValid() ) )
+        {
+            // While the user drags a node, the graph panel moves it without marking it dirty
+            SNodePanel::SNode::FNodeSet NodeFilter;
+            NodeWidget->MoveTo( FVector2f( 450.f, 60.f ), NodeFilter, /* bMarkDirty */ false );
+
+            TestFalse( TEXT( "No position is stored for the node of the panel" ), Boards.A->GetEditorNodePosition().IsSet() );
+            TestFalse( TEXT( "The root board is not modified" ), IsModified( Boards.Root ) );
+        }
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorAssetsNodeMovedAtEndOfDragStoresPositionInBoardTest, "Odyssey.InteractiveStoryboard.BoardEditor.Assets.NodeMovedAtEndOfDragStoresPositionInBoard", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorAssetsNodeMovedAtEndOfDragStoresPositionInBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoardAssets Boards;
+    Boards.Create();
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        const TSharedPtr<SInteractiveStoryboardBoardGraphNode> NodeWidget = CreatePanelNodeWidget( *Toolkit, Boards.A );
+        if( TestTrue( TEXT( "The node of the panel has a widget" ), NodeWidget.IsValid() ) )
+        {
+            // When the drag of a node ends, the graph panel moves it for good, marking it dirty
+            SNodePanel::SNode::FNodeSet NodeFilter;
+            NodeWidget->MoveTo( FVector2f( 450.f, 60.f ), NodeFilter, /* bMarkDirty */ true );
+
+            const TOptional<FIntPoint> StoredPosition = Boards.A->GetEditorNodePosition();
+            TestTrue( TEXT( "The position of the node is stored in the panel" ), StoredPosition.IsSet() && StoredPosition.GetValue() == FIntPoint( 450, 60 ) );
+            TestTrue( TEXT( "The root board is modified" ), IsModified( Boards.Root ) );
+        }
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FInteractiveStoryboardBoardEditorAssetsUndoOfNodeDragLeavesBoardUnmodifiedTest, "Odyssey.InteractiveStoryboard.BoardEditor.Assets.UndoOfNodeDragLeavesBoardUnmodified", Odyssey::InteractiveStoryboard::BoardEditorTests::TestFlags )
+
+bool
+FInteractiveStoryboardBoardEditorAssetsUndoOfNodeDragLeavesBoardUnmodifiedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::InteractiveStoryboard;
+    using namespace Odyssey::InteractiveStoryboard::BoardEditorTests;
+
+    FTestBoardAssets Boards;
+    Boards.Create();
+
+    FInteractiveStoryboardBoardEditorToolkit* Toolkit = OpenTestBoardEditor( Boards.Root );
+    if( TestNotNull( TEXT( "The board editor opens" ), Toolkit ) )
+    {
+        const TSharedPtr<SInteractiveStoryboardBoardGraphNode> NodeWidget = CreatePanelNodeWidget( *Toolkit, Boards.A );
+        if( TestTrue( TEXT( "The node of the panel has a widget" ), NodeWidget.IsValid() ) )
+        {
+            // What the graph panel does for a drag of the node, laid out at (400, 0) since it was never placed:
+            // it follows the mouse, then goes back to its first place, and is moved for good in the transaction of the drag
+            SNodePanel::SNode::FNodeSet DragFilter;
+            NodeWidget->MoveTo( FVector2f( 450.f, 60.f ), DragFilter, /* bMarkDirty */ false );
+            SNodePanel::SNode::FNodeSet OriginalFilter;
+            NodeWidget->MoveTo( FVector2f( 400.f, 0.f ), OriginalFilter, /* bMarkDirty */ false );
+            {
+                const FScopedTransaction Transaction( FText::FromString( TEXT( "Move Node" ) ) );
+                SNodePanel::SNode::FNodeSet FinalFilter;
+                NodeWidget->MoveTo( FVector2f( 450.f, 60.f ), FinalFilter, /* bMarkDirty */ true );
+            }
+
+            TestTrue( TEXT( "The drag is undone" ), GEditor->UndoTransaction() );
+
+            TestFalse( TEXT( "No position is stored for the node of the panel, like before the drag" ), Boards.A->GetEditorNodePosition().IsSet() );
+            TestFalse( TEXT( "The root board is not modified, like before the drag" ), IsModified( Boards.Root ) );
+        }
+    }
 
     return true;
 }

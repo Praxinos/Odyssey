@@ -34,6 +34,14 @@ SInteractiveStoryboardBoardGraphNode::MoveTo( const FVector2f& NewPosition, FNod
 {
     SGraphNode::MoveTo( NewPosition, NodeFilter, bMarkDirty );
 
+    // While the user drags the node, the graph panel moves it without marking it dirty, outside of any transaction,
+    // and it moves it for good, in its transaction, only when the drag ends (see SNodePanel::FinalizeNodeMovements()):
+    // storing the position before would modify the board in a way the undo of the drag does not revert
+    if( !bMarkDirty )
+    {
+        return;
+    }
+
     if( UInteractiveStoryboardBoardGraphNode* BoardNode = Cast<UInteractiveStoryboardBoardGraphNode>( GraphNode ) )
     {
         BoardNode->StorePosition();

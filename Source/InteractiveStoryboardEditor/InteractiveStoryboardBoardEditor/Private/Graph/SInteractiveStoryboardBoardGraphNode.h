@@ -21,7 +21,9 @@ namespace InteractiveStoryboard
  * It is the default widget of a graph node, which also stores the
  * position of the node in the board when the user moves it: the nodes
  * are rebuilt from the board, so a position kept only in the node
- * would be lost.
+ * would be lost. The position is stored once, when the drag of the
+ * node ends: the board is not modified while the node is dragged, so
+ * the undo of the drag gives back the board as it was before.
  *
  * Under its input pins, the node of a scene panel has a preview of
  * its scene: an image of the scene, fitted without distortion in a
