@@ -52,13 +52,5 @@ void FOdysseyPainterEditorImageGuideVisualizer::Translate(UOdysseyPainterEditorG
 void FOdysseyPainterEditorImageGuideVisualizer::Rotate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InFrom, const FVector2D& InTo, const FVector2D& InTextureSize) const
 {
     FOdysseyPainterEditorImageGuideState& State = CastChecked<UOdysseyPainterEditorImageGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
-    const FVector2D From = InFrom - State.Center;
-    const FVector2D To = InTo - State.Center;
-    if (From.IsNearlyZero() || To.IsNearlyZero())
-        return;
-
-    const double DeltaRadians = FMath::Atan2(To.Y, To.X) - FMath::Atan2(From.Y, From.X);
-    // Unwrap the step to the shortest turn, and keep the angle continuous so that keys interpolate the way the user turned.
-    const double DeltaDegrees = FRotator::NormalizeAxis(FMath::RadiansToDegrees(DeltaRadians));
-    State.Angle += static_cast<float>(DeltaDegrees);
+    State.Angle += UOdysseyPainterEditorGuide::ComputeTurnDegrees(State.Center, InFrom, InTo);
 }

@@ -67,6 +67,12 @@ class ODYSSEYGUIDES_API UOdysseyPainterEditorGuide : public UObject
     GENERATED_BODY()
 
 public:
+    /**
+     * Returns the shortest turn in degrees, from -180 to 180, that brings InFrom onto the direction of InTo around InCenter.
+     * Returns 0 if either point lies on InCenter, where it has no direction.
+     */
+    static float ComputeTurnDegrees(const FVector2D& InCenter, const FVector2D& InFrom, const FVector2D& InTo);
+
     /** Guides are editor-only and never cooked. */
     virtual bool IsEditorOnly() const override { return true; }
 

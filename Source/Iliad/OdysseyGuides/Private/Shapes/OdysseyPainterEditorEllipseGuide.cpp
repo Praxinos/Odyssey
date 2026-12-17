@@ -81,6 +81,22 @@ void UOdysseyPainterEditorEllipseGuide::SetStateAt(int32 InFrame, const FStructO
     FindOrAddStateAt(InFrame) = ReadState<FOdysseyPainterEditorEllipseGuideState>(InState);
 }
 
+TStaticArray<FVector2D, 4> UOdysseyPainterEditorEllipseGuide::GetBoxCorners(int32 InFrame) const
+{
+    const FOdysseyPainterEditorEllipseGuideState EllipseState = Evaluate(InFrame);
+    FVector2D AxisX;
+    FVector2D AxisY;
+    EllipseState.GetAxes(AxisX, AxisY);
+    const FVector2D HalfX = AxisX * EllipseState.Radius.X;
+    const FVector2D HalfY = AxisY * EllipseState.Radius.Y;
+    TStaticArray<FVector2D, 4> Corners;
+    Corners[0] = EllipseState.Center - HalfX - HalfY;
+    Corners[1] = EllipseState.Center + HalfX - HalfY;
+    Corners[2] = EllipseState.Center + HalfX + HalfY;
+    Corners[3] = EllipseState.Center - HalfX + HalfY;
+    return Corners;
+}
+
 void UOdysseyPainterEditorEllipseGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
     const FOdysseyPainterEditorEllipseGuideState EllipseState = Evaluate(InFrame);

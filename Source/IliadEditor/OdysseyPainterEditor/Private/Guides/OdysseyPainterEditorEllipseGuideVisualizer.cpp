@@ -55,3 +55,20 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::SetHandlePosition(UOdysseyPain
     else
         State.Radius.Y = FMath::Abs(FVector2D::DotProduct(Delta, AxisY));
 }
+
+void FOdysseyPainterEditorEllipseGuideVisualizer::GetEditOutline(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutOutline) const
+{
+    const TStaticArray<FVector2D, 4> Corners = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->GetBoxCorners(InFrame);
+    OutOutline.Append(Corners.GetData(), Corners.Num());
+}
+
+void FOdysseyPainterEditorEllipseGuideVisualizer::Translate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InDelta, const FVector2D& InTextureSize) const
+{
+    CastChecked<UOdysseyPainterEditorEllipseGuide>(&InOutGuide)->FindOrAddStateAt(InFrame).Center += InDelta;
+}
+
+void FOdysseyPainterEditorEllipseGuideVisualizer::Rotate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InFrom, const FVector2D& InTo, const FVector2D& InTextureSize) const
+{
+    FOdysseyPainterEditorEllipseGuideState& State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
+    State.Angle += UOdysseyPainterEditorGuide::ComputeTurnDegrees(State.Center, InFrom, InTo);
+}

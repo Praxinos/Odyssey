@@ -53,8 +53,8 @@ public:
     virtual void Rotate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InFrom, const FVector2D& InTo, const FVector2D& InTextureSize) const;
 
     /**
-     * Whether the guide's Opacity and Thickness style its strokes, and so its edit handles and outline too.
-     * The base returns true; a guide that uses them for something else draws its edit HUD opaque, one pixel thick.
+     * Whether the guide's Opacity styles its strokes, and so fades its edit handles and outline too.
+     * The base returns true; a guide that uses it for something else draws its edit HUD opaque.
      */
     virtual bool UsesStrokeStyle() const { return true; }
 };

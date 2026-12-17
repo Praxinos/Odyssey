@@ -22,6 +22,6 @@ public:
     virtual void Translate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InDelta, const FVector2D& InTextureSize) const override;
     /** Adds the shortest turn from InFrom to InTo to the angle, kept continuous rather than wrapped so that keys interpolate the way the user turned. */
     virtual void Rotate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InFrom, const FVector2D& InTo, const FVector2D& InTextureSize) const override;
-    /** False: Opacity only fades the image, and nothing draws a stroke of Thickness. */
+    /** False: Opacity only fades the image. */
     virtual bool UsesStrokeStyle() const override { return false; }
 };

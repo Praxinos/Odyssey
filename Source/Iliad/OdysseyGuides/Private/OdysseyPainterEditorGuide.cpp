@@ -6,6 +6,17 @@
 #include "OdysseyPainterEditorGuideTree.h"
 #include "OdysseyPainterEditorGuideFolder.h"
 
+float UOdysseyPainterEditorGuide::ComputeTurnDegrees(const FVector2D& InCenter, const FVector2D& InFrom, const FVector2D& InTo)
+{
+    const FVector2D From = InFrom - InCenter;
+    const FVector2D To = InTo - InCenter;
+    if (From.IsNearlyZero() || To.IsNearlyZero())
+        return 0.0f;
+
+    const double DeltaRadians = FMath::Atan2(To.Y, To.X) - FMath::Atan2(From.Y, From.X);
+    return static_cast<float>(FRotator::NormalizeAxis(FMath::RadiansToDegrees(DeltaRadians)));
+}
+
 EOdysseyPainterEditorGuideType UOdysseyPainterEditorGuide::GetGuideType() const
 {
     return EOdysseyPainterEditorGuideType::Undefined;

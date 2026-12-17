@@ -297,6 +297,53 @@ bool FOdysseyGuidesEllipseInitializeTest::RunTest(const FString& InParameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesEllipseBoxTest, "Odyssey.Guides.Ellipse.BoxEnclosesRotatedRadii", TestFlags)
+bool FOdysseyGuidesEllipseBoxTest::RunTest(const FString& InParameters)
+{
+    // Turned a quarter, the 20 pixel X radius runs vertically and the 10 pixel Y radius horizontally around (50, 50).
+    UOdysseyPainterEditorEllipseGuide* Ellipse = NewObject<UOdysseyPainterEditorEllipseGuide>(GetTransientPackage());
+    Ellipse->State.Center = FVector2D(50.0, 50.0);
+    Ellipse->State.Radius = FVector2D(20.0, 10.0);
+    Ellipse->State.Angle = 90.0f;
+
+    const TStaticArray<FVector2D, 4> Corners = Ellipse->GetBoxCorners(0);
+    const FVector2D Expected[] = { FVector2D(40.0, 30.0), FVector2D(60.0, 30.0), FVector2D(60.0, 70.0), FVector2D(40.0, 70.0) };
+    TestPositions(*this, TEXT("Box corners"), TConstArrayView<FVector2D>(Corners.GetData(), Corners.Num()), Expected);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesTurnQuarterTest, "Odyssey.Guides.Turn.FollowsDirectionAroundCenter", TestFlags)
+bool FOdysseyGuidesTurnQuarterTest::RunTest(const FString& InParameters)
+{
+    // With Y pointing down, going from the right of the center to below it is a quarter turn of +90 degrees.
+    const float Turn = UOdysseyPainterEditorGuide::ComputeTurnDegrees(FVector2D(10.0, 10.0), FVector2D(20.0, 10.0), FVector2D(10.0, 30.0));
+
+    TestEqual(TEXT("Turn"), Turn, 90.0f, 1e-4f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesTurnShortestTest, "Odyssey.Guides.Turn.TakesShorterWayAcrossHalfTurn", TestFlags)
+bool FOdysseyGuidesTurnShortestTest::RunTest(const FString& InParameters)
+{
+    // From 170 to -170 degrees, the direction angles differ by -340 degrees: the shorter way is +20.
+    const FVector2D From(FMath::Cos(FMath::DegreesToRadians(170.0)), FMath::Sin(FMath::DegreesToRadians(170.0)));
+    const FVector2D To(FMath::Cos(FMath::DegreesToRadians(-170.0)), FMath::Sin(FMath::DegreesToRadians(-170.0)));
+    const float Turn = UOdysseyPainterEditorGuide::ComputeTurnDegrees(FVector2D::ZeroVector, From, To);
+
+    TestEqual(TEXT("Turn"), Turn, 20.0f, 1e-3f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesTurnCenterTest, "Odyssey.Guides.Turn.IsZeroFromCenter", TestFlags)
+bool FOdysseyGuidesTurnCenterTest::RunTest(const FString& InParameters)
+{
+    // A point on the center has no direction, so a drag starting there must not turn the guide.
+    const float Turn = UOdysseyPainterEditorGuide::ComputeTurnDegrees(FVector2D(10.0, 10.0), FVector2D(10.0, 10.0), FVector2D(10.0, 30.0));
+
+    TestEqual(TEXT("Turn"), Turn, 0.0f);
+    return true;
+}
+
 } // namespace Tests
 } // namespace Guides
 } // namespace Odyssey

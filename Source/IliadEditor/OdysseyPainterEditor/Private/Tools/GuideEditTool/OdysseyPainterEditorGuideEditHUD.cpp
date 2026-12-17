@@ -83,20 +83,14 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
         OutlineLines.Add({ OutlinePoints[PointIndex], OutlinePoints[(PointIndex + 1) % OutlinePoints.Num()] });
     Outline->SetLines(MoveTemp(OutlineLines));
 
-    FLinearColor OutlineColor = FLinearColor::White;
-    float OutlineThickness = 1.f;
-    float HandleOpacity = 1.f;
+    // The outline is an edit aid, not the guide's stroke: it stays one pixel thick whatever the guide's thickness.
+    FLinearColor HUDColor = FLinearColor::White;
     if (Guide)
-        OutlineColor = Guide->Color;
+        HUDColor = Guide->Color;
     if (Guide && Visualizer && Visualizer->UsesStrokeStyle())
-    {
-        OutlineThickness = Guide->Thickness;
-        HandleOpacity = Guide->Opacity;
-    }
-    Outline->SetColor(OutlineColor);
-    Outline->SetThickness(OutlineThickness);
-    FLinearColor HandleColor = OutlineColor;
-    HandleColor.A *= HandleOpacity;
+        HUDColor.A *= Guide->Opacity;
+    Outline->SetColor(HUDColor);
+    Outline->SetThickness(1.f);
 
     // Handles are only used with a guide: HandleCount is zero without one.
     const bool bIsLocked = Guide && Guide->IsLockedRecursively();
@@ -109,7 +103,7 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
         if (!bUsed)
             continue;
 
-        Handle->SetColor(HandleColor);
+        Handle->SetColor(HUDColor);
         Handle->SetPosition(HandlePositions[HandleIndex]);
     }
 }

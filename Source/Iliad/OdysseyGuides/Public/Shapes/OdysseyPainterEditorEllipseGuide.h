@@ -89,6 +89,8 @@ public:
     FOdysseyPainterEditorEllipseGuideState Evaluate(int32 InFrame) const;
     /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
     FOdysseyPainterEditorEllipseGuideState& FindOrAddStateAt(int32 InFrame);
+    /** Returns the corners of the rotated box enclosing the ellipse at InFrame, in texture pixels, in order around it. */
+    TStaticArray<FVector2D, 4> GetBoxCorners(int32 InFrame) const;
 
 private:
     /** Adds a closed path sampling the ellipse of InCenter and InRadius along InAxisX and InAxisY, all in texture pixels. */
