@@ -24,7 +24,9 @@ enum class EOdysseyPainterEditorGuideVisit : uint8
 /** A guide or folder as a row of a tree view, with its folder depth (0 at the root). */
 struct FOdysseyPainterEditorGuideTreeRow
 {
+    /** Guide or folder shown by the row. */
     UOdysseyPainterEditorGuide* Guide = nullptr;
+    /** Number of folders holding the guide, 0 at the root. */
     int32 Depth = 0;
 };
 
@@ -38,6 +40,9 @@ class ODYSSEYGUIDES_API UOdysseyPainterEditorGuideTree : public UAssetUserData
     GENERATED_BODY()
 
 public:
+    /** Copies InGuide beneath InOuter, and the content of a folder recursively. The copy is not inserted in any tree. */
+    static UOdysseyPainterEditorGuide* CopyGuide(const UOdysseyPainterEditorGuide& InGuide, UObject* InOuter);
+
     /** Guides are editor-only and never cooked. */
     virtual bool IsEditorOnly() const override { return true; }
 
@@ -78,13 +83,6 @@ public:
     /** Shows every guide and folder. */
     void ShowAll();
 
-    /** Copies InGuide beneath InOuter, and the content of a folder recursively. The copy is not inserted in any tree. */
-    static UOdysseyPainterEditorGuide* CopyGuide(const UOdysseyPainterEditorGuide& InGuide, UObject* InOuter);
-
-    /** Root guides and folders in display order. */
-    UPROPERTY(EditAnywhere, Instanced, Category="Guides")
-    TArray<TObjectPtr<UOdysseyPainterEditorGuide>> Guides;
-
 private:
     /** Sets InGuide's own visibility, recording undo only when it changes. */
     static void SetGuideVisibility(UOdysseyPainterEditorGuide& InGuide, bool bInVisible);
@@ -92,4 +90,9 @@ private:
     static bool VisitGuideArray(const TArray<TObjectPtr<UOdysseyPainterEditorGuide>>& InGuides, int32 InDepth, TFunctionRef<EOdysseyPainterEditorGuideVisit(UOdysseyPainterEditorGuide&, int32)> InVisitor);
     /** Records undo for a change to the children of InFolder, or of the root for a null folder. */
     void ModifyContainer(UOdysseyPainterEditorGuideFolder* InFolder);
+
+public:
+    /** Root guides and folders in display order. */
+    UPROPERTY(EditAnywhere, Instanced, Category="Guides")
+    TArray<TObjectPtr<UOdysseyPainterEditorGuide>> Guides;
 };

@@ -153,12 +153,14 @@ void UOdysseyPainterEditorPerspectiveGuide::GetSegments(int32 InFrame, const FVe
     }
 
     // Lines splitting the texture into RayCount bands, along the directions that have no vanishing point.
+    const bool bShowsHorizontalLines = ShowsHorizontalLines(VanishingPointCount);
+    const bool bShowsVerticalLines = ShowsVerticalLines(VanishingPointCount);
     for (int32 LineIndex = 1; LineIndex < RayCount; ++LineIndex)
     {
         const double Fraction = static_cast<double>(LineIndex) / RayCount;
-        if (ShowsHorizontalLines(VanishingPointCount))
+        if (bShowsHorizontalLines)
             OutSegments.Add({ FVector2D(0.0, InTextureSize.Y * Fraction), FVector2D(InTextureSize.X, InTextureSize.Y * Fraction) });
-        if (ShowsVerticalLines(VanishingPointCount))
+        if (bShowsVerticalLines)
             OutSegments.Add({ FVector2D(InTextureSize.X * Fraction, 0.0), FVector2D(InTextureSize.X * Fraction, InTextureSize.Y) });
     }
 

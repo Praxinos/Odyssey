@@ -3,21 +3,28 @@
 
 #pragma once
 
-#include "OdysseyEditorTab.h"
 #include "Templates/SharedPointer.h"
+
+#include "OdysseyEditorTab.h"
 
 class FOdysseyPainterEditor;
 
+/** Painter editor tab hosting the guides panel. */
 class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorGuidesTab : public FOdysseyEditorTab
 {
 public:
-    static const FName& StaticId();
+    /** iEditor is passed to the guides panel. */
     FOdysseyPainterEditorGuidesTab(FOdysseyPainterEditor* iEditor);
+    /** Identifier of the tab in the editor layout. */
+    static const FName& StaticId();
 
 protected:
+    /** Returns StaticId(). */
     virtual const FName& GetId() const override;
+    /** Creates the guides panel for the editor. */
     virtual TSharedPtr<SWidget> CreateWidget() override;
 
 private:
+    /** Painter editor given to the guides panel. */
     FOdysseyPainterEditor* mEditor;
 };

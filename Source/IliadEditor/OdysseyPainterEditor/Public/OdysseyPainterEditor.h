@@ -205,6 +205,7 @@ public:
     virtual UOdysseyPainterEditorRasterTransformTool*                GetRasterTransformTool() const;
     virtual UOdysseyPainterEditorRasterPrimitiveDrawingTool*         GetRasterPrimitiveDrawingTool() const;
     virtual UOdysseyPainterEditorRasterLiquifyTool*                  GetRasterLiquifyTool() const;
+    /** Temporary tool that edits the selected guide in the viewport. */
     virtual UOdysseyPainterEditorGuideEditTool*                      GetGuideEditTool() const;
     virtual UOdysseyPainterEditorRasterPaintBucketTool*              GetRasterPaintBucketTool() const;
     virtual UOdysseyPainterEditorVectorPrimitiveDrawingTool*         GetVectorPrimitiveDrawingTool() const;
@@ -262,6 +263,7 @@ public:
     int GetDisplayedFrame() const;
     /** Whether drawing strokes snap to the guides, each with its own snapping mode. Kept for the editor's lifetime, not saved. */
     bool IsGuideSnappingEnabled() const;
+    /** Enables or disables guide snapping for the strokes begun afterwards. */
     void SetGuideSnappingEnabled(bool InEnabled);
 
     const TArray<UOdysseyPaletteSet*> GetPaletteSets() const;
@@ -467,7 +469,9 @@ protected:
 
     TObjectPtr<UOdysseyPainterEditorAnimationOutOfPegsTool> mOutOfPegsTool;
     TObjectPtr<UOdysseyPainterEditorColorPickerTool> mTemporaryColorPickerTool;
+    /** Temporary tool editing the selected guide, created with the editor's other temporary tools. */
     TObjectPtr<UOdysseyPainterEditorGuideEditTool> mGuideEditTool;
+    /** Whether drawing strokes snap to the guides, see IsGuideSnappingEnabled. */
     bool mGuideSnappingEnabled = false;
 
     TMap<UClass*, UOdysseyPainterEditorTool*> mCurrentMainToolPerLayerClass;

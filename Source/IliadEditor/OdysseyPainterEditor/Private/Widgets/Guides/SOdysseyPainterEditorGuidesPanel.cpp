@@ -2,17 +2,7 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #include "SOdysseyPainterEditorGuidesPanel.h"
-#include "SOdysseyPainterEditorGuideTreeIcon.h"
 
-#include "OdysseyPainterEditor.h"
-#include "OdysseyPainterEditorGuideDetailCustomization.h"
-#include "OdysseyPainterEditorGuideFolder.h"
-#include "Shapes/OdysseyPainterEditorEllipseGuide.h"
-#include "Shapes/OdysseyPainterEditorGridGuide.h"
-#include "Shapes/OdysseyPainterEditorImageGuide.h"
-#include "Shapes/OdysseyPainterEditorPerspectiveGuide.h"
-#include "Shapes/OdysseyPainterEditorLineGuide.h"
-#include "Tools/GuideEditTool/OdysseyPainterEditorGuideEditTool.h"
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/Commands/UICommandList.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
@@ -20,7 +10,6 @@
 #include "IDetailsView.h"
 #include "PropertyEditorModule.h"
 #include "Modules/ModuleManager.h"
-#include "OdysseyStyle.h"
 #include "ScopedTransaction.h"
 #include "UObject/Package.h"
 #include "Widgets/Input/SButton.h"
@@ -38,6 +27,18 @@
 #include "Styling/AppStyle.h"
 #include "Widgets/Views/STreeView.h"
 #include "Widgets/Views/STableRow.h"
+
+#include "OdysseyPainterEditor.h"
+#include "OdysseyPainterEditorGuideDetailCustomization.h"
+#include "OdysseyPainterEditorGuideFolder.h"
+#include "OdysseyStyle.h"
+#include "SOdysseyPainterEditorGuideTreeIcon.h"
+#include "Shapes/OdysseyPainterEditorEllipseGuide.h"
+#include "Shapes/OdysseyPainterEditorGridGuide.h"
+#include "Shapes/OdysseyPainterEditorImageGuide.h"
+#include "Shapes/OdysseyPainterEditorPerspectiveGuide.h"
+#include "Shapes/OdysseyPainterEditorLineGuide.h"
+#include "Tools/GuideEditTool/OdysseyPainterEditorGuideEditTool.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditorGuides"
 
@@ -205,7 +206,8 @@ void SOdysseyPainterEditorGuidesPanel::PostRedo(bool bSuccess)
 void SOdysseyPainterEditorGuidesPanel::OnSourceChanged()
 {
     FOdysseyPainterEditor* Editor = mEditor;
-    if (Editor && Editor->GetGuideEditTool() && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool())
+    const UOdysseyPainterEditorGuideEditTool* GuideEditTool = Editor ? Editor->GetGuideEditTool() : nullptr;
+    if (GuideEditTool && Editor->GetCurrentTemporaryTool() == GuideEditTool)
         Editor->InactivateTemporaryTool();
 
     // Guides belong to the previous asset: drop the selection before rebuilding the list.
@@ -534,15 +536,17 @@ void SOdysseyPainterEditorGuidesPanel::SelectGuide(TWeakObjectPtr<UOdysseyPainte
 {
     // The Details view and the viewport edit show one guide: they follow the selection only while it holds a single one.
     const TArray<TWeakObjectPtr<UOdysseyPainterEditorGuide>> SelectedItems = mTreeView.IsValid() ? mTreeView->GetSelectedItems() : TArray<TWeakObjectPtr<UOdysseyPainterEditorGuide>>();
-    mSelectedGuide = SelectedItems.Num() == 1 ? SelectedItems[0] : nullptr;
+    UOdysseyPainterEditorGuide* SelectedGuide = SelectedItems.Num() == 1 ? SelectedItems[0].Get() : nullptr;
+    mSelectedGuide = SelectedGuide;
     if (mDetailsView.IsValid())
-        mDetailsView->SetObject(mSelectedGuide.Get());
+        mDetailsView->SetObject(SelectedGuide);
     FOdysseyPainterEditor* Editor = mEditor;
-    if (Editor && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool())
+    UOdysseyPainterEditorGuideEditTool* GuideEditTool = Editor ? Editor->GetGuideEditTool() : nullptr;
+    if (GuideEditTool && Editor->GetCurrentTemporaryTool() == GuideEditTool)
     {
-        Editor->GetGuideEditTool()->SetGuide(mSelectedGuide.Get());
+        GuideEditTool->SetGuide(SelectedGuide);
         // The viewport edit stops when the newly selected guide is locked or hidden, or when several are selected.
-        if (!Editor->GetGuideEditTool()->IsActivable())
+        if (!GuideEditTool->IsActivable())
             Editor->InactivateTemporaryTool();
     }
 }
@@ -568,7 +572,8 @@ FReply SOdysseyPainterEditorGuidesPanel::ToggleLock(UOdysseyPainterEditorGuide* 
     Guide->MarkPackageDirty();
     Refresh();
     // Locking a folder also locks the guide being edited when it is inside.
-    if (Editor && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool() && !Editor->GetGuideEditTool()->IsActivable())
+    const UOdysseyPainterEditorGuideEditTool* GuideEditTool = Editor ? Editor->GetGuideEditTool() : nullptr;
+    if (GuideEditTool && Editor->GetCurrentTemporaryTool() == GuideEditTool && !GuideEditTool->IsActivable())
         Editor->InactivateTemporaryTool();
     return FReply::Handled();
 }
@@ -650,7 +655,8 @@ bool SOdysseyPainterEditorGuidesPanel::IsSingleGuideSelected() const
 
 bool SOdysseyPainterEditorGuidesPanel::IsFolderSelected() const
 {
-    return mSelectedGuide.IsValid() && mSelectedGuide->IsA<UOdysseyPainterEditorGuideFolder>();
+    const UOdysseyPainterEditorGuide* SelectedGuide = mSelectedGuide.Get();
+    return SelectedGuide && SelectedGuide->IsA<UOdysseyPainterEditorGuideFolder>();
 }
 
 bool SOdysseyPainterEditorGuidesPanel::CanPasteGuides() const
@@ -769,7 +775,8 @@ void SOdysseyPainterEditorGuidesPanel::ShowAllGuides()
 void SOdysseyPainterEditorGuidesPanel::StopHiddenGuideEditing()
 {
     FOdysseyPainterEditor* Editor = mEditor;
-    if (Editor && Editor->GetCurrentTemporaryTool() == Editor->GetGuideEditTool() && !Editor->GetGuideEditTool()->IsActivable())
+    const UOdysseyPainterEditorGuideEditTool* GuideEditTool = Editor ? Editor->GetGuideEditTool() : nullptr;
+    if (GuideEditTool && Editor->GetCurrentTemporaryTool() == GuideEditTool && !GuideEditTool->IsActivable())
         Editor->InactivateTemporaryTool();
 }
 
@@ -911,20 +918,23 @@ const FSlateBrush* SOdysseyPainterEditorGuidesPanel::GetTypeBrush(UOdysseyPainte
     if (!Guide)
         return FOdysseyStyle::GetNoBrush();
 
-    if( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Line )
+    switch (Guide->GetGuideType())
+    {
+    case EOdysseyPainterEditorGuideType::Line:
         return FOdysseyStyle::GetBrush("Shapes.Line");
-    else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Ellipse )
+    case EOdysseyPainterEditorGuideType::Ellipse:
         return FOdysseyStyle::GetBrush("Shapes.Ellipse_Filled");
-    else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Grid )
+    case EOdysseyPainterEditorGuideType::Grid:
         return FOdysseyStyle::GetBrush("PainterEditor.Guides.Grid16");
-    else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Perspective )
+    case EOdysseyPainterEditorGuideType::Perspective:
         return FOdysseyStyle::GetBrush("PainterEditor.Guides.Perspective16");
-    else if ( Guide->GetGuideType() == EOdysseyPainterEditorGuideType::Image )
+    case EOdysseyPainterEditorGuideType::Image:
         return FOdysseyStyle::GetBrush("PainterEditor.Guides.Image16");
-    else if ( const UOdysseyPainterEditorGuideFolder* Folder = Cast<UOdysseyPainterEditorGuideFolder>(Guide) )
-        return FAppStyle::GetBrush(Folder->bExpanded ? "Icons.FolderOpen" : "Icons.FolderClosed");
-    else
+    case EOdysseyPainterEditorGuideType::Folder:
+        return FAppStyle::GetBrush(CastChecked<UOdysseyPainterEditorGuideFolder>(Guide)->bExpanded ? "Icons.FolderOpen" : "Icons.FolderClosed");
+    default:
         return FOdysseyStyle::GetNoBrush();
+    }
 }
 
 void SOdysseyPainterEditorGuidesPanel::RenameGuide(const FText& NewName, ETextCommit::Type, UOdysseyPainterEditorGuide* Guide)

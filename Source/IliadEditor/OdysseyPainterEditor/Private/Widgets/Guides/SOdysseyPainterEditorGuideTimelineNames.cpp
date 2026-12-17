@@ -3,10 +3,11 @@
 
 #include "SOdysseyPainterEditorGuideTimelineNames.h"
 
-#include "OdysseyPainterEditorGuideTree.h"
-#include "OdysseyPainterEditorGuideFolder.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
+
+#include "OdysseyPainterEditorGuideTree.h"
+#include "OdysseyPainterEditorGuideFolder.h"
 
 void SOdysseyPainterEditorGuideTimelineNames::Construct(const FArguments& InArgs)
 {
@@ -42,8 +43,9 @@ int32 SOdysseyPainterEditorGuideTimelineNames::OnPaint(const FPaintArgs& InArgs,
     Tree->GetExpandedRows(Rows);
     for (int32 RowIndex = 0; RowIndex < Rows.Num(); ++RowIndex)
     {
-        const UOdysseyPainterEditorGuide* Guide = Rows[RowIndex].Guide;
-        const float Indent = Rows[RowIndex].Depth * IndentPerDepth;
+        const FOdysseyPainterEditorGuideTreeRow& Row = Rows[RowIndex];
+        const UOdysseyPainterEditorGuide* Guide = Row.Guide;
+        const float Indent = Row.Depth * IndentPerDepth;
 
         const float RowTop = RowIndex * mRowHeight;
         if (RowIndex % 2 == 1)

@@ -20,14 +20,19 @@ public:
         SLATE_ARGUMENT(float, RowHeight)
     SLATE_END_ARGS()
 
+    /** Stores the arguments and makes the widget volatile, since it reads the guides directly on each paint. */
     void Construct(const FArguments& InArgs);
 
 protected:
+    /** One row height per visible row of the tree; no desired width. */
     virtual FVector2D ComputeDesiredSize(float InLayoutScaleMultiplier) const override;
+    /** Paints each row's color swatch and name, dimmed when the guide or one of its folders is hidden. */
     virtual int32 OnPaint(const FPaintArgs& InArgs, const FGeometry& InAllottedGeometry, const FSlateRect& InCullingRect, FSlateWindowElementList& OutDrawElements, int32 InLayerId, const FWidgetStyle& InWidgetStyle, bool bInParentEnabled) const override;
 
 private:
+    /** Guides of the edited asset, or nullptr if it has none yet. */
     TAttribute<UOdysseyPainterEditorGuideTree*> mGuideTree;
+    /** Height of one guide row. */
     float mRowHeight = 20.0f;
 
     /** Indentation in pixels per folder depth. */

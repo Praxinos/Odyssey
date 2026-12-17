@@ -24,19 +24,27 @@ public:
         SLATE_ARGUMENT(float, IndentAmount)
     SLATE_END_ARGS()
 
+    /** Builds the icon button for InRow, whose indentation, expansion and wires it follows. */
     void Construct(const FArguments& InArgs, const TSharedRef<ITableRow>& InRow);
 
+    /** Draws the wires to the folder and to the next siblings beneath the icon. */
     virtual int32 OnPaint(const FPaintArgs& InArgs, const FGeometry& InAllottedGeometry, const FSlateRect& InCullingRect, FSlateWindowElementList& OutDrawElements, int32 InLayerId, const FWidgetStyle& InWidgetStyle, bool bInParentEnabled) const override;
 
 private:
+    /** Left padding of the icon: the row's indent level times the indent amount. */
     FMargin GetIconPadding() const;
+    /** Clickable for a folder with content; hit-test invisible otherwise, so the click selects the row. */
     EVisibility GetButtonVisibility() const;
+    /** Opens or closes the row's folder. */
     FReply ToggleExpansion();
 
     /** Weak because the row owns this widget. */
     TWeakPtr<ITableRow> mRow;
+    /** Indentation in pixels per folder depth. */
     float mIndentAmount = 16.f;
 
+    /** Width and height of the icon in pixels. */
     static constexpr float IconSize = 16.f;
+    /** Thickness of the wires in pixels. */
     static constexpr float WireThickness = 2.f;
 };

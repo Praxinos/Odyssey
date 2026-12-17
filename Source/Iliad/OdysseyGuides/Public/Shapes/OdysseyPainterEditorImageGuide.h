@@ -26,6 +26,12 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorImageGuideState
 {
     GENERATED_BODY()
 
+    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
+    static FOdysseyPainterEditorImageGuideState Interpolate(const FOdysseyPainterEditorImageGuideState& InA, const FOdysseyPainterEditorImageGuideState& InB, double InAlpha);
+
+    /** Unit directions of the image's X and Y axes, rotated by Angle. */
+    void GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const;
+
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
@@ -40,12 +46,6 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorImageGuideState
     /** Image rotation in degrees around its center. */
     UPROPERTY(EditAnywhere, Category="Image", meta=(Delta="0.5", LinearDeltaSensitivity="1"))
     float Angle = 0.0f;
-
-    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
-    static FOdysseyPainterEditorImageGuideState Interpolate(const FOdysseyPainterEditorImageGuideState& InA, const FOdysseyPainterEditorImageGuideState& InB, double InAlpha);
-
-    /** Unit directions of the image's X and Y axes, rotated by Angle. */
-    void GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const;
 };
 
 /** Image placement at a given animation frame. */
@@ -80,9 +80,12 @@ public:
     virtual EOdysseyPainterEditorGuideType GetGuideType() const override;
 
     //UObject overrides
+    /** Loads the image file of a File source. */
     virtual void PostLoad() override;
 #if WITH_EDITOR
+    /** Reloads the image file when Source or ImageFile changes. */
     virtual void PostEditChangeProperty(FPropertyChangedEvent& InPropertyChangedEvent) override;
+    /** Reloads the image file, since an undo can change Source or ImageFile. */
     virtual void PostEditUndo() override;
 #endif
 
@@ -112,6 +115,11 @@ public:
     /** Returns the image corners at InFrame in texture pixels: top left, top right, bottom right, bottom left. */
     TStaticArray<FVector2D, 4> GetCorners(int32 InFrame, const FVector2D& InTextureSize) const;
 
+private:
+    /** Loads ImageFile into FileTexture, or clears it if the source is not a file or the file cannot be read. */
+    void LoadImageFile();
+
+public:
     /** Whether the image comes from a texture asset or from a file on disk. Not animated. */
     UPROPERTY(EditAnywhere, Category="Image")
     EOdysseyPainterEditorImageGuideSource Source = EOdysseyPainterEditorImageGuideSource::Texture;
@@ -133,9 +141,6 @@ public:
     TArray<FOdysseyPainterEditorImageGuideKey> Keys;
 
 private:
-    /** Loads ImageFile into FileTexture, or clears it if the source is not a file or the file cannot be read. */
-    void LoadImageFile();
-
     /** Texture loaded from ImageFile. Never saved: the file is read again when the guide loads. */
     UPROPERTY(Transient)
     TObjectPtr<UTexture2D> FileTexture;

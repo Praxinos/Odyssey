@@ -15,6 +15,7 @@
 class FOdysseyPainterEditorPathSnapper
 {
 public:
+    /** Starts a stroke snapped to a copy of InPath. */
     explicit FOdysseyPainterEditorPathSnapper(const FOdysseyPainterEditorGuidePath& InPath);
 
     /**
@@ -24,6 +25,7 @@ public:
     void SnapTo(const FOdysseyPoint& InPoint, TArray<FOdysseyPoint>& OutPoints);
 
 private:
+    /** Path the stroke follows. */
     FOdysseyPainterEditorGuidePath mPath;
     /** Previous input point, unset before the stroke's first point. */
     TOptional<FOdysseyPoint> mPreviousPoint;

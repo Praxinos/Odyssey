@@ -61,41 +61,50 @@ void FOdysseyPainterEditorGuideEditHUD::DrawHUD(const FOdysseyHUDElement::FDrawH
 {
     UOdysseyPainterEditorGuideEditTool* ToolObject = Tool.Get();
     UOdysseyPainterEditorGuide* Guide = ToolObject ? ToolObject->GetGuide() : nullptr;
-    const bool bCanDrawHandles = Guide && Guide->IsVisibleRecursively() && ToolObject->GetEditor() && Params.mCanvas && Params.mTextureWidth > 0 && Params.mTextureHeight > 0;
+    const FOdysseyPainterEditor* Editor = ToolObject ? ToolObject->GetEditor() : nullptr;
+    const bool bCanDrawHandles = Guide && Guide->IsVisibleRecursively() && Editor && Params.mCanvas && Params.mTextureWidth > 0 && Params.mTextureHeight > 0;
+    const FOdysseyPainterEditorGuideVisualizer* Visualizer = bCanDrawHandles ? FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType()) : nullptr;
 
     // Handle positions in texture pixels; only the first HandleCount handles are used by the current guide.
     TArray<FVector2D> HandlePositions;
-    if (bCanDrawHandles)
+    TArray<FVector2D> OutlinePoints;
+    if (Visualizer)
     {
-        if (const FOdysseyPainterEditorGuideVisualizer* Visualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType()))
-            Visualizer->GetHandlePositions(*Guide, ToolObject->GetEditor()->GetDisplayedFrame(), FVector2D(Params.mTextureWidth, Params.mTextureHeight), HandlePositions);
+        const int32 Frame = Editor->GetDisplayedFrame();
+        const FVector2D TextureSize(Params.mTextureWidth, Params.mTextureHeight);
+        Visualizer->GetHandlePositions(*Guide, Frame, TextureSize, HandlePositions);
+        Visualizer->GetEditOutline(*Guide, Frame, TextureSize, OutlinePoints);
     }
     const int32 HandleCount = FMath::Min(HandlePositions.Num(), Handles.Num());
 
-    TArray<FVector2D> OutlinePoints;
-    if (bCanDrawHandles)
-    {
-        if (const FOdysseyPainterEditorGuideVisualizer* Visualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType()))
-            Visualizer->GetEditOutline(*Guide, ToolObject->GetEditor()->GetDisplayedFrame(), FVector2D(Params.mTextureWidth, Params.mTextureHeight), OutlinePoints);
-    }
     TArray<FOdysseyHUDLineSet::FLine> OutlineLines;
     OutlineLines.Reserve(OutlinePoints.Num());
     for (int32 PointIndex = 0; PointIndex < OutlinePoints.Num(); ++PointIndex)
         OutlineLines.Add({ OutlinePoints[PointIndex], OutlinePoints[(PointIndex + 1) % OutlinePoints.Num()] });
     Outline->SetLines(MoveTemp(OutlineLines));
 
-    FLinearColor HandleColor = Guide ? Guide->Color : FLinearColor::White;
+    FLinearColor OutlineColor = FLinearColor::White;
+    float OutlineThickness = 1.f;
+    float HandleOpacity = 1.f;
     if (Guide)
-        HandleColor.A *= Guide->Opacity;
-    Outline->SetColor(Guide ? Guide->Color : FLinearColor::White);
-    Outline->SetThickness(Guide ? Guide->Thickness : 1.f);
+    {
+        OutlineColor = Guide->Color;
+        OutlineThickness = Guide->Thickness;
+        HandleOpacity = Guide->Opacity;
+    }
+    Outline->SetColor(OutlineColor);
+    Outline->SetThickness(OutlineThickness);
+    FLinearColor HandleColor = OutlineColor;
+    HandleColor.A *= HandleOpacity;
 
+    // Handles are only used with a guide: HandleCount is zero without one.
+    const bool bIsLocked = Guide && Guide->IsLockedRecursively();
     for (int32 HandleIndex = 0; HandleIndex < Handles.Num(); ++HandleIndex)
     {
         const TSharedPtr<FOdysseyHUDHandle>& Handle = Handles[HandleIndex];
         const bool bUsed = HandleIndex < HandleCount;
         Handle->SetIsVisible(TAttribute<bool>(bUsed));
-        Handle->IsInteractable(bUsed && !Guide->IsLockedRecursively());
+        Handle->IsInteractable(bUsed && !bIsLocked);
         if (!bUsed)
             continue;
 

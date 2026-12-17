@@ -2,6 +2,11 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "SOdysseyAnimationLayerStack.h"
+
+#include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Text/STextBlock.h"
+
 #include "Widgets/Animation/SOdysseyAnimationPlaybackControls.h"
 #include "SOdysseyAnimationLayerStackTreeView.h"
 #include "SOdysseyAnimationTimelineTreeView.h"
@@ -14,9 +19,6 @@
 #include "OdysseyAnimation.h"
 #include "SOdysseyPainterEditorGuideTimelineKeys.h"
 #include "SOdysseyPainterEditorGuideTimelineNames.h"
-#include "Widgets/Input/SCheckBox.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"
 

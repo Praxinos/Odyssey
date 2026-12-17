@@ -12,6 +12,12 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
 {
     GENERATED_BODY()
 
+    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
+    static FOdysseyPainterEditorEllipseGuideState Interpolate(const FOdysseyPainterEditorEllipseGuideState& InA, const FOdysseyPainterEditorEllipseGuideState& InB, double InAlpha);
+
+    /** Unit directions of the ellipse's X and Y radii, rotated by Angle. */
+    void GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const;
+
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
@@ -26,12 +32,6 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
     /** Ellipse rotation in degrees. */
     UPROPERTY(EditAnywhere, Category="Ellipse", meta=(Delta="0.5", LinearDeltaSensitivity="1"))
     float Angle = 0.0f;
-
-    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
-    static FOdysseyPainterEditorEllipseGuideState Interpolate(const FOdysseyPainterEditorEllipseGuideState& InA, const FOdysseyPainterEditorEllipseGuideState& InB, double InAlpha);
-
-    /** Unit directions of the ellipse's X and Y radii, rotated by Angle. */
-    void GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const;
 };
 
 /** Ellipse geometry at a given animation frame. */
@@ -76,9 +76,11 @@ public:
     virtual const UScriptStruct* GetStateStruct() const override;
     virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const override;
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
+    /** Appends the ellipse as a closed path, sampled within PathTolerance. */
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
     /** Adds the ellipse concentric to the guide, with the same rotation and aspect ratio, that passes through InStart. Adds nothing for a flat ellipse or a start on its center. */
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
+    /** Supports every snapping mode: Off, Absolute and Relative. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const override;
 
     /** Returns the ellipse geometry at InFrame. */
@@ -86,6 +88,18 @@ public:
     /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
     FOdysseyPainterEditorEllipseGuideState& FindOrAddStateAt(int32 InFrame);
 
+private:
+    /** Adds a closed path sampling the ellipse of InCenter and InRadius along InAxisX and InAxisY, all in texture pixels. */
+    static void AddEllipsePath(const FVector2D& InCenter, const FVector2D& InAxisX, const FVector2D& InAxisY, const FVector2D& InRadius, TArray<FOdysseyPainterEditorGuidePath>& OutPaths);
+
+    /** Largest gap in pixels between the sampled path and the true ellipse. */
+    static constexpr double PathTolerance = 0.1;
+    /** Fewest segments of the sampled path, used for tiny ellipses. */
+    static constexpr int32 MinPathSegmentCount = 16;
+    /** Most segments of the sampled path, whatever the ellipse size. */
+    static constexpr int32 MaxPathSegmentCount = 4096;
+
+public:
     /** Ellipse geometry used when the guide has no keys. The Guides panel customization replaces it if it has keys. */
     UPROPERTY(EditAnywhere, Category="Ellipse")
     FOdysseyPainterEditorEllipseGuideState State;
@@ -93,13 +107,4 @@ public:
     /** Animated ellipse geometry, sorted by frame, one key per frame. When not empty, it overrides State. Edited from the timeline. */
     UPROPERTY()
     TArray<FOdysseyPainterEditorEllipseGuideKey> Keys;
-
-private:
-    /** Adds a closed path sampling the ellipse of InCenter and InRadius along InAxisX and InAxisY, all in texture pixels. */
-    static void AddEllipsePath(const FVector2D& InCenter, const FVector2D& InAxisX, const FVector2D& InAxisY, const FVector2D& InRadius, TArray<FOdysseyPainterEditorGuidePath>& OutPaths);
-
-    /** Largest gap in pixels between the sampled path and the true ellipse. */
-    static constexpr double PathTolerance = 0.1;
-    static constexpr int32 MinPathSegmentCount = 16;
-    static constexpr int32 MaxPathSegmentCount = 4096;
 };

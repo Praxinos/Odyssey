@@ -76,10 +76,15 @@ private:
     int GetCurrentFrame() const;
 
     // Guides section
+    /** Title of the guides section: a check box that shows or hides the guide rows. */
     TSharedRef<SWidget> CreateGuidesTitle();
+    /** Visible when the GuideTree attribute is bound, collapsed otherwise. */
     EVisibility GetGuidesSectionVisibility() const;
+    /** Visible when the GuideTree attribute is bound and the section is expanded. */
     EVisibility GetGuidesRowsVisibility() const;
+    /** Checked while the guides section is expanded. */
     ECheckBoxState GetGuidesExpandedState() const;
+    /** Expands or collapses the guides section. */
     void OnGuidesExpandedChanged(ECheckBoxState iState);
 
 private:
@@ -95,6 +100,7 @@ private:
     TAttribute<float> mPlaybackFramesPerSecond;
     TAttribute<TSharedPtr<FOdysseyPainterEditorAnimationTimelinePosition>> mTimelinePosition;
     TAttribute<FInt32Range> mCustomValidRange;
+    /** Guides shown in the guides section; unbound to hide the section. */
     TAttribute<UOdysseyPainterEditorGuideTree*> mGuideTree;
     /** Whether the guides dope sheet rows are shown; the section title stays visible. */
     bool mAreGuidesExpanded = false;

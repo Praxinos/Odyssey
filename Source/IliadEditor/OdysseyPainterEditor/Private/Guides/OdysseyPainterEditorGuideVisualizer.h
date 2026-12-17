@@ -15,6 +15,7 @@ class FOdysseyHUDElement;
 class FOdysseyPainterEditorGuideVisualizer
 {
 public:
+    /** Virtual so that visualizers are deleted through the base class. */
     virtual ~FOdysseyPainterEditorGuideVisualizer() = default;
 
     /** Returns the visualizer for the given guide type, or nullptr if the type has none. */

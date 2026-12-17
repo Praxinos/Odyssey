@@ -8,7 +8,9 @@
 /** Whether a guide path joins its last point back to its first. */
 enum class EOdysseyPainterEditorGuidePathClosure : uint8
 {
+    /** The path ends at its last point. */
     Open,
+    /** The path joins its last point back to its first. */
     Closed
 };
 
@@ -50,6 +52,7 @@ public:
     double Walk(double InFromDistance, double InToDistance, TArray<FOdysseyPainterEditorGuidePathStep>& OutSteps) const;
 
 private:
+    /** Returns InDistance clamped to [0, length] on an open path, wrapped into [0, length) on a closed one. */
     double WrapDistance(double InDistance) const;
     /** Returns the segment holding InWrappedDistance, a distance already wrapped or clamped to the path. */
     int32 FindSegmentIndex(double InWrappedDistance) const;
@@ -59,5 +62,6 @@ private:
     TArray<FVector2D> mPoints;
     /** Distance along the path of each vertex, from 0 to the path's length. */
     TArray<double> mDistances;
+    /** Whether the path joins its last point back to its first. */
     EOdysseyPainterEditorGuidePathClosure mClosure;
 };

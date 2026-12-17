@@ -23,6 +23,12 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorGridGuideState
 {
     GENERATED_BODY()
 
+    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
+    static FOdysseyPainterEditorGridGuideState Interpolate(const FOdysseyPainterEditorGridGuideState& InA, const FOdysseyPainterEditorGridGuideState& InB, double InAlpha);
+
+    /** Unit directions of the grid's X and Y axes, rotated by Angle. */
+    void GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const;
+
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
@@ -41,12 +47,6 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorGridGuideState
     /** Grid rotation in degrees. */
     UPROPERTY(EditAnywhere, Category="Grid", meta=(Delta="0.5", LinearDeltaSensitivity="1"))
     float Angle = 0.0f;
-
-    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
-    static FOdysseyPainterEditorGridGuideState Interpolate(const FOdysseyPainterEditorGridGuideState& InA, const FOdysseyPainterEditorGridGuideState& InB, double InAlpha);
-
-    /** Unit directions of the grid's X and Y axes, rotated by Angle. */
-    void GetAxes(FVector2D& OutAxisX, FVector2D& OutAxisY) const;
 };
 
 /** Grid geometry at a given animation frame. */
@@ -95,6 +95,7 @@ public:
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
     /** Appends the parallels through InStart to both grid axes. */
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
+    /** Supports every snapping mode: Off, Absolute and Relative. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const override;
 
     /** Returns the grid geometry at InFrame. */
@@ -107,6 +108,16 @@ public:
     /** Appends the grid intersections at InFrame that lie on the texture, in texture pixels. */
     void GetIntersections(int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutIntersections) const;
 
+private:
+    /**
+     * Finds the inclusive range of line indices k such that the line at offset k * InSpacing along InAxis from InOrigin crosses the texture.
+     * Returns false if no line crosses it, or if there would be more than MaxLineCountPerAxis lines.
+     */
+    static bool FindLineIndexRange(const FVector2D& InOrigin, const FVector2D& InAxis, double InSpacing, const FVector2D& InTextureSize, int32& OutFirst, int32& OutLast);
+    /** Appends the part of the infinite line through InPoint along InDirection that lies on the texture. */
+    static void AddClippedLine(const FVector2D& InPoint, const FVector2D& InDirection, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments);
+
+public:
     /** Whether the grid is drawn as lines or as intersection marks. Not animated. */
     UPROPERTY(EditAnywhere, Category="Grid")
     EOdysseyPainterEditorGridGuideDisplay Display = EOdysseyPainterEditorGridGuideDisplay::Grid;
@@ -120,15 +131,8 @@ public:
     TArray<FOdysseyPainterEditorGridGuideKey> Keys;
 
 private:
-    /**
-     * Finds the inclusive range of line indices k such that the line at offset k * InSpacing along InAxis from InOrigin crosses the texture.
-     * Returns false if no line crosses it, or if there would be more than MaxLineCountPerAxis lines.
-     */
-    static bool FindLineIndexRange(const FVector2D& InOrigin, const FVector2D& InAxis, double InSpacing, const FVector2D& InTextureSize, int32& OutFirst, int32& OutLast);
-    /** Appends the part of the infinite line through InPoint along InDirection that lies on the texture. */
-    static void AddClippedLine(const FVector2D& InPoint, const FVector2D& InDirection, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments);
-
     /** Upper bounds on the lines of one axis and on the intersections, so that a tiny spacing on a large texture cannot stall the editor. */
     static constexpr int32 MaxLineCountPerAxis = 2048;
+    /** Above this many intersections, GetIntersections appends none. */
     static constexpr int32 MaxIntersectionCount = 65536;
 };

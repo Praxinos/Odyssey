@@ -31,6 +31,7 @@ public:
     void End();
 
 private:
+    /** Stage of a stroke regarding the path it follows. */
     enum class EStrokeState : uint8
     {
         /** Points pass unchanged. */
@@ -47,19 +48,25 @@ private:
     const FOdysseyPainterEditorGuidePath* FindAbsolutePath(const FVector2D& InStart) const;
     /** Returns the Relative snapping path through InStart whose direction is closest to InDirection, if any. */
     TOptional<FOdysseyPainterEditorGuidePath> FindRelativePath(const FVector2D& InStart, const FVector2D& InDirection) const;
+    /** Makes the stroke follow InPath from now on. */
     void Follow(const FOdysseyPainterEditorGuidePath& InPath);
     /** Appends InPoint to OutPoints, snapped while a path is followed. */
     void AddPoint(const FOdysseyPoint& InPoint, TArray<FOdysseyPoint>& OutPoints);
+    /** Appends the held points to OutPoints through AddPoint, then clears them. */
     void ReleaseHeldPoints(TArray<FOdysseyPoint>& OutPoints);
     /** Screen pixels per texture pixel in the editor's viewport, or zero without a viewport. */
     static double GetViewportZoom(const FOdysseyPainterEditor& InEditor);
 
 private:
+    /** Stage of the stroke in progress, Free outside a stroke. */
     EStrokeState mState = EStrokeState::Free;
+    /** Frame whose guide shapes the stroke snaps to, INDEX_NONE when no snapping stroke is in progress. */
     int32 mFrame = INDEX_NONE;
+    /** Size of the edited texture when the stroke began, in pixels. */
     FVector2D mTextureSize = FVector2D::ZeroVector;
     /** Snapping distance and dead zone in texture pixels, converted from screen pixels with the zoom when the stroke begins. */
     double mSnappingDistance = 0.0;
+    /** Distance the stroke must travel from its first point before a Relative snapping path is chosen, in texture pixels. */
     double mDeadZone = 0.0;
     /** Paths of the visible guides in Absolute snapping. */
     TArray<FOdysseyPainterEditorGuidePath> mAbsolutePaths;
@@ -67,5 +74,6 @@ private:
     TArray<const UOdysseyPainterEditorGuide*> mRelativeGuides;
     /** Points received while choosing the path. */
     TArray<FOdysseyPoint> mHeldPoints;
+    /** Snapper of the followed path, set while Following. */
     TOptional<FOdysseyPainterEditorPathSnapper> mSnapper;
 };

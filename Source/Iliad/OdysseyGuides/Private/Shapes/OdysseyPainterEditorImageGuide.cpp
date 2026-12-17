@@ -124,9 +124,13 @@ UTexture2D* UOdysseyPainterEditorImageGuide::GetImage() const
 FVector2D UOdysseyPainterEditorImageGuide::GetImageSize() const
 {
     const UTexture2D* Image = GetImage();
-    if (!Image || Image->GetSurfaceWidth() <= 0.f || Image->GetSurfaceHeight() <= 0.f)
+    if (!Image)
         return FVector2D(PlaceholderImageSize, PlaceholderImageSize);
-    return FVector2D(Image->GetSurfaceWidth(), Image->GetSurfaceHeight());
+    const float ImageWidth = Image->GetSurfaceWidth();
+    const float ImageHeight = Image->GetSurfaceHeight();
+    if (ImageWidth <= 0.f || ImageHeight <= 0.f)
+        return FVector2D(PlaceholderImageSize, PlaceholderImageSize);
+    return FVector2D(ImageWidth, ImageHeight);
 }
 
 TStaticArray<FVector2D, 4> UOdysseyPainterEditorImageGuide::GetCorners(int32 InFrame, const FVector2D& InTextureSize) const

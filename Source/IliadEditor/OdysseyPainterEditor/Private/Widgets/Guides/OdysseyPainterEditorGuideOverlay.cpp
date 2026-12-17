@@ -49,9 +49,10 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
         if (!Visualizer)
             continue;
 
-        TSharedPtr<FOdysseyHUDElement>* Shape = GuideShapes.Find(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Guide));
+        const TWeakObjectPtr<UOdysseyPainterEditorGuide> GuideReference(Guide);
+        TSharedPtr<FOdysseyHUDElement>* Shape = GuideShapes.Find(GuideReference);
         if (!Shape)
-            Shape = &GuideShapes.Add(TWeakObjectPtr<UOdysseyPainterEditorGuide>(Guide), Visualizer->CreateShape());
+            Shape = &GuideShapes.Add(GuideReference, Visualizer->CreateShape());
 
         Visualizer->UpdateShape(**Shape, *Guide, Frame, TextureSize);
         AddElement(*Shape);

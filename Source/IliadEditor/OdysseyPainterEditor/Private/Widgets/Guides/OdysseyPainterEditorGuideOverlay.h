@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "OdysseyHUDElement.h"
 #include "Templates/SharedPointer.h"
+
+#include "OdysseyHUDElement.h"
 
 class FOdysseyPainterEditor;
 class UOdysseyPainterEditorGuide;
@@ -13,12 +14,15 @@ class UOdysseyPainterEditorGuide;
 class FOdysseyPainterEditorGuideOverlay : public FOdysseyHUDElement
 {
 public:
+    /** InEditor gives the guide tree and the displayed frame. */
     FOdysseyPainterEditorGuideOverlay(FOdysseyPainterEditor* InEditor);
 
 protected:
+    /** Updates a shape per visible guide at the displayed frame, creating missing ones and dropping those of hidden or removed guides. */
     virtual void DrawHUD(const FOdysseyHUDElement::FDrawHUDParams& Params) override;
 
 private:
+    /** Painter editor whose current asset's guides are drawn. */
     FOdysseyPainterEditor* Editor;
     /** HUD shape of each guide, created by the guide type's visualizer. */
     TMap<TWeakObjectPtr<UOdysseyPainterEditorGuide>, TSharedPtr<FOdysseyHUDElement>> GuideShapes;

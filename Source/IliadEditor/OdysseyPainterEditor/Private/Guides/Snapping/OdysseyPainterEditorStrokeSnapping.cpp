@@ -142,10 +142,11 @@ TOptional<FOdysseyPainterEditorGuidePath> FOdysseyPainterEditorStrokeSnapping::F
     double BestAlignment = -1.0;
     for (int32 Index = 0; Index < Paths.Num(); ++Index)
     {
+        const FOdysseyPainterEditorGuidePath& Path = Paths[Index];
         double SquaredDistance = 0.0;
-        const double Distance = Paths[Index].FindClosestDistance(InStart, SquaredDistance);
+        const double Distance = Path.FindClosestDistance(InStart, SquaredDistance);
         // A path can be followed both ways: only the angle between the directions counts.
-        const double Alignment = FMath::Abs(FVector2D::DotProduct(Paths[Index].GetDirectionAt(Distance), InDirection));
+        const double Alignment = FMath::Abs(FVector2D::DotProduct(Path.GetDirectionAt(Distance), InDirection));
         if (Alignment > BestAlignment)
         {
             BestAlignment = Alignment;
@@ -182,7 +183,10 @@ void FOdysseyPainterEditorStrokeSnapping::ReleaseHeldPoints(TArray<FOdysseyPoint
 double FOdysseyPainterEditorStrokeSnapping::GetViewportZoom(const FOdysseyPainterEditor& InEditor)
 {
     const TSharedPtr<FOdysseyPainterEditorViewportTab> ViewportTab = InEditor.FindTab<FOdysseyPainterEditorViewportTab>();
-    if (!ViewportTab.IsValid() || !ViewportTab->GetViewport().IsValid())
+    if (!ViewportTab.IsValid())
         return 0.0;
-    return ViewportTab->GetViewport()->GetZoom();
+    const TSharedPtr<SOdysseyViewport> Viewport = ViewportTab->GetViewport();
+    if (!Viewport.IsValid())
+        return 0.0;
+    return Viewport->GetZoom();
 }

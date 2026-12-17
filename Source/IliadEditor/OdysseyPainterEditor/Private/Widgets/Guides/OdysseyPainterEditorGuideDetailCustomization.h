@@ -21,6 +21,7 @@ public:
     explicit FOdysseyPainterEditorGuideDetailCustomization(const TAttribute<int32>& InFrame);
 
     //IDetailCustomization overrides
+    /** For a single guide, replaces its static geometry property with the geometry at the frame; hides opacity and thickness for folders. */
     virtual void CustomizeDetails(IDetailLayoutBuilder& InDetailBuilder) override;
 
     /** Reloads the shown geometry from the guide, to follow frame changes and edits made elsewhere. */
@@ -33,6 +34,7 @@ private:
     static void RemoveExpansion(IDetailPropertyRow& InOutRow);
 
 private:
+    /** Frame whose geometry is shown and edited; INDEX_NONE disables both. */
     TAttribute<int32> mFrame;
     /** Guide being customized. Held weakly: the Details view may keep this layout after the guide is deleted. */
     TWeakObjectPtr<UOdysseyPainterEditorGuide> mGuide;

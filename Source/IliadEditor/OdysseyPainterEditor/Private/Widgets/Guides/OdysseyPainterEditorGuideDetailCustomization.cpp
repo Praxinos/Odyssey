@@ -7,10 +7,11 @@
 #include "DetailLayoutBuilder.h"
 #include "DetailWidgetRow.h"
 #include "IDetailPropertyRow.h"
-#include "OdysseyPainterEditorGuide.h"
-#include "OdysseyPainterEditorGuideFolder.h"
 #include "PropertyHandle.h"
 #include "ScopedTransaction.h"
+
+#include "OdysseyPainterEditorGuide.h"
+#include "OdysseyPainterEditorGuideFolder.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditorGuideDetails"
 

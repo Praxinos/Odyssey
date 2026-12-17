@@ -8,13 +8,15 @@
 /** A straight piece of a guide drawn in the viewport, in texture pixels. */
 struct ODYSSEYGUIDES_API FOdysseyPainterEditorGuideSegment
 {
-    FVector2D Start;
-    FVector2D End;
-
     /**
      * Clips the line InPoint + InDirection * T, for T >= InMinT, to the texture rectangle.
      * Pass a very negative InMinT for an infinite line, 0 for a ray from InPoint.
      * Returns false if no part of it lies on the texture.
      */
     static bool ClipToTexture(const FVector2D& InPoint, const FVector2D& InDirection, double InMinT, const FVector2D& InTextureSize, FOdysseyPainterEditorGuideSegment& OutSegment);
+
+    /** Start point in texture pixels. */
+    FVector2D Start;
+    /** End point in texture pixels. */
+    FVector2D End;
 };

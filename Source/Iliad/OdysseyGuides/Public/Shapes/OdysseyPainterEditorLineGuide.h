@@ -12,6 +12,9 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorLineGuideState
 {
     GENERATED_BODY()
 
+    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
+    static FOdysseyPainterEditorLineGuideState Interpolate(const FOdysseyPainterEditorLineGuideState& InA, const FOdysseyPainterEditorLineGuideState& InB, double InAlpha);
+
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
@@ -22,9 +25,6 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorLineGuideState
     /** Line end in normalized texture coordinates, from (0, 0) to (1, 1). */
     UPROPERTY(EditAnywhere, Category="Line", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
     FVector2D End = FVector2D(0.75f, 0.5f);
-
-    /** Linear interpolation from InA (Alpha = 0) to InB (Alpha = 1). */
-    static FOdysseyPainterEditorLineGuideState Interpolate(const FOdysseyPainterEditorLineGuideState& InA, const FOdysseyPainterEditorLineGuideState& InB, double InAlpha);
 };
 
 /** Line geometry at a given animation frame. */
@@ -69,9 +69,11 @@ public:
     virtual const UScriptStruct* GetStateStruct() const override;
     virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const override;
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
+    /** Appends the line from Start to End as an open path. */
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
     /** Appends the parallel to the line through InStart. */
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
+    /** Supports every snapping mode: Off, Absolute and Relative. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const override;
 
     /** Returns the line geometry at InFrame. */

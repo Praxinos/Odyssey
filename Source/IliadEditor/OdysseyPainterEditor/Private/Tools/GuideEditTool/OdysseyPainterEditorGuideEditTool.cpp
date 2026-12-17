@@ -3,14 +3,15 @@
 
 #include "OdysseyPainterEditorGuideEditTool.h"
 
-#include "OdysseyPainterEditorGuideEditHUD.h"
 #include "GeomTools.h"
 #include "InputCoreTypes.h"
+#include "ScopedTransaction.h"
+
 #include "OdysseyPainterEditor.h"
+#include "OdysseyPainterEditorGuideEditHUD.h"
 #include "OdysseyPainterEditorGuideVisualizer.h"
 #include "OdysseyPainterEditorSettings.h"
 #include "OdysseyPainterEditorSource.h"
-#include "ScopedTransaction.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditorGuideEditTool"
 
@@ -37,7 +38,8 @@ UOdysseyPainterEditorGuide* UOdysseyPainterEditorGuideEditTool::GetGuide() const
 
 bool UOdysseyPainterEditorGuideEditTool::IsActivable() const
 {
-    return Guide && Guide->IsVisibleRecursively() && !Guide->IsLockedRecursively() && GetEditor() && GetEditor()->GetSource().IsValid() && Super::IsActivable();
+    const FOdysseyPainterEditor* Editor = GetEditor();
+    return Guide && Guide->IsVisibleRecursively() && !Guide->IsLockedRecursively() && Editor && Editor->GetSource().IsValid() && Super::IsActivable();
 }
 
 void UOdysseyPainterEditorGuideEditTool::Inactivate()
@@ -153,20 +155,25 @@ bool UOdysseyPainterEditorGuideEditTool::OnMouseUp(const FOdysseyPoint& InPointI
 
 bool UOdysseyPainterEditorGuideEditTool::FindEditContext(int32& OutFrame, FVector2D& OutTextureSize, const FOdysseyPainterEditorGuideVisualizer*& OutVisualizer) const
 {
-    if (!Guide || !GetEditor())
+    const FOdysseyPainterEditor* Editor = GetEditor();
+    if (!Guide || !Editor)
         return false;
-    const TSharedPtr<FOdysseyPainterEditorSource> Source = GetEditor()->GetSource();
-    if (!Source.IsValid() || Source->Width() <= 0 || Source->Height() <= 0)
+    const TSharedPtr<FOdysseyPainterEditorSource> Source = Editor->GetSource();
+    if (!Source.IsValid())
+        return false;
+    const int SourceWidth = Source->Width();
+    const int SourceHeight = Source->Height();
+    if (SourceWidth <= 0 || SourceHeight <= 0)
         return false;
     // Key the frame the user sees, which differs from the current frame while paused after playback.
-    OutFrame = GetEditor()->GetDisplayedFrame();
+    OutFrame = Editor->GetDisplayedFrame();
     // No frame means no animation player to key against: leave the guide untouched.
     if (OutFrame == INDEX_NONE)
         return false;
     OutVisualizer = FOdysseyPainterEditorGuideVisualizer::Find(Guide->GetGuideType());
     if (!OutVisualizer)
         return false;
-    OutTextureSize = FVector2D(Source->Width(), Source->Height());
+    OutTextureSize = FVector2D(SourceWidth, SourceHeight);
     return true;
 }
 
@@ -191,8 +198,8 @@ bool UOdysseyPainterEditorGuideEditTool::OnKeyDown(const FKey& Key)
 {
     if (Key == EKeys::Enter || Key == EKeys::Escape)
     {
-        if (GetEditor())
-            GetEditor()->InactivateTemporaryTool();
+        if (FOdysseyPainterEditor* Editor = GetEditor())
+            Editor->InactivateTemporaryTool();
         return true;
     }
     return false;

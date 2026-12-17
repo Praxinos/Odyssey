@@ -54,7 +54,9 @@ enum class EOdysseyPainterEditorGuideSnapping : uint8
 /** Timing of one guide key, without its geometry. */
 struct FOdysseyPainterEditorGuideKeyTime
 {
+    /** Frame of the key. */
     int32 Frame = 0;
+    /** How the key's state reaches the next key's state. */
     EOdysseyPainterEditorGuideKeyInterpolation Interpolation = EOdysseyPainterEditorGuideKeyInterpolation::Hold;
 };
 
@@ -105,34 +107,6 @@ public:
 
     /** Whether the guide type supports InSnapping. Off and Absolute are always supported; Relative only by the types overriding GetRelativePaths. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const;
-
-    /** User-editable name shown in the Guides panel. */
-    UPROPERTY(EditAnywhere, Category="Guide")
-    FText Name;
-
-    /** Whether this guide is drawn in the editor viewport. Toggled from the Guides panel list only. */
-    UPROPERTY()
-    bool bVisible = true;
-
-    /** Whether the guide is protected from edits: geometry, keys and Details properties. Toggled from the Guides panel list only. */
-    UPROPERTY()
-    bool bLocked = false;
-
-    /** How strokes follow this guide. Locked guides still snap: the lock only protects them from edits. Toggled from the Guides panel list only. */
-    UPROPERTY()
-    EOdysseyPainterEditorGuideSnapping Snapping = EOdysseyPainterEditorGuideSnapping::Absolute;
-
-    /** Guide stroke color. */
-    UPROPERTY(EditAnywhere, Category="Guide")
-    FLinearColor Color = FLinearColor(0.0f, 0.25f, 1.0f, 1.0f);
-
-    /** Guide stroke opacity, from 0 (transparent) to 1 (opaque). */
-    UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.0", UIMin="0.0", ClampMax="1.0", UIMax="1.0"))
-    float Opacity = 1.0f;
-
-    /** Guide stroke width in viewport units. */
-    UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.5", UIMin="0.5", ClampMax="10.0", UIMax="10.0"))
-    float Thickness = 2.0f;
 
 protected:
     // Key helpers shared by the guide types. Keys are sorted by frame, one key per frame.
@@ -270,4 +244,33 @@ protected:
         check(InState.GetStruct() == StateType::StaticStruct());
         return *reinterpret_cast<const StateType*>(InState.GetStructMemory());
     }
+
+public:
+    /** User-editable name shown in the Guides panel. */
+    UPROPERTY(EditAnywhere, Category="Guide")
+    FText Name;
+
+    /** Whether this guide is drawn in the editor viewport. Toggled from the Guides panel list only. */
+    UPROPERTY()
+    bool bVisible = true;
+
+    /** Whether the guide is protected from edits: geometry, keys and Details properties. Toggled from the Guides panel list only. */
+    UPROPERTY()
+    bool bLocked = false;
+
+    /** How strokes follow this guide. Locked guides still snap: the lock only protects them from edits. Toggled from the Guides panel list only. */
+    UPROPERTY()
+    EOdysseyPainterEditorGuideSnapping Snapping = EOdysseyPainterEditorGuideSnapping::Absolute;
+
+    /** Guide stroke color. */
+    UPROPERTY(EditAnywhere, Category="Guide")
+    FLinearColor Color = FLinearColor(0.0f, 0.25f, 1.0f, 1.0f);
+
+    /** Guide stroke opacity, from 0 (transparent) to 1 (opaque). */
+    UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.0", UIMin="0.0", ClampMax="1.0", UIMax="1.0"))
+    float Opacity = 1.0f;
+
+    /** Guide stroke width in viewport units. */
+    UPROPERTY(EditAnywhere, Category="Guide", meta=(ClampMin="0.5", UIMin="0.5", ClampMax="10.0", UIMax="10.0"))
+    float Thickness = 2.0f;
 };

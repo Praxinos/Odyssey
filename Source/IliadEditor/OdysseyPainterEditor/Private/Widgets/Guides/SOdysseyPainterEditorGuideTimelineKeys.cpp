@@ -5,11 +5,12 @@
 
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
-#include "OdysseyPainterEditorAnimationTimelinePosition.h"
-#include "OdysseyPainterEditorGuideTree.h"
 #include "Rendering/DrawElements.h"
 #include "ScopedTransaction.h"
 #include "Styling/CoreStyle.h"
+
+#include "OdysseyPainterEditorAnimationTimelinePosition.h"
+#include "OdysseyPainterEditorGuideTree.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditorGuideTimelineKeys"
 
@@ -101,13 +102,14 @@ void SOdysseyPainterEditorGuideTimelineKeys::PaintLane(const UOdysseyPainterEdit
         }
     }
 
+    const bool bIsSelectedGuide = mSelectedGuide.Get() == &InGuide;
     for (const FOdysseyPainterEditorGuideKeyTime& KeyTime : KeyTimes)
     {
         const float CenterX = FrameToLocalX(KeyTime.Frame);
         if (CenterX < -KeySize || CenterX > Width + KeySize)
             continue;
 
-        const bool bIsSelected = mSelectedGuide.Get() == &InGuide && mSelectedFrame == KeyTime.Frame;
+        const bool bIsSelected = bIsSelectedGuide && mSelectedFrame == KeyTime.Frame;
         if (bIsSelected)
             PaintKey(InAllottedGeometry, OutDrawElements, InLayerId + 2, CenterX, CenterY, KeySize + 4.0f, FLinearColor::White);
         PaintKey(InAllottedGeometry, OutDrawElements, InLayerId + 3, CenterX, CenterY, KeySize, Color);
@@ -136,10 +138,11 @@ FReply SOdysseyPainterEditorGuideTimelineKeys::OnMouseButtonDown(const FGeometry
         return FReply::Unhandled();
 
     // The context menu opens on release.
-    if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+    const FKey Button = InMouseEvent.GetEffectingButton();
+    if (Button == EKeys::RightMouseButton)
         return FReply::Handled();
 
-    if (InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+    if (Button != EKeys::LeftMouseButton)
         return FReply::Unhandled();
 
     const int32 KeyFrame = FindKeyFrameAt(*Guide, LocalPosition.X);
@@ -190,7 +193,8 @@ FReply SOdysseyPainterEditorGuideTimelineKeys::OnMouseMove(const FGeometry& InGe
 
 FReply SOdysseyPainterEditorGuideTimelineKeys::OnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-    if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+    const FKey Button = InMouseEvent.GetEffectingButton();
+    if (Button == EKeys::RightMouseButton)
     {
         const FVector2D LocalPosition = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
         UOdysseyPainterEditorGuide* Guide = FindGuideAt(LocalPosition.Y);
@@ -201,7 +205,7 @@ FReply SOdysseyPainterEditorGuideTimelineKeys::OnMouseButtonUp(const FGeometry& 
         return FReply::Handled();
     }
 
-    if (InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton || !mIsPressingKey)
+    if (Button != EKeys::LeftMouseButton || !mIsPressingKey)
         return FReply::Unhandled();
 
     UOdysseyPainterEditorGuide* Guide = mSelectedGuide.Get();
