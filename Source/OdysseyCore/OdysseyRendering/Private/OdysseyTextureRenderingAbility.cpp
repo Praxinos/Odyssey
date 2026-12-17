@@ -137,7 +137,9 @@ IOdysseyTextureRenderingAbility::RenderToTarget(TNotNull<UTextureRenderTarget2D*
             {
                 // Mipmaps filter the reduction.
                 const int32 LargestSide = FMath::Max(SourceRect.Width(), SourceRect.Height());
-                const uint8 MipCount = FMath::CeilLogTwo(LargestSide);
+                const uint32 ReductionCount = FMath::CeilLogTwo(LargestSide);
+                // A source of one pixel needs no reduction, and a texture has at least one mip.
+                const uint8 MipCount = FMath::Max<uint32>(1, ReductionCount);
                 const FRDGTextureDesc SourceDesc = FRDGTextureDesc::Create2D(
                     SourceRect.Size(),
                     Destination->Desc.Format,

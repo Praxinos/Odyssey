@@ -608,6 +608,31 @@ bool FOdysseyRenderContextResizeFrameTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextResizeOnePixelTest, "Odyssey.Animation.RenderContext.ResizeOnePixelSource",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** A resized render of a source rect of one pixel fills the destination with this pixel. */
+bool FOdysseyRenderContextResizeOnePixelTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextAnimationTests;
+    UPackage* const TransientPackage = GetTransientPackage();
+    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
+    TStrongObjectPtr<UOdysseyAnimation> Animation(NewAnimation);
+    const FOdysseyRenderContext Context = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(0));
+    const TStrongObjectPtr<UTextureRenderTarget2D> Target = MakeRenderTarget();
+    UTextureRenderTarget2D* const RenderTarget = Target.Get();
+    const FIntRect OnePixel(0, 0, 1, 1);
+    const FIntRect WholeTarget(0, 0, Width, Height);
+    Animation->RenderAndResize_GameThread(RenderTarget, Context, OnePixel, WholeTarget);
+
+    const FColor FirstPixel = FillColor(FirstSeed, 0, 0);
+    const FLinearColor ExpectedPixel = FLinearColor::FromSRGBColor(FirstPixel);
+    TArray<FLinearColor> Expected;
+    Expected.Init(ExpectedPixel, Width * Height);
+    const TArray<FLinearColor> Rendered = ReadPixels(RenderTarget);
+    ComparePixels(*this, TEXT("The resized render shows the first pixel everywhere"), Expected, Rendered, FillTolerance);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderContextOutOfPegsKeyTest, "Odyssey.Animation.RenderContext.OutOfPegsFlagTransformsKeyOnce",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 /** A lighttable key out of pegs is drawn at the same place whether the request asks for cells out of pegs or not. */
