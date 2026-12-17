@@ -836,7 +836,7 @@ bool FOdysseyTextureVectorDisplayOptionsSourceTest::RunTest(const FString& Param
     TStrongObjectPtr<UTexture2D> Texture(NewTexture);
     UOdysseyTextureLayerStack* Stack = GetLayerStack(Texture.Get());
     UOdysseyTextureLayerImageVector* Layer = AddVectorLayer(Stack);
-    Stack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Instantaneous);
+    Stack->SetTextureUpdateMode(EOdysseyTexture2DUpdateMode::Instantaneous);
     Stack->ActivateTextureFastUpdate();
     ON_SCOPE_EXIT { Stack->InactivateTextureFastUpdate(); };
     // Edited once the edition started: only the save writes the scene into the source.

@@ -4,44 +4,38 @@
 #pragma once
 
 #include "Engine/TextureRenderTarget2D.h"
+#include "Templates/PimplPtr.h"
 
 #include "OdysseyCompositingColors.h"
 #include "OdysseyLayerStack.h"
 #include "OdysseySurfaceTexture2DEditable.h"
-#include "TickableEditorObject.h"
-#include "OdysseyInvalidTileMap.h"
 #include "OdysseyRenderingAbility.h"
+#include "OdysseyTexture2DUpdateMode.h"
 
 #include <ULIS>
 
 #include "OdysseyTextureLayerStack.generated.h"
 
 class FOdysseyRenderPreview;
+class FOdysseyTexture2DUpdater;
 class UOdysseyTextureLayer;
 class UTextureRenderTarget2D;
-
-UENUM()
-enum class EOdysseyTextureLayerStackTextureUpdateMode
-{
-    Manually,
-    OnTick,
-    Instantaneous
-};
 
 /**
  * The layers of a texture, edited in the painter editor.
  *
- * Owned by the UOdysseyTextureLayerStackUserData of the texture (asset user data). The stack renders its layers into the texture:
+ * Owned by the UOdysseyTextureLayerStackUserData of the texture (asset user data). The stack decides which layers are
+ * rendered and with which colors, and keeps the texture up to date with this render:
  * - The source of the texture, which is saved, holds the final render (EOdysseyRenderingType::Render).
  * - While the texture is edited, the texture displays the edited render (EOdysseyRenderingType::Editor), which shows
  *   the view preview and the editor display options of the layers.
+ * A stack without texture, or moved out of its texture, renders its layers but updates nothing.
  * Layers are blended with encoded colors unless UOdysseyTextureLayerStackUserData::bLinearCompositing is set; the raster
  * layers store linear colors (see Documentation/Doxygen/manual/Architecture/ColorManagement.md).
  */
 UCLASS(BlueprintType)
 class ODYSSEYTEXTURE_API UOdysseyTextureLayerStack
     : public UOdysseyLayerStack
-    , public FTickableEditorObject //Allows us to react to Tick events
 {
     GENERATED_BODY()
 
@@ -55,6 +49,10 @@ public:
 
 public:
     virtual void PostLoad() override;
+    /** Destroys what keeps the texture up to date before the stack is torn down. */
+    virtual void BeginDestroy() override;
+    /** Stops updating the texture when the stack is moved out of it. */
+    virtual void PostRename(UObject* OldOuter, const FName OldName) override;
 
 public:
     /** Return the Texture 2D owning this Layer Stack. */
@@ -93,8 +91,8 @@ public:
     void ActivateTextureFastUpdate();
 
     /**
-     * @brief Uncompresses the texture to disallow realtime editing
-     * Writes the committed pixels into the texture source, and releases the render target of the layers.
+     * @brief Compresses the texture again, which ends the realtime update
+     * Writes the committed pixels into the texture source.
      */
     void InactivateTextureFastUpdate();
 
@@ -116,7 +114,7 @@ public:
      *
      * This is a transient setter, it goes back to OnTick at each new Unreal session
      */
-    void SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode iMode);
+    void SetTextureUpdateMode(EOdysseyTexture2DUpdateMode iMode);
 
     /**
      * @brief Set the Texture Update Mode
@@ -126,7 +124,7 @@ public:
      *
      * Default is OnTick
      */
-    EOdysseyTextureLayerStackTextureUpdateMode GetTextureUpdateMode();
+    EOdysseyTexture2DUpdateMode GetTextureUpdateMode();
 
     /**
      * @brief Set the Texture Update Mode
@@ -145,49 +143,15 @@ public:
     virtual FIntRect GetDefaultRenderRect() const override;
 
 private:
-    virtual void Tick(float DeltaTime) override;
-    virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT( UOdysseyTextureLayerStack, STATGROUP_Tickables); }
+    /** Returns the updater of the texture the stack belongs to, created at the first call; null when the stack has no texture. */
+    FOdysseyTexture2DUpdater* GetOrCreateUpdater();
 
-private:
-    void CreateRenderTarget();
-    void UpdateRenderTargetFormat();
-
-    void CompressTexture();
-    void UncompressTexture();
-    /** Renders Rects of the edited render (EOdysseyRenderingType::Editor) into the fast-updated texture, which displays it. */
-    void FastUpdateTexture(const TArray<FIntRect>& Rects);
-    void OnRenderPreviewInvalidated(const TArray<FIntRect>& Rects);
-    bool HasPreviewOverrides() const;
-    /** Renders Rects of the final render (EOdysseyRenderingType::Render) into the same areas of OutDestination. */
-    void RenderFinalPixels(TConstArrayView<FIntRect> Rects, ::ULIS::FBlock& OutDestination);
-    /** Writes the final render of the whole texture into its source; the displayed pixels are kept. */
-    void UpdateTextureSource();
-    /**
-     * Uploads the edited render the surface holds into the texture resource, without rendering it again.
-     * Called once the texture resource was rebuilt from the source, which holds the final render.
-     */
-    void UploadDisplayedPixels();
-
-    //React to Texture property changes, updating texture source if we are in fast update
-    void OnPreGlobalObjectPropertyChanged(UObject* iObject, const FEditPropertyChain& iEditPropertyChain);
-    void OnPackagePreSave(UPackage* iPackage, FObjectPreSaveContext ObjectSaveContext);
-    void OnPackageSaved(const FString& iPackageFilename, UPackage* iPackage, FObjectPostSaveContext ObjectSaveContext);
+    /** Tells the updater which areas of the texture changed, when the change concerns a node the stack renders. */
     void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
+    /** Applies a change of the sRGB setting of the texture to the layers. */
     void OnObjectPropertyChanged(UObject* Object, FPropertyChangedEvent& PropertyChangedEvent);
 
 private:
-    TSharedPtr<FOdysseySurfaceTexture2DEditable> mTextureFastUpdateSurface;
-    int mTextureCompressionNone;
-    TextureMipGenSettings mPreviousMipSettings;
-
-    EOdysseyTextureLayerStackTextureUpdateMode mTextureUpdateMode = EOdysseyTextureLayerStackTextureUpdateMode::OnTick;
-    FOdysseyInvalidTileMap mInvalidTileMap;
-    TSharedPtr<FOdysseyRenderPreview> RenderPreview;
-    FDelegateHandle RenderPreviewInvalidatedHandle;
-    /** True when a property change rebuilds the texture resource from the source: the next tick uploads the displayed pixels. */
-    bool bUploadDisplayedPixels = false;
-
-public:
-    UPROPERTY(Transient)
-    TObjectPtr<UTextureRenderTarget2D> RenderTarget;
+    /** Keeps the texture up to date with the render of the stack; null while the stack has no texture. */
+    TPimplPtr<FOdysseyTexture2DUpdater> Updater;
 };

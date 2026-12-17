@@ -64,7 +64,7 @@ inline UOdysseyTextureLayerStackUserData* AddLayerStack(TNotNull<UTexture2D*> Te
     UOdysseyTextureLayerStackUserData* UserData = NewObject<UOdysseyTextureLayerStackUserData>(Texture);
     Texture->AddAssetUserData(UserData);
     UserData->InitWithDefaultLayerStack();
-    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Manually);
+    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTexture2DUpdateMode::Manually);
     return UserData;
 }
 

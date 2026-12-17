@@ -440,7 +440,7 @@ bool FOdysseyTextureLayerStackPreviewTest::RunTest(const FString& Parameters)
     TStrongObjectPtr<UTexture2D> Texture(NewTexture);
     UOdysseyTextureLayerImageRaster* Layer = MakePatternLayer(Texture.Get());
     UOdysseyTextureLayerStack* Stack = CastChecked<UOdysseyTextureLayerStack>(Layer->GetLayerStack());
-    Stack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Instantaneous);
+    Stack->SetTextureUpdateMode(EOdysseyTexture2DUpdateMode::Instantaneous);
     Stack->ActivateTextureFastUpdate();
     FOdysseyRasterEditPreview Preview(MakeShared<FOdysseyRenderPreview>());
     Stack->SetRenderPreview(Preview.GetPreview());
@@ -485,7 +485,6 @@ bool FOdysseyTextureLayerStackPreviewTest::RunTest(const FString& Parameters)
     // Leaving the edition writes the texture source, which must not hold the uncommitted edits.
     Stack->InactivateTextureFastUpdate();
     TestNotEqual(TEXT("The texture source holds the committed pixels"), int32(ReadSourceAlpha()), 0);
-    TestNull(TEXT("Leaving the edition releases the render target of the layers"), Stack->RenderTarget.Get());
     Stack->ActivateTextureFastUpdate();
     Stack->SetRenderPreview(Preview.GetPreview());
 
@@ -519,7 +518,7 @@ bool FOdysseyTextureLayerStackDisplayOnlyCurrentLayerTest::RunTest(const FString
     Stack->SetCurrentLayer(EmptyLayer);
     Stack->SetOtherLayersOpacity(50.0f);
     Stack->SetDisplayOnlyCurrentLayer(true);
-    Stack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Instantaneous);
+    Stack->SetTextureUpdateMode(EOdysseyTexture2DUpdateMode::Instantaneous);
     Stack->ActivateTextureFastUpdate();
     ON_SCOPE_EXIT { Stack->InactivateTextureFastUpdate(); };
 

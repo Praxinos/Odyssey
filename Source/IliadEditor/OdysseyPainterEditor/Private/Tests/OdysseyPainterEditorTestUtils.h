@@ -64,7 +64,7 @@ struct FTestTexture
     UOdysseyTextureLayerStackUserData* const UserData = NewObject<UOdysseyTextureLayerStackUserData>(Texture);
     Texture->AddAssetUserData(UserData);
     UserData->InitWithDefaultLayerStack();
-    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTextureLayerStackTextureUpdateMode::Manually);
+    UserData->LayerStack->SetTextureUpdateMode(EOdysseyTexture2DUpdateMode::Manually);
     Test.UserData = UserData;
     UOdysseyLayer* const CurrentLayer = UserData->LayerStack->GetCurrentLayer();
     Test.Layer = CastChecked<UOdysseyTextureLayerImageRaster>(CurrentLayer);
