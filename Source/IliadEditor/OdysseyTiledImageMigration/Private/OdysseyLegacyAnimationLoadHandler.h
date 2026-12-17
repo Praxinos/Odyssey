@@ -21,7 +21,7 @@ public:
     void Stop();
 
 private:
-    /** Handler of UOdysseyAnimation::OnLegacyEditorDataLoaded(): creates the layer stack user data of the animation, and its palettes and tool collections user data when it holds legacy ones. */
+    /** Handler of UOdysseyAnimation::OnLegacyEditorDataLoaded(): creates the palettes and tool collections user data of the animation when it holds legacy ones. */
     static void CreateEditorData(UOdysseyAnimation* Animation);
 
     /** Handler of UOdysseyAnimation::OnLegacyFramesLoaded(): reports the package of the animation, see FOdysseyLegacyMigrationNotifier. */

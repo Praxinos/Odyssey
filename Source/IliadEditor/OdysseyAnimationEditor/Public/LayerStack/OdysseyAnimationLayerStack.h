@@ -4,21 +4,26 @@
 #pragma once
 
 #include "CoreMinimal.h"
+
+#include "OdysseyAnimationSource.h"
 #include "OdysseyLayerStack.h"
+#include "OdysseyPaletteReferencer.h"
 
 #include "OdysseyAnimationLayerStack.generated.h"
 
 /**
  * The layers of an animation, edited in the painter editor.
  *
- * Owned by the UOdysseyAnimationLayerStackUserData of the UOdysseyAnimation (asset user data, editor only), which renders
- * the animation in the editor through IOdysseyAnimationSource; reach it with OdysseyAnimationEditor::GetLayerStack().
+ * Owned by its UOdysseyAnimation, of which it is the source (IOdysseyAnimationSource): the animation renders through it
+ * in the editor. Editor only: its class is not cooked. Reach it with OdysseyAnimationEditor::GetLayerStack().
  * At runtime, the animation plays the frames saved from this stack.
  * Layers are blended with encoded colors unless UOdysseyAnimation::bLinearCompositing is set (see GetContentColorConversion()).
  */
 UCLASS(config=EditorPerProjectUserSettings, PerObjectConfig, BlueprintType)
 class ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationLayerStack
     : public UOdysseyLayerStack
+    , public IOdysseyAnimationSource
+    , public IOdysseyPaletteReferencer
 {
     GENERATED_BODY()
 
@@ -40,6 +45,10 @@ public:
 #endif
     virtual FIntRect GetDefaultRenderRect() const override;
 
+    //~ Begin IOdysseyAnimationSource Interface
+    virtual const IOdysseyTextureRenderingAbility* GetRenderingAbility() const override;
+    //~ End IOdysseyAnimationSource Interface
+
     /**
      * The views display the encoded colors of the linear colors an animation outputs:
      * the stack renders linear colors, a layer renders linear colors when the animation blends linear colors.
@@ -51,5 +60,10 @@ protected:
     virtual EOdysseyColorConversion GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const override;
 
 private:
+    //~ Begin IOdysseyPaletteReferencer Interface
+    /** Redraws the vector cells with the palette, then saves the package of the animation. */
+    virtual void OnRefreshReferencedPalette(UOdysseyPalette* iPalette) override;
+    //~ End IOdysseyPaletteReferencer Interface
+
     void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
 };

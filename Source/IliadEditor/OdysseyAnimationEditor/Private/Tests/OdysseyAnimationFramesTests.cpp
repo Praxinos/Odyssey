@@ -1155,7 +1155,7 @@ bool FOdysseyAnimationFramesCompressedFileTest::RunTest(const FString& Parameter
     {
         UOdysseyAnimation* const LargeAnimation = NewObject<UOdysseyAnimation>(InPackage, NAME_None, RF_Public | RF_Transactional);
         LargeAnimation->Init(1024, 1024, EOdysseyAnimationFormat::BGRA8, 24.0f);
-        UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(LargeAnimation);
+        UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(LargeAnimation);
         UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
         UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(RasterLayerClass);
         UOdysseyAnimationLayer* const Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);

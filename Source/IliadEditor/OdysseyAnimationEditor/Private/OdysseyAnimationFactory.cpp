@@ -72,7 +72,7 @@ UOdysseyAnimationFactory::FactoryCreateNew( UClass* iClass, UObject* iParent, FN
     UOdysseyAnimation* animation = NewObject<UOdysseyAnimation>( iParent, iName, iFlags | RF_Transactional );
 
     animation->Init( Width, Height, Format, FrameRate.AsDecimal() );
-    UOdysseyLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
+    UOdysseyLayerStack* layerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(animation);
 
     UOdysseyAnimationLayer* layer = Cast<UOdysseyAnimationLayer>( layerStack->AddLayer( *DefaultLayerClass ) );
     layerStack->SetCurrentLayer( layer );

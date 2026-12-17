@@ -13,19 +13,27 @@ class UOdysseyPaletteSet;
 /**
  * Editor-only content of a UOdysseyAnimation.
  *
- * The runtime animation cannot expose editor types, so its editor content is stored in asset user data
- * owned by this module. These accessors hide those user data: they create them when needed, and move
- * the legacy content still stored on the animation into them.
+ * The runtime animation cannot expose editor types: it holds its layer stack as its source (IOdysseyAnimationSource),
+ * and its palettes and tool collections in asset user data owned by this module. These accessors hide that: they
+ * create the content when needed, and move the legacy palettes and tool collections into their user data.
  */
 namespace OdysseyAnimationEditor
 {
     /**
-     * @brief Returns the layer stack of an animation, creating an empty one if needed
+     * @brief Returns the layer stack of an animation, without creating it
      *
      * @param Animation The animation owning the layer stack
-     * @return The layer stack of the animation, or nullptr if Animation is null
+     * @return The layer stack the animation has as its source, or nullptr if it has none or Animation is null
      */
     ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationLayerStack* GetLayerStack(const UOdysseyAnimation* Animation);
+
+    /**
+     * @brief Returns the layer stack of an animation, creating an empty one as its source if it has no source
+     *
+     * @param Animation The animation owning the layer stack
+     * @return The layer stack of the animation, or nullptr if Animation is null or its source is not a layer stack
+     */
+    ODYSSEYANIMATIONEDITOR_API UOdysseyAnimationLayerStack* GetOrCreateLayerStack(const UOdysseyAnimation* Animation);
 
     /**
      * @brief Returns the palette sets used by the vector layers of an animation

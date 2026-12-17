@@ -5,7 +5,6 @@
 
 #include "UObject/Package.h"
 
-#include "LayerStack/OdysseyAnimationLayerStackUserData.h"
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationPalettesUserData.h"
 #include "OdysseyAnimationToolCollectionsUserData.h"
@@ -32,7 +31,6 @@ void
 FOdysseyLegacyAnimationLoadHandler::CreateEditorData(UOdysseyAnimation* Animation)
 {
     // Each user data moves the legacy content it replaces out of the animation when it is created.
-    UOdysseyAnimationLayerStackUserData::FindOrCreate(Animation);
     if (Animation->HasLegacyPalettes())
     {
         UOdysseyAnimationPalettesUserData::FindOrCreate(Animation);

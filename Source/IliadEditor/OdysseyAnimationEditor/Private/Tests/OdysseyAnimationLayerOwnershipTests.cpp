@@ -18,7 +18,6 @@
 #include "OdysseyLayerStack.h"
 #include "OdysseyLighttable.h"
 #include "OdysseyAnimationCellImageStagger.h"
-#include "OdysseyAnimationLayerStackUserData.h"
 #include "OdysseyAnimationToolCollectionsUserData.h"
 #include "OdysseyAnimationPalettesUserData.h"
 #include "OdysseyAnimationEditorData.h"
@@ -52,7 +51,7 @@ bool MakeTwoLayerAnimation(FAutomationTestBase& Test, FTwoLayerAnimation& OutFix
     UOdysseyAnimation* const NewAnimation = NewObject<UOdysseyAnimation>(TransientPackage);
     OutFixture.Animation.Reset(NewAnimation);
     OutFixture.Animation->Init(16, 16, EOdysseyAnimationFormat::BGRA8, 24.f);
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(OutFixture.Animation.Get());
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(OutFixture.Animation.Get());
     UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
     UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(RasterLayerClass);
     OutFixture.Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);
@@ -131,12 +130,12 @@ bool FOdysseyAnimationSoftClassRedirectTest::RunTest(const FString& Parameters)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPackagingTest, "Odyssey.Animation.Packaging.EditorOnlyModules", Odyssey::AnimationLayerOwnershipTests::Flags)
 
-/** The layer stack, the animation cells and the editor user data of the animations live in editor modules, which are not cooked. */
+/** The layer stack that is the source of an animation, its cells and its editor user data live in editor modules, which are not cooked. */
 bool FOdysseyAnimationPackagingTest::RunTest(const FString& Parameters)
 {
     TestTrue(TEXT("Layer stack classes are not cooked"), UOdysseyLayerStack::StaticClass()->GetOutermost()->HasAnyPackageFlags(PKG_EditorOnly));
     TestTrue(TEXT("Animation cell classes are not cooked"), UOdysseyAnimationCell::StaticClass()->GetOutermost()->HasAnyPackageFlags(PKG_EditorOnly));
-    TestTrue(TEXT("Animation layer stack user data is not cooked"), UOdysseyAnimationLayerStackUserData::StaticClass()->GetOutermost()->HasAnyPackageFlags(PKG_EditorOnly));
+    TestTrue(TEXT("Animation layer stack is not cooked"), UOdysseyAnimationLayerStack::StaticClass()->GetOutermost()->HasAnyPackageFlags(PKG_EditorOnly));
     TestTrue(TEXT("Animation palettes user data is not cooked"), UOdysseyAnimationPalettesUserData::StaticClass()->GetOutermost()->HasAnyPackageFlags(PKG_EditorOnly));
     TestTrue(TEXT("Animation tool collections user data is not cooked"), UOdysseyAnimationToolCollectionsUserData::StaticClass()->GetOutermost()->HasAnyPackageFlags(PKG_EditorOnly));
     return true;

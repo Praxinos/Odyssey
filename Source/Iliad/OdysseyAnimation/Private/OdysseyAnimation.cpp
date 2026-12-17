@@ -170,7 +170,7 @@ UOdysseyAnimation::GetRenderingComposition(EOdysseyRenderingType iRenderType, in
     TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 
 #if WITH_EDITOR
-    const IOdysseyTextureRenderingAbility* source = GetSource();
+    const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
     if (source)
     {
         idComposition.Append(source->GetRenderingComposition(iRenderType, iFrameIndex));
@@ -207,7 +207,7 @@ UOdysseyAnimation::BuildContentRenderFunction(
     const FOdysseyAnimationRenderContext* AnimationContext = RenderContext.GetExtension<FOdysseyAnimationRenderContext>();
     const FFrameNumber Frame = AnimationContext ? AnimationContext->Frame.Get(FFrameNumber(0)) : FFrameNumber(0);
 #if WITH_EDITOR
-    const IOdysseyTextureRenderingAbility* source = GetSource();
+    const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
     if (source)
     {
         return source->BuildRenderFunction(RenderContext, oRenderFunction);
@@ -299,7 +299,7 @@ UOdysseyAnimation::GetLeftBoundValue() const
     {
         case EOdysseyAnimationBoundMode::Automatic:
         {
-            const IOdysseyTextureRenderingAbility* source = GetSource();
+            const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
             if ( !source )
                 return 0;
 
@@ -322,7 +322,7 @@ UOdysseyAnimation::GetRightBoundValue() const
     {
         case EOdysseyAnimationBoundMode::Automatic:
         {
-            const IOdysseyTextureRenderingAbility* source = GetSource();
+            const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
             if ( !source )
                 return 0;
 
@@ -414,7 +414,7 @@ UOdysseyAnimation::PostTransacted(const FTransactionObjectEvent& iTransactionEve
 void
 UOdysseyAnimation::OnLeftBoundModeChanged()
 {
-    const IOdysseyTextureRenderingAbility* source = GetSource();
+    const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
     if ( !source )
         return;
 
@@ -426,7 +426,7 @@ UOdysseyAnimation::OnLeftBoundModeChanged()
 void
 UOdysseyAnimation::OnRightBoundModeChanged()
 {
-    const IOdysseyTextureRenderingAbility* source = GetSource();
+    const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
     if ( !source )
         return;
 
@@ -440,7 +440,7 @@ UOdysseyAnimation::OnLeftBoundChanged()
 {
     if (LeftBoundMode == EOdysseyAnimationBoundMode::Automatic)
     {
-        const IOdysseyTextureRenderingAbility* source = GetSource();
+        const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
         if ( !source )
             return;
 
@@ -458,7 +458,7 @@ UOdysseyAnimation::OnRightBoundChanged()
 {
     if (RightBoundMode == EOdysseyAnimationBoundMode::Automatic)
     {
-        const IOdysseyTextureRenderingAbility* source = GetSource();
+        const IOdysseyTextureRenderingAbility* source = GetSourceRenderingAbility();
         if ( !source )
             return;
 
@@ -544,7 +544,7 @@ UOdysseyAnimation::PreSave(FObjectPreSaveContext SaveContext)
         return;
 
     // Without the editable content, nothing tells what the frames show: the saved images and runs stay.
-    if (GetSource() == nullptr)
+    if (GetSourceRenderingAbility() == nullptr)
     {
         return;
     }
@@ -697,6 +697,11 @@ UOdysseyAnimation::OnRefreshReferencedPalette(UOdysseyPalette* iPalette)
     if( !FApp::CanEverRender() )
         return;
 
+    UObject* sourceObject = Source.GetObject();
+    IOdysseyPaletteReferencer* sourceReferencer = Cast<IOdysseyPaletteReferencer>(sourceObject);
+    if (sourceReferencer)
+        sourceReferencer->OnRefreshReferencedPalette(iPalette);
+
     for (UAssetUserData* userData : AssetUserData)
     {
         IOdysseyPaletteReferencer* referencer = Cast<IOdysseyPaletteReferencer>(userData);
@@ -754,7 +759,7 @@ UOdysseyAnimation::InitializeImageReferences()
         ContentObject->ConditionalPostLoad();
     }
 
-    if (GetSource() == nullptr)
+    if (GetSourceRenderingAbility() == nullptr)
     {
         return;
     }
@@ -766,7 +771,7 @@ bool
 UOdysseyAnimation::AreImagesOfContent() const
 {
     // Without the editable content, the states of the saved images are all there is to check, and the cooker checks them.
-    if (GetSource() == nullptr)
+    if (GetSourceRenderingAbility() == nullptr)
     {
         return true;
     }
@@ -804,18 +809,49 @@ UOdysseyAnimation::AreImagesOfContent() const
     return true;
 }
 
-const IOdysseyTextureRenderingAbility*
+IOdysseyAnimationSource*
 UOdysseyAnimation::GetSource() const
 {
-    for (UAssetUserData* userData : AssetUserData)
+    return Source.GetInterface();
+}
+
+void
+UOdysseyAnimation::SetSource(TScriptInterface<IOdysseyAnimationSource> InSource)
+{
+    Source = MoveTemp(InSource);
+    RenderingChanged(EOdysseyRenderingChangeType::Composition);
+}
+
+const IOdysseyTextureRenderingAbility*
+UOdysseyAnimation::GetSourceRenderingAbility() const
+{
+    const IOdysseyAnimationSource* source = GetSource();
+    return source ? source->GetRenderingAbility() : nullptr;
+}
+
+void
+UOdysseyAnimation::MigrateLegacyLayerStack()
+{
+    UObject* legacyLayerStack = mLayerStack_DEPRECATED;
+    if (!legacyLayerStack)
+        return;
+
+    mLayerStack_DEPRECATED = nullptr;
+    const FString animationPath = GetPathName();
+    const FString legacyLayerStackName = legacyLayerStack->GetName();
+    if (GetSource())
     {
-        const IOdysseyAnimationSource* source = Cast<IOdysseyAnimationSource>(userData);
-        const IOdysseyTextureRenderingAbility* renderingAbility = source ? source->GetRenderingAbility() : nullptr;
-        if (renderingAbility)
-            return renderingAbility;
+        UE_LOGF(LogOdysseyAnimation, Warning, "%ls: legacy layer stack %ls is dropped: the animation already has a source", *animationPath, *legacyLayerStackName);
+        return;
     }
 
-    return nullptr;
+    if (!legacyLayerStack->Implements<UOdysseyAnimationSource>())
+    {
+        UE_LOGF(LogOdysseyAnimation, Warning, "%ls: legacy layer stack %ls is not an animation source and is dropped", *animationPath, *legacyLayerStackName);
+        return;
+    }
+
+    SetSource(legacyLayerStack);
 }
 #endif
 
@@ -823,13 +859,7 @@ UOdysseyAnimation::GetSource() const
 bool
 UOdysseyAnimation::HasLegacyEditorData() const
 {
-    return HasLegacyLayerStack() || HasLegacyPalettes() || HasLegacyToolCollections();
-}
-
-bool
-UOdysseyAnimation::HasLegacyLayerStack() const
-{
-    return mLayerStack_DEPRECATED != nullptr;
+    return HasLegacyPalettes() || HasLegacyToolCollections();
 }
 
 bool
@@ -842,14 +872,6 @@ bool
 UOdysseyAnimation::HasLegacyToolCollections() const
 {
     return !ToolCollections_DEPRECATED.IsEmpty();
-}
-
-UObject*
-UOdysseyAnimation::TakeLegacyLayerStack()
-{
-    UObject* layerStack = mLayerStack_DEPRECATED;
-    mLayerStack_DEPRECATED = nullptr;
-    return layerStack;
 }
 
 TArray<UOdysseyPaletteSet*>
@@ -1057,6 +1079,7 @@ UOdysseyAnimation::PostLoad()
 #endif
 
 #if WITH_EDITOR
+    MigrateLegacyLayerStack();
     if (HasLegacyEditorData())
         OnLegacyEditorDataLoaded().Broadcast(this);
 

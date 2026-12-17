@@ -11,7 +11,6 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
-#include "OdysseyAnimationLayerStackUserData.h"
 #include "OdysseyAnimationNamingTokens.h"
 #include "OdysseyLayer.h"
 #include "OdysseyAnimationEditorData.h"
@@ -37,9 +36,9 @@ bool FOdysseyAnimationCurrentLayerNamingTokenTest::RunTest(const FString& Parame
 
     FNamingTokenResultData Result = NamingTokensSubsystem->EvaluateTokenString(Template, Filter, { Context.Get() });
     TestTrue(TEXT("Animation without editor data has no current layer name"), Result.EvaluatedText.IsEmpty());
-    TestNull(TEXT("Evaluating the token does not create the layer stack user data"), Animation->GetAssetUserData<UOdysseyAnimationLayerStackUserData>());
+    TestNull(TEXT("Evaluating the token does not create the layer stack"), Animation->GetSource());
 
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation.Get());
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation.Get());
     if (!TestNotNull(TEXT("Animation layer stack"), LayerStack))
         return false;
 

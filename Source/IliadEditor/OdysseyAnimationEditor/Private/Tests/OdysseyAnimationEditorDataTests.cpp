@@ -13,7 +13,6 @@
 #include "OdysseyAnimationEditorData.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
-#include "OdysseyAnimationLayerStackUserData.h"
 #include "OdysseyAnimationPalettesUserData.h"
 #include "OdysseyAnimationSource.h"
 #include "OdysseyAnimationToolCollectionsUserData.h"
@@ -21,7 +20,7 @@
 #include "OdysseyPalette.h"
 #include "OdysseyRenderingType.h"
 
-namespace Odyssey::AnimationLayerStackUserDataTests
+namespace Odyssey::AnimationEditorDataTests
 {
     constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 
@@ -48,13 +47,13 @@ namespace Odyssey::AnimationLayerStackUserDataTests
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationLegacyEditorDataMigrationTest, "Odyssey.Animation.EditorData.LegacyMigration",
-    Odyssey::AnimationLayerStackUserDataTests::Flags)
+    Odyssey::AnimationEditorDataTests::Flags)
 
-/** Loads an animation holding its editor content the legacy way and checks the OdysseyTiledImageMigration module moves it to the three user data. */
-// Remove with the loading of animations saved before the editor data moved to asset user data.
+/** Loads an animation holding its editor content the legacy way: the layer stack becomes its source, and the OdysseyTiledImageMigration module moves the palettes and tool collections to their user data. */
+// Remove with the loading of animations saved before the animation had a source and its palettes and tool collections moved to asset user data.
 bool FOdysseyAnimationLegacyEditorDataMigrationTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationLayerStackUserDataTests;
+    using namespace Odyssey::AnimationEditorDataTests;
 
     TStrongObjectPtr<UOdysseyAnimation> Animation(NewObject<UOdysseyAnimation>(GetTransientPackage()));
     Animation->Init(16, 16, EOdysseyAnimationFormat::BGRA8, 24.f);
@@ -71,27 +70,25 @@ bool FOdysseyAnimationLegacyEditorDataMigrationTest::RunTest(const FString& Para
         return false;
     }
 
-    TestTrue(TEXT("Animation holds legacy editor content"), Animation->HasLegacyEditorData());
+    TestTrue(TEXT("Animation holds legacy palettes and tool collections"), Animation->HasLegacyEditorData());
     TestNull(TEXT("Legacy animation has no source yet"), Animation->GetSource());
     TestTrue(TEXT("Without a source, the animation only renders its own id"),
         Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), nullptr));
 
-    // The runtime class broadcasts the migration request on load, FOdysseyLegacyAnimationLoadHandler of the OdysseyTiledImageMigration module answers it
+    // The runtime class makes the layer stack its source on load, and broadcasts the migration request that
+    // FOdysseyLegacyAnimationLoadHandler of the OdysseyTiledImageMigration module answers
     Animation->PostLoad();
 
-    UOdysseyAnimationLayerStackUserData* LayerStackData = Animation->GetAssetUserData<UOdysseyAnimationLayerStackUserData>();
     UOdysseyAnimationPalettesUserData* PalettesData = Animation->GetAssetUserData<UOdysseyAnimationPalettesUserData>();
     UOdysseyAnimationToolCollectionsUserData* ToolCollectionsData = Animation->GetAssetUserData<UOdysseyAnimationToolCollectionsUserData>();
-    if (!TestNotNull(TEXT("Loading creates the layer stack user data"), LayerStackData)
-        || !TestNotNull(TEXT("Loading creates the palettes user data"), PalettesData)
+    if (!TestNotNull(TEXT("Loading creates the palettes user data"), PalettesData)
         || !TestNotNull(TEXT("Loading creates the tool collections user data"), ToolCollectionsData))
     {
         return false;
     }
 
     TestFalse(TEXT("Legacy content is moved out of the animation"), Animation->HasLegacyEditorData());
-    TestTrue(TEXT("The animation renders through the layer stack of its user data"), Animation->GetSource() == LegacyLayerStack);
-    TestTrue(TEXT("Legacy layer stack is kept"), LayerStackData->LayerStack.Get() == LegacyLayerStack);
+    TestTrue(TEXT("The legacy layer stack becomes the source of the animation"), Animation->GetSource() == LegacyLayerStack);
     TestTrue(TEXT("Legacy layer stack keeps its layers"), LegacyLayerStack->GetLayers().Contains(LegacyLayer));
     if (TestEqual(TEXT("Legacy palette sets are moved"), PalettesData->Palettes.Num(), 1))
     {
@@ -107,51 +104,59 @@ bool FOdysseyAnimationLegacyEditorDataMigrationTest::RunTest(const FString& Para
     TestTrue(TEXT("Animation renders through the migrated layer stack"),
         Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), LegacyLayerStack));
 
-    // A second load or access must neither duplicate the user data nor replace their content
+    // A second load or access must neither duplicate the user data nor replace their content or the source
     Animation->PostLoad();
-    TestTrue(TEXT("Accessing the layer stack user data again returns the same one"), UOdysseyAnimationLayerStackUserData::FindOrCreate(Animation.Get()) == LayerStackData);
+    TestTrue(TEXT("Loading again keeps the source"), Animation->GetSource() == LegacyLayerStack);
     TestTrue(TEXT("Accessing the palettes user data again returns the same one"), UOdysseyAnimationPalettesUserData::FindOrCreate(Animation.Get()) == PalettesData);
     TestTrue(TEXT("Accessing the tool collections user data again returns the same one"), UOdysseyAnimationToolCollectionsUserData::FindOrCreate(Animation.Get()) == ToolCollectionsData);
-    TestEqual(TEXT("Animation has one asset user data per content"), Animation->GetAssetUserDataArray()->Num(), 3);
+    TestEqual(TEXT("Animation has one asset user data for its palettes and one for its tool collections"), Animation->GetAssetUserDataArray()->Num(), 2);
     TestTrue(TEXT("Layer stack is unchanged"), OdysseyAnimationEditor::GetLayerStack(Animation.Get()) == LegacyLayerStack);
 
     return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationEditorDataRenderingSourceTest, "Odyssey.Animation.EditorData.RenderingSource",
-    Odyssey::AnimationLayerStackUserDataTests::Flags)
+    Odyssey::AnimationEditorDataTests::Flags)
 
-/** Checks the animation renders and bounds through the source of its user data, and only while it has one. */
+/** Checks the animation renders and bounds through its source, and only while it has one. */
 bool FOdysseyAnimationEditorDataRenderingSourceTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationLayerStackUserDataTests;
+    using namespace Odyssey::AnimationEditorDataTests;
 
-    TestNull(TEXT("No editor data without animation"), UOdysseyAnimationLayerStackUserData::FindOrCreate(nullptr));
+    const FProperty* SourceProperty = FindFProperty<FProperty>(UOdysseyAnimation::StaticClass(), TEXT("Source"));
+    if (!TestNotNull(TEXT("Animation source property"), SourceProperty))
+        return false;
 
+    TestFalse(TEXT("The source cannot be removed from the details panel"), SourceProperty->HasAnyPropertyFlags(CPF_Edit));
     const FProperty* AssetUserDataProperty = FindFProperty<FProperty>(UOdysseyAnimation::StaticClass(), TEXT("AssetUserData"));
     if (!TestNotNull(TEXT("Animation asset user data property"), AssetUserDataProperty))
         return false;
 
-    TestFalse(TEXT("Editor data cannot be removed from the details panel"), AssetUserDataProperty->HasAnyPropertyFlags(CPF_Edit));
-    TestNull(TEXT("No layer stack without animation"), OdysseyAnimationEditor::GetLayerStack(nullptr));
+    TestFalse(TEXT("Palettes and tool collections cannot be removed from the details panel"), AssetUserDataProperty->HasAnyPropertyFlags(CPF_Edit));
+    TestNull(TEXT("No layer stack without animation"), OdysseyAnimationEditor::GetOrCreateLayerStack(nullptr));
+    TestNull(TEXT("No layer stack to find without animation"), OdysseyAnimationEditor::GetLayerStack(nullptr));
 
     TStrongObjectPtr<UOdysseyAnimation> Animation(NewObject<UOdysseyAnimation>(GetTransientPackage()));
     Animation->Init(16, 16, EOdysseyAnimationFormat::BGRA8, 24.f);
     TestNull(TEXT("A new animation has no source until the editor creates its layer stack"), Animation->GetSource());
+    TestNull(TEXT("Finding the layer stack does not create it"), OdysseyAnimationEditor::GetLayerStack(Animation.Get()));
+    TestNull(TEXT("Finding the layer stack leaves the animation without source"), Animation->GetSource());
 
-    // User data that are not a source are ignored
+    // The user data are not the source
     UOdysseyAnimationPalettesUserData::FindOrCreate(Animation.Get());
     UOdysseyAnimationToolCollectionsUserData::FindOrCreate(Animation.Get());
     TestNull(TEXT("Palettes and tool collections are not a source"), Animation->GetSource());
     TestFalse(TEXT("A new animation has no legacy content"), Animation->HasLegacyEditorData());
 
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation.Get());
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation.Get());
     if (!TestNotNull(TEXT("The editor creates an empty layer stack"), LayerStack))
         return false;
 
-    TestTrue(TEXT("Layer stack is owned by its user data"), LayerStack->GetOuter() == Animation->GetAssetUserData<UOdysseyAnimationLayerStackUserData>());
-    TestTrue(TEXT("Layer stack resolves its animation through its user data"), LayerStack->GetAnimation() == Animation.Get());
-    TestTrue(TEXT("The animation renders through its layer stack"), Animation->GetSource() == LayerStack);
+    TestTrue(TEXT("Layer stack is owned by its animation"), LayerStack->GetOuter() == Animation.Get());
+    TestTrue(TEXT("Layer stack resolves its animation"), LayerStack->GetAnimation() == Animation.Get());
+    TestTrue(TEXT("The layer stack is the source of the animation"), Animation->GetSource() == LayerStack);
+    TestTrue(TEXT("The created layer stack is found"), OdysseyAnimationEditor::GetLayerStack(Animation.Get()) == LayerStack);
+    TestTrue(TEXT("Asking for the layer stack again returns the same one"), OdysseyAnimationEditor::GetOrCreateLayerStack(Animation.Get()) == LayerStack);
 
     UOdysseyLayer* Layer = LayerStack->AddLayer(UOdysseyAnimationLayerImageRaster::StaticClass());
     LayerStack->SetCurrentLayer(Layer);
@@ -161,9 +166,8 @@ bool FOdysseyAnimationEditorDataRenderingSourceTest::RunTest(const FString& Para
     TestTrue(TEXT("Automatic bounds follow the layer stack"), Animation->GetFrameRange() == FInt32Range::Inclusive(
         LayerStack->GetFrameRange().GetLowerBoundValue(), LayerStack->GetFrameRange().GetUpperBoundValue()));
 
-
-    Animation->RemoveUserDataOfClass(UOdysseyAnimationLayerStackUserData::StaticClass());
-    TestNull(TEXT("Removing the layer stack user data removes the source"), Animation->GetSource());
+    Animation->SetSource(nullptr);
+    TestNull(TEXT("The animation has no source once it is removed"), Animation->GetSource());
     TestTrue(TEXT("Without a source, the animation only renders its own id"),
         Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0) == ExpectedComposition(Animation.Get(), nullptr));
 
@@ -171,12 +175,12 @@ bool FOdysseyAnimationEditorDataRenderingSourceTest::RunTest(const FString& Para
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationEditorDataAccessorsTest, "Odyssey.Animation.EditorData.Accessors",
-    Odyssey::AnimationLayerStackUserDataTests::Flags)
+    Odyssey::AnimationEditorDataTests::Flags)
 
 /** Edits the palettes and tool collections of an animation through the editor accessors, and checks they land in their own user data. */
 bool FOdysseyAnimationEditorDataAccessorsTest::RunTest(const FString& Parameters)
 {
-    TestNull(TEXT("No layer stack without animation"), OdysseyAnimationEditor::GetLayerStack(nullptr));
+    TestNull(TEXT("No layer stack without animation"), OdysseyAnimationEditor::GetOrCreateLayerStack(nullptr));
 
     TStrongObjectPtr<UOdysseyAnimation> Animation(NewObject<UOdysseyAnimation>(GetTransientPackage()));
     Animation->Init(16, 16, EOdysseyAnimationFormat::BGRA8, 24.f);
@@ -205,18 +209,11 @@ bool FOdysseyAnimationEditorDataAccessorsTest::RunTest(const FString& Parameters
 
     TestTrue(TEXT("Palettes accessor returns the stored array"), &OdysseyAnimationEditor::GetPalettes(*Animation) == &PalettesData->Palettes);
     TestTrue(TEXT("Tool collections accessor returns the stored array"), &OdysseyAnimationEditor::GetToolCollections(*Animation) == &ToolCollectionsData->ToolCollections);
-    TestNull(TEXT("Palettes and tool collections do not create a layer stack"), Animation->GetAssetUserData<UOdysseyAnimationLayerStackUserData>());
+    TestNull(TEXT("Palettes and tool collections do not create a layer stack"), Animation->GetSource());
 
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation.Get());
-    const UOdysseyAnimationLayerStackUserData* LayerStackData = Animation->GetAssetUserData<UOdysseyAnimationLayerStackUserData>();
-    const bool bHasLayerStack = TestNotNull(TEXT("Layer stack accessor creates a layer stack"), LayerStack);
-    const bool bHasLayerStackData = TestNotNull(TEXT("Layer stack accessor creates the layer stack user data"), LayerStackData);
-    if (bHasLayerStack && bHasLayerStackData)
-    {
-        TestTrue(TEXT("Layer stack accessor returns the layer stack user data content"), LayerStack == LayerStackData->LayerStack);
-    }
-
-    TestEqual(TEXT("Animation has one user data per content"), Animation->GetAssetUserDataArray()->Num(), 3);
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation.Get());
+    TestNotNull(TEXT("Layer stack accessor creates a layer stack"), LayerStack);
+    TestEqual(TEXT("The layer stack is not an asset user data"), Animation->GetAssetUserDataArray()->Num(), 2);
 
     return true;
 }

@@ -58,7 +58,7 @@ struct FCutsFixture
         UOdysseyAnimation* const NewAnimation = NewObject<UOdysseyAnimation>();
         Animation.Reset(NewAnimation);
         Animation->Init(16, 16, EOdysseyAnimationFormat::BGRA8, 24.f);
-        UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation.Get());
+        UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation.Get());
         UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
         UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(RasterLayerClass);
         UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);

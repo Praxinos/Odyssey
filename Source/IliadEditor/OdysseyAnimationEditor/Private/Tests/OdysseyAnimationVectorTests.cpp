@@ -24,7 +24,6 @@
 #include "OdysseyAnimationEditorData.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerImageVector.h"
-#include "OdysseyAnimationLayerStackUserData.h"
 #include "OdysseyAnimationPlayer.h"
 #include "OdysseyPaletteReferencer.h"
 #include "OdysseyRasterContentBlocks.h"
@@ -58,7 +57,7 @@ UOdysseyAnimation* MakeAnimation(UObject* Outer, EOdysseyAnimationFormat Format,
 {
     UOdysseyAnimation* Animation = NewObject<UOdysseyAnimation>(Outer, NAME_None, RF_Public | RF_Transactional);
     Animation->Init(Width, Height, Format, 24.0f);
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation);
     UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(LayerStack->AddLayer(LayerClass));
     LayerStack->SetCurrentLayer(Layer);
     Layer->AddCell(CellClass)->SetExposure(2);

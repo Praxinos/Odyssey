@@ -10,9 +10,9 @@
 #include "NamingTokensEngineSubsystem.h"
 
 #include "OdysseyAnimation.h"
-#include "OdysseyAnimationPlayer.h"
+#include "OdysseyAnimationEditorData.h"
 #include "OdysseyAnimationLayerStack.h"
-#include "OdysseyAnimationLayerStackUserData.h"
+#include "OdysseyAnimationPlayer.h"
 #include "OdysseyLayer.h"
 
 //---
@@ -128,8 +128,8 @@ UOdysseyAnimationNamingTokens::OnCreateDefaultTokens( TArray<FNamingTokenData>& 
                                                                    return FText::GetEmpty();
 
                                                                UOdysseyAnimation* animation = ContextAnimation->Animation.Pin().Get();
-                                                               UOdysseyAnimationLayerStackUserData* editorData = animation ? animation->GetAssetUserData<UOdysseyAnimationLayerStackUserData>() : nullptr;
-                                                               UOdysseyLayer* currentLayer = editorData && editorData->LayerStack ? editorData->LayerStack->GetCurrentLayer() : nullptr;
+                                                               UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
+                                                               UOdysseyLayer* currentLayer = layerStack ? layerStack->GetCurrentLayer() : nullptr;
                                                                if( !currentLayer )
                                                                    return FText::GetEmpty();
 

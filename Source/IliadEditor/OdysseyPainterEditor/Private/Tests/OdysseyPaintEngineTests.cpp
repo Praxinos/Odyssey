@@ -343,7 +343,7 @@ UOdysseyAnimation* MakeAnimation(UObject* Outer)
 {
     UOdysseyAnimation* Animation = NewObject<UOdysseyAnimation>(Outer, NAME_None, RF_Public | RF_Transactional);
     Animation->Init(AnimationWidth, AnimationHeight, EOdysseyAnimationFormat::BGRA8, 24.0f);
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation);
     UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(UOdysseyAnimationLayerImageRaster::StaticClass());
     UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);
     LayerStack->SetCurrentLayer(Layer);

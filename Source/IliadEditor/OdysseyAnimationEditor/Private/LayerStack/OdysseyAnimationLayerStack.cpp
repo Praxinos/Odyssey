@@ -2,10 +2,18 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2019
 
 #include "OdysseyAnimationLayerStack.h"
+
+#include "Misc/FeedbackContext.h"
+#include "Misc/PackageName.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+#include "UObject/UObjectGlobals.h"
+
 #include "LayerFolder/OdysseyAnimationLayerFolder.h"
+#include "OdysseyAnimation.h"
+#include "OdysseyAnimationCellImageVector.h"
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerImageVector.h"
-#include "OdysseyAnimation.h"
 
 //===============================================
 
@@ -25,6 +33,48 @@ UOdysseyAnimationLayerStack::PostInitProperties()
         return;
 
     IOdysseyRenderingAbility::OnRenderingChangedDelegate().AddUObject(this, &UOdysseyAnimationLayerStack::OnRenderingChanged);
+}
+
+const IOdysseyTextureRenderingAbility*
+UOdysseyAnimationLayerStack::GetRenderingAbility() const
+{
+    return this;
+}
+
+void
+UOdysseyAnimationLayerStack::OnRefreshReferencedPalette(UOdysseyPalette* iPalette)
+{
+    UOdysseyAnimation* animation = GetAnimation();
+    if (!animation)
+        return;
+
+    // The cells are redrawn before the save: the save renders the images of the content it finds changed, and
+    // would otherwise write those drawn with the previous palette.
+    const TArray<UOdysseyLayer*> layers = GetLayers();
+    for (UOdysseyLayer* layer : layers)
+    {
+        UOdysseyAnimationLayer* animationLayer = Cast<UOdysseyAnimationLayer>(layer);
+        if (!animationLayer)
+            continue;
+
+        for (UOdysseyAnimationCell* cell : animationLayer->GetCells())
+        {
+            UOdysseyAnimationCellImageVector* vectorCell = Cast<UOdysseyAnimationCellImageVector>(cell);
+            if (!vectorCell)
+                continue;
+
+            vectorCell->OnRefreshReferencedPalette(iPalette);
+        }
+    }
+
+    UPackage* package = animation->GetOutermost();
+    FSavePackageArgs saveArgs;
+    saveArgs.TopLevelFlags = RF_Standalone;
+    saveArgs.Error = GWarn;
+    saveArgs.SaveFlags = SAVE_NoError;
+    FString packageFilename = FPackageName::LongPackageNameToFilename(package->GetName(), FPackageName::GetAssetPackageExtension());
+    UPackage::SavePackage(package, animation, *packageFilename, saveArgs);
+    FlushAsyncLoading();
 }
 
 UOdysseyAnimation*

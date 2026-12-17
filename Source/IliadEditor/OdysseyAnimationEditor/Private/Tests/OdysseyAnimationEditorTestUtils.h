@@ -135,7 +135,7 @@ inline UOdysseyAnimation* MakeAnimation(UObject* Outer, EOdysseyAnimationFormat 
 {
     UOdysseyAnimation* Animation = NewObject<UOdysseyAnimation>(Outer, NAME_None, RF_Public | RF_Transactional);
     Animation->Init(Width, Height, Format, 24.0f);
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation);
     UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
     UOdysseyLayer* const AddedLayer = LayerStack->AddLayer(RasterLayerClass);
     UOdysseyAnimationLayer* Layer = CastChecked<UOdysseyAnimationLayer>(AddedLayer);

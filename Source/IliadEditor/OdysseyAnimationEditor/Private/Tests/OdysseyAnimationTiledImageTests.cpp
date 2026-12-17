@@ -34,7 +34,6 @@
 #include "OdysseyPixelFormat.h"
 #include "OdysseySurfaceTexture2DEditable.h"
 #include "OdysseyTiledImage.h"
-#include "OdysseyAnimationLayerStackUserData.h"
 #include "OdysseyAnimationEditorData.h"
 #include "OdysseyRasterContentBlocks.h"
 
@@ -420,11 +419,10 @@ bool FOdysseyAnimationTiledPersistenceTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("Reload animation package"), LoadedPackage)) { return false; }
     UOdysseyAnimation* Loaded = FindObject<UOdysseyAnimation>(LoadedPackage, *AssetName);
     if (!TestNotNull(TEXT("Reload animation"), Loaded)) { return false; }
-    const UOdysseyAnimationLayerStackUserData* LoadedEditorData = Loaded->GetAssetUserData<UOdysseyAnimationLayerStackUserData>();
-    if (!TestNotNull(TEXT("Editor data is saved with the animation"), LoadedEditorData)) { return false; }
-    TestTrue(TEXT("The loaded animation renders through its saved layer stack"), Loaded->GetSource() == LoadedEditorData->LayerStack.Get());
-    if (!TestNotNull(TEXT("Editor animation retains its layer stack"), LoadedEditorData->LayerStack.Get())) { return false; }
-    TestEqual(TEXT("Saved layer stack keeps its layers"), LoadedEditorData->LayerStack->GetRootLayers().Num(), 1);
+    const UOdysseyAnimationLayerStack* LoadedLayerStack = OdysseyAnimationEditor::GetLayerStack(Loaded);
+    if (!TestNotNull(TEXT("The source is saved with the animation"), LoadedLayerStack)) { return false; }
+    TestTrue(TEXT("The saved layer stack is owned by the loaded animation"), LoadedLayerStack->GetOuter() == Loaded);
+    TestEqual(TEXT("Saved layer stack keeps its layers"), LoadedLayerStack->GetRootLayers().Num(), 1);
     const int32 NumSavedTextures = Odyssey::AnimationEditorTests::CountTextures(LoadedPackage);
     TestEqual(TEXT("No frame texture is saved with the animation"), NumSavedTextures, 0);
     const TConstArrayView<FOdysseyAnimationImage> SavedImages = Loaded->GetImages();

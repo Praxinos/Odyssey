@@ -14,6 +14,7 @@
 #include "OdysseyAnimationCookedImages.h"
 #include "OdysseyAnimationImageSet.h"
 #include "OdysseyAnimationRunTable.h"
+#include "OdysseyAnimationSource.h"
 #include "OdysseyPaletteReferencer.h"
 #include "OdysseyTextureRenderingAbility.h"
 
@@ -66,7 +67,7 @@ class ODYSSEYANIMATION_API UOdysseyAnimation
 
 public:
 #if WITH_EDITOR
-    /** Broadcast when an animation saved before the editor content moved to an asset user data is loaded */
+    /** Broadcast when an animation saved before its palettes and tool collections moved to asset user data is loaded */
     DECLARE_MULTICAST_DELEGATE_OneParam(FOnLegacyEditorDataLoaded, UOdysseyAnimation*);
 
     /**
@@ -93,32 +94,31 @@ public:
 
 #if WITH_EDITOR
     /**
-     * @brief Returns the rendering ability this animation renders, composes and bounds itself through in editor
+     * @brief Returns the source this animation renders, composes and bounds itself through in editor
      *
-     * @return The rendering ability of the first asset user data implementing IOdysseyAnimationSource that has one, or nullptr
+     * @return The source of the animation, or nullptr when it has none: it then only plays its saved images
      */
-    const IOdysseyTextureRenderingAbility* GetSource() const;
+    IOdysseyAnimationSource* GetSource() const;
+
+    /**
+     * @brief Sets the source this animation renders, composes and bounds itself through in editor
+     *
+     * The source is saved with the animation: its outer must be the animation. Announces a change of the composition.
+     *
+     * @param InSource The new source, or nullptr to leave the animation without source
+     */
+    void SetSource(TScriptInterface<IOdysseyAnimationSource> InSource);
 #endif
 
 #if WITH_EDITORONLY_DATA
-    /** Tells if this animation still holds editor content saved before it moved to asset user data */
+    /** Tells if this animation still holds palettes or tool collections saved before they moved to asset user data */
     bool HasLegacyEditorData() const;
-
-    /** Tells if this animation still holds a legacy layer stack */
-    bool HasLegacyLayerStack() const;
 
     /** Tells if this animation still holds legacy palette sets */
     bool HasLegacyPalettes() const;
 
     /** Tells if this animation still holds legacy tool collection paths */
     bool HasLegacyToolCollections() const;
-
-    /**
-     * @brief Moves the legacy layer stack out of this animation
-     *
-     * @return The legacy layer stack, or nullptr if there is none
-     */
-    UObject* TakeLegacyLayerStack();
 
     /**
      * @brief Moves the legacy palette sets out of this animation
@@ -308,7 +308,7 @@ public:
     /**
      * @brief Sets the size, format and frame rate of a new animation
      *
-     * The editable content is created separately, as an asset user data, by the editor module.
+     * The editable content is created separately, as the source of the animation, by the editor module.
      */
     void Init(int iWidth, int iHeight, EOdysseyAnimationFormat iFormat, float iFramesPerSecond);
 #endif
@@ -328,6 +328,12 @@ public:
 private:
 #if WITH_EDITOR
     virtual void OnRefreshReferencedPalette(UOdysseyPalette* iPalette) override;
+
+    /** Returns the rendering ability of the source, or nullptr when the animation has no source or its source has none. */
+    const IOdysseyTextureRenderingAbility* GetSourceRenderingAbility() const;
+
+    /** Makes the layer stack saved before the animation had a source its source; drops it with a warning when it is not a source. */
+    void MigrateLegacyLayerStack();
 #endif
 
 #if WITH_EDITORONLY_DATA
@@ -372,8 +378,8 @@ protected:
     EOdysseyAnimationFormat Format = EOdysseyAnimationFormat::BGRA8;
 
     /**
-     * Asset user data attached to this animation, among which its editor-only editable content.
-     * Not editable from the details panel: removing the editor content there would silently lose the drawing.
+     * Asset user data attached to this animation, among which its editor-only palettes and tool collections.
+     * Not editable from the details panel: removing them there would silently lose the palettes and tool collections.
      */
     UPROPERTY(Instanced)
     TArray<TObjectPtr<UAssetUserData>> AssetUserData;
@@ -383,7 +389,14 @@ protected:
     UPROPERTY()
     TArray<FOdysseyAnimationFrame> Frames;
 
-    /** Legacy layer stack, moved to the layer stack user data on load */
+    /**
+     * The source this animation renders through in editor: its editable content, owned by an editor module.
+     * Not editable from the details panel: removing it there would silently lose the drawing.
+     */
+    UPROPERTY()
+    TScriptInterface<IOdysseyAnimationSource> Source;
+
+    /** The layer stack as saved before the animation had a source; becomes the source on load */
     UPROPERTY()
     TObjectPtr<UObject> mLayerStack_DEPRECATED;
 

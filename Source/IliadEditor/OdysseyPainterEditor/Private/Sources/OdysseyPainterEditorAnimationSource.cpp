@@ -58,6 +58,9 @@ FOdysseyPainterEditorAnimationSource::FOdysseyPainterEditorAnimationSource(UOdys
 {
     mPlayer->SetIgnorePrePostBehaviour(true);
     mPlayer->SetStopBehaviour(EOdysseyAnimationPlayerStopBehaviour::SeekToCurrentFrame);
+
+    // An animation opened for editing gets its layer stack here if it has no source yet; the rest of the editor only reads it.
+    OdysseyAnimationEditor::GetOrCreateLayerStack(mAnimation);
 }
 
 const FGuid&

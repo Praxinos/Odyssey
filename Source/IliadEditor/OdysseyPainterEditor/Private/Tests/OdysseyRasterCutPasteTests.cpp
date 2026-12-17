@@ -394,7 +394,7 @@ bool FOdysseyAnimationCutPasteTest::RunTest(const FString& Parameters)
     using namespace Odyssey::RasterCutPasteTests;
     TStrongObjectPtr<UOdysseyAnimation> Animation(NewObject<UOdysseyAnimation>(GetTransientPackage(), NAME_None, RF_Public | RF_Transactional));
     Animation->Init(Width, Height, EOdysseyAnimationFormat::BGRA8, 24.0f);
-    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation.Get());
+    UOdysseyAnimationLayerStack* LayerStack = OdysseyAnimationEditor::GetOrCreateLayerStack(Animation.Get());
     if (!TestNotNull(TEXT("The animation has a layer stack"), LayerStack))
     {
         return false;
