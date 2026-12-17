@@ -15,6 +15,12 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorGuideSegment
      */
     static bool ClipToTexture(const FVector2D& InPoint, const FVector2D& InDirection, double InMinT, const FVector2D& InTextureSize, FOdysseyPainterEditorGuideSegment& OutSegment);
 
+    /**
+     * Clips the line InPoint + InDirection * T, for T >= InMinT, to the rectangle from InRectMin to InRectMax.
+     * Returns false if no part of it lies in the rectangle.
+     */
+    static bool ClipToRect(const FVector2D& InPoint, const FVector2D& InDirection, double InMinT, const FVector2D& InRectMin, const FVector2D& InRectMax, FOdysseyPainterEditorGuideSegment& OutSegment);
+
     /** Start point in texture pixels. */
     FVector2D Start;
     /** End point in texture pixels. */

@@ -5,8 +5,10 @@
 #include "UObject/Package.h"
 
 #include "OdysseyGuidesTestUtils.h"
+#include "OdysseyPainterEditorGuidePath.h"
 #include "OdysseyPainterEditorGuideSegment.h"
 #include "Shapes/OdysseyPainterEditorGridGuide.h"
+#include "Shapes/OdysseyPainterEditorLineGuide.h"
 #include "Shapes/OdysseyPainterEditorPerspectiveGuide.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
@@ -146,6 +148,80 @@ bool FOdysseyGuidesPerspectiveParallelTest::RunTest(const FString& InParameters)
         { FVector2D(50.0, 0.0), FVector2D(50.0, 100.0) }
     };
     TestSegments(*this, TEXT("Ray and parallel lines"), Segments, Expected);
+    return true;
+}
+
+namespace
+{
+
+/** Creates a line guide through (30, 20) and (50, 40) on ShapeTextureSize: the line y = x - 10, which crosses the texture from (10, 0) to (100, 90). */
+UOdysseyPainterEditorLineGuide* CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode InDisplayMode)
+{
+    UOdysseyPainterEditorLineGuide* Line = NewObject<UOdysseyPainterEditorLineGuide>(GetTransientPackage());
+    Line->State.Start = FVector2D(0.3, 0.2);
+    Line->State.End = FVector2D(0.5, 0.4);
+    Line->DisplayMode = InDisplayMode;
+    return Line;
+}
+
+/** Returns the ends of an open path as a segment. */
+FOdysseyPainterEditorGuideSegment GetPathEnds(const FOdysseyPainterEditorGuidePath& InPath)
+{
+    return { InPath.GetPositionAt(0.0), InPath.GetPositionAt(InPath.GetLength()) };
+}
+
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesLineSegmentPathTest, "Odyssey.Guides.Line.SegmentPathStopsAtGuidePoints", TestFlags)
+bool FOdysseyGuidesLineSegmentPathTest::RunTest(const FString& InParameters)
+{
+    UOdysseyPainterEditorLineGuide* Line = CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode::Segment);
+
+    TArray<FOdysseyPainterEditorGuidePath> Paths;
+    Line->GetPaths(0, ShapeTextureSize, Paths);
+
+    if (!TestEqual(TEXT("Path count"), Paths.Num(), 1))
+        return false;
+    TestSegments(*this, TEXT("Path ends"), { GetPathEnds(Paths[0]) }, { { FVector2D(30.0, 20.0), FVector2D(50.0, 40.0) } });
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesLineInfinitePathTest, "Odyssey.Guides.Line.InfiniteLinePathCrossesTexture", TestFlags)
+bool FOdysseyGuidesLineInfinitePathTest::RunTest(const FString& InParameters)
+{
+    UOdysseyPainterEditorLineGuide* Line = CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode::InfiniteLine);
+
+    TArray<FOdysseyPainterEditorGuidePath> Paths;
+    Line->GetPaths(0, ShapeTextureSize, Paths);
+
+    if (!TestEqual(TEXT("Path count"), Paths.Num(), 1))
+        return false;
+    TestSegments(*this, TEXT("Path ends"), { GetPathEnds(Paths[0]) }, { { FVector2D(10.0, 0.0), FVector2D(100.0, 90.0) } });
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesLineMoveCenterTest, "Odyssey.Guides.Line.MovingCenterMovesBothPointsAlike", TestFlags)
+bool FOdysseyGuidesLineMoveCenterTest::RunTest(const FString& InParameters)
+{
+    // The middle starts at (0.4, 0.3): moving it to (0.6, 0.5) offsets both points by (0.2, 0.2).
+    UOdysseyPainterEditorLineGuide* Line = CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode::Segment);
+    Line->MoveCenterTo(0, FVector2D(0.6, 0.5));
+
+    TestPosition(*this, TEXT("Start"), Line->State.Start, FVector2D(0.5, 0.4));
+    TestPosition(*this, TEXT("End"), Line->State.End, FVector2D(0.7, 0.6));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesLineMoveCenterClampTest, "Odyssey.Guides.Line.MovingCenterStopsWhereAPointReachesTextureEdge", TestFlags)
+bool FOdysseyGuidesLineMoveCenterClampTest::RunTest(const FString& InParameters)
+{
+    // Moving the middle from (0.4, 0.3) to (0.95, 0.3) would take the end to x = 1.05: the offset stops at 0.5 along X,
+    // where the end reaches the right edge, and the free Y axis keeps its zero offset.
+    UOdysseyPainterEditorLineGuide* Line = CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode::Segment);
+    Line->MoveCenterTo(0, FVector2D(0.95, 0.3));
+
+    TestPosition(*this, TEXT("Start"), Line->State.Start, FVector2D(0.8, 0.2));
+    TestPosition(*this, TEXT("End"), Line->State.End, FVector2D(1.0, 0.4));
     return true;
 }
 

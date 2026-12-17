@@ -6,6 +6,16 @@
 #include "OdysseyPainterEditorGuide.h"
 #include "OdysseyPainterEditorLineGuide.generated.h"
 
+/** How much of the line through its two points a line guide shows and snaps to. */
+UENUM()
+enum class EOdysseyPainterEditorLineGuideDisplayMode : uint8
+{
+    /** Only the segment between the two points. */
+    Segment,
+    /** The whole line through the two points, beyond them and beyond the texture. */
+    InfiniteLine UMETA(DisplayName="Infinite Line")
+};
+
 /** Geometry of a line guide at one instant, in normalized texture coordinates. */
 USTRUCT()
 struct ODYSSEYGUIDES_API FOdysseyPainterEditorLineGuideState
@@ -69,7 +79,7 @@ public:
     virtual const UScriptStruct* GetStateStruct() const override;
     virtual void CopyStateAt(int32 InFrame, FStructOnScope& OutState) const override;
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
-    /** Appends the line from Start to End as an open path. */
+    /** Appends the line from Start to End as an open path. In InfiniteLine mode, the path runs across the whole texture. */
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
     /** Appends the parallel to the line through InStart. */
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
@@ -80,6 +90,15 @@ public:
     FOdysseyPainterEditorLineGuideState Evaluate(int32 InFrame) const;
     /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
     FOdysseyPainterEditorLineGuideState& FindOrAddStateAt(int32 InFrame);
+    /**
+     * Moves both points at InFrame by the same offset so that their middle lies at InCenter, in normalized texture coordinates.
+     * The offset stops where a point would leave the texture; a point already outside it may only come back.
+     */
+    void MoveCenterTo(int32 InFrame, const FVector2D& InCenter);
+
+    /** Whether the guide shows the segment between its points or the whole line through them. Not animated. */
+    UPROPERTY(EditAnywhere, Category="Line")
+    EOdysseyPainterEditorLineGuideDisplayMode DisplayMode = EOdysseyPainterEditorLineGuideDisplayMode::Segment;
 
     /** Line geometry used when the guide has no keys. The Guides panel customization replaces it if it has keys. */
     UPROPERTY(EditAnywhere, Category="Line")

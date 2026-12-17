@@ -3,6 +3,8 @@
 
 #include "Shapes/OdysseyPainterEditorLineGuide.h"
 
+#include "OdysseyPainterEditorGuideSegment.h"
+
 #define LOCTEXT_NAMESPACE "OdysseyGuides"
 
 FOdysseyPainterEditorLineGuideState FOdysseyPainterEditorLineGuideState::Interpolate(const FOdysseyPainterEditorLineGuideState& InA, const FOdysseyPainterEditorLineGuideState& InB, double InAlpha)
@@ -31,6 +33,20 @@ FOdysseyPainterEditorLineGuideState UOdysseyPainterEditorLineGuide::Evaluate(int
 FOdysseyPainterEditorLineGuideState& UOdysseyPainterEditorLineGuide::FindOrAddStateAt(int32 InFrame)
 {
     return FindOrAddKeyState(Keys, State, InFrame);
+}
+
+void UOdysseyPainterEditorLineGuide::MoveCenterTo(int32 InFrame, const FVector2D& InCenter)
+{
+    FOdysseyPainterEditorLineGuideState& LineState = FindOrAddStateAt(InFrame);
+    const FVector2D Offset = InCenter - (LineState.Start + LineState.End) * 0.5;
+    const FVector2D MinPoint = FVector2D::Min(LineState.Start, LineState.End);
+    const FVector2D MaxPoint = FVector2D::Max(LineState.Start, LineState.End);
+    FVector2D ClampedOffset;
+    for (int32 Axis = 0; Axis < 2; ++Axis)
+        ClampedOffset[Axis] = FMath::Clamp(Offset[Axis], FMath::Min(-MinPoint[Axis], 0.0), FMath::Max(1.0 - MaxPoint[Axis], 0.0));
+
+    LineState.Start += ClampedOffset;
+    LineState.End += ClampedOffset;
 }
 
 void UOdysseyPainterEditorLineGuide::GetKeyTimes(TArray<FOdysseyPainterEditorGuideKeyTime>& OutKeyTimes) const
@@ -76,7 +92,22 @@ void UOdysseyPainterEditorLineGuide::SetStateAt(int32 InFrame, const FStructOnSc
 void UOdysseyPainterEditorLineGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
     const FOdysseyPainterEditorLineGuideState LineState = Evaluate(InFrame);
-    const FVector2D Points[] = { LineState.Start * InTextureSize, LineState.End * InTextureSize };
+    const FVector2D Start = LineState.Start * InTextureSize;
+    const FVector2D End = LineState.End * InTextureSize;
+    const FVector2D Direction = End - Start;
+    // Strokes only lie on the texture: the infinite line is cut at its edges. Coincident points give no line, so they keep the segment.
+    if (DisplayMode == EOdysseyPainterEditorLineGuideDisplayMode::InfiniteLine && !Direction.IsNearlyZero())
+    {
+        FOdysseyPainterEditorGuideSegment Segment;
+        if (FOdysseyPainterEditorGuideSegment::ClipToTexture(Start, Direction, -UE_DOUBLE_BIG_NUMBER, InTextureSize, Segment))
+        {
+            const FVector2D Points[] = { Segment.Start, Segment.End };
+            OutPaths.Emplace(Points, EOdysseyPainterEditorGuidePathClosure::Open);
+        }
+        return;
+    }
+
+    const FVector2D Points[] = { Start, End };
     OutPaths.Emplace(Points, EOdysseyPainterEditorGuidePathClosure::Open);
 }
 

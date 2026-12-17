@@ -132,6 +132,19 @@ bool FOdysseyGuidesSegmentClipRayTest::RunTest(const FString& InParameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesSegmentClipRectTest, "Odyssey.Guides.Segment.ClipsLineToRectangleAwayFromOrigin", TestFlags)
+bool FOdysseyGuidesSegmentClipRectTest::RunTest(const FString& InParameters)
+{
+    // The line y = x enters the rectangle through its bottom edge, y = -20, and leaves through its right edge, x = 30.
+    FOdysseyPainterEditorGuideSegment Segment;
+    const bool bClipped = FOdysseyPainterEditorGuideSegment::ClipToRect(FVector2D(0.0, 0.0), FVector2D(1.0, 1.0), -UE_DOUBLE_BIG_NUMBER, FVector2D(-50.0, -20.0), FVector2D(30.0, 100.0), Segment);
+
+    if (!TestTrue(TEXT("Clipped"), bClipped))
+        return false;
+    TestSegments(*this, TEXT("Diagonal"), { Segment }, { { FVector2D(-20.0, -20.0), FVector2D(30.0, 30.0) } });
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesSegmentClipMissTest, "Odyssey.Guides.Segment.RejectsLineMissingTexture", TestFlags)
 bool FOdysseyGuidesSegmentClipMissTest::RunTest(const FString& InParameters)
 {

@@ -5,7 +5,12 @@
 
 bool FOdysseyPainterEditorGuideSegment::ClipToTexture(const FVector2D& InPoint, const FVector2D& InDirection, double InMinT, const FVector2D& InTextureSize, FOdysseyPainterEditorGuideSegment& OutSegment)
 {
-    // Clips the parameter range against each pair of texture edges in turn.
+    return ClipToRect(InPoint, InDirection, InMinT, FVector2D::ZeroVector, InTextureSize, OutSegment);
+}
+
+bool FOdysseyPainterEditorGuideSegment::ClipToRect(const FVector2D& InPoint, const FVector2D& InDirection, double InMinT, const FVector2D& InRectMin, const FVector2D& InRectMax, FOdysseyPainterEditorGuideSegment& OutSegment)
+{
+    // Clips the parameter range against each pair of rectangle edges in turn.
     double MinT = InMinT;
     double MaxT = UE_DOUBLE_BIG_NUMBER;
     for (int32 Axis = 0; Axis < 2; ++Axis)
@@ -14,13 +19,13 @@ bool FOdysseyPainterEditorGuideSegment::ClipToTexture(const FVector2D& InPoint, 
         const double Direction = InDirection[Axis];
         if (FMath::IsNearlyZero(Direction))
         {
-            if (Point < 0.0 || Point > InTextureSize[Axis])
+            if (Point < InRectMin[Axis] || Point > InRectMax[Axis])
                 return false;
             continue;
         }
 
-        const double T0 = -Point / Direction;
-        const double T1 = (InTextureSize[Axis] - Point) / Direction;
+        const double T0 = (InRectMin[Axis] - Point) / Direction;
+        const double T1 = (InRectMax[Axis] - Point) / Direction;
         MinT = FMath::Max(MinT, FMath::Min(T0, T1));
         MaxT = FMath::Min(MaxT, FMath::Max(T0, T1));
     }
