@@ -4,11 +4,13 @@
 #pragma once
 
 #include "RenderGraphFwd.h"
+#include "RHIShaderPlatform.h"
 #include "ShaderParameterMacros.h"
 
 class FRHIGPUBufferReadback;
 
-namespace Odyssey::Shaders {
+namespace Odyssey::Rendering
+{
 
     /**
      * Adds a compute pass that tells, for each tile of a texture, whether all its pixels are transparent.
@@ -22,7 +24,7 @@ namespace Odyssey::Shaders {
      */
     ODYSSEYRENDERING_API void AddAreTextureTilesEmptyPass(
         FRDGBuilder& GraphBuilder,
-        ERHIFeatureLevel::Type InFeatureLevel,
+        EShaderPlatform InShaderPlatform,
         FRDGTextureRef InTexture,
         const TArray<FIntPoint>& InTileOriginsInPixels,
         uint32 InTileSize,

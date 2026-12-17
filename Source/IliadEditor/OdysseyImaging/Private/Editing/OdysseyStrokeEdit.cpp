@@ -326,7 +326,7 @@ bool FOdysseyStrokeEdit::ComposeBatch(TConstArrayView<FIntPoint> TileCoords, con
             Inputs.Blend = Blend;
             Inputs.Encoding = Encoding;
             Inputs.Alpha = Alpha;
-            FOdysseyRasterComposePass::Add(GraphBuilder, Inputs);
+            Odyssey::Rendering::AddRasterComposePass(GraphBuilder, Inputs);
 
             const FRDGTextureRef TargetTexture = TargetResource->GetRenderTargetTexture(GraphBuilder);
             for (int32 Index = 0; Index < Rects.Num(); ++Index)

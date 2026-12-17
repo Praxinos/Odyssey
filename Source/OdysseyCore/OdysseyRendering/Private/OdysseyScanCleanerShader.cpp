@@ -34,7 +34,7 @@ IMPLEMENT_SHADER_TYPE(, FOdysseyScanCleanerShaderPS, TEXT("/OdysseyShaders/Priva
 
 void FOdysseyScanCleanerShader::ScanCleaner(
     FRDGBuilder& iGraphBuilder,
-    ERHIFeatureLevel::Type iFeatureLevel,
+    EShaderPlatform iShaderPlatform,
     FRDGTextureRef iSourceTexture,
     FRDGTextureRef iAdjustCurveTexture,
     FRDGTextureRef iDestinationTexture,
@@ -78,7 +78,7 @@ void FOdysseyScanCleanerShader::ScanCleaner(
     shaderParameters->ColorValue = iColorValue;
 
     //Create Shader
-    FGlobalShaderMap* GlobalShaderMap = GetGlobalShaderMap(iFeatureLevel);
+    FGlobalShaderMap* GlobalShaderMap = GetGlobalShaderMap(iShaderPlatform);
     TShaderMapRef< FOdysseyScanCleanerShaderPS > PixelShader(GlobalShaderMap);
 
     FPixelShaderUtils::AddFullscreenPass(

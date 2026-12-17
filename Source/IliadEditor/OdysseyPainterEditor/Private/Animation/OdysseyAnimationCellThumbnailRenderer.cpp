@@ -53,8 +53,8 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     if (!cell)
         return;
 
-    const EShaderPlatform shaderPlatform = Canvas->GetShaderPlatform();
-    const ERHIFeatureLevel::Type featureLevel = Canvas->GetFeatureLevel();
+    const EShaderPlatform shaderPlatform = GMaxRHIShaderPlatform;
+    const ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel;
 
     // An empty cell builds no render function; its thumbnail is still cleared below.
     IOdysseyTextureRenderingAbility::FRenderFunction childRenderFunction;
@@ -105,7 +105,7 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
 
             FGenerateMips::Execute(graphBuilder, featureLevel, renderTexture);
 
-            FOdysseyBlendShader::BlendRect(
+            Odyssey::Rendering::AddBlendPass(
                 graphBuilder,
                 shaderPlatform,
                 destinationTexture, // Background

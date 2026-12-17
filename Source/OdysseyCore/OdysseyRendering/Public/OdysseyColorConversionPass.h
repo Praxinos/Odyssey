@@ -10,27 +10,36 @@
 #include "OdysseyColorConversion.h"
 #include "OdysseyTextureRenderingAbility.h"
 
+class FOdysseyColorConversionPass;
 struct FOpenColorIORenderPassResources;
 
+namespace Odyssey::Rendering
+{
 /**
- * A color conversion ready to be added to render graphs, prepared on the game thread by FOdysseyColorConversions::Prepare().
- * Copyable, and usable on the render thread.
+ * Adds to a graph the pass converting the area of Input into the area of Output, alpha excepted; the other pixels of
+ * Output are kept. Input and Output must be different textures. Call on the render thread.
+ * Does nothing when the conversion is not valid, or when an area lies outside its texture.
+ */
+ODYSSEYRENDERING_API void AddColorConversionPass(FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
+    const FOdysseyColorConversionPass& Conversion,
+    FRDGTextureRef Input, const FIntRect& InputRect, FRDGTextureRef Output, const FIntRect& OutputRect);
+}
+
+/**
+ * A color conversion ready to be added to render graphs by Odyssey::Rendering::AddColorConversionPass(), prepared on the
+ * game thread by FOdysseyColorConversions::Prepare(). Copyable, and usable on the render thread.
  */
 class ODYSSEYRENDERING_API FOdysseyColorConversionPass
 {
 public:
-    /** Returns false for no conversion, or when the conversion is unavailable: Add() then does nothing. */
+    /** Returns false for no conversion, or when the conversion is unavailable. */
     bool IsValid() const;
-
-    /**
-     * Converts the area of Input into the area of Output, alpha excepted; the other pixels of Output are kept.
-     * Input and Output must be different textures. Call on the render thread.
-     */
-    void Add(FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
-        FRDGTextureRef Input, const FIntRect& InputRect, FRDGTextureRef Output, const FIntRect& OutputRect) const;
 
 private:
     friend class FOdysseyColorConversions;
+    friend void Odyssey::Rendering::AddColorConversionPass(FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
+        const FOdysseyColorConversionPass& Conversion,
+        FRDGTextureRef Input, const FIntRect& InputRect, FRDGTextureRef Output, const FIntRect& OutputRect);
 
     TSharedPtr<const FOpenColorIORenderPassResources, ESPMode::ThreadSafe> Resources;
 };

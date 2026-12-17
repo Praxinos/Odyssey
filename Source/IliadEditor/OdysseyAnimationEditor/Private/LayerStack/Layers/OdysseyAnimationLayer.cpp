@@ -252,7 +252,7 @@ UOdysseyAnimationLayer::BuildLighttableRenderFunction(
                 keyRenderParams.RenderFunction(iGraphBuilder, iShaderPlatform, keyTexture, iSrcRect, iDstRect, iSrcTransform * keyRenderParams.Transform);
 
                 //Turn to black and white
-                FOdysseyBlendColorShader::BlendRect(
+                Odyssey::Rendering::AddBlendColorPass(
                     iGraphBuilder,
                     iShaderPlatform,
                     keyTexture,
@@ -265,7 +265,7 @@ UOdysseyAnimationLayer::BuildLighttableRenderFunction(
                 );
 
                 //Apply Contrast
-                FOdysseyBlendColorShader::BlendRect(
+                Odyssey::Rendering::AddBlendColorPass(
                     iGraphBuilder,
                     iShaderPlatform,
                     keyTexture,
@@ -277,7 +277,7 @@ UOdysseyAnimationLayer::BuildLighttableRenderFunction(
                     1.f - keyRenderParams.Contrast
                 );
 
-                FOdysseyBlendColorShader::BlendRect(
+                Odyssey::Rendering::AddBlendColorPass(
                     iGraphBuilder,
                     iShaderPlatform,
                     keyTexture,
@@ -289,7 +289,7 @@ UOdysseyAnimationLayer::BuildLighttableRenderFunction(
                     1.f
                 );
 
-                FOdysseyBlendShader::BlendRect(
+                Odyssey::Rendering::AddBlendPass(
                     iGraphBuilder,
                     iShaderPlatform,
                     iDestinationTexture,

@@ -60,7 +60,7 @@ The colors displayed to the user, e.g. those the paint bucket compares, are obta
 ## Conversions
 
 `EOdysseyColorConversion` (`None`, `Encode`: linear to sRGB, `Decode`) is applied on the GPU by an OpenColorIO pass
-(`FOdysseyColorConversions::Prepare()` then `FOdysseyColorConversionPass::Add()`), with the built-in configuration
+(`FOdysseyColorConversions::Prepare()` then `Odyssey::Rendering::AddColorConversionPass()`), with the built-in configuration
 `ocio://cg-config-latest` (Linear Rec.709 and sRGB Encoded Rec.709). Blending itself stays in the Odyssey blend shader.
 
 The OpenColorIO shaders are compiled on first use: the first render of a converted content waits for them.
@@ -69,7 +69,7 @@ Other places convert colors outside a render, with the sRGB curve of the engine 
 
 | Where | Used for | Curve |
 |---|---|---|
-| `OdysseyRasterCompose.usf` (`FOdysseyRasterComposePass`, `EOdysseyRasterComposeEncoding::SRGB8`) | blending a stroke with an 8-bit sRGB content on the byte grid | encoding: `LinearToSrgbBranchingChannel()` of `/Engine/Private/GammaCorrectionCommon.ush`; decoding: `FLinearColor::sRGBToLinearTable` |
+| `OdysseyRasterCompose.usf` (`Odyssey::Rendering::AddRasterComposePass()`, `EOdysseyRasterComposeEncoding::SRGB8`) | blending a stroke with an 8-bit sRGB content on the byte grid | encoding: `LinearToSrgbBranchingChannel()` of `/Engine/Private/GammaCorrectionCommon.ush`; decoding: `FLinearColor::sRGBToLinearTable` |
 | `ApplyColorConversion()` | converting on the CPU a color read back from a render, e.g. the colors the paint bucket compares | `UE::Color::EncodeSRGB()` and `UE::Color::DecodeSRGB()` |
 | `Odyssey::TiledImage` (`OdysseyTiledImageBlock.cpp`) | decoding the bytes of an 8-bit sRGB block into tiles | `FLinearColor::sRGBToLinearTable` |
 

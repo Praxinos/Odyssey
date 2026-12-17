@@ -247,7 +247,7 @@ EOdysseyRasterComposeAlpha FindComposeAlpha(FComposeCase Case)
     return EOdysseyRasterComposeAlpha::Blend;
 }
 
-/** Composes a stroke over the base with FOdysseyRasterComposePass, and returns the composed canvas; empty on failure. */
+/** Composes a stroke over the base with Odyssey::Rendering::AddRasterComposePass(), and returns the composed canvas; empty on failure. */
 TArray<FLinearColor> ComposeOnGPU(const UOdysseyTiledImage& Base, const ::ULIS::FBlock& Stroke, const ::ULIS::FBlock* Mask,
     FFormatCase Format, FOdysseyBlendSettings Blend, EOdysseyRasterComposeAlpha Alpha)
 {
@@ -319,7 +319,7 @@ TArray<FLinearColor> ComposeOnGPU(const UOdysseyTiledImage& Base, const ::ULIS::
             Inputs.Output = Output;
             Inputs.Layout = &Layout;
             Inputs.TileOrigins = Origins;
-            FOdysseyRasterComposePass::Add(GraphBuilder, Inputs);
+            Odyssey::Rendering::AddRasterComposePass(GraphBuilder, Inputs);
 
             FTextureRenderTargetResource* const ReadbackResource = ReadbackTarget->GetRenderTargetResource();
             const FRDGTextureRef ReadbackTexture = ReadbackResource->GetRenderTargetTexture(GraphBuilder);

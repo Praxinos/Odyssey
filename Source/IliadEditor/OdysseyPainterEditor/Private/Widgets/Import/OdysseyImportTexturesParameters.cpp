@@ -421,7 +421,7 @@ FOdysseyImportTexturesParameters::Render(UTextureRenderTarget2D* oRenderTarget, 
                 {
                     FOdysseyScanCleanerShader::ScanCleaner(
                         graphBuilder,
-                        GMaxRHIFeatureLevel,
+                        GMaxRHIShaderPlatform,
                         sourceTexture,
                         adjustCurveTexture,
                         sourceRenderTarget,

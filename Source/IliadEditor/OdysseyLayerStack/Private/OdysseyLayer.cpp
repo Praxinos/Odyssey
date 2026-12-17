@@ -627,7 +627,7 @@ UOdysseyLayer::BuildChildrenRenderFunction(
             {
                 childRenderParams.RenderFunction(iGraphBuilder, iShaderPlatform, childTexture, iSrcRect, iDstRect, iSrcTransform);
 
-                FOdysseyBlendShader::BlendRect(
+                Odyssey::Rendering::AddBlendPass(
                     iGraphBuilder,
                     iShaderPlatform,
                     iDestinationTexture,

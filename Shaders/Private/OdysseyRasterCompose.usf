@@ -2,7 +2,7 @@
 #include "/Engine/Public/Platform.ush"
 #include "/Engine/Private/GammaCorrectionCommon.ush"
 
-// Composes a base, a stroke and a mask, tile by tile, into an output atlas. See FOdysseyRasterComposePass.
+// Composes a base, a stroke and a mask, tile by tile, into an output atlas. See Odyssey::Rendering::AddRasterComposePass().
 //
 // All the atlases share one layout, whose slots follow FOdysseyTileAtlasLayout::GetSlotOrigin. The parameters are documented
 // in FOdysseyRasterComposeShader::FParameters.

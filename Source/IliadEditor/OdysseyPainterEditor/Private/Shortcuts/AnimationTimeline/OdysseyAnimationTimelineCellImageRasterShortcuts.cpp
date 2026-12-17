@@ -159,7 +159,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
 
                         AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, rect);
 
-                        FOdysseyBlendShader::BlendRect(
+                        Odyssey::Rendering::AddBlendPass(
                             graphBuilder,
                             shaderPlatform,
                             destinationTexture,
@@ -174,7 +174,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
                             EOdysseyAntiAliasing::NearestNeighbor
                         );
 
-                        FOdysseyBlendShader::BlendRect(
+                        Odyssey::Rendering::AddBlendPass(
                             graphBuilder,
                             shaderPlatform,
                             destinationTexture,
@@ -225,7 +225,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
 
                         AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, rect);
 
-                        FOdysseyBlendShader::BlendRect(
+                        Odyssey::Rendering::AddBlendPass(
                             graphBuilder,
                             shaderPlatform,
                             destinationTexture,

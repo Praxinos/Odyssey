@@ -171,14 +171,14 @@ TArray<FLinearColor> ConvertWithOpenColorIO(TConstArrayView<FLinearColor> Pixels
             FTextureRenderTargetResource* const ReadbackResource = ReadbackTarget->GetRenderTargetResource();
             const FRDGTextureRef Output = ReadbackResource->GetRenderTargetTexture(GraphBuilder);
             const FIntRect Area(FIntPoint::ZeroValue, Extent);
-            Pass.Add(GraphBuilder, GMaxRHIShaderPlatform, Input, Area, Output, Area);
+            Odyssey::Rendering::AddColorConversionPass(GraphBuilder, GMaxRHIShaderPlatform, Pass, Input, Area, Output, Area);
             GraphBuilder.Execute();
         });
     return ReadLinearPixels(ReadbackTarget);
 }
 
 /**
- * Stores NumBytes transparent linear pixels through the 8-bit sRGB encoding of FOdysseyRasterComposePass; each channel of the result is
+ * Stores NumBytes transparent linear pixels through the 8-bit sRGB encoding of Odyssey::Rendering::AddRasterComposePass(); each channel of the result is
  * the linear value of the byte the channel is stored as. Empty, with the reason logged, when the atlas of one tile is not
  * Side x Side or the render cannot be read.
  *
@@ -221,7 +221,7 @@ TArray<FLinearColor> StoreWithRasterCompose(TConstArrayView<FLinearColor> Pixels
             Inputs.TileOrigins = Origins;
             Inputs.Blend.Color = EOdysseyColorBlendMode::Back;
             Inputs.Encoding = EOdysseyRasterComposeEncoding::SRGB8;
-            FOdysseyRasterComposePass::Add(GraphBuilder, Inputs);
+            Odyssey::Rendering::AddRasterComposePass(GraphBuilder, Inputs);
 
             FTextureRenderTargetResource* const ReadbackResource = ReadbackTarget->GetRenderTargetResource();
             const FRDGTextureRef ReadbackTexture = ReadbackResource->GetRenderTargetTexture(GraphBuilder);
@@ -311,7 +311,7 @@ bool FOdysseySRGBCurvesEncodeTest::RunTest(const FString& Parameters)
         CheckBytes(*this, CPUName, EncodedOnCPU, &RoundToByte);
 
         const TArray<FLinearColor> Composed = StoreWithRasterCompose(Decoded);
-        const FString ComposeName = FString::Printf(TEXT("FOdysseyRasterComposePass, %s values"), Input.Key);
+        const FString ComposeName = FString::Printf(TEXT("AddRasterComposePass, %s values"), Input.Key);
         // A pixel the pass left as it was would hold its input, transparent, without having been encoded.
         const bool bAllOpaque = AreAllOpaque(Composed);
         TestTrue(ComposeName + TEXT(": every pixel went through the byte grid"), bAllOpaque);

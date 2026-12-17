@@ -55,14 +55,13 @@ struct FOdysseyRasterComposeInputs
     EOdysseyRasterComposeAlpha Alpha = EOdysseyRasterComposeAlpha::Blend;
 };
 
-/** Composes a base, a stroke and a mask, tile by tile, into an output atlas. */
-class ODYSSEYRENDERING_API FOdysseyRasterComposePass
+namespace Odyssey::Rendering
 {
-public:
-    /**
-     * Adds the compose pass to a graph, on the render thread. Every pixel of every slot is written, including the pixels the
-     * stroke does not touch; pixels of a slot that lie outside the content are left to the caller to ignore.
-     * Does nothing when an input other than the mask is missing or the tile origins do not match the layout.
-     */
-    static void Add(FRDGBuilder& GraphBuilder, const FOdysseyRasterComposeInputs& Inputs);
-};
+/**
+ * Adds to a graph the pass composing a base, a stroke and a mask, tile by tile, into an output atlas. Call on the render
+ * thread. Every pixel of every slot is written, including the pixels the stroke does not touch; pixels of a slot that lie
+ * outside the content are left to the caller to ignore.
+ * Does nothing when an input other than the mask is missing or the tile origins do not match the layout.
+ */
+ODYSSEYRENDERING_API void AddRasterComposePass(FRDGBuilder& GraphBuilder, const FOdysseyRasterComposeInputs& Inputs);
+}

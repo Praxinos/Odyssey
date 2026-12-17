@@ -237,7 +237,7 @@ UOdysseyAnimationLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
                     EOdysseyColorBlendMode ColorBlendMode = GetColorBlendModeFromBlendMode(layer->GetBlendMode());
                     EOdysseyAlphaBlendMode AlphaBlendMode = GetAlphaBlendModeFromBlendMode(layer->GetBlendMode());
 
-                    FOdysseyBlendShader::BlendRect(
+                    Odyssey::Rendering::AddBlendPass(
                         graphBuilder,
                         shaderPlatform,
                         destinationTexture,

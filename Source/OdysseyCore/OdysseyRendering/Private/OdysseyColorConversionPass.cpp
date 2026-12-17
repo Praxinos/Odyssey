@@ -166,12 +166,15 @@ FOdysseyColorConversionPass::IsValid() const
     return Resources.IsValid();
 }
 
+namespace Odyssey::Rendering
+{
 void
-FOdysseyColorConversionPass::Add(FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
-    FRDGTextureRef Input, const FIntRect& InputRect, FRDGTextureRef Output, const FIntRect& OutputRect) const
+AddColorConversionPass(FRDGBuilder& GraphBuilder, EShaderPlatform ShaderPlatform,
+    const FOdysseyColorConversionPass& Conversion,
+    FRDGTextureRef Input, const FIntRect& InputRect, FRDGTextureRef Output, const FIntRect& OutputRect)
 {
     check(Input != Output);
-    if (!Resources)
+    if (!Conversion.Resources)
     {
         return;
     }
@@ -188,7 +191,8 @@ FOdysseyColorConversionPass::Add(FRDGBuilder& GraphBuilder, EShaderPlatform Shad
     // A gamma of 1 applies the transform only.
     FOpenColorIORendering::AddPass_RenderThread(GraphBuilder, FScreenPassViewInfo(FeatureLevel), FeatureLevel,
         FScreenPassTexture(Input, InputViewport), FScreenPassRenderTarget(Output, OutputViewport, ERenderTargetLoadAction::ELoad),
-        *Resources, 1.0f, EOpenColorIOTransformAlpha::None);
+        *Conversion.Resources, 1.0f, EOpenColorIOTransformAlpha::None);
+}
 }
 
 FOdysseyColorConversionPass
@@ -210,8 +214,10 @@ FOdysseyColorConversions::IsAvailable()
     return FOdysseyColorManagement::Get().IsAvailable();
 }
 
+namespace Odyssey::Rendering
+{
 IOdysseyTextureRenderingAbility::FRenderFunction
-Odyssey::Rendering::BuildColorConvertRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction RenderFunction, EOdysseyColorConversion Conversion)
+BuildColorConvertRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction RenderFunction, EOdysseyColorConversion Conversion)
 {
     if (!RenderFunction)
     {
@@ -243,6 +249,7 @@ Odyssey::Rendering::BuildColorConvertRenderFunction(IOdysseyTextureRenderingAbil
             TEXT("Odyssey.ColorSpace.Intermediate"));
         AddClearRenderTargetPass(GraphBuilder, Intermediate, FLinearColor::Transparent);
         RenderFunction(GraphBuilder, ShaderPlatform, Intermediate, SourceRect, IntermediateRect, Transform);
-        Pass.Add(GraphBuilder, ShaderPlatform, Intermediate, Visible - DestinationRect.Min, Destination, Visible);
+        AddColorConversionPass(GraphBuilder, ShaderPlatform, Pass, Intermediate, Visible - DestinationRect.Min, Destination, Visible);
     };
+}
 }

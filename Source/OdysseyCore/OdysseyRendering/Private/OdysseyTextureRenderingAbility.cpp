@@ -5,7 +5,6 @@
 
 #include "CanvasTypes.h"
 #include "Engine/TextureRenderTarget2D.h"
-#include "Engine/World.h"
 #include "GenerateMips.h"
 #include "ScreenPass.h"
 #include "TextureResource.h"
@@ -100,21 +99,12 @@ IOdysseyTextureRenderingAbility::RenderToTarget(TNotNull<UTextureRenderTarget2D*
 {
     checkf(RenderTarget->GameThread_GetRenderTargetResource(), TEXT("RenderToTarget: the render target has no resource"));
 
-    ERHIFeatureLevel::Type FeatureLevel = GMaxRHIFeatureLevel;
-    EShaderPlatform ShaderPlatform = GMaxRHIShaderPlatform;
-    const UWorld* World = RenderTarget->GetWorld();
-    if (World != nullptr)
-    {
-        FeatureLevel = World->GetFeatureLevel();
-        ShaderPlatform = GetFeatureLevelShaderPlatform(FeatureLevel);
-    }
-
     // An empty render function leaves the destination rect cleared: the result is a fully transparent area.
     FRenderFunction RenderFunction;
     BuildRenderFunction(RenderContext, RenderFunction);
 
     ENQUEUE_RENDER_COMMAND(OdysseyRenderToTarget)(
-        [RenderFunction = MoveTemp(RenderFunction), RenderTarget, ShaderPlatform, FeatureLevel, SourceRect, DestinationRect, Scaling](
+        [RenderFunction = MoveTemp(RenderFunction), RenderTarget, SourceRect, DestinationRect, Scaling](
             FRHICommandListImmediate& RHICmdList
         ) -> void
         {
@@ -131,7 +121,7 @@ IOdysseyTextureRenderingAbility::RenderToTarget(TNotNull<UTextureRenderTarget2D*
 
             if (Scaling == ERenderScaling::None)
             {
-                RenderFunction(GraphBuilder, ShaderPlatform, Destination, SourceRect, DestinationRect, FMatrix::Identity);
+                RenderFunction(GraphBuilder, GMaxRHIShaderPlatform, Destination, SourceRect, DestinationRect, FMatrix::Identity);
             }
             else
             {
@@ -148,11 +138,11 @@ IOdysseyTextureRenderingAbility::RenderToTarget(TNotNull<UTextureRenderTarget2D*
                     MipCount
                 );
                 FRDGTextureRef Source = GraphBuilder.CreateTexture(SourceDesc, TEXT("Odyssey.RenderToTarget.Source"));
-                RenderFunction(GraphBuilder, ShaderPlatform, Source, SourceRect, SourceRect, FMatrix::Identity);
-                FGenerateMips::Execute(GraphBuilder, FeatureLevel, Source);
-                FOdysseyBlendShader::BlendRect(
+                RenderFunction(GraphBuilder, GMaxRHIShaderPlatform, Source, SourceRect, SourceRect, FMatrix::Identity);
+                FGenerateMips::Execute(GraphBuilder, GMaxRHIFeatureLevel, Source);
+                Odyssey::Rendering::AddBlendPass(
                     GraphBuilder,
-                    ShaderPlatform,
+                    GMaxRHIShaderPlatform,
                     Destination,
                     Source,
                     Destination,
@@ -201,7 +191,7 @@ IOdysseyTextureRenderingAbility::FRenderFunction BuildPhaseRenderFunction(IOdyss
         );
         FRDGTextureRef PhaseTexture = GraphBuilder.CreateTexture(PhaseDesc, DebugName);
         Phase(GraphBuilder, ShaderPlatform, PhaseTexture, SourceRect, DestinationRect, Transform);
-        FOdysseyBlendShader::BlendRect(
+        Odyssey::Rendering::AddBlendPass(
             GraphBuilder,
             ShaderPlatform,
             Destination,
