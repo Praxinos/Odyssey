@@ -17,7 +17,7 @@ void FOdysseyPainterEditorImageGuideVisualizer::UpdateShape(FOdysseyHUDElement& 
     const UOdysseyPainterEditorImageGuide* ImageGuide = CastChecked<UOdysseyPainterEditorImageGuide>(&InGuide);
     FOdysseyHUDImage& Image = static_cast<FOdysseyHUDImage&>(InOutShape);
     Image.SetTexture(ImageGuide->GetImage());
-    Image.SetCorners(ImageGuide->GetCorners(InFrame, InTextureSize));
+    Image.SetCorners(ImageGuide->GetCorners(InFrame));
     Image.SetOpacity(InGuide.Opacity);
 }
 
@@ -32,13 +32,13 @@ void FOdysseyPainterEditorImageGuideVisualizer::SetHandlePosition(UOdysseyPainte
     UOdysseyPainterEditorImageGuide* ImageGuide = CastChecked<UOdysseyPainterEditorImageGuide>(&InOutGuide);
     const double HalfDiagonal = ImageGuide->GetImageSize().Size() * 0.5;
     FOdysseyPainterEditorImageGuideState& State = ImageGuide->FindOrAddStateAt(InFrame);
-    const double Distance = FVector2D::Distance(InPosition, State.Center * InTextureSize);
+    const double Distance = FVector2D::Distance(InPosition, State.Center);
     State.Scale = static_cast<float>(FMath::Max(0.01, Distance / HalfDiagonal));
 }
 
 void FOdysseyPainterEditorImageGuideVisualizer::GetEditOutline(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutOutline) const
 {
-    const TStaticArray<FVector2D, 4> Corners = CastChecked<UOdysseyPainterEditorImageGuide>(&InGuide)->GetCorners(InFrame, InTextureSize);
+    const TStaticArray<FVector2D, 4> Corners = CastChecked<UOdysseyPainterEditorImageGuide>(&InGuide)->GetCorners(InFrame);
     OutOutline.Append(Corners.GetData(), Corners.Num());
 }
 
@@ -46,15 +46,14 @@ void FOdysseyPainterEditorImageGuideVisualizer::Translate(UOdysseyPainterEditorG
 {
     // Not clamped to the texture, so that a reference image can lie partly outside it.
     FOdysseyPainterEditorImageGuideState& State = CastChecked<UOdysseyPainterEditorImageGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
-    State.Center += InDelta / InTextureSize;
+    State.Center += InDelta;
 }
 
 void FOdysseyPainterEditorImageGuideVisualizer::Rotate(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, const FVector2D& InFrom, const FVector2D& InTo, const FVector2D& InTextureSize) const
 {
     FOdysseyPainterEditorImageGuideState& State = CastChecked<UOdysseyPainterEditorImageGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
-    const FVector2D Center = State.Center * InTextureSize;
-    const FVector2D From = InFrom - Center;
-    const FVector2D To = InTo - Center;
+    const FVector2D From = InFrom - State.Center;
+    const FVector2D To = InTo - State.Center;
     if (From.IsNearlyZero() || To.IsNearlyZero())
         return;
 

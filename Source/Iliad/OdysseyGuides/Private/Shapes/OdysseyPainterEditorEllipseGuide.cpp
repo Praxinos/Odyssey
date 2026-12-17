@@ -87,20 +87,20 @@ void UOdysseyPainterEditorEllipseGuide::GetPaths(int32 InFrame, const FVector2D&
     FVector2D AxisX;
     FVector2D AxisY;
     EllipseState.GetAxes(AxisX, AxisY);
-    AddEllipsePath(EllipseState.Center * InTextureSize, AxisX, AxisY, EllipseState.Radius * InTextureSize, OutPaths);
+    AddEllipsePath(EllipseState.Center, AxisX, AxisY, EllipseState.Radius, OutPaths);
 }
 
 void UOdysseyPainterEditorEllipseGuide::GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
     const FOdysseyPainterEditorEllipseGuideState EllipseState = Evaluate(InFrame);
-    const FVector2D Radius = EllipseState.Radius * InTextureSize;
+    const FVector2D Radius = EllipseState.Radius;
     if (Radius.X <= UE_DOUBLE_KINDA_SMALL_NUMBER || Radius.Y <= UE_DOUBLE_KINDA_SMALL_NUMBER)
         return;
 
     FVector2D AxisX;
     FVector2D AxisY;
     EllipseState.GetAxes(AxisX, AxisY);
-    const FVector2D Center = EllipseState.Center * InTextureSize;
+    const FVector2D Center = EllipseState.Center;
 
     // The concentric ellipse keeps the guide's center, rotation and aspect ratio, scaled so that it passes through InStart.
     const FVector2D Offset = InStart - Center;
@@ -114,6 +114,12 @@ void UOdysseyPainterEditorEllipseGuide::GetRelativePaths(int32 InFrame, const FV
 bool UOdysseyPainterEditorEllipseGuide::SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const
 {
     return true;
+}
+
+void UOdysseyPainterEditorEllipseGuide::InitializeForTexture(const FVector2D& InTextureSize)
+{
+    State.Center = InTextureSize * 0.5;
+    State.Radius = FVector2D(InTextureSize.GetMin() * 0.25);
 }
 
 void UOdysseyPainterEditorEllipseGuide::AddEllipsePath(const FVector2D& InCenter, const FVector2D& InAxisX, const FVector2D& InAxisY, const FVector2D& InRadius, TArray<FOdysseyPainterEditorGuidePath>& OutPaths)

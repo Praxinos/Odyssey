@@ -100,6 +100,8 @@ public:
     virtual void GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const;
     /** Appends the paths in texture pixels that a stroke starting at InStart can follow in Relative snapping. The base appends nothing. */
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const;
+    /** Places the default geometry on a texture of InTextureSize pixels. Called once, when the guide is added. The base does nothing. */
+    virtual void InitializeForTexture(const FVector2D& InTextureSize);
     /** Whether the guide is drawn: visible itself and not inside a hidden folder. */
     bool IsVisibleRecursively() const;
     /** Whether the guide is protected from edits: locked itself or inside a locked folder. */

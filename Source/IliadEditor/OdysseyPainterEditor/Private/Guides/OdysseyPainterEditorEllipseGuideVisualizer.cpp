@@ -15,8 +15,8 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::UpdateShape(FOdysseyHUDElement
 {
     const FOdysseyPainterEditorEllipseGuideState State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->Evaluate(InFrame);
     FOdysseyHUDEllipse& Ellipse = static_cast<FOdysseyHUDEllipse&>(InOutShape);
-    Ellipse.SetCenter(State.Center * InTextureSize);
-    Ellipse.SetRadius(State.Radius * InTextureSize);
+    Ellipse.SetCenter(State.Center);
+    Ellipse.SetRadius(State.Radius);
     Ellipse.SetRotation(State.Angle);
     Ellipse.SetColor(InGuide.Color);
     Ellipse.SetOpacity(InGuide.Opacity);
@@ -30,30 +30,28 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::GetHandlePositions(const UOdys
     FVector2D AxisY;
     State.GetAxes(AxisX, AxisY);
 
-    const FVector2D Center = State.Center * InTextureSize;
+    const FVector2D& Center = State.Center;
     OutPositions.Add(Center);
-    OutPositions.Add(Center + AxisX * (State.Radius.X * InTextureSize.X));
-    OutPositions.Add(Center + AxisY * (State.Radius.Y * InTextureSize.Y));
+    OutPositions.Add(Center + AxisX * State.Radius.X);
+    OutPositions.Add(Center + AxisY * State.Radius.Y);
 }
 
 void FOdysseyPainterEditorEllipseGuideVisualizer::SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const
 {
     FOdysseyPainterEditorEllipseGuideState& State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
-    const FVector2D Position = InPosition / InTextureSize;
     if (InHandleIndex == 0)
     {
-        State.Center = Position;
+        State.Center = InPosition;
         return;
     }
 
-    // Each radius handle only changes its own radius, measured along its rotated axis (in pixels, so
-    // the rotation stays correct on non-square textures).
+    // Each radius handle only changes its own radius, measured along its rotated axis.
     FVector2D AxisX;
     FVector2D AxisY;
     State.GetAxes(AxisX, AxisY);
-    const FVector2D DeltaPixels = (Position - State.Center) * InTextureSize;
+    const FVector2D Delta = InPosition - State.Center;
     if (InHandleIndex == 1)
-        State.Radius.X = FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisX)) / InTextureSize.X;
+        State.Radius.X = FMath::Abs(FVector2D::DotProduct(Delta, AxisX));
     else
-        State.Radius.Y = FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisY)) / InTextureSize.Y;
+        State.Radius.Y = FMath::Abs(FVector2D::DotProduct(Delta, AxisY));
 }

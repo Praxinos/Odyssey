@@ -32,7 +32,7 @@ void FOdysseyPainterEditorPerspectiveGuideVisualizer::GetHandlePositions(const U
     const FOdysseyPainterEditorPerspectiveGuideState State = CastChecked<UOdysseyPainterEditorPerspectiveGuide>(&InGuide)->Evaluate(InFrame);
     const int32 VanishingPointCount = State.GetVanishingPointCount();
     for (int32 Index = 0; Index < VanishingPointCount; ++Index)
-        OutPositions.Add(State.GetVanishingPoint(Index) * InTextureSize);
+        OutPositions.Add(State.GetVanishingPoint(Index));
 }
 
 void FOdysseyPainterEditorPerspectiveGuideVisualizer::SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const
@@ -42,5 +42,5 @@ void FOdysseyPainterEditorPerspectiveGuideVisualizer::SetHandlePosition(UOdyssey
         return;
 
     // Not clamped to the texture: vanishing points often lie outside the frame.
-    State.GetVanishingPoint(InHandleIndex) = InPosition / InTextureSize;
+    State.GetVanishingPoint(InHandleIndex) = InPosition;
 }

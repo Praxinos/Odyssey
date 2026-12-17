@@ -76,6 +76,10 @@ void UOdysseyPainterEditorGuide::GetRelativePaths(int32 InFrame, const FVector2D
 {
 }
 
+void UOdysseyPainterEditorGuide::InitializeForTexture(const FVector2D& InTextureSize)
+{
+}
+
 bool UOdysseyPainterEditorGuide::SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const
 {
     return InSnapping != EOdysseyPainterEditorGuideSnapping::Relative;

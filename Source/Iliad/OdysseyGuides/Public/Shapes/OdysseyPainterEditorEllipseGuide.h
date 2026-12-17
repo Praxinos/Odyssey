@@ -6,7 +6,7 @@
 #include "OdysseyPainterEditorGuide.h"
 #include "OdysseyPainterEditorEllipseGuide.generated.h"
 
-/** Geometry of an ellipse guide at one instant, in normalized texture coordinates. */
+/** Geometry of an ellipse guide at one instant, in texture pixels. */
 USTRUCT()
 struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
 {
@@ -21,13 +21,13 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
-    /** Ellipse center in normalized texture coordinates, where (0, 0) to (1, 1) covers the texture. */
-    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
-    FVector2D Center = FVector2D(0.5f, 0.5f);
+    /** Ellipse center in texture pixels, from the top left corner of the texture. Placed by InitializeForTexture. */
+    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(Delta="1.0", LinearDeltaSensitivity="1"))
+    FVector2D Center = FVector2D::ZeroVector;
 
-    /** Horizontal and vertical radii, each normalized to the corresponding texture dimension. */
-    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(ClampMin="0.0", UIMin="0.0", Delta="0.001", LinearDeltaSensitivity="1"))
-    FVector2D Radius = FVector2D(0.25f, 0.25f);
+    /** Radii along the ellipse's own X and Y axes, in texture pixels. Placed by InitializeForTexture. */
+    UPROPERTY(EditAnywhere, Category="Ellipse", meta=(ClampMin="0.0", UIMin="0.0", Delta="1.0", LinearDeltaSensitivity="1"))
+    FVector2D Radius = FVector2D::ZeroVector;
 
     /** Ellipse rotation in degrees. */
     UPROPERTY(EditAnywhere, Category="Ellipse", meta=(Delta="0.5", LinearDeltaSensitivity="1"))
@@ -53,7 +53,7 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideKey
     FOdysseyPainterEditorEllipseGuideState State;
 };
 
-/** A visual guide represented by a rotated ellipse in normalized texture space. */
+/** A visual guide represented by a rotated ellipse on the texture. */
 UCLASS(BlueprintType, EditInlineNew, DefaultToInstanced)
 class ODYSSEYGUIDES_API UOdysseyPainterEditorEllipseGuide : public UOdysseyPainterEditorGuide
 {
@@ -82,6 +82,8 @@ public:
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
     /** Supports every snapping mode: Off, Absolute and Relative. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const override;
+    /** Places a circle at the texture center, whose diameter is half the smaller texture dimension. */
+    virtual void InitializeForTexture(const FVector2D& InTextureSize) override;
 
     /** Returns the ellipse geometry at InFrame. */
     FOdysseyPainterEditorEllipseGuideState Evaluate(int32 InFrame) const;

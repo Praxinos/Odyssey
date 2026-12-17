@@ -7,6 +7,7 @@
 #include "OdysseyGuidesTestUtils.h"
 #include "OdysseyPainterEditorGuidePath.h"
 #include "OdysseyPainterEditorGuideSegment.h"
+#include "Shapes/OdysseyPainterEditorEllipseGuide.h"
 #include "Shapes/OdysseyPainterEditorGridGuide.h"
 #include "Shapes/OdysseyPainterEditorLineGuide.h"
 #include "Shapes/OdysseyPainterEditorPerspectiveGuide.h"
@@ -39,7 +40,7 @@ const FBox2D WideBounds(FVector2D(-45.0, -45.0), FVector2D(145.0, 145.0));
 UOdysseyPainterEditorGridGuide* CreateOffsetGrid()
 {
     UOdysseyPainterEditorGridGuide* Grid = NewObject<UOdysseyPainterEditorGridGuide>(GetTransientPackage());
-    Grid->State.Origin = FVector2D(0.3, 0.5);
+    Grid->State.Origin = FVector2D(30.0, 50.0);
     Grid->State.Width = 40.0f;
     Grid->State.Height = 50.0f;
     Grid->State.Angle = 0.0f;
@@ -98,7 +99,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesPerspectiveRaysTest, "Odyssey.Gui
 bool FOdysseyGuidesPerspectiveRaysTest::RunTest(const FString& InParameters)
 {
     UOdysseyPainterEditorPerspectiveGuide* Perspective = CreatePerspective(1, 4);
-    Perspective->State.VanishingPoint1 = FVector2D(0.5, 0.5);
+    Perspective->State.VanishingPoint1 = FVector2D(50.0, 50.0);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
     Perspective->GetSegments(0, ShapeTextureSize, ShapeTextureBounds, Segments);
@@ -120,7 +121,7 @@ bool FOdysseyGuidesPerspectiveHorizonTest::RunTest(const FString& InParameters)
     UOdysseyPainterEditorPerspectiveGuide* Perspective = CreatePerspective(2, 1);
     Perspective->bDisplayHorizonLine = true;
     Perspective->State.VanishingPoint1 = FVector2D(0.0, 0.0);
-    Perspective->State.VanishingPoint2 = FVector2D(0.5, 0.5);
+    Perspective->State.VanishingPoint2 = FVector2D(50.0, 50.0);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
     Perspective->GetSegments(0, ShapeTextureSize, ShapeTextureBounds, Segments);
@@ -141,7 +142,7 @@ bool FOdysseyGuidesPerspectiveParallelTest::RunTest(const FString& InParameters)
     // The vanishing point is outside the texture, on its left, so only its ray towards the right crosses the texture.
     UOdysseyPainterEditorPerspectiveGuide* Perspective = CreatePerspective(1, 2);
     Perspective->bDisplayParallelLines = true;
-    Perspective->State.VanishingPoint1 = FVector2D(-0.5, 0.5);
+    Perspective->State.VanishingPoint1 = FVector2D(-50.0, 50.0);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
     Perspective->GetSegments(0, ShapeTextureSize, ShapeTextureBounds, Segments);
@@ -184,7 +185,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesPerspectiveWideRaysTest, "Odyssey
 bool FOdysseyGuidesPerspectiveWideRaysTest::RunTest(const FString& InParameters)
 {
     UOdysseyPainterEditorPerspectiveGuide* Perspective = CreatePerspective(1, 4);
-    Perspective->State.VanishingPoint1 = FVector2D(0.5, 0.5);
+    Perspective->State.VanishingPoint1 = FVector2D(50.0, 50.0);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
     Perspective->GetSegments(0, ShapeTextureSize, WideBounds, Segments);
@@ -206,7 +207,7 @@ bool FOdysseyGuidesPerspectiveWideParallelTest::RunTest(const FString& InParamet
     // The vanishing point at x = -50 lies outside the bounds too: its ray towards the right enters them at x = -45.
     UOdysseyPainterEditorPerspectiveGuide* Perspective = CreatePerspective(1, 2);
     Perspective->bDisplayParallelLines = true;
-    Perspective->State.VanishingPoint1 = FVector2D(-0.5, 0.5);
+    Perspective->State.VanishingPoint1 = FVector2D(-50.0, 50.0);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
     Perspective->GetSegments(0, ShapeTextureSize, WideBounds, Segments);
@@ -228,8 +229,8 @@ namespace
 UOdysseyPainterEditorLineGuide* CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode InDisplayMode)
 {
     UOdysseyPainterEditorLineGuide* Line = NewObject<UOdysseyPainterEditorLineGuide>(GetTransientPackage());
-    Line->State.Start = FVector2D(0.3, 0.2);
-    Line->State.End = FVector2D(0.5, 0.4);
+    Line->State.Start = FVector2D(30.0, 20.0);
+    Line->State.End = FVector2D(50.0, 40.0);
     Line->DisplayMode = InDisplayMode;
     return Line;
 }
@@ -273,13 +274,26 @@ bool FOdysseyGuidesLineInfinitePathTest::RunTest(const FString& InParameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesLineMoveCenterTest, "Odyssey.Guides.Line.MovingCenterMovesBothPointsAlike", TestFlags)
 bool FOdysseyGuidesLineMoveCenterTest::RunTest(const FString& InParameters)
 {
-    // The middle starts at (0.4, 0.3): moving it to (1.2, 0.5) offsets both points by (0.8, 0.2), taking them past the
+    // The middle starts at (40, 30): moving it to (120, 50) offsets both points by (80, 20), taking them past the
     // right edge of the texture, which does not stop them.
     UOdysseyPainterEditorLineGuide* Line = CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode::Segment);
-    Line->MoveCenterTo(0, FVector2D(1.2, 0.5));
+    Line->MoveCenterTo(0, FVector2D(120.0, 50.0));
 
-    TestPosition(*this, TEXT("Start"), Line->State.Start, FVector2D(1.1, 0.4));
-    TestPosition(*this, TEXT("End"), Line->State.End, FVector2D(1.3, 0.6));
+    TestPosition(*this, TEXT("Start"), Line->State.Start, FVector2D(110.0, 40.0));
+    TestPosition(*this, TEXT("End"), Line->State.End, FVector2D(130.0, 60.0));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesEllipseInitializeTest, "Odyssey.Guides.Ellipse.InitializedCircleFitsSmallerTextureSide", TestFlags)
+bool FOdysseyGuidesEllipseInitializeTest::RunTest(const FString& InParameters)
+{
+    // On a 200 x 100 texture, the circle is centered at (100, 50) with a radius of a quarter of the height, 25 pixels
+    // along both axes: radii scaled by each texture dimension would give an ellipse of 50 x 25.
+    UOdysseyPainterEditorEllipseGuide* Ellipse = NewObject<UOdysseyPainterEditorEllipseGuide>(GetTransientPackage());
+    Ellipse->InitializeForTexture(FVector2D(200.0, 100.0));
+
+    TestPosition(*this, TEXT("Center"), Ellipse->State.Center, FVector2D(100.0, 50.0));
+    TestPosition(*this, TEXT("Radius"), Ellipse->State.Radius, FVector2D(25.0, 25.0));
     return true;
 }
 

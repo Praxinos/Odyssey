@@ -35,9 +35,9 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorImageGuideState
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
-    /** Image center in normalized texture coordinates, where (0, 0) to (1, 1) covers the texture. */
-    UPROPERTY(EditAnywhere, Category="Image", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
-    FVector2D Center = FVector2D(0.5f, 0.5f);
+    /** Image center in texture pixels, from the top left corner of the texture. Placed by InitializeForTexture. */
+    UPROPERTY(EditAnywhere, Category="Image", meta=(Delta="1.0", LinearDeltaSensitivity="1"))
+    FVector2D Center = FVector2D::ZeroVector;
 
     /** Image size relative to its own pixel size: at 1, one image pixel covers one texture pixel. */
     UPROPERTY(EditAnywhere, Category="Image", meta=(ClampMin="0.01", UIMin="0.01", Delta="0.01", LinearDeltaSensitivity="1"))
@@ -102,6 +102,8 @@ public:
     virtual void SetStateAt(int32 InFrame, const FStructOnScope& InState) override;
     /** Only Off: an image has no shape for strokes to follow. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const override;
+    /** Places the image at the texture center. */
+    virtual void InitializeForTexture(const FVector2D& InTextureSize) override;
 
     /** Returns the image placement at InFrame. */
     FOdysseyPainterEditorImageGuideState Evaluate(int32 InFrame) const;
@@ -113,7 +115,7 @@ public:
     /** Size of the image in its own pixels, or a placeholder size without image so that the guide stays editable. */
     FVector2D GetImageSize() const;
     /** Returns the image corners at InFrame in texture pixels: top left, top right, bottom right, bottom left. */
-    TStaticArray<FVector2D, 4> GetCorners(int32 InFrame, const FVector2D& InTextureSize) const;
+    TStaticArray<FVector2D, 4> GetCorners(int32 InFrame) const;
 
 private:
     /** Loads ImageFile into FileTexture, or clears it if the source is not a file or the file cannot be read. */

@@ -115,13 +115,18 @@ bool UOdysseyPainterEditorGridGuide::SupportsSnapping(EOdysseyPainterEditorGuide
     return true;
 }
 
+void UOdysseyPainterEditorGridGuide::InitializeForTexture(const FVector2D& InTextureSize)
+{
+    State.Origin = InTextureSize * 0.5;
+}
+
 void UOdysseyPainterEditorGridGuide::GetSegments(int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InBounds, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const
 {
     const FOdysseyPainterEditorGridGuideState GridState = Evaluate(InFrame);
     FVector2D AxisX;
     FVector2D AxisY;
     GridState.GetAxes(AxisX, AxisY);
-    const FVector2D Origin = GridState.Origin * InTextureSize;
+    const FVector2D Origin = GridState.Origin;
 
     // Lines spaced by Width along the X axis run along the Y axis, and the other way around.
     int32 First = 0;
@@ -145,7 +150,7 @@ void UOdysseyPainterEditorGridGuide::GetIntersections(int32 InFrame, const FVect
     FVector2D AxisX;
     FVector2D AxisY;
     GridState.GetAxes(AxisX, AxisY);
-    const FVector2D Origin = GridState.Origin * InTextureSize;
+    const FVector2D Origin = GridState.Origin;
 
     int32 FirstX = 0;
     int32 LastX = 0;

@@ -16,8 +16,8 @@ void FOdysseyPainterEditorLineGuideVisualizer::UpdateShape(FOdysseyHUDElement& I
 {
     const UOdysseyPainterEditorLineGuide* LineGuide = CastChecked<UOdysseyPainterEditorLineGuide>(&InGuide);
     const FOdysseyPainterEditorLineGuideState State = LineGuide->Evaluate(InFrame);
-    FVector2D Start = State.Start * InTextureSize;
-    FVector2D End = State.End * InTextureSize;
+    FVector2D Start = State.Start;
+    FVector2D End = State.End;
     // The infinite line is cut at the edges of the visible area: drawing a very long line instead would cost one dash per
     // pattern length along it. Coincident points give no line, so they keep the segment.
     const FVector2D Direction = End - Start;
@@ -47,24 +47,23 @@ void FOdysseyPainterEditorLineGuideVisualizer::UpdateShape(FOdysseyHUDElement& I
 void FOdysseyPainterEditorLineGuideVisualizer::GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const
 {
     const FOdysseyPainterEditorLineGuideState State = CastChecked<UOdysseyPainterEditorLineGuide>(&InGuide)->Evaluate(InFrame);
-    OutPositions.Add(State.Start * InTextureSize);
-    OutPositions.Add(State.End * InTextureSize);
-    OutPositions.Add((State.Start + State.End) * 0.5 * InTextureSize);
+    OutPositions.Add(State.Start);
+    OutPositions.Add(State.End);
+    OutPositions.Add((State.Start + State.End) * 0.5);
 }
 
 void FOdysseyPainterEditorLineGuideVisualizer::SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const
 {
     UOdysseyPainterEditorLineGuide* LineGuide = CastChecked<UOdysseyPainterEditorLineGuide>(&InOutGuide);
-    const FVector2D Position = InPosition / InTextureSize;
     if (InHandleIndex == CenterHandleIndex)
     {
-        LineGuide->MoveCenterTo(InFrame, Position);
+        LineGuide->MoveCenterTo(InFrame, InPosition);
         return;
     }
 
     FOdysseyPainterEditorLineGuideState& State = LineGuide->FindOrAddStateAt(InFrame);
     if (InHandleIndex == 0)
-        State.Start = Position;
+        State.Start = InPosition;
     else
-        State.End = Position;
+        State.End = InPosition;
 }

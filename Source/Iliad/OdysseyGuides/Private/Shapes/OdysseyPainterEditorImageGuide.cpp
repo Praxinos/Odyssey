@@ -114,6 +114,11 @@ bool UOdysseyPainterEditorImageGuide::SupportsSnapping(EOdysseyPainterEditorGuid
     return InSnapping == EOdysseyPainterEditorGuideSnapping::Off;
 }
 
+void UOdysseyPainterEditorImageGuide::InitializeForTexture(const FVector2D& InTextureSize)
+{
+    State.Center = InTextureSize * 0.5;
+}
+
 UTexture2D* UOdysseyPainterEditorImageGuide::GetImage() const
 {
     if (Source == EOdysseyPainterEditorImageGuideSource::File)
@@ -133,13 +138,13 @@ FVector2D UOdysseyPainterEditorImageGuide::GetImageSize() const
     return FVector2D(ImageWidth, ImageHeight);
 }
 
-TStaticArray<FVector2D, 4> UOdysseyPainterEditorImageGuide::GetCorners(int32 InFrame, const FVector2D& InTextureSize) const
+TStaticArray<FVector2D, 4> UOdysseyPainterEditorImageGuide::GetCorners(int32 InFrame) const
 {
     const FOdysseyPainterEditorImageGuideState ImageState = Evaluate(InFrame);
     FVector2D AxisX;
     FVector2D AxisY;
     ImageState.GetAxes(AxisX, AxisY);
-    const FVector2D Center = ImageState.Center * InTextureSize;
+    const FVector2D& Center = ImageState.Center;
     const FVector2D HalfSize = GetImageSize() * (0.5 * ImageState.Scale);
     const FVector2D HalfX = AxisX * HalfSize.X;
     const FVector2D HalfY = AxisY * HalfSize.Y;

@@ -47,7 +47,7 @@ void FOdysseyPainterEditorGridGuideVisualizer::GetHandlePositions(const UOdyssey
     FVector2D AxisY;
     State.GetAxes(AxisX, AxisY);
 
-    const FVector2D Origin = State.Origin * InTextureSize;
+    const FVector2D& Origin = State.Origin;
     OutPositions.Add(Origin);
     OutPositions.Add(Origin + AxisX * State.Width + AxisY * State.Height);
 }
@@ -57,7 +57,7 @@ void FOdysseyPainterEditorGridGuideVisualizer::SetHandlePosition(UOdysseyPainter
     FOdysseyPainterEditorGridGuideState& State = CastChecked<UOdysseyPainterEditorGridGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
     if (InHandleIndex == 0)
     {
-        State.Origin = InPosition / InTextureSize;
+        State.Origin = InPosition;
         return;
     }
 
@@ -65,7 +65,7 @@ void FOdysseyPainterEditorGridGuideVisualizer::SetHandlePosition(UOdysseyPainter
     FVector2D AxisX;
     FVector2D AxisY;
     State.GetAxes(AxisX, AxisY);
-    const FVector2D Delta = InPosition - State.Origin * InTextureSize;
+    const FVector2D Delta = InPosition - State.Origin;
     State.Width = static_cast<float>(FMath::Max(1.0, FMath::Abs(Delta.Dot(AxisX))));
     State.Height = static_cast<float>(FMath::Max(1.0, FMath::Abs(Delta.Dot(AxisY))));
 }

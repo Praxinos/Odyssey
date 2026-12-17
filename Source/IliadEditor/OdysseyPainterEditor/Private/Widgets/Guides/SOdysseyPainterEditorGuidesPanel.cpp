@@ -31,6 +31,7 @@
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorGuideDetailCustomization.h"
 #include "OdysseyPainterEditorGuideFolder.h"
+#include "OdysseyPainterEditorSource.h"
 #include "OdysseyStyle.h"
 #include "SOdysseyPainterEditorGuideTreeIcon.h"
 #include "Shapes/OdysseyPainterEditorEllipseGuide.h"
@@ -252,6 +253,10 @@ void SOdysseyPainterEditorGuidesPanel::AddGuide(UClass* GuideClass)
 
     // Guides at any depth are instanced beneath the tree, which finds their folder when needed.
     UOdysseyPainterEditorGuide* Guide = NewObject<UOdysseyPainterEditorGuide>(Tree, GuideClass, NAME_None, RF_Transactional);
+    // Before the keys are added, so that they copy the placed geometry.
+    const TSharedPtr<FOdysseyPainterEditorSource> Source = mEditor->GetSource();
+    if (Source.IsValid())
+        Guide->InitializeForTexture(FVector2D(Source->Width(), Source->Height()));
     AddMissingKeys(*Guide);
     InsertNextToSelection(*Tree, { Guide });
 }

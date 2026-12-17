@@ -86,8 +86,8 @@ void UOdysseyPainterEditorLineGuide::SetStateAt(int32 InFrame, const FStructOnSc
 void UOdysseyPainterEditorLineGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
     const FOdysseyPainterEditorLineGuideState LineState = Evaluate(InFrame);
-    const FVector2D Start = LineState.Start * InTextureSize;
-    const FVector2D End = LineState.End * InTextureSize;
+    const FVector2D Start = LineState.Start;
+    const FVector2D End = LineState.End;
     const FVector2D Direction = End - Start;
     // Strokes only lie on the texture: the infinite line is cut at its edges. Coincident points give no line, so they keep the segment.
     if (DisplayMode == EOdysseyPainterEditorLineGuideDisplayMode::InfiniteLine && !Direction.IsNearlyZero())
@@ -108,7 +108,7 @@ void UOdysseyPainterEditorLineGuide::GetPaths(int32 InFrame, const FVector2D& In
 void UOdysseyPainterEditorLineGuide::GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
     const FOdysseyPainterEditorLineGuideState LineState = Evaluate(InFrame);
-    const FVector2D Direction = ((LineState.End - LineState.Start) * InTextureSize).GetSafeNormal();
+    const FVector2D Direction = (LineState.End - LineState.Start).GetSafeNormal();
     if (Direction.IsZero())
         return;
 
@@ -121,6 +121,12 @@ void UOdysseyPainterEditorLineGuide::GetRelativePaths(int32 InFrame, const FVect
 bool UOdysseyPainterEditorLineGuide::SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const
 {
     return true;
+}
+
+void UOdysseyPainterEditorLineGuide::InitializeForTexture(const FVector2D& InTextureSize)
+{
+    State.Start = InTextureSize * FVector2D(0.25, 0.5);
+    State.End = InTextureSize * FVector2D(0.75, 0.5);
 }
 
 #undef LOCTEXT_NAMESPACE

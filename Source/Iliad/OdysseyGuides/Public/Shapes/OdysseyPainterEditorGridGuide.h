@@ -32,9 +32,9 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorGridGuideState
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
-    /** A grid intersection, in normalized texture coordinates where (0, 0) to (1, 1) covers the texture. The grid rotates around it. */
-    UPROPERTY(EditAnywhere, Category="Grid", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
-    FVector2D Origin = FVector2D(0.5f, 0.5f);
+    /** A grid intersection in texture pixels, from the top left corner of the texture. The grid rotates around it. Placed by InitializeForTexture. */
+    UPROPERTY(EditAnywhere, Category="Grid", meta=(Delta="1.0", LinearDeltaSensitivity="1"))
+    FVector2D Origin = FVector2D::ZeroVector;
 
     /** Distance in texture pixels between two lines along the grid's X axis. */
     UPROPERTY(EditAnywhere, Category="Grid", meta=(ClampMin="1.0", UIMin="1.0", Delta="1.0", LinearDeltaSensitivity="1"))
@@ -97,6 +97,8 @@ public:
     virtual void GetRelativePaths(int32 InFrame, const FVector2D& InTextureSize, const FVector2D& InStart, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const override;
     /** Supports every snapping mode: Off, Absolute and Relative. */
     virtual bool SupportsSnapping(EOdysseyPainterEditorGuideSnapping InSnapping) const override;
+    /** Places the origin at the texture center. */
+    virtual void InitializeForTexture(const FVector2D& InTextureSize) override;
 
     /** Returns the grid geometry at InFrame. */
     FOdysseyPainterEditorGridGuideState Evaluate(int32 InFrame) const;
