@@ -21,7 +21,7 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorEllipseGuideState
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
-    /** Ellipse center in normalized texture coordinates, from (0, 0) to (1, 1). */
+    /** Ellipse center in normalized texture coordinates, where (0, 0) to (1, 1) covers the texture. */
     UPROPERTY(EditAnywhere, Category="Ellipse", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
     FVector2D Center = FVector2D(0.5f, 0.5f);
 

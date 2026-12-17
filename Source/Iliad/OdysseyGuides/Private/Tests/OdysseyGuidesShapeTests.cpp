@@ -26,6 +26,12 @@ namespace
 /** Size in pixels of the texture the shapes are evaluated on. */
 const FVector2D ShapeTextureSize(100.0, 100.0);
 
+/** Bounds of the texture, which snapping clips the shapes to. */
+const FBox2D ShapeTextureBounds(FVector2D::ZeroVector, ShapeTextureSize);
+
+/** Bounds reaching 45 pixels beyond each texture edge, like a viewport showing the texture with a margin around it. */
+const FBox2D WideBounds(FVector2D(-45.0, -45.0), FVector2D(145.0, 145.0));
+
 /**
  * Creates an unrotated grid guide whose origin is at (30, 50) on ShapeTextureSize, with lines every 40 pixels along X
  * and every 50 pixels along Y. Its lines are at x = 30 and 70, and at y = 0, 50 and 100.
@@ -59,7 +65,7 @@ bool FOdysseyGuidesGridLinesTest::RunTest(const FString& InParameters)
     const UOdysseyPainterEditorGridGuide* Grid = CreateOffsetGrid();
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
-    Grid->GetSegments(0, ShapeTextureSize, Segments);
+    Grid->GetSegments(0, ShapeTextureSize, ShapeTextureBounds, Segments);
 
     const FOdysseyPainterEditorGuideSegment Expected[] = {
         { FVector2D(30.0, 0.0), FVector2D(30.0, 100.0) },
@@ -78,7 +84,7 @@ bool FOdysseyGuidesGridIntersectionsTest::RunTest(const FString& InParameters)
     const UOdysseyPainterEditorGridGuide* Grid = CreateOffsetGrid();
 
     TArray<FVector2D> Intersections;
-    Grid->GetIntersections(0, ShapeTextureSize, Intersections);
+    Grid->GetIntersections(0, ShapeTextureSize, ShapeTextureBounds, Intersections);
 
     const FVector2D Expected[] = {
         FVector2D(30.0, 0.0), FVector2D(30.0, 50.0), FVector2D(30.0, 100.0),
@@ -95,7 +101,7 @@ bool FOdysseyGuidesPerspectiveRaysTest::RunTest(const FString& InParameters)
     Perspective->State.VanishingPoint1 = FVector2D(0.5, 0.5);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
-    Perspective->GetSegments(0, ShapeTextureSize, Segments);
+    Perspective->GetSegments(0, ShapeTextureSize, ShapeTextureBounds, Segments);
 
     // Four rays a quarter turn apart, from the center to the middle of each texture edge.
     const FOdysseyPainterEditorGuideSegment Expected[] = {
@@ -117,7 +123,7 @@ bool FOdysseyGuidesPerspectiveHorizonTest::RunTest(const FString& InParameters)
     Perspective->State.VanishingPoint2 = FVector2D(0.5, 0.5);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
-    Perspective->GetSegments(0, ShapeTextureSize, Segments);
+    Perspective->GetSegments(0, ShapeTextureSize, ShapeTextureBounds, Segments);
 
     // A single ray to the right from each vanishing point, then the horizon along the diagonal through both.
     const FOdysseyPainterEditorGuideSegment Expected[] = {
@@ -138,7 +144,7 @@ bool FOdysseyGuidesPerspectiveParallelTest::RunTest(const FString& InParameters)
     Perspective->State.VanishingPoint1 = FVector2D(-0.5, 0.5);
 
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
-    Perspective->GetSegments(0, ShapeTextureSize, Segments);
+    Perspective->GetSegments(0, ShapeTextureSize, ShapeTextureBounds, Segments);
 
     // The ray towards the right, then the horizontal and vertical lines splitting the texture into 2 bands: with a single
     // vanishing point, neither direction has one.
@@ -146,6 +152,70 @@ bool FOdysseyGuidesPerspectiveParallelTest::RunTest(const FString& InParameters)
         { FVector2D(0.0, 50.0), FVector2D(100.0, 50.0) },
         { FVector2D(0.0, 50.0), FVector2D(100.0, 50.0) },
         { FVector2D(50.0, 0.0), FVector2D(50.0, 100.0) }
+    };
+    TestSegments(*this, TEXT("Ray and parallel lines"), Segments, Expected);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesGridWideBoundsTest, "Odyssey.Guides.Grid.LinesRunAcrossGivenBounds", TestFlags)
+bool FOdysseyGuidesGridWideBoundsTest::RunTest(const FString& InParameters)
+{
+    const UOdysseyPainterEditorGridGuide* Grid = CreateOffsetGrid();
+
+    TArray<FOdysseyPainterEditorGuideSegment> Segments;
+    Grid->GetSegments(0, ShapeTextureSize, WideBounds, Segments);
+
+    // From -45 to 145, the lines every 40 pixels from x = 30 are at x = -10, 30, 70 and 110, and those every 50 pixels
+    // from y = 50 at y = 0, 50 and 100.
+    const FOdysseyPainterEditorGuideSegment Expected[] = {
+        { FVector2D(-10.0, -45.0), FVector2D(-10.0, 145.0) },
+        { FVector2D(30.0, -45.0), FVector2D(30.0, 145.0) },
+        { FVector2D(70.0, -45.0), FVector2D(70.0, 145.0) },
+        { FVector2D(110.0, -45.0), FVector2D(110.0, 145.0) },
+        { FVector2D(-45.0, 0.0), FVector2D(145.0, 0.0) },
+        { FVector2D(-45.0, 50.0), FVector2D(145.0, 50.0) },
+        { FVector2D(-45.0, 100.0), FVector2D(145.0, 100.0) }
+    };
+    TestSegments(*this, TEXT("Grid lines"), Segments, Expected);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesPerspectiveWideRaysTest, "Odyssey.Guides.Perspective.RaysRunToGivenBounds", TestFlags)
+bool FOdysseyGuidesPerspectiveWideRaysTest::RunTest(const FString& InParameters)
+{
+    UOdysseyPainterEditorPerspectiveGuide* Perspective = CreatePerspective(1, 4);
+    Perspective->State.VanishingPoint1 = FVector2D(0.5, 0.5);
+
+    TArray<FOdysseyPainterEditorGuideSegment> Segments;
+    Perspective->GetSegments(0, ShapeTextureSize, WideBounds, Segments);
+
+    // Four rays a quarter turn apart, from the center to the middle of each edge of the bounds.
+    const FOdysseyPainterEditorGuideSegment Expected[] = {
+        { FVector2D(50.0, 50.0), FVector2D(145.0, 50.0) },
+        { FVector2D(50.0, 50.0), FVector2D(50.0, 145.0) },
+        { FVector2D(50.0, 50.0), FVector2D(-45.0, 50.0) },
+        { FVector2D(50.0, 50.0), FVector2D(50.0, -45.0) }
+    };
+    TestSegments(*this, TEXT("Rays"), Segments, Expected);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesPerspectiveWideParallelTest, "Odyssey.Guides.Perspective.ParallelLinesKeepTexturePlaceAcrossGivenBounds", TestFlags)
+bool FOdysseyGuidesPerspectiveWideParallelTest::RunTest(const FString& InParameters)
+{
+    // The vanishing point at x = -50 lies outside the bounds too: its ray towards the right enters them at x = -45.
+    UOdysseyPainterEditorPerspectiveGuide* Perspective = CreatePerspective(1, 2);
+    Perspective->bDisplayParallelLines = true;
+    Perspective->State.VanishingPoint1 = FVector2D(-0.5, 0.5);
+
+    TArray<FOdysseyPainterEditorGuideSegment> Segments;
+    Perspective->GetSegments(0, ShapeTextureSize, WideBounds, Segments);
+
+    // The parallel lines still split the texture into 2 bands, at its middle, but run across the whole bounds.
+    const FOdysseyPainterEditorGuideSegment Expected[] = {
+        { FVector2D(-45.0, 50.0), FVector2D(145.0, 50.0) },
+        { FVector2D(-45.0, 50.0), FVector2D(145.0, 50.0) },
+        { FVector2D(50.0, -45.0), FVector2D(50.0, 145.0) }
     };
     TestSegments(*this, TEXT("Ray and parallel lines"), Segments, Expected);
     return true;
@@ -203,25 +273,13 @@ bool FOdysseyGuidesLineInfinitePathTest::RunTest(const FString& InParameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesLineMoveCenterTest, "Odyssey.Guides.Line.MovingCenterMovesBothPointsAlike", TestFlags)
 bool FOdysseyGuidesLineMoveCenterTest::RunTest(const FString& InParameters)
 {
-    // The middle starts at (0.4, 0.3): moving it to (0.6, 0.5) offsets both points by (0.2, 0.2).
+    // The middle starts at (0.4, 0.3): moving it to (1.2, 0.5) offsets both points by (0.8, 0.2), taking them past the
+    // right edge of the texture, which does not stop them.
     UOdysseyPainterEditorLineGuide* Line = CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode::Segment);
-    Line->MoveCenterTo(0, FVector2D(0.6, 0.5));
+    Line->MoveCenterTo(0, FVector2D(1.2, 0.5));
 
-    TestPosition(*this, TEXT("Start"), Line->State.Start, FVector2D(0.5, 0.4));
-    TestPosition(*this, TEXT("End"), Line->State.End, FVector2D(0.7, 0.6));
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGuidesLineMoveCenterClampTest, "Odyssey.Guides.Line.MovingCenterStopsWhereAPointReachesTextureEdge", TestFlags)
-bool FOdysseyGuidesLineMoveCenterClampTest::RunTest(const FString& InParameters)
-{
-    // Moving the middle from (0.4, 0.3) to (0.95, 0.3) would take the end to x = 1.05: the offset stops at 0.5 along X,
-    // where the end reaches the right edge, and the free Y axis keeps its zero offset.
-    UOdysseyPainterEditorLineGuide* Line = CreateDiagonalLine(EOdysseyPainterEditorLineGuideDisplayMode::Segment);
-    Line->MoveCenterTo(0, FVector2D(0.95, 0.3));
-
-    TestPosition(*this, TEXT("Start"), Line->State.Start, FVector2D(0.8, 0.2));
-    TestPosition(*this, TEXT("End"), Line->State.End, FVector2D(1.0, 0.4));
+    TestPosition(*this, TEXT("Start"), Line->State.Start, FVector2D(1.1, 0.4));
+    TestPosition(*this, TEXT("End"), Line->State.End, FVector2D(1.3, 0.6));
     return true;
 }
 

@@ -12,7 +12,7 @@ TSharedRef<FOdysseyHUDElement> FOdysseyPainterEditorImageGuideVisualizer::Create
     return MakeShared<FOdysseyHUDImage>();
 }
 
-void FOdysseyPainterEditorImageGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const
+void FOdysseyPainterEditorImageGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InVisibleBounds) const
 {
     const UOdysseyPainterEditorImageGuide* ImageGuide = CastChecked<UOdysseyPainterEditorImageGuide>(&InGuide);
     FOdysseyHUDImage& Image = static_cast<FOdysseyHUDImage&>(InOutShape);

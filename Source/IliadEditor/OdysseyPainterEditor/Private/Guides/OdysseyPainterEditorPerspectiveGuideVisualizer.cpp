@@ -11,10 +11,10 @@ TSharedRef<FOdysseyHUDElement> FOdysseyPainterEditorPerspectiveGuideVisualizer::
     return MakeShared<FOdysseyHUDLineSet>();
 }
 
-void FOdysseyPainterEditorPerspectiveGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const
+void FOdysseyPainterEditorPerspectiveGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InVisibleBounds) const
 {
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
-    CastChecked<UOdysseyPainterEditorPerspectiveGuide>(&InGuide)->GetSegments(InFrame, InTextureSize, Segments);
+    CastChecked<UOdysseyPainterEditorPerspectiveGuide>(&InGuide)->GetSegments(InFrame, InTextureSize, InVisibleBounds, Segments);
     TArray<FOdysseyHUDLineSet::FLine> Lines;
     Lines.Reserve(Segments.Num());
     for (const FOdysseyPainterEditorGuideSegment& Segment : Segments)

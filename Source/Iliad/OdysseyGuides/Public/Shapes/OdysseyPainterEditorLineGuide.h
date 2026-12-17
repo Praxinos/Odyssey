@@ -28,11 +28,11 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorLineGuideState
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
-    /** Line start in normalized texture coordinates, from (0, 0) to (1, 1). */
+    /** Line start in normalized texture coordinates, where (0, 0) to (1, 1) covers the texture. */
     UPROPERTY(EditAnywhere, Category="Line", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
     FVector2D Start = FVector2D(0.25f, 0.5f);
 
-    /** Line end in normalized texture coordinates, from (0, 0) to (1, 1). */
+    /** Line end in normalized texture coordinates, where (0, 0) to (1, 1) covers the texture. */
     UPROPERTY(EditAnywhere, Category="Line", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
     FVector2D End = FVector2D(0.75f, 0.5f);
 };
@@ -90,10 +90,7 @@ public:
     FOdysseyPainterEditorLineGuideState Evaluate(int32 InFrame) const;
     /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
     FOdysseyPainterEditorLineGuideState& FindOrAddStateAt(int32 InFrame);
-    /**
-     * Moves both points at InFrame by the same offset so that their middle lies at InCenter, in normalized texture coordinates.
-     * The offset stops where a point would leave the texture; a point already outside it may only come back.
-     */
+    /** Moves both points at InFrame by the same offset so that their middle lies at InCenter, in normalized texture coordinates. */
     void MoveCenterTo(int32 InFrame, const FVector2D& InCenter);
 
     /** Whether the guide shows the segment between its points or the whole line through them. Not animated. */

@@ -107,8 +107,11 @@ public:
     /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
     FOdysseyPainterEditorPerspectiveGuideState& FindOrAddStateAt(int32 InFrame);
 
-    /** Appends the rays, the horizontal and vertical lines, and the horizon line at InFrame, clipped to the texture, in texture pixels. */
-    void GetSegments(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const;
+    /**
+     * Appends the rays, the horizontal and vertical lines, and the horizon line at InFrame, clipped to InBounds, in texture pixels:
+     * the texture for snapping, the visible area for drawing. The horizontal and vertical lines keep their place on the texture.
+     */
+    void GetSegments(int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InBounds, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const;
 
 private:
     /** Whether the horizontal lines are displayed with InVanishingPointCount vanishing points. */

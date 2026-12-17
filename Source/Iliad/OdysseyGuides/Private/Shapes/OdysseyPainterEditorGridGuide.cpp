@@ -85,8 +85,9 @@ void UOdysseyPainterEditorGridGuide::SetStateAt(int32 InFrame, const FStructOnSc
 
 void UOdysseyPainterEditorGridGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
+    // Strokes only lie on the texture.
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
-    GetSegments(InFrame, InTextureSize, Segments);
+    GetSegments(InFrame, InTextureSize, FBox2D(FVector2D::ZeroVector, InTextureSize), Segments);
     OutPaths.Reserve(OutPaths.Num() + Segments.Num());
     for (const FOdysseyPainterEditorGuideSegment& Segment : Segments)
     {
@@ -114,7 +115,7 @@ bool UOdysseyPainterEditorGridGuide::SupportsSnapping(EOdysseyPainterEditorGuide
     return true;
 }
 
-void UOdysseyPainterEditorGridGuide::GetSegments(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const
+void UOdysseyPainterEditorGridGuide::GetSegments(int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InBounds, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const
 {
     const FOdysseyPainterEditorGridGuideState GridState = Evaluate(InFrame);
     FVector2D AxisX;
@@ -125,20 +126,20 @@ void UOdysseyPainterEditorGridGuide::GetSegments(int32 InFrame, const FVector2D&
     // Lines spaced by Width along the X axis run along the Y axis, and the other way around.
     int32 First = 0;
     int32 Last = 0;
-    if (FindLineIndexRange(Origin, AxisX, GridState.Width, InTextureSize, First, Last))
+    if (FindLineIndexRange(Origin, AxisX, GridState.Width, InBounds, First, Last))
     {
         for (int32 Index = First; Index <= Last; ++Index)
-            AddClippedLine(Origin + AxisX * (Index * GridState.Width), AxisY, InTextureSize, OutSegments);
+            AddClippedLine(Origin + AxisX * (Index * GridState.Width), AxisY, InBounds, OutSegments);
     }
 
-    if (FindLineIndexRange(Origin, AxisY, GridState.Height, InTextureSize, First, Last))
+    if (FindLineIndexRange(Origin, AxisY, GridState.Height, InBounds, First, Last))
     {
         for (int32 Index = First; Index <= Last; ++Index)
-            AddClippedLine(Origin + AxisY * (Index * GridState.Height), AxisX, InTextureSize, OutSegments);
+            AddClippedLine(Origin + AxisY * (Index * GridState.Height), AxisX, InBounds, OutSegments);
     }
 }
 
-void UOdysseyPainterEditorGridGuide::GetIntersections(int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutIntersections) const
+void UOdysseyPainterEditorGridGuide::GetIntersections(int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InBounds, TArray<FVector2D>& OutIntersections) const
 {
     const FOdysseyPainterEditorGridGuideState GridState = Evaluate(InFrame);
     FVector2D AxisX;
@@ -150,32 +151,31 @@ void UOdysseyPainterEditorGridGuide::GetIntersections(int32 InFrame, const FVect
     int32 LastX = 0;
     int32 FirstY = 0;
     int32 LastY = 0;
-    if (!FindLineIndexRange(Origin, AxisX, GridState.Width, InTextureSize, FirstX, LastX) || !FindLineIndexRange(Origin, AxisY, GridState.Height, InTextureSize, FirstY, LastY))
+    if (!FindLineIndexRange(Origin, AxisX, GridState.Width, InBounds, FirstX, LastX) || !FindLineIndexRange(Origin, AxisY, GridState.Height, InBounds, FirstY, LastY))
         return;
 
     const int64 Count = static_cast<int64>(LastX - FirstX + 1) * static_cast<int64>(LastY - FirstY + 1);
     if (Count > MaxIntersectionCount)
         return;
 
-    const FBox2D TextureBounds(FVector2D::ZeroVector, InTextureSize);
     for (int32 IndexX = FirstX; IndexX <= LastX; ++IndexX)
     {
         for (int32 IndexY = FirstY; IndexY <= LastY; ++IndexY)
         {
             const FVector2D Intersection = Origin + AxisX * (IndexX * GridState.Width) + AxisY * (IndexY * GridState.Height);
-            if (TextureBounds.IsInsideOrOn(Intersection))
+            if (InBounds.IsInsideOrOn(Intersection))
                 OutIntersections.Add(Intersection);
         }
     }
 }
 
-bool UOdysseyPainterEditorGridGuide::FindLineIndexRange(const FVector2D& InOrigin, const FVector2D& InAxis, double InSpacing, const FVector2D& InTextureSize, int32& OutFirst, int32& OutLast)
+bool UOdysseyPainterEditorGridGuide::FindLineIndexRange(const FVector2D& InOrigin, const FVector2D& InAxis, double InSpacing, const FBox2D& InBounds, int32& OutFirst, int32& OutLast)
 {
     if (InSpacing <= UE_DOUBLE_KINDA_SMALL_NUMBER)
         return false;
 
-    // Offsets of the texture corners along InAxis bound the offsets of the lines crossing the texture.
-    const FVector2D Corners[] = { FVector2D::ZeroVector, FVector2D(InTextureSize.X, 0.0), FVector2D(0.0, InTextureSize.Y), InTextureSize };
+    // Offsets of the corners of InBounds along InAxis bound the offsets of the lines crossing them.
+    const FVector2D Corners[] = { InBounds.Min, FVector2D(InBounds.Max.X, InBounds.Min.Y), FVector2D(InBounds.Min.X, InBounds.Max.Y), InBounds.Max };
     double MinOffset = UE_DOUBLE_BIG_NUMBER;
     double MaxOffset = -UE_DOUBLE_BIG_NUMBER;
     for (const FVector2D& Corner : Corners)
@@ -195,10 +195,10 @@ bool UOdysseyPainterEditorGridGuide::FindLineIndexRange(const FVector2D& InOrigi
     return true;
 }
 
-void UOdysseyPainterEditorGridGuide::AddClippedLine(const FVector2D& InPoint, const FVector2D& InDirection, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments)
+void UOdysseyPainterEditorGridGuide::AddClippedLine(const FVector2D& InPoint, const FVector2D& InDirection, const FBox2D& InBounds, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments)
 {
     FOdysseyPainterEditorGuideSegment Segment;
-    if (FOdysseyPainterEditorGuideSegment::ClipToTexture(InPoint, InDirection, -UE_DOUBLE_BIG_NUMBER, InTextureSize, Segment))
+    if (FOdysseyPainterEditorGuideSegment::ClipToRect(InPoint, InDirection, -UE_DOUBLE_BIG_NUMBER, InBounds.Min, InBounds.Max, Segment))
         OutSegments.Add(Segment);
 }
 

@@ -10,9 +10,9 @@ class FOdysseyPainterEditorLineGuideVisualizer : public FOdysseyPainterEditorGui
 {
 public:
     virtual TSharedRef<FOdysseyHUDElement> CreateShape() const override;
-    virtual void UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const override;
+    virtual void UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InVisibleBounds) const override;
     virtual void GetHandlePositions(const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutPositions) const override;
-    /** Moves the start (0) or end (1) point to InPosition, clamped to the texture, or moves both so their middle follows InPosition (2). */
+    /** Moves the start (0) or end (1) point to InPosition, or moves both so their middle follows InPosition (2). */
     virtual void SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const override;
 
 private:

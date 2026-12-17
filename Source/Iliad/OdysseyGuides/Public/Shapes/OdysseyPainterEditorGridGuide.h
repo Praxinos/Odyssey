@@ -32,7 +32,7 @@ struct ODYSSEYGUIDES_API FOdysseyPainterEditorGridGuideState
     // Delta with LinearDeltaSensitivity makes the Details spin boxes drag linearly, by Delta per pixel.
     // Without them, an unbounded spin box drags faster the larger the value.
 
-    /** A grid intersection, in normalized texture coordinates from (0, 0) to (1, 1). The grid rotates around it. */
+    /** A grid intersection, in normalized texture coordinates where (0, 0) to (1, 1) covers the texture. The grid rotates around it. */
     UPROPERTY(EditAnywhere, Category="Grid", meta=(Delta="0.001", LinearDeltaSensitivity="1"))
     FVector2D Origin = FVector2D(0.5f, 0.5f);
 
@@ -103,19 +103,19 @@ public:
     /** Returns the geometry to edit at InFrame: the default state without keys, otherwise the key at InFrame, created if missing. */
     FOdysseyPainterEditorGridGuideState& FindOrAddStateAt(int32 InFrame);
 
-    /** Appends the grid lines at InFrame clipped to the texture, in texture pixels. */
-    void GetSegments(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const;
-    /** Appends the grid intersections at InFrame that lie on the texture, in texture pixels. */
-    void GetIntersections(int32 InFrame, const FVector2D& InTextureSize, TArray<FVector2D>& OutIntersections) const;
+    /** Appends the grid lines at InFrame clipped to InBounds, in texture pixels: the texture for snapping, the visible area for drawing. */
+    void GetSegments(int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InBounds, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const;
+    /** Appends the grid intersections at InFrame that lie in InBounds, in texture pixels. */
+    void GetIntersections(int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InBounds, TArray<FVector2D>& OutIntersections) const;
 
 private:
     /**
-     * Finds the inclusive range of line indices k such that the line at offset k * InSpacing along InAxis from InOrigin crosses the texture.
-     * Returns false if no line crosses it, or if there would be more than MaxLineCountPerAxis lines.
+     * Finds the inclusive range of line indices k such that the line at offset k * InSpacing along InAxis from InOrigin crosses InBounds.
+     * Returns false if no line crosses them, or if there would be more than MaxLineCountPerAxis lines.
      */
-    static bool FindLineIndexRange(const FVector2D& InOrigin, const FVector2D& InAxis, double InSpacing, const FVector2D& InTextureSize, int32& OutFirst, int32& OutLast);
-    /** Appends the part of the infinite line through InPoint along InDirection that lies on the texture. */
-    static void AddClippedLine(const FVector2D& InPoint, const FVector2D& InDirection, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments);
+    static bool FindLineIndexRange(const FVector2D& InOrigin, const FVector2D& InAxis, double InSpacing, const FBox2D& InBounds, int32& OutFirst, int32& OutLast);
+    /** Appends the part of the infinite line through InPoint along InDirection that lies in InBounds. */
+    static void AddClippedLine(const FVector2D& InPoint, const FVector2D& InDirection, const FBox2D& InBounds, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments);
 
 public:
     /** Whether the grid is drawn as lines or as intersection marks. Not animated. */

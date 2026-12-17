@@ -3,6 +3,9 @@
 
 #include "OdysseyPainterEditorGuideOverlay.h"
 
+#include "CanvasTypes.h"
+#include "UnrealClient.h"
+
 #include "OdysseyHUDElement.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorGuideVisualizer.h"
@@ -42,6 +45,7 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
         GuideShapes.Remove(StaleGuideKey);
 
     const FVector2D TextureSize(Params.mTextureWidth, Params.mTextureHeight);
+    const FBox2D VisibleBounds = GetVisibleTextureBounds(Params);
     const int32 Frame = EditorPtr->GetDisplayedFrame();
     for (UOdysseyPainterEditorGuide* Guide : VisibleGuides)
     {
@@ -54,7 +58,29 @@ void FOdysseyPainterEditorGuideOverlay::DrawHUD(const FOdysseyHUDElement::FDrawH
         if (!Shape)
             Shape = &GuideShapes.Add(GuideReference, Visualizer->CreateShape());
 
-        Visualizer->UpdateShape(**Shape, *Guide, Frame, TextureSize);
+        Visualizer->UpdateShape(**Shape, *Guide, Frame, TextureSize, VisibleBounds);
         AddElement(*Shape);
     }
+}
+
+FBox2D FOdysseyPainterEditorGuideOverlay::GetVisibleTextureBounds(const FOdysseyHUDElement::FDrawHUDParams& Params)
+{
+    const FBox2D TextureBounds(FVector2D::ZeroVector, FVector2D(Params.mTextureWidth, Params.mTextureHeight));
+    // While hit testing, the canvas view rect is empty: the render target gives the viewport size in both cases.
+    const FRenderTarget* RenderTarget = Params.mCanvas->GetRenderTarget();
+    if (!RenderTarget || !Params.mHUDToTexture.IsBound())
+        return TextureBounds;
+
+    // The viewport can be rotated relative to the texture: the bounds enclose all four mapped corners.
+    const FIntPoint ViewportSize = RenderTarget->GetSizeXY();
+    const FVector2D Corners[] = {
+        FVector2D(0.0, 0.0),
+        FVector2D(ViewportSize.X, 0.0),
+        FVector2D(0.0, ViewportSize.Y),
+        FVector2D(ViewportSize.X, ViewportSize.Y)
+    };
+    FBox2D VisibleBounds(ForceInit);
+    for (const FVector2D& Corner : Corners)
+        VisibleBounds += Params.mHUDToTexture.Execute(Corner);
+    return VisibleBounds;
 }

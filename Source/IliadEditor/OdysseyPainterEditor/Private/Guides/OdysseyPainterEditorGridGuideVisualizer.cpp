@@ -11,7 +11,7 @@ TSharedRef<FOdysseyHUDElement> FOdysseyPainterEditorGridGuideVisualizer::CreateS
     return MakeShared<FOdysseyHUDLineSet>();
 }
 
-void FOdysseyPainterEditorGridGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const
+void FOdysseyPainterEditorGridGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InVisibleBounds) const
 {
     const UOdysseyPainterEditorGridGuide* GridGuide = CastChecked<UOdysseyPainterEditorGridGuide>(&InGuide);
     FOdysseyHUDLineSet& LineSet = static_cast<FOdysseyHUDLineSet&>(InOutShape);
@@ -21,13 +21,13 @@ void FOdysseyPainterEditorGridGuideVisualizer::UpdateShape(FOdysseyHUDElement& I
         FVector2D AxisY;
         GridGuide->Evaluate(InFrame).GetAxes(AxisX, AxisY);
         TArray<FVector2D> Intersections;
-        GridGuide->GetIntersections(InFrame, InTextureSize, Intersections);
+        GridGuide->GetIntersections(InFrame, InTextureSize, InVisibleBounds, Intersections);
         LineSet.SetMarks(MoveTemp(Intersections), AxisX, AxisY);
     }
     else
     {
         TArray<FOdysseyPainterEditorGuideSegment> Segments;
-        GridGuide->GetSegments(InFrame, InTextureSize, Segments);
+        GridGuide->GetSegments(InFrame, InTextureSize, InVisibleBounds, Segments);
         TArray<FOdysseyHUDLineSet::FLine> Lines;
         Lines.Reserve(Segments.Num());
         for (const FOdysseyPainterEditorGuideSegment& Segment : Segments)
@@ -57,7 +57,7 @@ void FOdysseyPainterEditorGridGuideVisualizer::SetHandlePosition(UOdysseyPainter
     FOdysseyPainterEditorGridGuideState& State = CastChecked<UOdysseyPainterEditorGridGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
     if (InHandleIndex == 0)
     {
-        State.Origin = (InPosition / InTextureSize).ClampAxes(0.0, 1.0);
+        State.Origin = InPosition / InTextureSize;
         return;
     }
 

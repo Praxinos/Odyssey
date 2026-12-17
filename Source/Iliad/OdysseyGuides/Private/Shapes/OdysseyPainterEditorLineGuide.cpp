@@ -39,14 +39,8 @@ void UOdysseyPainterEditorLineGuide::MoveCenterTo(int32 InFrame, const FVector2D
 {
     FOdysseyPainterEditorLineGuideState& LineState = FindOrAddStateAt(InFrame);
     const FVector2D Offset = InCenter - (LineState.Start + LineState.End) * 0.5;
-    const FVector2D MinPoint = FVector2D::Min(LineState.Start, LineState.End);
-    const FVector2D MaxPoint = FVector2D::Max(LineState.Start, LineState.End);
-    FVector2D ClampedOffset;
-    for (int32 Axis = 0; Axis < 2; ++Axis)
-        ClampedOffset[Axis] = FMath::Clamp(Offset[Axis], FMath::Min(-MinPoint[Axis], 0.0), FMath::Max(1.0 - MaxPoint[Axis], 0.0));
-
-    LineState.Start += ClampedOffset;
-    LineState.End += ClampedOffset;
+    LineState.Start += Offset;
+    LineState.End += Offset;
 }
 
 void UOdysseyPainterEditorLineGuide::GetKeyTimes(TArray<FOdysseyPainterEditorGuideKeyTime>& OutKeyTimes) const

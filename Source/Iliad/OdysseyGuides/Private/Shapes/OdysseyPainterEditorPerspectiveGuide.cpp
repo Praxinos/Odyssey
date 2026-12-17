@@ -100,9 +100,9 @@ void UOdysseyPainterEditorPerspectiveGuide::SetStateAt(int32 InFrame, const FStr
 
 void UOdysseyPainterEditorPerspectiveGuide::GetPaths(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuidePath>& OutPaths) const
 {
-    // Strokes follow exactly what is drawn: the rays, and the horizon and parallel lines when they are displayed.
+    // Strokes follow what is drawn on the texture: the rays, and the horizon and parallel lines when they are displayed.
     TArray<FOdysseyPainterEditorGuideSegment> Segments;
-    GetSegments(InFrame, InTextureSize, Segments);
+    GetSegments(InFrame, InTextureSize, FBox2D(FVector2D::ZeroVector, InTextureSize), Segments);
     OutPaths.Reserve(OutPaths.Num() + Segments.Num());
     for (const FOdysseyPainterEditorGuideSegment& Segment : Segments)
     {
@@ -134,7 +134,7 @@ bool UOdysseyPainterEditorPerspectiveGuide::SupportsSnapping(EOdysseyPainterEdit
     return true;
 }
 
-void UOdysseyPainterEditorPerspectiveGuide::GetSegments(int32 InFrame, const FVector2D& InTextureSize, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const
+void UOdysseyPainterEditorPerspectiveGuide::GetSegments(int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InBounds, TArray<FOdysseyPainterEditorGuideSegment>& OutSegments) const
 {
     const FOdysseyPainterEditorPerspectiveGuideState PerspectiveState = Evaluate(InFrame);
     const int32 VanishingPointCount = PerspectiveState.GetVanishingPointCount();
@@ -147,28 +147,30 @@ void UOdysseyPainterEditorPerspectiveGuide::GetSegments(int32 InFrame, const FVe
         for (int32 RayIndex = 0; RayIndex < RayCount; ++RayIndex)
         {
             const double Angle = UE_DOUBLE_TWO_PI * RayIndex / RayCount;
-            if (FOdysseyPainterEditorGuideSegment::ClipToTexture(VanishingPoint, FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)), 0.0, InTextureSize, Segment))
+            if (FOdysseyPainterEditorGuideSegment::ClipToRect(VanishingPoint, FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)), 0.0, InBounds.Min, InBounds.Max, Segment))
                 OutSegments.Add(Segment);
         }
     }
 
-    // Lines splitting the texture into RayCount bands, along the directions that have no vanishing point.
+    // Lines splitting the texture into RayCount bands, along the directions that have no vanishing point, running across InBounds.
     const bool bShowsHorizontalLines = ShowsHorizontalLines(VanishingPointCount);
     const bool bShowsVerticalLines = ShowsVerticalLines(VanishingPointCount);
     for (int32 LineIndex = 1; LineIndex < RayCount; ++LineIndex)
     {
         const double Fraction = static_cast<double>(LineIndex) / RayCount;
-        if (bShowsHorizontalLines)
-            OutSegments.Add({ FVector2D(0.0, InTextureSize.Y * Fraction), FVector2D(InTextureSize.X, InTextureSize.Y * Fraction) });
-        if (bShowsVerticalLines)
-            OutSegments.Add({ FVector2D(InTextureSize.X * Fraction, 0.0), FVector2D(InTextureSize.X * Fraction, InTextureSize.Y) });
+        const double LineY = InTextureSize.Y * Fraction;
+        const double LineX = InTextureSize.X * Fraction;
+        if (bShowsHorizontalLines && LineY >= InBounds.Min.Y && LineY <= InBounds.Max.Y)
+            OutSegments.Add({ FVector2D(InBounds.Min.X, LineY), FVector2D(InBounds.Max.X, LineY) });
+        if (bShowsVerticalLines && LineX >= InBounds.Min.X && LineX <= InBounds.Max.X)
+            OutSegments.Add({ FVector2D(LineX, InBounds.Min.Y), FVector2D(LineX, InBounds.Max.Y) });
     }
 
     FVector2D HorizonPoint;
     FVector2D HorizonDirection;
     if (bDisplayHorizonLine && FindHorizon(PerspectiveState, InTextureSize, HorizonPoint, HorizonDirection))
     {
-        if (FOdysseyPainterEditorGuideSegment::ClipToTexture(HorizonPoint, HorizonDirection, -UE_DOUBLE_BIG_NUMBER, InTextureSize, Segment))
+        if (FOdysseyPainterEditorGuideSegment::ClipToRect(HorizonPoint, HorizonDirection, -UE_DOUBLE_BIG_NUMBER, InBounds.Min, InBounds.Max, Segment))
             OutSegments.Add(Segment);
     }
 }

@@ -22,6 +22,9 @@ protected:
     virtual void DrawHUD(const FOdysseyHUDElement::FDrawHUDParams& Params) override;
 
 private:
+    /** Returns the bounds of the viewport area in texture pixels, or the texture bounds if the HUD cannot map the viewport to the texture. */
+    static FBox2D GetVisibleTextureBounds(const FOdysseyHUDElement::FDrawHUDParams& Params);
+
     /** Painter editor whose current asset's guides are drawn. */
     FOdysseyPainterEditor* Editor;
     /** HUD shape of each guide, created by the guide type's visualizer. */

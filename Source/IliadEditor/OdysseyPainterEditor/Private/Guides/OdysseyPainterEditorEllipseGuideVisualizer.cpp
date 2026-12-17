@@ -11,7 +11,7 @@ TSharedRef<FOdysseyHUDElement> FOdysseyPainterEditorEllipseGuideVisualizer::Crea
     return MakeShared<FOdysseyHUDEllipse>(FVector2D::ZeroVector, FVector2D::ZeroVector);
 }
 
-void FOdysseyPainterEditorEllipseGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize) const
+void FOdysseyPainterEditorEllipseGuideVisualizer::UpdateShape(FOdysseyHUDElement& InOutShape, const UOdysseyPainterEditorGuide& InGuide, int32 InFrame, const FVector2D& InTextureSize, const FBox2D& InVisibleBounds) const
 {
     const FOdysseyPainterEditorEllipseGuideState State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InGuide)->Evaluate(InFrame);
     FOdysseyHUDEllipse& Ellipse = static_cast<FOdysseyHUDEllipse&>(InOutShape);
@@ -39,7 +39,7 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::GetHandlePositions(const UOdys
 void FOdysseyPainterEditorEllipseGuideVisualizer::SetHandlePosition(UOdysseyPainterEditorGuide& InOutGuide, int32 InFrame, int32 InHandleIndex, const FVector2D& InPosition, const FVector2D& InTextureSize) const
 {
     FOdysseyPainterEditorEllipseGuideState& State = CastChecked<UOdysseyPainterEditorEllipseGuide>(&InOutGuide)->FindOrAddStateAt(InFrame);
-    const FVector2D Position = (InPosition / InTextureSize).ClampAxes(0.0, 1.0);
+    const FVector2D Position = InPosition / InTextureSize;
     if (InHandleIndex == 0)
     {
         State.Center = Position;
@@ -53,7 +53,7 @@ void FOdysseyPainterEditorEllipseGuideVisualizer::SetHandlePosition(UOdysseyPain
     State.GetAxes(AxisX, AxisY);
     const FVector2D DeltaPixels = (Position - State.Center) * InTextureSize;
     if (InHandleIndex == 1)
-        State.Radius.X = FMath::Clamp(FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisX)) / InTextureSize.X, 0.0, 1.0);
+        State.Radius.X = FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisX)) / InTextureSize.X;
     else
-        State.Radius.Y = FMath::Clamp(FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisY)) / InTextureSize.Y, 0.0, 1.0);
+        State.Radius.Y = FMath::Abs(FVector2D::DotProduct(DeltaPixels, AxisY)) / InTextureSize.Y;
 }
