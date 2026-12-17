@@ -112,8 +112,9 @@ public:
     bool BuildRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutRenderFunction) const;
 
     /**
-     * Returns the conversion applied to the content of this node, a content replacement included, e.g. the sRGB encoding
-     * of the linear colors of a layer whose stack blends encoded colors, or the conversion of a stack to its output.
+     * Returns the conversion applied to the content this node builds, a content replacement included: for a layer or a
+     * cell, FOdysseyCompositingColors::ContentToCompositing; for a layer stack, whose content is the blend of its layers,
+     * FOdysseyCompositingColors::CompositingToSource.
      * Not applied to composite content, whose children convert their own.
      * A render of the node is written back into its content with the inverse conversion.
      */

@@ -5,6 +5,7 @@
 
 #include "Engine/TextureRenderTarget2D.h"
 
+#include "OdysseyCompositingColors.h"
 #include "OdysseyLayerStack.h"
 #include "OdysseySurfaceTexture2DEditable.h"
 #include "TickableEditorObject.h"
@@ -69,8 +70,8 @@ public:
     /** Returns true when the sRGB setting of the texture keeps the bytes of its raster layers (the default), false when it keeps their colors. */
     bool KeepsBytesOnSRGBChange() const;
 
-    /** Returns the conversion of the linear colors of a layer into the colors this stack blends. */
-    EOdysseyColorConversion GetLayerColorConversion() const;
+    /** Returns the color policy of the compositing of the layers of the texture. */
+    FOdysseyCompositingColors GetCompositingColors() const;
 
     /** The views display the bytes of the texture: the stack renders them, a layer blended with linear colors renders them decoded. */
     virtual EOdysseyColorConversion GetDisplayColorConversion(const UOdysseyLayer* RenderedLayer) const override;
@@ -173,8 +174,6 @@ private:
     void OnPackageSaved(const FString& iPackageFilename, UPackage* iPackage, FObjectPostSaveContext ObjectSaveContext);
     void OnRenderingChanged(const FOdysseyRenderingChangedEvent& iEvent);
     void OnObjectPropertyChanged(UObject* Object, FPropertyChangedEvent& PropertyChangedEvent);
-    /** Returns the render target format blending the layers. */
-    ETextureRenderTargetFormat GetCompositingFormat() const;
 
 private:
     TSharedPtr<FOdysseySurfaceTexture2DEditable> mTextureFastUpdateSurface;

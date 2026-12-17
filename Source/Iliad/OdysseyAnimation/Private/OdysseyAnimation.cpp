@@ -928,6 +928,14 @@ UOdysseyAnimation::UsesLinearCompositing() const
     return bLinearCompositing;
 }
 
+FOdysseyCompositingColors
+UOdysseyAnimation::GetCompositingColors() const
+{
+    const EOdysseyCompositingMode mode = bLinearCompositing ? EOdysseyCompositingMode::Linear : EOdysseyCompositingMode::Encoded;
+    const ETextureSourceFormat sourceFormat = Format == EOdysseyAnimationFormat::BGRA8 ? TSF_BGRA8 : TSF_RGBA32F;
+    return Odyssey::Rendering::MakeCompositingColors(EOdysseyColorEncoding::SRGB, mode, EOdysseyColorEncoding::Linear, sourceFormat);
+}
+
 void
 UOdysseyAnimation::SetLinearCompositing(bool bValue)
 {

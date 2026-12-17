@@ -60,12 +60,15 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     IOdysseyTextureRenderingAbility::FRenderFunction childRenderFunction;
     cell->BuildRenderFunction(FOdysseyRenderContext(), childRenderFunction);
 
-    // Thumbnails show encoded colors, as the cells blended with encoded colors render them.
+    // Thumbnails show the cell as the user sees it. A cell without animation renders linear colors, shown encoded.
     const UOdysseyAnimation* Animation = cell->GetAnimation();
-    if (!Animation || Animation->UsesLinearCompositing())
+    EOdysseyColorConversion displayConversion = EOdysseyColorConversion::Encode;
+    if (Animation)
     {
-        childRenderFunction = Odyssey::Rendering::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), EOdysseyColorConversion::Encode);
+        displayConversion = Animation->GetCompositingColors().CompositingToDisplayed;
     }
+
+    childRenderFunction = Odyssey::Rendering::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), displayConversion);
 
     FIntRect srcRect = cell->GetDefaultRenderRect();
     ENQUEUE_RENDER_COMMAND(UOdysseyAnimationCellThumbnailRenderer_Draw)(

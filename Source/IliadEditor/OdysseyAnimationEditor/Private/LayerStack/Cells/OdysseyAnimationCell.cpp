@@ -331,11 +331,12 @@ EOdysseyColorConversion
 UOdysseyAnimationCell::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     const UOdysseyAnimation* Animation = GetAnimation();
-    if (Animation && !Animation->UsesLinearCompositing())
+    if (!Animation)
     {
-        return EOdysseyColorConversion::Encode;
+        return EOdysseyColorConversion::None;
     }
-    return EOdysseyColorConversion::None;
+
+    return Animation->GetCompositingColors().ContentToCompositing;
 }
 
 bool

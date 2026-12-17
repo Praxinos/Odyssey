@@ -15,6 +15,7 @@
 #include "OdysseyAnimationImageSet.h"
 #include "OdysseyAnimationRunTable.h"
 #include "OdysseyAnimationSource.h"
+#include "OdysseyCompositingColors.h"
 #include "OdysseyPaletteReferencer.h"
 #include "OdysseyTextureRenderingAbility.h"
 
@@ -181,6 +182,12 @@ public:
 #if WITH_EDITOR
     /** Returns true when the layers are blended with linear colors, false when with sRGB encoded colors. */
     bool UsesLinearCompositing() const;
+
+    /**
+     * Returns the color policy of the compositing of the layers.
+     * An animation displays sRGB encoded colors and its source renders linear ones, whatever its format; Format does not apply to it.
+     */
+    FOdysseyCompositingColors GetCompositingColors() const;
 
     /** Sets whether the layers are blended with linear colors, and renders the animation again. */
     void SetLinearCompositing(bool bValue);

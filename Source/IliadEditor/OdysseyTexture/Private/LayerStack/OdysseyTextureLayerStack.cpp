@@ -160,48 +160,28 @@ UOdysseyTextureLayerStack::KeepsBytesOnSRGBChange() const
     return !userData || userData->SRGBChangePolicy == EOdysseyTextureSRGBChangePolicy::KeepBytes;
 }
 
-EOdysseyColorConversion
-UOdysseyTextureLayerStack::GetLayerColorConversion() const
+FOdysseyCompositingColors
+UOdysseyTextureLayerStack::GetCompositingColors() const
 {
-    return IsSRGB() && !UsesLinearCompositing() ? EOdysseyColorConversion::Encode : EOdysseyColorConversion::None;
+    // The stack is the source of the texture: it renders the colors the texture stores, which are those it displays.
+    const EOdysseyColorEncoding storedColors = IsSRGB() ? EOdysseyColorEncoding::SRGB : EOdysseyColorEncoding::Linear;
+    const EOdysseyCompositingMode mode = UsesLinearCompositing() ? EOdysseyCompositingMode::Linear : EOdysseyCompositingMode::Encoded;
+    const UTexture2D* texture = GetTexture();
+    const ETextureSourceFormat sourceFormat = texture ? texture->Source.GetFormat() : TSF_BGRA8;
+    return Odyssey::Rendering::MakeCompositingColors(storedColors, mode, storedColors, sourceFormat);
 }
 
 EOdysseyColorConversion
 UOdysseyTextureLayerStack::GetDisplayColorConversion(const UOdysseyLayer* RenderedLayer) const
 {
-    return RenderedLayer && GetLayerColorConversion() == EOdysseyColorConversion::None && IsSRGB()
-        ? EOdysseyColorConversion::Encode
-        : EOdysseyColorConversion::None;
+    const FOdysseyCompositingColors colors = GetCompositingColors();
+    return RenderedLayer ? colors.CompositingToDisplayed : colors.SourceToDisplayed;
 }
 
 EOdysseyColorConversion
 UOdysseyTextureLayerStack::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
-    return IsSRGB() && UsesLinearCompositing() ? EOdysseyColorConversion::Encode : EOdysseyColorConversion::None;
-}
-
-ETextureRenderTargetFormat
-UOdysseyTextureLayerStack::GetCompositingFormat() const
-{
-    UTexture2D* texture = GetTexture();
-    if (!texture)
-        return RTF_RGBA8;
-
-    switch (texture->Source.GetFormat())
-    {
-        // 16-bit and float textures are blended in 32-bit floats, which keep every 16-bit value.
-        case TSF_R16F:
-        case TSF_G16:
-        case TSF_RGBA16:
-        case TSF_RGBA16F:
-        case TSF_R32F:
-        case TSF_RGBA32F:
-            return RTF_RGBA32f;
-
-        default:
-            // Linear colors need more than 8 bits to keep every sRGB encoded color.
-            return IsSRGB() && UsesLinearCompositing() ? RTF_RGBA16f : RTF_RGBA8;
-    }
+    return GetCompositingColors().CompositingToSource;
 }
 
 void
@@ -673,7 +653,7 @@ UOdysseyTextureLayerStack::UpdateRenderTargetFormat()
 
     FTextureCompilingManager::Get().FinishCompilation({ texture });
 
-    const ETextureRenderTargetFormat format = GetCompositingFormat();
+    const ETextureRenderTargetFormat format = GetCompositingColors().Format;
 
     if (RenderTarget->RenderTargetFormat != format)
     {
@@ -699,7 +679,7 @@ UOdysseyTextureLayerStack::CreateRenderingRenderTarget() const
 
     FTextureCompilingManager::Get().FinishCompilation({ texture });
 
-    const ETextureRenderTargetFormat format = GetCompositingFormat();
+    const ETextureRenderTargetFormat format = GetCompositingColors().Format;
 
     UTextureRenderTarget2D* renderTarget = NewObject<UTextureRenderTarget2D>();
     renderTarget->RenderTargetFormat = format;

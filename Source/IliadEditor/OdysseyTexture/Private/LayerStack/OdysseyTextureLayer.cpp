@@ -31,7 +31,7 @@ EOdysseyColorConversion
 UOdysseyTextureLayer::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     UOdysseyTextureLayerStack* layerStack = Cast<UOdysseyTextureLayerStack>(GetLayerStack());
-    return layerStack ? layerStack->GetLayerColorConversion() : EOdysseyColorConversion::None;
+    return layerStack ? layerStack->GetCompositingColors().ContentToCompositing : EOdysseyColorConversion::None;
 }
 
 ETextureSourceFormat

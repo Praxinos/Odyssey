@@ -143,22 +143,25 @@ UOdysseyAnimationLayerStack::CreateExportTexture( const FString& iAssetName, con
 EOdysseyColorConversion
 UOdysseyAnimationLayerStack::GetDisplayColorConversion(const UOdysseyLayer* RenderedLayer) const
 {
-    // A layer renders encoded colors when its cells encode their colors, i.e. when the animation blends encoded colors.
+    // A stack without animation renders linear colors, which are shown encoded.
     const UOdysseyAnimation* Animation = GetAnimation();
-    if (RenderedLayer && Animation && !Animation->UsesLinearCompositing())
+    if (!Animation)
     {
-        return EOdysseyColorConversion::None;
+        return EOdysseyColorConversion::Encode;
     }
-    return EOdysseyColorConversion::Encode;
+
+    const FOdysseyCompositingColors Colors = Animation->GetCompositingColors();
+    return RenderedLayer ? Colors.CompositingToDisplayed : Colors.SourceToDisplayed;
 }
 
 EOdysseyColorConversion
 UOdysseyAnimationLayerStack::GetContentColorConversion(const FOdysseyRenderContext& RenderContext) const
 {
     const UOdysseyAnimation* Animation = GetAnimation();
-    if (Animation && !Animation->UsesLinearCompositing())
+    if (!Animation)
     {
-        return EOdysseyColorConversion::Decode;
+        return EOdysseyColorConversion::None;
     }
-    return EOdysseyColorConversion::None;
+
+    return Animation->GetCompositingColors().CompositingToSource;
 }
