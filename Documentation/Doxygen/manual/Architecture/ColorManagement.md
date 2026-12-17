@@ -65,6 +65,26 @@ The colors displayed to the user, e.g. those the paint bucket compares, are obta
 
 The OpenColorIO shaders are compiled on first use: the first render of a converted content waits for them.
 
+Other places convert colors outside a render, with the sRGB curve of the engine rather than OpenColorIO:
+
+| Where | Used for | Curve |
+|---|---|---|
+| `OdysseyRasterCompose.usf` (`FOdysseyRasterComposePass`, `EOdysseyRasterComposeEncoding::SRGB8`) | blending a stroke with an 8-bit sRGB content on the byte grid | encoding: `LinearToSrgbBranchingChannel()` of `/Engine/Private/GammaCorrectionCommon.ush`; decoding: `FLinearColor::sRGBToLinearTable` |
+| `ApplyColorConversion()` | converting on the CPU a color read back from a render, e.g. the colors the paint bucket compares | `UE::Color::EncodeSRGB()` and `UE::Color::DecodeSRGB()` |
+| `Odyssey::TiledImage` (`OdysseyTiledImageBlock.cpp`) | decoding the bytes of an 8-bit sRGB block into tiles | `FLinearColor::sRGBToLinearTable` |
+
+These curves and OpenColorIO must give the same bytes:
+
+- in the compose pass, a pixel the stroke changes is encoded, blended, rounded and decoded: a channel the blend keeps
+  must come back to the byte it was decoded from, or the stroke would shift a color it keeps;
+- a color displayed or compared after a render (OpenColorIO, `ApplyColorConversion()`) must be the byte the compose pass
+  blends with.
+
+The tests `Odyssey.Imaging.SRGBCurves` link them, for the 256 bytes: each encoder (the C++ function, the compose shader,
+OpenColorIO) stores the linear value of a byte back as that byte, and each decoder gives the linear value of the engine
+table. `GammaCorrectionCommon.ush` is a private shader file of the engine: these tests are the guard when the engine
+changes.
+
 ## sRGB setting of a texture
 
 When the sRGB setting of an existing texture changes, `UOdysseyTextureLayerStackUserData::SRGBChangePolicy` tells whether

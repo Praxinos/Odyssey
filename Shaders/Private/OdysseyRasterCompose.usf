@@ -1,5 +1,6 @@
 #include "/OdysseyShaders/Private/OdysseyBlendCommon.ush"
 #include "/Engine/Public/Platform.ush"
+#include "/Engine/Private/GammaCorrectionCommon.ush"
 
 // Composes a base, a stroke and a mask, tile by tile, into an output atlas. See FOdysseyRasterComposePass.
 //
@@ -34,14 +35,6 @@ float DecodeSRGB8(uint Value)
     return DecodeTable[Value >> 2][Value & 3];
 }
 
-// Returns the sRGB encoding of a linear value in [0, 1], with the exact curve of ApplyColorConversion, so that the encoding
-// of a decoded byte recovers the byte.
-float EncodeSRGB(float Value)
-{
-    const float Clamped = saturate(Value);
-    return Clamped <= 0.0031308f ? Clamped * 12.92f : 1.055f * pow(Clamped, 1.0f / 2.4f) - 0.055f;
-}
-
 // Rounds the channels of a color in [0, 1] to the 8-bit grid, as ULIS stores 8-bit results, in bytes.
 uint4 Quantize8(float4 Value)
 {
@@ -49,9 +42,13 @@ uint4 Quantize8(float4 Value)
 }
 
 // Returns the sRGB encoding of a linear color with a linear alpha, rounded to the 8-bit grid.
+// The colors are encoded with the curve of the engine, LinearToSrgbBranchingChannel, which does not clamp its input. The
+// encoding of a decoded byte must recover the byte: the test Odyssey.Imaging.SRGBCurves.EncodersRecoverEveryByte checks it.
 float4 EncodeToByteGrid(float4 Linear)
 {
-    const float4 Encoded = float4(EncodeSRGB(Linear.r), EncodeSRGB(Linear.g), EncodeSRGB(Linear.b), Linear.a);
+    const float3 Clamped = saturate(Linear.rgb);
+    const float4 Encoded = float4(LinearToSrgbBranchingChannel(Clamped.r), LinearToSrgbBranchingChannel(Clamped.g),
+        LinearToSrgbBranchingChannel(Clamped.b), Linear.a);
     const uint4 Bytes = Quantize8(Encoded);
     return float4(Bytes) / 255.0f;
 }

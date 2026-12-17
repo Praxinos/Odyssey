@@ -2,6 +2,7 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "ColorManagement/TransferFunctions.h"
 #include "Editor.h"
 #include "EditorValidatorSubsystem.h"
 #include "Engine/Texture2D.h"
@@ -518,11 +519,10 @@ bool FOdysseyAnimationColorCompositingTest::RunTest(const FString& Parameters)
             {
                 const FLinearColor Encoded = (FLinearColor(B.R, B.G, B.B, B.A) + FLinearColor(Top.R, Top.G, Top.B, Top.A)) / 510.0f;
                 // Decode each channel exactly rather than through an 8-bit color.
-                Expected.Add(FLinearColor(
-                    Encoded.R <= 0.04045f ? Encoded.R / 12.92f : FMath::Pow((Encoded.R + 0.055f) / 1.055f, 2.4f),
-                    Encoded.G <= 0.04045f ? Encoded.G / 12.92f : FMath::Pow((Encoded.G + 0.055f) / 1.055f, 2.4f),
-                    Encoded.B <= 0.04045f ? Encoded.B / 12.92f : FMath::Pow((Encoded.B + 0.055f) / 1.055f, 2.4f),
-                    1.0f));
+                const float Red = UE::Color::DecodeSRGB(Encoded.R);
+                const float Green = UE::Color::DecodeSRGB(Encoded.G);
+                const float Blue = UE::Color::DecodeSRGB(Encoded.B);
+                Expected.Emplace(Red, Green, Blue, 1.0f);
             }
         }
         ComparePixels(*this, What, Expected, Pixels, 0.002f);
