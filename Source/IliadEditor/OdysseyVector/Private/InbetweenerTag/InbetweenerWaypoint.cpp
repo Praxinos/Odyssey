@@ -40,7 +40,6 @@ FInbetweenerWaypoint::SetT( float iT )
     FInbetweenerBreakdown* breakdown = mTrajectory->GetBreakdown();
     uint32 inbetweenIndex = ( this - &mTrajectory->GetWaypointBuffer()[0] );
     double inbetweenT = breakdown->GetChart()->GetInbetweenBuffer()[inbetweenIndex].GetSpacing();
-    FOdysseyVectorObject* owner = inbetweenerTag->GetOwner();
 
     // waypoint is precisely on inbetween
     mRatio = 0.0f;
@@ -57,7 +56,7 @@ FInbetweenerWaypoint::SetT( float iT )
         mRatio = -( inbetweenT - iT ) / (        inbetweenT );
     }
 
-    owner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING ) );
+    inbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing() );
 }
 
 float

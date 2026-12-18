@@ -24,7 +24,7 @@ FOdysseyVectorLine::FOdysseyVectorLine( const FString iName, double iWidth, doub
     AddVertex( mCubicVertex[1] );
     AddSegment( mCubicSegment );
 
-    UpdateShape( 0 );
+    UpdateShape( EUpdateFlags::None );
 }
 
 bool
@@ -39,7 +39,7 @@ FOdysseyVectorLine::HasBaseClass( uint32 iBaseClassID )
 }
 
 void
-FOdysseyVectorLine::UpdateShape( uint32 iUpdateFlags )
+FOdysseyVectorLine::UpdateShape( EUpdateFlags InUpdateFlags )
 {
     mCubicVertex[0]->SetRadius( mStrokeWidth );
     mCubicVertex[1]->SetRadius( mStrokeWidth );
@@ -52,11 +52,11 @@ FOdysseyVectorLine::UpdateShape( uint32 iUpdateFlags )
     mCubicSegment->GetHandle(1)->SetPosition( mCubicVertex[1]->GetPosition() );
 
     //mCubicSegment->Update( nullptr );
-    FOdysseyVectorPath::UpdateShape( iUpdateFlags );
+    FOdysseyVectorPath::UpdateShape( InUpdateFlags );
 }
 
 FOdysseyVectorObject*
-FOdysseyVectorLine::CopyShape( uint64 iCopyFlags )
+FOdysseyVectorLine::CopyShape( ECopyFlags InCopyFlags )
 {
     FOdysseyVectorLine* lineCopy = new FOdysseyVectorLine( mName
                                                          , mWidth
@@ -92,7 +92,7 @@ FOdysseyVectorLine::SetSize( double iWidth, double iHeight )
                   , FVector2D( mWidth
                              , mHeight ) );
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 double FOdysseyVectorLine::GetWidth()

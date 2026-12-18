@@ -8,6 +8,84 @@
 #include "OdysseyVectorCell.h"
 #include "OdysseyVector.h"
 
+bool
+FOdysseyVectorPathInvalidationFlags::HasBaseClass( uint32 BaseClass ) const
+{
+    if( StaticClass() == BaseClass )
+    {
+        return true;
+    }
+
+    return Super::HasBaseClass( BaseClass );
+}
+
+FOdysseyVectorPathInvalidationFlags&
+FOdysseyVectorPathInvalidationFlags::AND( const FOdysseyVectorObjectInvalidationFlags& RHS )
+{
+    Super::AND( RHS );
+
+    if( RHS.HasBaseClass( FOdysseyVectorPathInvalidationFlags::StaticClass() ) )
+    {
+        VertexAltered         &= ((FOdysseyVectorPathInvalidationFlags&)RHS).VertexAltered;
+        SegmentAltered        &= ((FOdysseyVectorPathInvalidationFlags&)RHS).SegmentAltered;
+        VertexAddedOrRemoved  &= ((FOdysseyVectorPathInvalidationFlags&)RHS).VertexAddedOrRemoved;
+        SegmentAddedOrRemoved &= ((FOdysseyVectorPathInvalidationFlags&)RHS).SegmentAddedOrRemoved;
+    }
+
+    return *this;
+}
+
+FOdysseyVectorPathInvalidationFlags&
+FOdysseyVectorPathInvalidationFlags::OR( const FOdysseyVectorObjectInvalidationFlags& RHS )
+{
+    Super::OR( RHS );
+
+    if( RHS.HasBaseClass( FOdysseyVectorPathInvalidationFlags::StaticClass() ) )
+    {
+        VertexAltered         |= ((FOdysseyVectorPathInvalidationFlags&)RHS).VertexAltered;
+        SegmentAltered        |= ((FOdysseyVectorPathInvalidationFlags&)RHS).SegmentAltered;
+        VertexAddedOrRemoved  |= ((FOdysseyVectorPathInvalidationFlags&)RHS).VertexAddedOrRemoved;
+        SegmentAddedOrRemoved |= ((FOdysseyVectorPathInvalidationFlags&)RHS).SegmentAddedOrRemoved;
+    }
+
+    return *this;
+}
+
+FOdysseyVectorPathInvalidationFlags&
+FOdysseyVectorPathInvalidationFlags::SetAll()
+{
+    Super::SetAll();
+
+    VertexAltered         = 1;
+    SegmentAltered        = 1;
+    VertexAddedOrRemoved  = 1;
+    SegmentAddedOrRemoved = 1;
+
+    return *this;
+}
+
+FOdysseyVectorPathInvalidationFlags&
+FOdysseyVectorPathInvalidationFlags::Clear()
+{
+    Super::Clear();
+
+    VertexAltered         = 0;
+    SegmentAltered        = 0;
+    VertexAddedOrRemoved  = 0;
+    SegmentAddedOrRemoved = 0;
+
+    return *this;
+}
+
+bool
+FOdysseyVectorPathInvalidationFlags::HasAny()
+{
+    return ( VertexAltered
+          || SegmentAltered
+          || VertexAddedOrRemoved
+          || SegmentAddedOrRemoved ) ? true : Super::HasAny();
+}
+
 FOdysseyVectorPath::~FOdysseyVectorPath()
 {
    // Free vertices and clear list in one go.
@@ -26,7 +104,7 @@ FOdysseyVectorPath::~FOdysseyVectorPath()
 }
 
 FOdysseyVectorPath::FOdysseyVectorPath( const FString& iName )
-    : FOdysseyVectorObject( iName )
+    : FOdysseyVectorObject( iName, new FOdysseyVectorPathInvalidationFlags() )
     , mPaintingCode( 0 )
     , mBrush( this )
 {
@@ -56,6 +134,12 @@ FOdysseyVectorPath::HasBaseClass( uint32 iBaseClassID )
     }
 
     return FOdysseyVectorObject::HasBaseClass( iBaseClassID );
+}
+
+FOdysseyVectorPathInvalidationFlags&
+FOdysseyVectorPath::GetInvalidationFlags()
+{
+    return (FOdysseyVectorPathInvalidationFlags&)*InvalidationFlags;
 }
 
 void
@@ -141,7 +225,7 @@ FOdysseyVectorPath::SetBrush( const FOdysseyVectorBrush& iBrush )
 {
     mBrush = iBrush;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -149,7 +233,7 @@ FOdysseyVectorPath::SetFilled( bool iIsFilled )
 {
     bFilled = iIsFilled;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 eVectorPathJointType
@@ -166,7 +250,7 @@ FOdysseyVectorPath::SetJointType( eVectorPathJointType iJointType, bool iInvalid
     if( iInvalidate )
     {
         InvalidateAllVertices();
-        Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+        Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
     }
 }
 
@@ -184,7 +268,7 @@ FOdysseyVectorPath::SetMiterLimit( double iMiterLimit, bool iInvalidate )
     if( iInvalidate )
     {
         InvalidateAllVertices();
-        Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+        Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
     }
 }
 
@@ -205,9 +289,12 @@ FOdysseyVectorPath::ExportParam( FOdysseyVectorObject* iDestinationObject, bool 
 
     if( iInvalidate )
     {
-        iDestinationObject->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                                               .Set(FOdysseyVectorObjectInvalidationFlags::COLOR)
-                                                                               .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+        iDestinationObject->Invalidate( FOdysseyVectorPathInvalidationFlags().SetVertexAltered()
+                                                                             .SetSegmentAltered()
+                                                                             .SetVertexAddedOrRemoved()
+                                                                             .SetSegmentAddedOrRemoved()
+                                                                             .SetAltered()
+                                                                             .SetColor() );
     }
 }
 
@@ -328,7 +415,7 @@ FOdysseyVectorPath::GetBLPath()
 */
 
 void
-FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
+FOdysseyVectorPath::UpdateShape( EUpdateFlags InUpdateFlags )
 {
     mBLPath.clear();
 
@@ -340,7 +427,7 @@ FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
 
     // invalidate the whole bounding box to force redraw textured segments that are interdependent
     if( ( mBrush.GetTexture() && ( mBrush.ExtensionMode != eBrushExtensionMode::Segment ) )
-     || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::COLOR] ) )
+     || ( GetInvalidationFlags().Color ) )
     {
         FOdysseyVectorCell* cell = GetCell();
 
@@ -350,18 +437,18 @@ FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
         }
     }
 
-    if( iUpdateFlags & UPDATE_FORCE )
+    if( EnumHasAnyFlags( InUpdateFlags, EUpdateFlags::Force ) )
     {
         for ( FOdysseyVectorSegment* segment : mSegmentList )
         {
-            segment->Update( iUpdateFlags );
+            segment->Update( InUpdateFlags );
         }
     }
     else
     {
         for ( FOdysseyVectorSegment* segment : mInvalidatedSegmentList )
         {
-            segment->Update( iUpdateFlags );
+            segment->Update( InUpdateFlags );
         }
 
         // update vertices joints AFTER all segments are up to date
@@ -372,12 +459,12 @@ FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
 
             if( vertex0->IsInvalidated() )
             {
-                vertex0->Update( vertex0->GetOtherSegment( segment ), segment, iUpdateFlags );
+                vertex0->Update( vertex0->GetOtherSegment( segment ), segment, InUpdateFlags );
             }
 
             if( vertex1->IsInvalidated() )
             {
-                vertex1->Update( segment, vertex1->GetOtherSegment( segment ), iUpdateFlags );
+                vertex1->Update( segment, vertex1->GetOtherSegment( segment ), InUpdateFlags );
             }
         }
     }
@@ -387,7 +474,8 @@ FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
 
     /*);*/
 
-    if( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TOPOLOGY] )
+    if( ( GetInvalidationFlags().VertexAddedOrRemoved )
+     || ( GetInvalidationFlags().SegmentAddedOrRemoved ) )
     {
         FindChains();
     }
@@ -514,7 +602,8 @@ FOdysseyVectorPath::InvalidateSegment( FOdysseyVectorSegment* iSegment )
         mInvalidatedSegmentList.Add( iSegment );
     }
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorPathInvalidationFlags().SetSegmentAltered()
+                                                     .SetAltered() );
 }
 
 void
@@ -524,8 +613,8 @@ FOdysseyVectorPath::AddVertex( FOdysseyVectorVertex* iVertex )
 
     iVertex->SetOwner( this );
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+    Invalidate( FOdysseyVectorPathInvalidationFlags().SetVertexAddedOrRemoved()
+                                                     .SetAltered() );
 }
 
 void
@@ -546,8 +635,8 @@ FOdysseyVectorPath::RemoveVertex( FOdysseyVectorVertex* iVertex )
         UnselectVertex( iVertex );
     }
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+    Invalidate( FOdysseyVectorPathInvalidationFlags().SetVertexAddedOrRemoved()
+                                                     .SetAltered() );
     //iVertex->SetPath( nullptr );
 }
 
@@ -566,8 +655,8 @@ FOdysseyVectorPath::RemoveAllVertices()
                                return true;
                            } );
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+    Invalidate( FOdysseyVectorPathInvalidationFlags().SetVertexAddedOrRemoved()
+                                                     .SetAltered() );
 }
 
 void
@@ -588,8 +677,8 @@ FOdysseyVectorPath::AddSegment( FOdysseyVectorSegment* iSegment, bool bInvalidat
         iSegment->GetVertex(0)->Invalidate();
         iSegment->GetVertex(1)->Invalidate();
 
-        Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                           .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+        Invalidate( FOdysseyVectorPathInvalidationFlags().SetSegmentAddedOrRemoved()
+                                                         .SetAltered() );
     }
 }
 
@@ -609,8 +698,8 @@ FOdysseyVectorPath::RemoveAllSegments()
     // DO NOT invalidate the segments here, only the path. Otherwise the segment
     // would be added to the list of segments to invalidate BUT the segment does
     // not belong to the path anymore, leading to issues if it has been freed.
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+    Invalidate( FOdysseyVectorPathInvalidationFlags().SetSegmentAddedOrRemoved()
+                                                     .SetAltered() );
 }
 
 void
@@ -626,8 +715,8 @@ FOdysseyVectorPath::RemoveSegment( FOdysseyVectorSegment* iSegment )
     // DO NOT invalidate the segment here, only the path. Otherwise the segment
     // would be added to the list of segments to invalidate BUT the segment does
     // not belong to the path anymore, leading to issues if it has been freed.
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+    Invalidate( FOdysseyVectorPathInvalidationFlags().SetSegmentAddedOrRemoved()
+                                                     .SetAltered() );
 }
 
 void
@@ -1518,7 +1607,7 @@ FOdysseyVectorPath::GetInvalidatedSegmentList()
 }
 
 FOdysseyVectorObject*
-FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
+FOdysseyVectorPath::CopyShape( ECopyFlags InCopyFlags )
 {
     FOdysseyVectorPath* cubicPathCopy = new FOdysseyVectorPath( FString("Cubic Path") );
     TMap<FOdysseyVectorVertex*, FOdysseyVectorVertex*> lookupTable;
@@ -1556,7 +1645,7 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
     {
         if( originalSegment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
-            if( iCopyFlags & COPY_RETOPOLOGY )
+            if( EnumHasAnyFlags( InCopyFlags, ECopyFlags::AsPolyline ) )
             {
                 TArray<FOdysseyVectorFraction>& fractionCache = originalSegment->GetFractionCache();
                 uint32 fractionCount = originalSegment->GetFractionCount();
@@ -1734,7 +1823,7 @@ FOdysseyVectorPath::Merge( FOdysseyVectorPath* iMergedPath
         }
     }
 
-    Update( 0 );
+    Update( EUpdateFlags::None );
 }
 
 void

@@ -173,7 +173,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweeningRow::OnMouseMove ( const FG
                     {
                         mInbetweenerTag->SetInterpolationDirection( direction );
 
-                        mInbetweenerTag->GetOwner()->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+                        mInbetweenerTag->GetOwner()->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
                         CacheDesiredSize( 1.0f /* mLayoutScaleMultiplier */);
                     }
@@ -229,7 +229,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweeningRow::OnMouseButtonUp( const
             }
         }
 
-        vectorLayer->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        vectorLayer->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
         if( cell && cell->IsA<UOdysseyAnimationCellImageVector>())
         {
@@ -239,7 +239,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweeningRow::OnMouseButtonUp( const
             vectorLayer->GetVectorLayer()->RequestRedraw( vectorCell->GetVectorCell(), 0 );
         }
 
-        vectorLayer->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        vectorLayer->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
         if( mUndo )
         {

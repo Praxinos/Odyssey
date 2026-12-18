@@ -9,6 +9,7 @@
 #include "OdysseyVectorJoint.h"
 #include "OdysseyVectorPoint.h"
 #include "OdysseyVectorSection.h"
+#include "OdysseyVectorObjectEnums.h"
 
 #include <blend2d.h>
 #include <Image/Block.h>
@@ -394,7 +395,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
                       , uint64 iDrawingFlags );
         FOdysseyVectorJoint& GetJoint();
         double GetJointLength();
-        uint32 GetFlags();
         void GetHandlePosition( FVector2D iHandlePosition[2] );
         bool HasErasedSectionsOnly();
         void SetOwner( FOdysseyVectorObject* iOwner );
@@ -423,7 +423,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
 
         bool IsInvalidated();
         void Invalidate();
-        void Update( FOdysseyVectorSegment* iPrevSegment, FOdysseyVectorSegment* iSegment, uint32 iUpdateFlags );
+        void Update( FOdysseyVectorSegment* iPrevSegment, FOdysseyVectorSegment* iSegment, EOdysseyVectorUpdateFlags InUpdateFlags );
 
         // a version that does not invalidate the owner
         void SetPositionSilent( FVector2D& iCoords );
@@ -452,7 +452,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         TArray<FSectionLinkInfo> mSectionLinkInfoList;
         TArray<FOdysseyVectorVertex*> mPartnerList;
         FOdysseyVectorObject* mOwner;
-        uint32 mFlags;
+        bool bChained : 1;
+        bool bVisited : 1;
+        bool bSelected : 1;
+        bool bHandleAligned : 1;
+        bool bLocked : 1;
+        bool bInvalidated : 1;
         double mRadius;
         uint32 mID;
 
@@ -463,13 +468,4 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
 
         double mDistanceToNearestVertex;
         FOdysseyVectorVertex* mNearestVertex;
-
-
-    public :
-        static const uint32 CHAINED        = ( 1 << 1 );
-        static const uint32 VISITED        = ( 1 << 2 );
-        static const uint32 SELECTED       = ( 1 << 3 );
-        static const uint32 HANDLE_ALIGNED = ( 1 << 4 );
-        static const uint32 LOCKED         = ( 1 << 5 );
-        static const uint32 INVALIDATED    = ( 1 << 6 );
 };

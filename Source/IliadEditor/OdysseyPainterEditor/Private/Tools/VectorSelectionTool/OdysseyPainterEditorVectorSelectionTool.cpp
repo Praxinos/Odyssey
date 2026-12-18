@@ -19,6 +19,7 @@
 #include "OdysseyVectorGroupPaint.h"
 #include "OdysseyVectorLayer.h"
 #include "OdysseyVectorCell.h"
+#include "OdysseyVectorTagInbetweener.h"
 #include "Undo/OdysseyVectorUndoSelectObject.h"
 #include "Undo/OdysseyVectorUndoSelectVertex.h"
 
@@ -77,7 +78,7 @@ UOdysseyPainterEditorVectorSelectionTool::LoadVector( FOdysseyVectorGroupPaint* 
     uint32 height = GetViewportHeight();
 
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -90,7 +91,7 @@ UOdysseyPainterEditorVectorSelectionTool::UnloadVector( FOdysseyVectorGroupPaint
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -101,19 +102,44 @@ UOdysseyPainterEditorVectorSelectionTool::UnloadVector( FOdysseyVectorGroupPaint
 }
 
 void
-UOdysseyPainterEditorVectorSelectionTool::OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                             , uint32 iUpdateFlags )
+UOdysseyPainterEditorVectorSelectionTool::OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TOPOLOGY] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TOPOLOGY] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_INBETWEENER_SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_INBETWEENER_MATRIX] ) )
+    bool bResetHUD = false;
+
+    FOdysseyVectorObject::Traverse( mWorkingLayer
+                                  , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                  , [ &bResetHUD ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+    {
+        FOdysseyVectorPathInvalidationFlags Flags;
+        Flags.OR( Object->GetInvalidationFlags() );
+
+        if( ( Flags.Transform )
+         || ( Flags.VertexAddedOrRemoved )
+         || ( Flags.SegmentAddedOrRemoved )
+         || ( Flags.Altered ) )
+        {
+            bResetHUD = true;
+
+            return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+        }
+
+        for( FOdysseyVectorTag* Tag : Object->GetInvalidatedTags() )
+        {
+            FOdysseyVectorTagInbetweenerInvalidationFlags InbetweenerTagFlags;
+            InbetweenerTagFlags.OR( Tag->GetInvalidationFlags() );
+
+            if( InbetweenerTagFlags.Matrix )
+            {
+                bResetHUD = true;
+
+                return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+            }
+        }
+
+        return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+    } );
+
+    if( bResetHUD )
     {
         if( mBaseHUD )
         {
@@ -121,9 +147,9 @@ UOdysseyPainterEditorVectorSelectionTool::OnVectorLayerUpdate( const FOdysseyVec
         }
     }
 
-    // will react to OBJECT_SELECTION and CHILD_OBJECT_SELECTION.
+    // will react to Selected.
     // Will also Reset the HUD. the HUD in that case might be reset twice
-    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( iInvalidationFlags, iUpdateFlags );
+    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( InUpdateFlags );
 }
 
 bool
@@ -289,43 +315,40 @@ UOdysseyPainterEditorVectorSelectionTool::OnMouseUpVectorVertexMode( FOdysseyVec
     }
     selectionPath.close();
 
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
+
     // run lambda on object tree
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
-    , [ this
-      , iScene
-      , &selectionPath
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ &selectionPath
       , &objectList
       , &pickedVertexArray
-      , &pickedBucketArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+      , &pickedBucketArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
     {
-        if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) )
+        // all focused object are concerned, as their selection
+        // might be cleared in case no vertex is selected.
+        objectList.Add( object );
+
+        if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
         {
-            // all focused object are concerned, as their selection
-            // might be cleared in case no vertex is selected.
-            objectList.Add( object );
+            FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-            if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-            {
-                FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-
-                path->PickVertex( pickedVertexArray, selectionPath );
-            }
-
-            if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
-            {
-                FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
-
-                // note: bucket selection is invisible to the User. We nevertheless select bucket to be able to move
-                // them with the vertices that are selected in the same area.
-                paintGroup->PickBucket( pickedBucketArray, selectionPath );
-            }
-
-            return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED; // keep traversing
+            path->PickVertex( pickedVertexArray, selectionPath );
         }
 
-        return 0;
+        if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
+        {
+            FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
+
+            // note: bucket selection is invisible to the User. We nevertheless select bucket to be able to move
+            // them with the vertices that are selected in the same area.
+            paintGroup->PickBucket( pickedBucketArray, selectionPath );
+        }
+
+        return FOdysseyVectorObject::ETraversalReturnValue::Continue;
     } );
 
     // needed for valid GUndo pointer
@@ -423,7 +446,7 @@ UOdysseyPainterEditorVectorSelectionTool::OnMouseUpVector( FOdysseyVectorGroupPa
     }
 
     // force redraw
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->ResetHUD( iScene );
 
     //iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );

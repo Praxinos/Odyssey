@@ -5,6 +5,8 @@
 
 #include "CoreMinimal.h"
 #include "Tools/OdysseyPainterEditorTool.h"
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorBaseTool.generated.h"
 
 
@@ -105,6 +107,10 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorBaseTool : public UOdy
 
         TSharedPtr<SOdysseyViewport> GetViewport();
         FOdysseyVectorCell* GetWorkingCell();
+
+        /** The selected trees, or the scene when nothing is selected */
+        void GetSelectedTrees( FOdysseyVectorCell* Cell, TArray<FOdysseyVectorObject*>& SelectedTrees );
+
         uint32 GetViewportWidth();
         uint32 GetViewportHeight();
         FOdysseyVectorGroup* GetWorkingGroup() const;
@@ -144,8 +150,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorBaseTool : public UOdy
         void PopupContextMenu();
         TSharedPtr<SWidget> CreateContextMenu();
         void OnUndoRedo();
-        virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                        , uint32 iUpdateFlags );
+        virtual void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags );
 
 
 

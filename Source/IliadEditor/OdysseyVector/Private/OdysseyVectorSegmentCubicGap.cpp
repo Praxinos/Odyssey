@@ -31,7 +31,7 @@ FOdysseyVectorSegmentCubicGap::HasBaseClass( uint32 iBaseClassID )
 }
 
 void
-FOdysseyVectorSegmentCubicGap::Update( uint32 iUpdateFlags )
+FOdysseyVectorSegmentCubicGap::Update( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
     FOdysseyVectorPath* vertex0Path = static_cast<FOdysseyVectorVertex*>(mPoint[0])->GetOwnerAsPath();
     FOdysseyVectorPath* vertex1Path = static_cast<FOdysseyVectorVertex*>(mPoint[1])->GetOwnerAsPath();
@@ -42,7 +42,7 @@ FOdysseyVectorSegmentCubicGap::Update( uint32 iUpdateFlags )
     BLPoint pt;
 
     // sets mBezier[4]
-    FOdysseyVectorSegmentCubic::Update( iUpdateFlags );
+    FOdysseyVectorSegmentCubic::Update( InUpdateFlags );
 
     FOdysseyVector::MatrixMultiply( paingroupInverseworldMatrix
                                   , vertex0PathWorldMatrix

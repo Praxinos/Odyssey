@@ -11,8 +11,6 @@
 #include <Core/Core.h>
 #include <Image/Block.h>
 
-#include "OdysseyVector.h"
-
 class  FOdysseyVectorObject;
 class  FOdysseyVectorBucket;
 class  FOdysseyVectorPath;

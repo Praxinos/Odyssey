@@ -3,6 +3,8 @@
 
 #include "OdysseyVectorCell.h"
 #include "OdysseyVectorGroupPaint.h"
+#include "OdysseyVectorPath.h"
+#include "OdysseyVectorSegmentCubic.h"
 #include "OdysseyVectorTagInbetweener.h"
 #include "OdysseyVectorLayer.h"
 #include "OdysseyVectorEngine.h"
@@ -58,7 +60,7 @@ FOdysseyVectorCell::ClearObjectSelection()
 
     mSelectedObjectList.Empty();
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetSelected() );
 }
 
 void
@@ -68,7 +70,7 @@ FOdysseyVectorCell::UnselectObject( FOdysseyVectorObject* iVecObj )
 
     mSelectedObjectList.Remove( iVecObj );
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetSelected() );
 }
 
 void
@@ -80,7 +82,7 @@ FOdysseyVectorCell::SelectObject( FOdysseyVectorObject* iVecObj )
 
         mSelectedObjectList.Add( iVecObj );
 
-        Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION) );
+        Invalidate( FOdysseyVectorObjectInvalidationFlags().SetSelected() );
     }
 }
 
@@ -140,9 +142,9 @@ FOdysseyVectorCell::SetPendingRedraw( bool iPendingRedraw )
 }
 
 void
-FOdysseyVectorCell::Update( uint32 iUpdateFlags )
+FOdysseyVectorCell::PostUpdate( EUpdateFlags InUpdateFlags )
 {
-    FOdysseyVectorObject::Update( iUpdateFlags );
+    FOdysseyVectorObject::PostUpdate( InUpdateFlags );
 
     if( GetLayer() )
     {
@@ -212,31 +214,31 @@ FOdysseyVectorCell::SelectAllInSelectionSpace()
 void
 FOdysseyVectorCell::GetSelectedVerticesFromFocusedObjects( TArray<FOdysseyVectorVertex*>& oVertexArray )
 {
-    FOdysseyVectorGroupPaint* scene = GetScene();
+    TArray<FOdysseyVectorObject*> FocusedTrees;
 
-    FOdysseyVectorObject::Traverse(
-        scene
-      , 0
-      , [ scene
-        , this
-        , &oVertexArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+    GetSelectedTrees( FocusedTrees );
+
+    // nothing selected: the whole scene has the focus
+    if( FocusedTrees.IsEmpty() )
+    {
+        FocusedTrees.Add( GetScene() );
+    }
+
+    FOdysseyVectorObject::Traverse( FocusedTrees
+                                  , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+                                  , [ &oVertexArray ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
         {
-            if( ObjectHasFocus( object, traversalFlags ) )
+            if( Object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
             {
-                if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
+                FOdysseyVectorPath* Path = static_cast<FOdysseyVectorPath*>(Object);
+
+                for( FOdysseyVectorVertex* Vertex : Path->GetSelectedVertexList() )
                 {
-                    FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-
-                    for( FOdysseyVectorVertex* vertex : path->GetSelectedVertexList() )
-                    {
-                        oVertexArray.Add( vertex );
-                    }
+                    oVertexArray.Add( Vertex );
                 }
-
-                return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
             }
 
-            return 0;
+            return FOdysseyVectorObject::ETraversalReturnValue::Continue;
         } );
 }
 
@@ -283,100 +285,89 @@ FOdysseyVectorCell::GetSelectedInbetweenerTagList( TArray<FOdysseyVectorTagInbet
 void
 FOdysseyVectorCell::GetFocusedInbetweenerTagList( TArray<FOdysseyVectorTagInbetweener*>& oFocusedInbetweenerTagList )
 {
-    FOdysseyVectorGroupPaint* scene = GetScene();
+    TArray<FOdysseyVectorObject*> FocusedTrees;
 
-    FOdysseyVectorObject::Traverse
-    ( scene
-    , 0
-    , [ this
-      , scene
-      , &oFocusedInbetweenerTagList ]( FOdysseyVectorObject* object
-                                     , uint64 travesalFlags ) -> uint64
-      {
-          if( ObjectHasFocus( object, travesalFlags ) )
-          {
-              FOdysseyVectorTag* tag = object->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
+    GetSelectedTrees( FocusedTrees );
 
-              if( tag )
-              {
-                  FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(tag);
-
-                  oFocusedInbetweenerTagList.Add( inbetweenerTag );
-
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
-              }
-          }
-
-          return 0;
-      } );
-}
-
-bool
-FOdysseyVectorCell::ObjectHasFocus( FOdysseyVectorObject* iObject
-                                  , uint64 iTraversalFlags )
-{
-    if( iObject->IsSelected() )
+    // nothing selected: the whole scene has the focus
+    if( FocusedTrees.IsEmpty() )
     {
-        return true;
+        FocusedTrees.Add( GetScene() );
     }
 
-    if( GetSelectedObjectList().Num() == 0 )
-    {
-        return true;
-    }
+    FOdysseyVectorObject::Traverse( FocusedTrees
+                                  , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+                                  , [ &oFocusedInbetweenerTagList ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+        {
+            FOdysseyVectorTag* Tag = Object->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
-    if( iTraversalFlags & FOdysseyVectorObject::TRAVERSE_PARENT_HASFOCUS )
-    {
-        return true;
-    }
+            if( Tag )
+            {
+                oFocusedInbetweenerTagList.Add( static_cast<FOdysseyVectorTagInbetweener*>(Tag) );
+            }
 
-    return false;
+            return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+        } );
 }
 
 void
-FOdysseyVectorCell::GetFocusedAncestorList( TArray<FOdysseyVectorObject*>& oObjectList )
+FOdysseyVectorCell::AppendSelectedTrees( TArray<FOdysseyVectorObject*>& SelectedTrees )
 {
-    FOdysseyVectorGroupPaint* scene = GetScene();
+    TArray<FOdysseyVectorObject*> Parents;
 
-    FOdysseyVectorObject::Traverse
-    ( scene
-    , 0
-    , [ this
-      , scene
-      , &oObjectList ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
-      {
-          if( ObjectHasFocus( object, traversalFlags ) )
-          {
-              oObjectList.Add( object );
+    SelectedTrees.Reserve( SelectedTrees.Num() + GetSelectedObjectList().Num() );
 
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_IGNORE_CHILDREN;
-          }
+    for( FOdysseyVectorObject* SelectedObject : GetSelectedObjectList() )
+    {
+        if( SelectedObject->HasSelectedAncestor() == false )
+        {
+            Parents.AddUnique( SelectedObject->GetParent() );
+        }
+    }
 
-          return 0;
-      } );
+    // Only the direct children, in stacking order: a parent can be the ancestor of another parent,
+    // a recursive traversal would find the deeper trees twice
+    for( FOdysseyVectorObject* Parent : Parents )
+    {
+        for( FOdysseyVectorObject* Child : Parent->GetChildrenList() )
+        {
+            if( Child->IsSelected() )
+            {
+                SelectedTrees.Add( Child );
+            }
+        }
+    }
+}
+
+void
+FOdysseyVectorCell::GetSelectedTrees( TArray<FOdysseyVectorObject*>& SelectedTrees )
+{
+    SelectedTrees.Empty();
+
+    AppendSelectedTrees( SelectedTrees );
 }
 
 void
 FOdysseyVectorCell::GetFocusedObjectList( TArray<FOdysseyVectorObject*>& oObjectList )
 {
-    FOdysseyVectorGroupPaint* scene = GetScene();
+    TArray<FOdysseyVectorObject*> FocusedTrees;
 
-    FOdysseyVectorObject::Traverse
-    ( scene
-    , 0
-    , [ this
-      , scene
-      , &oObjectList ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
-      {
-          if( ObjectHasFocus( object, traversalFlags ) )
-          {
-              oObjectList.Add( object );
+    GetSelectedTrees( FocusedTrees );
 
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
-          }
+    // nothing selected: the whole scene has the focus
+    if( FocusedTrees.IsEmpty() )
+    {
+        FocusedTrees.Add( GetScene() );
+    }
 
-          return 0;
-      } );
+    FOdysseyVectorObject::Traverse( FocusedTrees
+                                  , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+                                  , [ &oObjectList ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+        {
+            oObjectList.Add( Object );
+
+            return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+        } );
 }
 /*
 void

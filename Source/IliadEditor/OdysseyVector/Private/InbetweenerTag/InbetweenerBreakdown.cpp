@@ -326,8 +326,7 @@ FInbetweenerBreakdown::EaseOut( float iStrength, uint32 iFactor, uint32 iFrom, u
         mChart.GetInbetweenBuffer()[i].SetSpacing( fromSpacing + ( spacing * ( toSpacing - fromSpacing ) ) );
     }
 
-    mInbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                                                    .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    mInbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetCells() );
 }
 
 void
@@ -360,8 +359,7 @@ FInbetweenerBreakdown::EaseIn( float iStrength, uint32 iFactor, uint32 iFrom, ui
         mChart.GetInbetweenBuffer()[i].SetSpacing ( fromSpacing + ( spacing * ( toSpacing - fromSpacing ) ) );
     }
 
-    mInbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING)
-                                                                                    .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
+    mInbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetCells() );
 }
 
 void
@@ -538,10 +536,7 @@ FInbetweenerBreakdown::UpdateMatrix()
 
     BLMatrix2D::invert( drawing->inverseWorldMatrix, drawing->worldMatrix );
 
-    mInbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MATRIX)
-                                                                                    .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS)
-                                                                                    .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_ROUTES)
-                                                                                    .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING) );
+    mInbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetMatrix().SetCells().SetRoutes().SetSpacing() );
 }
 
 void
@@ -623,8 +618,7 @@ FInbetweenerBreakdown::SetTargetDrawingIndex( uint32 iTargetDrawingIndex )
     // the t value fromthe chart, but I don't think it is the best place.
     mInbetweenerTag->UpdateMatrix();
 
-    mInbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                                                    .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BUFFERS ) );
+    mInbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetBuffers() );
 }
 
 FInbetweenerChart*
@@ -718,7 +712,7 @@ FInbetweenerBreakdown::SetTargetVisibility( bool iTargetVisibility )
 {
     bTargetVisibility = iTargetVisibility;
 
-    mInbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    mInbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetCells() );
 }
 
 void

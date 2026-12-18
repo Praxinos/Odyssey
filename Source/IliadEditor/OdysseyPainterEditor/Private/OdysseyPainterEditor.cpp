@@ -1675,7 +1675,7 @@ FOdysseyPainterEditor::BringForward( FOdysseyPainterEditor* iEditor, FOdysseyVec
 
         selectedObject->BringForward();
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
     }
 }
@@ -1705,7 +1705,7 @@ FOdysseyPainterEditor::SendBackward( FOdysseyPainterEditor* iEditor, FOdysseyVec
 
         selectedObject->SendBackward();
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
     }
 }
@@ -1717,7 +1717,13 @@ FOdysseyPainterEditor::ApplyTransformations( FOdysseyPainterEditor* iEditor, FOd
     TArray<FOdysseyVectorObject*> objectList;
 
     // concerns only top-most objects of a branch, including the scene
-    iScene->GetCell()->GetFocusedAncestorList( objectList );
+    iScene->GetCell()->GetSelectedTrees( objectList );
+
+    // nothing selected: the whole scene has the focus
+    if( objectList.IsEmpty() )
+    {
+        objectList.Add( iScene );
+    }
 
     // Backup before, for undoing
     // needed for undos
@@ -1740,7 +1746,7 @@ FOdysseyPainterEditor::ApplyTransformations( FOdysseyPainterEditor* iEditor, FOd
         transformedObject->ApplyTransformations();
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -1783,7 +1789,7 @@ FOdysseyPainterEditor::MakePaintGroup( FOdysseyPainterEditor* iEditor, FOdysseyV
         iScene->GetCell()->ClearObjectSelection();
         iScene->GetCell()->SelectObject( paintGroup );
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
     }
 }
@@ -1829,7 +1835,7 @@ FOdysseyPainterEditor::Ungroup( FOdysseyPainterEditor* iEditor, FOdysseyVectorGr
 
             iScene->UpdateMatrix();
 
-            iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+            iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
             iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
         }
     }
@@ -1859,7 +1865,7 @@ FOdysseyPainterEditor::GroupAndAddInbetweenerTag( FOdysseyPainterEditor* iEditor
     }
 
     // note: updating via Root will request a redraw as well
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -1881,7 +1887,7 @@ FOdysseyPainterEditor::_Group( FOdysseyPainterEditor* iEditor
     TArray<FOdysseyVectorObject*> objectList;
     FOdysseyVectorGroup* group;
 
-    iScene->GetCell()->GetFocusedAncestorList( objectList );
+    iScene->GetCell()->GetSelectedTrees( objectList );
 
     group = FOdysseyVectorObject::GroupObjects( iScene, objectList, objectArray );
 
@@ -1906,7 +1912,7 @@ FOdysseyPainterEditor::_Group( FOdysseyPainterEditor* iEditor
         iScene->GetCell()->ClearObjectSelection();
         iScene->GetCell()->SelectObject( group );
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
     }
 
@@ -1958,7 +1964,7 @@ FOdysseyPainterEditor::Subdivide( FOdysseyPainterEditor* iEditor, FOdysseyVector
     }
     GEditor->EndTransaction();
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
     // request redraw
@@ -2054,7 +2060,7 @@ FOdysseyPainterEditor::ResetView( FOdysseyPainterEditor* iEditor, FOdysseyVector
     iScene->ResetTransform();
     iScene->UpdateMatrix();
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2164,7 +2170,7 @@ FOdysseyPainterEditor::UnalignPointSelection( FOdysseyPainterEditor* iEditor, FO
         vertex->DisableHandleAlignment();
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2207,7 +2213,7 @@ FOdysseyPainterEditor::AlignPointSelection( FOdysseyPainterEditor* iEditor, FOdy
         }
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2258,7 +2264,7 @@ FOdysseyPainterEditor::DeletePointSelection( FOdysseyPainterEditor* iEditor, FOd
         path->GetParent()->RemoveChild( path );
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS ); // updated invalidated objects
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups ); // updated invalidated objects
 
     // needed for valid GUndo pointer
     GEditor->BeginTransaction(LOCTEXT("vector-scene.transaction.delete-point-selection","Delete Point Selection"));
@@ -2311,7 +2317,7 @@ FOdysseyPainterEditor::DeleteObjects( FOdysseyPainterEditor* iEditor, FOdysseyVe
     }
     GEditor->EndTransaction();
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2356,7 +2362,7 @@ FOdysseyPainterEditor::RemoveInbetweenerTag( FOdysseyPainterEditor* iEditor
     }
     GEditor->EndTransaction();
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2405,7 +2411,7 @@ FOdysseyPainterEditor::CommitSelectedInbetweenerTag( FOdysseyPainterEditor* iEdi
         }
         GEditor->EndTransaction();
 
-        iLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iLayer->RequestRedraw( nullptr, 0 );
     }
 }
@@ -2461,7 +2467,7 @@ FOdysseyPainterEditor::AddInbetweenerTag( FOdysseyPainterEditor* iEditor
     }
     GEditor->EndTransaction();
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2561,7 +2567,7 @@ FOdysseyPainterEditor::PasteInbetweenerGrid( FOdysseyPainterEditor* iEditor
                                              , true );
         }
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
         undo->End(); // snpashot after changes
@@ -2628,7 +2634,7 @@ FOdysseyPainterEditor::ResetInbetweenerGrid( FOdysseyPainterEditor* iEditor
             }
         }
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
         undo->End(); // snapshot before changes
@@ -2689,7 +2695,7 @@ FOdysseyPainterEditor::ResetSpacingChart( FOdysseyPainterEditor* iEditor
             }
         }
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
         undo->End(); // snapshot after changes
@@ -2737,7 +2743,7 @@ FOdysseyPainterEditor::ResetInbetweenerTagSpacingChart( FOdysseyPainterEditor* i
 
         // updated invalidated objects.
         // Updating via SharedEnv this will request a redraw as well
-        iLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iLayer->RequestRedraw( nullptr, 0 );
 
         undo->End(); // snapshot after changes
@@ -2753,7 +2759,13 @@ FOdysseyPainterEditor::FlipHorizontal( FOdysseyPainterEditor* iEditor, FOdysseyV
     TArray<FOdysseyVectorObject*> objectList;
 
     // concerns only the top-most selected objects of a branch, including the scene
-    iScene->GetCell()->GetFocusedAncestorList( objectList );
+    iScene->GetCell()->GetSelectedTrees( objectList );
+
+    // nothing selected: the whole scene has the focus
+    if( objectList.IsEmpty() )
+    {
+        objectList.Add( iScene );
+    }
 
     // needed for undos
     GEditor->BeginTransaction(LOCTEXT("vector-scene.transaction.flip-horizontal", "Flip Horizontal"));
@@ -2772,7 +2784,7 @@ FOdysseyPainterEditor::FlipHorizontal( FOdysseyPainterEditor* iEditor, FOdysseyV
 
     FOdysseyVectorObject::FlipObjectsHorizontal( objectList );
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2783,7 +2795,13 @@ FOdysseyPainterEditor::FlipVertical( FOdysseyPainterEditor* iEditor, FOdysseyVec
     TArray<FOdysseyVectorObject*> objectList;
 
     // concerns only the top-most selected objects of a branch, including the scene
-    iScene->GetCell()->GetFocusedAncestorList( objectList );
+    iScene->GetCell()->GetSelectedTrees( objectList );
+
+    // nothing selected: the whole scene has the focus
+    if( objectList.IsEmpty() )
+    {
+        objectList.Add( iScene );
+    }
 
     // needed for undos
     GEditor->BeginTransaction(LOCTEXT("vector-scene.transaction.flip-vertical", "Flip Vertical"));
@@ -2802,7 +2820,7 @@ FOdysseyPainterEditor::FlipVertical( FOdysseyPainterEditor* iEditor, FOdysseyVec
 
     FOdysseyVectorObject::FlipObjectsVertical( objectList );
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2859,7 +2877,7 @@ FOdysseyPainterEditor::ClearColoring( FOdysseyPainterEditor* iEditor, FOdysseyVe
     }
     GEditor->EndTransaction();
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS ); // re-colorize paint group
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups ); // re-colorize paint group
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -2892,7 +2910,7 @@ FOdysseyPainterEditor::DeleteBucket( FOdysseyPainterEditor* iEditor, FOdysseyVec
         GEditor->EndTransaction();
     }
 
-    scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS ); // re-colorize paint group
+    scene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups ); // re-colorize paint group
     scene->GetLayer()->RequestRedraw( nullptr, 0 );
 }
 
@@ -2931,7 +2949,7 @@ FOdysseyPainterEditor::AlterContourWidth( FOdysseyVectorGroupPaint* iScene
 
     //for( )
     // request redraw
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 */
@@ -2966,7 +2984,7 @@ SetBucketPropagation( FOdysseyPainterEditor* iEditor, FOdysseyVectorBucket* iBuc
 
     iBucket->SetPropagated( iPropagate );
 
-    scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    scene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     scene->GetLayer()->RequestRedraw( scene->GetCell(), 0 );
 }
 
@@ -3075,7 +3093,7 @@ FOdysseyPainterEditor::PasteSpacingChart( FOdysseyPainterEditor* iEditor
                 }
             }
 
-            iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+            iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
             iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
             undo->End(); // snapshot after changes
@@ -3191,7 +3209,7 @@ FOdysseyPainterEditor::PasteTransformation( FOdysseyPainterEditor* iEditor, FOdy
         selectedObject->UpdateMatrix();
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -3202,7 +3220,7 @@ FOdysseyPainterEditor::CopyObjects( FOdysseyVectorGroupPaint* iScene )
     TArray<FOdysseyVectorObject*> objectList;
 
     // concerns all objects of a branch but the scene
-    iScene->GetCell()->GetFocusedAncestorList( objectList );
+    iScene->GetCell()->GetSelectedTrees( objectList );
 
     if( objectList.Num() )
     {
@@ -3263,7 +3281,7 @@ FOdysseyPainterEditor::PasteObjects( FOdysseyPainterEditor* iEditor, FOdysseyVec
         iScene->GetCell()->SelectObject( pastedObject );
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -3285,7 +3303,7 @@ FOdysseyPainterEditor::MergeScenes( FOdysseyVectorGroupPaint* iDestinationScene
     }
 
     iDestinationScene->UpdateMatrix();
-    iDestinationScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iDestinationScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iDestinationScene->GetLayer()->RequestRedraw( iDestinationScene->GetCell(), 0 );
 }
 
@@ -3329,7 +3347,7 @@ FOdysseyPainterEditor::RemoveInbetweenerTag( FOdysseyPainterEditor* iEditor
     iLayer->RequestRedraw( nullptr, 0 );
 
     // update UI
-    iLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 }
 
 void
@@ -3400,7 +3418,7 @@ FOdysseyPainterEditor::StitchVertices( FOdysseyPainterEditor* iEditor
         }
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 

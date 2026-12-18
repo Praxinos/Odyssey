@@ -16,10 +16,6 @@ FOdysseyPainterEditorVectorPathDrawingToolHUD::~FOdysseyPainterEditorVectorPathD
 FOdysseyPainterEditorVectorPathDrawingToolHUD::FOdysseyPainterEditorVectorPathDrawingToolHUD( UOdysseyPainterEditorVectorPathDrawingTool* iPathDrawingTool )
     : FOdysseyPainterEditorVectorBaseToolHUD( iPathDrawingTool )
     , mPathDrawingTool( iPathDrawingTool )
-    , mOwnerObject ( "DummyOwnerObject" ) // unused . testing
-    , mVertex { FOdysseyVectorVertex( 0.0f, 0.0f, 0.0f ) // unused . testing
-              , FOdysseyVectorVertex( 0.0f, 0.0f, 0.0f ) } // unused . testing
-    , mCubicSegment ( &mOwnerObject, &mVertex[0], &mVertex[1], true ) // unused . testing
 {
 }
 

@@ -95,7 +95,7 @@ UOdysseyAnimationLayerImageVector::UpdateSharedEnv()
         }
     }
 
-    mVectorLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mVectorLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 //    mVectorLayer->RequestRedraw( nullptr, 0 );
 }
 
@@ -455,7 +455,7 @@ UOdysseyAnimationLayerImageVector::Merge(const TArray<UOdysseyLayer*>& iLayers)
 
         scene->UpdateMatrix();
 
-        scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        scene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     }
 
     mVectorLayer->RequestRedraw( nullptr, 0 );
@@ -749,7 +749,7 @@ UOdysseyAnimationLayerImageVector::CheckBreakdownTargetMap()
         }
     }
 
-    mVectorLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mVectorLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     mVectorLayer->RequestRedraw( nullptr, 0 );
 
     mBreakdownTargetMap.Empty();

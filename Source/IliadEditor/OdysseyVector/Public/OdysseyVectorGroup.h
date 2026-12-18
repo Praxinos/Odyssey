@@ -48,13 +48,13 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroup : public FOdysseyVectorObject
          * @brief Copy this group (for copy-paste operations).
          * @return a newly allocated group.
          */
-        virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags ) override;
+        virtual FOdysseyVectorObject* CopyShape( ECopyFlags InCopyFlags ) override;
 
        /**
          * @brief Update this ellipse (update cached data if any).
          * @param iFlags update flags from the engine.
          */
-        virtual void UpdateShape( uint32 iUpdateFlags ) override;
+        virtual void UpdateShape( EUpdateFlags InUpdateFlags ) override;
 
 
     protected:

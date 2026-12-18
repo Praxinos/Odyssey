@@ -105,7 +105,7 @@ SOdysseyPainterEditorVectorSceneTreeViewRow::OnCheckBoxStateChanged( ECheckBoxSt
         break;
     }
 
-    mItem->GetVectorObject()->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mItem->GetVectorObject()->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     mItem->GetVectorObject()->GetLayer()->RequestRedraw( mItem->GetVectorObject()->GetCell(), 0 );
 
     treeView->BindLayerDelegates();
@@ -334,7 +334,7 @@ SOdysseyPainterEditorVectorSceneTreeViewRow::OnMouseButtonUp( const FGeometry & 
 
     reply = SMultiColumnTableRow::OnMouseButtonUp( MyGeometry, MouseEvent );
 
-    scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    scene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
     // request redraw
     scene->GetLayer()->RequestRedraw( scene->GetCell(), 0 );
@@ -410,7 +410,7 @@ SOdysseyPainterEditorVectorSceneTreeViewRow::OnTextChanged( const FText& InText
 
     mTextBlockWidget.Get()->SetText( FText::FromString( mItem.Get()->GetVectorObject()->GetName() ) );
 
-    itemScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    itemScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     //itemScene->GetLayer()->Notify( FOdysseyPainterEditor::UI_UPDATE_TIMELINE );
 
     //treeView->BindLayerDelegates();
@@ -432,7 +432,7 @@ SOdysseyPainterEditorVectorSceneTreeViewRow::OnDrop( const FGeometry& iGeometry
     // rebuilt while it's processing stuff
     //treeView->UnbindLayerDelegates();
 
-    itemScene->GetCell()->GetFocusedAncestorList( focusedObjectList );
+    itemScene->GetCell()->GetSelectedTrees( focusedObjectList );
 
     GEditor->BeginTransaction(LOCTEXT("vector-scene-tree-view.transaction.drag-drop-object", "Drop Objects"));
     if( GUndo )
@@ -506,7 +506,7 @@ SOdysseyPainterEditorVectorSceneTreeViewRow::OnDrop( const FGeometry& iGeometry
 
     mDropZone = DROPZONE_NONE;
 
-    itemScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    itemScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     itemScene->GetLayer()->RequestRedraw( itemScene->GetCell(), 0 );
 
     //treeView->BindLayerDelegates();

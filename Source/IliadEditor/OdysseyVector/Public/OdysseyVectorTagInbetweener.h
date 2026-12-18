@@ -60,6 +60,48 @@ enum class eInbetweenerInterpolationDirection : int8
     Backward = -1
 };
 
+/** Invalidation flags of the inbetweener tag */
+struct ODYSSEYVECTOR_API FOdysseyVectorTagInbetweenerInvalidationFlags : public FOdysseyVectorTagInvalidationFlags
+{
+    typedef FOdysseyVectorTagInvalidationFlags Super;
+
+public:
+    static const uint32 StaticClass() { return 0xbb1f782f; }; // value is crc32 FOdysseyVectorTagInbetweenerInvalidationFlags
+    virtual uint32 GetClass() override { return StaticClass(); };
+    virtual bool HasBaseClass( uint32 BaseClass ) const override;
+
+public:
+    virtual FOdysseyVectorTagInbetweenerInvalidationFlags& AND( const FOdysseyVectorTagInvalidationFlags& RHS ) override;
+    virtual FOdysseyVectorTagInbetweenerInvalidationFlags& OR( const FOdysseyVectorTagInvalidationFlags& RHS ) override;
+    virtual FOdysseyVectorTagInbetweenerInvalidationFlags& SetAll() override;
+    virtual FOdysseyVectorTagInbetweenerInvalidationFlags& Clear() override;
+    virtual bool HasAny() override;
+
+public:
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetMatrix()            { Matrix            = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetMap()               { Map               = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetBuffers()           { Buffers           = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetSpacing()           { Spacing           = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetGridType()          { GridType          = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetInterpolationType() { InterpolationType = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetCells()             { Cells             = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetRoutes()            { Routes            = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetBreakdownList()     { BreakdownList     = 1; return *this; };
+    FOdysseyVectorTagInbetweenerInvalidationFlags& SetChartHUD()          { ChartHUD          = 1; return *this; };
+
+public:
+    uint32 Matrix            : 1 = 0;
+    uint32 Map               : 1 = 0;
+    uint32 Buffers           : 1 = 0;
+    uint32 Spacing           : 1 = 0;
+    uint32 GridType          : 1 = 0;
+    uint32 InterpolationType : 1 = 0;
+    uint32 Cells             : 1 = 0;
+    uint32 Routes            : 1 = 0;
+    uint32 BreakdownList     : 1 = 0;
+    uint32 ChartHUD          : 1 = 0;
+};
+
 class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
 {
     private:
@@ -183,8 +225,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         void RemoveRoute( FInbetweenerRoute* iRoute );
         void RemoveAllRoutes();
         virtual FOdysseyVectorTagInbetweener* Copy( FOdysseyVectorObject* iDestOwnerObject ) override;
-        virtual void Update( uint32 iUpdateFlags
-                           , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags ) override;
+        virtual void Update( EOdysseyVectorUpdateFlags InUpdateFlags
+                           , const FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags ) override;
+        virtual FOdysseyVectorTagInbetweenerInvalidationFlags& GetInvalidationFlags() override;
         void Commit( TArray<FOdysseyVectorTag*>& oRemovedTagList
                    , TArray<FOdysseyVectorObject*>& oAddedObjectList
                    , TArray<FOdysseyVectorGroupPaint*>& oCommittedSceneList );
@@ -360,7 +403,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorTagInbetweener : public FOdysseyVectorTag
         uint32 mGridNumQuadY;
         eInbetweenerInterpolationType mInterpolationType;
         TArray<FInbetweenerDrawing> mDrawingBuffer;
-        //uint64 mInvalidationFlags;
+        FOdysseyVectorTagInbetweenerInvalidationFlags InvalidationFlags;
         bool bMapAsPolyline;
         bool bWithThickness;
         bool bContiguous;

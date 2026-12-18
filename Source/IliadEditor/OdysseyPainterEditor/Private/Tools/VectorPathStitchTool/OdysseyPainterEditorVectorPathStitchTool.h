@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorPathStitchTool.generated.h"
 
 class FOdysseyPainterEditorVectorPathStitchToolHUD;
@@ -51,8 +53,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathStitchTool : publi
                                       , const FKey& iKey ) override;
         virtual void PropertyChangedVector( FOdysseyVectorGroupPaint* iScene
                                             , const FName& iPropertyName ) override;
-        virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                        , uint32 iUpdateFlags ) override;
+        virtual void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags ) override;
 
     private:
         FOdysseyPainterEditorVectorPathStitchToolHUD* mPathStitchHUD;

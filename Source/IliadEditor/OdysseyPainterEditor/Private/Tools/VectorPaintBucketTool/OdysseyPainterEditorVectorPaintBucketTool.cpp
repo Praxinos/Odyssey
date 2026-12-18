@@ -80,7 +80,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::UnloadVector( FOdysseyVectorGroupPai
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -103,7 +103,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::LoadVector( FOdysseyVectorGroupPaint
     FSlateApplication::Get().SetKeyboardFocus( viewportWidget );
 
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -329,7 +329,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
 
     mOldPointInTexture = FVector2D( iPointInTexture.x, iPointInTexture.y );
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
 }
 
@@ -642,7 +642,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseUpVector( FOdysseyVectorGroup
 
         mPickedBucket = nullptr;
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
         iScene->GetCell()->InvalidateRect();
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
@@ -798,7 +798,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::PasteBucketParam( FOdysseyVectorBuck
     // Note: this will invalidate the engine as well.
     iDestinationBucket->SetPosition_Private( destinationBucketCoords.X, destinationBucketCoords.Y );
 
-    scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    scene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     scene->GetLayer()->RequestRedraw( scene->GetCell(), 0 );
 }
 

@@ -85,13 +85,28 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::Construct( const FArgumen
 }
 
 void
-SOdysseyAnimationLayerImageVectorTimelineInbetweening::OnVectorSceneNotify( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                                          , uint32 iUpdateFlags )
+SOdysseyAnimationLayerImageVectorTimelineInbetweening::OnVectorSceneNotify( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::HIERARCHY] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_HIERARCHY] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_LIST] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_LIST] ) )
+    bool bUpdate = false;
+
+    FOdysseyVectorObject::Traverse( mAnimationLayerImageVector->GetVectorLayer().Get()
+                                  , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                  , [ &bUpdate ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+    {
+        FOdysseyVectorObjectInvalidationFlags Flags = Object->GetInvalidationFlags();
+
+        if( ( Flags.Hierarchy )
+         || ( Flags.Tags ) )
+        {
+            bUpdate = true;
+
+            return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+        }
+
+        return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+    } );
+
+    if( bUpdate )
     {
         Update();
     }
@@ -201,7 +216,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::OnSelectionChanged( TShar
             mAnimationLayerImageVector->GetVectorLayer()->InvalidateCell( cell );
         }
 
-        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mAnimationLayerImageVector->GetVectorLayer()->RequestRedraw( nullptr, 0 );
     }
 
@@ -339,7 +354,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::AddBreakdown()
         }
 
         // Updates and request redraw
-        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mAnimationLayerImageVector->GetVectorLayer()->RequestRedraw( nullptr, 0 );
 
         undo->End(); // record snapshot after change
@@ -400,7 +415,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::RemoveBreakdown()
             }
         }
         // Updates and request redraw
-        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mAnimationLayerImageVector->GetVectorLayer()->RequestRedraw( nullptr, 0 );
 
         undo->End(); // record snapshot after change
@@ -468,7 +483,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::ShowHideTarget()
             //breakdown->GetTargetCell()->GetEngine()->Invalidate(0);
         }
         // Updates and request redraw
-        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mAnimationLayerImageVector->GetVectorLayer()->RequestRedraw( nullptr, 0 );
     }
 
@@ -546,7 +561,7 @@ SOdysseyAnimationLayerImageVectorTimelineInbetweening::ChangeDirection()
     }
 
     // Updates and request redraw
-    mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     mAnimationLayerImageVector->GetVectorLayer()->RequestRedraw( nullptr, 0 );
 
     BindLayerDelegates();

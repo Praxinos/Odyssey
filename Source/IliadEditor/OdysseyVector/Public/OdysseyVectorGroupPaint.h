@@ -12,18 +12,19 @@
 
 #include "OdysseyVectorObject.h"
 #include "OdysseyVectorGroup.h"
-#include "OdysseyVectorSection.h"
-#include "OdysseyVectorSegment.h"
-#include "OdysseyVectorSegmentCubic.h"
-#include "OdysseyVectorSegmentCubicGap.h"
-#include "OdysseyVectorSegmentExtended.h"
-#include "OdysseyVectorPath.h"
-#include "OdysseyVectorVertexIntersection.h"
 
 class FOdysseyVectorSection;
 class FOdysseyVectorIntersection;
 class FOdysseyVectorBucket;
 class FOdysseyVectorCycle;
+class FOdysseyVectorPath;
+class FOdysseyVectorSegment;
+class FOdysseyVectorSegmentCubic;
+class FOdysseyVectorSegmentCubicGap;
+class FOdysseyVectorSegmentExtended;
+class FOdysseyVectorVertex;
+class FOdysseyVectorVertexIntersection;
+struct FExplorationPair;
 
 UENUM(BlueprintType)
 enum class eGapDetectionScheme : uint8
@@ -46,6 +47,43 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         static const uint32 mStaticClass =  0xa5a4b5bd; // value is crc32 FOdysseyVectorGroupPaint
 
     public:
+        // small temporary structure will allow us to alloc the intersection vertices in one go.
+        // for X-Junction
+        struct XRecord
+        {
+            FOdysseyVectorSegment* segment0;
+            FOdysseyVectorSegment* segment1;
+            double segment0T;
+            double segment1T;
+            double x;
+            double y;
+
+            XRecord( double iX
+                   , double iY
+                   , FOdysseyVectorSegment* iSegment0
+                   , double iSegment0T
+                   , FOdysseyVectorSegment* iSegment1
+                   , double iSegment1T );
+        };
+
+        // small temporary structure will allow us to alloc the intersection vertices in one go.
+        // for T-Junction
+        struct TRecord
+        {
+            FOdysseyVectorSegment* segment;
+            double segmentT;
+            double x;
+            double y;
+            FOdysseyVectorVertex* vertex;
+
+            // for T-Junction Gaps
+            TRecord( double iX
+                   , double iY
+                   , FOdysseyVectorSegment* iSegment
+                   , double iSegmentT
+                   , FOdysseyVectorVertex* iVertex );
+        };
+
         static uint32 StaticClass() { return mStaticClass; };
         virtual uint32 GetClass() override { return mStaticClass; };
         virtual bool HasBaseClass( uint32 iBaseClassID ) override;
@@ -61,10 +99,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         FOdysseyVectorGroupPaint( const FString& iName );
 
         /**
-         * @brief Update the shape's cached data e.g.
-         * @param iUpdateFlags
+         * @brief Update the paint group once its children are up to date
+         * @param InUpdateFlags
          */
-        virtual void UpdateShape( uint32 iUpdateFlags ) override;
+        virtual void PostUpdate( EUpdateFlags InUpdateFlags ) override;
 
         /**
          * @brief Update the shape. The matrix transform is done before the call to this function.
@@ -91,7 +129,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
          * @brief Copy the shape to a new object.
          * @return a pointer to  copy of the object
          */
-        virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags ) override;
+        virtual FOdysseyVectorObject* CopyShape( ECopyFlags InCopyFlags ) override;
 
         /**
          * @brief Copy buckets from this PaintGroup to a destination PaintGroup.
@@ -143,7 +181,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
                              , FOdysseyVectorSegment* iSegment1
                              , const FVector2D& iSegment1MinInParentWithTolerance
                              , const FVector2D& iSegment1MaxInParentWithTolerance
-                             , TArray<FOdysseyVectorVertexIntersection::XRecord>& iIntersectionRecordArray );
+                             , TArray<XRecord>& iIntersectionRecordArray );
         void IntersectVertex( FOdysseyVectorVertex* iVertex0
                             , const FVector2D& iPoint0InParent
                             , FOdysseyVectorVertex* iVertex1
@@ -295,8 +333,8 @@ protected:
     // short section are section with length = 0. We have to get rid of them to sanitize the graph
     TArray<FOdysseyVectorSection*> mShortSectionArray;
     // temporarily store intersection info before creating them
-    TArray<FOdysseyVectorVertexIntersection::XRecord> mXIntersectionRecordArray;
-    TArray<FOdysseyVectorVertexIntersection::TRecord> mTIntersectionRecordArray;
+    TArray<XRecord> mXIntersectionRecordArray;
+    TArray<TRecord> mTIntersectionRecordArray;
     // allocated in one go after all intersection info have been gathered.
     TArray<FOdysseyVectorSection> mSectionBuffer;
     TArray<FOdysseyVectorSection> mGapSectionBuffer;
@@ -319,7 +357,7 @@ protected:
     bool bIntersectsCanvas;
     FColor mWireframeColor;
     // the frame canvas path intersects with the canvas
-    FOdysseyVectorPath mCanvasPath;
-    FOdysseyVectorVertex mCanvasVertex[4];
-    FOdysseyVectorSegmentCubic mCanvasSegment[4];
+    FOdysseyVectorPath* mCanvasPath; // owned
+    FOdysseyVectorVertex* mCanvasVertex[4]; // owned by mCanvasPath
+    FOdysseyVectorSegmentCubic* mCanvasSegment[4]; // owned by mCanvasPath
 };

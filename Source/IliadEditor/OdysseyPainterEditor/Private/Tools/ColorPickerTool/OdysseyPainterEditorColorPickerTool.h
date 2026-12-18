@@ -7,8 +7,6 @@
 #include "Tools/OdysseyPainterEditorTool.h"
 #include "OdysseyPaintEngine.h"
 
-#include "OdysseyVector.h"
-
 #include "OdysseyPainterEditorColorPickerTool.generated.h"
 
 class FOdysseyPaintEngine;

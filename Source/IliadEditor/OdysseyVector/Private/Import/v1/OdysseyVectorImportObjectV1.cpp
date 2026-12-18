@@ -230,7 +230,7 @@ FOdysseyVectorImportV1::ReadObjectsDefine( TArray<FOdysseyVectorObject*>& vector
 
                     FOdysseyVectorImportV1::ReadPath( *path, Ar.Tell() + iChunkLen, Ar );
                     // immediately update invalidated segments and updates the path's BBox
-                    path->Update( 0 );
+                    path->Update( FOdysseyVectorObject::EUpdateFlags::None );
                 }
                 break;
 

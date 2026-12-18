@@ -57,38 +57,37 @@ FOdysseyPainterEditorVectorPaintBucketToolHUD::UpdateWorkingPaintgroupList()
     if (!mPaintBucketTool->GetWorkingCell() || !mPaintBucketTool->GetWorkingCell()->GetScene())
         return;
 
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    mPaintBucketTool->GetSelectedTrees( mPaintBucketTool->GetWorkingCell(), SelectedTrees );
+
     FOdysseyVectorObject::Traverse
-    ( mPaintBucketTool->GetWorkingCell()->GetScene()
-    , 0
-    , [ this ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ this ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
         {
-            if( mPaintBucketTool->GetWorkingCell()->ObjectHasFocus( object, traversalFlags ) )
+            if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
             {
-                if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
-                {
-                    FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
+                FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-                    mWorkingPaintgroupList.Add( paintGroup );
-                }
-                else
-                {
-                    FOdysseyVectorGroupPaint* ancestor = static_cast<FOdysseyVectorGroupPaint*>(object->GetAncestorByClass( FOdysseyVectorGroupPaint::StaticClass()
-                                                                                                                          , false
-                                                                                                                          , false ) );
+                mWorkingPaintgroupList.Add( paintGroup );
+            }
+            else
+            {
+                FOdysseyVectorGroupPaint* ancestor = static_cast<FOdysseyVectorGroupPaint*>(object->GetAncestorByClass( FOdysseyVectorGroupPaint::StaticClass()
+                                                                                                                      , false
+                                                                                                                      , false ) );
 
-                    if( ancestor )
+                if( ancestor )
+                {
+                    if( mWorkingPaintgroupList.Contains( ancestor ) == false )
                     {
-                        if( mWorkingPaintgroupList.Contains( ancestor ) == false )
-                        {
-                            mWorkingPaintgroupList.Add( ancestor );
-                        }
+                        mWorkingPaintgroupList.Add( ancestor );
                     }
                 }
-
-                return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
             }
 
-            return 0;
+            return FOdysseyVectorObject::ETraversalReturnValue::Continue;
         } );
 }
 

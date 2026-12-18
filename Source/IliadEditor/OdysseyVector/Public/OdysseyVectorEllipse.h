@@ -64,7 +64,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorEllipse : public FOdysseyVectorPrimitive
          * @brief Copy this ellipse (for copy-paste operations).
          * @return a newly allocated ellipse that looks the same as this ellipse.
          */
-        virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags ) override;
+        virtual FOdysseyVectorObject* CopyShape( ECopyFlags InCopyFlags ) override;
 
        /**
          * @brief Draw this ellipse.
@@ -80,7 +80,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorEllipse : public FOdysseyVectorPrimitive
          * @brief Update this ellipse (update cached data).
          * @param iFlags update flags from the engine.
          */
-        virtual void UpdateShape( uint32 iUpdateFlags ) override;
+        virtual void UpdateShape( EUpdateFlags InUpdateFlags ) override;
 
     protected :
         FOdysseyVectorVertex* mCubicVertex[4];

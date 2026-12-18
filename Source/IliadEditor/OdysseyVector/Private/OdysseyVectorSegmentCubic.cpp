@@ -1357,13 +1357,13 @@ FOdysseyVectorSegmentCubic::BuildOffsetCurves()
 }
 
 void
-FOdysseyVectorSegmentCubic::Update( uint32 iUpdateFlags )
+FOdysseyVectorSegmentCubic::Update( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
     FOdysseyVectorCell* cell = mOwner->GetCell();
     FBox2D previousBBox = mBBox;
     double xmin, ymin, xmax, ymax;
 
-    FOdysseyVectorSegment::Update( iUpdateFlags );
+    FOdysseyVectorSegment::Update( InUpdateFlags );
 
     mBezier[0] = mPoint[0]->GetPosition();
     mBezier[1] = mCtrlPoint[0].GetPosition();
@@ -1394,7 +1394,7 @@ FOdysseyVectorSegmentCubic::Update( uint32 iUpdateFlags )
     {
         if( bAutoFractioned )
         {
-            BuildVariable( iUpdateFlags & FOdysseyVectorObject::UPDATE_NEEDPOLYLINE ? 5 : MINRECURSE
+            BuildVariable( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::NeedPolyline ) ? 5 : MINRECURSE
                          , MAXRECURSE
                          , xmin
                          , ymin
@@ -1419,7 +1419,7 @@ FOdysseyVectorSegmentCubic::Update( uint32 iUpdateFlags )
 
     mBBox = FBox2D( FVector2D( xmin, ymin ), FVector2D( xmax, ymax ) );
 
-    if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_NOINVALIDATERECT ) == 0 )
+    if( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::NoInvalidateRect ) == false )
     {
         // auto invalidation of the region that needs to be redrawn
         if( cell )

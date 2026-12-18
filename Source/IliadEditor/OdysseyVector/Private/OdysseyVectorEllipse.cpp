@@ -49,7 +49,7 @@ FOdysseyVectorEllipse::FOdysseyVectorEllipse( const FString& iName
     mCubicVertex[2]->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
     mCubicVertex[3]->EnableHandleAlignment( FOdysseyVectorVertex::EHandleAlignmentPolicy::None );
 
-    UpdateShape( 0 );
+    UpdateShape( EUpdateFlags::None );
 }
 
 bool
@@ -64,7 +64,7 @@ FOdysseyVectorEllipse::HasBaseClass( uint32 iBaseClassID )
 }
 
 void
-FOdysseyVectorEllipse::UpdateShape( uint32 iUpdateFlags )
+FOdysseyVectorEllipse::UpdateShape( EUpdateFlags InUpdateFlags )
 {
     double ctlDistX = mRadiusX * MAGICRATIO;
     double ctlDistY = mRadiusY * MAGICRATIO;
@@ -91,11 +91,11 @@ FOdysseyVectorEllipse::UpdateShape( uint32 iUpdateFlags )
     mCubicSegment[3]->GetHandle(0)->SetPosition( -mRadiusX,  ctlDistY );
     mCubicSegment[3]->GetHandle(1)->SetPosition( -ctlDistX,  mRadiusY );
 
-    FOdysseyVectorPath::UpdateShape( iUpdateFlags );
+    FOdysseyVectorPath::UpdateShape( InUpdateFlags );
 }
 
 FOdysseyVectorObject*
-FOdysseyVectorEllipse::CopyShape( uint64 iCopyFlags )
+FOdysseyVectorEllipse::CopyShape( ECopyFlags InCopyFlags )
 {
     FOdysseyVectorEllipse* circleCopy = new FOdysseyVectorEllipse( mName
                                                                  , mRadiusX
@@ -134,7 +134,7 @@ FOdysseyVectorEllipse::SetRadius( double iRadiusX, double iRadiusY )
     mRadiusX = iRadiusX;
     mRadiusY = iRadiusY;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 double

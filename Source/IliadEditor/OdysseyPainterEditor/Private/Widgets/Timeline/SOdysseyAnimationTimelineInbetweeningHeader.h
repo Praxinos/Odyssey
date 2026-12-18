@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ListView.h"
+#include "OdysseyVectorObjectEnums.h"
 
 //#include "OdysseyLighttable.h"
 
@@ -47,8 +48,7 @@ class SOdysseyAnimationTimelineInbetweeningHeader
         void RemoveInbetweenerTag();
         void ResetSpacingCharts();
         void Commit();
-        void OnVectorSceneNotify( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                , uint32 iUpdateFlags );
+        void OnVectorSceneNotify( EOdysseyVectorUpdateFlags InUpdateFlags );
         void MapActionsToCommandList();
 
     protected:

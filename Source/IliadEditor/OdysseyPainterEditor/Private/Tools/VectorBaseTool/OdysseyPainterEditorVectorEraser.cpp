@@ -172,9 +172,12 @@ FOdysseyPainterEditorVectorEraser::ParseChainProcessors( FOdysseyVectorPath* InP
     //UE_LOG(LogTemp, Warning, TEXT("Added Segments: %d"), oAddedVertexArray.Num() );
     //UE_LOG(LogTemp, Warning, TEXT("Added Vertices: %d"), oAddedSegmentArray.Num() );
 
-    InPath->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                               .Set(FOdysseyVectorObjectInvalidationFlags::COLOR)
-                                                               .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
+    InPath->Invalidate( FOdysseyVectorPathInvalidationFlags().SetVertexAltered()
+                                                             .SetSegmentAltered()
+                                                             .SetVertexAddedOrRemoved()
+                                                             .SetSegmentAddedOrRemoved()
+                                                             .SetAltered()
+                                                             .SetColor() );
 
     // in split mode the kept parts are in new paths, the original path is removed
     return bSplit || ( ( InPath->GetVertexList().Num() == 0 ) && ( InPath->GetSegmentList().Num() == 0 ) );
@@ -957,7 +960,7 @@ FOdysseyPainterEditorVectorEraser::EraseChainSegments( FOdysseyVectorPath* InPat
         {
             // for better precision when the line has only few fractions. This is slow
             // and will be changed.
-            segment->Update( FOdysseyVectorObject::UPDATE_NEEDPOLYLINE );
+            segment->Update( FOdysseyVectorObject::EUpdateFlags::NeedPolyline );
 
             TArray<FOdysseyVectorFraction>& fractionCache = segment->GetFractionCache();
             FOdysseyVectorVertex* otherVertex = segment->GetOtherVertex( vertex );

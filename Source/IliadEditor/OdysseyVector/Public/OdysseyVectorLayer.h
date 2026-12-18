@@ -49,9 +49,7 @@ class IOdysseyVectorLayer
 class ODYSSEYVECTOR_API FOdysseyVectorLayer : public FOdysseyVectorObject
 {
     public:
-        DECLARE_MULTICAST_DELEGATE_TwoParams( FUpdateDelegate
-                                            , const FOdysseyVectorObjectInvalidationFlags& iLayerInvalidationFlags
-                                            , uint32 iUpdateFlags )
+        DECLARE_MULTICAST_DELEGATE_OneParam( FUpdateDelegate, EOdysseyVectorUpdateFlags InUpdateFlags )
 
     private:
         static const uint32 mStaticClass = 0x442744a7; // value is crc32 FOdysseyVectorLayer
@@ -63,9 +61,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorLayer : public FOdysseyVectorObject
 
         /**
          * @brief Update the object after it was invalidated
-         * @param iUpdateFlags
+         * @param InUpdateFlags
          */
-        virtual void Update( uint32 iUpdateFlags ) override;
+        virtual void Update( EUpdateFlags InUpdateFlags ) override;
 
     public:
         virtual ~FOdysseyVectorLayer();

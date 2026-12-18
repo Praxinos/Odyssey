@@ -12,6 +12,8 @@
 #include "OdysseyVectorObject.h"
 #include "OdysseyVectorPoint.h"
 
+class FOdysseyVectorHandleSegment;
+
 class ODYSSEYVECTOR_API FOdysseyVectorUndoPointPosition : public FOdysseyVectorUndo
 {
     public:

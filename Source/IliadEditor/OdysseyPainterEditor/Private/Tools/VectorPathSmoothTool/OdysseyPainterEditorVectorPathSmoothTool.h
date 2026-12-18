@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorPathSmoothTool.generated.h"
 
 class FOdysseyPainterEditorVectorPathSmoothToolHUD;
@@ -57,8 +59,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathSmoothTool : publi
         virtual bool OnMouseUpVector( FOdysseyVectorGroupPaint* iScene
                                       , const FOdysseyPoint& iPointInTexture
                                       , const FKey& iKey ) override;
-        virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                        , uint32 iUpdateFlags ) override;
+        virtual void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags ) override;
 
     private:
         FOdysseyPainterEditorVectorPathSmoothToolHUD* mPathSmoothHUD;

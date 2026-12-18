@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ListView.h"
+#include "OdysseyVectorObjectEnums.h"
 
 
 //#include "OdysseyLighttable.h"
@@ -60,8 +61,7 @@ class SOdysseyAnimationLayerImageVectorTimelineInbetweening
         void ShowHideTarget();
         void GetSelectedInbetweenerTags( TArray<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList );
         void MapActionsToCommandList();
-        void OnVectorSceneNotify( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                , uint32 iUpdateFlags );
+        void OnVectorSceneNotify( EOdysseyVectorUpdateFlags InUpdateFlags );
         void RemoveInbetweenerTag();
 
         float MousePositionToFrame(float iX) const;

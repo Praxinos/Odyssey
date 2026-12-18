@@ -7,39 +7,6 @@
 #include "OdysseyVectorPath.h"
 #include "OdysseyVector.h"
 
-// for X-Junction Gaps
-FOdysseyVectorVertexIntersection::XRecord::XRecord( double iX
-                                                  , double iY
-                                                  , FOdysseyVectorSegment* iSegment0
-                                                  , double iSegment0T
-                                                  , FOdysseyVectorSegment* iSegment1
-                                                  , double iSegment1T )
-        : segment0 ( iSegment0 )
-        , segment1 ( iSegment1 )
-        , segment0T( iSegment0T )
-        , segment1T( iSegment1T )
-        , x( iX )
-        , y( iY )
-{
-    iSegment0->AddIntersectionSlot();
-    iSegment1->AddIntersectionSlot();
-}
-
-// for T-Junction Gaps
-FOdysseyVectorVertexIntersection::TRecord::TRecord( double iX
-                                                  , double iY
-                                                  , FOdysseyVectorSegment* iSegment
-                                                  , double iSegmentT
-                                                  , FOdysseyVectorVertex* iVertex )
-        : segment( iSegment )
-        , segmentT( iSegmentT )
-        , x( iX )
-        , y( iY )
-        , vertex( iVertex )
-{
-    iSegment->AddIntersectionSlot();
-}
-
 FOdysseyVectorVertexIntersection::~FOdysseyVectorVertexIntersection()
 {
 }

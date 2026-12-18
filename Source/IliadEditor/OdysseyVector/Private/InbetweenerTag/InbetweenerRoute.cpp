@@ -188,11 +188,11 @@ FInbetweenerRoute::GetStepBuffer()
 }
 
 void
-FInbetweenerRoute::Update( uint32 iUpdateFlags
-                         , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags )
+FInbetweenerRoute::Update( EOdysseyVectorUpdateFlags InUpdateFlags
+                         , const FOdysseyVectorTagInbetweenerInvalidationFlags& iTagInvalidationFlags )
 {
-    if( ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_ROUTES] )
-     || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING] ) ) // when chart is modified
+    if( ( iTagInvalidationFlags.Routes )
+     || ( iTagInvalidationFlags.Spacing ) ) // when chart is modified
     {
         for( FInbetweenerTrajectory& trajectory : mTrajectoryBuffer )
         {

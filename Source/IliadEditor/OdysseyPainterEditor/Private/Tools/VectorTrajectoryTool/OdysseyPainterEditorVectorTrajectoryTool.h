@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorTrajectoryTool.generated.h"
 
 struct FInbetweenerInbetween;
@@ -94,8 +96,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorTrajectoryTool : publi
     protected:
         virtual TOptional<FMouseCursor> GetMouseCursorOverride() const override;
 
-        void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                , uint32 iUpdateFlags );
+        void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags );
 
     private:
         FOdysseyPainterEditorVectorTrajectoryToolHUD* mTrajectoryHUD;

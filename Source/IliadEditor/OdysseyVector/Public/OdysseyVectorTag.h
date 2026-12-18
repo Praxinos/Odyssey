@@ -10,12 +10,30 @@
 #include <Image/Block.h>
 #include <mutex>
 
+#include "OdysseyVectorObjectEnums.h"
+
 class FOdysseyVectorObject;
 class FOdysseyVectorGroupPaint;
 class FOdysseyVectorLayer;
 class FOdysseyVectorEngine;
 class FOdysseyVectorCell;
 struct FOdysseyVectorObjectInvalidationFlags;
+
+/** Invalidation flags of a tag, each type of tag derives its own flags */
+struct ODYSSEYVECTOR_API FOdysseyVectorTagInvalidationFlags
+{
+public:
+    static const uint32 StaticClass() { return 0x51d6ff88; }; // value is crc32 FOdysseyVectorTagInvalidationFlags
+    virtual uint32 GetClass() { return StaticClass(); };
+    virtual bool HasBaseClass( uint32 BaseClass ) const;
+
+public:
+    virtual FOdysseyVectorTagInvalidationFlags& AND( const FOdysseyVectorTagInvalidationFlags& RHS );
+    virtual FOdysseyVectorTagInvalidationFlags& OR( const FOdysseyVectorTagInvalidationFlags& RHS );
+    virtual FOdysseyVectorTagInvalidationFlags& SetAll();
+    virtual FOdysseyVectorTagInvalidationFlags& Clear();
+    virtual bool HasAny();
+};
 
 class ODYSSEYVECTOR_API FOdysseyVectorTag
 {
@@ -40,8 +58,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorTag
                          , const FBox2D& iInvalidationArea
                          , double iAncestorsOpacity
                          , uint64 iDrawingFlags ) = 0;
-        virtual void Update( uint32 iUpdateFlags
-                           , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags ) = 0;
+        virtual void Update( EOdysseyVectorUpdateFlags InUpdateFlags
+                           , const FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags ) = 0;
         virtual void UpdateMatrix() = 0;
         virtual void Share( FOdysseyVectorLayer* iSharedEnv );
         virtual void Unshare( FOdysseyVectorLayer* iSharedEnv );
@@ -52,6 +70,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorTag
         virtual FOdysseyVectorTag* Copy( FOdysseyVectorObject* iOwnerObject ) = 0;
 
         FOdysseyVectorObject* GetOwner( );
+
+        /** Invalidate the tag, and add it to its owner's invalidated tags */
+        void Invalidate( const FOdysseyVectorTagInvalidationFlags& InInvalidationFlags );
+
+        virtual FOdysseyVectorTagInvalidationFlags& GetInvalidationFlags() = 0;
+
+        /** Clear the invalidation flags, called by the owner when the update transaction ends */
+        void ClearInvalidation();
 
     protected:
         FOdysseyVectorObject* mOwner;

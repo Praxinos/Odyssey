@@ -27,6 +27,107 @@
 #define M_PI 3.14159265358979323846L
 #endif
 
+bool
+FOdysseyVectorTagInbetweenerInvalidationFlags::HasBaseClass( uint32 BaseClass ) const
+{
+    if( StaticClass() == BaseClass )
+    {
+        return true;
+    }
+
+    return Super::HasBaseClass( BaseClass );
+}
+
+FOdysseyVectorTagInbetweenerInvalidationFlags&
+FOdysseyVectorTagInbetweenerInvalidationFlags::AND( const FOdysseyVectorTagInvalidationFlags& RHS )
+{
+    if( RHS.HasBaseClass( FOdysseyVectorTagInbetweenerInvalidationFlags::StaticClass() ) )
+    {
+        Matrix            &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Matrix;
+        Map               &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Map;
+        Buffers           &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Buffers;
+        Spacing           &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Spacing;
+        GridType          &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).GridType;
+        InterpolationType &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).InterpolationType;
+        Cells             &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Cells;
+        Routes            &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Routes;
+        BreakdownList     &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).BreakdownList;
+        ChartHUD          &= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).ChartHUD;
+    }
+
+    Super::AND( RHS );
+
+    return *this;
+}
+
+FOdysseyVectorTagInbetweenerInvalidationFlags&
+FOdysseyVectorTagInbetweenerInvalidationFlags::OR( const FOdysseyVectorTagInvalidationFlags& RHS )
+{
+    if( RHS.HasBaseClass( FOdysseyVectorTagInbetweenerInvalidationFlags::StaticClass() ) )
+    {
+        Matrix            |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Matrix;
+        Map               |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Map;
+        Buffers           |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Buffers;
+        Spacing           |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Spacing;
+        GridType          |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).GridType;
+        InterpolationType |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).InterpolationType;
+        Cells             |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Cells;
+        Routes            |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).Routes;
+        BreakdownList     |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).BreakdownList;
+        ChartHUD          |= ((FOdysseyVectorTagInbetweenerInvalidationFlags&)RHS).ChartHUD;
+    }
+
+    Super::OR( RHS );
+
+    return *this;
+}
+
+FOdysseyVectorTagInbetweenerInvalidationFlags&
+FOdysseyVectorTagInbetweenerInvalidationFlags::SetAll()
+{
+    Matrix            = 1;
+    Map               = 1;
+    Buffers           = 1;
+    Spacing           = 1;
+    GridType          = 1;
+    InterpolationType = 1;
+    Cells             = 1;
+    Routes            = 1;
+    BreakdownList     = 1;
+    ChartHUD          = 1;
+
+    Super::SetAll();
+
+    return *this;
+}
+
+FOdysseyVectorTagInbetweenerInvalidationFlags&
+FOdysseyVectorTagInbetweenerInvalidationFlags::Clear()
+{
+    Matrix            = 0;
+    Map               = 0;
+    Buffers           = 0;
+    Spacing           = 0;
+    GridType          = 0;
+    InterpolationType = 0;
+    Cells             = 0;
+    Routes            = 0;
+    BreakdownList     = 0;
+    ChartHUD          = 0;
+
+    Super::Clear();
+
+    return *this;
+}
+
+bool
+FOdysseyVectorTagInbetweenerInvalidationFlags::HasAny()
+{
+    return Matrix || Map || Buffers || Spacing || GridType
+        || InterpolationType || Cells || Routes || BreakdownList || ChartHUD
+        || Super::HasAny();
+}
+
 FOdysseyVectorTagInbetweener::~FOdysseyVectorTagInbetweener()
 {
     mRouteList.RemoveAll( []( FInbetweenerRoute* route )
@@ -201,10 +302,10 @@ FOdysseyVectorTagInbetweener::Map()
 
     FOdysseyVectorObject::Traverse
     ( mOwner
-    , 0
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
     , [ this
       , &paintgroupCount
-      , &pathCount ]( FOdysseyVectorObject* object, uint64 travesalFlags ) -> uint64
+      , &pathCount ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
           FOdysseyVectorTag* objectInbetweenerTag = object->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
@@ -214,22 +315,22 @@ FOdysseyVectorTagInbetweener::Map()
               {
                   pathCount++;
 
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+                  return FOdysseyVectorObject::ETraversalReturnValue::Continue;
               }
 
               if( object->GetClass() == FOdysseyVectorGroupPaint::StaticClass() )
               {
                   paintgroupCount++;
 
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+                  return FOdysseyVectorObject::ETraversalReturnValue::Continue;
               }
           }
           else
           {
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_IGNORE_CHILDREN;
+              return FOdysseyVectorObject::ETraversalReturnValue::IgnoreChildren;
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     mInterpolatedPathBuffer.Reserve( pathCount );
@@ -238,8 +339,8 @@ FOdysseyVectorTagInbetweener::Map()
 
     FOdysseyVectorObject::Traverse
     ( mOwner
-    , 0
-    , [ this ]( FOdysseyVectorObject* object, uint64 travesalFlags ) -> uint64
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ this ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
           FOdysseyVectorTag* objectInbetweenerTag = object->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
@@ -254,10 +355,10 @@ FOdysseyVectorTagInbetweener::Map()
                   // resulting in a inifinite loop.
                   path->UpdateShape( // force minimum segment subdivision (important for being able to deform
                                      // straight segments
-                                     FOdysseyVectorObject::UPDATE_NEEDPOLYLINE
+                                     FOdysseyVectorObject::EUpdateFlags::NeedPolyline
                                      // passing FORCe will force the update of all segments. We cannot call InvalidateallSegments()
                                      // because this is an Update process and it should not call an Invalidate process.
-                                   | FOdysseyVectorObject::UPDATE_FORCE );
+                                   | FOdysseyVectorObject::EUpdateFlags::Force );
 
                   mInterpolatedPathBuffer.Emplace( this
                                                  , path
@@ -265,7 +366,7 @@ FOdysseyVectorTagInbetweener::Map()
 
                   mInterpolatedObjectArray.Add( &mInterpolatedPathBuffer.Last() );
 
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+                  return FOdysseyVectorObject::ETraversalReturnValue::Continue;
               }
 
               if( object->GetClass() == FOdysseyVectorGroupPaint::StaticClass() )
@@ -277,15 +378,15 @@ FOdysseyVectorTagInbetweener::Map()
 
                   mInterpolatedObjectArray.Add( &mInterpolatedGroupPaintBuffer.Last() );
 
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+                  return FOdysseyVectorObject::ETraversalReturnValue::Continue;
               }
           }
           else
           {
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_IGNORE_CHILDREN;
+              return FOdysseyVectorObject::ETraversalReturnValue::IgnoreChildren;
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     /* Map on first grid */
@@ -366,7 +467,7 @@ FOdysseyVectorTagInbetweener::SetInterpolationDirection( eInbetweenerInterpolati
 
     mInterpolationDirection = iDirection;
 
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetCells() );
 }
 
 bool
@@ -382,9 +483,7 @@ FOdysseyVectorTagInbetweener::AddRoute( FInbetweenerRoute* iRoute )
 
     iRoute->SetInbetweenerTag( this );
 
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_ROUTES )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetRoutes().SetSpacing().SetCells() );
 }
 
 void
@@ -394,8 +493,7 @@ FOdysseyVectorTagInbetweener::RemoveRoute( FInbetweenerRoute* iRoute )
 
     iRoute->SetInbetweenerTag( nullptr );
 
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetCells() );
 }
 
 void
@@ -403,8 +501,7 @@ FOdysseyVectorTagInbetweener::RemoveAllRoutes()
 {
     mRouteList.Empty();
 
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetCells() );
 }
 
 FInbetweenerRoute*
@@ -468,7 +565,7 @@ FOdysseyVectorTagInbetweener::SetWithThickness( bool iWithThickness )
 {
     bWithThickness = iWithThickness;
 
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetCells() );
 }
 
 bool
@@ -482,8 +579,7 @@ FOdysseyVectorTagInbetweener::SetMapAsPolyline( bool iMapAsPolyline )
 {
     bMapAsPolyline = iMapAsPolyline;
 
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetMap().SetCells() );
 }
 
 const FColor&
@@ -564,7 +660,7 @@ FOdysseyVectorTagInbetweener::ResetLayout( bool iFreeMemNow )
 
     ChainBreakdowns();
 
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BREAKDOWN_LIST ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetBreakdownList() );
 }
 
 void
@@ -724,7 +820,7 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
 
         // Invalidation might trigger a redrawing. It must be done outside the mutex locking mechanism
         // because redrawing will also lock the mutex.
-        GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BREAKDOWN_LIST) );
+        Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetBreakdownList() );
 
         return newBreakdown;
     }
@@ -746,7 +842,7 @@ FOdysseyVectorTagInbetweener::AddBreakdown( FInbetweenerBreakdown* iNewBreakdown
 
         // Invalidation might trigger a redrawing. It must be done outside the mutex locking mechanism
         // because redrawing will also lock the mutex.
-        mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BREAKDOWN_LIST ) );
+        Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetBreakdownList() );
 
         mOwner->UnlockDrawing();
 
@@ -890,7 +986,7 @@ FOdysseyVectorTagInbetweener::RemoveBreakdown( FInbetweenerBreakdown* iBreakdown
 
     // Invalidation might trigger a redrawing. It must be done outside the mutex locking mechanism
     // because redrawing will also lock the mutex.
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BREAKDOWN_LIST) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetBreakdownList() );
 }
 
 void
@@ -1046,10 +1142,7 @@ FOdysseyVectorTagInbetweener::Added()
         breakdown->GetGrid()->Make( true );
     }
 */
-    mOwner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_ROUTES )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                               .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetMap().SetRoutes().SetSpacing().SetCells() );
 
     RedrawCells();
 }
@@ -1062,19 +1155,61 @@ FOdysseyVectorTagInbetweener::Removed()
     RedrawCells();
 }
 
-void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
-                                         , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags )
+FOdysseyVectorTagInbetweenerInvalidationFlags&
+FOdysseyVectorTagInbetweener::GetInvalidationFlags()
 {
+    return InvalidationFlags;
+}
+
+void FOdysseyVectorTagInbetweener::Update( EOdysseyVectorUpdateFlags InUpdateFlags
+                                         , const FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags )
+{
+    // the path flags of the owner, if it is a path
+    FOdysseyVectorPathInvalidationFlags OwnerInvalidationFlags;
+    OwnerInvalidationFlags.OR( iOwnerInvalidationFlags );
+
     if( ( bShared == true )
-     && ( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_NOINBETWEENING ) == 0 ) )
+     && ( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::NoInbetweening ) == false ) )
     {
-        if( ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::HIERARCHY]      )
-         || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE]          )
-         || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TOPOLOGY]       )
-         || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_LIST] )
-         || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TOPOLOGY] )
-         || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE]    )
-         || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_MATRIX]   ) )
+        bool bChildrenAlterGrids = false;
+        bool bChildrenAlterMap = false;
+
+        // what changed below the owner, the traversal stops as soon as both are known
+        FOdysseyVectorObject::Traverse( mOwner->GetInvalidatedChildren()
+                                      , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                      , [ &bChildrenAlterGrids, &bChildrenAlterMap ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+            {
+                FOdysseyVectorPathInvalidationFlags Flags;
+                Flags.OR( Object->GetInvalidationFlags() );
+
+                if( ( Flags.Tags )
+                 || ( Flags.VertexAddedOrRemoved )
+                 || ( Flags.SegmentAddedOrRemoved )
+                 || ( Flags.Altered    ) )
+                {
+                    bChildrenAlterGrids = true;
+                    bChildrenAlterMap = true;
+                }
+
+                if( Flags.Transform )
+                {
+                    bChildrenAlterGrids = true;
+                }
+
+                if( Flags.Color ) // for buckets
+                {
+                    bChildrenAlterMap = true;
+                }
+
+                return ( bChildrenAlterGrids && bChildrenAlterMap ) ? FOdysseyVectorObject::ETraversalReturnValue::Stop
+                                                                    : FOdysseyVectorObject::ETraversalReturnValue::Continue;
+            } );
+
+        if( ( OwnerInvalidationFlags.Hierarchy      )
+         || ( OwnerInvalidationFlags.Altered          )
+         || ( OwnerInvalidationFlags.VertexAddedOrRemoved )
+         || ( OwnerInvalidationFlags.SegmentAddedOrRemoved )
+         || ( bChildrenAlterGrids ) )
         {
             for( FInbetweenerBreakdown* breakdown : mBreakdownList )
             {
@@ -1085,36 +1220,34 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
                 breakdown->GetGrid()->Make( targetGeometry, false );
 
                 // calling Invalidate make trigger a call to draw and this would block due to the mutexes.
-                iOwnerInvalidationFlags.Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP );
+                InvalidationFlags.SetMap();
             }
         }
 
-        if(    ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BREAKDOWN_LIST] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::HIERARCHY] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TOPOLOGY] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::COLOR] ) // for buckets
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_LIST] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TOPOLOGY] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE] )
-            || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_COLOR] ) ) // for buckets
+        if(    ( InvalidationFlags.Map )
+            || ( InvalidationFlags.BreakdownList )
+            || ( OwnerInvalidationFlags.Hierarchy )
+            || ( OwnerInvalidationFlags.VertexAddedOrRemoved )
+            || ( OwnerInvalidationFlags.SegmentAddedOrRemoved )
+            || ( OwnerInvalidationFlags.Altered )
+            || ( OwnerInvalidationFlags.Color ) // for buckets
+            || ( bChildrenAlterMap ) )
         {
             // map object to the first grid
             Map();
 
-            iOwnerInvalidationFlags.Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BUFFERS )
-                                    // if the map is invalidated, we'll need to run ARAP precompute
-                                   .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP );
+            InvalidationFlags.SetBuffers()
+                             // if the map is invalidated, we'll need to run ARAP precompute
+                             .SetMap();
         }
 
         // will update grids' BBoxes (needed for transform HUD and discarding of unused quads in ARAP grids)
         for( FInbetweenerBreakdown* breakdown : mBreakdownList )
         {
-            breakdown->GetGrid()->UpdateBBox( iUpdateFlags, iOwnerInvalidationFlags );
+            breakdown->GetGrid()->UpdateBBox( InUpdateFlags, InvalidationFlags );
         }
 
-        if( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BUFFERS] )
+        if( InvalidationFlags.Buffers )
         {
             // alloc position for points at each interpolation step
             AllocBuffers();
@@ -1130,14 +1263,14 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
             FInbetweenerChart::Inbetween* inbetween = &breakdown->GetChart()->GetInbetweenBuffer().Last();
 
             // Precompute ARAP interpolation after the grid and routes have been updated
-            if( ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_INTERPOLATIONTYPE] )
-             || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_GRIDTYPE] )
-             || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING] )
-             || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP] ) )
+            if( ( InvalidationFlags.InterpolationType )
+             || ( InvalidationFlags.GridType )
+             || ( InvalidationFlags.Spacing )
+             || ( InvalidationFlags.Map ) )
             {
                 if( breakdown->GetInbetweenerTag()->GetInterpolationType() == eInbetweenerInterpolationType::ARAP )
                 {
-                    breakdown->GetGrid()->UpdateCenterOfMass( iUpdateFlags, iOwnerInvalidationFlags );
+                    breakdown->GetGrid()->UpdateCenterOfMass( InUpdateFlags, InvalidationFlags );
                     breakdown->GetGrid()->PrecomputeARAPInterpolation();
                 }
 
@@ -1149,7 +1282,7 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
         }
 
         // Update chart HUDs
-        if( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CHARTHUD] )
+        if( InvalidationFlags.ChartHUD )
         {
             // Per-breakdown chart
             for( FInbetweenerBreakdown* breakdown : mBreakdownList )
@@ -1163,7 +1296,7 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
 
         for( FInbetweenerRoute* route : mRouteList )
         {
-            route->Update( iUpdateFlags, iOwnerInvalidationFlags );
+            route->Update( InUpdateFlags, InvalidationFlags );
         }
 
         // TODO: Transform interpolation
@@ -1171,13 +1304,13 @@ void FOdysseyVectorTagInbetweener::Update( uint32 iUpdateFlags
         InterpolateTransform();
         InterpolateDeform();
 
-        //if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_INTERACTIVE ) == 0 )
+        //if( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::Interactive ) == false )
         //{
         //    mInvalidationFlags = 0;
         //}
     }
 
-    if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_INTERACTIVE ) == 0 )
+    if( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::Interactive ) == false )
     {
         RedrawCells();
     }
@@ -1825,10 +1958,10 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                 handle1->SetPositionSilent( interpolatedPointGeometryBuffer[interpolatedPoint[2]->mIndex].position );
                 vertex1->SetPositionSilent( interpolatedPointGeometryBuffer[interpolatedPoint[3]->mIndex].position );
 
-                interpolatedSegment.GetOriginalSegment()->Update( FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
+                interpolatedSegment.GetOriginalSegment()->Update( FOdysseyVectorObject::EUpdateFlags::NoInvalidateRect );
 
-                vertex0->Update( prevSegment, segment, FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
-                vertex1->Update( segment, nextSegment, FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
+                vertex0->Update( prevSegment, segment, FOdysseyVectorObject::EUpdateFlags::NoInvalidateRect );
+                vertex1->Update( segment, nextSegment, FOdysseyVectorObject::EUpdateFlags::NoInvalidateRect );
             }
         }
 
@@ -1866,10 +1999,10 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                 handle1->SetPositionSilent( interpolatedPoint[2]->GetOriginalPosition() );
                 vertex1->SetPositionSilent( interpolatedPoint[3]->GetOriginalPosition() );
 
-                interpolatedSegment.GetOriginalSegment()->Update( FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
+                interpolatedSegment.GetOriginalSegment()->Update( FOdysseyVectorObject::EUpdateFlags::NoInvalidateRect );
 
-                vertex0->Update( prevSegment, segment, FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
-                vertex1->Update( segment, nextSegment, FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
+                vertex0->Update( prevSegment, segment, FOdysseyVectorObject::EUpdateFlags::NoInvalidateRect );
+                vertex1->Update( segment, nextSegment, FOdysseyVectorObject::EUpdateFlags::NoInvalidateRect );
             }
         }
     }
@@ -1900,7 +2033,7 @@ FOdysseyVectorTagInbetweener::SetConstantWidth( bool iConstantWidth )
 {
     bConstantWidth = iConstantWidth;
 
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetCells() );
 }
 
 bool
@@ -2006,8 +2139,7 @@ FOdysseyVectorTagInbetweener::MoveInbetween( FInbetweenerChart::Inbetween* iInbe
         }
     }
 
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_ROUTES)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetRoutes().SetSpacing() );
 }
 
 
@@ -2032,7 +2164,7 @@ FOdysseyVectorTagInbetweener::ResetGrid()
         breakdown->GetGrid()->Make( true );
     }
 
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetMap() );
 }
 
 eInbetweenerGridType
@@ -2089,10 +2221,7 @@ FOdysseyVectorTagInbetweener::SetGrid( eInbetweenerGridType iGridType
         breakdown->GetGrid()->Make( true );
     }
 
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_GRIDTYPE)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetMap().SetSpacing().SetGridType().SetCells() );
 }
 
 void
@@ -2118,9 +2247,7 @@ FOdysseyVectorTagInbetweener::SetGridNumQuad( uint32 iGridNumQuadX
                                   , true );
     }
 
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetMap().SetSpacing().SetCells() );
 }
 
 void
@@ -2144,9 +2271,7 @@ FOdysseyVectorTagInbetweener::SetGridNumQuad( uint32 iGridNumQuadX
         breakdown->GetGrid()->Make( true );
     }
 
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MAP)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetMap().SetSpacing().SetCells() );
 }
 
 bool
@@ -2194,7 +2319,7 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                     TArray<FOdysseyVectorObject*> newObjectList;
 
                     // change vertices coords before copying the object
-                    TFunction<uint64(FOdysseyVectorObject*,uint64)> preProcess = [ this, drawingIndex ]( FOdysseyVectorObject* vectorObject, uint64 copyFlags ) -> uint64
+                    TFunction<FOdysseyVectorObject::ECopyFlags(FOdysseyVectorObject*,FOdysseyVectorObject::ECopyFlags)> preProcess = [ this, drawingIndex ]( FOdysseyVectorObject* vectorObject, FOdysseyVectorObject::ECopyFlags copyFlags ) -> FOdysseyVectorObject::ECopyFlags
                     {
                         FOdysseyVectorTag* tag = vectorObject->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
@@ -2210,11 +2335,11 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
 
                             if( inbetweenerTag->GetMapAsPolyline() )
                             {
-                                copyFlags |= FOdysseyVectorObject::COPY_RETOPOLOGY;
+                                copyFlags |= FOdysseyVectorObject::ECopyFlags::AsPolyline;
                             }
                             else
                             {
-                                copyFlags &= (~FOdysseyVectorObject::COPY_RETOPOLOGY);
+                                copyFlags &= ~FOdysseyVectorObject::ECopyFlags::AsPolyline;
                             }
 
                             for( FInterpolatedGroupPaint& interpolatedGroupPaint : inbetweenerTag->mInterpolatedGroupPaintBuffer )
@@ -2317,11 +2442,11 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                         return copyFlags;
                     };
 
-                    TFunction<uint64(FOdysseyVectorObject*,FOdysseyVectorObject*,uint64)> postProcess = [ drawingIndex
+                    TFunction<FOdysseyVectorObject::ECopyFlags(FOdysseyVectorObject*,FOdysseyVectorObject*,FOdysseyVectorObject::ECopyFlags)> postProcess = [ drawingIndex
                                                                                                         , preProcess
                                                                                                         , &newObjectList ]( FOdysseyVectorObject* sourceObject
                                                                                                                           , FOdysseyVectorObject* objectCopy
-                                                                                                                          , uint64 copyFlags ) -> uint64
+                                                                                                                          , FOdysseyVectorObject::ECopyFlags copyFlags ) -> FOdysseyVectorObject::ECopyFlags
                     {
                         FOdysseyVectorTag* tag = sourceObject->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
@@ -2399,11 +2524,11 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                             }
                         }
 
-                        return 0;
+                        return FOdysseyVectorObject::ECopyFlags::None;
                     };
 
                     FOdysseyVectorGroupPaint* inbetweenScene = inbetweenCell->GetScene();
-                    FOdysseyVectorObject* copiedObject = mOwner->Copy( FOdysseyVectorObject::COPY_NOTAG
+                    FOdysseyVectorObject* copiedObject = mOwner->Copy( FOdysseyVectorObject::ECopyFlags::IgnoreTags
                                                                      , preProcess
                                                                      , postProcess );
                     BLMatrix2D conversionMatrix = inbetweenScene->GetInverseWorldMatrix();
@@ -2447,7 +2572,7 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                     inbetweenScene->AppendChild( copiedObject );
                     inbetweenScene->UpdateMatrix();
 
-                    //inbetweenScene->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+                    //inbetweenScene->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
                 }
             }
         }
@@ -2475,7 +2600,5 @@ FOdysseyVectorTagInbetweener::SetInterpolationType( eInbetweenerInterpolationTyp
 
     mInterpolationType = iInterpolationType;
 
-    GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_INTERPOLATIONTYPE)
-                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
+    Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetInterpolationType().SetCells() );
 }

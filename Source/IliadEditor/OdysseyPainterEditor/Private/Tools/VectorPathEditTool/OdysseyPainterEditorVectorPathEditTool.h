@@ -118,8 +118,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorPathEditTool : public 
         virtual bool OnMouseUpVector( FOdysseyVectorGroupPaint* iScene
                                       , const FOdysseyPoint& iPointInTexture
                                       , const FKey& iKey ) override;
-        virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                        , uint32 iUpdateFlags ) override;
+        virtual void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags ) override;
 
     private:
         uint64 OnMouseUpCutPaths( FOdysseyVectorGroupPaint* iScene

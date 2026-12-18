@@ -37,7 +37,4 @@ class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorVectorPathDrawingToolHUD : p
         double mY;
         TArray<FOdysseyVectorPoint*> mStitchedPointArray;
         UOdysseyPainterEditorVectorPathDrawingTool* mPathDrawingTool;
-        FOdysseyVectorObject mOwnerObject;
-        FOdysseyVectorVertex mVertex[2];
-        FOdysseyVectorSegmentCubic mCubicSegment;
 };

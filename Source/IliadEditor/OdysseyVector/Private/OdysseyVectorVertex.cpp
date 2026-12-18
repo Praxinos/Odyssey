@@ -19,7 +19,12 @@ FOdysseyVectorVertex::FOdysseyVectorVertex( double iX, double iY, double iRadius
     : FOdysseyVectorPoint( iX, iY )
     , mJoint( this )
     , mOwner ( nullptr )
-    , mFlags( 0 )
+    , bChained( false )
+    , bVisited( false )
+    , bSelected( false )
+    , bHandleAligned( false )
+    , bLocked( false )
+    , bInvalidated( false )
     , mRadius ( iRadius )
     , mNearestSegment( nullptr )
     , mNearestVertex( nullptr )
@@ -692,7 +697,7 @@ FOdysseyVectorVertex::GetRadius()
 void
 FOdysseyVectorVertex::SetRadius( double iRadius )
 {
-    if( ( mFlags & LOCKED ) == 0 )
+    if( bLocked == false )
     {
         // quickfix. sometimes intbetweenerTag functions pass a negative radius
         // when the shape is committed but I don't know why.
@@ -705,7 +710,7 @@ FOdysseyVectorVertex::SetRadius( double iRadius )
 void
 FOdysseyVectorVertex::Update( FOdysseyVectorSegment* iPrevSegment
                             , FOdysseyVectorSegment* iSegment
-                            , uint32 iUpdateFlags )
+                            , EOdysseyVectorUpdateFlags InUpdateFlags )
 {
     FOdysseyVectorCell* cell = mOwner->GetCell();
     FBox2D previousBBox = mJoint.GetBBox( false );
@@ -713,9 +718,9 @@ FOdysseyVectorVertex::Update( FOdysseyVectorSegment* iPrevSegment
     // update joint
     MakeJoint( iPrevSegment, iSegment );
 
-    mFlags &= (~INVALIDATED);
+    bInvalidated = false;
 
-    if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_NOINVALIDATERECT ) == 0 )
+    if( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::NoInvalidateRect ) == false )
     {
         // auto invalidation of the region that needs to be redrawn
         if( cell )
@@ -728,7 +733,7 @@ FOdysseyVectorVertex::Update( FOdysseyVectorSegment* iPrevSegment
 void
 FOdysseyVectorVertex::Invalidate()
 {
-    mFlags |= INVALIDATED;
+    bInvalidated = true;
 
     InvalidateSegments();
 }
@@ -736,32 +741,25 @@ FOdysseyVectorVertex::Invalidate()
 bool
 FOdysseyVectorVertex::IsInvalidated()
 {
-    return ( mFlags & INVALIDATED ) ? true : false;
+    return bInvalidated;
 }
 
 bool
 FOdysseyVectorVertex::IsLocked()
 {
-    return ( mFlags & LOCKED ) ? true : false;
+    return bLocked;
 }
 
 void
 FOdysseyVectorVertex::SetLocked( bool iIsLocked )
 {
-    if( iIsLocked == true )
-    {
-        mFlags |= LOCKED;
-    }
-    else
-    {
-        mFlags &= (~LOCKED);
-    }
+    bLocked = iIsLocked;
 }
 
 void
 FOdysseyVectorVertex::SetPosition_Private( double iX, double iY )
 {
-    if( ( mFlags & LOCKED ) == 0 )
+    if( bLocked == false )
     {
         FOdysseyVectorPoint::SetPosition_Private( iX, iY );
 
@@ -892,39 +890,25 @@ GenerateSegmentID( FOdysseyVectorSegment* iSegment, FOdysseyVectorVertex* iP0, F
 void
 FOdysseyVectorVertex::SetSelected( bool iSelected )
 {
-    if( iSelected == true )
-    {
-        mFlags |= SELECTED;
-    }
-    else
-    {
-        mFlags &= (~SELECTED);
-    }
+    bSelected = iSelected;
 }
 
 bool
 FOdysseyVectorVertex::IsSelected()
 {
-    return ( mFlags & SELECTED ) ? true : false;
+    return bSelected;
 }
 
 void
 FOdysseyVectorVertex::SetChained( bool iChained )
 {
-    if( iChained == true )
-    {
-        mFlags |= CHAINED;
-    }
-    else
-    {
-        mFlags &= (~CHAINED);
-    }
+    bChained = iChained;
 }
 
 bool
 FOdysseyVectorVertex::IsChained()
 {
-    return ( mFlags & CHAINED ) ? true : false;
+    return bChained;
 }
 
 void
@@ -957,7 +941,7 @@ FOdysseyVectorVertex::EnableHandleAlignment( EHandleAlignmentPolicy iHandleAlign
 {
     AlignHandles( iHandleAlignmentPolicy );
 
-    mFlags |= HANDLE_ALIGNED;
+    bHandleAligned = true;
 
     Invalidate();
 }
@@ -965,7 +949,7 @@ FOdysseyVectorVertex::EnableHandleAlignment( EHandleAlignmentPolicy iHandleAlign
 void
 FOdysseyVectorVertex::DisableHandleAlignment()
 {
-    mFlags &= (~HANDLE_ALIGNED);
+    bHandleAligned = false;
 
     Invalidate();
 }
@@ -973,10 +957,10 @@ FOdysseyVectorVertex::DisableHandleAlignment()
 void
 FOdysseyVectorVertex::AlignHandles( EHandleAlignmentPolicy iHandleAlignmentPolicy )
 {
-    uint32 savedFlags = mFlags;
+    bool bWasHandleAligned = bHandleAligned;
 
     // a handle moved while the vertex is aligned drags the other one: clear the flag while both are set
-    mFlags &= (~HANDLE_ALIGNED);
+    bHandleAligned = false;
 
     if( ( mSegmentList.Num() == 2 ) && ( iHandleAlignmentPolicy != EHandleAlignmentPolicy::None ) )
     {
@@ -1031,39 +1015,26 @@ FOdysseyVectorVertex::AlignHandles( EHandleAlignmentPolicy iHandleAlignmentPolic
         }
     }
 
-    mFlags = savedFlags;
+    bHandleAligned = bWasHandleAligned;
 }
 
 // TODO: rename as IsSegmentAligned
 bool
 FOdysseyVectorVertex::IsHandleAligned()
 {
-    return ( mFlags & HANDLE_ALIGNED ) ? true : false;
+    return bHandleAligned;
 }
 
 void
 FOdysseyVectorVertex::SetVisited( bool iVisited )
 {
-    if( iVisited == true )
-    {
-        mFlags |= VISITED;
-    }
-    else
-    {
-        mFlags &= (~VISITED);
-    }
+    bVisited = iVisited;
 }
 
 bool
 FOdysseyVectorVertex::IsVisited()
 {
-    return ( mFlags & VISITED ) ? true : false;
-}
-
-uint32
-FOdysseyVectorVertex::GetFlags()
-{
-    return mFlags;
+    return bVisited;
 }
 
 void

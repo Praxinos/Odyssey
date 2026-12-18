@@ -90,7 +90,7 @@ SOdysseyAnimationTimelineInbetweeningHeaderRow::OnCheckBoxStateChanged( ECheckBo
         break;
     }
 
-    mInbetweenerTag->GetOwner()->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mInbetweenerTag->GetOwner()->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     mInbetweenerTag->GetOwner()->GetLayer()->RequestRedraw( mInbetweenerTag->GetOwner()->GetCell(), 0 );
 }
 

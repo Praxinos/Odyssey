@@ -21,6 +21,7 @@
 // Vector engine
 #include "OdysseyVector.h"
 #include "OdysseyVectorGroupPaint.h"
+#include "OdysseyVectorHandleSegment.h"
 #include "OdysseyVectorTag.h"
 #include "OdysseyVectorCell.h"
 #include "OdysseyVectorLayer.h"
@@ -78,7 +79,7 @@ UOdysseyPainterEditorVectorTransformTool::UnloadVector( FOdysseyVectorGroupPaint
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -105,7 +106,7 @@ UOdysseyPainterEditorVectorTransformTool::LoadVector( FOdysseyVectorGroupPaint* 
     mTransformHUD->CenterGizmo();
 
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -221,43 +222,50 @@ void
 UOdysseyPainterEditorVectorTransformTool::GetTransformedObjectList( FOdysseyVectorGroupPaint* iScene
                                                                   , TArray<FOdysseyVectorObject*>& oObjectList )
 {
-    FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
-    , [ iScene
-      , &oObjectList ]( FOdysseyVectorObject* object, uint64 travesalFlags ) -> uint64
-      {
-          // transform is recursive per se, do not recurse if the parent was transformed already
-          if( ( travesalFlags & FOdysseyVectorObject::TRAVERSE_PARENT_HASFOCUS ) == 0 )
-          {
-              if( iScene->GetCell()->ObjectHasFocus( object, travesalFlags ) )
-              {
-                  oObjectList.Add( object );
-
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
-              }
-          }
-
-          return 0;
-      } );
+    // transform is recursive per se, only the selected trees are transformed
+    GetSelectedTrees( iScene->GetCell(), oObjectList );
 }
 
 void
-UOdysseyPainterEditorVectorTransformTool::OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                             , uint32 iUpdateFlags )
+UOdysseyPainterEditorVectorTransformTool::OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TOPOLOGY] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TOPOLOGY] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_INBETWEENER_SHAPE] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_INBETWEENER_MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_BREAKDOWN_LIST] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_INBETWEENER_BREAKDOWN_LIST] ) )
+    bool bResetHUD = false;
+
+    FOdysseyVectorObject::Traverse( mWorkingLayer
+                                  , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                  , [ &bResetHUD ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+    {
+        FOdysseyVectorPathInvalidationFlags Flags;
+        Flags.OR( Object->GetInvalidationFlags() );
+
+        if( ( Flags.Transform )
+         || ( Flags.Altered )
+         || ( Flags.VertexAddedOrRemoved )
+         || ( Flags.SegmentAddedOrRemoved ) )
+        {
+            bResetHUD = true;
+
+            return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+        }
+
+        for( FOdysseyVectorTag* Tag : Object->GetInvalidatedTags() )
+        {
+            FOdysseyVectorTagInbetweenerInvalidationFlags InbetweenerTagFlags;
+            InbetweenerTagFlags.OR( Tag->GetInvalidationFlags() );
+
+            if( ( InbetweenerTagFlags.Matrix )
+             || ( InbetweenerTagFlags.BreakdownList ) )
+            {
+                bResetHUD = true;
+
+                return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+            }
+        }
+
+        return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+    } );
+
+    if( bResetHUD )
     {
         if( mBaseHUD )
         {
@@ -265,9 +273,9 @@ UOdysseyPainterEditorVectorTransformTool::OnVectorLayerUpdate( const FOdysseyVec
         }
     }
 
-    // will react to OBJECT_SELECTION and CHILD_OBJECT_SELECTION.
+    // will react to Selected.
     // Will also Reset the HUD. the HUD in that case might be reset twice
-    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( iInvalidationFlags, iUpdateFlags );
+    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( InUpdateFlags );
 }
 
 bool
@@ -301,28 +309,21 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
         if( ( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_VERTEX )
         ||  ( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_OBJECT ) )
         {
-            FOdysseyVectorObject::Traverse
-            ( iScene
-            , 0
-            , [ iScene
-              , this ]( FOdysseyVectorObject* object, uint64 travesalFlags ) -> uint64
-              {
-                  if( iScene->GetCell()->ObjectHasFocus( object, travesalFlags ) )
-                  {
-                      BLMatrix2D objectWorldMatrix = object->GetWorldMatrix();
-                      BLMatrix2D parentInverseWorldMatrix = object->GetParent()->GetInverseWorldMatrix();
-                      TransformedObject& transformedObject = mTransformedObjectBuffer.Emplace_GetRef();
+            TArray<FOdysseyVectorObject*> SelectedTrees;
 
-                      transformedObject.object = object;
-                      transformedObject.worldMatrix = object->GetWorldMatrix();
-                      transformedObject.parentInverseWorldMatrix = object->GetParent()->GetInverseWorldMatrix();
+            // transform is recursive per se, only the selected trees are transformed
+            GetSelectedTrees( iScene->GetCell(), SelectedTrees );
 
-                      // transform is recursive per se, do not recurse if the parent was transformed already
-                      return FOdysseyVectorObject::TRAVERSE_OBJECT_IGNORE_CHILDREN;
-                  }
+            for( FOdysseyVectorObject* object : SelectedTrees )
+            {
+                BLMatrix2D objectWorldMatrix = object->GetWorldMatrix();
+                BLMatrix2D parentInverseWorldMatrix = object->GetParent()->GetInverseWorldMatrix();
+                TransformedObject& transformedObject = mTransformedObjectBuffer.Emplace_GetRef();
 
-                  return 0;
-              } );
+                transformedObject.object = object;
+                transformedObject.worldMatrix = object->GetWorldMatrix();
+                transformedObject.parentInverseWorldMatrix = object->GetParent()->GetInverseWorldMatrix();
+            }
         }
 
         if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_INBETWEEN )
@@ -511,8 +512,8 @@ UOdysseyPainterEditorVectorTransformTool::TranslateObjectSelection( FOdysseyVect
         }
 
         // this will also reset the HUD due to the object's shape being modified
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
 
     }
 
@@ -567,8 +568,8 @@ UOdysseyPainterEditorVectorTransformTool::TranslateObjectSelection( FOdysseyVect
         }
 
         // this will also reset the HUD due to the object's matrix being modified
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
     }
 
     if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_INBETWEEN )
@@ -622,7 +623,7 @@ UOdysseyPainterEditorVectorTransformTool::TranslateObjectSelection( FOdysseyVect
         }
 
         // this will also reset the HUD due to the tag's matrix being modified
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive );
     }
 
     TransformGizmo( translateMatrix );
@@ -693,8 +694,8 @@ UOdysseyPainterEditorVectorTransformTool::RotateObjectSelection( FOdysseyVectorG
         }
 
         // this will also reset the HUD due to the object's shape being modified
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
     }
 
     if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_OBJECT )
@@ -748,8 +749,8 @@ UOdysseyPainterEditorVectorTransformTool::RotateObjectSelection( FOdysseyVectorG
         }
 
         // this will also reset the HUD due to the object's matrix being modified
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
     }
 
     if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_INBETWEEN )
@@ -803,7 +804,7 @@ UOdysseyPainterEditorVectorTransformTool::RotateObjectSelection( FOdysseyVectorG
         }
 
         // this will also reset the HUD due to the tag's matrix being modified
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive );
     }
 
     TransformGizmo( rotateMatrix );
@@ -1035,8 +1036,8 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
             }
 
             // this will also reset the HUD due to the object's shape being modified
-            iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                      | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+            iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                      | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
         }
 
         if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_OBJECT )
@@ -1090,8 +1091,8 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
             }
 
             // this will also reset the HUD due to the object's matrix being modified
-            iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                      | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+            iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                      | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
         }
 
         if( mEditor->GetVectorHUDFlags() & FOdysseyVectorHUD::HUD_MODE_INBETWEEN )
@@ -1145,7 +1146,7 @@ UOdysseyPainterEditorVectorTransformTool::ScaleObjectSelection( FOdysseyVectorGr
             }
 
             // this will also reset the HUD due to the tag's matrix being modified
-            iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE );
+            iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive );
         }
 
         TransformGizmo( scalingMatrix );
@@ -1263,7 +1264,7 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseUpVector( FOdysseyVectorGroupPa
         else
         {
             // update invalidated objects. Updating via shared Env will invalidate the engine, thus redrawing the image
-            iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+            iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
             iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
             if( mUndo )

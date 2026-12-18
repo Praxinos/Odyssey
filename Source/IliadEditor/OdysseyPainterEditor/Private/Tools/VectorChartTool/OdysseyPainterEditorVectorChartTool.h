@@ -8,6 +8,8 @@
 
 #include "InbetweenerTag/InbetweenerChart.h"
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorChartTool.generated.h"
 
 struct FInbetweenerDrawing;
@@ -82,8 +84,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorChartTool : public UOd
         TSharedRef<SWidget> CreateModifierSegmentControl();
         void SetEditionMode( eVectorChartEditionMode iMode );
         const FSlateBrush* GetBackgroundColor( eVectorChartEditionMode iMode ) const;
-        void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                , uint32 iUpdateFlags );
+        void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags );
 
     private:
         FOdysseyPainterEditorVectorChartToolHUD* mChartHUD;

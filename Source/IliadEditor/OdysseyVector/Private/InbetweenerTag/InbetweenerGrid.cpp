@@ -85,11 +85,11 @@ FInbetweenerGrid::Invalidate( uint32 iInvalidationFlags )
 }
 
 void
-FInbetweenerGrid::UpdateBBox( uint32 iUpdateFlags
-                            , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags )
+FInbetweenerGrid::UpdateBBox( EOdysseyVectorUpdateFlags InUpdateFlags
+                            , const FOdysseyVectorTagInbetweenerInvalidationFlags& iTagInvalidationFlags )
 {
     if( ( mInvalidationFlags    & INVALIDATE_SOURCEBBOX                             )
-     || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_GRIDTYPE] ) )
+     || ( iTagInvalidationFlags.GridType ) )
     {
         FInbetweenerBreakdown* prevBreakdown = mBreakdown->GetPrevBreakdown();
 
@@ -101,7 +101,7 @@ FInbetweenerGrid::UpdateBBox( uint32 iUpdateFlags
     }
 
     if( ( mInvalidationFlags    & INVALIDATE_TARGETBBOX                             )
-     || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_GRIDTYPE] ) )
+     || ( iTagInvalidationFlags.GridType ) )
     {
         mTargetBBox = GetBBox( eInbetweenerPointPositionType::TargetPosition );
 
@@ -110,11 +110,11 @@ FInbetweenerGrid::UpdateBBox( uint32 iUpdateFlags
 }
 
 void
-FInbetweenerGrid::UpdateCenterOfMass( uint32 iUpdateFlags
-                                    , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags )
+FInbetweenerGrid::UpdateCenterOfMass( EOdysseyVectorUpdateFlags InUpdateFlags
+                                    , const FOdysseyVectorTagInbetweenerInvalidationFlags& iTagInvalidationFlags )
 {
     if( ( mInvalidationFlags    & INVALIDATE_SOURCECENTEROFMASS                     )
-     || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_GRIDTYPE] ) )
+     || ( iTagInvalidationFlags.GridType ) )
     {
         FInbetweenerBreakdown* prevBreakdown = mBreakdown->GetPrevBreakdown();
 
@@ -126,7 +126,7 @@ FInbetweenerGrid::UpdateCenterOfMass( uint32 iUpdateFlags
     }
 
     if( ( mInvalidationFlags    & INVALIDATE_TARGETCENTEROFMASS                     )
-     || ( iOwnerInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_GRIDTYPE] ) )
+     || ( iTagInvalidationFlags.GridType ) )
     {
         mTargetCenterOfMass = GetCenterOfMass( eInbetweenerPointPositionType::TargetPosition );
 

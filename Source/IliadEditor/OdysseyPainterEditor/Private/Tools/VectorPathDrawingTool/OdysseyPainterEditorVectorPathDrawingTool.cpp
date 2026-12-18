@@ -121,7 +121,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::LoadVector( FOdysseyVectorGroupPaint
     mPathTracer.Init( iScene );
 
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -134,7 +134,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::UnloadVector( FOdysseyVectorGroupPai
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -365,8 +365,8 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDownVector( FOdysseyVectorGro
 
         path->SetBrush( Brush );
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
     }
 
@@ -418,8 +418,8 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDragVector( FOdysseyVectorGro
         }
 
         // update invalidated objects. Updating via shared Env will invalidate the engine, thus redrawing the image
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING ); // update invalidated path after segment insertion
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening ); // update invalidated path after segment insertion
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
     }
 }
@@ -557,7 +557,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
     }
 
     // update invalidated objects. Updating via shared Env will invalidate the engine, thus redrawing the image
-    iScene->GetLayer()->Update( UpdatePaintGroups ? FOdysseyVectorObject::UPDATE_PAINTGROUPS : 0 );
+    iScene->GetLayer()->Update( UpdatePaintGroups ? FOdysseyVectorObject::EUpdateFlags::PaintGroups : FOdysseyVectorObject::EUpdateFlags::None );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
 /*

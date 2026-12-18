@@ -22,6 +22,8 @@
 #include "OdysseyVectorCycle.h"
 #include "OdysseyVectorEngine.h"
 #include "OdysseyVectorGroupPaint.h"
+#include "OdysseyVectorPath.h"
+#include "OdysseyVectorSegmentCubic.h"
 #include "OdysseyVectorLayer.h"
 #include "OdysseyVectorTagInbetweener.h"
 #include "OdysseyViewportCommands.h"
@@ -272,27 +274,30 @@ FOdysseyPainterEditorVectorBaseToolHUD::MakePointQuadTree( bool iFocusedObjectsO
     uint32 width = scene->GetLayer()->GetWidth();
     uint32 height = scene->GetLayer()->GetHeight();
     FBox2D screenRect = scene->GetBBox( true, true );
+    TArray<FOdysseyVectorObject*> SearchedTrees;
 
     //screenRect = FBox2D( FVector2D::ZeroVector, FVector2D( width, height ) );
 
     pointQuadTreeEntryArray.Reserve( 200 );
 
-    FOdysseyVectorObject::Traverse( scene
-                          , iHUDFlags
-                          , [ this
-                            , scene
-                            , iFocusedObjectsOnly
-                            , &screenRect
-                            , &pointQuadTreeEntryArray ]( FOdysseyVectorObject* object, uint64 traverseFlags ) -> uint64
+    if( iFocusedObjectsOnly )
     {
-        if( ( iFocusedObjectsOnly == false ) || scene->GetCell()->ObjectHasFocus( object, traverseFlags ) )
-        {
-            MapPoints( object, screenRect, pointQuadTreeEntryArray );
+        mBaseTool->GetSelectedTrees( scene->GetCell(), SearchedTrees );
+    }
+    else
+    {
+        SearchedTrees.Add( scene );
+    }
 
-            return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
-        }
+    FOdysseyVectorObject::Traverse( SearchedTrees
+                                  , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+                                  , [ this
+                                    , &screenRect
+                                    , &pointQuadTreeEntryArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
+    {
+        MapPoints( object, screenRect, pointQuadTreeEntryArray );
 
-        return 0;
+        return FOdysseyVectorObject::ETraversalReturnValue::Continue;
     } );
 
     if( mPointQuadTree )
@@ -681,6 +686,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxVertexMode()
 {
     FOdysseyVectorGroupPaint* scene = mBaseTool->GetWorkingCell()->GetScene();
     double xmin, ymin, xmax, ymax;
+    TArray<FOdysseyVectorObject*> SelectedTrees;
 
     mSelectionBox.inited = false;
     mSelectionBox.aabb = true;
@@ -688,54 +694,50 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxVertexMode()
     mSelectionBox.worldMatrix.reset(); /* = mScene->GetWorldMatrix()*/;
     mSelectionBox.inverseWorldMatrix.reset(); /* = mScene->GetInverseWorldMatrix()*/;
 
-    // call lambda on each object of the tree
+    mBaseTool->GetSelectedTrees( scene->GetCell(), SelectedTrees );
+
+    // call lambda on each object of the selected trees
     FOdysseyVectorObject::Traverse
-    ( scene
-    , 0
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
     , [ this
-      , scene
       , &xmin
       , &ymin
       , &xmax
-      , &ymax ]( FOdysseyVectorObject* object, uint64 iTraversalFlags ) -> uint64
+      , &ymax ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( scene->GetCell()->ObjectHasFocus( object, iTraversalFlags ) )
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+              double vertexXMin, vertexYMin, vertexXMax, vertexYMax;
+              FBox2D pathBBox = FBox2D( ForceInit );
+
+              if( FOdysseyVectorVertex::GetMinMaxFromList( path->GetSelectedVertexList()
+                                                         , false
+                                                         , true
+                                                         , vertexXMin
+                                                         , vertexYMin
+                                                         , vertexXMax
+                                                         , vertexYMax ) )
               {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-                  double vertexXMin, vertexYMin, vertexXMax, vertexYMax;
-                  FBox2D pathBBox = FBox2D( ForceInit );
-
-                  if( FOdysseyVectorVertex::GetMinMaxFromList( path->GetSelectedVertexList()
-                                                             , false
-                                                             , true
-                                                             , vertexXMin
-                                                             , vertexYMin
-                                                             , vertexXMax
-                                                             , vertexYMax ) )
+                  if( mSelectionBox.inited == false )
                   {
-                      if( mSelectionBox.inited == false )
-                      {
-                          xmin = vertexXMin;
-                          xmax = vertexXMin;
-                          ymin = vertexYMin;
-                          ymax = vertexYMin;
-                      }
-
-                      if( vertexXMin < xmin ) xmin = vertexXMin;
-                      if( vertexYMin < ymin ) ymin = vertexYMin;
-                      if (vertexXMax > xmax ) xmax = vertexXMax;
-                      if( vertexYMax > ymax ) ymax = vertexYMax;
-
-                      mSelectionBox.inited = true;
+                      xmin = vertexXMin;
+                      xmax = vertexXMin;
+                      ymin = vertexYMin;
+                      ymax = vertexYMin;
                   }
-              }
 
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+                  if( vertexXMin < xmin ) xmin = vertexXMin;
+                  if( vertexYMin < ymin ) ymin = vertexYMin;
+                  if (vertexXMax > xmax ) xmax = vertexXMax;
+                  if( vertexYMax > ymax ) ymax = vertexYMax;
+
+                  mSelectionBox.inited = true;
+              }
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     if( mSelectionBox.inited )
@@ -771,33 +773,30 @@ FOdysseyPainterEditorVectorBaseToolHUD::UpdateSelectionBoxObjectMode( bool iForc
     }
     else
     {
+        TArray<FOdysseyVectorObject*> SelectedTrees;
+
         mSelectionBox.inited = false;
         mSelectionBox.aabb = true;
         mSelectionBox.rect = FBox2D( ForceInit );
         mSelectionBox.worldMatrix.reset(); /* = mScene->GetWorldMatrix()*/;
         mSelectionBox.inverseWorldMatrix.reset(); /* = mScene->GetInverseWorldMatrix()*/;
 
-        // call lambda on each object of the tree
+        mBaseTool->GetSelectedTrees( scene->GetCell(), SelectedTrees );
+
+        // call lambda on each object of the selected trees
         FOdysseyVectorObject::Traverse
-        ( scene
-        , 0
-        , [ this
-          , scene
-          , &selectedObjectList ]( FOdysseyVectorObject* object, uint64 iTraversalFlags ) -> uint64
+        ( SelectedTrees
+        , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+        , [ this ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
           {
-              if( scene->GetCell()->ObjectHasFocus( object, iTraversalFlags ) )
-              {
-                  FBox2D selectedObjectBBox = object->GetBBox( true, true );
+              FBox2D selectedObjectBBox = object->GetBBox( true, true );
 
-                  mSelectionBox.rect = mSelectionBox.inited ? mSelectionBox.rect + selectedObjectBBox
-                                                            : selectedObjectBBox;
+              mSelectionBox.rect = mSelectionBox.inited ? mSelectionBox.rect + selectedObjectBBox
+                                                        : selectedObjectBBox;
 
-                  mSelectionBox.inited = true;
+              mSelectionBox.inited = true;
 
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
-              }
-
-              return 0;
+              return FOdysseyVectorObject::ETraversalReturnValue::Continue;
           } );
 
         if( mSelectionBox.inited )
@@ -1130,72 +1129,78 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawHierarchy( const FOdysseyHUDElement:
                                                      , const FLinearColor& iHighlightColor
                                                      , uint64 iHUDFlags )
 {
+    TArray<FOdysseyVectorObject*> DrawnTrees;
+
+    if( iHUDFlags & FOdysseyVectorHUD::HUD_DRAW_ALL )
+    {
+        DrawnTrees.Add( iTopObject );
+    }
+    else
+    {
+        mBaseTool->GetSelectedTrees( iTopObject->GetCell(), DrawnTrees );
+    }
+
     // Run lambda
     FOdysseyVectorObject::Traverse
-    ( iTopObject
-    , 0
+    ( DrawnTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
     , [ this
       , iParams
       , &iHUDFlags
       , &iForegroundColor
       , &iBackgroundColor
-      , &iHighlightColor ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+      , &iHighlightColor ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( object->GetCell()->ObjectHasFocus( object, traversalFlags ) || ( iHUDFlags & FOdysseyVectorHUD::HUD_DRAW_ALL ) )
+          if( iHUDFlags & FOdysseyVectorHUD::HUD_TAGINBETWEENER_ALL )
           {
-              if( iHUDFlags & FOdysseyVectorHUD::HUD_TAGINBETWEENER_ALL )
-              {
-                  FOdysseyVectorTag* tag = object->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
+              FOdysseyVectorTag* tag = object->GetTagByType( FOdysseyVectorTagInbetweener::StaticClass() );
 
-                  if( tag )
-                  {
-                      FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(tag);
+              if( tag )
+              {
+                  FOdysseyVectorTagInbetweener* inbetweenerTag = static_cast<FOdysseyVectorTagInbetweener*>(tag);
 /*
-                      FOdysseyVectorHUD::DrawInbetweens( iScene
-                                                       , iBLContext
-                                                       , inbetweenerTag
-                                                       , iForegroundColor
-                                                       , iBackgroundColor
-                                                       , iHighlightColor
-                                                       , iHUDFlags );
+                  FOdysseyVectorHUD::DrawInbetweens( iScene
+                                                   , iBLContext
+                                                   , inbetweenerTag
+                                                   , iForegroundColor
+                                                   , iBackgroundColor
+                                                   , iHighlightColor
+                                                   , iHUDFlags );
 */
-                  }
               }
-
-              if( iHUDFlags & FOdysseyVectorHUD::HUD_PATH_ALL )
-              {
-                  if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-                  {
-                      FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-
-                      DrawPath( iParams
-                              , path
-                              , /*iForegroundColor*/path->GetHUDColor()
-                              , iBackgroundColor
-                              , iHighlightColor
-                              , iHUDFlags );
-                  }
-              }
-
-              if( iHUDFlags & FOdysseyVectorHUD::HUD_GROUPPAINT_ALL )
-              {
-                  if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
-                  {
-                      FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
-
-                      DrawGroupPaint( iParams
-                                    , paintGroup
-                                    , iForegroundColor
-                                    , iBackgroundColor
-                                    , iHighlightColor
-                                    , iHUDFlags );
-                  }
-              }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
           }
 
-          return 0;
+          if( iHUDFlags & FOdysseyVectorHUD::HUD_PATH_ALL )
+          {
+              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
+              {
+                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+
+                  DrawPath( iParams
+                          , path
+                          , /*iForegroundColor*/path->GetHUDColor()
+                          , iBackgroundColor
+                          , iHighlightColor
+                          , iHUDFlags );
+              }
+          }
+
+          if( iHUDFlags & FOdysseyVectorHUD::HUD_GROUPPAINT_ALL )
+          {
+              if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
+              {
+                  FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
+
+                  DrawGroupPaint( iParams
+                                , paintGroup
+                                , iForegroundColor
+                                , iBackgroundColor
+                                , iHighlightColor
+                                , iHUDFlags );
+              }
+          }
+
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 }
 

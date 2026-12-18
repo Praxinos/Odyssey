@@ -479,7 +479,7 @@ FOdysseyVectorSegment::Invalidate()
 }
 
 void
-FOdysseyVectorSegment::Update( uint32 iUpdateFlags )
+FOdysseyVectorSegment::Update( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
     mIsInvalidated = false;
 

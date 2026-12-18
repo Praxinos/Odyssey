@@ -97,7 +97,7 @@ FOdysseyVectorBrush::SetTexture( UTexture2D* iTexture )
     Texture = iTexture;
 
     if( owner )
-        owner->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+        owner->Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 UTexture2D*

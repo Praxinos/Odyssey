@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Widgets/Views/STreeView.h"
+#include "OdysseyVectorObjectEnums.h"
 
 
 class FOdysseyPainterEditor;
@@ -83,9 +84,7 @@ class ODYSSEYPAINTEREDITOR_API SOdysseyPainterEditorVectorSceneTreeView
 
         FReply OnKeyDown( const FGeometry& iGeometry, const FKeyEvent& iKeyEvent );
 
-        void OnVectorLayerNotify( const FOdysseyVectorObjectInvalidationFlags& iSignalFlags
-                                , uint32 iUpdateFlags );
-        void ParseVectorNotifications( const FOdysseyVectorObjectInvalidationFlags& iSignalFlags );
+        void OnVectorLayerNotify( EOdysseyVectorUpdateFlags InUpdateFlags );
         void OnSceneChanged();
         void OnCurrentLayerChanged( UOdysseyLayerStack* iLayerStack );
         void OnSourceChanged();

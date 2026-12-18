@@ -7,6 +7,7 @@
 #include "OdysseyFile.h"
 #include "OdysseyVectorObject.h"
 #include "OdysseyVectorGroupPaint.h"
+#include "OdysseyVectorBrush.h"
 #include "OdysseyVectorCell.h"
 #include "OdysseyVectorLayer.h"
 
@@ -75,8 +76,7 @@ FOdysseyVectorImportV2::Read( FOdysseyVectorGroupPaint* iScene, FArchive &Ar, ui
 
         iScene->UpdateMatrix();
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS
-                                  | FOdysseyVectorObject::UPDATE_FROMFILE );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     }
 
     // Jump to the end of the junk, regardless of the fact that we've read nested chunks or not.

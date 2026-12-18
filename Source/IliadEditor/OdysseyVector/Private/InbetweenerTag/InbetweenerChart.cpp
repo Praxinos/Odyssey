@@ -145,7 +145,7 @@ FInbetweenerChart::HUDBezier::Invalidate()
 
     bInvalidated = true;
 
-    inbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CHARTHUD) );
+    inbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetChartHUD() );
 }
 
 FInbetweenerChart::HUDBezier::Point*
@@ -273,7 +273,7 @@ FInbetweenerChart::Inbetween::SetSpacing( float iSpacing )
 
     mSpacing = iSpacing;
 
-    inbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING) );
+    inbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing() );
 }
 
 float
@@ -375,8 +375,7 @@ FInbetweenerChart::Reset( bool iResetPositionning )
                                              , DEFAULT_POSITION_P2_Y );
     }
 
-    mBreakdown->GetInbetweenerTag()->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                                                                    .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    mBreakdown->GetInbetweenerTag()->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetCells() );
 }
 
 void
@@ -419,8 +418,7 @@ FInbetweenerChart::Resize()
 
     mInbetweenBuffer.Last().SetSpacing ( 1.0f );
 
-    mBreakdown->GetInbetweenerTag()->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING )
-                                                                                                    .Set( FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS ) );
+    mBreakdown->GetInbetweenerTag()->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetSpacing().SetCells() );
 }
 
 FInbetweenerChart::HUDBezier*

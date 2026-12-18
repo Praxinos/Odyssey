@@ -8,6 +8,8 @@
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
 #include <ULIS>
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorSelectionTool.generated.h"
 
 UENUM()
@@ -73,8 +75,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorSelectionTool : public
 
         void Copy( FOdysseyVectorEngine* iEngine, FOdysseyVectorGroupPaint* iScene );
         void Paste( FOdysseyVectorEngine* iEngine, FOdysseyVectorGroupPaint* iScene );
-        virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                        , uint32 iUpdateFlags ) override;
+        virtual void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags ) override;
 
 protected:
     void OnMouseUpVectorObjectMode( FOdysseyVectorGroupPaint* iScene

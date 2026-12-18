@@ -37,6 +37,35 @@ enum ePointSelectionFlags : uint8
 // define bitwise op
 ENUM_CLASS_FLAGS(ePointSelectionFlags)
 
+struct ODYSSEYVECTOR_API FOdysseyVectorPathInvalidationFlags : public FOdysseyVectorObjectInvalidationFlags
+{
+    typedef FOdysseyVectorObjectInvalidationFlags Super;
+
+public:
+    static const uint32 StaticClass() { return 0xad599a83; }; // value is crc32 FOdysseyVectorPathInvalidationFlags
+    virtual uint32 GetClass() override { return StaticClass(); };
+    virtual bool HasBaseClass( uint32 BaseClass ) const override;
+
+public:
+    virtual FOdysseyVectorPathInvalidationFlags& AND( const FOdysseyVectorObjectInvalidationFlags& RHS ) override;
+    virtual FOdysseyVectorPathInvalidationFlags& OR( const FOdysseyVectorObjectInvalidationFlags& RHS ) override;
+    virtual FOdysseyVectorPathInvalidationFlags& SetAll() override;
+    virtual FOdysseyVectorPathInvalidationFlags& Clear() override;
+    virtual bool HasAny() override;
+
+public:
+    FOdysseyVectorPathInvalidationFlags& SetVertexAltered()          { VertexAltered          = 1; return *this; };
+    FOdysseyVectorPathInvalidationFlags& SetSegmentAltered()         { SegmentAltered         = 1; return *this; };
+    FOdysseyVectorPathInvalidationFlags& SetVertexAddedOrRemoved()   { VertexAddedOrRemoved   = 1; return *this; };
+    FOdysseyVectorPathInvalidationFlags& SetSegmentAddedOrRemoved()  { SegmentAddedOrRemoved  = 1; return *this; };
+
+public:
+    uint32 VertexAltered         : 1 = 0;
+    uint32 SegmentAltered        : 1 = 0;
+    uint32 VertexAddedOrRemoved  : 1 = 0;
+    uint32 SegmentAddedOrRemoved : 1 = 0;
+};
+
 class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
 {
     private:
@@ -65,17 +94,18 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
 
         virtual void ApplyTransformations() override;
         virtual void ApplyMatrix( BLMatrix2D& iMatrix ) override;
-        virtual void UpdateShape( uint32 iUpdateFlags ) override;
+        virtual void UpdateShape( EUpdateFlags InUpdateFlags ) override;
         virtual void DrawShape( BLContext* iBLContext
                               , FOdysseyVectorEngine* iEngine
                               , const FBox2D& iInvalidationArea
                               , double iCombinedOpacity
                               , uint64 iFlags ) override;
-        virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags ) override;
+        virtual FOdysseyVectorObject* CopyShape( ECopyFlags InCopyFlags ) override;
         virtual void Invalidate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags ) override;
         virtual void ExportParam( FOdysseyVectorObject* iDestinationObject
                                 , bool iInvalidate ) override;
         virtual void UpdateBBox() override;
+        virtual FOdysseyVectorPathInvalidationFlags& GetInvalidationFlags() override;
 
         /////////////////// Own Methods ////////////////
 

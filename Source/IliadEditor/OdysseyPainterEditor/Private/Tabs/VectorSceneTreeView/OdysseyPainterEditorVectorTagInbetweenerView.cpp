@@ -397,7 +397,7 @@ UOdysseyPainterEditorVectorTagInbetweenerView::PostEditChangeProperty( FProperty
                        , FName(PropertyChangedEvent.Property->GetMetaData(TEXT("Category"))) );
 
         // redraw
-        mScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mScene->GetLayer()->RequestRedraw( mScene->GetCell(), 0 );
 
         undo->End(); // snapshot after changes

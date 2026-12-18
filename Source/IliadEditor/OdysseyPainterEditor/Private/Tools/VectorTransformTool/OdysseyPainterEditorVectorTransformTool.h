@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorTransformTool.generated.h"
 
 class FOdysseyPainterEditorVectorTransformToolHUD;
@@ -77,8 +79,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorTransformTool : public
                                     , const FKey& iKey ) override;
         virtual void PropertyChangedVector( FOdysseyVectorGroupPaint* iScene
                                             , const FName& iPropertyName ) override;
-        virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                        , uint32 iUpdateFlags ) override;
+        virtual void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags ) override;
         bool OnKeyDownGlobalVector( FOdysseyVectorGroupPaint* iScene
                                   , const FKeyEvent& InKeyEvent );
         bool OnKeyUpGlobalVector( FOdysseyVectorGroupPaint* iScene

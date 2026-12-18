@@ -6,6 +6,7 @@
 #include "OdysseyVectorEngine.h"
 #include "OdysseyVectorCell.h"
 #include "OdysseyVectorVertex.h"
+#include "OdysseyVectorPath.h"
 #include "OdysseyVectorLayer.h"
 #include "OdysseyVectorVertexIntersection.h"
 #include "OdysseyVectorSection.h"
@@ -13,6 +14,7 @@
 #include "OdysseyVectorSegment.h"
 #include "OdysseyVectorSegmentCubic.h"
 #include "OdysseyVectorSegmentCubicGap.h"
+#include "OdysseyVectorSegmentExtended.h"
 #include "OdysseyVectorBucket.h"
 #include "OdysseyVectorCycle.h"
 #include "Async/ParallelFor.h"
@@ -266,21 +268,44 @@ static double
 GetCycleNormalVector( TArray<uint32>& iVertexIndexArray
                     , TArray<FOdysseyVectorSection*>& iSectionArray );
 
+// for X-Junction Gaps
+FOdysseyVectorGroupPaint::XRecord::XRecord( double iX
+                                          , double iY
+                                          , FOdysseyVectorSegment* iSegment0
+                                          , double iSegment0T
+                                          , FOdysseyVectorSegment* iSegment1
+                                          , double iSegment1T )
+        : segment0 ( iSegment0 )
+        , segment1 ( iSegment1 )
+        , segment0T( iSegment0T )
+        , segment1T( iSegment1T )
+        , x( iX )
+        , y( iY )
+{
+    iSegment0->AddIntersectionSlot();
+    iSegment1->AddIntersectionSlot();
+}
+
+// for T-Junction Gaps
+FOdysseyVectorGroupPaint::TRecord::TRecord( double iX
+                                          , double iY
+                                          , FOdysseyVectorSegment* iSegment
+                                          , double iSegmentT
+                                          , FOdysseyVectorVertex* iVertex )
+        : segment( iSegment )
+        , segmentT( iSegmentT )
+        , x( iX )
+        , y( iY )
+        , vertex( iVertex )
+{
+    iSegment->AddIntersectionSlot();
+}
+
 FOdysseyVectorGroupPaint::~FOdysseyVectorGroupPaint()
 {
     Clear();
 
-    // remove because segmrnts will be freed by path's dtor
-    mCanvasPath.RemoveSegment( &mCanvasSegment[0] );
-    mCanvasPath.RemoveSegment( &mCanvasSegment[1] );
-    mCanvasPath.RemoveSegment( &mCanvasSegment[2] );
-    mCanvasPath.RemoveSegment( &mCanvasSegment[3] );
-
-    // remove because vertices will be freed by path's dtor
-    mCanvasPath.RemoveVertex( &mCanvasVertex[0] );
-    mCanvasPath.RemoveVertex( &mCanvasVertex[1] );
-    mCanvasPath.RemoveVertex( &mCanvasVertex[2] );
-    mCanvasPath.RemoveVertex( &mCanvasVertex[3] );
+    delete mCanvasPath;
 
     for( FOdysseyVectorBucket* bucket : mBucketList )
     {
@@ -295,27 +320,27 @@ FOdysseyVectorGroupPaint::FOdysseyVectorGroupPaint( const FString& iName )
     , mSegmentExtensionScheme( eSegmentExtensionScheme::Triple )
     , mGapDetectionScheme( eGapDetectionScheme::SegmentExtension )
     , bSegmentExtensionSimplified ( false )
-    , mCanvasPath ( "CanvasPath" )
-    , mCanvasVertex { FOdysseyVectorVertex( 0, 0, 0 )
-                     , FOdysseyVectorVertex( 0, 0, 0 )
-                     , FOdysseyVectorVertex( 0, 0, 0 )
-                     , FOdysseyVectorVertex( 0, 0, 0 ) }
-    , mCanvasSegment { FOdysseyVectorSegmentCubic( &mCanvasPath
-                                                  , &mCanvasVertex[0]
-                                                  , &mCanvasVertex[1]
-                                                  , true )
-                      , FOdysseyVectorSegmentCubic( &mCanvasPath
-                                                  , &mCanvasVertex[1]
-                                                  , &mCanvasVertex[2]
-                                                  , true )
-                      , FOdysseyVectorSegmentCubic( &mCanvasPath
-                                                  , &mCanvasVertex[2]
-                                                  , &mCanvasVertex[3]
-                                                  , true )
-                      , FOdysseyVectorSegmentCubic( &mCanvasPath
-                                                  , &mCanvasVertex[3]
-                                                  , &mCanvasVertex[0]
-                                                  , true ) }
+    , mCanvasPath ( new FOdysseyVectorPath( "CanvasPath" ) )
+    , mCanvasVertex { new FOdysseyVectorVertex( 0, 0, 0 )
+                     , new FOdysseyVectorVertex( 0, 0, 0 )
+                     , new FOdysseyVectorVertex( 0, 0, 0 )
+                     , new FOdysseyVectorVertex( 0, 0, 0 ) }
+    , mCanvasSegment { new FOdysseyVectorSegmentCubic( mCanvasPath
+                                                      , mCanvasVertex[0]
+                                                      , mCanvasVertex[1]
+                                                      , true )
+                      , new FOdysseyVectorSegmentCubic( mCanvasPath
+                                                      , mCanvasVertex[1]
+                                                      , mCanvasVertex[2]
+                                                      , true )
+                      , new FOdysseyVectorSegmentCubic( mCanvasPath
+                                                      , mCanvasVertex[2]
+                                                      , mCanvasVertex[3]
+                                                      , true )
+                      , new FOdysseyVectorSegmentCubic( mCanvasPath
+                                                      , mCanvasVertex[3]
+                                                      , mCanvasVertex[0]
+                                                      , true ) }
 {
     SetName( iName );
 
@@ -344,15 +369,15 @@ FOdysseyVectorGroupPaint::FOdysseyVectorGroupPaint( const FString& iName )
 
     SetIntersectsCanvas( false ); // also sets hierarchy invalidation flag
 
-    mCanvasPath.AddVertex( &mCanvasVertex[0] );
-    mCanvasPath.AddVertex( &mCanvasVertex[1] );
-    mCanvasPath.AddVertex( &mCanvasVertex[2] );
-    mCanvasPath.AddVertex( &mCanvasVertex[3] );
+    mCanvasPath->AddVertex( mCanvasVertex[0] );
+    mCanvasPath->AddVertex( mCanvasVertex[1] );
+    mCanvasPath->AddVertex( mCanvasVertex[2] );
+    mCanvasPath->AddVertex( mCanvasVertex[3] );
 
-    mCanvasPath.AddSegment( &mCanvasSegment[0] );
-    mCanvasPath.AddSegment( &mCanvasSegment[1] );
-    mCanvasPath.AddSegment( &mCanvasSegment[2] );
-    mCanvasPath.AddSegment( &mCanvasSegment[3] );
+    mCanvasPath->AddSegment( mCanvasSegment[0] );
+    mCanvasPath->AddSegment( mCanvasSegment[1] );
+    mCanvasPath->AddSegment( mCanvasSegment[2] );
+    mCanvasPath->AddSegment( mCanvasSegment[3] );
 }
 
 TArray<FOdysseyVectorVertexIntersection>&
@@ -372,8 +397,8 @@ FOdysseyVectorGroupPaint::SetIntersectsCanvas( bool iIntersectsCanvas )
 {
     bIntersectsCanvas = iIntersectsCanvas;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered()
+                                                       .SetHierarchy() );
 }
 
 bool
@@ -398,22 +423,22 @@ FOdysseyVectorGroupPaint::MakeCanvasPath()
                         , BLPoint( width, height )
                         , BLPoint( 0    , height ) };
 
-        mCanvasVertex[0].SetPosition( pt[0].x, pt[0].y );
-        mCanvasVertex[1].SetPosition( pt[1].x, pt[1].y );
-        mCanvasVertex[2].SetPosition( pt[2].x, pt[2].y );
-        mCanvasVertex[3].SetPosition( pt[3].x, pt[3].y );
+        mCanvasVertex[0]->SetPosition( pt[0].x, pt[0].y );
+        mCanvasVertex[1]->SetPosition( pt[1].x, pt[1].y );
+        mCanvasVertex[2]->SetPosition( pt[2].x, pt[2].y );
+        mCanvasVertex[3]->SetPosition( pt[3].x, pt[3].y );
 
-        mCanvasSegment[0].GetHandle(0)->SetPosition( pt[0].x, pt[0].y );
-        mCanvasSegment[0].GetHandle(1)->SetPosition( pt[1].x, pt[1].y );
+        mCanvasSegment[0]->GetHandle(0)->SetPosition( pt[0].x, pt[0].y );
+        mCanvasSegment[0]->GetHandle(1)->SetPosition( pt[1].x, pt[1].y );
 
-        mCanvasSegment[1].GetHandle(0)->SetPosition( pt[1].x, pt[1].y );
-        mCanvasSegment[1].GetHandle(1)->SetPosition( pt[2].x, pt[2].y );
+        mCanvasSegment[1]->GetHandle(0)->SetPosition( pt[1].x, pt[1].y );
+        mCanvasSegment[1]->GetHandle(1)->SetPosition( pt[2].x, pt[2].y );
 
-        mCanvasSegment[2].GetHandle(0)->SetPosition( pt[2].x, pt[2].y );
-        mCanvasSegment[2].GetHandle(1)->SetPosition( pt[3].x, pt[3].y );
+        mCanvasSegment[2]->GetHandle(0)->SetPosition( pt[2].x, pt[2].y );
+        mCanvasSegment[2]->GetHandle(1)->SetPosition( pt[3].x, pt[3].y );
 
-        mCanvasSegment[3].GetHandle(0)->SetPosition( pt[3].x, pt[3].y );
-        mCanvasSegment[3].GetHandle(1)->SetPosition( pt[0].x, pt[0].y );
+        mCanvasSegment[3]->GetHandle(0)->SetPosition( pt[3].x, pt[3].y );
+        mCanvasSegment[3]->GetHandle(1)->SetPosition( pt[0].x, pt[0].y );
     }
 }
 
@@ -424,7 +449,7 @@ FOdysseyVectorGroupPaint::UpdateMatrix()
 
     if( bIntersectsCanvas )
     {
-        Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+        Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
     }
 }
 
@@ -600,7 +625,7 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
                                           , FOdysseyVectorSegment* iSegment1
                                           , const FVector2D& iSegment1MinInParentWithTolerance
                                           , const FVector2D& iSegment1MaxInParentWithTolerance
-                                          , TArray<FOdysseyVectorVertexIntersection::XRecord>& oIntersectionRecordArray )
+                                          , TArray<XRecord>& oIntersectionRecordArray )
 {
     FOdysseyVectorVertex* segment0Vertex0 = iSegment0->GetVertex(0);
     FOdysseyVectorVertex* segment0Vertex1 = iSegment0->GetVertex(1);
@@ -888,7 +913,7 @@ FOdysseyVectorGroupPaint::GetPathList()
 FOdysseyVectorPath*
 FOdysseyVectorGroupPaint::GetCanvasPath()
 {
-    return &mCanvasPath;
+    return mCanvasPath;
 }
 
 uint32
@@ -1019,7 +1044,7 @@ FOdysseyVectorGroupPaint::UpdateBBox()
 /*
     for( FOdysseyVectorPath* path : mPathList )
     {
-        if( path != &mCanvasPath )
+        if( path != mCanvasPath )
         {
             FBox2D pathBBox = path->GetBBox( false, true );
 
@@ -1043,17 +1068,44 @@ FOdysseyVectorGroupPaint::UpdateBBox()
 }
 
 void
-FOdysseyVectorGroupPaint::UpdateShape( uint32 iUpdateFlags )
+FOdysseyVectorGroupPaint::PostUpdate( EUpdateFlags InUpdateFlags )
 {
     BLMatrix2D identityMatrix = BLMatrix2D( BLMatrix2D::make_identity() );
+    bool bChildHierarchyChanged = false;
+    bool bChildGeometryChanged = false;
 
-    if( ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::HIERARCHY] )
-     || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_HIERARCHY] ) )
+    // what changed below this paint group, the traversal stops as soon as both are known
+    Traverse( GetInvalidatedChildren()
+            , ETraversalPolicy::InvalidatedChildren
+            , [ &bChildHierarchyChanged, &bChildGeometryChanged ]( FOdysseyVectorObject* Object ) -> ETraversalReturnValue
+        {
+            FOdysseyVectorPathInvalidationFlags Flags;
+            Flags.OR( Object->GetInvalidationFlags() );
+
+            if( Flags.Hierarchy )
+            {
+                bChildHierarchyChanged = true;
+                bChildGeometryChanged = true;
+            }
+
+            if( ( Flags.Altered    )
+             || ( Flags.Transform   )
+             || ( Flags.VertexAddedOrRemoved )
+             || ( Flags.SegmentAddedOrRemoved ) )
+            {
+                bChildGeometryChanged = true;
+            }
+
+            return bChildHierarchyChanged ? ETraversalReturnValue::Stop : ETraversalReturnValue::Continue;
+        } );
+
+    if( ( GetInvalidationFlags().Hierarchy )
+     || ( bChildHierarchyChanged ) )
     {
         UpdatePathList();
     }
 
-    if( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE] )
+    if( GetInvalidationFlags().Altered )
     {
         if( bIntersectsCanvas )
         {
@@ -1063,10 +1115,10 @@ FOdysseyVectorGroupPaint::UpdateShape( uint32 iUpdateFlags )
 
     if( bPainted )
     {
-        mCanvasPath.Update( 0 | UPDATE_NODRAWINGLOCK );
+        mCanvasPath->Update( EUpdateFlags::None );
 
         if( ( bRealtime == true  )
-       || ( ( bRealtime == false ) && ( iUpdateFlags & FOdysseyVectorObject::UPDATE_PAINTGROUPS ) ) )
+       || ( ( bRealtime == false ) && EnumHasAnyFlags( InUpdateFlags, EUpdateFlags::PaintGroups ) ) )
         {
             /*std::for_each( std::execution::par_unseq
                           , mPathList.begin()
@@ -1135,19 +1187,15 @@ FOdysseyVectorGroupPaint::UpdateShape( uint32 iUpdateFlags )
         }
     } // < execution time measurement : about monoT:200 microsecs over 18000, multiT:175
 
-
-    FOdysseyVectorGroup::UpdateShape( iUpdateFlags );
-
     if( bPainted )
     {
         if( ( bRealtime == true  )
-       || ( ( bRealtime == false ) && ( iUpdateFlags & FOdysseyVectorObject::UPDATE_PAINTGROUPS ) ) )
+       || ( ( bRealtime == false ) && EnumHasAnyFlags( InUpdateFlags, EUpdateFlags::PaintGroups ) ) )
         {
-            if( ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE]           )
-             || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_HIERARCHY] )
-             || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE]     )
-             || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_MATRIX]    )
-             || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TOPOLOGY]  ) )
+            // a removed child sets HIERARCHY on this paint group
+            if( ( GetInvalidationFlags().Altered     )
+             || ( GetInvalidationFlags().Hierarchy )
+             || ( bChildGeometryChanged ) )
             {
                 FindCycles(); // also calls Clear()
             }
@@ -1160,6 +1208,7 @@ FOdysseyVectorGroupPaint::UpdateShape( uint32 iUpdateFlags )
         Clear();
     }
 
+    FOdysseyVectorGroup::PostUpdate( InUpdateFlags );
 }
 
 void
@@ -1168,7 +1217,7 @@ FOdysseyVectorGroupPaint::AddBucket( FOdysseyVectorBucket* iBucket )
     mBucketList.Add( iBucket );
 
     //iBucket->SetParent( this );
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -1183,7 +1232,7 @@ FOdysseyVectorGroupPaint::RemoveBucket( FOdysseyVectorBucket* iBucket )
 
     GetCell()->InvalidateRect();
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -1201,7 +1250,7 @@ FOdysseyVectorGroupPaint::RemoveAllBuckets()
 
     GetCell()->InvalidateRect();
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -1250,7 +1299,7 @@ FOdysseyVectorGroupPaint::DrawShape( BLContext* iBLContext
             iBLContext->set_stroke_width( 1.0f );
             iBLContext->set_stroke_style( BLRgba32( 0xFF, 0x00, 0x00, 0xFF ) );
 
-            if( mInvalidationFlags.bits.any() == false )
+            if( GetInvalidationFlags().HasAny() == false )
             {
                 for( int i = 0; i < mGapSegmentBuffer.Num(); i++ )
                 {
@@ -1326,7 +1375,7 @@ FOdysseyVectorGroupPaint::CreateVertexGapSegment( FOdysseyVectorVertex* iVertex 
                                                                                            , nearestVertex
                                                                                            , iVertex );
             //iGapSegmentBuffer[gapCount].Link(); // not necessary. saves us some cpu cycles
-            newGapSegment.Update( 0 );
+            newGapSegment.Update( EUpdateFlags::None );
 
             FOdysseyVectorSection& newGapSection = mGapSectionBuffer.Emplace_GetRef( this
                                                                                    , &newGapSegment
@@ -1884,7 +1933,7 @@ FOdysseyVectorGroupPaint::SetGapDetectionScheme( eGapDetectionScheme iGapDetecti
 {
     mGapDetectionScheme = iGapDetectionScheme;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 eSegmentExtensionScheme
@@ -1898,7 +1947,7 @@ FOdysseyVectorGroupPaint::SetSegmentExtensionScheme( eSegmentExtensionScheme iSe
 {
     mSegmentExtensionScheme = iSegmentExtensionScheme;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 double
@@ -1912,7 +1961,7 @@ FOdysseyVectorGroupPaint::SetGapTolerance( double iGapTolerance )
 {
     mGapTolerance = iGapTolerance;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 bool
@@ -1926,7 +1975,7 @@ FOdysseyVectorGroupPaint::SetMonochrome( bool iIsMonochrome )
 {
     bMonochrome = iIsMonochrome;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 FColor&
@@ -1940,7 +1989,7 @@ FOdysseyVectorGroupPaint::SetMonochromeColor( const FColor& iMonochromeColor )
 {
     mMonochromeColor = iMonochromeColor;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -1972,7 +2021,7 @@ FOdysseyVectorGroupPaint::SetWireframe( bool iIsWireframe )
 {
     bWireframe = iIsWireframe;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 FColor&
@@ -1986,7 +2035,7 @@ FOdysseyVectorGroupPaint::SetWireframeColor( const FColor& iWireframeColor )
 {
     mWireframeColor = iWireframeColor;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -1997,7 +2046,7 @@ FOdysseyVectorGroupPaint::SetWireframeColor( uint8 iR, uint8 iG, uint8 iB, uint8
     mWireframeColor.B = iB;
     mWireframeColor.A = iA;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -2008,7 +2057,7 @@ FOdysseyVectorGroupPaint::GetWireframeColor( uint8 &oR, uint8 &oG, uint8& oB, ui
     oB = mWireframeColor.B;
     oA = mWireframeColor.A;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 bool
@@ -2022,7 +2071,7 @@ FOdysseyVectorGroupPaint::SetPainted( bool iPainted )
 {
     bPainted = iPainted;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 bool
@@ -2066,7 +2115,7 @@ FOdysseyVectorGroupPaint::UpdatePathList()
 
     if( bIntersectsCanvas )
     {
-        mPathList.Add( &mCanvasPath );
+        mPathList.Add( mCanvasPath );
     }
 
     for( FOdysseyVectorObject* child : mChildrenList )
@@ -2365,7 +2414,7 @@ FOdysseyVectorGroupPaint::BuildGraph()
                                     + mTIntersectionRecordArray.Num() );
 
     // then init X-Junction intersection vertices.
-    for( FOdysseyVectorVertexIntersection::XRecord& XintersectionRecord : mXIntersectionRecordArray )
+    for( XRecord& XintersectionRecord : mXIntersectionRecordArray )
     {
         mIntersectionVertexArray.Emplace( this
                                         , XintersectionRecord.x
@@ -2377,7 +2426,7 @@ FOdysseyVectorGroupPaint::BuildGraph()
     }
 
     // then init T-Junction intersection vertices (gaps).
-    for( FOdysseyVectorVertexIntersection::TRecord& TintersectionRecord : mTIntersectionRecordArray )
+    for( TRecord& TintersectionRecord : mTIntersectionRecordArray )
     {
         FOdysseyVectorVertexIntersection* intersectionVertex =
         &mIntersectionVertexArray.Emplace_GetRef( this
@@ -2644,7 +2693,7 @@ FOdysseyVectorGroupPaint::SetSegmentExtensionSimplified( bool iSegmentExtensionS
 {
     bSegmentExtensionSimplified = iSegmentExtensionSimplified;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 bool
@@ -2775,7 +2824,7 @@ FOdysseyVectorGroupPaint::CopyBuckets( FOdysseyVectorGroupPaint* iDestination, b
 }
 
 FOdysseyVectorObject*
-FOdysseyVectorGroupPaint::CopyShape( uint64 iCopyFlags )
+FOdysseyVectorGroupPaint::CopyShape( ECopyFlags InCopyFlags )
 {
     FOdysseyVectorGroupPaint* groupPaintCopy = new FOdysseyVectorGroupPaint( "Paint Group Copy" );
 
@@ -2806,7 +2855,7 @@ FOdysseyVectorGroupPaint::AlterContourWidth( double iValue, bool iAbsolute )
     {
         SetIntersectsCanvas( false );
 
-        Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     }
 
     // set indexes for later fill the array
@@ -2851,7 +2900,7 @@ FOdysseyVectorGroupPaint::AlterContourWidth( double iValue, bool iAbsolute )
     {
         SetIntersectsCanvas( true );
 
-        Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     }
 }
 */

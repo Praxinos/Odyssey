@@ -145,13 +145,17 @@ FOdysseyVectorLayer::ResetHUD( FOdysseyVectorGroupPaint* iScene )
     UnlockDrawing();
 }
 
-void FOdysseyVectorLayer::Update( uint32 iUpdateFlags )
+void FOdysseyVectorLayer::Update( EUpdateFlags InUpdateFlags )
 {
-    FOdysseyVectorObjectInvalidationFlags invalidationFlags = mInvalidationFlags;
+    Update_Private( InUpdateFlags );
 
-    FOdysseyVectorObject::Update( iUpdateFlags );
+    // the listeners traverse the invalidated tree, the invalidation is cleared afterwards
+    mOnUpdateDelegate.Broadcast( InUpdateFlags );
 
-    mOnUpdateDelegate.Broadcast( invalidationFlags, iUpdateFlags );
+    if( EnumHasAnyFlags( InUpdateFlags, EUpdateFlags::Interactive ) == false )
+    {
+        ClearInvalidation();
+    }
 }
 
 void

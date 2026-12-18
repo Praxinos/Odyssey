@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorMatchingTool.generated.h"
 
 class  FGridNode;
@@ -74,8 +76,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorMatchingTool : public 
                                             , const FName& iPropertyName ) override;
 
     protected:
-        void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                , uint32 iUpdateFlags );
+        void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags );
 
     private:
         FOdysseyPainterEditorVectorMatchingToolHUD* mMatchingHUD;

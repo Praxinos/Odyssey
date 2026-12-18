@@ -9,6 +9,8 @@
 #include "OdysseyVectorCell.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyVectorGroupPaint.h"
+#include "OdysseyVectorPath.h"
+#include "OdysseyVectorSegmentCubic.h"
 
 #define LOCTEXT_NAMESPACE "PainterEditor"
 
@@ -360,33 +362,32 @@ FOdysseyPainterEditorVectorGridToolHUD::Map()
 {
     mPointCount = 0;
 
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    mGridTool->GetSelectedTrees( mGridTool->GetWorkingCell(), SelectedTrees );
+
     FOdysseyVectorObject::Traverse
-    ( mGridTool->GetWorkingCell()->GetScene()
-    , 0
-    , [ this]( FOdysseyVectorObject* object, uint64 travesalFlags ) -> uint64
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ this ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( mGridTool->GetWorkingCell()->ObjectHasFocus( object, travesalFlags ) )
+          BLMatrix2D& inverseSpaceMatrix = mSelectionBox.inverseWorldMatrix;
+
+          if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
           {
-              BLMatrix2D& inverseSpaceMatrix = mSelectionBox.inverseWorldMatrix;
+              FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
 
-              if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
-              {
-                  FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
-
-                  mPointCount += MapPaintGroupBuckets( paintGroup, inverseSpaceMatrix );
-              }
-
-              if( object->GetClass() == FOdysseyVectorPath::StaticClass() )
-              {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-
-                  mPointCount += MapPath( path, inverseSpaceMatrix );
-              }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+              mPointCount += MapPaintGroupBuckets( paintGroup, inverseSpaceMatrix );
           }
 
-          return 0;
+          if( object->GetClass() == FOdysseyVectorPath::StaticClass() )
+          {
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+
+              mPointCount += MapPath( path, inverseSpaceMatrix );
+          }
+
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 }
 

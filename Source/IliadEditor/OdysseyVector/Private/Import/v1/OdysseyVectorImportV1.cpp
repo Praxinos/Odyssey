@@ -45,7 +45,7 @@ FOdysseyVectorImportV1::Read( FOdysseyVectorGroupPaint* iScene, FArchive &Ar, ui
             } );
 
         iScene->UpdateMatrix();
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
     }
 

@@ -77,8 +77,7 @@ SOdysseyAnimationTimelineInbetweeningHeader::Construct( const FArguments& InArgs
 }
 
 void
-SOdysseyAnimationTimelineInbetweeningHeader::OnVectorSceneNotify( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                                , uint32 iUpdateFlags )
+SOdysseyAnimationTimelineInbetweeningHeader::OnVectorSceneNotify( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
     //if( iNotificationFlags & FOdysseyPainterEditor::UI_UPDATE_TIMELINE )
     {
@@ -199,7 +198,7 @@ SOdysseyAnimationTimelineInbetweeningHeader::OnSelectionChanged( TSharedPtr<FInb
             mAnimationLayerImageVector->GetVectorLayer()->InvalidateCell( cell );
         }
 
-        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mAnimationLayerImageVector->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mAnimationLayerImageVector->GetVectorLayer()->RequestRedraw( nullptr, 0 );
     }
 

@@ -155,7 +155,7 @@ UOdysseyPainterEditorVectorBucketView::PostEditChangeProperty( FPropertyChangedE
                        , PropertyChangedEvent.MemberProperty->GetFName()
                        , FName(PropertyChangedEvent.Property->GetMetaData(TEXT("Category"))) );
 
-        vectorScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        vectorScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         vectorScene->GetLayer()->RequestRedraw( vectorScene->GetCell(), 0 );
     }
 }

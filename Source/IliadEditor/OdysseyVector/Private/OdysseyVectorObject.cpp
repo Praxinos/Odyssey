@@ -6,6 +6,7 @@
 #include "OdysseyVectorTag.h"
 #include "OdysseyVectorGroup.h"
 #include "OdysseyVectorGroupPaint.h"
+#include "OdysseyVectorPath.h"
 #include "OdysseyVectorEngine.h"
 #include "OdysseyVectorLayer.h"
 #include "OdysseyVectorCell.h"
@@ -15,6 +16,101 @@
 #ifndef M_PI
 #define M_PI 3.14159265358979323846L
 #endif
+
+bool
+FOdysseyVectorObjectInvalidationFlags::HasBaseClass( uint32 BaseClass ) const
+{
+    if( StaticClass() == BaseClass )
+    {
+        return true;
+    }
+
+    return false;
+}
+
+FOdysseyVectorObjectInvalidationFlags&
+FOdysseyVectorObjectInvalidationFlags::AND( const FOdysseyVectorObjectInvalidationFlags& RHS )
+{
+    if( RHS.HasBaseClass( FOdysseyVectorObjectInvalidationFlags::StaticClass() ) )
+    {
+        Selected   &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Selected;
+        Altered    &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Altered;
+        Hierarchy  &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Hierarchy;
+        Color      &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Color;
+        Tags       &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Tags;
+        Name       &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Name;
+        Transform  &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Transform;
+        Visibility &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Visibility;
+        Default    &= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Default;
+    }
+
+    return *this;
+}
+
+FOdysseyVectorObjectInvalidationFlags&
+FOdysseyVectorObjectInvalidationFlags::OR( const FOdysseyVectorObjectInvalidationFlags& RHS )
+{
+    if( RHS.HasBaseClass( FOdysseyVectorObjectInvalidationFlags::StaticClass() ) )
+    {
+        Selected   |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Selected;
+        Altered    |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Altered;
+        Hierarchy  |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Hierarchy;
+        Color      |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Color;
+        Tags       |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Tags;
+        Name       |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Name;
+        Transform  |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Transform;
+        Visibility |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Visibility;
+        Default    |= ((FOdysseyVectorObjectInvalidationFlags&)RHS).Default;
+    }
+
+    return *this;
+}
+
+FOdysseyVectorObjectInvalidationFlags&
+FOdysseyVectorObjectInvalidationFlags::SetAll()
+{
+    Selected   = 1;
+    Altered    = 1;
+    Hierarchy  = 1;
+    Color      = 1;
+    Tags       = 1;
+    Name       = 1;
+    Transform  = 1;
+    Visibility = 1;
+    Default    = 1;
+
+    return *this;
+}
+
+FOdysseyVectorObjectInvalidationFlags&
+FOdysseyVectorObjectInvalidationFlags::Clear()
+{
+    Selected   = 0;
+    Altered    = 0;
+    Hierarchy  = 0;
+    Color      = 0;
+    Tags       = 0;
+    Name       = 0;
+    Transform  = 0;
+    Visibility = 0;
+    Default    = 0;
+
+    return *this;
+}
+
+bool
+FOdysseyVectorObjectInvalidationFlags::HasAny()
+{
+    return ( Selected
+          || Altered
+          || Hierarchy
+          || Color
+          || Tags
+          || Name
+          || Transform
+          || Visibility
+          || Default );
+}
 
 FOdysseyVectorObject::~FOdysseyVectorObject()
 {
@@ -31,9 +127,16 @@ FOdysseyVectorObject::~FOdysseyVectorObject()
 
                                     return true;
                                 } );
+
+    delete InvalidationFlags;
 }
 
 FOdysseyVectorObject::FOdysseyVectorObject( const FString& iName )
+    : FOdysseyVectorObject( iName, new FOdysseyVectorObjectInvalidationFlags() )
+{
+}
+
+FOdysseyVectorObject::FOdysseyVectorObject( const FString& iName, FOdysseyVectorObjectInvalidationFlags* InInvalidationFlags )
     : mParent( nullptr )
     , bSelected( false )
     , bExpanded( false )
@@ -41,7 +144,8 @@ FOdysseyVectorObject::FOdysseyVectorObject( const FString& iName )
     , bVisible ( true )
     , mBackgroundBucket( this, 0.0f, 0.0f, false )
     , mForegroundBucket( this, 0.0f, 0.0f, false )
-    , mInvalidationFlags ()
+    , InvalidationFlags( InInvalidationFlags )
+    , bInvalidatedInParent( false )
 {
     mLocalMatrix.reset();
     mWorldMatrix.reset();
@@ -89,7 +193,7 @@ FOdysseyVectorObject::SetOpacity( double iOpacity )
 {
     mOpacity = iOpacity;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor() );
 }
 
 void
@@ -99,17 +203,18 @@ FOdysseyVectorObject::AddTag( FOdysseyVectorTag* iTag )
 
     iTag->Added();
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_LIST) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetTags() );
 }
 
 void
 FOdysseyVectorObject::RemoveTag( FOdysseyVectorTag* iTag )
 {
     mTagList.Remove( iTag );
+    InvalidatedTags.Remove( iTag );
 
     iTag->Removed();
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_LIST) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetTags() );
 }
 
 void
@@ -117,7 +222,7 @@ FOdysseyVectorObject::SetName( const FString& iName )
 {
     mName = iName;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::PARAM) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetName() );
 }
 
 FString&
@@ -223,10 +328,10 @@ FOdysseyVectorObject::Removed()
 }
 
 void
-FOdysseyVectorObject::UpdateShape( uint32 iUpdateFlags )
+FOdysseyVectorObject::UpdateShape( EUpdateFlags InUpdateFlags )
 {
 /*
-    if( ( iUpdateFlags & FOdysseyVectorObject::KEEPINVALIDATED ) == 0 )
+    if( ( InUpdateFlags & FOdysseyVectorObject::KEEPINVALIDATED ) == 0 )
     {
         mInvalidationFlags = 0;
     }
@@ -276,54 +381,78 @@ FOdysseyVectorObject::MakeInDepthBBox()
 }
 
 void
-FOdysseyVectorObject::Update( uint32 iUpdateFlags )
+FOdysseyVectorObject::Update( EUpdateFlags InUpdateFlags )
 {
-    uint32 childUpdateFlags = iUpdateFlags;
+    Update_Private( InUpdateFlags );
 
+    if( EnumHasAnyFlags( InUpdateFlags, EUpdateFlags::Interactive ) == false )
+    {
+        ClearInvalidation();
+    }
+}
+
+void
+FOdysseyVectorObject::Update_Private( EUpdateFlags InUpdateFlags )
+{
     LockDrawing();
 
-    if( mInvalidationFlags.bits.any() )
+    if( IsInvalidated() )
     {
-        // update children first by recursively calling the Update function and, if needed,
-        // removing the object from the invalidated object list, in the same call.
-        mInvalidatedChildrenList.RemoveAll( [childUpdateFlags] ( FOdysseyVectorObject* child )
-                                            {
-                                                child->Update( childUpdateFlags );
+        UpdateShape( InUpdateFlags );
 
-                                                return child->IsInvalidated() == false;
-                                            } );
-
-        UpdateShape( iUpdateFlags );
-
-        if( ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE]       )
-         || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE] ) )
+        for( FOdysseyVectorObject* Child : mInvalidatedChildrenList )
         {
-            UpdateBBox();
+            Child->Update_Private( InUpdateFlags );
         }
 
-        if( ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE]           )
-         || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::MATRIX]          )
-         || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::HIERARCHY]       )
-         || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE]     )
-         || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_MATRIX  ]  )
-         || ( mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_HIERARCHY] ) )
-        {
-            MakeInDepthBBox();
-        }
-
-        // update tags
-        for( FOdysseyVectorTag* tag : mTagList )
-        {
-            tag->Update( iUpdateFlags, mInvalidationFlags );
-        }
-
-        if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_INTERACTIVE ) == 0 )
-        {
-            mInvalidationFlags.bits.reset();
-        }
+        PostUpdate( InUpdateFlags );
     }
 
     UnlockDrawing();
+}
+
+void
+FOdysseyVectorObject::PostUpdate( EUpdateFlags InUpdateFlags )
+{
+    if( ( GetInvalidationFlags().Altered )
+     || ( mInvalidatedChildrenList.Num() ) )
+    {
+        UpdateBBox();
+    }
+
+    if( ( GetInvalidationFlags().Altered     )
+     || ( GetInvalidationFlags().Transform    )
+     || ( GetInvalidationFlags().Hierarchy )
+     || ( mInvalidatedChildrenList.Num() ) )
+    {
+        MakeInDepthBBox();
+    }
+
+    // update tags
+    for( FOdysseyVectorTag* tag : mTagList )
+    {
+        tag->Update( InUpdateFlags, GetInvalidationFlags() );
+    }
+}
+
+void
+FOdysseyVectorObject::ClearInvalidation()
+{
+    for( FOdysseyVectorObject* Child : mInvalidatedChildrenList )
+    {
+        Child->ClearInvalidation();
+        Child->bInvalidatedInParent = false;
+    }
+
+    mInvalidatedChildrenList.Empty();
+
+    for( FOdysseyVectorTag* Tag : InvalidatedTags )
+    {
+        Tag->ClearInvalidation();
+    }
+
+    InvalidatedTags.Empty();
+    GetInvalidationFlags().Clear();
 }
 
 // static
@@ -436,7 +565,7 @@ FOdysseyVectorObject::Translate( double iX, double iY )
     mTranslationX = iX;
     mTranslationY = iY;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::MATRIX) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetTransform() );
 }
 
 void
@@ -444,7 +573,7 @@ FOdysseyVectorObject::Rotate( double iAngle )
 {
     mRotation = iAngle;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::MATRIX) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetTransform() );
 }
 
 void
@@ -453,7 +582,7 @@ FOdysseyVectorObject::Scale( double iX, double iY )
     mScalingX = iX;
     mScalingY = iY;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::MATRIX) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetTransform() );
 }
 
 void
@@ -462,7 +591,7 @@ FOdysseyVectorObject::Skew( double iX, double iY )
     mSkewX = iX;
     mSkewY = iY;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::MATRIX) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetTransform() );
 }
 
 double
@@ -530,7 +659,7 @@ FOdysseyVectorObject::SetTransform( double iTranslationX
     mSkewX = iSkewX;
     mSkewY = iSkewY;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::MATRIX) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetTransform() );
 }
 
 void
@@ -580,7 +709,7 @@ FOdysseyVectorObject::SetVisible( bool iVisible )
     bVisible = iVisible;
 
     // visibility has consequences on the whole tree. We then have to invalidate the whole tree.
-    InvalidateTree( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::PARAM) );
+    InvalidateTree( FOdysseyVectorObjectInvalidationFlags().SetVisibility() );
 
     // auto invalidation of the whole region that needs to be redrawn
     if( cell )
@@ -616,24 +745,24 @@ FOdysseyVectorObject::IsVisible( bool iHierarchical )
 }
 
 FOdysseyVectorObject*
-FOdysseyVectorObject::CopyShape( uint64 iCopyFlags )
+FOdysseyVectorObject::CopyShape( ECopyFlags InCopyFlags )
 {
     return new FOdysseyVectorObject( mName );
 }
 
 FOdysseyVectorObject*
-FOdysseyVectorObject::Copy( uint64 iCopyFlags
-                          , TFunction<uint64(FOdysseyVectorObject*,uint64)> iPreCallback
-                          , TFunction<uint64(FOdysseyVectorObject*
-                                               , FOdysseyVectorObject*,uint64)> iPostCallback )
+FOdysseyVectorObject::Copy( ECopyFlags InCopyFlags
+                          , TFunction<ECopyFlags(FOdysseyVectorObject*,ECopyFlags)> iPreCallback
+                          , TFunction<ECopyFlags(FOdysseyVectorObject*
+                                               , FOdysseyVectorObject*,ECopyFlags)> iPostCallback )
 {
-    uint64 copyFlags = iPreCallback( this, iCopyFlags );
+    ECopyFlags copyFlags = iPreCallback( this, InCopyFlags );
 
     FOdysseyVectorObject* objectCopy = CopyShape( copyFlags );
 
     if( objectCopy )
     {
-        CopySettings( objectCopy, iCopyFlags );
+        CopySettings( objectCopy, InCopyFlags );
 
         // recurse
         for( FOdysseyVectorObject *child : mChildrenList )
@@ -644,7 +773,7 @@ FOdysseyVectorObject::Copy( uint64 iCopyFlags
         }
 
         // copy tags
-        if( ( iCopyFlags & COPY_NOTAG ) == 0 )
+        if( EnumHasAnyFlags( InCopyFlags, ECopyFlags::IgnoreTags ) == false )
         {
             for( FOdysseyVectorTag* tag : mTagList )
             {
@@ -663,10 +792,10 @@ FOdysseyVectorObject::Copy( uint64 iCopyFlags
 FOdysseyVectorObject*
 FOdysseyVectorObject::Copy()
 {
-    return Copy( 0
-               , []( FOdysseyVectorObject* object, uint64 ){ return 0; }
+    return Copy( ECopyFlags::None
+               , []( FOdysseyVectorObject* object, ECopyFlags ){ return ECopyFlags::None; }
                , []( FOdysseyVectorObject* sourceObject
-                   , FOdysseyVectorObject* objectCopy, uint64 ){ return 0; } );
+                   , FOdysseyVectorObject* objectCopy, ECopyFlags ){ return ECopyFlags::None; } );
 }
 
 // TODO: export flags
@@ -692,12 +821,12 @@ FOdysseyVectorObject::ExportParam( FOdysseyVectorObject* iDestinationObject, boo
 
     if( iInvalidate )
     {
-        iDestinationObject->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::COLOR)  );
+        iDestinationObject->Invalidate( FOdysseyVectorObjectInvalidationFlags().SetColor()  );
     }
 }
 
 void
-FOdysseyVectorObject::CopySettings( FOdysseyVectorObject* iDestinationObject, uint64 iCopyFlags )
+FOdysseyVectorObject::CopySettings( FOdysseyVectorObject* iDestinationObject, ECopyFlags InCopyFlags )
 {
     CopyTransformation( *iDestinationObject );
 
@@ -759,7 +888,7 @@ FOdysseyVectorObject::UpdateMatrix()
     }
 
     // Commented-out : flag reset is handle by Update()
-    //mInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::MATRIX] = 0;
+    //mInvalidationFlags.Transform = 0;
 }
 
 //static
@@ -963,13 +1092,30 @@ FOdysseyVectorObject::Draw( BLContext* iBLContext
 bool
 FOdysseyVectorObject::IsInvalidated()
 {
-    return mInvalidationFlags.bits.any();
+    // a descendant or a tag may stay invalidated on purpose, while this object's own flags are clear
+    return ( GetInvalidationFlags().HasAny() || mInvalidatedChildrenList.Num() || InvalidatedTags.Num() );
 }
 
 bool
 FOdysseyVectorObject::IsSelected()
 {
     return bSelected;
+}
+
+bool
+FOdysseyVectorObject::HasSelectedAncestor()
+{
+    FOdysseyVectorObject* Ancestor = nullptr;
+
+    for( Ancestor = GetParent(); Ancestor; Ancestor = Ancestor->GetParent() )
+    {
+        if( Ancestor->IsSelected() )
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 FOdysseyVectorTag*
@@ -986,47 +1132,38 @@ FOdysseyVectorObject::GetTagByType( uint32 iTagClass )
     return nullptr;
 }
 
-FOdysseyVectorObjectInvalidationFlags
+FOdysseyVectorObjectInvalidationFlags&
 FOdysseyVectorObject::GetInvalidationFlags()
 {
-    return mInvalidationFlags;
+    return *InvalidationFlags;
 }
 
 void
-FOdysseyVectorObject::InvalidateChild( FOdysseyVectorObject* iChild
-                                     , const FOdysseyVectorObjectInvalidationFlags& iChildInvalidationFlags )
+FOdysseyVectorObject::InvalidateChild( FOdysseyVectorObject* Child )
 {
-    // this is temporary and should be optimized somehow
-    if( mInvalidatedChildrenList.Contains( iChild ) == false )
-        /*mInvalidationFlags & INVALIDATE_PARENT ) == 0*/
+    if( Child->bInvalidatedInParent == false )
     {
-        mInvalidatedChildrenList.Add( iChild );
+        mInvalidatedChildrenList.Add( Child );
+
+        Child->bInvalidatedInParent = true;
     }
 
-    for( uint32 i = 0; i < iChildInvalidationFlags.bits.size(); i++ )
-    {
-        if( iChildInvalidationFlags.bits[i] )
-        {
-            mInvalidationFlags.Set( ( i < FOdysseyVectorObjectInvalidationFlags::FLAG_COUNT ) ? FOdysseyVectorObjectInvalidationFlags::FLAG_COUNT + i
-                                                                                              : i );
-        }
-    }
-
+    // This must always be called to guarantee child-to-parent propagation
     if( mParent )
     {
-        mParent->InvalidateChild( this, iChildInvalidationFlags );
+        mParent->InvalidateChild( this );
     }
 }
 
 void
 FOdysseyVectorObject::Invalidate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags )
 {
-    if ( mParent )
-    {
-        mParent->InvalidateChild( this, iInvalidationFlags );
-    }
+    GetInvalidationFlags().OR( iInvalidationFlags );
 
-    mInvalidationFlags.bits |= iInvalidationFlags.bits;
+    if( mParent )
+    {
+        mParent->InvalidateChild( this );
+    }
 }
 
 FOdysseyVectorCell*
@@ -1097,7 +1234,7 @@ FOdysseyVectorObject::SendBackward()
         {
             mParent->mChildrenList.Swap( index, index - 1 );
 
-            Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
+            Invalidate( FOdysseyVectorObjectInvalidationFlags().SetHierarchy() );
         }
     }
 }
@@ -1114,7 +1251,7 @@ FOdysseyVectorObject::BringForward()
         {
             mParent->mChildrenList.Swap( index, index + 1 );
 
-            Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
+            Invalidate( FOdysseyVectorObjectInvalidationFlags().SetHierarchy() );
         }
     }
 }
@@ -1221,7 +1358,7 @@ FOdysseyVectorObject::AddChild( FOdysseyVectorObject* iChild, FOdysseyVectorObje
             }
         }
 
-        iChild->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
+        iChild->Invalidate( FOdysseyVectorObjectInvalidationFlags().SetHierarchy() );
     }
 
     if( ret == HIERARCHY_CHANGE_SUCCESS )
@@ -1258,15 +1395,17 @@ FOdysseyVectorObject::RemoveChild( FOdysseyVectorObject* iChild )
     {
         mChildrenList.Remove( iChild );
         mInvalidatedChildrenList.Remove( iChild );
+        iChild->bInvalidatedInParent = false;
 
-        Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::CHILD_HIERARCHY) );
+        // the removed child is no longer there to carry the change: the parent keeps it
+        Invalidate( FOdysseyVectorObjectInvalidationFlags().SetHierarchy() );
         // needed for undoing
         iChild->mOldParent = this;
         iChild->mParent = nullptr;
 
         // update now
-        iChild->mInvalidationFlags.Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY);
-        iChild->Update( 0 );
+        iChild->GetInvalidationFlags().SetHierarchy();
+        iChild->Update( EUpdateFlags::None );
 
         ret = HIERARCHY_CHANGE_SUCCESS; // removal succeeded
     }
@@ -1295,17 +1434,18 @@ FOdysseyVectorObject::RemoveAllChildren()
 
     LockDrawing();
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetHierarchy() );
 
     for( FOdysseyVectorObject* child : mChildrenList )
     {
         // needed for undoing
         child->mOldParent = this;
         child->mParent = nullptr;
+        child->bInvalidatedInParent = false;
 
         // update now
-        child->mInvalidationFlags.Set(FOdysseyVectorObjectInvalidationFlags::HIERARCHY);
-        child->Update( 0 );
+        child->GetInvalidationFlags().SetHierarchy();
+        child->Update( EUpdateFlags::None );
 
         child->Recurse( &FOdysseyVectorObject::Removed );
     }
@@ -1617,39 +1757,97 @@ FOdysseyVectorObject::GroupObjects( FOdysseyVectorObject* iParent
     return nullptr;
 }
 
-// Execute callback on object tree
-// static
-uint64
-FOdysseyVectorObject::Traverse( FOdysseyVectorObject* iObject
-                              , uint64 iTraversalFlags
-                              , TFunction<uint64(FOdysseyVectorObject*,uint64)> iCallback )
+TArray<FOdysseyVectorObject*>&
+FOdysseyVectorObject::GetInvalidatedChildren()
 {
-    uint64 objectTraversalFlags = iCallback( iObject, iTraversalFlags );
+    return mInvalidatedChildrenList;
+}
 
-    if( objectTraversalFlags & TRAVERSE_STOP )
+void
+FOdysseyVectorObject::InvalidateTag( FOdysseyVectorTag* InTag )
+{
+    InvalidatedTags.AddUnique( InTag );
+
+    if( mParent )
     {
-        return TRAVERSE_STOP;
+        mParent->InvalidateChild( this );
+    }
+}
+
+TArray<FOdysseyVectorTag*>&
+FOdysseyVectorObject::GetInvalidatedTags()
+{
+    return InvalidatedTags;
+}
+
+// static
+FOdysseyVectorObject::ETraversalReturnValue
+FOdysseyVectorObject::Traverse_Private( FOdysseyVectorObject* Object
+                                      , ETraversalPolicy TraversalPolicy
+                                      , TFunctionRef<ETraversalReturnValue(FOdysseyVectorObject*)> Callback )
+{
+    ETraversalReturnValue Ret = Callback( Object );
+
+    if( Ret == ETraversalReturnValue::Stop )
+    {
+        return Ret;
     }
 
-    if( objectTraversalFlags & TRAVERSE_OBJECT_ACCEPTED )
+    if( ( Ret == ETraversalReturnValue::IgnoreChildren ) == false )
     {
-        iTraversalFlags |= TRAVERSE_PARENT_HASFOCUS;
-    }
+        // No copy: the callbacks must not modify the traversed children
+        TArray<FOdysseyVectorObject*>* ChildrenToTraverse = nullptr;
 
-    if( ( objectTraversalFlags & TRAVERSE_OBJECT_IGNORE_CHILDREN ) == 0 )
-    {
-        for( FOdysseyVectorObject* childObject : iObject->GetChildrenList() )
+        switch( TraversalPolicy )
         {
-            uint64 childTraversalFlags = Traverse( childObject, iTraversalFlags, iCallback );
+            case ETraversalPolicy::AllChildren :
+                ChildrenToTraverse = &Object->GetChildrenList();
+            break;
 
-            if( childTraversalFlags & TRAVERSE_STOP )
+            case ETraversalPolicy::InvalidatedChildren :
+                ChildrenToTraverse = &Object->GetInvalidatedChildren();
+            break;
+
+            default:
+            break;
+        }
+
+        if( ChildrenToTraverse )
+        {
+            for( FOdysseyVectorObject* Child : *ChildrenToTraverse )
             {
-                return TRAVERSE_STOP;
+                ETraversalReturnValue ChildRet = Traverse_Private( Child, TraversalPolicy, Callback );
+
+                if( ChildRet == ETraversalReturnValue::Stop )
+                {
+                    return ChildRet;
+                }
             }
         }
     }
 
-    return 0;
+    return Ret;
+}
+
+// static
+void
+FOdysseyVectorObject::Traverse( TArray<FOdysseyVectorObject*>& Objects
+                              , ETraversalPolicy TraversalPolicy
+                              , TFunctionRef<ETraversalReturnValue(FOdysseyVectorObject*)> Callback )
+{
+    for( FOdysseyVectorObject* Object : Objects )
+    {
+        Traverse_Private( Object, TraversalPolicy, Callback );
+    }
+}
+
+// static
+void
+FOdysseyVectorObject::Traverse( FOdysseyVectorObject* Object
+                              , ETraversalPolicy TraversalPolicy
+                              , TFunctionRef<ETraversalReturnValue(FOdysseyVectorObject*)> Callback )
+{
+    Traverse_Private( Object, TraversalPolicy, Callback );
 }
 
 // static
@@ -1703,7 +1901,7 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
         }
 
         // update paths and detect cycles for bucket matching
-        paintGroup->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        paintGroup->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
         // extract buckets if over
         for( FOdysseyVectorGroupPaint* parentPaintGroup : parentPaintGroupArray )

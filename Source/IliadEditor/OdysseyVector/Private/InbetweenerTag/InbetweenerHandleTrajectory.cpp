@@ -51,9 +51,7 @@ FInbetweenerHandleTrajectory::Set( const FVector2D& iDirection
         }
     }
 
-    inbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_ROUTES)
-                                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING)
-                                                                                   .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS) );
+    inbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetRoutes().SetSpacing().SetCells() );
 }
 
 const FVector2D&

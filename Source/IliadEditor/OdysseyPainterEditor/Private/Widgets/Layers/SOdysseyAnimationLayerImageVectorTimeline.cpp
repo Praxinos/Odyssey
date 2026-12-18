@@ -19,6 +19,7 @@
 #include "OdysseyAnimation.h"
 #include "UObject/OdysseyObjectEditorUtils.h"
 #include "HUD/OdysseyVectorHUD.h"
+#include "OdysseyVectorGroupPaint.h"
 #include "Widgets/Tab/SOdysseyPainterEditorVectorMassModifierView.h"
 
 #define LOCTEXT_NAMESPACE "AnimationEditor"

@@ -10,7 +10,8 @@
 #include <Core/Core.h>
 #include <Image/Block.h>
 
-#include "OdysseyVectorObject.h"
+class FOdysseyVectorCell;
+class FOdysseyVectorGroupPaint;
 
 #include "OdysseyInvalidTileMap.h"
 

@@ -79,7 +79,7 @@ UOdysseyPainterEditorVectorEraserTool::UnloadVector( FOdysseyVectorGroupPaint* i
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -93,7 +93,7 @@ uint64
 UOdysseyPainterEditorVectorEraserTool::LoadVector( FOdysseyVectorGroupPaint* iScene )
 {
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -205,48 +205,43 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
                                                     , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray )
 {
     TArray<FOdysseyVectorGroupPaint*> oPaintGroupArray;
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
 
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
-    , [ this
-      , iScene
-      , &iErasureArea
-      , &oPaintGroupArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ &oPaintGroupArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
           // build the list of impacted paintgroups, no duplicates
-          if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) )
+          if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
+              FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
+
+              if( oPaintGroupArray.Contains( paintGroup ) == false )
               {
-                  FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(object);
+                  oPaintGroupArray.Add( paintGroup );
+              }
+          }
+
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
+          {
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+              FOdysseyVectorObject* parent = path->GetParent();
+
+              if( parent->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
+              {
+                  FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(parent);
 
                   if( oPaintGroupArray.Contains( paintGroup ) == false )
                   {
                       oPaintGroupArray.Add( paintGroup );
                   }
               }
-
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-              {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-                  FOdysseyVectorObject* parent = path->GetParent();
-
-                  if( parent->HasBaseClass( FOdysseyVectorGroupPaint::StaticClass() ) )
-                  {
-                      FOdysseyVectorGroupPaint* paintGroup = static_cast<FOdysseyVectorGroupPaint*>(parent);
-
-                      if( oPaintGroupArray.Contains( paintGroup ) == false )
-                      {
-                          oPaintGroupArray.Add( paintGroup );
-                      }
-                  }
-              }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     FOdysseyPainterEditorVectorEraser Eraser( *mEraserHUD->GetMask(), SplitPath, PrimitiveBehaviour );
@@ -302,7 +297,7 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
 
     iScene->GetCell()->InvalidateRect(); // force refreshing the whole screen to clear the erasure mask
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -317,10 +312,13 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
                                                  , TArray<FOdysseyVectorObject*>& oRemovedObjectArray )
 {
     FOdysseyPainterEditorVectorEraser Eraser( *mEraserHUD->GetMask(), SplitPath, PrimitiveBehaviour );
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
 
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , GetEditor()->GetVectorHUDFlags()
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
     , [ this
       , iScene
       , &iErasureArea
@@ -330,55 +328,50 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
       , &oAddedSegmentArray
       , &oRemovedVertexArray
       , &oRemovedSegmentArray
-      , &oRemovedObjectArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+      , &oRemovedObjectArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) )
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+              FBox2D pathWorldBBox = path->GetBBox( false, true );
+
+              if( pathWorldBBox.Intersect( iErasureArea ) )
               {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-                  FBox2D pathWorldBBox = path->GetBBox( false, true );
-
-                  if( pathWorldBBox.Intersect( iErasureArea ) )
+                  if( mEditionMode == eVectorEraserEditionMode::Default )
                   {
-                      if( mEditionMode == eVectorEraserEditionMode::Default )
+                      // Note: this piece of code only works in the "texture coordinates system".
+                      // The picking system used in the selection tool e.g works in the Viewport coordinates system
+                      // and should be the one used here.  Thus the code below should be refactored to use a
+                      // "viewport mask" to be able to erase objects outside the canvas
+                      if( Eraser.ErasePath( path
+                                          , oAddedObjectArray
+                                          , oAddedVertexArray
+                                          , oAddedSegmentArray
+                                          , oRemovedVertexArray
+                                          , oRemovedSegmentArray
+                                          , false ) )
                       {
-                          // Note: this piece of code only works in the "texture coordinates system".
-                          // The picking system used in the selection tool e.g works in the Viewport coordinates system
-                          // and should be the one used here.  Thus the code below should be refactored to use a
-                          // "viewport mask" to be able to erase objects outside the canvas
-                          if( Eraser.ErasePath( path
-                                              , oAddedObjectArray
-                                              , oAddedVertexArray
-                                              , oAddedSegmentArray
-                                              , oRemovedVertexArray
-                                              , oRemovedSegmentArray
-                                              , false ) )
-                          {
-                              oRemovedObjectArray.Add( path );
-                          }
+                          oRemovedObjectArray.Add( path );
                       }
+                  }
 
-                      if( mEditionMode == eVectorEraserEditionMode::Path )
+                  if( mEditionMode == eVectorEraserEditionMode::Path )
+                  {
+                      // Note: this piece of code only works in the "texture coordinates system".
+                      // The picking system used in the selection tool e.g works in the Viewport coordinates system
+                      // and should be the one used here.  Thus the code below should be refactored to use a
+                      // "viewport mask" to be able to erase objects outside the canvas
+                      if( path->Pick( iScene
+                                    , iErasureArea
+                                    , *mEraserHUD->GetMask() ) )
                       {
-                          // Note: this piece of code only works in the "texture coordinates system".
-                          // The picking system used in the selection tool e.g works in the Viewport coordinates system
-                          // and should be the one used here.  Thus the code below should be refactored to use a
-                          // "viewport mask" to be able to erase objects outside the canvas
-                          if( path->Pick( iScene
-                                        , iErasureArea
-                                        , *mEraserHUD->GetMask() ) )
-                          {
-                              oRemovedObjectArray.Add( path );
-                          }
+                          oRemovedObjectArray.Add( path );
                       }
                   }
               }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     for( int i = 0; i < oAddedObjectArray.Num(); i++ )
@@ -411,7 +404,7 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
 
     iScene->GetCell()->InvalidateRect(); // force refreshing the whole screen to clear the erasure mask
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 

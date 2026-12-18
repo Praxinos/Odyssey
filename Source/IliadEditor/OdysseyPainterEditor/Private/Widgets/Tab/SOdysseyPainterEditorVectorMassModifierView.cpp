@@ -240,10 +240,10 @@ SOdysseyPainterEditorVectorMassModifierView::PreviewProperties()
 
     // Get all objects that will be modified according to the options selected by the user.
     FOdysseyVectorObject::Traverse( mPreviewScene
-                                  , 0
+                                  , FOdysseyVectorObject::ETraversalPolicy::AllChildren
                                   , [ this
                                   , objectClass
-                                  , &objectList ] ( FOdysseyVectorObject* object, uint64 traverseFlags ) -> uint64
+                                  , &objectList ] ( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
                                   {
                                       if( object->HasBaseClass( objectClass ) )
                                       {
@@ -262,7 +262,7 @@ SOdysseyPainterEditorVectorMassModifierView::PreviewProperties()
                                           }
                                       }
 
-                                      return FOdysseyVectorObject::TRAVERSE_CONTINUE;
+                                      return FOdysseyVectorObject::ETraversalReturnValue::Continue;
                                   } );
 
     mPreviewUndo = new FOdysseyVectorUndoMassModifier( mVectorLayer.Get()
@@ -279,7 +279,7 @@ SOdysseyPainterEditorVectorMassModifierView::PreviewProperties()
         mCurrentObjectView->ValidateProperties( objectList, false );
 
         // Update vector scene
-        mVectorLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mVectorLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mVectorLayer->RequestRedraw( nullptr, 0 );
     }
 
@@ -318,11 +318,10 @@ SOdysseyPainterEditorVectorMassModifierView::ValidateProperties()
     for( FOdysseyVectorGroupPaint* scene : mSceneArray )
     {
         FOdysseyVectorObject::Traverse( scene
-                                      , 0
+                                      , FOdysseyVectorObject::ETraversalPolicy::AllChildren
                                       , [ this
-                                        , scene
                                         , objectClass
-                                        , &objectList ] ( FOdysseyVectorObject* object, uint64 traverseFlags ) -> uint64
+                                        , &objectList ] ( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
                                         {
                                             if( object->HasBaseClass( objectClass ) )
                                             {
@@ -341,7 +340,7 @@ SOdysseyPainterEditorVectorMassModifierView::ValidateProperties()
                                                 }
                                             }
 
-                                            return FOdysseyVectorObject::TRAVERSE_CONTINUE;
+                                            return FOdysseyVectorObject::ETraversalReturnValue::Continue;
                                         } );
 
     }
@@ -371,7 +370,7 @@ SOdysseyPainterEditorVectorMassModifierView::ValidateProperties()
         mCurrentObjectView->ValidateProperties( objectList, true );
 
         // Update vector scene
-        mVectorLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mVectorLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mVectorLayer->RequestRedraw( nullptr, 0 );
     }
 }

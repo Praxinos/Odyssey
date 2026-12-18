@@ -8,7 +8,7 @@
 #include <blend2d.h>
 #include <ULIS>
 #include "OdysseyVectorBucket.h"
-#include <bitset>
+#include "OdysseyVectorObjectEnums.h"
 
 class FOdysseyVectorEngine;
 class FOdysseyVectorGroupPaint;
@@ -17,67 +17,44 @@ class FOdysseyVectorTag;
 class FOdysseyVectorLayer;
 class FOdysseyVectorCell;
 
-struct FOdysseyVectorObjectInvalidationFlags
+struct ODYSSEYVECTOR_API FOdysseyVectorObjectInvalidationFlags
 {
-    static const uint32 DEFAULT                                 =  0;
-    static const uint32 OBJECT_SELECTION                        =  1;
-    static const uint32 SHAPE                                   =  2;
-    static const uint32 COLOR                                   =  3;
-    static const uint32 TOPOLOGY                                =  4;
-    static const uint32 TAG_LIST                                =  5;
-    static const uint32 MATRIX                                  =  6;
-    static const uint32 HIERARCHY                               =  7;
-    static const uint32 PARAM                                   =  8;
-    static const uint32 TAG_INBETWEENER_SHAPE                   =  9;
-    static const uint32 TAG_INBETWEENER_MATRIX                  = 10;
-    static const uint32 TAG_INBETWEENER_MAP                     = 11;
-    static const uint32 TAG_INBETWEENER_BUFFERS                 = 12;
-    static const uint32 TAG_INBETWEENER_SPACING                 = 13;
-    static const uint32 TAG_INBETWEENER_GRIDTYPE                = 14;
-    static const uint32 TAG_INBETWEENER_INTERPOLATIONTYPE       = 15;
-    static const uint32 TAG_INBETWEENER_CELLS                   = 16;
-    static const uint32 TAG_INBETWEENER_ROUTES                  = 17;
-    static const uint32 TAG_INBETWEENER_BREAKDOWN_LIST          = 18;
-    static const uint32 TAG_INBETWEENER_CHARTHUD                = 19;
-    static const uint32 FLAG_COUNT                              = 20;
-    static const uint32 CHILD_DEFAULT                           = ( FLAG_COUNT + DEFAULT );
-    static const uint32 CHILD_OBJECT_SELECTION                  = ( FLAG_COUNT + OBJECT_SELECTION );
-    static const uint32 CHILD_SHAPE                             = ( FLAG_COUNT + SHAPE );
-    static const uint32 CHILD_COLOR                             = ( FLAG_COUNT + COLOR );
-    static const uint32 CHILD_TOPOLOGY                          = ( FLAG_COUNT + TOPOLOGY );
-    static const uint32 CHILD_TAG_LIST                          = ( FLAG_COUNT + TAG_LIST );
-    static const uint32 CHILD_MATRIX                            = ( FLAG_COUNT + MATRIX );
-    static const uint32 CHILD_HIERARCHY                         = ( FLAG_COUNT + HIERARCHY );
-    static const uint32 CHILD_PARAM                             = ( FLAG_COUNT + PARAM );
-    static const uint32 CHILD_TAG_INBETWEENER_SHAPE             = ( FLAG_COUNT + TAG_INBETWEENER_SHAPE );
-    static const uint32 CHILD_TAG_INBETWEENER_MATRIX            = ( FLAG_COUNT + TAG_INBETWEENER_MATRIX );
-    static const uint32 CHILD_TAG_INBETWEENER_MAP               = ( FLAG_COUNT + TAG_INBETWEENER_MAP );
-    static const uint32 CHILD_TAG_INBETWEENER_BUFFERS           = ( FLAG_COUNT + TAG_INBETWEENER_BUFFERS );
-    static const uint32 CHILD_TAG_INBETWEENER_SPACING           = ( FLAG_COUNT + TAG_INBETWEENER_SPACING );
-    static const uint32 CHILD_TAG_INBETWEENER_GRIDTYPE          = ( FLAG_COUNT + TAG_INBETWEENER_GRIDTYPE );
-    static const uint32 CHILD_TAG_INBETWEENER_INTERPOLATIONTYPE = ( FLAG_COUNT + TAG_INBETWEENER_INTERPOLATIONTYPE );
-    static const uint32 CHILD_TAG_INBETWEENER_CELLS             = ( FLAG_COUNT + TAG_INBETWEENER_CELLS );
-    static const uint32 CHILD_TAG_INBETWEENER_ROUTES            = ( FLAG_COUNT + TAG_INBETWEENER_ROUTES );
-    static const uint32 CHILD_TAG_INBETWEENER_BREAKDOWN_LIST    = ( FLAG_COUNT + TAG_INBETWEENER_BREAKDOWN_LIST );
-    static const uint32 CHILD_TAG_INBETWEENER_CHARTHUD          = ( FLAG_COUNT + TAG_INBETWEENER_CHARTHUD );
+public:
+    virtual ~FOdysseyVectorObjectInvalidationFlags() {};
 
+public:
+    static const uint32 StaticClass() { return 0xada5e641; }; // value is crc32 FOdysseyVectorObjectInvalidationFlags
+    virtual uint32 GetClass() { return StaticClass(); };
+    virtual bool HasBaseClass( uint32 BaseClass ) const;
 
-    FOdysseyVectorObjectInvalidationFlags& Set()
-    {
-        bits.set();
+public:
+    virtual FOdysseyVectorObjectInvalidationFlags& AND( const FOdysseyVectorObjectInvalidationFlags& RHS );
+    virtual FOdysseyVectorObjectInvalidationFlags& OR( const FOdysseyVectorObjectInvalidationFlags& RHS );
+    virtual FOdysseyVectorObjectInvalidationFlags& SetAll();
+    virtual FOdysseyVectorObjectInvalidationFlags& Clear();
+    virtual bool HasAny();
 
-        return *this;
-    }
+public:
+    FOdysseyVectorObjectInvalidationFlags& SetSelected()   { Selected   = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetAltered()    { Altered    = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetHierarchy()  { Hierarchy  = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetColor()      { Color      = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetTags()       { Tags       = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetName()       { Name       = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetTransform()  { Transform  = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetVisibility() { Visibility = 1; return *this; };
+    FOdysseyVectorObjectInvalidationFlags& SetDefault()    { Default    = 1; return *this; };
 
-    FOdysseyVectorObjectInvalidationFlags& Set( uint32 iFlag )
-    {
-        bits[iFlag] = 1;
-
-        return *this;
-    }
-
-    public:
-        std::bitset<FLAG_COUNT*2> bits;
+public:
+    uint32 Selected   : 1 = 0;
+    uint32 Altered    : 1 = 0;
+    uint32 Hierarchy  : 1 = 0;
+    uint32 Color      : 1 = 0;
+    uint32 Tags       : 1 = 0;
+    uint32 Name       : 1 = 0;
+    uint32 Transform  : 1 = 0;
+    uint32 Visibility : 1 = 0;
+    uint32 Default    : 1 = 0;
 };
 
 
@@ -100,44 +77,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         static const uint32 HIERARCHY_CHANGE_ERROR     = 2;
 
         // copy flags
-        static const uint32 COPY_RETOPOLOGY          = ( 1 << 0 );
-        static const uint32 COPY_NOTAG               = ( 1 << 2 );
+        using ECopyFlags = EOdysseyVectorCopyFlags;
 
-        // traversal flags
-        static const uint64 TRAVERSE_CONTINUE               = ( 0 );
-        static const uint64 TRAVERSE_STOP                   = ( 1 << 0 );
-        static const uint64 TRAVERSE_OBJECT_ACCEPTED        = ( 1 << 1 );
-        static const uint64 TRAVERSE_PARENT_HASFOCUS        = ( 1 << 2 );
-        static const uint64 TRAVERSE_OBJECT_IGNORE_CHILDREN = ( 1 << 3 );
+        // traversal
+        enum class ETraversalReturnValue{ Continue, IgnoreChildren, Stop };
+        enum class ETraversalPolicy{ AllChildren, InvalidatedChildren };
 
         // update flags
-        //static const uint32 FREQUENTUPDATES = ( 1 << 0 );
-        //static const uint32 UPDATE_KEEPINVALIDATED   = ( 1 << 1 );
-        static const uint32 UPDATE_PAINTGROUPS      = ( 1 <<  2 );
-        static const uint32 UPDATE_FROMFILE         = ( 1 <<  3 );
-        static const uint32 UPDATE_INTERACTIVE      = ( 1 <<  4 );
-        static const uint32 UPDATE_NEEDPOLYLINE     = ( 1 <<  5 );
-        static const uint32 UPDATE_NOINBETWEENING   = ( 1 <<  6 );
-        static const uint32 UPDATE_FORCE            = ( 1 <<  7 ); // request force updating everything, not only invalidated items
-        static const uint32 UPDATE_NODRAWINGLOCK    = ( 1 <<  8 );
-        static const uint32 UPDATE_NOINVALIDATERECT = ( 1 << 10 );
-
-        // invalidation flags
-        static const uint64 INVALIDATE_DEFAULT        = ( 1ULL << 0 );
-        static const uint64 INVALIDATE_MATRIX         = ( 1ULL << 1 );
-        static const uint64 INVALIDATE_HIERARCHY      = ( 1ULL << 2 );
-        static const uint64 INVALIDATE_SHAPE          = ( 1ULL << 3 );
-        static const uint64 INVALIDATE_COLOR          = ( 1ULL << 4 );
-        static const uint64 INVALIDATE_TOPOLOGY       = ( 1ULL << 5 );
-        static const uint64 INVALIDATE_TAG            = ( 1ULL << 6 );
-        static const uint64 INVALIDATE_TAG_LIST       = ( 1ULL << 7 );
-        static const uint64 INVALIDATE_CHILD_SHIFT    = 15;
-        static const uint64 INVALIDATE_CHILD_SHAPE    = ( INVALIDATE_SHAPE    << INVALIDATE_CHILD_SHIFT );
-        static const uint64 INVALIDATE_CHILD_COLOR    = ( INVALIDATE_COLOR    << INVALIDATE_CHILD_SHIFT );
-        static const uint64 INVALIDATE_CHILD_TOPOLOGY = ( INVALIDATE_TOPOLOGY << INVALIDATE_CHILD_SHIFT );
-        static const uint64 INVALIDATE_CHILD_TAG      = ( INVALIDATE_TAG      << INVALIDATE_CHILD_SHIFT );
-        static const uint64 INVALIDATE_CHILD_TAG_LIST = ( INVALIDATE_TAG_LIST << INVALIDATE_CHILD_SHIFT );
-        static const uint64 INVALIDATE_CHILD_MATRIX   = ( INVALIDATE_MATRIX   << INVALIDATE_CHILD_SHIFT );
+        using EUpdateFlags = EOdysseyVectorUpdateFlags;
 
         static const uint8 FOREGROUNDCOLOR_DEFAULT_R = 0;
         static const uint8 FOREGROUNDCOLOR_DEFAULT_G = 0;
@@ -157,8 +104,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
 
         virtual ~FOdysseyVectorObject();
         FOdysseyVectorObject( const FString& iName );
+
+    protected:
+        /** InInvalidationFlags is owned by the object, its type is given by the most derived class */
+        FOdysseyVectorObject( const FString& iName, FOdysseyVectorObjectInvalidationFlags* InInvalidationFlags );
+
+    public:
         void SetName( const FString& iName );
-        void CopySettings( FOdysseyVectorObject* iDestinationObject, uint64 iCopyFlags );
+        void CopySettings( FOdysseyVectorObject* iDestinationObject, ECopyFlags InCopyFlags );
 
         /**
          * @brief Add a child object.
@@ -187,10 +140,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
          */
         FOdysseyVectorObject* Copy();
 
-        FOdysseyVectorObject* Copy( uint64 iCopyFlags
-                                  , TFunction<uint64(FOdysseyVectorObject*,uint64)> iPreCallback
-                                  , TFunction<uint64(FOdysseyVectorObject*
-                                                       , FOdysseyVectorObject*,uint64)> iPostCallback );
+        FOdysseyVectorObject* Copy( ECopyFlags InCopyFlags
+                                  , TFunction<ECopyFlags(FOdysseyVectorObject*,ECopyFlags)> iPreCallback
+                                  , TFunction<ECopyFlags(FOdysseyVectorObject*
+                                                       , FOdysseyVectorObject*,ECopyFlags)> iPostCallback );
 
         void RecursiveRemoveTagByType( uint32 iTagType
                                      , TArray<FOdysseyVectorTag*>& oRemovedTagList );
@@ -260,6 +213,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
          * @return a reference to the list of children objects.
          */
         TArray<FOdysseyVectorObject*>& GetChildrenList();
+
+        TArray<FOdysseyVectorObject*>& GetInvalidatedChildren();
+
+        /** Called by a tag when it is invalidated */
+        void InvalidateTag( FOdysseyVectorTag* InTag );
+        TArray<FOdysseyVectorTag*>& GetInvalidatedTags();
 
         /**
          * @brief Get the foreground bucket.
@@ -443,6 +402,9 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
          */
         bool IsSelected();
 
+        /** true if one of the ancestors is selected */
+        bool HasSelectedAncestor();
+
         /**
          * @brief Add a child object at the beggining of the list.
          * @param iChild the child object.
@@ -593,8 +555,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
 
         /**
          * @brief Transfer an object from its current parent to this object set as a parent.
-         * @param iUpdateFlags
-         * @param iUpdateFlags
+         * @param InUpdateFlags
+         * @param InUpdateFlags
          * @return Hierarchy status flags (for failure, success or prohibition. Cf flags)
          */
         virtual uint32 TransferChild( FOdysseyVectorObject* iFosterChild
@@ -613,10 +575,11 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         virtual void UpdateMatrix();
 
         /**
-         * @brief Update the object after it was invalidated
-         * @param iUpdateFlags
+         * @brief Update the invalidated objects of the tree, then clear the invalidation
+         *        unless EUpdateFlags::Interactive is set
+         * @param InUpdateFlags
          */
-        virtual void Update( uint32 iUpdateFlags );
+        virtual void Update( EUpdateFlags InUpdateFlags );
 
         virtual void ApplyTransformations();
         virtual void ApplyMatrix( BLMatrix2D& iMatrix );
@@ -631,7 +594,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
 
         TArray<FOdysseyVectorTag*>& GetTagList();
         FOdysseyVectorLayer* GetLayer();
-        FOdysseyVectorObjectInvalidationFlags GetInvalidationFlags();
+        virtual FOdysseyVectorObjectInvalidationFlags& GetInvalidationFlags();
         FOdysseyVectorCell* GetCell();
         virtual void Added();
         virtual void Removed();
@@ -659,9 +622,18 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
                                                                   , TArray<FOdysseyVectorBucket*>& oRemovedBucketArray );
 
         static FVector2D GetPositionFromObjects( const TArray<FOdysseyVectorObject*>& iObjectList );
-        static uint64 Traverse( FOdysseyVectorObject* iObject
-                              , uint64 iTraversalFlags
-                              , TFunction<uint64(FOdysseyVectorObject*,uint64)> iCallback );
+        /**
+         * @brief Run a function on each object of the object tree
+         * @param TraversalPolicy all the children, or only the invalidated ones
+         * @param Callback the function to run
+         */
+        static void Traverse( FOdysseyVectorObject* Object
+                            , ETraversalPolicy TraversalPolicy
+                            , TFunctionRef<ETraversalReturnValue(FOdysseyVectorObject*)> Callback );
+
+        static void Traverse( TArray<FOdysseyVectorObject*>& Objects
+                            , ETraversalPolicy TraversalPolicy
+                            , TFunctionRef<ETraversalReturnValue(FOdysseyVectorObject*)> Callback );
         bool IsVisible( bool iHierarchical );
         void SetVisible( bool iVisible );
         void InvalidateTree( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags );
@@ -677,17 +649,35 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
                                                       , uint32 iTagClass
                                                       , bool iSelf );
 
+    private:
+        static ETraversalReturnValue Traverse_Private( FOdysseyVectorObject* Object
+                                                     , ETraversalPolicy TraversalPolicy
+                                                     , TFunctionRef<ETraversalReturnValue(FOdysseyVectorObject*)> Callback );
+
     protected:
 
-        virtual void UpdateShape( uint32 iUpdateFlags );
-        virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags );
+        /** Update this object if invalidated: UpdateShape, the invalidated children, then PostUpdate */
+        void Update_Private( EUpdateFlags InUpdateFlags );
+
+        /** Called after the children were updated */
+        virtual void PostUpdate( EUpdateFlags InUpdateFlags );
+
+        /**
+         * @brief Clear the invalidation flags and the invalidated children lists of the invalidated tree.
+         *        Invalidate() opens an update transaction, Update_Private() recomputes the objects but keeps
+         *        their flags so that the parents and the listeners can read what changed, and this function,
+         *        called once at the root, closes the transaction.
+         */
+        void ClearInvalidation();
+
+        virtual void UpdateShape( EUpdateFlags InUpdateFlags );
+        virtual FOdysseyVectorObject* CopyShape( ECopyFlags InCopyFlags );
         virtual void DrawShape ( BLContext* iBLContext
                                , FOdysseyVectorEngine* iEngine
                                , const FBox2D& iInvalidationArea
                                , double iCombinedOpacity
                                , uint64 iFlags ){};
-        virtual void InvalidateChild( FOdysseyVectorObject* iChild
-                                    , const FOdysseyVectorObjectInvalidationFlags& iChildInvalidationFlags );
+        virtual void InvalidateChild( FOdysseyVectorObject* Child );
         void Recurse( void (FOdysseyVectorObject::*Func)() );
         void MakeInDepthBBox();
         virtual void UpdateBBox();
@@ -702,6 +692,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         TArray<FOdysseyVectorTag*> mTagList;
         TArray<FOdysseyVectorObject*> mChildrenList;
         TArray<FOdysseyVectorObject*> mInvalidatedChildrenList;
+        TArray<FOdysseyVectorTag*> InvalidatedTags;
         FOdysseyVectorObject* mOldParent;
         FOdysseyVectorObject* mParent;
         bool bSelected;
@@ -713,7 +704,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         FOdysseyVectorBucket mBackgroundBucket;
         FOdysseyVectorBucket mForegroundBucket;
         uint32 mID;
-        FOdysseyVectorObjectInvalidationFlags mInvalidationFlags;
+        FOdysseyVectorObjectInvalidationFlags* InvalidationFlags; // owned, its type is given by the most derived class
+        bool bInvalidatedInParent;
 
         FString mName;
         double mOpacity;

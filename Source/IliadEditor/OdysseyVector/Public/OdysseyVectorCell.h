@@ -85,15 +85,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
         FOdysseyVectorLayer* GetLayer();
         IOdysseyVectorCell* GetCellInterface();
         void GetFocusedObjectList( TArray<FOdysseyVectorObject*>& oObjectList );
-        void GetFocusedAncestorList( TArray<FOdysseyVectorObject*>& oObjectList );
+        void AppendSelectedTrees( TArray<FOdysseyVectorObject*>& SelectedTrees );
+        void GetSelectedTrees( TArray<FOdysseyVectorObject*>& SelectedTrees );
 
         FOdysseyVectorObject* GetLastSelectedObject();
         TArray<FOdysseyVectorObject*>& GetSelectedObjectList();
         void UnselectObject( FOdysseyVectorObject* iVecObj );
         void SelectObject( FOdysseyVectorObject* iVecObj );
         void ClearObjectSelection();
-        bool ObjectHasFocus( FOdysseyVectorObject* iObject
-                           , uint64 iTraversalFlags );
         void GetFocusedInbetweenerTagList( TArray<FOdysseyVectorTagInbetweener*>& oFocusedInbetweenerTagList );
         void GetSelectedInbetweenerTagList( TArray<FOdysseyVectorTagInbetweener*>& oSelectedInbetweenerTagList );
         void InvalidateRect( const FBox2D& iRect );
@@ -150,7 +149,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorCell : public FOdysseyVectorObject
         void SetPendingRedraw( bool iPendingRedraw );
 
     protected:
-        virtual void Update( uint32 iUpdateFlags ) override;
+        virtual void PostUpdate( EUpdateFlags InUpdateFlags ) override;
 /*
         static void RecursivePick( FOdysseyVectorGroup* iSelectionSpace
                                  , FOdysseyVectorObject* iObj

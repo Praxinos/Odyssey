@@ -7,7 +7,6 @@
 #include "OdysseyBlendingMode.h"
 
 #if WITH_EDITOR
-#include "OdysseyVector.h"
 #include "OdysseyVectorLayer.h" // interface
 #endif
 

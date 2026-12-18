@@ -339,7 +339,7 @@ SOdysseyPainterEditorVectorSceneTreeView::OnSelectionChanged( TSharedPtr<FVector
             }
         }
 
-        scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        scene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         scene->GetLayer()->RequestRedraw( scene->GetCell(), 0 );
     }
 
@@ -433,10 +433,9 @@ SOdysseyPainterEditorVectorSceneTreeView::MapActionsToCommandList()
 }
 
 void
-SOdysseyPainterEditorVectorSceneTreeView::OnVectorLayerNotify( const FOdysseyVectorObjectInvalidationFlags& iSignalFlags
-                                                             , uint32 iUpdateFlags )
+SOdysseyPainterEditorVectorSceneTreeView::OnVectorLayerNotify( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_INTERACTIVE ) == 0 )
+    if( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::Interactive ) == false )
     {
         FOdysseyVectorGroupPaint* currentScene = mScene.Get();
 
@@ -447,34 +446,41 @@ SOdysseyPainterEditorVectorSceneTreeView::OnVectorLayerNotify( const FOdysseyVec
         // Otherwise, like here, we force the update of the tree
         if( currentScene == mScene.Get() )
         {
-            ParseVectorNotifications( iSignalFlags );
-        }
-    }
-}
+            bool bUpdate = false;
 
-void
-SOdysseyPainterEditorVectorSceneTreeView::ParseVectorNotifications( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags )
-{
-    if( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::DEFAULT]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::HIERARCHY]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::PARAM]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TAG_LIST]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_DEFAULT]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_HIERARCHY]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_OBJECT_SELECTION]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_PARAM]
-     || iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TAG_LIST] )
-    {
-        Update();
+            FOdysseyVectorObject::Traverse( mVectorLayer.Get()
+                                          , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                          , [ &bUpdate ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+            {
+                FOdysseyVectorObjectInvalidationFlags Flags = Object->GetInvalidationFlags();
+
+                if( Flags.Default
+                 || Flags.Hierarchy
+                 || Flags.Selected
+                 || Flags.Name
+                 || Flags.Visibility
+                 || Flags.Tags )
+                {
+                    bUpdate = true;
+
+                    return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+                }
+
+                return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+            } );
+
+            if( bUpdate )
+            {
+                Update();
+            }
+        }
     }
 }
 
 void
 SOdysseyPainterEditorVectorSceneTreeView::OnSceneChanged()
 {
-    // Parse by simulating a scene invalidation
-    ParseVectorNotifications( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::DEFAULT) );
+    Update();
 }
 
 void

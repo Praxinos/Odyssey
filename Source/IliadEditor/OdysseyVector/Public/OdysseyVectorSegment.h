@@ -12,6 +12,7 @@
 #include "OdysseyVectorSection.h"
 #include "OdysseyVectorIntersection.h"
 #include "OdysseyVectorLink.h"
+#include "OdysseyVectorObjectEnums.h"
 
 class FOdysseyVectorObject;
 class FOdysseyVectorPath;
@@ -140,7 +141,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
        /**
          * @brief Update cached data for this segment.
          */
-        virtual void Update( uint32 iUpdateFlags );
+        virtual void Update( EOdysseyVectorUpdateFlags InUpdateFlags );
 
        /**
          * @brief Mark this segment for later update. This invalidates the path as well.

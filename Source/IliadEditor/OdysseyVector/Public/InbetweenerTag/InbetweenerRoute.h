@@ -8,9 +8,10 @@
 
 #include "InbetweenerTag/InbetweenerTrajectory.h"
 #include "InbetweenerTag/InbetweenerStep.h"
+#include "OdysseyVectorObjectEnums.h"
 
 class FOdysseyVectorTagInbetweener;
-struct FOdysseyVectorObjectInvalidationFlags;
+struct FOdysseyVectorTagInbetweenerInvalidationFlags;
 
 class ODYSSEYVECTOR_API FInbetweenerRoute
 {
@@ -26,8 +27,8 @@ class ODYSSEYVECTOR_API FInbetweenerRoute
         uint32 GetQuadIndex();
         double GetQuadU();
         double GetQuadV();
-        void Update( uint32 iUpdateFlags
-                   , FOdysseyVectorObjectInvalidationFlags& iOwnerInvalidationFlags );
+        void Update( EOdysseyVectorUpdateFlags InUpdateFlags
+                   , const FOdysseyVectorTagInbetweenerInvalidationFlags& iTagInvalidationFlags );
         FOdysseyVectorTagInbetweener* GetInbetweenerTag();
         void ResizeWaypoints();
         TArray<FInbetweenerTrajectory>& GetTrajectoryBuffer();

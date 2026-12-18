@@ -142,6 +142,18 @@ UOdysseyPainterEditorVectorBaseTool::GetViewportHeight()
     return mViewport.Pin()->GetViewport().Get()->GetSize().Y;
 }
 
+void
+UOdysseyPainterEditorVectorBaseTool::GetSelectedTrees( FOdysseyVectorCell* Cell, TArray<FOdysseyVectorObject*>& SelectedTrees )
+{
+    Cell->GetSelectedTrees( SelectedTrees );
+
+    // if nothing is selected, take the whole scene
+    if( SelectedTrees.IsEmpty() )
+    {
+        SelectedTrees.Add( Cell->GetScene() );
+    }
+}
+
 FOdysseyVectorSegment*
 UOdysseyPainterEditorVectorBaseTool::PickSegments( FOdysseyVectorGroupPaint* iScene
                                                  , double iWorldX
@@ -154,44 +166,46 @@ UOdysseyPainterEditorVectorBaseTool::PickSegments( FOdysseyVectorGroupPaint* iSc
     FOdysseyVectorSegment* closestSegment = nullptr;
     TArray<double> distanceArray;
     double smallestDistance = DBL_MAX;
+    TArray<FOdysseyVectorObject*> SearchedTrees;
 
     oPickedSegmentArray.Empty();
 
+    if( iRestrictToSelection )
+    {
+        GetSelectedTrees( iScene->GetCell(), SearchedTrees );
+    }
+    else
+    {
+        SearchedTrees.Add( iScene );
+    }
+
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
-    , [ iScene
-      , &closestSegment
-      , &iWorldX
+    ( SearchedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ &iWorldX
       , &iWorldY
       , &iWorldRadius
-      , &iRestrictToSelection
       , &iStopImmediately
       , &oPickedSegmentArray
-      , &distanceArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+      , &distanceArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) || ( iRestrictToSelection == false ) )
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+
+              path->PickSegments( iWorldX
+                                , iWorldY
+                                , iWorldRadius
+                                , oPickedSegmentArray
+                                , &distanceArray );
+
+              if( oPickedSegmentArray.Num() && iStopImmediately )
               {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-
-                  path->PickSegments( iWorldX
-                                    , iWorldY
-                                    , iWorldRadius
-                                    , oPickedSegmentArray
-                                    , &distanceArray );
-
-                  if( oPickedSegmentArray.Num() && iStopImmediately )
-                  {
-                      return FOdysseyVectorObject::TRAVERSE_STOP;
-                  }
+                  return FOdysseyVectorObject::ETraversalReturnValue::Stop;
               }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     for( int i = 0; i < oPickedSegmentArray.Num(); i++ )
@@ -212,28 +226,25 @@ void
 UOdysseyPainterEditorVectorBaseTool::GetSelectedVertices( FOdysseyVectorGroupPaint* iScene
                                                         , TArray<FOdysseyVectorVertex*>& oSelectedVertexArray )
 {
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
     oSelectedVertexArray.Empty();
 
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
+
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
-    , [ this
-      , iScene
-      , &oSelectedVertexArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ &oSelectedVertexArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) )
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-              {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-                  path->GetSelectedVertices( oSelectedVertexArray );
-              }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+              path->GetSelectedVertices( oSelectedVertexArray );
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 }
 
@@ -398,11 +409,25 @@ UOdysseyPainterEditorVectorBaseTool::Load()
 }
 
 void
-UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                        , uint32 iUpdateFlags )
+UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::OBJECT_SELECTION] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_OBJECT_SELECTION] ) )
+    bool bSelectionChanged = false;
+
+    FOdysseyVectorObject::Traverse( mWorkingLayer
+                                  , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                  , [ &bSelectionChanged ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+    {
+        if( Object->GetInvalidationFlags().Selected )
+        {
+            bSelectionChanged = true;
+
+            return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+        }
+
+        return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+    } );
+
+    if( bSelectionChanged )
     {
         if( mBaseHUD )
         {
@@ -1242,8 +1267,8 @@ UOdysseyPainterEditorVectorBaseTool::SetVectorEditionFlags( uint64 iViewMode )
         }
 
         // force invalidation
-        mWorkingCell->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::DEFAULT) );
-        mWorkingCell->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mWorkingCell->Invalidate( FOdysseyVectorObjectInvalidationFlags().SetDefault() );
+        mWorkingCell->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         mWorkingCell->GetLayer()->RequestRedraw( mWorkingCell, 0 );
     }
 }
@@ -1831,7 +1856,7 @@ UOdysseyPainterEditorVectorBaseTool::MakeTest( FOdysseyVectorGroupPaint* iScene 
     iScene->AppendChild( ellipse->Convert() );
 
     iScene->UpdateMatrix();
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 

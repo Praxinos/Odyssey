@@ -47,7 +47,7 @@ FOdysseyVectorGroup::PickShape( const FBox2D &iRoi, uint32 iSelectionFlags )
 */
 
 FOdysseyVectorObject*
-FOdysseyVectorGroup::CopyShape( uint64 iCopyFlags )
+FOdysseyVectorGroup::CopyShape( ECopyFlags InCopyFlags )
 {
     FOdysseyVectorGroup* groupCopy = new FOdysseyVectorGroup( mName + "_Copy" );
 
@@ -77,7 +77,7 @@ FOdysseyVectorGroup::UpdateBBox()
 }
 
 void
-FOdysseyVectorGroup::UpdateShape( uint32 iUpdateFlags )
+FOdysseyVectorGroup::UpdateShape( EUpdateFlags InUpdateFlags )
 {
 
 }

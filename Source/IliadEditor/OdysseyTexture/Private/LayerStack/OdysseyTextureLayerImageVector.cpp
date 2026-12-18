@@ -182,7 +182,7 @@ UOdysseyTextureLayerImageVector::PostLoad()
     mVectorBlock = MakeShared<FOdysseyVectorBlock>();
     mVectorBlock->Init(mVectorBlockId, mVectorCell, Width, Height, format);
     mVectorBlock->OnInvalidated().AddUObject(this, &UOdysseyTextureLayerImageVector::OnVectorBlockInvalidated);
-    mVectorLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mVectorLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
     // textures must be assigned to brushes in PostLoad and not in Serialize(), because the UAsset won't be fully loaded
     // and there dimensions would be 0 at that point.
@@ -292,7 +292,7 @@ UOdysseyTextureLayerImageVector::Serialize(FArchive& Ar)
             }
         }
 
-        mVectorLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        mVectorLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     }
 }
 
@@ -415,7 +415,7 @@ UOdysseyTextureLayerImageVector::Merge(const TArray<UOdysseyLayer*>& iLayers)
 
     destinationScene->UpdateMatrix();
 
-    destinationScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    destinationScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     destinationScene->GetLayer()->RequestRedraw( destinationScene->GetCell(), 0 );
 }
 

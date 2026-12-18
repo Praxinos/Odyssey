@@ -97,7 +97,7 @@ UOdysseyPainterEditorVectorPathEditTool::UnloadVector( FOdysseyVectorGroupPaint*
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -121,7 +121,7 @@ UOdysseyPainterEditorVectorPathEditTool::LoadVector( FOdysseyVectorGroupPaint* i
     FSlateApplication::Get().SetKeyboardFocus( viewportWidget );
 */
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -266,35 +266,31 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpCutPaths( FOdysseyVectorGroupP
     addedSegmentArray.Reserve(50);
     addedVertexArray.Reserve(50);
 
-    // traverse recursively on objects determined by the HUD
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
+
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
     , [ this
-        , iScene
-        , &iPointInTexture
         , &addedVertexArray
         , &addedSegmentArray
-        , &removedSegmentArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+        , &removedSegmentArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
         {
-            if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags )  )
+            if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
             {
-                if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-                {
-                    FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+                FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-                    CutPath( path
-                           , mPathEditHUD->GetCutLineP0()
-                           , mPathEditHUD->GetCutLineP1()
-                           , addedVertexArray
-                           , addedSegmentArray
-                           , removedSegmentArray );
-                }
-
-                return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+                CutPath( path
+                       , mPathEditHUD->GetCutLineP0()
+                       , mPathEditHUD->GetCutLineP1()
+                       , addedVertexArray
+                       , addedSegmentArray
+                       , removedSegmentArray );
             }
 
-            return 0;
+            return FOdysseyVectorObject::ETraversalReturnValue::Continue;
         } );
 
     // needed for valid GUndo pointer
@@ -322,7 +318,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpCutPaths( FOdysseyVectorGroupP
     GEditor->EndTransaction();
 
     // update. note: as the scene is invalidated, it will request a redraw as well
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
     return 0;
@@ -387,7 +383,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpDeletePoint( FOdysseyVectorGro
         }
 
         // Update. note: as the scene is invalidated, it will request a redraw as well
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
         // needed for valid GUndo pointer
@@ -462,7 +458,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpAddPoint( FOdysseyVectorGroupP
     }
 
     // Update. note: as the scene is invalidated, it will request a redraw as well
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
     // needed for valid GUndo pointer
@@ -492,25 +488,23 @@ void
 UOdysseyPainterEditorVectorPathEditTool::GetPathsFromSelection( FOdysseyVectorGroupPaint* iScene
                                                               , TArray<FOdysseyVectorPath*>& oPathArray )
 {
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
+
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
-    , [ iScene
-      , &oPathArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ &oPathArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) )
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-              {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-                  oPathArray.Add( path );
-              }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+              oPathArray.Add( path );
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 }
 
@@ -540,32 +534,30 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
     mPickedHandlePositionArray.Empty();
     mSegmentAdjustmentArray.Empty();
 
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
+
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , 0
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
     , [ this
-      , iScene
-      , &iPointInTexture ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+      , &iPointInTexture ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) )
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-              {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-                  mPathEditHUD->PickPathPoints( path
-                                              , iPointInTexture.x
-                                              , iPointInTexture.y
-                                              , PickingRadius
-                                              , mPickedVertexArray
-                                              , mPickedHandleArray
-                                              , mPickingFlags );
-              }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+              mPathEditHUD->PickPathPoints( path
+                                          , iPointInTexture.x
+                                          , iPointInTexture.y
+                                          , PickingRadius
+                                          , mPickedVertexArray
+                                          , mPickedHandleArray
+                                          , mPickingFlags );
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     // Link or Unlink segment handles
@@ -725,26 +717,42 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDownPickPoint( FOdysseyVectorGro
         mPickedHandlePositionArray.Emplace( handle->GetX(), handle->GetY() );
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                              | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                              | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
 
     return 0;
 }
 
 void
-UOdysseyPainterEditorVectorPathEditTool::OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                            , uint32 iUpdateFlags )
+UOdysseyPainterEditorVectorPathEditTool::OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_INTERACTIVE ) == 0 )
+    if( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::Interactive ) == false )
     {
+        bool bResetHUD = false;
+
+        FOdysseyVectorObject::Traverse( mWorkingLayer
+                                      , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                      , [ &bResetHUD ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+        {
+            FOdysseyVectorPathInvalidationFlags Flags;
+            Flags.OR( Object->GetInvalidationFlags() );
+
+            if( ( Flags.Transform )
+             || ( Flags.VertexAddedOrRemoved )
+             || ( Flags.SegmentAddedOrRemoved )
+             || ( Flags.Altered ) )
+            {
+                bResetHUD = true;
+
+                return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+            }
+
+            return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+        } );
+
         // we need to reset the QuadTree that we use for faster picking
-        if( ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::MATRIX] )
-         || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_MATRIX] )
-         || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TOPOLOGY] )
-         || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TOPOLOGY] )
-         || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::SHAPE] )
-         || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_SHAPE] ) )
+        if( bResetHUD )
         {
             if( mBaseHUD )
             {
@@ -753,9 +761,9 @@ UOdysseyPainterEditorVectorPathEditTool::OnVectorLayerUpdate( const FOdysseyVect
         }
     }
 
-    // will react to OBJECT_SELECTION and CHILD_OBJECT_SELECTION.
+    // will react to Selected.
     // Will also Reset the HUD. the HUD in that case might be reset twice
-    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( iInvalidationFlags, iUpdateFlags );
+    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( InUpdateFlags );
 }
 
 bool
@@ -960,8 +968,8 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseDragVector( FOdysseyVectorGroupP
         }
 
         // Update. Note: as the seen is invalidated, it will request a redraw
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
     }
 }
@@ -1070,7 +1078,7 @@ UOdysseyPainterEditorVectorPathEditTool::OnMouseUpVector( FOdysseyVectorGroupPai
             break;
         }
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
     }
 

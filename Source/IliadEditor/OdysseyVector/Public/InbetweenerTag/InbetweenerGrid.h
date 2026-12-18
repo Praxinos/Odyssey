@@ -25,6 +25,7 @@
 #include "InbetweenerPoint.h"
 #include "InbetweenerQuad.h"
 #include "InbetweenerChart.h"
+#include "OdysseyVectorObjectEnums.h"
 
 class FOdysseyVectorTagInbetweener;
 class FInterpolatedPoint;
@@ -32,7 +33,7 @@ class FInterpolatedPath;
 class FInterpolatedObject;
 struct FInbetweenerDrawing;
 class FInbetweenerBreakdown;
-struct FOdysseyVectorObjectInvalidationFlags;
+struct FOdysseyVectorTagInbetweenerInvalidationFlags;
 
 typedef Eigen::Triplet<double> TripletD;
 
@@ -111,10 +112,10 @@ class ODYSSEYVECTOR_API FInbetweenerGrid
         const FBox2D& GetTargetBBox();
         const FBox2D& GetSourceBBox();
 
-        void UpdateBBox( uint32 iUpdateFlags
-                       , FOdysseyVectorObjectInvalidationFlags& iTagInvalidationFlags );
-        void UpdateCenterOfMass( uint32 iUpdateFlags
-                               , FOdysseyVectorObjectInvalidationFlags& iTagInvalidationFlags );
+        void UpdateBBox( EOdysseyVectorUpdateFlags InUpdateFlags
+                       , const FOdysseyVectorTagInbetweenerInvalidationFlags& iTagInvalidationFlags );
+        void UpdateCenterOfMass( EOdysseyVectorUpdateFlags InUpdateFlags
+                               , const FOdysseyVectorTagInbetweenerInvalidationFlags& iTagInvalidationFlags );
         void ResetDeformation( bool iInvalidate );
 
         bool ComputeARAPInterpolation( FInbetweenerChart::Inbetween* iInbetween

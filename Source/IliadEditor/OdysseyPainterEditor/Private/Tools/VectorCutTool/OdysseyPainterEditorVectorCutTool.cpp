@@ -67,7 +67,7 @@ uint64
 UOdysseyPainterEditorVectorCutTool::LoadVector( FOdysseyVectorGroupPaint* iScene )
 {
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -80,7 +80,7 @@ UOdysseyPainterEditorVectorCutTool::UnloadVector( FOdysseyVectorGroupPaint* iSce
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -312,47 +312,43 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
                                             , TArray<FOdysseyVectorObject*>& oRemovedObjectArray )
 {
     FOdysseyPainterEditorVectorEraser Eraser( *mPickHUD->GetMask(), true, EOdysseyPainterEditorVectorEraserPrimitiveBehaviour::ConvertToPath );
+    TArray<FOdysseyVectorObject*> SelectedTrees;
+
+    GetSelectedTrees( iScene->GetCell(), SelectedTrees );
 
     FOdysseyVectorObject::Traverse
-    ( iScene
-    , GetEditor()->GetVectorHUDFlags()
-    , [ this
-      , iScene
-      , &iErasureArea
+    ( SelectedTrees
+    , FOdysseyVectorObject::ETraversalPolicy::AllChildren
+    , [ &iErasureArea
       , &Eraser
       , &oAddedObjectArray
       , &oAddedVertexArray
       , &oAddedSegmentArray
       , &oRemovedVertexArray
       , &oRemovedSegmentArray
-      , &oRemovedObjectArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+      , &oRemovedObjectArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
       {
-          if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) )
+          if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
           {
-              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-              {
-                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
-                  FBox2D pathWorldBBox = path->GetBBox( false, true );
+              FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+              FBox2D pathWorldBBox = path->GetBBox( false, true );
 
-                  if( pathWorldBBox.Intersect( iErasureArea ) )
+              if( pathWorldBBox.Intersect( iErasureArea ) )
+              {
+                  if( Eraser.ErasePath( path
+                                        , oAddedObjectArray
+                                        , oAddedVertexArray
+                                        , oAddedSegmentArray
+                                        , oRemovedVertexArray
+                                        , oRemovedSegmentArray
+                                        , false ) )
                   {
-                      if( Eraser.ErasePath( path
-                                            , oAddedObjectArray
-                                            , oAddedVertexArray
-                                            , oAddedSegmentArray
-                                            , oRemovedVertexArray
-                                            , oRemovedSegmentArray
-                                            , false ) )
-                      {
-                          oRemovedObjectArray.Add( path );
-                      }
+                      oRemovedObjectArray.Add( path );
                   }
               }
-
-              return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
           }
 
-          return 0;
+          return FOdysseyVectorObject::ETraversalReturnValue::Continue;
       } );
 
     for( int i = 0; i < oAddedObjectArray.Num(); i++ )
@@ -381,7 +377,7 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
 
     iScene->UpdateMatrix();
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 }
 
@@ -413,7 +409,7 @@ UOdysseyPainterEditorVectorCutTool::OnMouseUpVector( FOdysseyVectorGroupPaint* i
     }
 
     // force redraw
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->ResetHUD( iScene );
 
     //iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );

@@ -55,8 +55,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorRectangle : public FOdysseyVectorPrimitive
                               , const FBox2D& iInvalidationArea
                               , double iHierarchyOpacity
                               , uint64 iFlags ) override;
-        virtual FOdysseyVectorObject* CopyShape( uint64 iCopyFlags ) override;
-        virtual void UpdateShape( uint32 iUpdateFlags ) override;
+        virtual FOdysseyVectorObject* CopyShape( ECopyFlags InCopyFlags ) override;
+        virtual void UpdateShape( EUpdateFlags InUpdateFlags ) override;
 
     protected :
         FOdysseyVectorVertex* mCubicVertex[4];

@@ -46,7 +46,7 @@ void
 FOdysseyVectorUndo::UpdateLayer()
 {
     // update invalidated objects
-    mLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 
     // prepare for full redraw
     for( FOdysseyVectorCell* cell : mLayer->GetInvalidateCellList() )

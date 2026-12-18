@@ -4,6 +4,47 @@
 #include "OdysseyVectorTag.h"
 #include "OdysseyVectorLayer.h"
 
+bool
+FOdysseyVectorTagInvalidationFlags::HasBaseClass( uint32 BaseClass ) const
+{
+    if( StaticClass() == BaseClass )
+    {
+        return true;
+    }
+
+    return false;
+}
+
+FOdysseyVectorTagInvalidationFlags&
+FOdysseyVectorTagInvalidationFlags::AND( const FOdysseyVectorTagInvalidationFlags& RHS )
+{
+    return *this;
+}
+
+FOdysseyVectorTagInvalidationFlags&
+FOdysseyVectorTagInvalidationFlags::OR( const FOdysseyVectorTagInvalidationFlags& RHS )
+{
+    return *this;
+}
+
+FOdysseyVectorTagInvalidationFlags&
+FOdysseyVectorTagInvalidationFlags::SetAll()
+{
+    return *this;
+}
+
+FOdysseyVectorTagInvalidationFlags&
+FOdysseyVectorTagInvalidationFlags::Clear()
+{
+    return *this;
+}
+
+bool
+FOdysseyVectorTagInvalidationFlags::HasAny()
+{
+    return false;
+}
+
 FOdysseyVectorTag::~FOdysseyVectorTag()
 {
 }
@@ -19,6 +60,20 @@ FOdysseyVectorObject*
 FOdysseyVectorTag::GetOwner()
 {
     return mOwner;
+}
+
+void
+FOdysseyVectorTag::Invalidate( const FOdysseyVectorTagInvalidationFlags& InInvalidationFlags )
+{
+    GetInvalidationFlags().OR( InInvalidationFlags );
+
+    mOwner->InvalidateTag( this );
+}
+
+void
+FOdysseyVectorTag::ClearInvalidation()
+{
+    GetInvalidationFlags().Clear();
 }
 
 void

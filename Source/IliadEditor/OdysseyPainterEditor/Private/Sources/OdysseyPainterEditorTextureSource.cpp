@@ -221,7 +221,7 @@ FOdysseyPainterEditorTextureSource::Clear()
 
         if( imageVectorLayer )
         {
-            imageVectorLayer->GetVectorLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+            imageVectorLayer->GetVectorLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         }
     }
 }

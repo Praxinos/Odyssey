@@ -86,7 +86,7 @@ UOdysseyPainterEditorVectorGridTool::UnloadVector( FOdysseyVectorGroupPaint* iSc
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -107,7 +107,7 @@ UOdysseyPainterEditorVectorGridTool::LoadVector( FOdysseyVectorGroupPaint* iScen
     //#endif
 
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -159,13 +159,30 @@ UOdysseyPainterEditorVectorGridTool::NodesAlreadySelected( TArray<FGridNode *>& 
 }
 
 void
-UOdysseyPainterEditorVectorGridTool::OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                        , uint32 iUpdateFlags )
+UOdysseyPainterEditorVectorGridTool::OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_MATRIX] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::TOPOLOGY] )
-     || ( iInvalidationFlags.bits[FOdysseyVectorObjectInvalidationFlags::CHILD_TOPOLOGY] ) )
+    bool bResetHUD = false;
+
+    FOdysseyVectorObject::Traverse( mWorkingLayer
+                                  , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                  , [ &bResetHUD ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+    {
+        FOdysseyVectorPathInvalidationFlags Flags;
+        Flags.OR( Object->GetInvalidationFlags() );
+
+        if( ( Flags.Transform )
+         || ( Flags.VertexAddedOrRemoved )
+         || ( Flags.SegmentAddedOrRemoved ) )
+        {
+            bResetHUD = true;
+
+            return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+        }
+
+        return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+    } );
+
+    if( bResetHUD )
     {
         if( mBaseHUD )
         {
@@ -173,9 +190,9 @@ UOdysseyPainterEditorVectorGridTool::OnVectorLayerUpdate( const FOdysseyVectorOb
         }
     }
 
-    // will react to OBJECT_SELECTION and CHILD_OBJECT_SELECTION.
+    // will react to Selected.
     // Will also Reset the HUD. the HUD in that case might be reset twice
-    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( iInvalidationFlags, iUpdateFlags );
+    UOdysseyPainterEditorVectorBaseTool::OnVectorLayerUpdate( InUpdateFlags );
 }
 
 bool
@@ -236,7 +253,7 @@ UOdysseyPainterEditorVectorGridTool::OnMouseDownVector( FOdysseyVectorGroupPaint
     }
 
     // Calling Update via Root will request a redraw even if root is not invalidated
-    //iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE );
+    //iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive );
 
     return true;
 }
@@ -281,8 +298,8 @@ UOdysseyPainterEditorVectorGridTool::OnMouseDragVector( FOdysseyVectorGroupPaint
 
                 // update invalidated objects
                 // Note: will rezquest a redraw as well
-                iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                          | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+                iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                          | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
             }
         }
     }
@@ -319,7 +336,7 @@ UOdysseyPainterEditorVectorGridTool::OnMouseUpVector( FOdysseyVectorGroupPaint* 
         }
     }
 
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
     return true;
@@ -342,7 +359,7 @@ UOdysseyPainterEditorVectorGridTool::PropertyChangedVector( FOdysseyVectorGroupP
     iScene->GetLayer()->ResetHUD( iScene );
 
     // redraw
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
     UOdysseyPainterEditorVectorBaseTool::PropertyChangedVector( iScene, iPropertyName );

@@ -79,7 +79,7 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::UnloadVector( FOdysseyVectorGro
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -93,7 +93,7 @@ uint64
 UOdysseyPainterEditorVectorPrimitiveDrawingTool::LoadVector( FOdysseyVectorGroupPaint* iScene )
 {
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -199,8 +199,8 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDownVector( FOdysseyVect
 
         //mSelectionChanged.Broadcast(iScene);
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING ); // update invalidated objects
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening ); // update invalidated objects
     }
 
     // redraw
@@ -303,8 +303,8 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseDragVector( FOdysseyVect
             }
         }
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING ); // update invalidated objects
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening ); // update invalidated objects
     }
 
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
@@ -354,7 +354,7 @@ UOdysseyPainterEditorVectorPrimitiveDrawingTool::OnMouseUpVector( FOdysseyVector
             GEditor->EndTransaction();
         }
 
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS ); // update invalidate objects
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups ); // update invalidate objects
     }
 
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );

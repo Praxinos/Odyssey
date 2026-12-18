@@ -294,7 +294,7 @@ UOdysseyAnimationCellImageVector::PostLoad()
     mImporterV2.PostLoadTextures();
 
     mVectorCell->Invalidate( FOdysseyVectorObjectInvalidationFlags() );
-    mVectorCell->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mVectorCell->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     mVectorCell->GetLayer()->RequestRedraw( mVectorCell.Get(), 0 );
 }
 
@@ -402,7 +402,7 @@ UOdysseyAnimationCellImageVector::Clear()
 
     mVectorCell->SetScene( new FOdysseyVectorGroupPaint("Scene") );
     mVectorCell->GetLayer()->RequestRedraw( mVectorCell.Get(), 0 );
-    mVectorCell->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mVectorCell->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
 }
 
 #endif

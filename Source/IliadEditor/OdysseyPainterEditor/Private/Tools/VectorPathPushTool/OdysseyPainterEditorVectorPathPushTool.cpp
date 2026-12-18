@@ -72,7 +72,7 @@ uint64
 UOdysseyPainterEditorVectorPathPushTool::LoadVector( FOdysseyVectorGroupPaint* iScene )
 {
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
-    iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
 
@@ -85,7 +85,7 @@ UOdysseyPainterEditorVectorPathPushTool::UnloadVector( FOdysseyVectorGroupPaint*
     // redetect paintgroups cycles in case the path drawing tool is not set to do so
     // Note: we use mworkingLayer because is not called in the same context as Load, so there could be
     // an orphan cell here in the case of a cell deletion for example.
-    mWorkingLayer->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+    mWorkingLayer->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
     // force redrawing when we switch tool
     if( iScene->GetCell()->GetLayer() == mWorkingLayer )
     {
@@ -133,31 +133,36 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDownVector( FOdysseyVectorGroupP
         mSegmentArray.Empty();
         mPushedPointArray.Empty();
 
+        TArray<FOdysseyVectorObject*> SearchedTrees;
+
+        if( RestrictToSelectedObjects )
+        {
+            GetSelectedTrees( iScene->GetCell(), SearchedTrees );
+        }
+        else
+        {
+            SearchedTrees.Add( iScene );
+        }
+
         FOdysseyVectorObject::Traverse
-        ( iScene
-        , 0
+        ( SearchedTrees
+        , FOdysseyVectorObject::ETraversalPolicy::AllChildren
         , [ this
-          , iScene
           , &iPointInTexture
-          , &pickedSegmentDistanceArray ]( FOdysseyVectorObject* object, uint64 traversalFlags ) -> uint64
+          , &pickedSegmentDistanceArray ]( FOdysseyVectorObject* object ) -> FOdysseyVectorObject::ETraversalReturnValue
           {
-              if( iScene->GetCell()->ObjectHasFocus( object, traversalFlags ) || ( RestrictToSelectedObjects == false ) )
+              if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
               {
-                  if( object->HasBaseClass( FOdysseyVectorPath::StaticClass() ) )
-                  {
-                      FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
+                  FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>(object);
 
-                      path->PickSegments( iPointInTexture.x
-                                        , iPointInTexture.y
-                                        , Radius
-                                        , mSegmentArray
-                                        , &pickedSegmentDistanceArray );
-                  }
-
-                  return FOdysseyVectorObject::TRAVERSE_OBJECT_ACCEPTED;
+                  path->PickSegments( iPointInTexture.x
+                                    , iPointInTexture.y
+                                    , Radius
+                                    , mSegmentArray
+                                    , &pickedSegmentDistanceArray );
               }
 
-              return 0;
+              return FOdysseyVectorObject::ETraversalReturnValue::Continue;
           } );
 
         mMaxDistance = 0.0f;
@@ -312,8 +317,8 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDragVector( FOdysseyVectorGroupP
         }
 
         // update vector scene. It will request a redraw as well
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_INTERACTIVE
-                                  | FOdysseyVectorObject::UPDATE_NOINBETWEENING );
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::Interactive
+                                  | FOdysseyVectorObject::EUpdateFlags::NoInbetweening );
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), FOdysseyVectorCell::REDRAW_INTERACTIVE );
     }
 }
@@ -329,7 +334,7 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseUpVector( FOdysseyVectorGroupPai
     // Left mouse button clicked (Note: do not use iPointInTexture.keysDown.Find() in Down & Up events)
     if( iKey == EKeys::LeftMouseButton )
     {
-        iScene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS ); // update invalidated objects
+        iScene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups ); // update invalidated objects
         iScene->GetLayer()->RequestRedraw( iScene->GetCell(), 0 );
     }
 

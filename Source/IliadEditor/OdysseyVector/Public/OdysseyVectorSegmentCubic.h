@@ -97,7 +97,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
        /**
          * @brief Update cached data for this segment.
          */
-        virtual void Update( uint32 iUpdateFlags ) override;
+        virtual void Update( EOdysseyVectorUpdateFlags InUpdateFlags ) override;
 
         virtual FVector2D GetHandleVector( uint32 iHandleID, bool iNormalize ) override;
         virtual FVector2D GetHandleVector( FOdysseyVectorVertex* iVertex, bool iNormalize ) override;

@@ -34,7 +34,7 @@ FOdysseyVectorRectangle::FOdysseyVectorRectangle( const FString iName, double iW
     AddSegment ( mCubicSegment[2] );
     AddSegment ( mCubicSegment[3] );
 
-    UpdateShape( 0 );
+    UpdateShape( EUpdateFlags::None );
 }
 
 bool
@@ -49,7 +49,7 @@ FOdysseyVectorRectangle::HasBaseClass( uint32 iBaseClassID )
 }
 
 void
-FOdysseyVectorRectangle::UpdateShape( uint32 iUpdateFlags )
+FOdysseyVectorRectangle::UpdateShape( EUpdateFlags InUpdateFlags )
 {
     mCubicVertex[0]->SetRadius( mStrokeWidth );
     mCubicVertex[1]->SetRadius( mStrokeWidth );
@@ -84,11 +84,11 @@ FOdysseyVectorRectangle::UpdateShape( uint32 iUpdateFlags )
     mBBox.w =  ( ( mWidth  * 0.5f ) +  mStrokeWidth ) * 2;
     mBBox.h =  ( ( mHeight * 0.5f ) +  mStrokeWidth ) * 2;
 */
-    FOdysseyVectorPath::UpdateShape( iUpdateFlags );
+    FOdysseyVectorPath::UpdateShape( InUpdateFlags );
 }
 
 FOdysseyVectorObject*
-FOdysseyVectorRectangle::CopyShape( uint64 iCopyFlags )
+FOdysseyVectorRectangle::CopyShape( ECopyFlags InCopyFlags )
 {
     FOdysseyVectorRectangle* rectangleCopy = new FOdysseyVectorRectangle( mName
                                                                         , mWidth
@@ -121,7 +121,7 @@ FOdysseyVectorRectangle::SetSize( double iWidth, double iHeight )
     mWidth  = iWidth;
     mHeight = iHeight;
 
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE) );
+    Invalidate( FOdysseyVectorObjectInvalidationFlags().SetAltered() );
 }
 
 double FOdysseyVectorRectangle::GetWidth()

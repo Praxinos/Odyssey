@@ -163,10 +163,9 @@ SOdysseyPainterEditorVectorSceneDetailsView::Update()
 }
 
 void
-SOdysseyPainterEditorVectorSceneDetailsView::OnVectorLayerNotify( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                                                , uint32 iUpdateFlags )
+SOdysseyPainterEditorVectorSceneDetailsView::OnVectorLayerNotify( EOdysseyVectorUpdateFlags InUpdateFlags )
 {
-    if( ( iUpdateFlags & FOdysseyVectorObject::UPDATE_INTERACTIVE ) == 0 )
+    if( EnumHasAnyFlags( InUpdateFlags, EOdysseyVectorUpdateFlags::Interactive ) == false )
     {
         FOdysseyVectorGroupPaint* currentScene = mScene.Get();
 
@@ -176,24 +175,32 @@ SOdysseyPainterEditorVectorSceneDetailsView::OnVectorLayerNotify( const FOdyssey
         // if the attributes value does not changes, we force the update of the tree
         if( currentScene == mScene.Get() )
         {
-            ParseVectorNotifications( iInvalidationFlags );
+            bool bUpdate = false;
+
+            FOdysseyVectorObject::Traverse( mVectorLayer.Get()
+                                          , FOdysseyVectorObject::ETraversalPolicy::InvalidatedChildren
+                                          , [ &bUpdate ]( FOdysseyVectorObject* Object ) -> FOdysseyVectorObject::ETraversalReturnValue
+            {
+                // DO NOT react to color change events. First it is useless because widgets dynamically display the coorect color,
+                // second it creates issues when picking a color in a color picker modal window
+                FOdysseyVectorObjectInvalidationFlags Flags = Object->GetInvalidationFlags();
+                Flags.Color = 0;
+
+                if( Flags.HasAny() )
+                {
+                    bUpdate = true;
+
+                    return FOdysseyVectorObject::ETraversalReturnValue::Stop;
+                }
+
+                return FOdysseyVectorObject::ETraversalReturnValue::Continue;
+            } );
+
+            if( bUpdate )
+            {
+                Update();
+            }
         }
-    }
-}
-
-void
-SOdysseyPainterEditorVectorSceneDetailsView::ParseVectorNotifications( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags )
-{
-    FOdysseyVectorObjectInvalidationFlags excludeFlags;
-
-    excludeFlags.Set(FOdysseyVectorObjectInvalidationFlags::COLOR);
-    excludeFlags.Set(FOdysseyVectorObjectInvalidationFlags::CHILD_COLOR);
-
-    // DO NOT react to color change events. First it is useless because widgets dynamically display the coorect color,
-    // second it creates issues when picking a color in a color picker modal window
-    if( (iInvalidationFlags.bits & (~excludeFlags.bits)).any() )
-    {
-        Update();
     }
 }
 
@@ -305,7 +312,7 @@ SOdysseyPainterEditorVectorSceneDetailsView::PropertyValueChanged( const FProper
         mCurrentObjectView->ValidateProperties( focusedObjectList, true );
 
         // Update vector scene
-        scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
+        scene->GetLayer()->Update( FOdysseyVectorObject::EUpdateFlags::PaintGroups );
         scene->GetLayer()->RequestRedraw( nullptr, 0 );
 
         // Re-register this widget after we are done
@@ -324,8 +331,7 @@ SOdysseyPainterEditorVectorSceneDetailsView::OnCurrentLayerChanged( UOdysseyLaye
 void
 SOdysseyPainterEditorVectorSceneDetailsView::OnSceneChanged()
 {
-    // Parse by simulating a scene invalidation
-    ParseVectorNotifications( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::DEFAULT) );
+    Update();
 }
 
 FString

@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "Tools/VectorSelectionTool/OdysseyPainterEditorVectorSelectionTool.h"
 
+#include "OdysseyVectorObjectEnums.h"
+
 #include "OdysseyPainterEditorVectorGridTool.generated.h"
 
 class FGridNode;
@@ -73,8 +75,7 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorGridTool : public UOdy
         const FSlateBrush* GetBackgroundColor( eVectorGridEditionMode iMode ) const;
         void SetEditionMode( eVectorGridEditionMode iMode );
         bool NodesAlreadySelected( TArray<FGridNode *>& iNodeArray );
-        virtual void OnVectorLayerUpdate( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                        , uint32 iUpdateFlags ) override;
+        virtual void OnVectorLayerUpdate( EOdysseyVectorUpdateFlags InUpdateFlags ) override;
 
     private:
         TArray<FOdysseyVectorPoint*> mPointArray;

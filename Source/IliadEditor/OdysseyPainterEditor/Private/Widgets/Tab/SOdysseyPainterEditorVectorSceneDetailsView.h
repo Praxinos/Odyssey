@@ -7,6 +7,7 @@
 #include "IDetailPropertyExtensionHandler.h"
 #include "IDetailChildrenBuilder.h"
 #include "DetailWidgetRow.h"
+#include "OdysseyVectorObjectEnums.h"
 
 class UOdysseyPainterEditorVectorObjectView;
 class UOdysseyPainterEditorVectorPathView;
@@ -53,9 +54,7 @@ class ODYSSEYPAINTEREDITOR_API SOdysseyPainterEditorVectorSceneDetailsView
 
     protected:
         TSharedPtr<IDetailsView> CreateObjectPropertiesPanel();
-        void OnVectorLayerNotify( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags
-                                , uint32 iUpdateFlags );
-        void ParseVectorNotifications( const FOdysseyVectorObjectInvalidationFlags& iInvalidationFlags );
+        void OnVectorLayerNotify( EOdysseyVectorUpdateFlags InUpdateFlags );
         void OnSceneChanged();
         void OnSourceChanged();
         void OnCurrentLayerChanged( UOdysseyLayerStack* iLayerStack );

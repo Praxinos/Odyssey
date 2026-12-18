@@ -114,8 +114,7 @@ FInbetweenerPoint::SetTargetPosition( double iX, double iY, bool iInvalidate )
     // Indeed, it is not wise to call invalidate() during the update.
     if( iInvalidate )
     {
-        inbetweenerTag->GetOwner()->Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_CELLS)
-                                                                                       .Set(FOdysseyVectorObjectInvalidationFlags::TAG_INBETWEENER_SPACING) );
+        inbetweenerTag->Invalidate( FOdysseyVectorTagInbetweenerInvalidationFlags().SetCells().SetSpacing() );
     }
 }
 
