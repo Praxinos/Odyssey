@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Containers/StaticArray.h"
+
 #include "OdysseyPainterEditorGuide.h"
 #include "OdysseyPainterEditorEllipseGuide.generated.h"
 

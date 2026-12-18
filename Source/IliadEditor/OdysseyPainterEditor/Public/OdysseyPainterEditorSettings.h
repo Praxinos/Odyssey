@@ -25,6 +25,20 @@ enum EOdysseyPainterEditorBackgrounds
     kOdysseyPainterEditorBackground_CheckeredFill UMETA(DisplayName="Checkered (Fill)")
 };
 
+/** Overlay drawn over the texture in the painter editor viewport. Strokes do not snap to it. */
+UENUM()
+enum class EOdysseyPainterEditorViewportOverlay : uint8
+{
+    /** No overlay. */
+    Off,
+    /** A cross through the texture center, graduated to help draw equidistant lines. */
+    FieldChart UMETA(DisplayName="Field Chart"),
+    /** The action safe and title safe rectangles of a television screen. */
+    SafeArea UMETA(DisplayName="Safe Area"),
+    /** The square grid and field numbers of a traditional 12-field chart. */
+    AnimatorField UMETA(DisplayName="Animator Field")
+};
+
 UENUM()
 enum EOdysseyPainterEditorVolumeViewMode
 {
@@ -219,6 +233,18 @@ public:
     /** Distance in screen pixels a stroke travels before following the guide in Relative snapping that best matches its direction. */
     UPROPERTY(config, EditAnywhere, Category=Guides, meta=(ClampMin="5.0", UIMin="5.0", UIMax="50.0"))
     float GuideSnappingDeadZone = 10.f;
+
+    /** Overlay drawn over the texture in the viewport, chosen from the viewport settings menu. At most one is shown. */
+    UPROPERTY(config, EditAnywhere, Category=Overlay)
+    EOdysseyPainterEditorViewportOverlay ViewportOverlay = EOdysseyPainterEditorViewportOverlay::Off;
+
+    /** Color of the viewport overlay. */
+    UPROPERTY(config, EditAnywhere, Category=Overlay)
+    FLinearColor ViewportOverlayColor = FLinearColor(0.0f, 0.25f, 1.0f, 1.0f);
+
+    /** Opacity of the viewport overlay, from 0 (transparent) to 1 (opaque). */
+    UPROPERTY(config, EditAnywhere, Category=Overlay, meta=(ClampMin="0.0", UIMin="0.0", ClampMax="1.0", UIMax="1.0"))
+    float ViewportOverlayOpacity = 0.5f;
 
     /** Color to use for the texture border, if enabled. */
     UPROPERTY(config, EditAnywhere, Category=TextureBorder)

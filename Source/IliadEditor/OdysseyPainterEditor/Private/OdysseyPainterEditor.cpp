@@ -120,6 +120,7 @@
 #include "OdysseyPainterEditorColorSelectorTab.h"
 #include "OdysseyPainterEditorFlipbookTimelineTab.h"
 #include "OdysseyPainterEditorGuideOverlay.h"
+#include "OdysseyPainterEditorViewportOverlay.h"
 #include "OdysseyPainterEditorGuideEditTool.h"
 #include "OdysseyPainterEditorGuidesTab.h"
 #include "OdysseyPainterEditorLayerStackTab.h"
@@ -222,6 +223,8 @@ FOdysseyPainterEditor::InitHUD()
     mToolsHUD->SetIsVisible(MakeAttributeSP(this, &FOdysseyPainterEditor::IsToolsHUDVisible));
     mRasterSelectionHUD->SetIsVisible(MakeAttributeSP(this, &FOdysseyPainterEditor::IsRasterSelectionHUDVisible));
     mHUDSystem->AddElement(mRasterSelectionHUD);
+    // Under the guides: the overlay is a backdrop for drawing, the guides are edited over it.
+    mHUDSystem->AddElement(MakeShared<FOdysseyPainterEditorViewportOverlay>());
     mHUDSystem->AddElement(MakeShared<FOdysseyPainterEditorGuideOverlay>(this));
     mHUDSystem->AddElement(mToolsHUD);
 }

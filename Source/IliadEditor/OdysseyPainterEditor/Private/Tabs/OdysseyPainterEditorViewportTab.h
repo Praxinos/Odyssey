@@ -14,6 +14,7 @@
 class FOdysseyPainterEditor;
 class SOdysseyViewport;
 class FOdysseyPainterEditorViewportClient;
+enum class EOdysseyPainterEditorViewportOverlay : uint8;
 
 class ODYSSEYPAINTEREDITOR_API FOdysseyPainterEditorViewportTab :
     public FOdysseyEditorTab
@@ -36,6 +37,14 @@ protected:
 
     virtual void BuildOptionsMenu( FMenuBuilder& ioMenuBuilder );
     virtual void BuildBackgroundSubMenu( FMenuBuilder& ioMenuBuilder );
+    /** Fills the Overlay sub-menu: the overlay to show, or none, then its color and opacity. */
+    void BuildOverlaySubMenu( FMenuBuilder& ioMenuBuilder );
+    /** Adds the entry showing InOverlay, checked while it is the overlay shown. */
+    void BuildOverlayTypeEntry( FMenuBuilder& ioMenuBuilder, EOdysseyPainterEditorViewportOverlay InOverlay, const FText& InLabel );
+    /** Adds the color block that opens a color picker for the overlay color. */
+    void BuildOverlayColorEntry( FMenuBuilder& ioMenuBuilder );
+    /** Adds the spin box setting the overlay opacity. */
+    void BuildOverlayOpacityEntry( FMenuBuilder& ioMenuBuilder );
     virtual FReply OnColorBlockClicked( TSharedPtr<SButton> iWidget, FLinearColor iInitialColor, FOnLinearColorValueChanged OnColorChanged, FSimpleDelegate OnColorCommitted ) const;
     virtual void BuildBackgroundViewportEntry( FMenuBuilder& ioMenuBuilder );
     virtual void BuildBackgroundCheckboardColorOneEntry( FMenuBuilder& ioMenuBuilder );
