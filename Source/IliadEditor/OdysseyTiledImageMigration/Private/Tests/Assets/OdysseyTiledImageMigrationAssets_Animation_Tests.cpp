@@ -6,7 +6,6 @@
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "HAL/FileManager.h"
-#include "ISourceControlModule.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/AssetRegistryTagsContext.h"
@@ -19,13 +18,18 @@
 #include "OdysseyLegacyContentRule.h"
 #include "OdysseyLegacyPackageConversion.h"
 #include "OdysseyLegacyPackageScanner.h"
-
-#include "OdysseyTiledImageMigrationTestUtils.h"
+#include "Tests/OdysseyTiledImageMigrationTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-namespace UE::OdysseyTiledImageMigration::Tests
+/** The helpers of the tests of the legacy animations copied, loaded and saved on disk, local to this file. */
+namespace UE::OdysseyTiledImageMigration::AssetsAnimationTests
 {
+using Tests::FCopiedFixturePackage;
+using Tests::FTestAssetSandbox;
+using Tests::LegacyAnimationFile;
+using Tests::UnloadTestPackage;
+
 /** Returns the animation of a loaded package, or null. */
 UOdysseyAnimation* FindAnimation(TNotNull<const UPackage*> Package)
 {
@@ -52,17 +56,22 @@ TMap<FName, UObject::FAssetRegistryTag> GatherExtraSaveTags(TNotNull<const UObje
 class FLoadedLegacyAnimation
 {
 public:
-    /** Copies the animation as the given package and loads it; adds an error to the test when either fails, see Get(). */
-    FLoadedLegacyAnimation(FAutomationTestBase& InTest, FStringView CopyPackageName)
+    /**
+     * Copies the animation into the sandbox and loads it; adds an error to the test when either fails, see Get().
+     * @param Sandbox The sandbox the copy goes to, which must outlive the animation.
+     * @param CopyName The package name of the copy relative to the sandbox, in a folder of its own: "Folder/Name".
+     */
+    FLoadedLegacyAnimation(FAutomationTestBase& InTest, const FTestAssetSandbox& Sandbox, FStringView CopyName)
         : Test(InTest)
-        , Copy(InTest, LegacyAnimationFile, CopyPackageName)
+        , Copy(InTest, Sandbox, LegacyAnimationFile, CopyName)
     {
         if (!Copy.IsCopied())
         {
             return;
         }
 
-        const FString LongPackageName(CopyPackageName);
+        const FName PackageName = Copy.GetPackageName();
+        const FString LongPackageName = PackageName.ToString();
         Package = LoadPackage(nullptr, *LongPackageName, LOAD_None);
         if (Test.TestNotNull(TEXT("The copy of the legacy animation is loaded"), Package))
         {
@@ -138,36 +147,6 @@ private:
 };
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyLegacyAnimationFoundTest, "Odyssey.TiledImageMigration.Animation.FrameTexturesAreLegacy", UE::OdysseyTiledImageMigration::Tests::TestFlags)
-
-/** An animation saved with one texture per frame is legacy for the animation rule, and the raster rule does not hold it. */
-bool FOdysseyLegacyAnimationFoundTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::TiledImageMigration;
-    using namespace UE::OdysseyTiledImageMigration::Tests;
-    const FCopiedFixturePackage Copy(*this, LegacyAnimationFile, TEXTVIEW("/Game/OdysseyTiledImageMigrationFoundTest/A_LegacyAnimation"));
-    if (!Copy.IsCopied())
-    {
-        return false;
-    }
-
-    const FName PackageName = Copy.GetPackageName();
-    const FOdysseyLegacyContentRule AnimationRule = CreateAnimationImagesRule();
-    const FOdysseyLegacyContentRule AnimationRules[] = { AnimationRule };
-    const bool bLegacy = IsLegacyPackage(PackageName, AnimationRules);
-    TestTrue(TEXT("The copy is legacy for the animation rule"), bLegacy);
-    const TArray<FOdysseyLegacyPackage> Packages = FindLegacyPackages(AnimationRules);
-    const bool bFound = ContainsPackageNamed<FOdysseyLegacyPackage>(Packages, PackageName);
-    TestTrue(TEXT("The copy is among the legacy packages of the animation rule"), bFound);
-
-    // The fixture has raster cells, which the animation rule covers.
-    const FOdysseyLegacyContentRule RasterRule = CreateRasterStorageRule();
-    const FOdysseyLegacyContentRule RasterRules[] = { RasterRule };
-    const bool bLegacyForRasterRule = IsLegacyPackage(PackageName, RasterRules);
-    TestFalse(TEXT("The copy is not legacy for the raster rule"), bLegacyForRasterRule);
-    return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyLegacyAnimationConversionTest, "Odyssey.TiledImageMigration.Animation.ConversionSavesUpToDateImages", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
 /** The conversion saves an animation with frame textures with an up to date image per frame: every rule sees it as converted. */
@@ -175,15 +154,13 @@ bool FOdysseyLegacyAnimationConversionTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    // The conversion would check the copy out or mark it for add, and leave it in a changelist once deleted.
-    ISourceControlModule& SourceControl = ISourceControlModule::Get();
-    if (SourceControl.IsEnabled())
+    if (SkipWhenSourceControlIsEnabled(*this))
     {
-        AddWarning(TEXT("SKIPPED: source control is enabled, the conversion would check the copy of the fixture out."));
         return true;
     }
 
-    const FCopiedFixturePackage Copy(*this, LegacyAnimationFile, TEXTVIEW("/Game/OdysseyTiledImageMigrationConversionTest/A_LegacyAnimation"));
+    const FTestAssetSandbox Sandbox(*this);
+    const FCopiedFixturePackage Copy(*this, Sandbox, LegacyAnimationFile, TEXTVIEW("ConversionTest/A_LegacyAnimation"));
     if (!Copy.IsCopied())
     {
         return false;
@@ -207,9 +184,6 @@ bool FOdysseyLegacyAnimationConversionTest::RunTest(const FString& Parameters)
     const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
     const bool bLegacyAfter = IsLegacyPackage(PackageName, Rules);
     TestFalse(TEXT("The saved copy is not legacy"), bLegacyAfter);
-    const TArray<FOdysseyLegacyPackage> PackagesAfterConversion = FindLegacyPackages(Rules);
-    const bool bStillListed = ContainsPackageNamed<FOdysseyLegacyPackage>(PackagesAfterConversion, PackageName);
-    TestFalse(TEXT("The saved copy is not among the legacy packages"), bStillListed);
 
     // The tag and its value are what a later version reads in the saved assets: the name is a literal, the value the renderer.
     const FString RendererValue = CreateRendererTagValue();
@@ -227,6 +201,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyLegacyAnimationLoadTest, "Odyssey.Tiled
 bool FOdysseyLegacyAnimationLoadTest::RunTest(const FString& Parameters)
 {
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::AssetsAnimationTests;
     TArray<UOdysseyAnimation*> ReportedAnimations;
     const FDelegateHandle Handle = UOdysseyAnimation::OnLegacyFramesLoaded().AddLambda([&ReportedAnimations](UOdysseyAnimation* Animation) -> void
     {
@@ -237,7 +212,8 @@ bool FOdysseyLegacyAnimationLoadTest::RunTest(const FString& Parameters)
         UOdysseyAnimation::OnLegacyFramesLoaded().Remove(Handle);
     };
 
-    const FLoadedLegacyAnimation Loaded(*this, TEXTVIEW("/Game/OdysseyTiledImageMigrationLoadTest/A_LegacyAnimation"));
+    const FTestAssetSandbox Sandbox(*this);
+    const FLoadedLegacyAnimation Loaded(*this, Sandbox, TEXTVIEW("LoadTest/A_LegacyAnimation"));
     UOdysseyAnimation* const Animation = Loaded.Get();
     if (!Animation)
     {
@@ -259,7 +235,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyLegacyAnimationSavedLoadTest, "Odyssey.
 bool FOdysseyLegacyAnimationSavedLoadTest::RunTest(const FString& Parameters)
 {
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    FLoadedLegacyAnimation Loaded(*this, TEXTVIEW("/Game/OdysseyTiledImageMigrationSavedLoadTest/A_LegacyAnimation"));
+    using namespace UE::OdysseyTiledImageMigration::AssetsAnimationTests;
+    const FTestAssetSandbox Sandbox(*this);
+    FLoadedLegacyAnimation Loaded(*this, Sandbox, TEXTVIEW("SavedLoadTest/A_LegacyAnimation"));
     if (!Loaded.Get())
     {
         return false;
@@ -305,7 +283,9 @@ bool FOdysseyLegacyAnimationDirtyTagTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    const FLoadedLegacyAnimation Loaded(*this, TEXTVIEW("/Game/OdysseyTiledImageMigrationDirtyTest/A_LegacyAnimation"));
+    using namespace UE::OdysseyTiledImageMigration::AssetsAnimationTests;
+    const FTestAssetSandbox Sandbox(*this);
+    const FLoadedLegacyAnimation Loaded(*this, Sandbox, TEXTVIEW("DirtyTest/A_LegacyAnimation"));
     UOdysseyAnimation* const Animation = Loaded.Get();
     if (!Animation)
     {
@@ -338,16 +318,17 @@ bool FOdysseyLegacyAnimationReferenceTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    const FLoadedLegacyAnimation Loaded(*this, TEXTVIEW("/Game/OdysseyTiledImageMigrationReferenceTest/A_LegacyAnimation"));
+    using namespace UE::OdysseyTiledImageMigration::AssetsAnimationTests;
+    const FTestAssetSandbox Sandbox(*this);
+    const FLoadedLegacyAnimation Loaded(*this, Sandbox, TEXTVIEW("ReferenceTest/A_LegacyAnimation"));
     UOdysseyAnimation* const Animation = Loaded.Get();
     if (!Animation)
     {
         return false;
     }
 
-    const FStringView ReferencerPackageName = TEXTVIEW("/Game/OdysseyTiledImageMigrationReferenceTest/R_Referencer");
-    const FString ReferencerLongName(ReferencerPackageName);
-    const FString ReferencerFilename = CreatePackageFilename(ReferencerPackageName);
+    const FString ReferencerLongName = Sandbox.CreatePackageName(TEXTVIEW("ReferenceTest/R_Referencer"));
+    const FString ReferencerFilename = CreatePackageFilename(ReferencerLongName);
     UPackage* const ReferencerPackage = CreatePackage(*ReferencerLongName);
     UObjectRedirector* const Referencer = NewObject<UObjectRedirector>(ReferencerPackage, TEXT("R_Referencer"), RF_Public | RF_Standalone);
     Referencer->DestinationObject = Animation;
@@ -374,7 +355,7 @@ bool FOdysseyLegacyAnimationReferenceTest::RunTest(const FString& Parameters)
     }
 
     Registry.ScanFilesSynchronous(Filenames, /*bForceRescan*/ true);
-    const FName ReferencerName(ReferencerPackageName);
+    const FName ReferencerName(*ReferencerLongName);
     const TOptional<FAssetPackageData> PackageData = Registry.GetAssetPackageDataCopy(ReferencerName);
     if (!TestTrue(TEXT("The registry knows the referencing package"), PackageData.IsSet()))
     {

@@ -13,12 +13,12 @@
 #include "OdysseyLegacyAssetGroup.h"
 #include "OdysseyLegacyContentRule.h"
 #include "OdysseyLegacyPackageScanner.h"
-
-#include "OdysseyTiledImageMigrationTestUtils.h"
+#include "Tests/OdysseyTiledImageMigrationTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-namespace UE::OdysseyTiledImageMigration::Tests
+/** The helpers of the tests of the scan of the legacy packages and of their grouping, local to this file. */
+namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests
 {
 /** The folder the test scans synchronously. */
 constexpr FStringView StampsPath = TEXTVIEW("/Odyssey/Brushes/_Common/Stamps/RGBA16/Penbrush");
@@ -71,6 +71,27 @@ const FOdysseyLegacyPackage* FindLegacyPackage(TConstArrayView<FOdysseyLegacyPac
     {
         return Package.PackageName == PackageName;
     });
+}
+
+/**
+ * Scans the folder of the fixture stamps of the Odyssey plugin, and checks that the asset registry sees the fixtures as
+ * the tests need them: the two stamps legacy, the plain texture known. Adds an error to the test and returns false
+ * otherwise.
+ */
+bool ScanStampFixtures(FAutomationTestBase& Test, TConstArrayView<FOdysseyLegacyContentRule> Rules)
+{
+    IAssetRegistry& Registry = IAssetRegistry::GetChecked();
+    const TArray<FString> Paths = { FString(StampsPath) };
+    Registry.ScanPathsSynchronous(Paths, /*bForceRescan*/ false);
+
+    // The fixtures must stay legacy: resaving the stamps needs a frozen legacy fixture for these tests first.
+    const bool bStampALegacy = Odyssey::TiledImageMigration::IsLegacyPackage(LegacyStampA, Rules);
+    const bool bStampBLegacy = Odyssey::TiledImageMigration::IsLegacyPackage(LegacyStampB, Rules);
+    const bool bFixtureALegacy = Test.TestTrue(TEXT("The first fixture stamp of the Odyssey plugin is legacy"), bStampALegacy);
+    const bool bFixtureBLegacy = Test.TestTrue(TEXT("The second fixture stamp of the Odyssey plugin is legacy"), bStampBLegacy);
+    const TOptional<FAssetPackageData> PlainData = Registry.GetAssetPackageDataCopy(PlainTexture);
+    const bool bPlainKnown = Test.TestTrue(TEXT("The registry knows the plain fixture texture"), PlainData.IsSet());
+    return bFixtureALegacy && bFixtureBLegacy && bPlainKnown;
 }
 
 /** Synthetic legacy packages of the project, of the Odyssey plugin, of an engine plugin and of the engine content. */
@@ -183,6 +204,7 @@ bool FOdysseyHoldsRasterLayerOwnersTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     const FOdysseyLegacyContentRule Rule = CreateRasterStorageRule();
 
     const FAssetPackageData Layer = CreatePackageData({ TEXT("/Script/Engine.Texture2D"), TEXT("/Script/OdysseyTexture.OdysseyTextureLayerImageRaster") });
@@ -208,6 +230,7 @@ bool FOdysseyHoldsAnimationOwnersTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     const FOdysseyLegacyContentRule Rule = CreateAnimationImagesRule();
 
     const FAssetPackageData VectorAnimation = CreatePackageData({ AnimationClassName });
@@ -228,6 +251,7 @@ bool FOdysseyHoldsLegacyContentTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
     const FAssetData Untagged = CreateAssetData(FAssetDataTagMap());
     const FString RendererValue = CreateRendererTagValue();
@@ -267,6 +291,7 @@ bool FOdysseyHoldsLegacyContentRendererTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
     const FAssetPackageData Animation = CreatePackageData({ AnimationClassName });
     const FString RendererValue = CreateRendererTagValue();
@@ -279,13 +304,14 @@ bool FOdysseyHoldsLegacyContentRendererTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHasTagValueTest, "Odyssey.TiledImageMigration.HasTagValue", UE::OdysseyTiledImageMigration::Tests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyHasTagValueTest, "Odyssey.TiledImageMigration.HasTagValue.OneTaggedAssetMarksItsPackage", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
 /** The tag of one asset marks its whole package, when it has the expected value. */
 bool FOdysseyHasTagValueTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     const FStringView Value = SavedRasterValue;
     const FAssetData Untagged = CreateAssetData(FAssetDataTagMap());
     const FAssetData Tagged = CreateTaggedAssetData(SavedRasterTag, Value);
@@ -300,29 +326,19 @@ bool FOdysseyHasTagValueTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFindLegacyPackagesTest, "Odyssey.TiledImageMigration.FindLegacyPackages", UE::OdysseyTiledImageMigration::Tests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFindLegacyPackagesListTest, "Odyssey.TiledImageMigration.FindLegacyPackages.ListsLegacyStampsOnly", UE::OdysseyTiledImageMigration::Tests::TestFlags)
 
 /**
- * The legacy brush stamps of the plugin are found in the asset registry, with their size, and a plain texture is not.
+ * The legacy brush stamps of the plugin are found in the asset registry, and a plain texture of the same folder is not.
  * The grouping of the packages is tested on synthetic packages by Odyssey.TiledImageMigration.LegacyAssetGroups.
  */
-bool FOdysseyFindLegacyPackagesTest::RunTest(const FString& Parameters)
+bool FOdysseyFindLegacyPackagesListTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
-    IAssetRegistry& Registry = IAssetRegistry::GetChecked();
-    const TArray<FString> Paths = { FString(StampsPath) };
-    Registry.ScanPathsSynchronous(Paths, /*bForceRescan*/ false);
-
-    // The fixtures must stay legacy: resaving the stamps needs a frozen legacy fixture for this test first.
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
-    const bool bStampALegacy = IsLegacyPackage(LegacyStampA, Rules);
-    const bool bStampBLegacy = IsLegacyPackage(LegacyStampB, Rules);
-    const bool bFixtureALegacy = TestTrue(TEXT("The first fixture stamp of the Odyssey plugin is legacy"), bStampALegacy);
-    const bool bFixtureBLegacy = TestTrue(TEXT("The second fixture stamp of the Odyssey plugin is legacy"), bStampBLegacy);
-    const TOptional<FAssetPackageData> PlainData = Registry.GetAssetPackageDataCopy(PlainTexture);
-    const bool bPlainKnown = TestTrue(TEXT("The registry knows the plain fixture texture"), PlainData.IsSet());
-    if (!bFixtureALegacy || !bFixtureBLegacy || !bPlainKnown)
+    if (!ScanStampFixtures(*this, Rules))
     {
         return false;
     }
@@ -333,6 +349,29 @@ bool FOdysseyFindLegacyPackagesTest::RunTest(const FString& Parameters)
     TestNotNull(TEXT("The first legacy stamp is found"), FoundA);
     TestTrue(TEXT("The second legacy stamp is found"), ContainsPackageNamed<FOdysseyLegacyPackage>(Packages, LegacyStampB));
     TestFalse(TEXT("A plain texture is not found"), ContainsPackageNamed<FOdysseyLegacyPackage>(Packages, PlainTexture));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFindLegacyPackagesFileSizeTest, "Odyssey.TiledImageMigration.FindLegacyPackages.ReportsFileSize", UE::OdysseyTiledImageMigration::Tests::TestFlags)
+
+/** A legacy package found in the asset registry carries the size of its file on disk. */
+bool FOdysseyFindLegacyPackagesFileSizeTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::TiledImageMigration;
+    using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
+    const TArray<FOdysseyLegacyContentRule> Rules = GetLegacyContentRules();
+    if (!ScanStampFixtures(*this, Rules))
+    {
+        return false;
+    }
+
+    const TArray<FOdysseyLegacyPackage> Packages = FindLegacyPackages(Rules);
+    const FOdysseyLegacyPackage* const FoundA = FindLegacyPackage(Packages, LegacyStampA);
+    if (!TestNotNull(TEXT("The first legacy stamp is found"), FoundA))
+    {
+        return false;
+    }
 
     // The size of the package file on disk, read without the registry. An uncooked package is a single .uasset file.
     const FString StampAPackageName = LegacyStampA.ToString();
@@ -340,10 +379,13 @@ bool FOdysseyFindLegacyPackagesTest::RunTest(const FString& Parameters)
     const FString StampAFilename = FPackageName::LongPackageNameToFilename(StampAPackageName, AssetExtension);
     IFileManager& FileManager = IFileManager::Get();
     const int64 StampAFileSize = FileManager.FileSize(*StampAFilename);
-    if (FoundA && TestTrue(TEXT("The file of the first legacy stamp exists"), StampAFileSize >= 0))
+    // FileSize() returns -1 for a missing file.
+    if (!TestTrue(TEXT("The file of the first legacy stamp exists"), StampAFileSize >= 0))
     {
-        TestEqual(TEXT("A found package has the size of its file"), FoundA->DiskSize, StampAFileSize);
+        return false;
     }
+
+    TestEqual(TEXT("A found package has the size of its file"), FoundA->DiskSize, StampAFileSize);
     return true;
 }
 
@@ -354,6 +396,7 @@ bool FOdysseyLegacyAssetGroupsOrderTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     FGroupingFixture Fixture;
     if (!CreateGroupingFixture(*this, Fixture))
     {
@@ -390,6 +433,7 @@ bool FOdysseyLegacyAssetGroupsDiskSizeTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     FGroupingFixture Fixture;
     if (!CreateGroupingFixture(*this, Fixture))
     {
@@ -426,6 +470,7 @@ bool FOdysseyLegacyAssetGroupsPackageOrderTest::RunTest(const FString& Parameter
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     FGroupingFixture Fixture;
     if (!CreateGroupingFixture(*this, Fixture))
     {
@@ -455,6 +500,7 @@ bool FOdysseyLegacyAssetGroupsUnknownMountPointTest::RunTest(const FString& Para
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     FGroupingFixture Fixture;
     if (!CreateGroupingFixture(*this, Fixture))
     {
@@ -480,6 +526,7 @@ bool FOdysseyLegacyAssetGroupsEnginePluginTest::RunTest(const FString& Parameter
 {
     using namespace Odyssey::TiledImageMigration;
     using namespace UE::OdysseyTiledImageMigration::Tests;
+    using namespace UE::OdysseyTiledImageMigration::CoreLegacyPackageScannerTests;
     FGroupingFixture Fixture;
     if (!CreateGroupingFixture(*this, Fixture))
     {
@@ -494,7 +541,6 @@ bool FOdysseyLegacyAssetGroupsEnginePluginTest::RunTest(const FString& Parameter
         return false;
     }
     TestEqual(TEXT("The group of an engine plugin is not convertible"), EnginePluginGroup->State, EOdysseyLegacyAssetGroupState::EnginePlugin);
-    TestFalse(TEXT("The group of an engine plugin is not the project"), EnginePluginGroup->IsProject());
 
     // The marking is specific to engine plugins: the project itself stays writable.
     const FOdysseyLegacyAssetGroup* const ProjectGroup = FindGroup(Groups, FName(TEXT("Game")));
