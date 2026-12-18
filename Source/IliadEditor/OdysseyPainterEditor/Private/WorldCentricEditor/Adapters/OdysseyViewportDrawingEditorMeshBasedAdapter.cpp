@@ -101,7 +101,14 @@ FOdysseyViewportDrawingEditorMeshBasedAdapter::InitializeRenderTarget()
     mStrokeBufferSurfaceTexture2DEditable = new FOdysseySurfaceTexture2DEditable( textureWidth, textureHeight, ::ULIS::eFormat::Format_BGRA8 );
     //mStrokeBufferTexture2D = NewRGBAFTextureFromBlockData(block.Get());
 
-    FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(mExtension->Component(), mExtension->GetUVIndexUsedByCurrentTexture(), mSeamRenderTarget2D, texture, mPaintingTexture2DRenderTarget);
+    UMeshComponent* component = mExtension->Component();
+    const TMap<TObjectPtr<UMeshComponent>, TSharedPtr<IMeshPaintGeometryAdapter>>& componentToAdapterMap = mExtension->ComponentToAdapterMap();
+    const TSharedPtr<IMeshPaintGeometryAdapter>* meshAdapterPtr = componentToAdapterMap.Find(component);
+    if (meshAdapterPtr && meshAdapterPtr->IsValid())
+    {
+        const int32 uvChannel = mExtension->GetUVIndexUsedByCurrentTexture();
+        FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(component, **meshAdapterPtr, uvChannel, mSeamRenderTarget2D, texture, mPaintingTexture2DRenderTarget);
+    }
 }
 
 void

@@ -5,19 +5,20 @@
 
 #include "CanvasItem.h"
 #include "CanvasTypes.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/MeshComponent.h"
 #include "Editor.h"
-#include "Engine/StaticMesh.h"
-#include "Engine/StaticMeshActor.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "IMeshPaintGeometryAdapter.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureBase.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionTextureSampleParameter.h"
 #include "MaterialShared.h"
-#include "StaticMeshResources.h"
+#include "RHIUtilities.h"
 #include "TextureResource.h"
+
+#include "OdysseyMeshMaterialSections.h"
 
 void FOdysseyViewportDrawingEditorUtils::CopyTextureToRenderTargetTexture(UTexture* SourceTexture, UTextureRenderTarget2D* RenderTargetTexture, ERHIFeatureLevel::Type FeatureLevel)
 {
@@ -167,25 +168,55 @@ void FOdysseyViewportDrawingEditorUtils::InternalQueryPaintableTextures(int32 iM
     }
 }
 
-bool
-FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(UMeshComponent* MeshComponent, int32 UVSet, UTextureRenderTarget2D* SeamRenderTexture, UTexture* Texture, UTextureRenderTarget2D* RenderTargetTexture)
+TArray<int32>
+FOdysseyViewportDrawingEditorUtils::FindTrianglesUsingTexture(TNotNull<const UMeshComponent*> iMeshComponent, const UTexture* iTexture, const UTextureRenderTarget2D* iRenderTargetTexture)
 {
-    UStaticMeshComponent* StaticMeshComponent = Cast<UStaticMeshComponent>(MeshComponent);
-    if (StaticMeshComponent == nullptr)
+    TArray<int32> triangles;
+    if (!iTexture)
     {
-        return false;
+        return triangles;
     }
 
-    const int32 PaintingMeshLODIndex = 0;
+    const TArray<FOdysseyMeshMaterialSections::FSection> sections = FOdysseyMeshMaterialSections::Find(iMeshComponent);
+    int32 numTriangles = 0;
+    for (const FOdysseyMeshMaterialSections::FSection& section : sections)
+    {
+        numTriangles += section.mNumTriangles;
+    }
+    triangles.Reserve(numTriangles);
 
-    check(StaticMeshComponent != nullptr);
-    check(StaticMeshComponent->GetStaticMesh() != nullptr);
+    for (const FOdysseyMeshMaterialSections::FSection& section : sections)
+    {
+        const UMaterialInterface* material = iMeshComponent->GetMaterial(section.mMaterialIndex);
+        if (!material)
+        {
+            continue;
+        }
+
+        // While painting, the material may sample the render target that overrides the texture instead of the texture itself
+        const bool usesTexture = DoesMaterialUseTexture(material, iTexture);
+        const bool usesRenderTarget = iRenderTargetTexture && DoesMaterialUseTexture(material, iRenderTargetTexture);
+        if (!usesTexture && !usesRenderTarget)
+        {
+            continue;
+        }
+
+        for (int32 triangle = section.mFirstTriangle; triangle < section.mFirstTriangle + section.mNumTriangles; triangle++)
+        {
+            triangles.Add(triangle);
+        }
+    }
+
+    return triangles;
+}
+
+bool
+FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(UMeshComponent* MeshComponent, const IMeshPaintGeometryAdapter& iMeshAdapter, int32 UVSet, UTextureRenderTarget2D* SeamRenderTexture, UTexture* Texture, UTextureRenderTarget2D* RenderTargetTexture)
+{
+    check(MeshComponent != nullptr);
     check(SeamRenderTexture != nullptr);
-    check(StaticMeshComponent->GetStaticMesh()->GetRenderData()->LODResources[PaintingMeshLODIndex].VertexBuffers.StaticMeshVertexBuffer.GetNumTexCoords() > (uint32)UVSet);
 
     bool RetVal = false;
-
-    FStaticMeshLODResources& LODModel = StaticMeshComponent->GetStaticMesh()->GetRenderData()->LODResources[PaintingMeshLODIndex];
 
     const uint32 Width = SeamRenderTexture->GetSurfaceWidth();
     const uint32 Height = SeamRenderTexture->GetSurfaceHeight();
@@ -196,75 +227,8 @@ FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(UMeshComponent* MeshCompone
     FTextureRenderTargetResource* RenderTargetResource = SeamRenderTexture->GameThread_GetRenderTargetResource();
     check(RenderTargetResource != nullptr);
 
-    int32 NumElements = StaticMeshComponent->GetNumMaterials();
-    UTexture* TargetTexture2D = Texture;
-
-    // Store info that tells us if the element material uses our target texture so we don't have to do a usestexture() call for each tri.  We will
-    // use this info to eliminate triangles that do not use our texture.
-    TArray< bool > ElementUsesTargetTexture;
-    ElementUsesTargetTexture.AddZeroed(NumElements);
-    for (int32 ElementIndex = 0; ElementIndex < NumElements; ElementIndex++)
-    {
-        ElementUsesTargetTexture[ElementIndex] = false;
-
-        UMaterialInterface* ElementMat = StaticMeshComponent->GetMaterial(ElementIndex);
-        if (ElementMat != nullptr)
-        {
-            ElementUsesTargetTexture[ElementIndex] |= DoesMaterialUseTexture(ElementMat, TargetTexture2D);
-
-            if (ElementUsesTargetTexture[ElementIndex] == false && RenderTargetTexture != nullptr)
-            {
-                // If we didn't get a match on our selected texture, we'll check to see if the the material uses a
-                //  render target texture override that we put on during painting.
-                ElementUsesTargetTexture[ElementIndex] |= DoesMaterialUseTexture(ElementMat, RenderTargetTexture);
-            }
-        }
-    }
-
-    // Make sure we're dealing with triangle lists
-    FIndexArrayView Indices = LODModel.IndexBuffer.GetArrayView();
-    const uint32 NumIndexBufferIndices = Indices.Num();
-    check(NumIndexBufferIndices % 3 == 0);
-    const uint32 NumTriangles = NumIndexBufferIndices / 3;
-
-    static TArray< int32 > InfluencedTriangles;
-    InfluencedTriangles.Empty(NumTriangles);
-
-    // For each triangle in the mesh
-    for (uint32 TriIndex = 0; TriIndex < NumTriangles; ++TriIndex)
-    {
-        // At least one triangle vertex was influenced.
-        bool bAddTri = false;
-
-        // Check to see if the sub-element that this triangle belongs to actually uses our paint target texture in its material
-        for (int32 ElementIndex = 0; ElementIndex < NumElements; ElementIndex++)
-        {
-            //FStaticMeshElement& Element = LODModel.Elements[ ElementIndex ];
-            FStaticMeshSection& Element = LODModel.Sections[ElementIndex];
-
-
-            if ((TriIndex >= Element.FirstIndex / 3) &&
-                (TriIndex < Element.FirstIndex / 3 + Element.NumTriangles))
-            {
-
-                // The triangle belongs to this element, now we need to check to see if the element material uses our target texture.
-                if (TargetTexture2D != nullptr && ElementUsesTargetTexture[ElementIndex] == true)
-                {
-                    bAddTri = true;
-                }
-
-                // Triangles can only be part of one element so we do not need to continue to other elements.
-                break;
-            }
-
-        }
-
-        if (bAddTri)
-        {
-            InfluencedTriangles.Add(TriIndex);
-        }
-
-    }
+    const TArray<int32> InfluencedTriangles = FindTrianglesUsingTexture(MeshComponent, Texture, RenderTargetTexture);
+    const TConstArrayView<uint32> Indices = iMeshAdapter.GetMeshIndices();
 
     {
         // Create a canvas for the render target and clear it to white
@@ -287,8 +251,8 @@ FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(UMeshComponent* MeshCompone
             FVector2D UVMax(-99999.9f, -99999.9f);
             for (int32 TriVertexNum = 0; TriVertexNum < 3; ++TriVertexNum)
             {
-                const int32 VertexIndex = Indices[TriIndex * 3 + TriVertexNum];
-                TriUVs[TriVertexNum] = FVector2D(LODModel.VertexBuffers.StaticMeshVertexBuffer.GetVertexUV(VertexIndex, UVSet));
+                const int32 VertexIndex = static_cast<int32>(Indices[TriIndex * 3 + TriVertexNum]);
+                iMeshAdapter.GetTextureCoordinate(VertexIndex, UVSet, TriUVs[TriVertexNum]);
 
                 // Update bounds
                 float U = TriUVs[TriVertexNum].X;

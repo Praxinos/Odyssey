@@ -93,7 +93,14 @@ FOdysseyViewportDrawingEditorScreenBasedAdapter::InitializeRenderTarget()
     mSeamRenderTarget2D->UpdateResourceImmediate();
     mSeamRenderTarget2D->AddToRoot();
 
-    FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(mExtension->Component(), mExtension->GetUVIndexUsedByCurrentTexture(), mSeamRenderTarget2D, texture, mPaintingTexture2DRenderTarget);
+    UMeshComponent* component = mExtension->Component();
+    const TMap<TObjectPtr<UMeshComponent>, TSharedPtr<IMeshPaintGeometryAdapter>>& componentToAdapterMap = mExtension->ComponentToAdapterMap();
+    const TSharedPtr<IMeshPaintGeometryAdapter>* meshAdapterPtr = componentToAdapterMap.Find(component);
+    if (meshAdapterPtr && meshAdapterPtr->IsValid())
+    {
+        const int32 uvChannel = mExtension->GetUVIndexUsedByCurrentTexture();
+        FOdysseyViewportDrawingEditorUtils::GenerateSeamMask(component, **meshAdapterPtr, uvChannel, mSeamRenderTarget2D, texture, mPaintingTexture2DRenderTarget);
+    }
     FOdysseyViewportDrawingEditorUtils::CopyTextureToRenderTargetTexture(texture, mPaintingTexture2DRenderTarget, GEditor->GetEditorWorldContext().World()->GetFeatureLevel());
 }
 
