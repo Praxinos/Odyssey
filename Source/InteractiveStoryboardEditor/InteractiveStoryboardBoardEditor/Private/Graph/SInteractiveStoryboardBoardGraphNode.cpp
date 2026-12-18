@@ -4,6 +4,7 @@
 #include "Graph/SInteractiveStoryboardBoardGraphNode.h"
 
 #include "Engine/Texture.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
@@ -12,6 +13,7 @@
 #include "Widgets/Text/STextBlock.h"
 
 #include "Graph/InteractiveStoryboardBoardGraphNode.h"
+#include "InteractiveStoryboardBoardEditorNodeKey.h"
 
 #define LOCTEXT_NAMESPACE "SInteractiveStoryboardBoardGraphNode"
 
@@ -24,6 +26,14 @@ void
 SInteractiveStoryboardBoardGraphNode::Construct( const FArguments& InArgs, UInteractiveStoryboardBoardGraphNode* InNode )
 {
     GraphNode = InNode;
+
+    // The key of a node never changes: the graph creates another node for a renamed value
+    if( InNode )
+    {
+        const FInteractiveStoryboardBoardEditorNodeKey Node = InNode->GetKey();
+        const FName NodeId = Node.Kind == EInteractiveStoryboardBoardEditorNodeKind::Panel ? FSlateDriverId::Node( Node.GetDriverKind(), Node.PanelId ) : FSlateDriverId::Node( Node.GetDriverKind(), Node.Value );
+        AddMetadata( FDriverMetaData::Id( NodeId ) );
+    }
 
     SetCursor( EMouseCursor::CardinalCross );
     UpdateGraphNode();
@@ -102,6 +112,7 @@ SInteractiveStoryboardBoardGraphNode::CreateInputSideAddButton( TSharedPtr<SVert
         .Padding( FMargin( 10.f, 4.f, 4.f, 6.f ) )
         [
             SAssignNew( ContentPreviewBox, SBox )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ContentPreview ) )
             .WidthOverride( ContentPreviewSize )
             .HeightOverride( ContentPreviewSize )
             [

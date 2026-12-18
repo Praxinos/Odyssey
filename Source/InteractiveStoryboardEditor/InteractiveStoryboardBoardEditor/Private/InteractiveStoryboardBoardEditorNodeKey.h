@@ -69,6 +69,22 @@ public:
         return Kind == Other.Kind && PanelId == Other.PanelId && Value == Other.Value;
     }
 
+    /**
+     * Return the kind of the node in the ids of its widgets, for the
+     * tests driving the interface (see SLATEDRIVER_ID_WITH_KEY()):
+     * Input, Output or Panel. The value following it is the name of
+     * the value, or the id of the panel.
+     */
+    FName GetDriverKind() const
+    {
+        switch( Kind )
+        {
+            case EInteractiveStoryboardBoardEditorNodeKind::InputValue: return TEXT( "Input" );
+            case EInteractiveStoryboardBoardEditorNodeKind::OutputValue: return TEXT( "Output" );
+            default: return TEXT( "Panel" );
+        }
+    }
+
     /** Return the hash of a key, for the sets and the maps. */
     friend uint32 GetTypeHash( const FInteractiveStoryboardBoardEditorNodeKey& Key )
     {

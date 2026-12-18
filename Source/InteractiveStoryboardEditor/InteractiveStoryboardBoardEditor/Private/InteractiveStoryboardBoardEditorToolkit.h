@@ -10,6 +10,8 @@
 #include "Types/SlateEnums.h"
 #include "UObject/GCObject.h"
 
+#include "OdysseySlateDriverIds.h"
+
 class FUICommandList;
 class IDetailsView;
 template<typename ItemType> class SBreadcrumbTrail;
@@ -102,6 +104,18 @@ public:
 
     /** Create an editor not opened yet (see Initialize()). */
     FInteractiveStoryboardBoardEditorToolkit() = default;
+
+public:
+    SLATEDRIVER_IDS_BEGIN( FInteractiveStoryboardBoardEditorToolkit )
+        /** The path of the entered boards, in the Graph tab. */
+        SLATEDRIVER_ID( Breadcrumb )
+        /** The place of the graph editor of the focused board, in the Graph tab. */
+        SLATEDRIVER_ID( GraphEditorBox )
+        /** The list of the nodes of the focused board, in the Board tab. */
+        SLATEDRIVER_ID( BoardNodeList )
+        /** The properties of the Details tab. */
+        SLATEDRIVER_ID( DetailsView )
+    SLATEDRIVER_IDS_END()
 
 public:
     /**
