@@ -5,9 +5,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS && !WITH_EDITOR
 #include "CoreMinimal.h"
-#include "Misc/AutomationTest.h"
 #include "Misc/NotNull.h"
-#include "UObject/UnrealType.h"
 
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationRun.h"
@@ -15,27 +13,15 @@
 
 namespace Odyssey::AnimationTests
 {
-/**
- * Gives a runtime animation runs of two then three frames, starting at frame 0 and showing two images it has no texture for.
- * Returns false, with a test error, when the animation has no run table property.
- */
-inline bool SetTwoRuns(FAutomationTestBase& Test, const TNotNull<UOdysseyAnimation*> Animation)
+/** Gives a runtime animation runs of two then three frames, starting at frame 0 and showing two images it has no texture for. */
+inline void SetTwoRuns(const TNotNull<UOdysseyAnimation*> Animation)
 {
-    // Writes the private run table: a runtime animation has no other way to get one than a cooked asset.
-    const UClass* const AnimationClass = Animation->GetClass();
-    const FStructProperty* const RunTableProperty = FindFProperty<FStructProperty>(AnimationClass, TEXT("RunTable"));
-    if (!Test.TestNotNull(TEXT("Runtime run table property"), RunTableProperty))
-    {
-        return false;
-    }
-
+    // A runtime animation has no other way to get runs than a cooked asset.
     TArray<FOdysseyAnimationRun> Runs;
     Runs.Emplace(0, 2);
     Runs.Emplace(1, 3);
-    UOdysseyAnimation* const Container = Animation;
-    FOdysseyAnimationRunTable* const RunTable = RunTableProperty->ContainerPtrToValuePtr<FOdysseyAnimationRunTable>(Container);
-    *RunTable = FOdysseyAnimationRunTable(0, MoveTemp(Runs));
-    return true;
+    FOdysseyAnimationRunTable RunTable(0, MoveTemp(Runs));
+    Animation->SetRunTableForTests(MoveTemp(RunTable));
 }
 }
 #endif
@@ -44,12 +30,17 @@ inline bool SetTwoRuns(FAutomationTestBase& Test, const TNotNull<UOdysseyAnimati
 #include "CoreMinimal.h"
 #include "Interfaces/ITargetPlatform.h"
 #include "Interfaces/ITargetPlatformManagerModule.h"
+#include "Memory/SharedBuffer.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/NotNull.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+#include "UObject/Package.h"
 
 #include "OdysseyAnimationCompression.h"
 #include "OdysseyAnimationCookFormat.h"
 #include "OdysseyAnimationCookFormatResolver.h"
+#include "OdysseyAnimationImage.h"
 
 namespace Odyssey::AnimationTests
 {
@@ -136,6 +127,76 @@ inline TOptional<FOdysseyAnimationCookFormat> ResolveWindowsFormat(FAutomationTe
     const bool bIsResolved = Format.IsSet();
     Test.TestTrue(TEXT("Format resolved"), bIsResolved);
     return Format;
+}
+
+/**
+ * Returns an image of an animation holding a copy of the given pixels, owned by the transient package.
+ *
+ * @param Pixels Size.X * Size.Y BGRA8 sRGB encoded pixels, row by row
+ * @param Size The size of the image, in pixels
+ * @param State Whether the pixels show what the content of the animation renders
+ */
+inline FOdysseyAnimationImage MakeImage(const TConstArrayView<FColor> Pixels, const FIntPoint Size, const EOdysseyAnimationImageState State)
+{
+    UPackage* const Owner = GetTransientPackage();
+    const FMemoryView PixelsView = MakeMemoryView(Pixels);
+    const FSharedBuffer PixelsBuffer = FSharedBuffer::Clone(PixelsView);
+    return FOdysseyAnimationImage::Create(Owner, Size, PixelsBuffer, State);
+}
+
+/** Returns the bytes Serialize() writes for an image. */
+inline TArray<uint8> SaveImage(FOdysseyAnimationImage& Image)
+{
+    TArray<uint8> Bytes;
+    FMemoryWriter Writer(Bytes, true);
+    Image.Serialize(Writer, nullptr);
+    return Bytes;
+}
+
+/**
+ * Returns an up to date image that tells it has alpha though its pixels are opaque, as only a load gives.
+ *
+ * The image is loaded from the save of the given pixels, in which the byte that tells the alpha is replaced by the one of
+ * the save of an image with alpha.
+ *
+ * @param Test The running test
+ * @param OpaquePixels Size.X * Size.Y opaque BGRA8 sRGB encoded pixels, row by row; at least one
+ * @param Size The size of the image, in pixels
+ * @return The image, or an unset optional, with a test error, when no byte of a save tells the alpha
+ */
+inline TOptional<FOdysseyAnimationImage> MakeOpaqueImageSavedWithAlpha(FAutomationTestBase& Test, const TConstArrayView<FColor> OpaquePixels, const FIntPoint Size)
+{
+    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
+    TArray<FColor> TransparentPixels(OpaquePixels);
+    TransparentPixels.Last().A = 254;
+    FOdysseyAnimationImage TransparentImage = MakeImage(TransparentPixels, Size, EOdysseyAnimationImageState::UpToDate);
+    TArray<uint8> Bytes = SaveImage(OpaqueImage);
+    const TArray<uint8> TransparentBytes = SaveImage(TransparentImage);
+
+    // The alpha flag precedes the pixels in a save: it is the first byte where the saves of two images of the same size and state differ.
+    const int32 NumComparedBytes = FMath::Min(Bytes.Num(), TransparentBytes.Num());
+    int32 AlphaOffset = INDEX_NONE;
+    for (int32 ByteIndex = 0; ByteIndex < NumComparedBytes; ByteIndex++)
+    {
+        if (Bytes[ByteIndex] != TransparentBytes[ByteIndex])
+        {
+            AlphaOffset = ByteIndex;
+            break;
+        }
+    }
+
+    if (AlphaOffset == INDEX_NONE)
+    {
+        Test.AddError(TEXT("The saves of an opaque image and of an image with alpha do not differ: no byte tells the alpha."));
+        return {};
+    }
+
+    // The save of the opaque pixels, with the alpha of the other image.
+    Bytes[AlphaOffset] = TransparentBytes[AlphaOffset];
+    FOdysseyAnimationImage LoadedImage;
+    FMemoryReader Reader(Bytes, true);
+    LoadedImage.Serialize(Reader, nullptr);
+    return LoadedImage;
 }
 }
 #endif

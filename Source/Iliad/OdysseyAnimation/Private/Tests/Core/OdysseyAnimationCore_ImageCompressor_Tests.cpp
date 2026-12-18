@@ -3,6 +3,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "DerivedDataCacheKey.h"
+#include "DerivedDataCachePolicy.h"
 #include "Engine/TextureDefines.h"
 #include "Interfaces/ITargetPlatform.h"
 #include "Interfaces/ITextureFormat.h"
@@ -10,17 +11,15 @@
 #include "IO/IoHash.h"
 #include "Memory/SharedBuffer.h"
 #include "Misc/AutomationTest.h"
-#include "Misc/Guid.h"
 #include "PixelFormat.h"
 #include "TextureFormatManager.h"
-#include "UObject/Package.h"
 
 #include "OdysseyAnimationCompression.h"
 #include "OdysseyAnimationCookFormat.h"
 #include "OdysseyAnimationImage.h"
 #include "OdysseyAnimationImageCompressor.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 namespace Odyssey::AnimationImageCompressorTests
 {
@@ -297,7 +296,7 @@ bool FOdysseyAnimationCompressPaddingTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCompressImageTest, "Odyssey.Animation.Cook.Compress.ImageGivesBlockOfItsPixels", Odyssey::AnimationTests::EditorFlags)
-/** An image the cache has no block for is compressed to the block of its pixels. */
+/** An image compressed without the derived data cache gives the block of its pixels. */
 bool FOdysseyAnimationCompressImageTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationImageCompressorTests;
@@ -308,20 +307,13 @@ bool FOdysseyAnimationCompressImageTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    // Pixels no earlier run compressed: the cache has no block for them.
-    const FGuid RunId = FGuid::NewGuid();
-    TArray<FColor> Pixels = MakePixels(ImageSize);
-    Pixels[0] = FColor(RunId.A);
-    Pixels[1] = FColor(RunId.B);
-    Pixels[2] = FColor(RunId.C);
-    Pixels[3] = FColor(RunId.D);
+    const TArray<FColor> Pixels = MakePixels(ImageSize);
     const FMemoryView PixelsView = MakeView(Pixels);
     const FSharedBuffer ExpectedBlock = FOdysseyAnimationImageCompressor::CompressPixels(PixelsView, ImageSize, *Format, TEXTVIEW("ImageGivesBlockOfItsPixels"));
 
-    UPackage* const Owner = GetTransientPackage();
-    const FSharedBuffer ImagePixels = FSharedBuffer::Clone(PixelsView);
-    const FOdysseyAnimationImage Image = FOdysseyAnimationImage::Create(Owner, ImageSize, ImagePixels, EOdysseyAnimationImageState::UpToDate);
-    const FSharedBuffer Block = FOdysseyAnimationImageCompressor::Compress(Image, *Format, TEXTVIEW("ImageGivesBlockOfItsPixels"));
+    // No access to the cache: the test neither reads a block an earlier run stored nor stores one.
+    const FOdysseyAnimationImage Image = Odyssey::AnimationTests::MakeImage(Pixels, ImageSize, EOdysseyAnimationImageState::UpToDate);
+    const FSharedBuffer Block = FOdysseyAnimationImageCompressor::Compress(Image, *Format, TEXTVIEW("ImageGivesBlockOfItsPixels"), UE::DerivedData::ECachePolicy::None);
     const bool bHaveSameBytes = HaveSameBytes(Block, ExpectedBlock);
     TestTrue(TEXT("Same bytes"), bHaveSameBytes);
     return true;

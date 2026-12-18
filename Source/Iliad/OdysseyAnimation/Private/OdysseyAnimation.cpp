@@ -149,6 +149,12 @@ UOdysseyAnimation::GetRunTable() const
     return RunTable;
 }
 
+void
+UOdysseyAnimation::SetRunTableForTests(FOdysseyAnimationRunTable InRunTable)
+{
+    RunTable = MoveTemp(InRunTable);
+}
+
 const FOdysseyAnimationCookedImages&
 UOdysseyAnimation::GetCookedImages() const
 {

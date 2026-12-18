@@ -11,7 +11,7 @@
 #include "OdysseyAnimationCookedImageRead.h"
 #include "OdysseyAnimationCookedImages.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 namespace Odyssey::AnimationCookedImagesTests
 {

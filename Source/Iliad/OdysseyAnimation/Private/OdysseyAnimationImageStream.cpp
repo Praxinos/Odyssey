@@ -29,7 +29,7 @@ FOdysseyAnimationImageStream::FOdysseyAnimationImageStream(const FOdysseyAnimati
 }
 
 int32
-FOdysseyAnimationImageStream::GetCapacity() const
+FOdysseyAnimationImageStream::GetCapacity()
 {
     return Capacity;
 }

@@ -332,6 +332,19 @@ public:
     virtual UTexture2D* CreateExportTexture(const FString& iAssetName, const FString& iPackagePath, UClass* iAssetClass, UFactory* iFactory) override;
 #endif
 
+public:
+    //~ Begin Access for the automation tests only: nothing else must call these functions
+
+    /**
+     * Replaces the runs of GetRunTable(); changes neither the saved images nor the cooked ones.
+     * For the automation tests only.
+     *
+     * @param InRunTable The runs of frames the animation plays from now on
+     */
+    void SetRunTableForTests(FOdysseyAnimationRunTable InRunTable);
+
+    //~ End Access for the automation tests only
+
 private:
 #if WITH_EDITOR
     virtual void OnRefreshReferencedPalette(UOdysseyPalette* iPalette) override;

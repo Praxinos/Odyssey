@@ -7,6 +7,7 @@
 
 #if WITH_EDITOR
 #include "DerivedDataCacheKey.h"
+#include "DerivedDataCachePolicy.h"
 #include "IO/IoHash.h"
 #include "Memory/MemoryView.h"
 #include "Memory/SharedBuffer.h"
@@ -44,9 +45,15 @@ public:
      * @param Image The image to compress
      * @param Format The format of the block; its HasImages() is true
      * @param DebugName The name of the image in the logs and in the cache statistics
+     * @param CachePolicy What the cache is used for: the block is fetched only with the Query flag and stored only with the
+     *                    Store flag, so that ECachePolicy::None compresses without the cache
      * @return The block, or a null buffer, with the reason logged as an error, when the image cannot be compressed
      */
-    [[nodiscard]] static FSharedBuffer Compress(const FOdysseyAnimationImage& Image, const FOdysseyAnimationCookFormat& Format, FStringView DebugName);
+    [[nodiscard]] static FSharedBuffer Compress(
+        const FOdysseyAnimationImage& Image,
+        const FOdysseyAnimationCookFormat& Format,
+        FStringView DebugName,
+        UE::DerivedData::ECachePolicy CachePolicy = UE::DerivedData::ECachePolicy::Default);
 
     /**
      * @brief Compresses pixels, without the derived data cache

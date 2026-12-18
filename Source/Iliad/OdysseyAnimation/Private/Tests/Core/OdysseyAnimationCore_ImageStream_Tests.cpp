@@ -12,15 +12,18 @@
 #include "OdysseyAnimationImageStream.h"
 #include "OdysseyAnimationImageTexture.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 namespace Odyssey::AnimationImageStreamTests
 {
 /** The size of the test images, in pixels: not square, so that a swap of width and height shows. */
 const FIntPoint ImageExtent(4, 2);
 
-/** The number of test images of the tests that fill a stream: more than any capacity a stream may have. */
-const int32 NumManyImages = 16;
+/**
+ * The number of test images of the tests that fill a stream. The greatest index these tests name is twice the
+ * capacity plus one (RepeatedSeeksKeepPreviousImage), so that every index they name is an image, whatever the capacity.
+ */
+const int32 NumManyImages = 2 * FOdysseyAnimationImageStream::GetCapacity() + 2;
 
 /** Returns the pixels of the test image at an index: red tells the images apart, green the columns, blue the rows. */
 TArray<FColor> MakeImagePixels(const int32 ImageIndex, const FIntPoint Extent)
@@ -264,11 +267,6 @@ bool FOdysseyAnimationImageStreamCapacityTest::RunTest(const FString& Parameters
     const TUniquePtr<FOdysseyAnimationCookedImages> CookedImages = Odyssey::AnimationImageStreamTests::MakeCookedImages(NumImages);
     FOdysseyAnimationImageStream Stream(*CookedImages);
     const int32 Capacity = Stream.GetCapacity();
-    if (!TestTrue(TEXT("Test has more images than the capacity"), Capacity < NumImages))
-    {
-        return false;
-    }
-
     Odyssey::AnimationImageStreamTests::RequestFirstImages(Stream, Capacity + 1);
     const bool bIsLastKeptLoaded = Stream.IsLoaded(Capacity - 1);
     const bool bIsExtraLoaded = Stream.IsLoaded(Capacity);
@@ -391,11 +389,6 @@ bool FOdysseyAnimationImageStreamRepeatedSeekTest::RunTest(const FString& Parame
     // Images the request did not name; two seeks more than the places.
     const int32 FirstSoughtIndex = Capacity;
     const int32 LastSoughtIndex = FirstSoughtIndex + Capacity + 1;
-    if (!TestTrue(TEXT("Test has enough images"), LastSoughtIndex < NumImages))
-    {
-        return false;
-    }
-
     for (int32 ImageIndex = FirstSoughtIndex; ImageIndex <= LastSoughtIndex; ImageIndex++)
     {
         const TSharedPtr<const FOdysseyAnimationImageTexture> Texture = Stream.Acquire(ImageIndex, EOdysseyAnimationLateImageBehaviour::Wait);

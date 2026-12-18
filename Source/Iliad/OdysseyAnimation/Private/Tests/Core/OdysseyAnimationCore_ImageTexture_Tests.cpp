@@ -16,7 +16,7 @@
 #include "OdysseyAnimationImageStream.h"
 #include "OdysseyAnimationImageTexture.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageTextureDrawTest, "Odyssey.Animation.Stream.DrawShowsCanvasOfCompressedImage", Odyssey::AnimationTests::EditorFlags)
 /**

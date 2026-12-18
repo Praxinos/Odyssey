@@ -9,7 +9,7 @@
 #include "OdysseyAnimationCompression.h"
 #include "OdysseyAnimationCookFormat.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 namespace Odyssey::AnimationCookFormatTests
 {

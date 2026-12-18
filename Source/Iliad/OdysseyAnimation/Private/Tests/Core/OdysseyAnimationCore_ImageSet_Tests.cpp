@@ -15,7 +15,7 @@
 #include "OdysseyRenderingAbility.h"
 #include "OdysseyRenderingCompositionEntry.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 /** An image set tells which runs of frames still show their saved image, trusts loaded images, and keeps dirty the images it cannot render. */
 namespace Odyssey::AnimationImageSetTests
@@ -98,11 +98,18 @@ private:
     TArray<uint64> Revisions;
 };
 
-/** Returns the pixels of an image of ImageWidth x ImageHeight, all of one color named by a seed. */
-FSharedBuffer MakePixels(const uint8 Seed)
+/** Returns the opaque pixels of an image of ImageWidth x ImageHeight, all of one color named by a seed. */
+TArray<FColor> MakeColors(const uint8 Seed)
 {
     TArray<FColor> Pixels;
     Pixels.Init(FColor(Seed, 20, 30, 255), ImageWidth * ImageHeight);
+    return Pixels;
+}
+
+/** Returns a buffer holding the pixels of MakeColors(), as a render gives them. */
+FSharedBuffer MakePixels(const uint8 Seed)
+{
+    const TArray<FColor> Pixels = MakeColors(Seed);
     const FMemoryView PixelsView = MakeMemoryView(Pixels);
     return FSharedBuffer::Clone(PixelsView);
 }
@@ -154,16 +161,12 @@ void TestStatuses(FAutomationTestBase& Test, const FOdysseyAnimationImageSet& Se
     }
 }
 
-/** Returns an image of ImageWidth x ImageHeight whose pixels are those of MakePixels(), but the last, which has the given alpha. */
+/** Returns an image of ImageWidth x ImageHeight whose pixels are those of MakeColors(), but the last, which has the given alpha. */
 FOdysseyAnimationImage MakeImage(const uint8 Seed, const uint8 LastAlpha)
 {
-    TArray<FColor> Pixels;
-    Pixels.Init(FColor(Seed, 20, 30, 255), ImageWidth * ImageHeight);
+    TArray<FColor> Pixels = MakeColors(Seed);
     Pixels.Last().A = LastAlpha;
-    const FMemoryView PixelsView = MakeMemoryView(Pixels);
-    const FSharedBuffer PixelsBuffer = FSharedBuffer::Clone(PixelsView);
-    UPackage* const Owner = GetTransientPackage();
-    return FOdysseyAnimationImage::Create(Owner, FIntPoint(ImageWidth, ImageHeight), PixelsBuffer, EOdysseyAnimationImageState::UpToDate);
+    return Odyssey::AnimationTests::MakeImage(Pixels, FIntPoint(ImageWidth, ImageHeight), EOdysseyAnimationImageState::UpToDate);
 }
 
 /** Returns the bytes Serialize() writes for a set. */
@@ -466,6 +469,31 @@ bool FOdysseyAnimationImageTransparentTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSerializeAlphaTest, "Odyssey.Animation.Image.Serialize.LoadedAlphaIsTheSavedOne", Odyssey::AnimationTests::EditorFlags)
+/** A loaded image has the alpha it was saved with, not one found again from its pixels: opaque pixels saved as having alpha load with alpha. */
+bool FOdysseyAnimationImageSerializeAlphaTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::AnimationImageSetTests;
+    const FOdysseyAnimationImage OpaqueImage = MakeImage(40, 255);
+    const TArray<FColor> OpaquePixels = MakeColors(40);
+    const TOptional<FOdysseyAnimationImage> LoadedImageOrUnset = Odyssey::AnimationTests::MakeOpaqueImageSavedWithAlpha(*this, OpaquePixels, FIntPoint(ImageWidth, ImageHeight));
+    if (!LoadedImageOrUnset.IsSet())
+    {
+        return false;
+    }
+
+    const FOdysseyAnimationImage& LoadedImage = *LoadedImageOrUnset;
+    const bool bHasOpaquePixels = LoadedImage.HasSamePixelsAs(OpaqueImage);
+    if (!TestTrue(TEXT("The loaded image holds the opaque pixels"), bHasOpaquePixels))
+    {
+        return false;
+    }
+
+    const bool bHasAlpha = LoadedImage.HasAlpha();
+    TestTrue(TEXT("Opaque pixels saved as having alpha load with alpha"), bHasAlpha);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationImageSetUpdateAlphaTest, "Odyssey.Animation.ImageSet.Update.RenderedImageTellsItsAlpha", Odyssey::AnimationTests::EditorFlags)
 /** The image an update makes from rendered pixels with a transparent pixel tells it has alpha. */
 bool FOdysseyAnimationImageSetUpdateAlphaTest::RunTest(const FString& Parameters)
@@ -475,8 +503,7 @@ bool FOdysseyAnimationImageSetUpdateAlphaTest::RunTest(const FString& Parameters
     FOdysseyAnimationImageSet Set;
     const FOdysseyAnimationRunTable NoRun;
     const FOdysseyAnimationRunChanges Changes = Set.FindChangedRuns(Source, NoRun);
-    TArray<FColor> Pixels;
-    Pixels.Init(FColor(40, 20, 30, 255), ImageWidth * ImageHeight);
+    TArray<FColor> Pixels = MakeColors(40);
     Pixels[0].A = 0;
     const FMemoryView PixelsView = MakeMemoryView(Pixels);
     const FSharedBuffer RenderedPixels = FSharedBuffer::Clone(PixelsView);

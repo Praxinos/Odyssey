@@ -2,12 +2,8 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
-#include "Memory/SharedBuffer.h"
 #include "Misc/AutomationTest.h"
 #include "PixelFormat.h"
-#include "Serialization/MemoryReader.h"
-#include "Serialization/MemoryWriter.h"
-#include "UObject/Package.h"
 
 #include "OdysseyAnimationCookedImageDesc.h"
 #include "OdysseyAnimationCookedImageRead.h"
@@ -17,7 +13,7 @@
 #include "OdysseyAnimationRun.h"
 #include "OdysseyAnimationRunTable.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 namespace Odyssey::AnimationCookerTests
 {
@@ -37,15 +33,6 @@ TArray<FColor> MakePixels(const int32 ImageIndex, const FIntPoint Size, const ui
     return Pixels;
 }
 
-/** Returns an image of an animation holding the given pixels. */
-FOdysseyAnimationImage MakeImage(const TConstArrayView<FColor> Pixels, const FIntPoint Size, const EOdysseyAnimationImageState State)
-{
-    UPackage* const Owner = GetTransientPackage();
-    const FMemoryView PixelsView = MakeMemoryView(Pixels);
-    const FSharedBuffer PixelsBuffer = FSharedBuffer::Clone(PixelsView);
-    return FOdysseyAnimationImage::Create(Owner, Size, PixelsBuffer, State);
-}
-
 /** Returns up to date images of the given size, each holding MakePixels() of its index. */
 TArray<FOdysseyAnimationImage> MakeImages(const int32 NumImages, const FIntPoint Size, const uint8 FirstAlpha)
 {
@@ -54,7 +41,7 @@ TArray<FOdysseyAnimationImage> MakeImages(const int32 NumImages, const FIntPoint
     for (int32 ImageIndex = 0; ImageIndex < NumImages; ImageIndex++)
     {
         const TArray<FColor> Pixels = MakePixels(ImageIndex, Size, FirstAlpha);
-        FOdysseyAnimationImage Image = MakeImage(Pixels, Size, EOdysseyAnimationImageState::UpToDate);
+        FOdysseyAnimationImage Image = Odyssey::AnimationTests::MakeImage(Pixels, Size, EOdysseyAnimationImageState::UpToDate);
         Images.Add(MoveTemp(Image));
     }
     return Images;
@@ -215,9 +202,9 @@ bool FOdysseyAnimationCookerAlphaSharedTest::RunTest(const FString& Parameters)
     const TArray<FColor> TransparentPixels = MakePixels(1, Size, 128);
     TArray<FOdysseyAnimationImage> Images;
     Images.Reserve(3);
-    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
-    FOdysseyAnimationImage TransparentImage = MakeImage(TransparentPixels, Size, EOdysseyAnimationImageState::UpToDate);
-    FOdysseyAnimationImage LastOpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
+    FOdysseyAnimationImage OpaqueImage = Odyssey::AnimationTests::MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
+    FOdysseyAnimationImage TransparentImage = Odyssey::AnimationTests::MakeImage(TransparentPixels, Size, EOdysseyAnimationImageState::UpToDate);
+    FOdysseyAnimationImage LastOpaqueImage = Odyssey::AnimationTests::MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
     // The transparent image is neither the first nor the last.
     Images.Add(MoveTemp(OpaqueImage));
     Images.Add(MoveTemp(TransparentImage));
@@ -238,42 +225,39 @@ bool FOdysseyAnimationCookerAlphaSharedTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookerSavedAlphaTest, "Odyssey.Animation.Cook.Images.AlphaComesFromTheSavedImage", Odyssey::AnimationTests::EditorFlags)
-/** The alpha of a cook is the one saved with each image, not one found by reading pixels: an image saved as having alpha keeps it though its pixels are opaque. */
-bool FOdysseyAnimationCookerSavedAlphaTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCookerImageAlphaTest, "Odyssey.Animation.Cook.Images.AlphaIsTheOneOfTheImageNotOfItsPixels", Odyssey::AnimationTests::EditorFlags)
+/** The alpha of a cook is the one each image tells, not one found by reading pixels: an image that tells it has alpha keeps it though its pixels are opaque. */
+bool FOdysseyAnimationCookerImageAlphaTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::AnimationCookerTests;
 
     const FIntPoint Size(4, 4);
     const TArray<FColor> OpaquePixels = MakePixels(0, Size, 255);
-    FOdysseyAnimationImage OpaqueImage = MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
-    TArray<uint8> Bytes;
-    FMemoryWriter Writer(Bytes, true);
-    OpaqueImage.Serialize(Writer, nullptr);
-
-    // A saved image starts with its size, of two int32, and its state, of one byte; whether it has alpha follows.
-    const int32 AlphaOffset = 2 * sizeof(int32) + sizeof(uint8);
-    if (!TestTrue(TEXT("The saved image is longer than its header"), Bytes.Num() > AlphaOffset))
+    TOptional<FOdysseyAnimationImage> LoadedImage = Odyssey::AnimationTests::MakeOpaqueImageSavedWithAlpha(*this, OpaquePixels, Size);
+    if (!LoadedImage.IsSet())
     {
         return false;
     }
 
-    const int32 SavedAlpha = Bytes[AlphaOffset];
-    if (!TestEqual(TEXT("An opaque image is saved without alpha"), SavedAlpha, 0))
+    // Without this guard, a load that lost the opaque pixels would give the alpha for another reason.
+    const FOdysseyAnimationImage OpaqueImage = Odyssey::AnimationTests::MakeImage(OpaquePixels, Size, EOdysseyAnimationImageState::UpToDate);
+    const bool bHasOpaquePixels = LoadedImage->HasSamePixelsAs(OpaqueImage);
+    if (!TestTrue(TEXT("The loaded image holds the opaque pixels"), bHasOpaquePixels))
     {
         return false;
     }
 
-    Bytes[AlphaOffset] = 1;
+    const bool bHasAlpha = LoadedImage->HasAlpha();
+    if (!TestTrue(TEXT("The loaded image tells it has alpha"), bHasAlpha))
+    {
+        return false;
+    }
+
     TArray<FOdysseyAnimationImage> Images;
-    FOdysseyAnimationImage& LoadedImage = Images.AddDefaulted_GetRef();
-    FMemoryReader Reader(Bytes, true);
-    LoadedImage.Serialize(Reader, nullptr);
-    const FIntPoint LoadedSize = LoadedImage.GetSize();
-    TestEqual(TEXT("The changed byte is not one of the size"), LoadedSize, Size);
-
+    Images.Add(MoveTemp(*LoadedImage));
     const EOdysseyAnimationCookAlpha Alpha = FOdysseyAnimationCooker::FindAlpha(Images);
-    TestTrue(TEXT("The cook keeps the alpha the image was saved with"), Alpha == EOdysseyAnimationCookAlpha::Kept);
+    const bool bIsAlphaKept = Alpha == EOdysseyAnimationCookAlpha::Kept;
+    TestTrue(TEXT("The cook keeps the alpha the image tells"), bIsAlphaKept);
     return true;
 }
 
@@ -293,7 +277,7 @@ bool FOdysseyAnimationCookerDirtyTest::RunTest(const FString& Parameters)
     const FIntPoint Size(2, 2);
     const TArray<FColor> Pixels = MakePixels(0, Size, 255);
     TArray<FOdysseyAnimationImage> Images;
-    FOdysseyAnimationImage DirtyImage = MakeImage(Pixels, Size, EOdysseyAnimationImageState::Dirty);
+    FOdysseyAnimationImage DirtyImage = Odyssey::AnimationTests::MakeImage(Pixels, Size, EOdysseyAnimationImageState::Dirty);
     Images.Add(MoveTemp(DirtyImage));
     const FOdysseyAnimationRunTable RunTable = MakeRunTable(1);
     const TUniquePtr<FOdysseyAnimationCookedImages> CookedImages = Cook(Platform, Images, RunTable, TC_EditorIcon);

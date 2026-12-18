@@ -90,13 +90,19 @@ CreateEncoderImage(const ITextureFormat& Encoder, const FName FormatName, const 
     return LinearImage;
 }
 
-/** Returns the block the cache has for a key, or a null buffer when it has none of the expected size. */
+/** Returns the block the cache has for a key, or a null buffer when it has none of the expected size or when the policy does not query the cache. */
 [[nodiscard]] FSharedBuffer
-FindCachedBlock(const UE::DerivedData::FCacheKey& Key, const uint64 ExpectedSize, const FStringView DebugName)
+FindCachedBlock(const UE::DerivedData::FCacheKey& Key, const uint64 ExpectedSize, const FStringView DebugName, const UE::DerivedData::ECachePolicy CachePolicy)
 {
+    if (!EnumHasAnyFlags(CachePolicy, UE::DerivedData::ECachePolicy::Query))
+    {
+        return FSharedBuffer();
+    }
+
     UE::DerivedData::FCacheGetValueRequest Request;
     Request.Name = DebugName;
     Request.Key = Key;
+    Request.Policy = CachePolicy;
     const TConstArrayView<UE::DerivedData::FCacheGetValueRequest> Requests = MakeArrayView(&Request, 1);
 
     FSharedBuffer Block;
@@ -129,14 +135,21 @@ FindCachedBlock(const UE::DerivedData::FCacheKey& Key, const uint64 ExpectedSize
     return Block;
 }
 
-/** Stores a block in the cache; the store completes in the background. */
+/** Stores a block in the cache, unless the policy does not store in it; the store completes in the background. */
 void
-StoreCachedBlock(const UE::DerivedData::FCacheKey& Key, const FSharedBuffer& Block, const FStringView DebugName)
+StoreCachedBlock(const UE::DerivedData::FCacheKey& Key, const FSharedBuffer& Block, const FStringView DebugName, const UE::DerivedData::ECachePolicy CachePolicy)
 {
+    if (!EnumHasAnyFlags(CachePolicy, UE::DerivedData::ECachePolicy::Store))
+    {
+        return;
+    }
+
     UE::DerivedData::FCachePutValueRequest Request;
     Request.Name = DebugName;
     Request.Key = Key;
     Request.Value = UE::DerivedData::FValue::Compress(Block);
+    // As the default policy of a put request does, the data of a value the cache already has is not fetched.
+    Request.Policy = CachePolicy | UE::DerivedData::ECachePolicy::SkipData;
     const TConstArrayView<UE::DerivedData::FCachePutValueRequest> Requests = MakeArrayView(&Request, 1);
 
     UE::DerivedData::FRequestOwner Owner(UE::DerivedData::EPriority::Normal);
@@ -210,7 +223,7 @@ FOdysseyAnimationImageCompressor::CreateCacheKey(const FIoHash PixelsHash, const
 }
 
 FSharedBuffer
-FOdysseyAnimationImageCompressor::Compress(const FOdysseyAnimationImage& Image, const FOdysseyAnimationCookFormat& Format, const FStringView DebugName)
+FOdysseyAnimationImageCompressor::Compress(const FOdysseyAnimationImage& Image, const FOdysseyAnimationCookFormat& Format, const FStringView DebugName, const UE::DerivedData::ECachePolicy CachePolicy)
 {
     check(Format.HasImages());
 
@@ -224,7 +237,7 @@ FOdysseyAnimationImageCompressor::Compress(const FOdysseyAnimationImage& Image, 
 
     const FIntPoint Extent = GetBlockAlignedExtent(Size, Format.PixelFormat);
     const uint64 BlockSize = GPixelFormats[Format.PixelFormat].Get2DImageSizeInBytes(Extent.X, Extent.Y);
-    const FSharedBuffer CachedBlock = UE::OdysseyAnimation::Private::FindCachedBlock(*Key, BlockSize, DebugName);
+    const FSharedBuffer CachedBlock = UE::OdysseyAnimation::Private::FindCachedBlock(*Key, BlockSize, DebugName, CachePolicy);
     if (!CachedBlock.IsNull())
     {
         return CachedBlock;
@@ -241,7 +254,7 @@ FOdysseyAnimationImageCompressor::Compress(const FOdysseyAnimationImage& Image, 
     const FSharedBuffer Block = CompressPixels(PixelsView, Size, Format, DebugName);
     if (!Block.IsNull())
     {
-        UE::OdysseyAnimation::Private::StoreCachedBlock(*Key, Block, DebugName);
+        UE::OdysseyAnimation::Private::StoreCachedBlock(*Key, Block, DebugName, CachePolicy);
     }
     return Block;
 }

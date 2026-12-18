@@ -9,7 +9,7 @@
 #include "OdysseyAnimationPlayer.h"
 #include "OdysseyAnimationViewers.h"
 
-#include "OdysseyAnimationTestUtils.h"
+#include "Tests/OdysseyAnimationTestUtils.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationViewersNoViewerTest, "Odyssey.Animation.Viewers.NoViewerIsNotOffScreen", Odyssey::AnimationTests::EditorFlags)
 
