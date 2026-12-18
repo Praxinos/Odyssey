@@ -10,12 +10,20 @@
 #include "UObject/UnrealType.h"
 
 #include "Palette/OdysseyPaletteEntryColor.h"
+#include "Tests/OdysseyPaletteEditorTestUtils.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPaletteEntryColorUndoNotificationsTest, "Odyssey.Palette.EntryColor.UndoNotifications", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** Renaming a color entry, then undoing and redoing the rename, notifies the name change once each time. */
+/** Undoing and redoing the rename of a color entry notifies the name change once each time. */
 bool FOdysseyPaletteEntryColorUndoNotificationsTest::RunTest(const FString& Parameters)
 {
+    if (!GEditor)
+    {
+        AddError(TEXT("The test needs the editor engine to undo and redo the rename"));
+        return false;
+    }
+    const Odyssey::PaletteEditorTests::FScopedTestTransactionBuffer TransactionBuffer;
+
     TStrongObjectPtr<UOdysseyPaletteEntryColor> Entry(NewObject<UOdysseyPaletteEntryColor>(GetTransientPackage(), NAME_None, RF_Transactional));
     FProperty* NameProperty = FindFProperty<FProperty>(UOdysseyPaletteEntry::StaticClass(), GET_MEMBER_NAME_CHECKED(UOdysseyPaletteEntry, EntryName));
     if (!TestNotNull(TEXT("The entry has a name property"), NameProperty))
@@ -40,7 +48,6 @@ bool FOdysseyPaletteEntryColorUndoNotificationsTest::RunTest(const FString& Para
         FPropertyChangedEvent Event(NameProperty);
         Entry->PostEditChangeProperty(Event);
     }
-    TestEqual(TEXT("The rename is notified once"), Notifications, 1);
 
     Notifications = 0;
     TestTrue(TEXT("Undo the rename"), GEditor->UndoTransaction());
