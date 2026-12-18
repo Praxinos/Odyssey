@@ -21,6 +21,7 @@
 #include "OdysseyAnimationCellsSelection.h"
 #include "OdysseyPainterEditorAnimationCommands.h"
 #include "OdysseyPixelFormat.h"
+#include "OdysseyRenderContext.h"
 #include "OdysseySurfaceTexture2DEditable.h"
 #include "Shortcuts/AnimationTimeline/OdysseyAnimationTimelineCellImageStaggerShortcuts.h"
 #include "SOdysseyAnimationCellImageRaster.h"
@@ -121,7 +122,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
     for (UOdysseyAnimationCell* selectedCell : selectedCells)
     {
         selectedCellsProgress.EnterProgressFrame();
-        selectedCell->Render_GameThread(startRenderTarget.Get(), EOdysseyRenderingType::Render);
+        selectedCell->Render_GameThread(startRenderTarget.Get(), FOdysseyRenderContext());
 
         int cellIndex = selectedCell->GetIndexInLayer();
         int nextCellIndex = cellIndex + 1;
@@ -134,7 +135,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
         {
             UOdysseyAnimationCell* nextCell = layer->GetCells()[nextCellIndex];
 
-            nextCell->Render_GameThread(endRenderTarget.Get(), EOdysseyRenderingType::Render);
+            nextCell->Render_GameThread(endRenderTarget.Get(), FOdysseyRenderContext());
 
             TArray<UOdysseyAnimationCell*> rasterCells = layer->AddCells(UOdysseyAnimationCellImageRaster::StaticClass(), selectedCell->GetIndexInLayer() + 1, crossFadelength - 1);
 
@@ -158,7 +159,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
 
                         AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, rect);
 
-                        FOdysseyBlendShader::BlendRect(
+                        Odyssey::Rendering::AddBlendPass(
                             graphBuilder,
                             shaderPlatform,
                             destinationTexture,
@@ -173,7 +174,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
                             EOdysseyAntiAliasing::NearestNeighbor
                         );
 
-                        FOdysseyBlendShader::BlendRect(
+                        Odyssey::Rendering::AddBlendPass(
                             graphBuilder,
                             shaderPlatform,
                             destinationTexture,
@@ -193,7 +194,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
                 );
 
                 // The cells were rendered in compositing space: their colors are converted back into the linear colors the cell holds.
-                rasterCell->GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(rasterCell->GetContentColorConversion(nullptr)));
+                rasterCell->GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(rasterCell->GetContentColorConversion(FOdysseyRenderContext())));
             }
 
             for (UOdysseyAnimationCell* cell : rasterCells)
@@ -224,7 +225,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
 
                         AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, rect);
 
-                        FOdysseyBlendShader::BlendRect(
+                        Odyssey::Rendering::AddBlendPass(
                             graphBuilder,
                             shaderPlatform,
                             destinationTexture,
@@ -244,7 +245,7 @@ FOdysseyAnimationTimelineCellImageRasterShortcuts::Action_CrossFade()
                 );
 
                 // The cells were rendered in compositing space: their colors are converted back into the linear colors the cell holds.
-                rasterCell->GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(rasterCell->GetContentColorConversion(nullptr)));
+                rasterCell->GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(rasterCell->GetContentColorConversion(FOdysseyRenderContext())));
             }
 
             for (UOdysseyAnimationCell* cell : rasterCells)

@@ -105,7 +105,7 @@ public:
      *
      * See also UE::OdysseyRendering::GetRenderingIds.
      */
-    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrameIndex = 0) const;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex = 0) const = 0;
 
     /**
      * @brief Returns the entry of this ability in its rendering compositions
@@ -115,7 +115,7 @@ public:
     /**
      * @brief Returns the full rect that can be rendered
      */
-    virtual FIntRect GetDefaultRenderRect() const;
+    virtual FIntRect GetDefaultRenderRect() const = 0;
 
     /**
      * @brief Returns the image rendering id of this rendering ability, without underlying ids

@@ -67,7 +67,7 @@ bool BuildTiledImageRenderFunction(const UOdysseyTiledImage& Image, FIntPoint Si
         DrawTiles(GraphBuilder, Source, FIntPoint::ZeroValue - Area.Min);
         // The source starts at the area origin in content space.
         const FMatrix FromArea = FTranslationMatrix(FVector(Area.Min.X, Area.Min.Y, 0.0)) * ToSource;
-        FOdysseyBlendShader::BlendRect(GraphBuilder, ShaderPlatform, Destination, Source, Destination,
+        Odyssey::Rendering::AddBlendPass(GraphBuilder, ShaderPlatform, Destination, Source, Destination,
             SourceRect, DestinationRect, FromArea, EOdysseyColorBlendMode::Normal,
             EOdysseyAlphaBlendMode::Normal, 1.0f, EOdysseyAntiAliasing::Anisotropic);
     };

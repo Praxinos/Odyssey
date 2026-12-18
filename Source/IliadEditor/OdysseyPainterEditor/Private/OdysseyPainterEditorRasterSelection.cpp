@@ -233,7 +233,7 @@ UOdysseyPainterEditorRasterSelection::Add(const TArray<FVector2D>& iPolygon)
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
-            ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(255), true);
+            ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(255), true, boundingRect);
 
             ctx.Finish();
         },
@@ -266,7 +266,7 @@ UOdysseyPainterEditorRasterSelection::Add(const TArray<TArray<FVector2D>>& iPoly
 
             for (const std::vector<::ULIS::FVec2I>& points : polygonsPoints)
             {
-                ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(255), true);
+                ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(255), true, boundingRect);
             }
 
             ctx.Finish();
@@ -321,7 +321,7 @@ UOdysseyPainterEditorRasterSelection::Substract(const TArray<FVector2D>& iPolygo
         {
             ::ULIS::FContext& ctx = IULISLoaderModule::StaticFindOrAddContext(::ULIS::Format_GF);
 
-            ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(0), true);
+            ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(0), true, boundingRect);
             ctx.Finish();
         },
         boundingRect
@@ -353,7 +353,7 @@ UOdysseyPainterEditorRasterSelection::Substract(const TArray<TArray<FVector2D>>&
 
             for (const std::vector<::ULIS::FVec2I>& points : polygonsPoints)
             {
-                ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(0), true);
+                ctx.DrawPolygon(ioMask, points, ::ULIS::FColor::FromGrey8(0), true, boundingRect);
             }
 
             ctx.Finish();
@@ -601,6 +601,8 @@ TArray<TArray<FVector2D>> UOdysseyPainterEditorRasterSelection::BuildContours(co
     return contours;
 }
 
+// The polygons are drawn clipped to this rectangle: a polygon selects the pixels between its points, which are pixel
+// corners, and the mask changes nowhere outside the area that EditMaskArea() records for the undo.
 ::ULIS::FRectI
 UOdysseyPainterEditorRasterSelection::ComputeBoundingRect(const TArray<FVector2D>& iPoints) const
 {

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ColorManagement/TransferFunctions.h"
 
 /** A conversion of colors between linear values and sRGB encoded values. */
 enum class EOdysseyColorConversion : uint8
@@ -27,7 +28,8 @@ inline EOdysseyColorConversion InverseColorConversion(EOdysseyColorConversion Co
 }
 
 /**
- * Converts one color channel value on the CPU with the sRGB transfer functions, as the GPU conversions do.
+ * Converts one color channel value on the CPU; returns the same value as UE::Color::EncodeSRGB() or
+ * UE::Color::DecodeSRGB(), and the same bytes as the GPU conversions.
  * Used to compare colors read back from a render, e.g. the colors the paint bucket compares.
  */
 inline float ApplyColorConversion(float Value, EOdysseyColorConversion Conversion)
@@ -35,9 +37,9 @@ inline float ApplyColorConversion(float Value, EOdysseyColorConversion Conversio
     switch (Conversion)
     {
         case EOdysseyColorConversion::Encode:
-            return Value <= 0.0031308f ? Value * 12.92f : 1.055f * FMath::Pow(Value, 1.0f / 2.4f) - 0.055f;
+            return UE::Color::EncodeSRGB(Value);
         case EOdysseyColorConversion::Decode:
-            return Value <= 0.04045f ? Value / 12.92f : FMath::Pow((Value + 0.055f) / 1.055f, 2.4f);
+            return UE::Color::DecodeSRGB(Value);
         default:
             return Value;
     }

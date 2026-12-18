@@ -41,7 +41,7 @@ public:
     FOdysseyAnimationImageStream& operator=(const FOdysseyAnimationImageStream&) = delete;
 
     /** Returns the number of images a stream holds at most. */
-    int32 GetCapacity() const;
+    static int32 GetCapacity();
 
     /**
      * @brief Tells the stream which images its reader is about to show

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "InputCoreTypes.h"
+#include "OdysseyRenderingFlags.h"
 #include "OdysseyRenderingType.h"
 #include "OdysseyPainterEditorAnimationFlipSystem.generated.h"
 
@@ -191,7 +192,8 @@ public:
 
     void StartFlipping(const FOdysseyAnimationFlipConfiguration& iFlipConfiguration);
     bool IsFlipping() const;
-    uint64 GetRenderType() const;
+    /** Returns the options of the render of the frame the flip shows: out of pegs when the configuration asks for it, away from the start frame. */
+    EOdysseyRenderingFlags GetRenderFlags() const;
 
 private:
     void EndFlipping();
@@ -242,5 +244,5 @@ private:
     bool mIsFlipping = false;
     int mStartFrame = 0;
     FOdysseyAnimationFlipConfiguration mFlipConfiguration;
-    uint64 mInitialRenderType = EOdysseyRenderingType::Render;
+    EOdysseyRenderingType mInitialRenderType = EOdysseyRenderingType::Render;
 };

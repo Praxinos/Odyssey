@@ -804,7 +804,7 @@ FCinematicBoardSection::RebuildAnimationThumbnailDataInternal( UOdysseyAnimation
 
         // Render the animation into the render target
         FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(frame_in_timeline);
-        animation->RenderAndResize_GameThread(mBuildRenderTargetTmp, EOdysseyRenderingType::Render, &RenderContext);
+        animation->RenderAndResize_GameThread(mBuildRenderTargetTmp, RenderContext);
 
         // Let's see if a old no more used compatible texture is available
         for( TWeakObjectPtr<UTexture2D> old_texture : mAnimationsTimelineTexturePool )

@@ -45,14 +45,14 @@ FOdysseyAnimationMediaPlayer::GetEventSink()
     return mEventSink;
 }
 
-uint64
+EOdysseyRenderingType
 FOdysseyAnimationMediaPlayer::GetRenderType() const
 {
     return mSamples->GetRenderType();
 }
 
 void
-FOdysseyAnimationMediaPlayer::SetRenderType(uint64 iRenderType)
+FOdysseyAnimationMediaPlayer::SetRenderType(EOdysseyRenderingType iRenderType)
 {
     return mSamples->SetRenderType(iRenderType);
 }

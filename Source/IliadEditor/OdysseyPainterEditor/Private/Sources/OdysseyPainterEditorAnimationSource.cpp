@@ -58,6 +58,9 @@ FOdysseyPainterEditorAnimationSource::FOdysseyPainterEditorAnimationSource(UOdys
 {
     mPlayer->SetIgnorePrePostBehaviour(true);
     mPlayer->SetStopBehaviour(EOdysseyAnimationPlayerStopBehaviour::SeekToCurrentFrame);
+
+    // An animation opened for editing gets its layer stack here if it has no source yet; the rest of the editor only reads it.
+    OdysseyAnimationEditor::GetOrCreateLayerStack(mAnimation);
 }
 
 const FGuid&
@@ -97,20 +100,35 @@ FOdysseyPainterEditorAnimationSource::Activate(FOdysseyPainterEditor* iEditor)
 void
 FOdysseyPainterEditorAnimationSource::ActivatePlayer(UOdysseyAnimationPlayer* iPlayer)
 {
-    TAttribute<uint64> renderType = MakeAttributeLambda(
-        [this, iPlayer]() -> uint64
+    TAttribute<EOdysseyRenderingType> renderType = MakeAttributeLambda(
+        [this, iPlayer]() -> EOdysseyRenderingType
         {
             if (iPlayer->GetStatus() == EOdysseyAnimationPlayerStatus::Playing || iPlayer->GetStatus() == EOdysseyAnimationPlayerStatus::Paused )
                 return EOdysseyRenderingType::Render;
 
             if (mEditor->GetAnimationFlipSystem()->IsFlipping() )
-                return mEditor->GetAnimationFlipSystem()->GetRenderType();
+                return EOdysseyRenderingType::Render;
 
             return EOdysseyRenderingType::Editor;
         }
     );
+    TAttribute<EOdysseyRenderingFlags> RenderFlags = MakeAttributeLambda(
+        [this, iPlayer]() -> EOdysseyRenderingFlags
+        {
+            const EOdysseyAnimationPlayerStatus Status = iPlayer->GetStatus();
+            const bool bIsPlayingOrPaused = Status == EOdysseyAnimationPlayerStatus::Playing || Status == EOdysseyAnimationPlayerStatus::Paused;
+            const TSharedPtr<FOdysseyPainterEditorAnimationFlipSystem> FlipSystem = mEditor->GetAnimationFlipSystem();
+            if (bIsPlayingOrPaused || !FlipSystem->IsFlipping())
+            {
+                return EOdysseyRenderingFlags::None;
+            }
+
+            return FlipSystem->GetRenderFlags();
+        }
+    );
 
     iPlayer->SetRenderType(renderType);
+    iPlayer->SetRenderFlags(MoveTemp(RenderFlags));
     iPlayer->OnCurrentFrameChanged().AddRaw(this, &FOdysseyPainterEditorAnimationSource::OnCurrentFrameChanged);
 
     if (!RasterEditPreview)
@@ -139,6 +157,7 @@ FOdysseyPainterEditorAnimationSource::InactivatePlayer(UOdysseyAnimationPlayer* 
 {
     iPlayer->OnCurrentFrameChanged().RemoveAll(this);
     iPlayer->SetRenderType(EOdysseyRenderingType::Render);
+    iPlayer->SetRenderFlags(EOdysseyRenderingFlags::None);
     iPlayer->SetRenderPreview(nullptr);
     iPlayer->Stop();
 }

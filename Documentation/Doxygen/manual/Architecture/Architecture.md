@@ -31,20 +31,20 @@ Each page covers one subsystem and stays short: the details live in the comments
   renders the images of the frames whose content changed, the cook compresses each image to the block format of its
   platform, and a reader of a cooked animation streams the images it shows to GPU textures. See
   @ref architecture-animation-frames.
-- In the editor, `UOdysseyAnimation` renders through the `IOdysseyAnimationRenderingOverride` found on its asset user data
-  (`UOdysseyAnimationLayerStackUserData`). A texture renders its `UOdysseyTextureLayerStack` into its source.
-- Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderPipeline()` and an `FOdysseyRenderContext`
+- In the editor, `UOdysseyAnimation` renders through its source, an `IOdysseyAnimationSource` it owns and saves: its
+  `UOdysseyAnimationLayerStack`. A texture renders its `UOdysseyTextureLayerStack` into its source.
+- Every render goes through `IOdysseyTextureRenderingAbility::BuildRenderFunction()` and an `FOdysseyRenderContext`
   (see @ref architecture-rendering).
 
 ## Modules
 
 | Module | Type | Role |
 |---|---|---|
-| OdysseyRendering | Runtime | Render contexts, render pipeline of a node, color conversions (OpenColorIO), tile shaders. |
+| OdysseyRendering | Runtime | Render contexts, render function of a node, color conversions (OpenColorIO), tile shaders. |
 | OdysseyAnimation | Runtime | `UOdysseyAnimation` (images and runs of frames), `UOdysseyAnimationPlayer`, `FOdysseyAnimationRenderContext`. |
 | OdysseyImaging | Editor | `UOdysseyTiledImage`, `FOdysseyTileManager`, raster and vector contents, edit sessions, legacy loaders. |
 | OdysseyLayerStack | Editor | Generic layer stack (`UOdysseyLayerStack`, `UOdysseyLayer`), its widgets and commands. |
-| OdysseyAnimationEditor | Editor | Animation layers, cells, lighttables, the animation layer stack and its user data. |
+| OdysseyAnimationEditor | Editor | Animation layers, cells, lighttables, the animation layer stack, and the user data of the palettes and tool collections of an animation. |
 | OdysseyTexture | Editor | Texture layers and the texture layer stack. |
 | OdysseyPainterEditor | Editor | The painter editor: tools, paint engine, raster selection, sources, shortcuts. |
 | OdysseyTiledImageMigration | Editor | Conversion of the content saved by an older version. Completes the animations as they load (`FOdysseyLegacyAnimationLoadHandler`: editor user data, report of frame textures). Converts the project in one pass, one rule per kind of asset (`FOdysseyLegacyContentRule`): raster layers of textures to tiled images, animations to saved images. Startup offer, Tools menu entry and `Odyssey.MigrateToTiledImages`. Transitional. |

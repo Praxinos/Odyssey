@@ -729,16 +729,15 @@ UOdysseyLayerStack::GetLayerRoot() const
 }
 
 bool
-UOdysseyLayerStack::BuildRenderPipelineInternal(
-    IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction,
-    const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext
+UOdysseyLayerStack::BuildContentRenderFunction(
+    const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction
 ) const
 {
-    return GetLayerRoot()->BuildRenderPipeline(oRenderFunction, iParents, RenderContext);
+    return GetLayerRoot()->BuildRenderFunction(RenderContext, oRenderFunction);
 }
 
 TArray<FOdysseyRenderingCompositionEntry>
-UOdysseyLayerStack::GetRenderingComposition(uint64 iRenderType, int iFrameIndex) const
+UOdysseyLayerStack::GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrameIndex) const
 {
     TArray<FOdysseyRenderingCompositionEntry> idComposition = { GetRenderingCompositionEntry() };
 

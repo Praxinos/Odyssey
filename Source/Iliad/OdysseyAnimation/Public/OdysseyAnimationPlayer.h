@@ -18,6 +18,8 @@
 #include "OdysseyAnimationViewers.h"
 #include "OdysseyInvalidTileMap.h"
 #include "OdysseyRenderingAbility.h"
+#include "OdysseyRenderingFlags.h"
+#include "OdysseyRenderingType.h"
 
 #include "OdysseyAnimationPlayer.generated.h"
 
@@ -274,8 +276,12 @@ public:
     void RemoveViewer(TNotNull<const UObject*> Viewer);
 
 #if WITH_EDITOR
-    void SetRenderType(TAttribute<uint64> iRenderType);
-    uint64 GetRenderType() const;
+    void SetRenderType(TAttribute<EOdysseyRenderingType> iRenderType);
+    EOdysseyRenderingType GetRenderType() const;
+    /** Sets the options of the renders of the player, read at each update: a change renders the whole frame again. */
+    void SetRenderFlags(TAttribute<EOdysseyRenderingFlags> InRenderFlags);
+    /** Returns the options of the renders of the player. */
+    EOdysseyRenderingFlags GetRenderFlags() const;
     void SetIgnorePrePostBehaviour(bool iValue);
     bool GetIgnorePrePostBehaviour() const;
 #endif
@@ -441,14 +447,18 @@ private:
     bool mIgnorePrePostBehaviour = false;
 #endif
 
-    TAttribute<uint64> mRenderType = EOdysseyRenderingType::Render;
+    TAttribute<EOdysseyRenderingType> mRenderType = EOdysseyRenderingType::Render;
+    /** Set by SetRenderFlags(); read at each update into the render request and compared with RenderedFlags. */
+    TAttribute<EOdysseyRenderingFlags> RenderFlags = EOdysseyRenderingFlags::None;
     bool mIsBackward = false;
     FFrameTime mCursorFrame; //The frame on which the player cursor is (does not correspond to timeline cursor when cursorframe is in Pre/PostBehaviour range)
     FFrameTime mCurrentFrame; //Current frame when stopped (also the frame currently edited by the editor)
     FFrameTime mDisplayedFrame; //Displayed frame when playing / Scrubbing / Paused (always in animation bounds)
     TArray<FGuid>   mImageRenderingComposition;
-    /** The EOdysseyRenderingType flags of the render the render target holds: a render of other flags renders the whole frame again. */
-    uint64 RenderedType = EOdysseyRenderingType::Render;
+    /** The type of the render the render target holds: a render of another type renders the whole frame again. */
+    EOdysseyRenderingType RenderedType = EOdysseyRenderingType::Render;
+    /** The options of the render the render target holds: a render with other options renders the whole frame again. */
+    EOdysseyRenderingFlags RenderedFlags = EOdysseyRenderingFlags::None;
     FOdysseyInvalidTileMap mInvalidTileMap;
     TSharedPtr<FOdysseyRenderPreview> RenderPreview;
     FDelegateHandle RenderPreviewInvalidatedHandle;

@@ -28,7 +28,7 @@ class ODYSSEYRENDERING_API FOdysseyAdjustRGBAShader
 public:
     static void AdjustRGBA(
         FRDGBuilder& iGraphBuilder,
-        ERHIFeatureLevel::Type iFeatureLevel,
+        EShaderPlatform iShaderPlatform,
         FRDGTextureRef iSourceTexture,
         FRDGTextureRef iAdjustCurveTexture,
         FRDGTextureRef iDestinationTexture

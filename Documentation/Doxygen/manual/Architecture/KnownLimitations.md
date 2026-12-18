@@ -23,7 +23,7 @@ Consequences until then:
 - the selection mask is kept twice: in a tiled image (undo) and in a canvas-sized CPU block read by the tools;
 - each change of a block edit uploads the changed tiles of the working block and waits for the GPU
   (`FlushRenderingCommands()` in `CopyBlockToRenderTarget()`);
-- the final texture of a texture layer stack is read back to the CPU at each update (`FastUpdateTexture`). Its texture
+- the final texture of a texture layer stack is read back to the CPU at each update (`FOdysseyTexture2DUpdater::UpdateDisplayedPixels`). Its texture
   source is only written at some moments (property change, save, deactivation): an `UpdateResource()` called meanwhile
   rebuilds the texture from older pixels.
 

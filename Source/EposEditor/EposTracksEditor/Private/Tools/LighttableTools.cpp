@@ -143,6 +143,9 @@ LighttableTools::Activate( ISequencer& iSequencer, UMovieSceneSequence* iSequenc
             continue;
 
         UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
+        if( !layer_stack )
+            continue;
+
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {
@@ -176,6 +179,9 @@ LighttableTools::Deactivate( ISequencer& iSequencer, UMovieSceneSequence* iSeque
             continue;
 
         UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
+        if( !layer_stack )
+            continue;
+
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {
@@ -208,6 +214,9 @@ LighttableTools::GetState( ISequencer& iSequencer, UMovieSceneSequence* iSequenc
             return false;
 
         UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
+        if( !layer_stack )
+            continue;
+
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {
@@ -251,6 +260,9 @@ LighttableTools::IsOn( ISequencer& iSequencer, UMovieSceneSequence* iSequence, F
             return false;
 
         UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
+        if( !layer_stack )
+            continue;
+
         TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
         for( UOdysseyLayer* layer : layers )
         {

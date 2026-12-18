@@ -286,7 +286,7 @@ FOdysseyRasterContent::Write(UTextureRenderTarget2D& Source, const TArray<FIntRe
             {
                 if (Pass.IsValid())
                 {
-                    Pass.Add(GraphBuilder, GMaxRHIShaderPlatform, SourceTexture, Rect, Target, Rect);
+                    Odyssey::Rendering::AddColorConversionPass(GraphBuilder, GMaxRHIShaderPlatform, Pass, SourceTexture, Rect, Target, Rect);
                 }
                 else
                 {

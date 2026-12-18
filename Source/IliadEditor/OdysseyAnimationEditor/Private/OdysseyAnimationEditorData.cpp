@@ -4,7 +4,7 @@
 #include "OdysseyAnimationEditorData.h"
 
 #include "OdysseyAnimation.h"
-#include "OdysseyAnimationLayerStackUserData.h"
+#include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationPalettesUserData.h"
 #include "OdysseyAnimationToolCollectionsUserData.h"
 
@@ -14,8 +14,31 @@ namespace OdysseyAnimationEditor
 UOdysseyAnimationLayerStack*
 GetLayerStack(const UOdysseyAnimation* Animation)
 {
-    UOdysseyAnimationLayerStackUserData* userData = UOdysseyAnimationLayerStackUserData::FindOrCreate(Animation);
-    return userData ? userData->LayerStack : nullptr;
+    IOdysseyAnimationSource* Source = Animation ? Animation->GetSource() : nullptr;
+    return Cast<UOdysseyAnimationLayerStack>(Source);
+}
+
+UOdysseyAnimationLayerStack*
+GetOrCreateLayerStack(const UOdysseyAnimation* Animation)
+{
+    if (!Animation)
+    {
+        return nullptr;
+    }
+
+    IOdysseyAnimationSource* Source = Animation->GetSource();
+    if (Source)
+    {
+        return Cast<UOdysseyAnimationLayerStack>(Source);
+    }
+
+    // Creating the editor content lazily does not change the animation content, so it is allowed from const accessors
+    UOdysseyAnimation* MutableAnimation = const_cast<UOdysseyAnimation*>(Animation);
+    UClass* const LayerStackClass = UOdysseyAnimationLayerStack::StaticClass();
+    const FName LayerStackName = MakeUniqueObjectName(MutableAnimation, LayerStackClass, TEXT("LayerStack"));
+    UOdysseyAnimationLayerStack* LayerStack = NewObject<UOdysseyAnimationLayerStack>(MutableAnimation, LayerStackName, RF_Public | RF_Transactional);
+    MutableAnimation->SetSource(LayerStack);
+    return LayerStack;
 }
 
 TArray<UOdysseyPaletteSet*>&

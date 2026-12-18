@@ -309,14 +309,14 @@ public:
 
     virtual void PostLoad() override;
     virtual void PostDuplicate(EDuplicateMode::Type iDuplicateMode) override;
-    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrame) const override;
     virtual FIntRect GetDefaultRenderRect() const override;
 
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;
 #if WITH_EDITOR
     virtual UTexture2D* CreateExportTexture( const FString& iAssetName, const FString& iPackagePath, UClass* iAssetClass, UFactory* iFactory ) override;
 #endif
-    virtual bool BuildRenderPipelineInternal(IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction, const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const override;
+    virtual bool BuildContentRenderFunction(const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction) const override;
 
 protected:
     virtual bool BuildsCompositeContent() const override { return true; }
@@ -326,9 +326,9 @@ protected:
      * entry of this layer again: the two entries of the layer bracket its children, so the list tells which layer
      * holds which.
      */
-    void AppendChildrenRenderingComposition(TArray<FOdysseyRenderingCompositionEntry>& InOutComposition, uint64 RenderType, int32 Frame) const;
+    void AppendChildrenRenderingComposition(TArray<FOdysseyRenderingCompositionEntry>& InOutComposition, EOdysseyRenderingType RenderType, int32 Frame) const;
 
-    bool BuildRenderChildrenPipeline( IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction, const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const;
+    bool BuildChildrenRenderFunction( const FOdysseyRenderContext& RenderContext, IOdysseyTextureRenderingAbility::FRenderFunction& oRenderFunction) const;
 
 #if WITH_EDITOR
     // UObject overrides

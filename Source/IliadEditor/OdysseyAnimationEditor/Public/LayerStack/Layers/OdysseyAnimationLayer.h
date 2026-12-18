@@ -44,10 +44,13 @@ public:
     /** Called when cells change outside undo/redo. */
     static FOnCellsChanged& OnCellsChanged();
     virtual UOdysseyAnimationLayerStack* GetLayerStack() const override;
-    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(uint64 iRenderType, int iFrame) const override;
-    /** Resolves animated cells, pre/post behaviours and editor lighttable content. */
-    virtual bool BuildRenderPipelineInternal(FRenderFunction& oRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const override;
+    virtual TArray<FOdysseyRenderingCompositionEntry> GetRenderingComposition(EOdysseyRenderingType iRenderType, int iFrame) const override;
+    /** Renders the children of a folder, else the cell shown on the frame of the request, pre and post behaviours included. */
+    virtual bool BuildContentRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& oRenderFunction) const override;
+    /** Renders the lighttable when it is shown under the layer. */
+    virtual bool BuildUnderlayRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutUnderlay) const override;
+    /** Renders the lighttable when it is shown above the layer. */
+    virtual bool BuildOverlayRenderFunction(const FOdysseyRenderContext& RenderContext, FRenderFunction& OutOverlay) const override;
 
 public:
     /** Return the Animation 2D asset that owns this layer. */
@@ -270,9 +273,18 @@ public:
     virtual bool IsRowVisible(FName iSubRowName) const override;
     virtual void PostTransacted(const FTransactionObjectEvent& iTransactionEvent) override;
 private:
-    /** Builds the surrounding animation keys using the request's frame. */
-    bool BuildLighttableRenderPipeline(FRenderFunction& oRenderFunction,
-        const TArray<const IOdysseyTextureRenderingAbility*>& iParents, const FOdysseyRenderContext* RenderContext) const;
+    /**
+     * Builds the lighttable of an editor render when it is shown at a position. The request may override the lighttable of the layer.
+     * @return false, leaving the function empty, when the lighttable is not shown at this position or has no key to show.
+     */
+    bool BuildLighttableRenderFunctionAt(EOdysseyLighttableDisplayPosition Position, const FOdysseyRenderContext& RenderContext,
+        FRenderFunction& OutRenderFunction) const;
+    /**
+     * Builds the surrounding animation keys using the request's frame. The keys are rendered with the overrides of the request.
+     * @param EffectiveLighttable The lighttable to render: the one of the request when it overrides it, else the one of the layer.
+     */
+    bool BuildLighttableRenderFunction(const FOdysseyRenderContext& RenderContext, const FOdysseyLighttable& EffectiveLighttable,
+        FRenderFunction& oRenderFunction) const;
     TArray<FOdysseyRenderingCompositionEntry> GetLighttableImageRenderingComposition(int iFrameIndex) const;
 
 protected:

@@ -19,6 +19,8 @@
 #include "OdysseyTextureRenderingAbility.h"
 #include "RenderGraphBuilder.h"
 #include "OdysseyBlendShader.h"
+#include "OdysseyColorConversionPass.h"
+#include "OdysseyRenderContext.h"
 #include "ScreenPass.h"
 #include "GenerateMips.h"
 
@@ -51,19 +53,22 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
     if (!cell)
         return;
 
-    const EShaderPlatform shaderPlatform = Canvas->GetShaderPlatform();
-    const ERHIFeatureLevel::Type featureLevel = Canvas->GetFeatureLevel();
+    const EShaderPlatform shaderPlatform = GMaxRHIShaderPlatform;
+    const ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel;
 
-    // An empty cell builds no pipeline; its thumbnail is still cleared below.
+    // An empty cell builds no render function; its thumbnail is still cleared below.
     IOdysseyTextureRenderingAbility::FRenderFunction childRenderFunction;
-    cell->BuildRenderPipeline(childRenderFunction);
+    cell->BuildRenderFunction(FOdysseyRenderContext(), childRenderFunction);
 
-    // Thumbnails show encoded colors, as the cells blended with encoded colors render them.
+    // Thumbnails show the cell as the user sees it. A cell without animation renders linear colors, shown encoded.
     const UOdysseyAnimation* Animation = cell->GetAnimation();
-    if (!Animation || Animation->UsesLinearCompositing())
+    EOdysseyColorConversion displayConversion = EOdysseyColorConversion::Encode;
+    if (Animation)
     {
-        childRenderFunction = IOdysseyTextureRenderingAbility::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), EOdysseyColorConversion::Encode);
+        displayConversion = Animation->GetCompositingColors().CompositingToDisplayed;
     }
+
+    childRenderFunction = Odyssey::Rendering::BuildColorConvertRenderFunction(MoveTemp(childRenderFunction), displayConversion);
 
     FIntRect srcRect = cell->GetDefaultRenderRect();
     ENQUEUE_RENDER_COMMAND(UOdysseyAnimationCellThumbnailRenderer_Draw)(
@@ -100,7 +105,7 @@ UOdysseyAnimationCellThumbnailRenderer::Draw(UObject* Object, int32 X, int32 Y, 
 
             FGenerateMips::Execute(graphBuilder, featureLevel, renderTexture);
 
-            FOdysseyBlendShader::BlendRect(
+            Odyssey::Rendering::AddBlendPass(
                 graphBuilder,
                 shaderPlatform,
                 destinationTexture, // Background

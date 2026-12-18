@@ -222,7 +222,7 @@ UOdysseyAnimationLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
                 continue;
 
             FOdysseyRenderContext RenderContext = FOdysseyAnimationRenderContext::MakeForFrame(FFrameNumber(frame));
-            layer->Render_GameThread(layerRenderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
+            layer->Render_GameThread(layerRenderTarget.Get(), RenderContext);
 
             const EShaderPlatform shaderPlatform = GMaxRHIShaderPlatform;
 
@@ -237,7 +237,7 @@ UOdysseyAnimationLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
                     EOdysseyColorBlendMode ColorBlendMode = GetColorBlendModeFromBlendMode(layer->GetBlendMode());
                     EOdysseyAlphaBlendMode AlphaBlendMode = GetAlphaBlendModeFromBlendMode(layer->GetBlendMode());
 
-                    FOdysseyBlendShader::BlendRect(
+                    Odyssey::Rendering::AddBlendPass(
                         graphBuilder,
                         shaderPlatform,
                         destinationTexture,
@@ -258,7 +258,7 @@ UOdysseyAnimationLayerImageRaster::Merge(const TArray<UOdysseyLayer*>& iLayers)
         }
 
         // The layers were blended in compositing space: their colors are converted back into the linear colors the cell holds.
-        cell->GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(cell->GetContentColorConversion(nullptr)));
+        cell->GetRasterContent().Write(*destinationRenderTarget, { rect }, InverseColorConversion(cell->GetContentColorConversion(FOdysseyRenderContext())));
     }
 }
 

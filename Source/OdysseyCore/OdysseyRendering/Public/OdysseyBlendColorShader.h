@@ -36,19 +36,25 @@ public:
     virtual void BindShaders(FRHICommandList& RHICmdList, FGraphicsPipelineStateInitializer& GraphicsPSOInit, EShaderPlatform InShaderPlatform, const FMatrix& InTransform, const float InGamma, const FMatrix& ColorWeights, const FTexture* Texture) override;
 
 public:
-    static void BlendRect(
-        FRDGBuilder& iGraphBuilder,
-        EShaderPlatform iShaderPlatform,
-        FRDGTextureRef iBackgroundTexture,
-        FLinearColor iForegroundColor,
-        FRDGTextureRef iDestinationTexture,
-        const FIntRect& iDstRect,
-        EOdysseyColorBlendMode iBlendMode,
-        EOdysseyAlphaBlendMode iAlphaMode,
-        float iOpacity
-    );
-
-public:
     /** Shader parameters */
     FOdysseyBlendColorShaderParameters* mPixelShaderParams;
 };
+
+namespace Odyssey::Rendering
+{
+/**
+ * Adds to a graph the pass blending a color over a background texture, into a rect of a destination texture.
+ * The background may be the destination.
+ */
+ODYSSEYRENDERING_API void AddBlendColorPass(
+    FRDGBuilder& iGraphBuilder,
+    EShaderPlatform iShaderPlatform,
+    FRDGTextureRef iBackgroundTexture,
+    FLinearColor iForegroundColor,
+    FRDGTextureRef iDestinationTexture,
+    const FIntRect& iDstRect,
+    EOdysseyColorBlendMode iBlendMode,
+    EOdysseyAlphaBlendMode iAlphaMode,
+    float iOpacity
+);
+}

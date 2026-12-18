@@ -129,9 +129,9 @@ FOdysseyVectorContent::GetTiledImage() const
 }
 
 uint64
-FOdysseyVectorContent::GetDrawingFlagsForRenderType(const uint64 RenderType) const
+FOdysseyVectorContent::GetDrawingFlagsForRenderType(const EOdysseyRenderingType RenderType) const
 {
-    if (!(RenderType & EOdysseyRenderingType::Editor) || !GetDrawingFlags)
+    if (RenderType != EOdysseyRenderingType::Editor || !GetDrawingFlags)
     {
         return 0;
     }
@@ -228,14 +228,14 @@ FOdysseyVectorContent::ReleaseEditorRender()
 }
 
 bool
-FOdysseyVectorContent::BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform, const uint64 RenderType)
+FOdysseyVectorContent::BuildRenderFunction(IOdysseyTextureRenderingAbility::FRenderFunction& OutRenderFunction, const FMatrix& ContentTransform, const EOdysseyRenderingType RenderType)
 {
     const uint64 DrawingFlags = GetDrawingFlagsForRenderType(RenderType);
     FCachedRender& Render = SelectRender(DrawingFlags);
     // Tiles are written on the game thread only: other threads render them as they are.
     if (IsInGameThread())
     {
-        const bool bEditorRenderUnused = (RenderType & EOdysseyRenderingType::Editor) && DrawingFlags == 0;
+        const bool bEditorRenderUnused = RenderType == EOdysseyRenderingType::Editor && DrawingFlags == 0;
         if (bEditorRenderUnused && EditorRender.Image)
         {
             // The flags were cleared without OnDrawingFlagsChanged(), e.g. by an undo.

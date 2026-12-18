@@ -9,7 +9,7 @@
 #include "RenderGraphUtils.h"
 #include "ShaderParameterStruct.h"
 
-/** The compute shader of FOdysseyRasterComposePass, OdysseyRasterCompose.usf. */
+/** The compute shader of Odyssey::Rendering::AddRasterComposePass(), OdysseyRasterCompose.usf. */
 class FOdysseyRasterComposeShader : public FGlobalShader
 {
 public:
@@ -53,7 +53,9 @@ IMPLEMENT_GLOBAL_SHADER(FOdysseyRasterComposeShader, "/OdysseyShaders/Private/Od
 
 DEFINE_LOG_CATEGORY_STATIC(LogOdysseyRasterCompose, Log, All);
 
-void FOdysseyRasterComposePass::Add(FRDGBuilder& GraphBuilder, const FOdysseyRasterComposeInputs& Inputs)
+namespace Odyssey::Rendering
+{
+void AddRasterComposePass(FRDGBuilder& GraphBuilder, const FOdysseyRasterComposeInputs& Inputs)
 {
     if (!Inputs.Base || !Inputs.Stroke || !Inputs.Output)
     {
@@ -111,10 +113,11 @@ void FOdysseyRasterComposePass::Add(FRDGBuilder& GraphBuilder, const FOdysseyRas
         Parameters->DecodeTable[Index] = FVector4f(Values[0], Values[1], Values[2], Values[3]);
     }
 
-    FGlobalShaderMap* const ShaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+    FGlobalShaderMap* const ShaderMap = GetGlobalShaderMap(GMaxRHIShaderPlatform);
     const TShaderMapRef<FOdysseyRasterComposeShader> Shader(ShaderMap);
     const FIntPoint Extent = Layout.GetExtent();
     const FIntVector GroupCount = FComputeShaderUtils::GetGroupCount(Extent, FIntPoint(8, 8));
     FComputeShaderUtils::AddPass(GraphBuilder, RDG_EVENT_NAME("Odyssey.RasterCompose %d tiles", Layout.GetNumTiles()),
         ERDGPassFlags::Compute, Shader, Parameters, GroupCount);
+}
 }

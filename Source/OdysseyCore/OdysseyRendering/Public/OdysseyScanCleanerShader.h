@@ -31,7 +31,7 @@ class ODYSSEYRENDERING_API FOdysseyScanCleanerShader
 public:
     static void ScanCleaner(
         FRDGBuilder& iGraphBuilder,
-        ERHIFeatureLevel::Type iFeatureLevel,
+        EShaderPlatform iShaderPlatform,
         FRDGTextureRef iSourceTexture,
         FRDGTextureRef iAdjustCurveTexture,
         FRDGTextureRef iDestinationTexture,

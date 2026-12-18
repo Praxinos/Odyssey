@@ -325,11 +325,14 @@ ShotSequenceTools::SpawnAndBindAnimation( ISequencer& iSequencer, UMovieSceneSeq
 
     // Set the post behavior to hold
     UOdysseyLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(new_animation);
-    for( UOdysseyLayer* layer : layer_stack->GetLayers() )
+    if( layer_stack )
     {
-        UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
-        if (AnimationLayer)
-            AnimationLayer->SetPostBehaviour( EOdysseyLayerImagePostBehaviour::Hold );
+        for( UOdysseyLayer* layer : layer_stack->GetLayers() )
+        {
+            UOdysseyAnimationLayer* AnimationLayer = Cast<UOdysseyAnimationLayer>(layer);
+            if (AnimationLayer)
+                AnimationLayer->SetPostBehaviour( EOdysseyLayerImagePostBehaviour::Hold );
+        }
     }
 
     // Set the size of the new section to playbackrange by default

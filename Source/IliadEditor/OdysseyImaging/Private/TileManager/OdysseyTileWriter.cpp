@@ -346,9 +346,9 @@ FOdysseyTileWriter::AddReadbacks(FRDGBuilder& InGraphBuilder, const FDrawnAtlas&
     // Every tile of the atlas shares the empty test and the readback of the atlas, each at its own index or position.
     const uint32 NumTilesInAtlas = static_cast<uint32>(InAtlasTiles.Num());
     const TSharedRef<FRHIGPUBufferReadback> GPUIsEmptyReadback = MakeShared<FRHIGPUBufferReadback>(TEXT("FOdysseyTileWriter::GPUIsEmptyReadback"));
-    Odyssey::Shaders::AddAreTextureTilesEmptyPass(
+    Odyssey::Rendering::AddAreTextureTilesEmptyPass(
         InGraphBuilder,
-        GMaxRHIFeatureLevel,
+        GMaxRHIShaderPlatform,
         InAtlas.AtlasTexture,
         InAtlas.TilePositionsInAtlas,
         InTileSize,

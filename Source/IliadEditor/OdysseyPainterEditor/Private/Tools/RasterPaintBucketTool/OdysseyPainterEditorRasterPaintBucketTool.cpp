@@ -43,8 +43,7 @@ namespace
 FOdysseyRenderContext MakeRenderContext(FFrameNumber iFrame, const TArray<IOdysseyRenderingAbility*>& iExcludedLayers)
 {
     FOdysseyRenderContext renderContext = FOdysseyAnimationRenderContext::MakeForFrame(iFrame);
-    renderContext.Filter = [iExcludedLayers](const IOdysseyTextureRenderingAbility& Ability,
-        const TArray<const IOdysseyTextureRenderingAbility*>& Parents)
+    renderContext.Filter = [iExcludedLayers](const IOdysseyTextureRenderingAbility& Ability)
     {
         return !iExcludedLayers.Contains(&Ability);
     };
@@ -659,10 +658,13 @@ UOdysseyPainterEditorRasterPaintBucketTool::RenderDisplayedColors(const UOdyssey
     const FIntRect rect = RenderedLayer ? RenderedLayer->GetDefaultRenderRect() : LayerStack.GetDefaultRenderRect();
     TStrongObjectPtr<UTextureRenderTarget2D> renderTarget(NewObject<UTextureRenderTarget2D>());
     renderTarget->InitAutoFormat(rect.Width(), rect.Height());
+    FOdysseyRenderContext FinalRenderContext = RenderContext;
+    FinalRenderContext.Type = EOdysseyRenderingType::Render;
+    FinalRenderContext.Flags = EOdysseyRenderingFlags::None;
     if (RenderedLayer)
-        RenderedLayer->Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
+        RenderedLayer->Render_GameThread(renderTarget.Get(), FinalRenderContext);
     else
-        LayerStack.Render_GameThread(renderTarget.Get(), EOdysseyRenderingType::Render, &RenderContext);
+        LayerStack.Render_GameThread(renderTarget.Get(), FinalRenderContext);
 
     FImage renderedImage;
     if (!FImageUtils::GetRenderTargetImage(renderTarget.Get(), renderedImage))

@@ -173,7 +173,11 @@ ShotSequenceTools::CreateAnimationCut( ISequencer& iSequencer, UMovieSceneSequen
 
             FFrameNumber frame_in_timeline = section->ConvertFrameFromSequenceToTimeline( iFrameNumber );
 
-            TArray<UOdysseyLayer*> layers = OdysseyAnimationEditor::GetLayerStack(animation)->GetLayers();
+            UOdysseyAnimationLayerStack* layer_stack = OdysseyAnimationEditor::GetLayerStack(animation);
+            if( !layer_stack )
+                continue;
+
+            TArray<UOdysseyLayer*> layers = layer_stack->GetLayers();
             TArray<UOdysseyAnimationLayer*> animation_layers;
             for( UOdysseyLayer* layer : layers )
             {

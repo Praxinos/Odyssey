@@ -34,7 +34,7 @@ IMPLEMENT_SHADER_TYPE(, FOdysseyAdjustRGBAShaderPS, TEXT("/OdysseyShaders/Privat
 
 void FOdysseyAdjustRGBAShader::AdjustRGBA(
     FRDGBuilder& iGraphBuilder,
-    ERHIFeatureLevel::Type iFeatureLevel,
+    EShaderPlatform iShaderPlatform,
     FRDGTextureRef iSourceTexture,
     FRDGTextureRef iAdjustCurveTexture,
     FRDGTextureRef iDestinationTexture
@@ -74,7 +74,7 @@ void FOdysseyAdjustRGBAShader::AdjustRGBA(
     shaderParameters->AdjustCurveTextureSampler = Odyssey::GetSamplerStateForAntiAliasing(EOdysseyAntiAliasing::Bilinear);
 
     //Create Shader
-    FGlobalShaderMap* GlobalShaderMap = GetGlobalShaderMap(iFeatureLevel);
+    FGlobalShaderMap* GlobalShaderMap = GetGlobalShaderMap(iShaderPlatform);
     TShaderMapRef< FOdysseyAdjustRGBAShaderPS > PixelShader(GlobalShaderMap);
 
     FPixelShaderUtils::AddFullscreenPass(

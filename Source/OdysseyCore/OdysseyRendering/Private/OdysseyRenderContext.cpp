@@ -3,7 +3,7 @@
 #include "OdysseyRenderContext.h"
 
 FOdysseyRenderContext::FOdysseyRenderContext(const FOdysseyRenderContext& Other)
-    : Overrides(Other.Overrides), Filter(Other.Filter), Type(Other.Type)
+    : Overrides(Other.Overrides), Filter(Other.Filter), Type(Other.Type), Flags(Other.Flags)
 {
     for (const TPair<FName, TUniquePtr<IOdysseyRenderContextExtension>>& Entry : Other.Extensions)
     {
@@ -18,6 +18,7 @@ FOdysseyRenderContext& FOdysseyRenderContext::operator=(const FOdysseyRenderCont
         Overrides = Other.Overrides;
         Filter = Other.Filter;
         Type = Other.Type;
+        Flags = Other.Flags;
         Extensions.Empty();
         for (const TPair<FName, TUniquePtr<IOdysseyRenderContextExtension>>& Entry : Other.Extensions)
         {
@@ -27,9 +28,9 @@ FOdysseyRenderContext& FOdysseyRenderContext::operator=(const FOdysseyRenderCont
     return *this;
 }
 
-bool FOdysseyRenderContext::ShouldRender(const IOdysseyTextureRenderingAbility& Node, const TArray<const IOdysseyTextureRenderingAbility*>& Parents) const
+bool FOdysseyRenderContext::ShouldRender(const IOdysseyTextureRenderingAbility& Node) const
 {
-    return !Filter || Filter(Node, Parents);
+    return !Filter || Filter(Node);
 }
 
 const FOdysseyRenderOverride* FOdysseyRenderContext::Find(const IOdysseyTextureRenderingAbility& Node) const

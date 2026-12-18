@@ -39,10 +39,11 @@ public:
 //                            ShaderType                            ShaderPath                     Shader function name    Type
 IMPLEMENT_GLOBAL_SHADER(FOdysseyAreTextureTilesEmptyShader, "/OdysseyShaders/Private/OdysseyAreTextureTilesEmpty.usf", "MainCS", SF_Compute);
 
-namespace Odyssey::Shaders {
+namespace Odyssey::Rendering
+{
 
 void
-AddAreTextureTilesEmptyPass(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type InFeatureLevel, FRDGTextureRef InTexture, const TArray<FIntPoint>& InTileOriginsInPixels, uint32 InTileSize, TSharedPtr<FRHIGPUBufferReadback> InReadback)
+AddAreTextureTilesEmptyPass(FRDGBuilder& GraphBuilder, EShaderPlatform InShaderPlatform, FRDGTextureRef InTexture, const TArray<FIntPoint>& InTileOriginsInPixels, uint32 InTileSize, TSharedPtr<FRHIGPUBufferReadback> InReadback)
 {
     SCOPE_CYCLE_COUNTER(STAT_OdysseyAreTextureTilesEmptyShader_Execute);
     DECLARE_GPU_STAT(OdysseyAreTextureTilesEmptyShader);
@@ -52,7 +53,8 @@ AddAreTextureTilesEmptyPass(FRDGBuilder& GraphBuilder, ERHIFeatureLevel::Type In
     if (InTileOriginsInPixels.IsEmpty() || !InReadback.IsValid())
         return;
 
-    TShaderMapRef<FOdysseyAreTextureTilesEmptyShader> ComputeShader(GetGlobalShaderMap(InFeatureLevel));
+    FGlobalShaderMap* const ShaderMap = GetGlobalShaderMap(InShaderPlatform);
+    TShaderMapRef<FOdysseyAreTextureTilesEmptyShader> ComputeShader(ShaderMap);
     if (!ComputeShader.IsValid())
         return;
 

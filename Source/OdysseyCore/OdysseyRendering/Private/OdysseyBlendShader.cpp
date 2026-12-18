@@ -30,7 +30,9 @@ public:
 
 IMPLEMENT_SHADER_TYPE(, FOdysseyBlendShaderPS, TEXT("/OdysseyShaders/Private/OdysseyBlend.usf"), TEXT("MainPS"), SF_Pixel)
 
-void FOdysseyBlendShader::BlendRect(
+namespace Odyssey::Rendering
+{
+void AddBlendPass(
     FRDGBuilder& iGraphBuilder,
     EShaderPlatform iShaderPlatform,
     FRDGTextureRef iBackgroundTexture,
@@ -164,6 +166,7 @@ void FOdysseyBlendShader::BlendRect(
             );
         }
     );
+}
 }
 
 FOdysseyBlendShader::FOdysseyBlendShader(FOdysseyBlendShaderParameters* iPixelShaderParams)

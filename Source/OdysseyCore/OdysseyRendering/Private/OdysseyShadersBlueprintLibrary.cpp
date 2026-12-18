@@ -6,7 +6,6 @@
 #include "OdysseyBlendShader.h"
 
 #include "Engine/TextureRenderTarget2D.h"
-#include "Engine/World.h"
 #include "RenderGraphBuilder.h"
 #include "RHI.h"
 #include "TextureResource.h"
@@ -29,7 +28,7 @@ UOdysseyShadersBlueprintLibrary::Blend(
     if (!BackgroundTexture || !ForegroundTexture || !DestinationTexture)
         return;
 
-    const EShaderPlatform shaderPlatform = WorldContextObject->GetWorld() ? GetFeatureLevelShaderPlatform( WorldContextObject->GetWorld()->GetFeatureLevel() ) : GMaxRHIShaderPlatform;
+    const EShaderPlatform shaderPlatform = GMaxRHIShaderPlatform;
 
     ENQUEUE_RENDER_COMMAND(UpdateOdysseyScreenPaintRTCommandSeams)(
         [=](FRHICommandListImmediate& RHICmdList)
@@ -44,7 +43,7 @@ UOdysseyShadersBlueprintLibrary::Blend(
             FIntRect sourceRect = SourceRect;
             sourceRect.Clip(FIntRect(0, 0, BackgroundTexture->GetResource()->GetSizeX(), BackgroundTexture->GetResource()->GetSizeY()));
 
-            FOdysseyBlendShader::BlendRect(
+            Odyssey::Rendering::AddBlendPass(
                 graphBuilder,
                 shaderPlatform,
                 backgroundTexture,

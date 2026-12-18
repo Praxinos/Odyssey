@@ -584,9 +584,10 @@ SOdysseyPaletteTreeView::GetVectorCellsUsedByEntries(const TArray<UOdysseyPalett
         UOdysseyAnimation* animation = LoadObject<UOdysseyAnimation>(nullptr, *outDependencies[i].ToString());
         UTexture2D* texture = LoadObject<UTexture2D>(nullptr, *outDependencies[i].ToString());
 
-        if( animation )
+        UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
+        if( layerStack )
         {
-            for( UOdysseyLayer* layer : OdysseyAnimationEditor::GetLayerStack(animation)->GetLayers() )
+            for( UOdysseyLayer* layer : layerStack->GetLayers() )
             {
                 UOdysseyAnimationLayerImageVector* imageVectorLayer = Cast< UOdysseyAnimationLayerImageVector >(layer);
                 if( imageVectorLayer )

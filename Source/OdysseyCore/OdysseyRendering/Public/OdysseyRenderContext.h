@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 
+#include "OdysseyRenderingFlags.h"
+#include "OdysseyRenderingType.h"
 #include "OdysseyTextureRenderingAbility.h"
 
 struct FOdysseyRenderOverride;
@@ -21,15 +23,16 @@ struct ODYSSEYRENDERING_API IOdysseyRenderContextExtension
 
 /**
  * Render callbacks of one node of a request, registered in FOdysseyRenderContext::Overrides by rendering id.
- * IOdysseyTextureRenderingAbility::BuildRenderPipeline() applies them in this order:
+ * IOdysseyTextureRenderingAbility::BuildRenderFunction() applies them in this order:
  *   1. FOdysseyRenderContext::Filter may skip the node;
  *   2. RenderReplacement replaces the whole render of the node, or else the node builds its own;
- *   3. ContentReplacement replaces the content of a non-composite node, rendered with its content transform
+ *   3. ContentReplacement replaces the content of the node, rendered with its content transform
  *      (e.g. the target of an edit session);
- *   4. ContentDecorator wraps the content render;
+ *   4. ContentDecorator wraps the content render, even when the node has no content;
  *   5. the color conversion of the content of non-composite nodes, from the node itself (GetContentColorConversion());
- *   6. RenderDecorator wraps the whole render of the node.
- * When RenderReplacement is set, steps 3 to 5 are skipped. Every callback is optional. Module-specific settings live in extensions.
+ *   6. the underlay and the overlay of the node are drawn under and over its content: the content callbacks leave them as they are;
+ *   7. RenderDecorator wraps the whole render of the node.
+ * When RenderReplacement is set, steps 3 to 6 are skipped. Every callback is optional. Module-specific settings live in extensions.
  */
 struct ODYSSEYRENDERING_API FOdysseyRenderOverride
 {
@@ -42,10 +45,11 @@ struct ODYSSEYRENDERING_API FOdysseyRenderOverride
     FDecorator ContentDecorator;
 };
 
-/** Per-request state, resolved on the game thread when the render pipeline is built. Never store on an asset. */
+/** Per-request state, resolved on the game thread when the render function is built. Never store on an asset. */
 struct ODYSSEYRENDERING_API FOdysseyRenderContext
 {
-    using FFilter = TFunction<bool(const IOdysseyTextureRenderingAbility&, const TArray<const IOdysseyTextureRenderingAbility*>&)>;
+    /** Returns false to skip a node, with everything it renders. */
+    using FFilter = TFunction<bool(const IOdysseyTextureRenderingAbility&)>;
 
     FOdysseyRenderContext() = default;
     FOdysseyRenderContext(const FOdysseyRenderContext& Other);
@@ -67,13 +71,15 @@ struct ODYSSEYRENDERING_API FOdysseyRenderContext
         const TUniquePtr<IOdysseyRenderContextExtension>* Entry = Extensions.Find(T::TypeName());
         return Entry ? static_cast<const T*>(Entry->Get()) : nullptr;
     }
-    bool ShouldRender(const IOdysseyTextureRenderingAbility& Node, const TArray<const IOdysseyTextureRenderingAbility*>& Parents) const;
+    bool ShouldRender(const IOdysseyTextureRenderingAbility& Node) const;
     const FOdysseyRenderOverride* Find(const IOdysseyTextureRenderingAbility& Node) const;
 
     TMap<FGuid, FOdysseyRenderOverride> Overrides;
     FFilter Filter;
-    /** Rendering flags shared by every node in this request. */
-    uint64 Type = EOdysseyRenderingType::Render;
+    /** What every node of this request shows. */
+    EOdysseyRenderingType Type = EOdysseyRenderingType::Render;
+    /** The options shared by every node of this request. */
+    EOdysseyRenderingFlags Flags = EOdysseyRenderingFlags::None;
 
 private:
     TMap<FName, TUniquePtr<IOdysseyRenderContextExtension>> Extensions;

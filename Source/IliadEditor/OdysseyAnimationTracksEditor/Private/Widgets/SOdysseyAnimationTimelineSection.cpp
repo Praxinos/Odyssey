@@ -203,6 +203,8 @@ SOdysseyAnimationTimelineSection::RebuildWidgets()
         return;
 
     UOdysseyAnimationLayerStack* layerStack = OdysseyAnimationEditor::GetLayerStack(animation);
+    if (!layerStack)
+        return;
 
     TSharedRef<SEnumComboBox> preBehaviourComboBoxWidget = SNew(SEnumComboBox, StaticEnum<EOdysseyAnimationPlayerPostBehaviour>())
         .Clipping(EWidgetClipping::ClipToBounds)

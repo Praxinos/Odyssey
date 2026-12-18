@@ -100,24 +100,10 @@ IOdysseyRenderingAbility::BroadcastCompositionChange(EOdysseyRenderingChangeFlag
     }
 }
 
-FIntRect
-IOdysseyRenderingAbility::GetDefaultRenderRect() const
-{
-    check(false); //If you need it, override it in your class
-    return FIntRect(0, 0, 0, 0);
-}
-
 FGuid
 IOdysseyRenderingAbility::GetRenderingId() const
 {
     return mRenderingId;
-}
-
-TArray<FOdysseyRenderingCompositionEntry>
-IOdysseyRenderingAbility::GetRenderingComposition(uint64 iRenderType, int iFrame) const
-{
-    check(false); //If you need it, override it in your class
-    return {};
 }
 
 FOdysseyRenderingCompositionEntry

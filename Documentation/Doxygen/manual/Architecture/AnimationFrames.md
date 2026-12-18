@@ -58,7 +58,7 @@ each run records the composition its frames have at that moment as a reference o
 |---|---|
 | Editor save or autosave with a GPU | Rendered; its image is up to date |
 | Procedural save, save without a GPU, failed readback | Keeps its previous pixels; its image is dirty |
-| Any save of an animation without editable content | Images and runs are left as they are |
+| Any save of an animation without editable content (no `IOdysseyAnimationSource`) | Images and runs are left as they are |
 
 An image two runs share is dirty for both. A save of an unchanged animation renders nothing, including the first
 save after a load.
