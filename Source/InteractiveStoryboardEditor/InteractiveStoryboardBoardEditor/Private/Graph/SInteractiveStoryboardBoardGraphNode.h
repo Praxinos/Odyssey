@@ -7,6 +7,8 @@
 #include "SGraphNode.h"
 #include "Styling/SlateBrush.h"
 
+#include "OdysseySlateDriverIds.h"
+
 class SVerticalBox;
 class UInteractiveStoryboardBoardGraphNode;
 
@@ -39,6 +41,14 @@ class SInteractiveStoryboardBoardGraphNode
 public:
     SLATE_BEGIN_ARGS( SInteractiveStoryboardBoardGraphNode ) {}
     SLATE_END_ARGS()
+
+public:
+    SLATEDRIVER_IDS_BEGIN( SInteractiveStoryboardBoardGraphNode )
+        /** The widget of a node, the key being the node: Input:<value>, Output:<value> or Panel:<id>. */
+        SLATEDRIVER_ID_WITH_KEY( Node )
+        /** The place of the preview of the content of a node, inside the widget of the node. */
+        SLATEDRIVER_ID( ContentPreview )
+    SLATEDRIVER_IDS_END()
 
 public:
     /** Width and height of the preview of the content of a node, the same for all the nodes. */

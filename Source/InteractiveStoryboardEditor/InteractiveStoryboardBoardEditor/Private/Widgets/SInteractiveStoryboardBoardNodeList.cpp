@@ -5,6 +5,7 @@
 
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/Commands/UICommandList.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "SPositiveActionButton.h"
 #include "Widgets/SBoxPanel.h"
@@ -43,6 +44,7 @@ SInteractiveStoryboardBoardNodeList::Construct( const FArguments& InArgs, const 
             .AutoWidth()
             [
                 SNew( SPositiveActionButton )
+                .AddMetaData( FDriverMetaData::Id( FSlateDriverId::AddButton ) )
                 .Text( LOCTEXT( "add", "Add" ) )
                 .ToolTipText( LOCTEXT( "add.tooltip", "Add an input value, an output value or a panel to the board" ) )
                 .OnGetMenuContent( InArgs._OnGetAddMenuContent )
@@ -52,6 +54,7 @@ SInteractiveStoryboardBoardNodeList::Construct( const FArguments& InArgs, const 
         .FillHeight( 1.f )
         [
             SAssignNew( ListView, SListView<TSharedPtr<FNodeItem>> )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::List ) )
             .ListItemsSource( &Items )
             .SelectionMode( ESelectionMode::Multi )
             .OnGenerateRow( this, &SInteractiveStoryboardBoardNodeList::HandleGenerateRow )
@@ -194,7 +197,11 @@ SInteractiveStoryboardBoardNodeList::HandleGenerateRow( TSharedPtr<FNodeItem> It
         } );
     Item->NameWidget = NameWidget;
 
+    const FInteractiveStoryboardBoardEditorNodeKey& Node = Item->Node;
+    const FName RowId = Node.Kind == EInteractiveStoryboardBoardEditorNodeKind::Panel ? FSlateDriverId::Row( Node.GetDriverKind(), Node.PanelId ) : FSlateDriverId::Row( Node.GetDriverKind(), Node.Value );
+
     return SNew( STableRow<TSharedPtr<FNodeItem>>, OwnerTable )
+        .AddMetaData( FDriverMetaData::Id( RowId ) )
         .Padding( FMargin( 4.f, 2.f ) )
         [
             SNew( SHorizontalBox )

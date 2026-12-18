@@ -8,6 +8,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/Commands/UICommandList.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "GraphEditAction.h"
@@ -93,11 +94,13 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
 
     // The tabs are spawned by InitAssetEditor(): their content must exist before
     CreateGraphCommands();
-    GraphEditorBox = SNew( SBox );
+    GraphEditorBox = SNew( SBox )
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::GraphEditorBox ) );
     ShowFocusedGraph();
     CreateBoardNodeList();
 
     Breadcrumb = SNew( SBreadcrumbTrail<int32> )
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Breadcrumb ) )
         .ButtonStyle( FAppStyle::Get(), "GraphBreadcrumbButton" )
         .TextStyle( FAppStyle::Get(), "GraphBreadcrumbButtonText" )
         .ButtonContentPadding( FMargin( 4.f, 2.f ) )
@@ -111,6 +114,7 @@ FInteractiveStoryboardBoardEditorToolkit::Initialize( EToolkitMode::Type Mode, c
     DetailsViewArgs.bHideSelectionTip = true;
     DetailsViewArgs.NameAreaSettings = FDetailsViewArgs::HideNameArea;
     DetailsView = PropertyEditorModule.CreateDetailView( DetailsViewArgs );
+    DetailsView->AddMetadata( FDriverMetaData::Id( FSlateDriverId::DetailsView ) );
     DetailsView->SetObjects( ViewModel->GetDetailsObjects() );
 
     // The visited boards are restored by an undo or a redo: the tabs must then be refreshed
@@ -831,6 +835,7 @@ FInteractiveStoryboardBoardEditorToolkit::CreateBoardNodeList()
         FCanExecuteAction::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CanDuplicateSelectedPanels ) );
 
     BoardNodeList = SNew( SInteractiveStoryboardBoardNodeList, ViewModel.ToSharedRef() )
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::BoardNodeList ) )
         .Commands( BoardNodeListCommands )
         .OnGetAddMenuContent( FOnGetContent::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::CreateAddNodeMenu ) )
         .OnRenameNode( SInteractiveStoryboardBoardNodeList::FOnRenameNode::CreateSP( this, &FInteractiveStoryboardBoardEditorToolkit::HandleListNodeRenamed ) )

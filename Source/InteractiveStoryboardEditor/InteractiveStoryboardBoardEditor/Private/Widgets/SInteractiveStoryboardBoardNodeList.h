@@ -11,6 +11,7 @@
 #include "Widgets/Views/SListView.h"
 
 #include "InteractiveStoryboardBoardEditorNodeKey.h"
+#include "OdysseySlateDriverIds.h"
 
 class FUICommandList;
 class ITableRow;
@@ -66,6 +67,16 @@ public:
         /** Called to open a node, after a double click on its row. */
         SLATE_EVENT( FOnOpenNode, OnOpenNode )
     SLATE_END_ARGS()
+
+public:
+    SLATEDRIVER_IDS_BEGIN( SInteractiveStoryboardBoardNodeList )
+        /** The button adding a node to the board. */
+        SLATEDRIVER_ID( AddButton )
+        /** The list of the nodes. */
+        SLATEDRIVER_ID( List )
+        /** The row of a node, the key being the node: Input:<value>, Output:<value> or Panel:<id>. */
+        SLATEDRIVER_ID_WITH_KEY( Row )
+    SLATEDRIVER_IDS_END()
 
 public:
     /** Build the list of the nodes of the board of a view-model. */

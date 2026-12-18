@@ -55,6 +55,7 @@ public class InteractiveStoryboardBoardEditor : ModuleRules
                 "UnrealEd", // FAssetEditorToolkit
                 // [RUNTIME] custom plugin dependencies
                 "InteractiveStoryboard",
+                "OdysseyCore", // SLATEDRIVER_ID, the ids of the widgets for the tests driving the interface
             }
             );
     }
