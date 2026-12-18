@@ -200,10 +200,14 @@ protected:
 
     /** @brief UArianeEditorTool radius override: true */
     virtual bool HasRadius() const override;
-    /** @brief UArianeEditorTool radius override: half of Size, which is a diameter in HUD pixels */
+    /** @brief UArianeEditorTool radius override: half of Size, which is a diameter in screen pixels */
     virtual double GetRadius() const override;
     /** @brief UArianeEditorTool radius override: sets Size to the diameter, at least 1 pixel, and rebuilds the brush */
     virtual void SetRadius( double Radius ) override;
+    /** @brief UArianeEditorTool override: GetRadius() converted from screen pixels to HUD pixels */
+    virtual double GetRadiusHUD( FEditorViewportClient* ViewportClient
+                               , FSceneView* View
+                               , const FVector2D& CenterViewportPosition ) override;
 
     bool ErasePaths( FEditorViewportClient* ViewportClient
                    , FSceneView* View
@@ -236,9 +240,9 @@ protected:
                   , TArray<FWayPoint>& OutWayPointBuffer
                   , TArray<FMetaFragment>& OutMetaFragmentBuffer
                   , bool iRevert );
-    FVector2D ProjectWorldToHUD( FEditorViewportClient* ViewportClient
-                               , FSceneView* View
-                               , const FVector& WorldPosition );
+    FVector2D ProjectWorldToScreen( FEditorViewportClient* ViewportClient
+                                  , FSceneView* View
+                                  , const FVector& WorldPosition );
     static bool CheckContrast( uint8 iAlphaValue0, uint8 iAlphaValue1 );
     void ResizeCanvas( uint32 Width, uint32 Height );
     void UpdateBrush();

@@ -10,47 +10,47 @@ FOdysseyVectorPoint::~FOdysseyVectorPoint()
 
 FOdysseyVectorPoint::FOdysseyVectorPoint()
 {
-    Set( 0.0f, 0.0f );
+    SetPosition( 0.0f, 0.0f );
 }
 
 FOdysseyVectorPoint::FOdysseyVectorPoint( double iX, double iY )
 {
-    Set( iX, iY );
+    SetPosition( iX, iY );
 }
 
 void
-FOdysseyVectorPoint::Set( const FVector2D& iCoords )
+FOdysseyVectorPoint::SetPosition( const FVector2D& iCoords )
 {
-    SetCoords( iCoords.X, iCoords.Y );
+    SetPosition_Private( iCoords.X, iCoords.Y );
 }
 
 void
-FOdysseyVectorPoint::Set( double iX, double iY )
+FOdysseyVectorPoint::SetPosition( double iX, double iY )
 {
-    SetCoords( iX, iY );
+    SetPosition_Private( iX, iY );
 }
 
 void
 FOdysseyVectorPoint::SetX( double iX )
 {
-    SetCoords( iX, mCoords.Y );
+    SetPosition_Private( iX, mCoords.Y );
 }
 
 void
 FOdysseyVectorPoint::SetY( double iY )
 {
-    SetCoords( mCoords.X, iY );
+    SetPosition_Private( mCoords.X, iY );
 }
 
 void
-FOdysseyVectorPoint::SetCoords( double iX, double iY )
+FOdysseyVectorPoint::SetPosition_Private( double iX, double iY )
 {
     mCoords.X = iX;
     mCoords.Y = iY;
 }
 
 FVector2D&
-FOdysseyVectorPoint::GetCoords()
+FOdysseyVectorPoint::GetPosition()
 {
     return mCoords;
 }

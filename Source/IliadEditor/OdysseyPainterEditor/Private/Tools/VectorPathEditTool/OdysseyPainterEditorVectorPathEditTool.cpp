@@ -837,7 +837,7 @@ UOdysseyPainterEditorVectorPathEditTool::DragSegmentHandle( FOdysseyVectorHandle
     FOdysseyVectorVertex* vertex = iHandle->GetAttachedVertex();
     BLPoint localVector = path->GetInverseWorldMatrix().map_vector( iDeltaX, iDeltaY );
 
-    iHandle->Set( iHandleX + localVector.x
+    iHandle->SetPosition( iHandleX + localVector.x
                 , iHandleY + localVector.y );
 }
 
@@ -851,7 +851,7 @@ UOdysseyPainterEditorVectorPathEditTool::DragVertex( FOdysseyVectorVertex *iVert
     FOdysseyVectorPath* path = iVertex->GetOwnerAsPath();
     BLPoint localVector = path->GetInverseWorldMatrix().map_vector( iDeltaX, iDeltaY );
 
-    iVertex->Set( iVertexX + localVector.x
+    iVertex->SetPosition( iVertexX + localVector.x
                 , iVertexY + localVector.y );
 }
 

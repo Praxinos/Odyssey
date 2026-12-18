@@ -35,7 +35,7 @@ FOdysseyVectorBucket::FOdysseyVectorBucket( FOdysseyVectorObject* iOwner
 
     // alter position
     ownerSpaceCoords = conversionMatrix.map_point( iImportFrom->GetX(), iImportFrom->GetY() );
-    Set( ownerSpaceCoords.x, ownerSpaceCoords.y );
+    SetPosition( ownerSpaceCoords.x, ownerSpaceCoords.y );
 }
 
 FOdysseyVectorBucket::FOdysseyVectorBucket( FOdysseyVectorObject* iOwner
@@ -163,9 +163,9 @@ FOdysseyVectorBucket::SetSelected( bool iIsSelected )
 }
 
 void
-FOdysseyVectorBucket::SetCoords( double iX, double iY )
+FOdysseyVectorBucket::SetPosition_Private( double iX, double iY )
 {
-    FOdysseyVectorPoint::SetCoords( iX, iY );
+    FOdysseyVectorPoint::SetPosition_Private( iX, iY );
 
     Invalidate();
 }

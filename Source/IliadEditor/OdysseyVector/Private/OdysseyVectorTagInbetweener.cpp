@@ -1820,10 +1820,10 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                 FOdysseyVectorSegment* prevSegment = vertex0->GetOtherSegment( segment );
                 FOdysseyVectorSegment* nextSegment = vertex1->GetOtherSegment( segment );
 
-                vertex0->SetCoordsSilent( interpolatedPointGeometryBuffer[interpolatedPoint[0]->mIndex].position );
-                handle0->SetCoordsSilent( interpolatedPointGeometryBuffer[interpolatedPoint[1]->mIndex].position );
-                handle1->SetCoordsSilent( interpolatedPointGeometryBuffer[interpolatedPoint[2]->mIndex].position );
-                vertex1->SetCoordsSilent( interpolatedPointGeometryBuffer[interpolatedPoint[3]->mIndex].position );
+                vertex0->SetPositionSilent( interpolatedPointGeometryBuffer[interpolatedPoint[0]->mIndex].position );
+                handle0->SetPositionSilent( interpolatedPointGeometryBuffer[interpolatedPoint[1]->mIndex].position );
+                handle1->SetPositionSilent( interpolatedPointGeometryBuffer[interpolatedPoint[2]->mIndex].position );
+                vertex1->SetPositionSilent( interpolatedPointGeometryBuffer[interpolatedPoint[3]->mIndex].position );
 
                 interpolatedSegment.GetOriginalSegment()->Update( FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
 
@@ -1861,10 +1861,10 @@ FOdysseyVectorTagInbetweener::DrawPathAt( FOdysseyVectorCell* iDisplayedCell
                 FOdysseyVectorSegment* prevSegment = vertex0->GetOtherSegment( segment );
                 FOdysseyVectorSegment* nextSegment = vertex1->GetOtherSegment( segment );
 
-                vertex0->SetCoordsSilent( interpolatedPoint[0]->GetOriginalCoords() );
-                handle0->SetCoordsSilent( interpolatedPoint[1]->GetOriginalCoords());
-                handle1->SetCoordsSilent( interpolatedPoint[2]->GetOriginalCoords() );
-                vertex1->SetCoordsSilent( interpolatedPoint[3]->GetOriginalCoords() );
+                vertex0->SetPositionSilent( interpolatedPoint[0]->GetOriginalPosition() );
+                handle0->SetPositionSilent( interpolatedPoint[1]->GetOriginalPosition());
+                handle1->SetPositionSilent( interpolatedPoint[2]->GetOriginalPosition() );
+                vertex1->SetPositionSilent( interpolatedPoint[3]->GetOriginalPosition() );
 
                 interpolatedSegment.GetOriginalSegment()->Update( FOdysseyVectorObject::UPDATE_NOINVALIDATERECT );
 
@@ -2238,9 +2238,9 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                                     if( originalPoint->GetClass() == FOdysseyVectorBucket::StaticClass() )
                                     {
                                         FOdysseyVectorBucket* originalBucket = static_cast<FOdysseyVectorBucket*>(originalPoint);
-                                        FVector2D originalBucketPosition = originalBucket->GetCoords();
+                                        FVector2D originalBucketPosition = originalBucket->GetPosition();
 
-                                        originalBucket->Set( localBucketPosition );
+                                        originalBucket->SetPosition( localBucketPosition );
 
                                         *commitPosition = originalBucketPosition;
                                     }
@@ -2293,7 +2293,7 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                                     FInterpolatedPoint* interpolatedPoint = &interpolatedPath.GetInterpolatedPointBuffer()[i];
                                     FOdysseyVectorPoint* originalPoint = interpolatedPoint->GetOriginalPoint();
                                     FVector2D* commitPosition = &interpolatedPath.GetInterpolatedPointGeometryBuffer()[skippedOffset + i].position;
-                                    FVector2D swapPosition = interpolatedPoint->mOriginalPoint->GetCoords();
+                                    FVector2D swapPosition = interpolatedPoint->mOriginalPoint->GetPosition();
 
                                     if( originalPoint->GetClass() == FOdysseyVectorVertex::StaticClass() )
                                     {
@@ -2306,7 +2306,7 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                                         *commitRadius = swapRadius;
                                     }
 
-                                    interpolatedPoint->mOriginalPoint->Set( commitPosition->X
+                                    interpolatedPoint->mOriginalPoint->SetPosition( commitPosition->X
                                                                           , commitPosition->Y );
 
                                     *commitPosition = swapPosition;
@@ -2353,7 +2353,7 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                                     {
                                         FOdysseyVectorBucket* originalBucket = static_cast<FOdysseyVectorBucket*>(originalPoint);
 
-                                        originalBucket->Set( *commitPosition );
+                                        originalBucket->SetPosition( *commitPosition );
                                     }
                                 }
                             }
@@ -2393,7 +2393,7 @@ FOdysseyVectorTagInbetweener::Commit( TArray<FOdysseyVectorTag*>& oRemovedTagLis
                                     }
 
                                     // restore position that was saved in pre-process
-                                    interpolatedPoint->mOriginalPoint->Set( commitPosition->X
+                                    interpolatedPoint->mOriginalPoint->SetPosition( commitPosition->X
                                                                           , commitPosition->Y );
                                 }
                             }

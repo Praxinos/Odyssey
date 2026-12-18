@@ -214,6 +214,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegmentCubic : public FOdysseyVectorSegmen
                                              , double iToT
                                              , TArray<FOdysseyVectorVertex*>& oNewVertexArray ) override;
 
+        virtual FOdysseyVectorSegmentCubic* Extract( FOdysseyVectorObject* NewSegmentOwner
+                                                   , FOdysseyVectorVertex* NewSegmentVertex0
+                                                   , double T0
+                                                   , FOdysseyVectorVertex* NewSegmentVertex1
+                                                   , double T1 ) override;
+
 
         virtual FVector2D GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool iNormalize ) override;
         FVector2D* GetBezier();

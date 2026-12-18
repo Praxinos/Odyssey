@@ -353,14 +353,14 @@ UOdysseyPainterEditorVectorTransformTool::OnMouseDownVector( FOdysseyVectorGroup
             mTransformedVertexPositionArray.Reserve( mTransformedVertexArray.Num() );
             for( FOdysseyVectorVertex* vertex : mTransformedVertexArray )
             {
-                mTransformedVertexPositionArray.Add( vertex->GetCoords() );
+                mTransformedVertexPositionArray.Add( vertex->GetPosition() );
             }
 
             // Get handles'original position
             mTransformedHandlePositionArray.Reserve( mTransformedVertexArray.Num() );
             for( FOdysseyVectorHandleSegment* handle : mTransformedHandleArray )
             {
-                mTransformedHandlePositionArray.Add( handle->GetCoords() );
+                mTransformedHandlePositionArray.Add( handle->GetPosition() );
             }
 
             // remember for undos. we don't register the undo in the mouse down event yet because
@@ -460,7 +460,7 @@ TransformPoint( FOdysseyVectorPoint* iPoint
         BLPoint newWorldCoords = iSpaceMatrix.map_point( transCoords.x, transCoords.y );
         BLPoint newLocalCoords = ownerObject->GetInverseWorldMatrix().map_point( newWorldCoords.x, newWorldCoords.y );
 
-        iPoint->Set( newLocalCoords.x, newLocalCoords.y );
+        iPoint->SetPosition( newLocalCoords.x, newLocalCoords.y );
     }
 }
 

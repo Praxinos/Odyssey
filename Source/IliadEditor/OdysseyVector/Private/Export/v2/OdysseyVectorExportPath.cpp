@@ -43,8 +43,8 @@ FOdysseyVectorExportV2::WritePathGeometrySegments( FOdysseyVectorPath& iPath, FA
 
                     uint32 p0ID = cubicSegment->GetVertex(0)->GetID();
                     uint32 p1ID = cubicSegment->GetVertex(1)->GetID();
-                    FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-                    FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+                    FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetPosition();
+                    FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetPosition();
                     double ctrlPoint0X = ctrlPoint0.X;
                     double ctrlPoint0Y = ctrlPoint0.Y;
                     double ctrlPoint1X = ctrlPoint1.X;

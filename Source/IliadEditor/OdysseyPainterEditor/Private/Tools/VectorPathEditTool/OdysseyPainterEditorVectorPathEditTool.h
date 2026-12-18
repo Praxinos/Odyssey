@@ -66,8 +66,8 @@ typedef struct _FSegmentAdjustment
             FVector2D handleVector1 = cubicSegment->GetHandleVector( vertex1, true );
             double currentSegmentLength = cubicSegment->GetLength();
 
-            cubicSegment->GetHandle(0)->Set( vertex0->GetCoords() + ( handleVector0 * currentSegmentLength * handleRatio[0] ) );
-            cubicSegment->GetHandle(1)->Set( vertex1->GetCoords() + ( handleVector1 * currentSegmentLength * handleRatio[1] ) );
+            cubicSegment->GetHandle(0)->SetPosition( vertex0->GetPosition() + ( handleVector0 * currentSegmentLength * handleRatio[0] ) );
+            cubicSegment->GetHandle(1)->SetPosition( vertex1->GetPosition() + ( handleVector1 * currentSegmentLength * handleRatio[1] ) );
         }
     }
 }

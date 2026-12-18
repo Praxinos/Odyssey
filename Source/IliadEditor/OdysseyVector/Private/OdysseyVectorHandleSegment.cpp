@@ -63,20 +63,20 @@ FOdysseyVectorHandleSegment::GetOwner()
 }
 
 void
-FOdysseyVectorHandleSegment::SetCoordsSilent( FVector2D& iCoords )
+FOdysseyVectorHandleSegment::SetPositionSilent( FVector2D& iCoords )
 {
     mCoords = iCoords;
 }
 
 void
-FOdysseyVectorHandleSegment::SetCoords( double iX, double iY )
+FOdysseyVectorHandleSegment::SetPosition_Private( double iX, double iY )
 {
     // invalidate the attached vertex in order to update the joint
     mAttachedVertex->Invalidate();
 
     if( mAttachedVertex->IsLocked() == false )
     {
-        FOdysseyVectorPoint::SetCoords( iX, iY );
+        FOdysseyVectorPoint::SetPosition_Private( iX, iY );
 
         if( mOwnerSegment )
         {
@@ -85,21 +85,21 @@ FOdysseyVectorHandleSegment::SetCoords( double iX, double iY )
 
         if( mAttachedVertex->IsHandleAligned() )
         {
-            FVector2D handleVector = mCoords - mAttachedVertex->GetCoords();
+            FVector2D handleVector = mCoords - mAttachedVertex->GetPosition();
             FOdysseyVectorSegment* otherSegment = mAttachedVertex->GetOtherSegment( mOwnerSegment );
 
             if( otherSegment )
             {
                 FOdysseyVectorHandleSegment* otherHandle = otherSegment->GetHandle( mAttachedVertex );
-                FVector2D otherHandleVector = otherHandle->GetCoords() - mAttachedVertex->GetCoords();
+                FVector2D otherHandleVector = otherHandle->GetPosition() - mAttachedVertex->GetPosition();
 
                 if( handleVector.SquaredLength() )
                 {
                     handleVector.Normalize();
 
-                    FVector2D alignedCoords = mAttachedVertex->GetCoords() - ( otherHandleVector.Length() * handleVector );
+                    FVector2D alignedCoords = mAttachedVertex->GetPosition() - ( otherHandleVector.Length() * handleVector );
 
-                    otherHandle->FOdysseyVectorPoint::SetCoords( alignedCoords.X, alignedCoords.Y );
+                    otherHandle->FOdysseyVectorPoint::SetPosition_Private( alignedCoords.X, alignedCoords.Y );
 
                     otherSegment->Invalidate();
                 }

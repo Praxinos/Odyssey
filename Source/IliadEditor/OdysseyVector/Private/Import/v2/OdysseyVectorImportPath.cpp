@@ -122,7 +122,7 @@ FOdysseyVectorImportV2::ReadPathGeometryVertexPosition( FOdysseyVectorVertex& iV
     if( std::isnan(y) ) y = 0.0f;
     //-----------------------//
 
-    iVertex.Set( x, y );
+    iVertex.SetPosition( x, y );
     iVertex.SetRadius( radius );
 }
 

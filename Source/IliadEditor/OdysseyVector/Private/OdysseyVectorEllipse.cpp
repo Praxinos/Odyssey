@@ -60,7 +60,7 @@ FOdysseyVectorEllipse::HasBaseClass( uint32 iBaseClassID )
         return true;
     }
 
-    return FOdysseyVectorPath::HasBaseClass( iBaseClassID );
+    return FOdysseyVectorPrimitive::HasBaseClass( iBaseClassID );
 }
 
 void
@@ -74,22 +74,22 @@ FOdysseyVectorEllipse::UpdateShape( uint32 iUpdateFlags )
     mCubicVertex[2]->SetRadius( mStrokeWidth );
     mCubicVertex[3]->SetRadius( mStrokeWidth );
 
-    mCubicVertex[0]->Set(  0.0f    ,  mRadiusY );
-    mCubicVertex[1]->Set(  mRadiusX,  0.0f     );
-    mCubicVertex[2]->Set(  0.0f    , -mRadiusY );
-    mCubicVertex[3]->Set( -mRadiusX,  0.0f     );
+    mCubicVertex[0]->SetPosition(  0.0f    ,  mRadiusY );
+    mCubicVertex[1]->SetPosition(  mRadiusX,  0.0f     );
+    mCubicVertex[2]->SetPosition(  0.0f    , -mRadiusY );
+    mCubicVertex[3]->SetPosition( -mRadiusX,  0.0f     );
 
-    mCubicSegment[0]->GetHandle(0)->Set(  ctlDistX,  mRadiusY );
-    mCubicSegment[0]->GetHandle(1)->Set(  mRadiusX,  ctlDistY );
+    mCubicSegment[0]->GetHandle(0)->SetPosition(  ctlDistX,  mRadiusY );
+    mCubicSegment[0]->GetHandle(1)->SetPosition(  mRadiusX,  ctlDistY );
 
-    mCubicSegment[1]->GetHandle(0)->Set(  mRadiusX, -ctlDistY );
-    mCubicSegment[1]->GetHandle(1)->Set(  ctlDistX, -mRadiusY );
+    mCubicSegment[1]->GetHandle(0)->SetPosition(  mRadiusX, -ctlDistY );
+    mCubicSegment[1]->GetHandle(1)->SetPosition(  ctlDistX, -mRadiusY );
 
-    mCubicSegment[2]->GetHandle(0)->Set( -ctlDistX, -mRadiusY );
-    mCubicSegment[2]->GetHandle(1)->Set( -mRadiusX, -ctlDistY );
+    mCubicSegment[2]->GetHandle(0)->SetPosition( -ctlDistX, -mRadiusY );
+    mCubicSegment[2]->GetHandle(1)->SetPosition( -mRadiusX, -ctlDistY );
 
-    mCubicSegment[3]->GetHandle(0)->Set( -mRadiusX,  ctlDistY );
-    mCubicSegment[3]->GetHandle(1)->Set( -ctlDistX,  mRadiusY );
+    mCubicSegment[3]->GetHandle(0)->SetPosition( -mRadiusX,  ctlDistY );
+    mCubicSegment[3]->GetHandle(1)->SetPosition( -ctlDistX,  mRadiusY );
 
     FOdysseyVectorPath::UpdateShape( iUpdateFlags );
 }

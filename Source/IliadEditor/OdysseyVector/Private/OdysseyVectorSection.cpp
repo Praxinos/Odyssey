@@ -540,10 +540,10 @@ FOdysseyVectorSection::Print()
 {
     FOdysseyVectorObject* owner0 = mVertex[0]->GetOwner();
     FOdysseyVectorObject* owner1 = mVertex[1]->GetOwner();
-    BLPoint pt0 = owner0->GetWorldMatrix().map_point( mVertex[0]->GetCoords().X, mVertex[0]->GetCoords().Y );
-    BLPoint pt1 = owner1->GetWorldMatrix().map_point( mVertex[1]->GetCoords().X, mVertex[1]->GetCoords().Y );
-    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( mSegment->GetVertex(0)->GetCoords().X, mSegment->GetVertex(0)->GetCoords().Y );
-    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( mSegment->GetVertex(1)->GetCoords().X, mSegment->GetVertex(1)->GetCoords().Y );
+    BLPoint pt0 = owner0->GetWorldMatrix().map_point( mVertex[0]->GetPosition().X, mVertex[0]->GetPosition().Y );
+    BLPoint pt1 = owner1->GetWorldMatrix().map_point( mVertex[1]->GetPosition().X, mVertex[1]->GetPosition().Y );
+    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( mSegment->GetVertex(0)->GetPosition().X, mSegment->GetVertex(0)->GetPosition().Y );
+    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( mSegment->GetVertex(1)->GetPosition().X, mSegment->GetVertex(1)->GetPosition().Y );
 
     //UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]/segment[x:%f y:%f] -- [x:%f y:%f] - flags : %d"), pt0.x, pt0.y, pt1.x, pt1.y, segpt0.x, segpt0.y, segpt1.x, segpt1.y, iSection->GetFlags() );
     UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]"), pt0.x, pt0.y, pt1.x, pt1.y );

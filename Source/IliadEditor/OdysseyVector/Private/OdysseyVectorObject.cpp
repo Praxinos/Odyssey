@@ -1713,7 +1713,7 @@ FOdysseyVectorObject::MakePaintGroupFromObjects( FOdysseyVectorObject* iParent
 
             for( FOdysseyVectorBucket* bucket : bucketList )
             {
-                FVector2D& bucketCoords = bucket->GetCoords();
+                FVector2D& bucketCoords = bucket->GetPosition();
                 BLPoint bucketWorldCoords = parentWorldMatrix.map_point( bucketCoords.X, bucketCoords.Y );
 
                 // TODO: that's a lot of conversion, kowing that both PickCycle

@@ -86,7 +86,7 @@ FOdysseyVectorHUD::DrawSourceGrid( BLContext* iBLContext )
 FVector2D
 FOdysseyVectorHUD::GetBucketPosition( FOdysseyVectorBucket* iBucket, bool iWorld )
 {
-    FVector2D& bucketCoords = iBucket->GetCoords();
+    FVector2D& bucketCoords = iBucket->GetPosition();
 
     if( iWorld )
     {
@@ -104,7 +104,7 @@ FOdysseyVectorHUD::GetBucketPosition( FOdysseyVectorBucket* iBucket, bool iWorld
 FVector2D
 FOdysseyVectorHUD::GetBucketRadialHandlePosition( FOdysseyVectorBucket* iBucket, bool iWorld )
 {
-    FVector2D radialHandleCoords = iBucket->GetCoords() + iBucket->GetRadialOffset();
+    FVector2D radialHandleCoords = iBucket->GetPosition() + iBucket->GetRadialOffset();
 
     radialHandleCoords.X += iBucket->GetRadialRadius();
 
@@ -124,7 +124,7 @@ FOdysseyVectorHUD::GetBucketRadialHandlePosition( FOdysseyVectorBucket* iBucket,
 FVector2D
 FOdysseyVectorHUD::GetBucketRadialPosition( FOdysseyVectorBucket* iBucket, bool iWorld )
 {
-    FVector2D radialCoords = iBucket->GetCoords() + iBucket->GetRadialOffset();
+    FVector2D radialCoords = iBucket->GetPosition() + iBucket->GetRadialOffset();
 
     if( iWorld )
     {

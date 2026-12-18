@@ -59,10 +59,10 @@ FOdysseyPainterEditorVectorGridToolHUD::Deform()
 void
 FOdysseyPainterEditorVectorGridToolHUD::DeformCell( FGridCell& iCell )
 {
-    FVector2D& p0 = iCell.mNode[0]->GetCoords();
-    FVector2D& p1 = iCell.mNode[1]->GetCoords();
-    FVector2D& p2 = iCell.mNode[2]->GetCoords();
-    FVector2D& p3 = iCell.mNode[3]->GetCoords();
+    FVector2D& p0 = iCell.mNode[0]->GetPosition();
+    FVector2D& p1 = iCell.mNode[1]->GetPosition();
+    FVector2D& p2 = iCell.mNode[2]->GetPosition();
+    FVector2D& p3 = iCell.mNode[3]->GetPosition();
     FVector2D p0p1 = p1 - p0;
     FVector2D p1p2 = p2 - p1;
     FVector2D p3p2 = p2 - p3; // same way as p0p1
@@ -88,7 +88,7 @@ FOdysseyPainterEditorVectorGridToolHUD::DeformCell( FGridCell& iCell )
         worldPt = mSelectionBox.worldMatrix.map_point( newCoords.X, newCoords.Y );
         objectPt = iCell.mPointArray[i].mDeformedObject->GetInverseWorldMatrix().map_point( worldPt.x, worldPt.y );
 
-        iCell.mPointArray[i].mPoint->Set( objectPt.x, objectPt.y );
+        iCell.mPointArray[i].mPoint->SetPosition( objectPt.x, objectPt.y );
     }
 }
 
@@ -274,10 +274,10 @@ FOdysseyPainterEditorVectorGridToolHUD::DrawHUD( const FOdysseyHUDElement::FDraw
 
         for( int i = 0; i < mCellArray.Num(); i++ )
         {
-            FVector2D texCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[0]->GetCoords() ),
-                                       FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[1]->GetCoords() ),
-                                       FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[2]->GetCoords() ),
-                                       FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[3]->GetCoords() ) };
+            FVector2D texCoords[4] = { FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[0]->GetPosition() ),
+                                       FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[1]->GetPosition() ),
+                                       FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[2]->GetPosition() ),
+                                       FOdysseyVector::MapPoint( worldMatrix, mCellArray[i].mNode[3]->GetPosition() ) };
             FVector2D hudCoords[4] = { TextureToHUD( texCoords[0].X, texCoords[0].Y )
                                      , TextureToHUD( texCoords[1].X, texCoords[1].Y )
                                      , TextureToHUD( texCoords[2].X, texCoords[2].Y )
@@ -293,7 +293,7 @@ FOdysseyPainterEditorVectorGridToolHUD::DrawHUD( const FOdysseyHUDElement::FDraw
 
         for( int i = 0; i < mNodeArray.Num(); i++ )
         {
-            FVector2D texCoords = FOdysseyVector::MapPoint( worldMatrix, mNodeArray[i].GetCoords() );
+            FVector2D texCoords = FOdysseyVector::MapPoint( worldMatrix, mNodeArray[i].GetPosition() );
             FVector2D hudCoords = TextureToHUD( texCoords.X, texCoords.Y );
 
             DrawPrimitiveHandle( iParams
@@ -477,7 +477,7 @@ FOdysseyPainterEditorVectorGridToolHUD::MakeNodes()
         {
             uint32 offset = ( i * mNodeCountX ) + j;
 
-            mNodeArray[offset].Set( x, y );
+            mNodeArray[offset].SetPosition( x, y );
 
             x += mCellSizeX;
         }

@@ -26,7 +26,7 @@ typedef struct _FPushedPoint
          point = iPoint;
          distance = iDistance;
          smoothingGuideSegment = iSmoothingGuideSegment;
-         originalCoords = iPoint->GetCoords();
+         originalCoords = iPoint->GetPosition();
      }
 } FPushedPoint;
 

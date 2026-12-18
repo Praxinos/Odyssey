@@ -193,7 +193,7 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandM( const TCHAR* iCom
 
     if( ( iAbsolute == false ) && mLastVertex )
     {
-        referenceCoords = mLastVertex->GetCoords();
+        referenceCoords = mLastVertex->GetPosition();
     }
 
     currentArg = ReadXY( currentArg, absoluteCoords, iAbsolute ? nullptr : &referenceCoords );
@@ -221,7 +221,7 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandC( const TCHAR* iCom
 
     if( ( iAbsolute == false ) && mLastVertex )
     {
-        referenceCoords = mLastVertex->GetCoords();
+        referenceCoords = mLastVertex->GetPosition();
     }
 
     currentArg = ReadXY( currentArg, absoluteCoords1, iAbsolute ? nullptr : &referenceCoords );
@@ -270,12 +270,12 @@ TCHAR* FOdysseyVectorImportSVG::PathProcessAttributeDCommandS( const TCHAR* iCom
     FVector2D absoluteCoords1 = FVector2D::ZeroVector;
     FVector2D absoluteCoords2 = FVector2D::ZeroVector;
     FVector2D absoluteCoords3 = FVector2D::ZeroVector;
-    FVector2D diffCoords = lastHandle ? lastHandle->GetCoords() - mLastVertex->GetCoords()
+    FVector2D diffCoords = lastHandle ? lastHandle->GetPosition() - mLastVertex->GetPosition()
                                           : FVector2D( 0.0f, 0.0f );
 
     if( mLastVertex )
     {
-        referenceCoords = mLastVertex->GetCoords();
+        referenceCoords = mLastVertex->GetPosition();
     }
 
     absoluteCoords1.X = referenceCoords.X - diffCoords.X;

@@ -176,10 +176,10 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDownVector( FOdysseyVectorGroupP
                 FOdysseyVectorHandleSegment* handle1 = cubicSegment->GetHandle(1);
                 FOdysseyVectorVertex* vertex0 = cubicSegment->GetVertex(0);
                 FOdysseyVectorVertex* vertex1 = cubicSegment->GetVertex(1);
-                FVector2D& ctrlPoint0 = handle0->GetCoords();
-                FVector2D& ctrlPoint1 = handle1->GetCoords();
-                FVector2D& point0 = vertex0->GetCoords();
-                FVector2D& point1 = vertex1->GetCoords();
+                FVector2D& ctrlPoint0 = handle0->GetPosition();
+                FVector2D& ctrlPoint1 = handle1->GetPosition();
+                FVector2D& point0 = vertex0->GetPosition();
+                FVector2D& point1 = vertex1->GetPosition();
                 BLPoint worldCtrlPoint0 = pathWorldMatrix.map_point( ctrlPoint0.X, ctrlPoint0.Y );
                 BLPoint worldCtrlPoint1 = pathWorldMatrix.map_point( ctrlPoint1.X, ctrlPoint1.Y );
                 BLPoint worldPoint0 = pathWorldMatrix.map_point( point0.X, point0.Y );
@@ -281,7 +281,7 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDragVector( FOdysseyVectorGroupP
                 BLPoint delta = path->GetInverseWorldMatrix().map_vector( iPointInTexture.deltaPosition.X
                                                                        , iPointInTexture.deltaPosition.Y );
 
-                point->Set( mPushedPointArray[i].originalCoords.X + ( delta.x * ratio )
+                point->SetPosition( mPushedPointArray[i].originalCoords.X + ( delta.x * ratio )
                           , mPushedPointArray[i].originalCoords.Y + ( delta.y * ratio ) );
 
                 mPushedPointArray[i].originalCoords.X = point->GetX();
@@ -303,7 +303,7 @@ UOdysseyPainterEditorVectorPathPushTool::OnMouseDragVector( FOdysseyVectorGroupP
                 BLPoint delta = path->GetInverseWorldMatrix().map_vector( iPointInTexture.deltaPosition.X
                                                                        , iPointInTexture.deltaPosition.Y );
 
-                point->Set( mPushedPointArray[i].originalCoords.X + ( delta.x * ratio )
+                point->SetPosition( mPushedPointArray[i].originalCoords.X + ( delta.x * ratio )
                           , mPushedPointArray[i].originalCoords.Y + ( delta.y * ratio ) );
 
                 mPushedPointArray[i].originalCoords.X = point->GetX();

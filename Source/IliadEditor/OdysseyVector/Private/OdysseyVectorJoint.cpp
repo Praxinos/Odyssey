@@ -135,7 +135,7 @@ FOdysseyVectorJoint::Draw( BLContext* iBLContext
 
         //if( mPolygonCache.Num() == 0 )
         {
-            FVector2D& vertexCoords =  mVertex->GetCoords();
+            FVector2D& vertexCoords =  mVertex->GetPosition();
             BLPoint vertexWorldCoords = worldMatrix.map_point( vertexCoords.X, vertexCoords.Y );
 
             // this is to prevent a thin line between polygons because BLend2D draw them at sub-pixel level and this
@@ -233,7 +233,7 @@ FOdysseyVectorJoint::MakeMiter( FOdysseyVectorSegment* iPrevSegment
                               , const FVector2D& iNextEdgePoint
                               , uint32 iSide )
 {
-    FVector2D& origin = mVertex->GetCoords();
+    FVector2D& origin = mVertex->GetPosition();
     double radius = mVertex->GetRadius();
     double miterLimit = mVertex->GetOwnerAsPath()->GetMiterLimit();
     // needs to be normalized for use in the intersectLine function call
@@ -379,7 +379,7 @@ FOdysseyVectorJoint::MakeRadial( FOdysseyVectorSegment* iPrevSegment
                                , const FVector2D& iNextEdgePoint
                                , uint32 iSide )
 {
-    FVector2D& origin = mVertex->GetCoords();
+    FVector2D& origin = mVertex->GetPosition();
     double radius = mVertex->GetRadius();
     FVector2D perpVec0 = iPrevEdgePoint - origin;
     FVector2D perpVec1 = iNextEdgePoint - origin;
@@ -440,7 +440,7 @@ FOdysseyVectorJoint::MakeLinear( FOdysseyVectorSegment* iPrevSegment
                                , const FVector2D& iNextEdgePoint
                                , uint32 iSide )
 {
-    FVector2D& origin = mVertex->GetCoords();
+    FVector2D& origin = mVertex->GetPosition();
     FVector2D prevPerpendicularVec = iPrevEdgePoint - origin;
     FVector2D nextPerpendicularVec = iNextEdgePoint - origin;
     double radius = mVertex->GetRadius();
@@ -540,7 +540,7 @@ FOdysseyVectorJoint::Make( FOdysseyVectorSegment* iPrevSegment
 void
 FOdysseyVectorJoint::ResetBBox()
 {
-    FVector2D& vertexCoords = mVertex->GetCoords();
+    FVector2D& vertexCoords = mVertex->GetPosition();
     double radius = mVertex->GetRadius();
     double xmin = vertexCoords.X - radius
          , ymin = vertexCoords.Y - radius
@@ -553,7 +553,7 @@ FOdysseyVectorJoint::ResetBBox()
 void
 FOdysseyVectorJoint::UpdateBBox()
 {
-    FVector2D& vertexCoords = mVertex->GetCoords();
+    FVector2D& vertexCoords = mVertex->GetPosition();
     FOdysseyVectorPath* path = mVertex->GetOwnerAsPath();
     double radius = mVertex->GetRadius();
     double xmin = vertexCoords.X - radius

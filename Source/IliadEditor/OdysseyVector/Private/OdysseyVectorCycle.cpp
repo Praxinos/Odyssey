@@ -381,8 +381,8 @@ ShowCycle( TArray<FOdysseyVectorVertex*>& vertexArray
         FOdysseyVectorVertex* vertex0 = segment->GetVertex(0);
         FOdysseyVectorVertex* vertex1 = segment->GetVertex(1);
         FOdysseyVectorObject* owner = vertex0->GetOwner();
-        BLPoint pt0 = owner->GetWorldMatrix().map_point( vertex0->GetCoords().X, vertex0->GetCoords().Y );
-        BLPoint pt1 = owner->GetWorldMatrix().map_point( vertex1->GetCoords().X, vertex1->GetCoords().Y );
+        BLPoint pt0 = owner->GetWorldMatrix().map_point( vertex0->GetPosition().X, vertex0->GetPosition().Y );
+        BLPoint pt1 = owner->GetWorldMatrix().map_point( vertex1->GetPosition().X, vertex1->GetPosition().Y );
 
         UE_LOG(LogTemp,Warning,TEXT("Node: vertex:%p section:%p (%p[x:%f y:%f] -- %p[x:%f y:%f])"), vertexArray[i], sectionArray[i], sectionArray[i]->GetVertex(0), pt0.x, pt0.y, sectionArray[i]->GetVertex(1), pt1.x, pt1.y );
     }
@@ -472,7 +472,7 @@ FOdysseyVectorCycle::Draw( BLContext* iBLContext
                 {
                     FBox2D bbox = mOwner->GetBBox( false, false );
                     FVector2D& radialOffset = bucket->GetRadialOffset();
-                    FVector2D& bucketCoords = bucket->GetCoords();
+                    FVector2D& bucketCoords = bucket->GetPosition();
                     BLGradient radial( BLRadialGradientValues( bucketCoords.X + radialOffset.X
                                                              , bucketCoords.Y + radialOffset.Y
                                                              , bucketCoords.X + radialOffset.X

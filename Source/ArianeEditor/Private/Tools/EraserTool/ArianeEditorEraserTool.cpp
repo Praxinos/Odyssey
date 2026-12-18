@@ -175,9 +175,9 @@ UArianeEditorEraserTool::FWayFragment::GetOtherWayPoint( FWayPoint* WayPoint )
 }
 
 FVector2D
-UArianeEditorEraserTool::ProjectWorldToHUD( FEditorViewportClient* ViewportClient
-                                          , FSceneView* View
-                                          , const FVector& WorldPosition )
+UArianeEditorEraserTool::ProjectWorldToScreen( FEditorViewportClient* ViewportClient
+                                             , FSceneView* View
+                                             , const FVector& WorldPosition )
 {
     FVector2D ScreenCoords;
     FIntRect Rect = FIntRect( 0, 0, ViewportClient->Viewport->GetSizeXY().X, ViewportClient->Viewport->GetSizeXY().Y );
@@ -188,7 +188,7 @@ UArianeEditorEraserTool::ProjectWorldToHUD( FEditorViewportClient* ViewportClien
                               , ScreenCoords
                               , true ); // calc outside view position
 
-    return ScreenToHUD( ViewportClient, ScreenCoords );
+    return ScreenCoords;
 }
 
 void
@@ -200,18 +200,14 @@ UArianeEditorEraserTool::VertexToWaypoint( FEditorViewportClient* ViewportClient
                                          , const TArray<FColor>& Pixels
                                          , TArray<FWayPoint>& OutWayPoints )
 {
-    FVector2D HUDCoords = ProjectWorldToHUD( ViewportClient
-                                           , View
-                                           , WorldTransform.TransformPosition( Vertex->GetPosition() ) );
+    FVector2D ScreenCoords = ProjectWorldToScreen( ViewportClient
+                                                 , View
+                                                 , WorldTransform.TransformPosition( Vertex->GetPosition() ) );
 
-    uint8 AlphaValue = GetAlpha( HUDCoords.X, HUDCoords.Y, Pixels );
+    uint8 AlphaValue = GetAlpha( ScreenCoords.X, ScreenCoords.Y, Pixels );
 
     if( AlphaValue == 0 ) // vertex in dark zone, keep it
     {
-        HUDCoords = ProjectWorldToHUD( ViewportClient
-                                     , View
-                                     , WorldTransform.TransformPosition( Vertex->GetPosition() ) );
-
         OutWayPoints.Emplace( Vertex
                             , T
                             , FWayPoint::OutsideErasureArea
@@ -372,7 +368,7 @@ UArianeEditorEraserTool::GetPathBoundingArea( FEditorViewportClient* ViewportCli
 
     for( uint32 i = 0; i < 8; i++ )
     {
-        Result += ProjectWorldToHUD( ViewportClient, View, PathTransform.TransformPosition( P[i] ) );
+        Result += ProjectWorldToScreen( ViewportClient, View, PathTransform.TransformPosition( P[i] ) );
     }
 
     return Result;
@@ -937,17 +933,17 @@ UArianeEditorEraserTool::EraseChainSegments( FEditorViewportClient* ViewportClie
                     const FArianeSegment::FFractionStep* Step1 = Fraction.Steps[1];
                     FVector WorlCoords0 = WorldTransform.TransformPosition( Step0->Point->GetPosition() ) ;
                     FVector WorlCoords1 = WorldTransform.TransformPosition( Step1->Point->GetPosition() ) ;
-                    FVector2D HUDCoords0 = ProjectWorldToHUD( ViewportClient, View, WorlCoords0 );
-                    FVector2D HUDCoords1 = ProjectWorldToHUD( ViewportClient, View, WorlCoords1 );
+                    FVector2D ScreenCoords0 = ProjectWorldToScreen( ViewportClient, View, WorlCoords0 );
+                    FVector2D ScreenCoords1 = ProjectWorldToScreen( ViewportClient, View, WorlCoords1 );
 
                     TraceLine( Path
                              , Segment
                              , Step0
-                             , HUDCoords0.X
-                             , HUDCoords0.Y
+                             , ScreenCoords0.X
+                             , ScreenCoords0.Y
                              , Step1
-                             , HUDCoords1.X
-                             , HUDCoords1.Y
+                             , ScreenCoords1.X
+                             , ScreenCoords1.Y
                              , Pixels
                              , OutWayPoints
                              , MetaFragmentBuffer
@@ -963,17 +959,17 @@ UArianeEditorEraserTool::EraseChainSegments( FEditorViewportClient* ViewportClie
                     const FArianeSegment::FFractionStep* Step1 = Fraction.Steps[1];
                     FVector WorlCoords0 = WorldTransform.TransformPosition( Step0->Point->GetPosition() ) ;
                     FVector WorlCoords1 = WorldTransform.TransformPosition( Step1->Point->GetPosition() ) ;
-                    FVector2D HUDCoords0 = ProjectWorldToHUD( ViewportClient, View, WorlCoords0 );
-                    FVector2D HUDCoords1 = ProjectWorldToHUD( ViewportClient, View, WorlCoords1 );
+                    FVector2D ScreenCoords0 = ProjectWorldToScreen( ViewportClient, View, WorlCoords0 );
+                    FVector2D ScreenCoords1 = ProjectWorldToScreen( ViewportClient, View, WorlCoords1 );
 
                     TraceLine( Path
                              , Segment
                              , Step1
-                             , HUDCoords1.X
-                             , HUDCoords1.Y
+                             , ScreenCoords1.X
+                             , ScreenCoords1.Y
                              , Step0
-                             , HUDCoords0.X
-                             , HUDCoords0.Y
+                             , ScreenCoords0.X
+                             , ScreenCoords0.Y
                              , Pixels
                              , OutWayPoints
                              , MetaFragmentBuffer
@@ -1172,17 +1168,19 @@ UArianeEditorEraserTool::DrawToolHUD ( FCanvas* HUDCanvas, IToolsContextRenderAP
         if( CanDraw() )
         {
             FVector2D HUDPosition = ScreenToHUD( ViewportClient, MousePosition );
+            float DPIScale = ViewportClient->GetDPIScale();
 
+            // the mask is in screen pixels, the HUD canvas in HUD pixels
             HUDCanvas->DrawTile(
                 0, 0,
-                CanvasRenderTarget->SizeX, CanvasRenderTarget->SizeY,
+                CanvasRenderTarget->SizeX / DPIScale, CanvasRenderTarget->SizeY / DPIScale,
                 0.0f, 0.0f, 1.0f, 1.0f, // UVs
                 FLinearColor::White,
                 CanvasRenderTarget->GetResource(),
                 true
             );
 
-            DrawCircleHUD ( HUDCanvas, ViewportClient, View, HUDPosition, ( double ) Size * 0.5f, HcColor, 1.0f );
+            DrawCircleHUD ( HUDCanvas, ViewportClient, View, HUDPosition, GetRadiusHUD( ViewportClient, View, MousePosition ), HcColor, 1.0f );
         }
     }
 }
@@ -1209,22 +1207,22 @@ UArianeEditorEraserTool::StampBrush( FEditorViewportClient* ViewportClient )
 {
     FTextureRenderTargetResource* RTResource = CanvasRenderTarget->GameThread_GetRenderTargetResource();
     FCanvas Canvas(RTResource, nullptr, GetWorld(), GMaxRHIFeatureLevel);
-    FVector2D HUDMouseRecord0 = ScreenToHUD( ViewportClient, FVector2D( MouseRecords[0] ) );
-    FVector2D HUDMouseRecord1 = ScreenToHUD( ViewportClient, FVector2D( MouseRecords[1] ) );
-    FVector2D DeltaHUDMouse = HUDMouseRecord1 - HUDMouseRecord0;
-    int32 LenSq = ( DeltaHUDMouse.X * DeltaHUDMouse.X ) + ( DeltaHUDMouse.Y * DeltaHUDMouse.Y );
+    FVector2D MouseRecord0 = FVector2D( MouseRecords[0] );
+    FVector2D MouseRecord1 = FVector2D( MouseRecords[1] );
+    FVector2D DeltaMouse = MouseRecord1 - MouseRecord0;
+    int32 LenSq = ( DeltaMouse.X * DeltaMouse.X ) + ( DeltaMouse.Y * DeltaMouse.Y );
     int32 Len = LenSq ? sqrt( LenSq ) : 0;
-    FVector2D StampAt = HUDMouseRecord0;
-    FVector2D Step = Len ? FVector2D( ( double ) DeltaHUDMouse.X / Len
-                                    , ( double ) DeltaHUDMouse.Y / Len )
+    FVector2D StampAt = MouseRecord0;
+    FVector2D Step = Len ? FVector2D( ( double ) DeltaMouse.X / Len
+                                    , ( double ) DeltaMouse.Y / Len )
                          : FVector2D( 0.0f, 0.0f );
     const FVector2D Radius( Size * 0.5 );
 
     // the whole stroke must be covered, not only its end points
-    StrokeBounds += HUDMouseRecord0 - Radius;
-    StrokeBounds += HUDMouseRecord0 + Radius;
-    StrokeBounds += HUDMouseRecord1 - Radius;
-    StrokeBounds += HUDMouseRecord1 + Radius;
+    StrokeBounds += MouseRecord0 - Radius;
+    StrokeBounds += MouseRecord0 + Radius;
+    StrokeBounds += MouseRecord1 - Radius;
+    StrokeBounds += MouseRecord1 + Radius;
 
     for( int32 i = 0; i <= Len; i++ )
     {
@@ -1361,6 +1359,15 @@ UArianeEditorEraserTool::SetRadius( double Radius )
         Size = NewSize;
         UpdateBrush();
     }
+}
+
+double
+UArianeEditorEraserTool::GetRadiusHUD( FEditorViewportClient* ViewportClient
+                                     , FSceneView* View
+                                     , const FVector2D& CenterViewportPosition )
+{
+    // Size is in screen pixels
+    return GetRadius() / ViewportClient->GetDPIScale();
 }
 
 #undef LOCTEXT_NAMESPACE

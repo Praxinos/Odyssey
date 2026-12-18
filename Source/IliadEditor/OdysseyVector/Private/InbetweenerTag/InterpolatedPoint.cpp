@@ -16,7 +16,7 @@ FInterpolatedPoint::FInterpolatedPoint( FOdysseyVectorPoint* iPoint, double iRad
     , mIndex ( iIndex )
     , mU ( 0.0f )
     , mV ( 0.0f )
-    , mOriginalCoords( iPoint->GetCoords() )
+    , mOriginalPosition( iPoint->GetPosition() )
 {
 }
 
@@ -56,9 +56,9 @@ uint32 FInterpolatedPoint::GetMappedQuadIndex()
 }
 
 FVector2D&
-FInterpolatedPoint::GetOriginalCoords()
+FInterpolatedPoint::GetOriginalPosition()
 {
-    return mOriginalCoords;
+    return mOriginalPosition;
 }
 
 FOdysseyVectorPoint*

@@ -131,25 +131,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
         void DrawStructure(  BLContext* iBLContext, const BLRgba32& iStrokeColor, double iStrokeWidth, bool iWorld );
 
         /**
-         * @brief Erase path according to the mask image.
-         * @param iSplit
-         * @param oAddedPathArray array of pointers to added split paths.
-         * @param oAddedVertexArray array of pointers to added vertices.
-         * @param oAddedSegmentArray array of pointers to added segments.
-         * @param oRemovedVertexArray array of pointers to removed vertices.
-         * @param oRemovedSegmentArray array of pointers to removed segments.
-         * @return true if the path is empty, false otherwise.
-         */
-        bool Erase( TArray<FOdysseyVectorObject*>& oAddedPathArray
-                  , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
-                  , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
-                  , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
-                  , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                  , const BLImage& iBLMaskImage
-                  , bool iWholeSection
-                  , bool iSplit );
-
-        /**
          * @brief Get the bounding box enclosing selected vertices
          * @param oBBox the rectangle where to store the result
          * @param iWorld whether or not the box should be in world coordinates.
@@ -446,14 +427,6 @@ class ODYSSEYVECTOR_API FOdysseyVectorPath : public FOdysseyVectorObject
                       , FOdysseyVectorChain& iChain
                       , uint64 iDrawingFlags );
         bool HasErasedSection();
-        void SplitCut( const TArray<FVector2D>& iSelectionPointArray
-                     , TArray<FOdysseyVectorObject*>& oAddedPathArray
-                     , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
-                     , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
-                     , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
-                     , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                     , const BLImage& iBLMaskImage
-                     , bool iSplit );
 
         virtual bool PickShape( const FBox2D &iRoi
                               , const BLImage& iMaskImage ) override;

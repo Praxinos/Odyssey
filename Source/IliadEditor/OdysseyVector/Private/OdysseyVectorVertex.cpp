@@ -75,8 +75,8 @@ FOdysseyVectorVertex::GetMinMaxFromList( TArray<FOdysseyVectorVertex*>& iVertexL
     {
         FOdysseyVectorVertex* firstVertex = iVertexList[0];
         FVector2D firstVertexCoords = iWorld ? FOdysseyVector::MapPoint( firstVertex->GetOwner()->GetWorldMatrix()
-                                                                       , firstVertex->GetCoords() )
-                                             : firstVertex->GetCoords();
+                                                                       , firstVertex->GetPosition() )
+                                             : firstVertex->GetPosition();
 
         oXMin = oXMax = firstVertexCoords.X;
         oYMin = oYMax = firstVertexCoords.Y;
@@ -84,8 +84,8 @@ FOdysseyVectorVertex::GetMinMaxFromList( TArray<FOdysseyVectorVertex*>& iVertexL
         for( FOdysseyVectorVertex* vertex : iVertexList )
         {
             FVector2D vertexCoords = iWorld ? FOdysseyVector::MapPoint( vertex->GetOwner()->GetWorldMatrix()
-                                                                      , vertex->GetCoords() )
-                                            : vertex->GetCoords();
+                                                                      , vertex->GetPosition() )
+                                            : vertex->GetPosition();
 
             if( vertexCoords.X < oXMin ) oXMin = vertexCoords.X;
             if( vertexCoords.Y < oYMin ) oYMin = vertexCoords.Y;
@@ -98,8 +98,8 @@ FOdysseyVectorVertex::GetMinMaxFromList( TArray<FOdysseyVectorVertex*>& iVertexL
                 {
                     FOdysseyVectorHandleSegment* handle = segment->GetHandle( vertex );
                     FVector2D handleCoords = iWorld ? FOdysseyVector::MapPoint( segment->GetOwner()->GetWorldMatrix()
-                                                                              , handle->GetCoords() )
-                                                    : handle->GetCoords();
+                                                                              , handle->GetPosition() )
+                                                    : handle->GetPosition();
 
 
                     if( handleCoords.X < oXMin ) oXMin = handleCoords.X;
@@ -759,11 +759,11 @@ FOdysseyVectorVertex::SetLocked( bool iIsLocked )
 }
 
 void
-FOdysseyVectorVertex::SetCoords( double iX, double iY )
+FOdysseyVectorVertex::SetPosition_Private( double iX, double iY )
 {
     if( ( mFlags & LOCKED ) == 0 )
     {
-        FOdysseyVectorPoint::SetCoords( iX, iY );
+        FOdysseyVectorPoint::SetPosition_Private( iX, iY );
 
         // commented-out: untouched former bbox is needed to update the correct region of the screen
         //mJoint.ResetBBox();
@@ -868,10 +868,10 @@ FOdysseyVectorVertex::GetVectorOnSegment( FOdysseyVectorSegment* iSegment, bool 
 {
     FVector2D vec = FVector2D::ZeroVector;
 
-    vec = ( iSegment->GetVertex(0) == this ) ? iSegment->GetVertex(1)->GetCoords() -
-                                                                       GetCoords()
-                                              :                        GetCoords() -
-                                               iSegment->GetVertex(0)->GetCoords();
+    vec = ( iSegment->GetVertex(0) == this ) ? iSegment->GetVertex(1)->GetPosition() -
+                                                                       GetPosition()
+                                              :                        GetPosition() -
+                                               iSegment->GetVertex(0)->GetPosition();
 
     if( iNormalize && vec.SquaredLength() )
     {
@@ -998,7 +998,7 @@ FOdysseyVectorVertex::AlignHandles( EHandleAlignmentPolicy iHandleAlignmentPolic
                     FOdysseyVectorSegmentCubic* cubicSegment0 = static_cast<FOdysseyVectorSegmentCubic*>( segment0 );
 
                     segment0Handle = cubicSegment0->GetHandle( this );
-                    segment0Vector = segment0Handle->GetCoords() - GetCoords();
+                    segment0Vector = segment0Handle->GetPosition() - GetPosition();
                 }
 
                 if( segment1->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
@@ -1006,7 +1006,7 @@ FOdysseyVectorVertex::AlignHandles( EHandleAlignmentPolicy iHandleAlignmentPolic
                     FOdysseyVectorSegmentCubic* cubicSegment1 = static_cast<FOdysseyVectorSegmentCubic*>( segment1 );
 
                     segment1Handle = cubicSegment1->GetHandle( this );
-                    segment1Vector = segment1Handle->GetCoords() - GetCoords();
+                    segment1Vector = segment1Handle->GetPosition() - GetPosition();
                 }
             break;
 
@@ -1020,14 +1020,14 @@ FOdysseyVectorVertex::AlignHandles( EHandleAlignmentPolicy iHandleAlignmentPolic
         {
             double length0 = segment0Vector.Length();
 
-            segment0Handle->Set( GetCoords() + ( averageVector * length0 ) );
+            segment0Handle->SetPosition( GetPosition() + ( averageVector * length0 ) );
         }
 
         if( segment1Handle )
         {
             double length1 = segment1Vector.Length();
 
-            segment1Handle->Set( GetCoords() - ( averageVector * length1 ) );
+            segment1Handle->SetPosition( GetPosition() - ( averageVector * length1 ) );
         }
     }
 
@@ -1067,7 +1067,7 @@ FOdysseyVectorVertex::GetFlags()
 }
 
 void
-FOdysseyVectorVertex::SetCoordsSilent( FVector2D& iCoords )
+FOdysseyVectorVertex::SetPositionSilent( FVector2D& iCoords )
 {
     mCoords = iCoords;
 }

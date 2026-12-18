@@ -398,22 +398,22 @@ FOdysseyVectorGroupPaint::MakeCanvasPath()
                         , BLPoint( width, height )
                         , BLPoint( 0    , height ) };
 
-        mCanvasVertex[0].Set( pt[0].x, pt[0].y );
-        mCanvasVertex[1].Set( pt[1].x, pt[1].y );
-        mCanvasVertex[2].Set( pt[2].x, pt[2].y );
-        mCanvasVertex[3].Set( pt[3].x, pt[3].y );
+        mCanvasVertex[0].SetPosition( pt[0].x, pt[0].y );
+        mCanvasVertex[1].SetPosition( pt[1].x, pt[1].y );
+        mCanvasVertex[2].SetPosition( pt[2].x, pt[2].y );
+        mCanvasVertex[3].SetPosition( pt[3].x, pt[3].y );
 
-        mCanvasSegment[0].GetHandle(0)->Set( pt[0].x, pt[0].y );
-        mCanvasSegment[0].GetHandle(1)->Set( pt[1].x, pt[1].y );
+        mCanvasSegment[0].GetHandle(0)->SetPosition( pt[0].x, pt[0].y );
+        mCanvasSegment[0].GetHandle(1)->SetPosition( pt[1].x, pt[1].y );
 
-        mCanvasSegment[1].GetHandle(0)->Set( pt[1].x, pt[1].y );
-        mCanvasSegment[1].GetHandle(1)->Set( pt[2].x, pt[2].y );
+        mCanvasSegment[1].GetHandle(0)->SetPosition( pt[1].x, pt[1].y );
+        mCanvasSegment[1].GetHandle(1)->SetPosition( pt[2].x, pt[2].y );
 
-        mCanvasSegment[2].GetHandle(0)->Set( pt[2].x, pt[2].y );
-        mCanvasSegment[2].GetHandle(1)->Set( pt[3].x, pt[3].y );
+        mCanvasSegment[2].GetHandle(0)->SetPosition( pt[2].x, pt[2].y );
+        mCanvasSegment[2].GetHandle(1)->SetPosition( pt[3].x, pt[3].y );
 
-        mCanvasSegment[3].GetHandle(0)->Set( pt[3].x, pt[3].y );
-        mCanvasSegment[3].GetHandle(1)->Set( pt[0].x, pt[0].y );
+        mCanvasSegment[3].GetHandle(0)->SetPosition( pt[3].x, pt[3].y );
+        mCanvasSegment[3].GetHandle(1)->SetPosition( pt[0].x, pt[0].y );
     }
 }
 
@@ -621,8 +621,8 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
     for ( int i = 0; i < segment0FractionCache.Num(); i++ )
     {
         FOdysseyVectorFraction* segment0Poly = &segment0FractionCache[i];
-        FVector2D& segment0P0Coords = segment0Poly->point[0]->GetCoords();
-        FVector2D& segment0P1Coords = segment0Poly->point[1]->GetCoords();
+        FVector2D& segment0P0Coords = segment0Poly->point[0]->GetPosition();
+        FVector2D& segment0P1Coords = segment0Poly->point[1]->GetPosition();
 
         FVector2D segment0PolyVector = ( segment0P1Coords - segment0P0Coords );
         FVector2D segment0PolyVectorInParent = ( segment0Poly->pointCoordsInParent[1] - segment0Poly->pointCoordsInParent[0] );
@@ -644,8 +644,8 @@ FOdysseyVectorGroupPaint::IntersectSegment( FOdysseyVectorSegment* iSegment0
                     // test only once in case of self-intersecting segment
                     || ( ( iSegment0 == iSegment1 ) && ( segment0Poly > segment1Poly ) ) )
                   {
-                    FVector2D& segment1P0Coords = segment1Poly->point[0]->GetCoords();
-                    FVector2D& segment1P1Coords = segment1Poly->point[1]->GetCoords();
+                    FVector2D& segment1P0Coords = segment1Poly->point[0]->GetPosition();
+                    FVector2D& segment1P1Coords = segment1Poly->point[1]->GetPosition();
                     double segment0PolySubT, segment1PolySubT;
 
                     // to speed things up a bit (actually I've found out that it speeds things up by 2 or by 3)
@@ -885,6 +885,18 @@ FOdysseyVectorGroupPaint::GetPathList()
     return mPathList;
 }
 
+FOdysseyVectorPath*
+FOdysseyVectorGroupPaint::GetCanvasPath()
+{
+    return &mCanvasPath;
+}
+
+uint32
+FOdysseyVectorGroupPaint::GetPaintingCode()
+{
+    return mPaintingCode;
+}
+
 TArray<FOdysseyVectorBucket*>&
 FOdysseyVectorGroupPaint::GetBucketList()
 {
@@ -902,10 +914,10 @@ FOdysseyVectorGroupPaint::ApplyMatrix( BLMatrix2D& iMatrix )
 {
     for( FOdysseyVectorBucket* bucket : mBucketList )
     {
-        FVector2D& point = bucket->GetCoords();
+        FVector2D& point = bucket->GetPosition();
         BLPoint localPt = iMatrix.map_point( point.X, point.Y );
 
-        bucket->Set( localPt.x, localPt.y );
+        bucket->SetPosition( localPt.x, localPt.y );
     }
 }
 
@@ -976,7 +988,7 @@ FOdysseyVectorGroupPaint::ApplyBucket( FOdysseyVectorBucket* iBucket )
 {
     for( FOdysseyVectorCycle *cycle : mCycleList )
     {
-        if( cycle->HitTest( iBucket->GetCoords().X, iBucket->GetCoords().Y ) )
+        if( cycle->HitTest( iBucket->GetPosition().X, iBucket->GetPosition().Y ) )
         {
             cycle->SetBucket( iBucket );
 
@@ -1092,8 +1104,8 @@ FOdysseyVectorGroupPaint::UpdateShape( uint32 iUpdateFlags )
                                 for( int i = 0; i < fractionCache.Num(); i++ )
                                 {
                                     FOdysseyVectorFraction* fraction = &fractionCache[i];
-                                    FVector2D& p0Coords = fraction->point[0]->GetCoords();
-                                    FVector2D& p1Coords = fraction->point[1]->GetCoords();
+                                    FVector2D& p0Coords = fraction->point[0]->GetPosition();
+                                    FVector2D& p1Coords = fraction->point[1]->GetPosition();
 
                                     BLPoint lineVertex0 = conversionMatrix.map_point( p0Coords.X, p0Coords.Y );
                                     fraction->pointCoordsInParent[0].X = lineVertex0.x;
@@ -1497,7 +1509,7 @@ FOdysseyVectorGroupPaint::IntersectSegmentWithBuffer( FOdysseyVectorSegment* iSe
 static void
 PrintVertex( FOdysseyVectorVertex* iVertex )
 {
-    BLPoint pt = iVertex->GetOwner()->GetWorldMatrix().map_point( iVertex->GetCoords().X, iVertex->GetCoords().Y );
+    BLPoint pt = iVertex->GetOwner()->GetWorldMatrix().map_point( iVertex->GetPosition().X, iVertex->GetPosition().Y );
 
     UE_LOG(LogTemp,Warning,TEXT("Vertex: [x:%f y:%f]"), pt.x, pt.y);
 }
@@ -1508,10 +1520,10 @@ PrintSection( FOdysseyVectorSection* iSection)
     FOdysseyVectorObject* owner0 = iSection->GetVertex(0)->GetOwner();
     FOdysseyVectorObject* owner1 = iSection->GetVertex(1)->GetOwner();
     FOdysseyVectorSegment* segment = iSection->GetSegment();
-    BLPoint pt0 = owner0->GetWorldMatrix().map_point( iSection->GetVertex(0)->GetCoords().X, iSection->GetVertex(0)->GetCoords().Y );
-    BLPoint pt1 = owner1->GetWorldMatrix().map_point( iSection->GetVertex(1)->GetCoords().X, iSection->GetVertex(1)->GetCoords().Y );
-    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( segment->GetVertex(0)->GetCoords().X, segment->GetVertex(0)->GetCoords().Y );
-    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( segment->GetVertex(1)->GetCoords().X, segment->GetVertex(1)->GetCoords().Y );
+    BLPoint pt0 = owner0->GetWorldMatrix().map_point( iSection->GetVertex(0)->GetPosition().X, iSection->GetVertex(0)->GetPosition().Y );
+    BLPoint pt1 = owner1->GetWorldMatrix().map_point( iSection->GetVertex(1)->GetPosition().X, iSection->GetVertex(1)->GetPosition().Y );
+    BLPoint segpt0 = owner0->GetWorldMatrix().map_point( segment->GetVertex(0)->GetPosition().X, segment->GetVertex(0)->GetPosition().Y );
+    BLPoint segpt1 = owner1->GetWorldMatrix().map_point( segment->GetVertex(1)->GetPosition().X, segment->GetVertex(1)->GetPosition().Y );
 
     //UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]/segment[x:%f y:%f] -- [x:%f y:%f] - flags : %d"), pt0.x, pt0.y, pt1.x, pt1.y, segpt0.x, segpt0.y, segpt1.x, segpt1.y, iSection->GetFlags() );
     UE_LOG(LogTemp,Warning,TEXT("Section: [x:%.8f y:%.8f] -- [x:%.8f y:%.8f]"), pt0.x, pt0.y, pt1.x, pt1.y );
@@ -1526,8 +1538,8 @@ PrintCycle( TArray<FOdysseyVectorVertex*>& vertexArray
     for( int i = 0; i < vertexArray.Num(); i++ )
     {
         FOdysseyVectorSegment* segment = sectionArray[i]->GetSegment();
-        BLPoint pt0 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(0)->GetCoords().X, sectionArray[i]->GetVertex(0)->GetCoords().Y );
-        BLPoint pt1 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(1)->GetCoords().X, sectionArray[i]->GetVertex(1)->GetCoords().Y );
+        BLPoint pt0 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(0)->GetPosition().X, sectionArray[i]->GetVertex(0)->GetPosition().Y );
+        BLPoint pt1 = segment->GetOwnerAsPath()->GetWorldMatrix().map_point( sectionArray[i]->GetVertex(1)->GetPosition().X, sectionArray[i]->GetVertex(1)->GetPosition().Y );
 
         UE_LOG(LogTemp,Warning,TEXT("Node: vertex:%p section:%p (%p[x:%f y:%f] -- %p[x:%f y:%f])"), vertexArray[i], sectionArray[i], sectionArray[i]->GetVertex(0), pt0.x, pt0.y, sectionArray[i]->GetVertex(1), pt1.x, pt1.y );
     }
@@ -1725,8 +1737,8 @@ FOdysseyVectorGroupPaint::SetSegmentBBox( FOdysseyVectorSegment* iSegment
     if( iSegment->HasBaseClass( FOdysseyVectorSegmentExtended::StaticClass() ) )
     {
         FOdysseyVectorSegmentExtended* extendedSegment = static_cast<FOdysseyVectorSegmentExtended*>(iSegment);
-        FVector2D& vertex0Coords = extendedSegment->GetVertex(0)->GetCoords();
-        FVector2D& vertex1Coords = extendedSegment->GetVertex(1)->GetCoords();
+        FVector2D& vertex0Coords = extendedSegment->GetVertex(0)->GetPosition();
+        FVector2D& vertex1Coords = extendedSegment->GetVertex(1)->GetPosition();
         BLPoint p[2] = { iConversionMatrix.map_point( vertex0Coords.X, vertex0Coords.Y )
                        , iConversionMatrix.map_point( vertex1Coords.X, vertex1Coords.Y ) };
         double xmin = ::ULIS::FMath::Min( p[0].x, p[1].x )
@@ -2090,7 +2102,7 @@ FOdysseyVectorGroupPaint::MakeExtendedSegments( FOdysseyVectorVertex* iVertex
                                , { -tangent.Y,  tangent.X }
                                , {  tangent.Y, -tangent.X } };
     FOdysseyVectorObject* vertexOwner = iVertex->GetOwner();
-    FVector2D& vertexCoords = iVertex->GetCoords();
+    FVector2D& vertexCoords = iVertex->GetPosition();
 
     for( uint32 i = 0; i < (uint32) iScheme; i++ )
     {
@@ -2110,8 +2122,8 @@ FOdysseyVectorGroupPaint::MakeExtendedSegments( FOdysseyVectorVertex* iVertex
         for( int j = 0; j < fractionCache.Num(); j++ )
         {
             FOdysseyVectorFraction* fraction = &fractionCache[j];
-            FVector2D& p0Coords = fraction->point[0]->GetCoords();
-            FVector2D& p1Coords = fraction->point[1]->GetCoords();
+            FVector2D& p0Coords = fraction->point[0]->GetPosition();
+            FVector2D& p1Coords = fraction->point[1]->GetPosition();
 
             BLPoint lineVertex0 = iConversionMatrix.map_point( p0Coords.X, p0Coords.Y );
             fraction->pointCoordsInParent[0].X = lineVertex0.x;
@@ -2750,13 +2762,13 @@ FOdysseyVectorGroupPaint::CopyBuckets( FOdysseyVectorGroupPaint* iDestination, b
 
      for( FOdysseyVectorBucket *bucket : mBucketList )
      {
-        FVector2D bucketCoords = bucket->GetCoords();
+        FVector2D bucketCoords = bucket->GetPosition();
         BLPoint destinationBucketPosition = conversionMatrix.map_point( bucketCoords.X, bucketCoords.Y );
         FOdysseyVectorBucket *bucketCopy = new FOdysseyVectorBucket( iDestination, 0.0f, 0.0f, bucket->IsPropagated() );
 
         bucket->Copy( bucketCopy );
 
-        bucketCopy->Set( destinationBucketPosition.x, destinationBucketPosition.y );
+        bucketCopy->SetPosition( destinationBucketPosition.x, destinationBucketPosition.y );
 
         iDestination->AddBucket( bucketCopy );
      }
@@ -2902,7 +2914,7 @@ FOdysseyVectorGroupPaint::PickBucket( TArray<FOdysseyVectorBucket*>& oPickedBuck
 
     for( FOdysseyVectorBucket* bucket : mBucketList )
     {
-        FVector2D& localCoords = bucket->GetCoords();
+        FVector2D& localCoords = bucket->GetPosition();
         // convert bucket coordinates to world coordinates. Easier to detect collision inside the picking circle.
         BLPoint worldCoords = mWorldMatrix.map_point( localCoords.X, localCoords.Y );
         int32 x = (int32) worldCoords.x;
@@ -3041,19 +3053,9 @@ FOdysseyVectorGroupPaint::PickErasedSections( TArray<FOdysseyVectorSection*>& oE
 }
 
 void
-FOdysseyVectorGroupPaint::EraseSections( TArray<FOdysseyVectorObject*>& oAddedPathArray
-                                       , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
-                                       , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
-                                       , TArray<FOdysseyVectorObject*>& oRemovedPathArray
-                                       , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
-                                       , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                                       , const BLImage& iBLMaskImage
-                                       , bool iSplit )
+FOdysseyVectorGroupPaint::MarkErasedSections( const BLImage& InMaskImage )
 {
     TArray<FOdysseyVectorSection*> erasedSectionArray;
-    BLImageData imageData;
-
-    iBLMaskImage.get_data( &imageData );
 
     // first step : relink sections as they were all unlinked after the cycle detection process
     // Note: we don't stitch sections of size 0 here because it disturb the erasing process.
@@ -3068,7 +3070,7 @@ FOdysseyVectorGroupPaint::EraseSections( TArray<FOdysseyVectorObject*>& oAddedPa
 //    }
 
     // first step
-    PickErasedSections( erasedSectionArray, iBLMaskImage );
+    PickErasedSections( erasedSectionArray, InMaskImage );
 
     // second step. Extend erased section array with the neighbour sections until we reach
     // the end of the chain or an intersection
@@ -3083,35 +3085,11 @@ FOdysseyVectorGroupPaint::EraseSections( TArray<FOdysseyVectorObject*>& oAddedPa
             FOdysseyVectorChain::ExtendErasedSection( section->GetSegment()->GetOwnerAsPath(), right );
         }
     }
+}
 
-    // do not use mPathList because it may contains the canvas path
-    for( FOdysseyVectorObject* child : mPathList )
-    {
-        if( child->GetClass() == FOdysseyVectorPath::StaticClass() )
-        {
-            FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>( child );
-
-            // do not erase the canvas path
-            if( path != &mCanvasPath )
-            {
-                if( path->HasErasedSection() )
-                {
-                    if( path->Erase( oAddedPathArray
-                                   , oAddedVertexArray
-                                   , oAddedSegmentArray
-                                   , oRemovedVertexArray
-                                   , oRemovedSegmentArray
-                                   , iBLMaskImage
-                                   , true
-                                   , iSplit ) )
-                    {
-                        oRemovedPathArray.Add( path );
-                    }
-                }
-            }
-        }
-    }
-
+void
+FOdysseyVectorGroupPaint::UnmarkErasedSections()
+{
     // unlink sections again
     for( int i = 0; i < mSectionBuffer.Num(); i++ )
     {
@@ -3123,54 +3101,6 @@ FOdysseyVectorGroupPaint::EraseSections( TArray<FOdysseyVectorObject*>& oAddedPa
 //    {
 //        mGapSectionBuffer[i].Unlink();
 //    }
-
-    // also check paths that were not intersected. If they hit, delete the whole thing.
-    // do not use mPathList because it may contains the canvas path
-    for( FOdysseyVectorObject* child : mChildrenList )
-    {
-        if( child->GetClass() == FOdysseyVectorPath::StaticClass() )
-        {
-            FOdysseyVectorPath* path = static_cast<FOdysseyVectorPath*>( child );
-
-            if( path->GetPaintingCode() != mPaintingCode )
-            {
-                for( FOdysseyVectorChain& chain : path->GetChainArray() )
-                {
-                     // used just for being able to call the EraseSegments()
-                    TArray<FWayFragment> wayFragmentArray;
-                     // used just for being able to call the EraseSegments()
-                    TArray<FWayPoint> wayPointArray;
-
-                    wayPointArray.Reserve( 10 );
-                    wayFragmentArray.Reserve( 10 );
-
-                    if( chain.EraseSegments( &imageData
-                                           , wayPointArray
-                                           , wayFragmentArray ) )
-                    {
-                        for( FOdysseyVectorVertex* vertex : chain.GetVertexArray() )
-                        {
-                            path->RemoveVertex( vertex );
-
-                           oRemovedVertexArray.Add( vertex );
-                        }
-
-                        for( FOdysseyVectorSegment* segment : chain.GetSegmentArray() )
-                        {
-                            path->RemoveSegment( segment );
-
-                            oRemovedSegmentArray.Add( segment );
-                        }
-                    }
-                }
-
-                if( path->GetSegmentList().Num() == 0 )
-                {
-                    oRemovedPathArray.Add( path );
-                }
-            }
-        }
-    }
 }
 
 void
@@ -3204,8 +3134,8 @@ FOdysseyVectorGroupPaint::PickPath( FOdysseyVectorPath* iPath
 
         for( int32 i = 0; i < fractionCache.Num(); i++ )
         {
-            FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
-            FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
+            FVector2D& p0Coords = fractionCache[i].point[0]->GetPosition();
+            FVector2D& p1Coords = fractionCache[i].point[1]->GetPosition();
             FVector2D texP0Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p0Coords.X
                                                                                     , p0Coords.Y ) );
             FVector2D texP1Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p1Coords.X

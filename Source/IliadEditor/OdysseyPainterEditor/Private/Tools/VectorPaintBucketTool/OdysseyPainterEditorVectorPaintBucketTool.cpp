@@ -246,7 +246,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::GetRotationAngle( FOdysseyVectorBuck
     double rotation = iBucket->GetRotation();
     FVector2D bucketVector = FVector2D( cos( rotation ), sin( rotation ) );
     BLPoint pt = inverseMatrix.map_point( iPointInTexture.x, iPointInTexture.y );
-    FVector2D& pivot = iBucket->GetCoords();
+    FVector2D& pivot = iBucket->GetPosition();
     FVector2D ptVector = FVector2D::ZeroVector;
     double angle = 0.0f;
 
@@ -284,7 +284,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
             switch( mPickedArea )
             {
                 case FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_BUCKET :
-                    mPickedBucket->Set( mPickedBucket->GetX() + localVector.x
+                    mPickedBucket->SetPosition( mPickedBucket->GetX() + localVector.x
                                       , mPickedBucket->GetY() + localVector.y );
                 break;
 
@@ -301,7 +301,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::OnMouseDragVector( FOdysseyVectorGro
 
                 case FOdysseyPainterEditorVectorPaintBucketToolHUD::PICK_RADIAL_HANDLE:
                 {
-                    FVector2D radialCoords = mPickedBucket->GetCoords() + mPickedBucket->GetRadialOffset();
+                    FVector2D radialCoords = mPickedBucket->GetPosition() + mPickedBucket->GetRadialOffset();
                     double distance = FVector2D( localPoint.x - radialCoords.X
                                                , localPoint.y - radialCoords.Y ).Length();
 
@@ -775,7 +775,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::PasteBucketParam( FOdysseyVectorBuck
 {
     FOdysseyVectorGroupPaint* scene = iDestinationBucket->GetOwner()->GetScene();
     FOdysseyVectorBucket& sourceBucket = GetCopiedBucket();
-    FVector2D destinationBucketCoords = iDestinationBucket->GetCoords();
+    FVector2D destinationBucketCoords = iDestinationBucket->GetPosition();
 
     // needed for valid GUndo pointer
     GEditor->BeginTransaction(LOCTEXT("vector-paint-bucket-tool.transaction.create-bucket","Paint Bucket"));
@@ -796,7 +796,7 @@ UOdysseyPainterEditorVectorPaintBucketTool::PasteBucketParam( FOdysseyVectorBuck
 
     // we only keep the coords
     // Note: this will invalidate the engine as well.
-    iDestinationBucket->SetCoords( destinationBucketCoords.X, destinationBucketCoords.Y );
+    iDestinationBucket->SetPosition_Private( destinationBucketCoords.X, destinationBucketCoords.Y );
 
     scene->GetLayer()->Update( FOdysseyVectorObject::UPDATE_PAINTGROUPS );
     scene->GetLayer()->RequestRedraw( scene->GetCell(), 0 );

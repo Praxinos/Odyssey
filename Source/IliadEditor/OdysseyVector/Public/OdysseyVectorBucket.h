@@ -169,7 +169,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorBucket : public FOdysseyVectorPoint
          * @param iX x coordinate
          * @param iY y coordinate
          */
-        virtual void SetCoords( double iX, double iY ) override;
+        virtual void SetPosition_Private( double iX, double iY ) override;
 
         /**
          * @brief Set gradient color 0

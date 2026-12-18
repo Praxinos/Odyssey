@@ -63,7 +63,7 @@ FOdysseyVectorSegmentCubic::GetHandleVector( FOdysseyVectorVertex* iVertex, bool
 FVector2D
 FOdysseyVectorSegmentCubic::GetHandleVector( uint32 iHandleID, bool iNormalize )
 {
-    FVector2D vec = GetHandle(iHandleID)->GetCoords() - GetVertex(iHandleID)->GetCoords();
+    FVector2D vec = GetHandle(iHandleID)->GetPosition() - GetVertex(iHandleID)->GetPosition();
 
     if( iNormalize )
     {
@@ -93,8 +93,8 @@ FOdysseyVectorSegmentCubic::Init( FOdysseyVectorVertex* iPoint0
     iPoint0->SetLocked( false );
     iPoint1->SetLocked( false );
 
-    mCtrlPoint[0].Set( iCtrlPoint0x, iCtrlPoint0y );
-    mCtrlPoint[1].Set( iCtrlPoint1x, iCtrlPoint1y );
+    mCtrlPoint[0].SetPosition( iCtrlPoint0x, iCtrlPoint0y );
+    mCtrlPoint[1].SetPosition( iCtrlPoint1x, iCtrlPoint1y );
 
     // restore lock status
     iPoint0->SetLocked( lockStatus[0] );
@@ -124,16 +124,16 @@ FOdysseyVectorSegmentCubic::Smooth( double iLimitAngleInRadians )
     FOdysseyVectorHandleSegment* handle1 = static_cast<FOdysseyVectorHandleSegment*>(GetHandle(1));
     FOdysseyVectorSegmentCubic* neighbour0 = static_cast<FOdysseyVectorSegmentCubic*>(GetVertex(0)->GetOtherSegment( static_cast<FOdysseyVectorSegment*>(this) ));
     FOdysseyVectorSegmentCubic* neighbour1 = static_cast<FOdysseyVectorSegmentCubic*>(GetVertex(1)->GetOtherSegment( static_cast<FOdysseyVectorSegment*>(this) ));
-    FVector2D v0v1 = vertex1->GetCoords() - vertex0->GetCoords();
+    FVector2D v0v1 = vertex1->GetPosition() - vertex0->GetPosition();
     double length = this->GetStraightDistance();
 
     if( neighbour0 )
     {
         uint32_t neighbour0VertexIndex = ( neighbour0->GetVertex(0) == vertex0 ) ? 0 : 1;
-        FVector2D& neighbour0Point = neighbour0->GetVertex(neighbour0VertexIndex)->GetCoords();
-        FVector2D& neighbour0Handle = neighbour0->GetHandle(neighbour0VertexIndex)->GetCoords();
+        FVector2D& neighbour0Point = neighbour0->GetVertex(neighbour0VertexIndex)->GetPosition();
+        FVector2D& neighbour0Handle = neighbour0->GetHandle(neighbour0VertexIndex)->GetPosition();
         FVector2D neighbour0Vec = neighbour0Handle - neighbour0Point;
-        FVector2D handleVec = handle0->GetCoords() - vertex0->GetCoords();
+        FVector2D handleVec = handle0->GetPosition() - vertex0->GetPosition();
 
         if( neighbour0Vec.SquaredLength() && handleVec.SquaredLength() )
         {
@@ -148,7 +148,7 @@ FOdysseyVectorSegmentCubic::Smooth( double iLimitAngleInRadians )
             {
                 double distance = handleVec.Length();
 
-                handle0->Set( vertex0->GetX() - ( neighbour0Vec.X * distance )
+                handle0->SetPosition( vertex0->GetX() - ( neighbour0Vec.X * distance )
                             , vertex0->GetY() - ( neighbour0Vec.Y * distance ) );
             }
         }
@@ -157,10 +157,10 @@ FOdysseyVectorSegmentCubic::Smooth( double iLimitAngleInRadians )
     if( neighbour1 )
     {
         uint32_t neighbour1VertexIndex = ( neighbour1->GetVertex(0) == vertex0 ) ? 0 : 1;
-        FVector2D& neighbour1Point = neighbour1->GetVertex(neighbour1VertexIndex)->GetCoords();
-        FVector2D& neighbour1Handle = neighbour1->GetHandle(neighbour1VertexIndex)->GetCoords();
+        FVector2D& neighbour1Point = neighbour1->GetVertex(neighbour1VertexIndex)->GetPosition();
+        FVector2D& neighbour1Handle = neighbour1->GetHandle(neighbour1VertexIndex)->GetPosition();
         FVector2D neighbour1Vec = neighbour1Handle - neighbour1Point;
-        FVector2D handleVec = handle1->GetCoords() - vertex1->GetCoords();
+        FVector2D handleVec = handle1->GetPosition() - vertex1->GetPosition();
 
         if( neighbour1Vec.SquaredLength() )
         {
@@ -175,7 +175,7 @@ FOdysseyVectorSegmentCubic::Smooth( double iLimitAngleInRadians )
             {
                 double distance = handleVec.Length();
 
-                handle1->Set( vertex1->GetX() - ( neighbour1Vec.X * distance )
+                handle1->SetPosition( vertex1->GetX() - ( neighbour1Vec.X * distance )
                             , vertex1->GetY() - ( neighbour1Vec.Y * distance ) );
             }
         }
@@ -202,10 +202,10 @@ FOdysseyVectorSegmentCubic::GetBezier()
 FVector2D
 FOdysseyVectorSegmentCubic::GetPointAt( double t )
 {
-    FVector2D& point0 = GetVertex(0)->GetCoords();
-    FVector2D& point1 = GetVertex(1)->GetCoords();
-    FVector2D& ctrlPoint0 = GetHandle(0)->GetCoords();
-    FVector2D& ctrlPoint1 = GetHandle(1)->GetCoords();
+    FVector2D& point0 = GetVertex(0)->GetPosition();
+    FVector2D& point1 = GetVertex(1)->GetPosition();
+    FVector2D& ctrlPoint0 = GetHandle(0)->GetPosition();
+    FVector2D& ctrlPoint1 = GetHandle(1)->GetPosition();
     FVector2D pointAt = ::ULIS::CubicBezierPointAtParameter<FVector2D>( point0
                                                                       , ctrlPoint0
                                                                       , ctrlPoint1
@@ -228,10 +228,10 @@ FOdysseyVectorSegmentCubic::GetVectorFromVertex( FOdysseyVectorVertex* iVertex, 
 FVector2D
 FOdysseyVectorSegmentCubic::GetTangentAt( double t, bool iNormalize )
 {
-    FVector2D& point0 = GetVertex(0)->GetCoords();
-    FVector2D& point1 = GetVertex(1)->GetCoords();
-    FVector2D& ctrlPoint0 = GetHandle(0)->GetCoords();
-    FVector2D& ctrlPoint1 = GetHandle(1)->GetCoords();
+    FVector2D& point0 = GetVertex(0)->GetPosition();
+    FVector2D& point1 = GetVertex(1)->GetPosition();
+    FVector2D& ctrlPoint0 = GetHandle(0)->GetPosition();
+    FVector2D& ctrlPoint1 = GetHandle(1)->GetPosition();
     FVector2D tangent = FVector2D::ZeroVector;
 
     // Special case when control point are located at endpoint (tangentequals 0 then).
@@ -346,10 +346,10 @@ FOdysseyVectorSegmentCubic::Pick( double iLocalX
 
 FVector2D FOdysseyVectorSegmentCubic::GetVectorAtEnd( bool iNormalize )
 {
-    FVector2D& point0 = GetVertex(0)->GetCoords();
-    FVector2D& point1 = GetVertex(1)->GetCoords();
-    FVector2D& ctrlPoint0 = GetHandle(0)->GetCoords();
-    FVector2D& ctrlPoint1 = GetHandle(1)->GetCoords();
+    FVector2D& point0 = GetVertex(0)->GetPosition();
+    FVector2D& point1 = GetVertex(1)->GetPosition();
+    FVector2D& ctrlPoint0 = GetHandle(0)->GetPosition();
+    FVector2D& ctrlPoint1 = GetHandle(1)->GetPosition();
     FVector2D vec = ::ULIS::CubicBezierTangentAtParameter<FVector2D>( point0
                                                                     , ctrlPoint0
                                                                     , ctrlPoint1
@@ -370,8 +370,8 @@ FVector2D FOdysseyVectorSegmentCubic::GetVectorAtEnd( bool iNormalize )
 bool
 FOdysseyVectorSegmentCubic::ProximityTest( double iLocalX, double iLocalY, double iDistanceTolerance, double &oSmallestDistance )
 {
-    FVector2D& point0 = GetVertex(0)->GetCoords();
-    FVector2D& point1 = GetVertex(1)->GetCoords();
+    FVector2D& point0 = GetVertex(0)->GetPosition();
+    FVector2D& point1 = GetVertex(1)->GetPosition();
     FVector2D pt = { iLocalX, iLocalY };
     double smallestDistance = DBL_MAX;
     double dist;
@@ -380,8 +380,8 @@ FOdysseyVectorSegmentCubic::ProximityTest( double iLocalX, double iLocalY, doubl
 
     for( int32 i = 0; i < mFractionCache.Num(); i++ )
     {
-        FVector2D& p0Coords = mFractionCache[i].point[0]->GetCoords();
-        FVector2D& p1Coords = mFractionCache[i].point[1]->GetCoords();
+        FVector2D& p0Coords = mFractionCache[i].point[0]->GetPosition();
+        FVector2D& p1Coords = mFractionCache[i].point[1]->GetPosition();
         double t = FOdysseyVector::DistanceToSegment( pt, p0Coords, p1Coords, dist );
 
         if( ( t >= 0.0f ) && ( t <= 1.0f ) )
@@ -434,10 +434,10 @@ FOdysseyVectorSegmentCubic::ProximityTest( double iLocalX, double iLocalY, doubl
 FVector2D
 FOdysseyVectorSegmentCubic::GetVectorAtStart( bool iNormalize )
 {
-    FVector2D& point0 = GetVertex(0)->GetCoords();
-    FVector2D& point1 = GetVertex(1)->GetCoords();
-    FVector2D& ctrlPoint0 = GetHandle(0)->GetCoords();
-    FVector2D& ctrlPoint1 = GetHandle(1)->GetCoords();
+    FVector2D& point0 = GetVertex(0)->GetPosition();
+    FVector2D& point1 = GetVertex(1)->GetPosition();
+    FVector2D& ctrlPoint0 = GetHandle(0)->GetPosition();
+    FVector2D& ctrlPoint1 = GetHandle(1)->GetPosition();
     FVector2D vec = ::ULIS::CubicBezierTangentAtParameter<FVector2D>( point0
                                                                     , ctrlPoint0
                                                                     , ctrlPoint1
@@ -460,10 +460,10 @@ FOdysseyVectorSegmentCubic::Sample( double iFromT
                                   , double iToT
                                   , TArray<FOdysseyVectorVertex*>& oNewVertexArray )
 {
-    FVector2D& point0 = mPoint[0]->GetCoords();
-    FVector2D& point1 = mPoint[1]->GetCoords();
-    FVector2D& ctrlPoint0 = mCtrlPoint[0].GetCoords();
-    FVector2D& ctrlPoint1 = mCtrlPoint[1].GetCoords();
+    FVector2D& point0 = mPoint[0]->GetPosition();
+    FVector2D& point1 = mPoint[1]->GetPosition();
+    FVector2D& ctrlPoint0 = mCtrlPoint[0].GetPosition();
+    FVector2D& ctrlPoint1 = mCtrlPoint[1].GetPosition();
     FVector2D pointAt0 = GetPointAt( iFromT );
     FVector2D pointAt1 = GetPointAt( iToT );
     double fromRadius = GetRadiusAt( iFromT, true );
@@ -471,10 +471,10 @@ FOdysseyVectorSegmentCubic::Sample( double iFromT
     FOdysseyVectorVertex* vertex0 = ( iFromT == 0.0f ) ? static_cast<FOdysseyVectorVertex*>(mPoint[0]) : new FOdysseyVectorVertex( pointAt0.X, pointAt0.Y, fromRadius );
     FOdysseyVectorVertex* vertex1 = ( iToT   == 1.0f ) ? static_cast<FOdysseyVectorVertex*>(mPoint[1]) : new FOdysseyVectorVertex( pointAt1.X, pointAt1.Y, toRadius   );
     FOdysseyVectorSegmentCubic* sampleSegment = new FOdysseyVectorSegmentCubic( mOwner, vertex0, vertex1, true );
-    FVector2D& sampleCtrlPoint0 = sampleSegment->GetHandle(0)->GetCoords();
-    FVector2D& sampleCtrlPoint1 = sampleSegment->GetHandle(1)->GetCoords();
-    FVector2D& samplePoint0 = sampleSegment->GetVertex(0)->GetCoords();
-    FVector2D& samplePoint1 = sampleSegment->GetVertex(1)->GetCoords();
+    FVector2D& sampleCtrlPoint0 = sampleSegment->GetHandle(0)->GetPosition();
+    FVector2D& sampleCtrlPoint1 = sampleSegment->GetHandle(1)->GetPosition();
+    FVector2D& samplePoint0 = sampleSegment->GetVertex(0)->GetPosition();
+    FVector2D& samplePoint1 = sampleSegment->GetVertex(1)->GetPosition();
 
     if( vertex0 != static_cast<FOdysseyVectorVertex*>( mPoint[0]) )
     {
@@ -493,6 +493,50 @@ FOdysseyVectorSegmentCubic::Sample( double iFromT
     ExtractPressureProfile( iFromT, iToT, sampleSegment );
 
     return sampleSegment;
+}
+
+FOdysseyVectorSegmentCubic*
+FOdysseyVectorSegmentCubic::Extract( FOdysseyVectorObject* NewSegmentOwner
+                                   , FOdysseyVectorVertex* NewSegmentVertex0
+                                   , double T0
+                                   , FOdysseyVectorVertex* NewSegmentVertex1
+                                   , double T1 )
+{
+    FVector2D Bezier[4] = { mPoint[0]->GetPosition()
+                          , mCtrlPoint[0].GetPosition()
+                          , mCtrlPoint[1].GetPosition()
+                          , mPoint[1]->GetPosition() };
+
+    ::ULIS::CubicBezierSplitAtParameter<FVector2D>( &Bezier[0]
+                                                  , &Bezier[1]
+                                                  , &Bezier[2]
+                                                  , &Bezier[3]
+                                                  , T1 );
+
+    NewSegmentVertex1->SetPosition( Bezier[3] );
+    NewSegmentVertex1->SetRadius( GetRadiusAt( T1, true ) );
+
+    ::ULIS::CubicBezierInverseSplitAtParameter<FVector2D>( &Bezier[0]
+                                                         , &Bezier[1]
+                                                         , &Bezier[2]
+                                                         , &Bezier[3]
+                                                         , T1 ? ( T0 / T1 ) : 0.0f );
+
+    NewSegmentVertex0->SetPosition( Bezier[0] );
+    NewSegmentVertex0->SetRadius( GetRadiusAt( T0, true ) );
+
+    FOdysseyVectorSegmentCubic* NewSegment = new FOdysseyVectorSegmentCubic( NewSegmentOwner
+                                                                           , NewSegmentVertex0
+                                                                           , Bezier[1].X
+                                                                           , Bezier[1].Y
+                                                                           , Bezier[2].X
+                                                                           , Bezier[2].Y
+                                                                           , NewSegmentVertex1
+                                                                           , true );
+
+    ExtractPressureProfile( T0, T1, NewSegment );
+
+    return NewSegment;
 }
 
 FOdysseyVectorHandleSegment*
@@ -578,10 +622,10 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
                                , TArray<FOdysseyVectorSegment*>& oNewSegmentArray )
 {
     FOdysseyVectorVertex* vertex0 = GetVertex(0);
-    FVector2D& point0 = GetVertex(0)->GetCoords();
-    FVector2D& point1 = GetVertex(1)->GetCoords();
-    FVector2D& ctrlPoint0 = GetHandle(0)->GetCoords();
-    FVector2D& ctrlPoint1 = GetHandle(1)->GetCoords();
+    FVector2D& point0 = GetVertex(0)->GetPosition();
+    FVector2D& point1 = GetVertex(1)->GetPosition();
+    FVector2D& ctrlPoint0 = GetHandle(0)->GetPosition();
+    FVector2D& ctrlPoint1 = GetHandle(1)->GetPosition();
     // we'll have 3 intersections at most and 2 points at tips.
     FOdysseyVectorVertex* pointChain[5] = { vertex0, nullptr, nullptr, nullptr, nullptr };
     double tChain[5] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
@@ -592,8 +636,8 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
     for( int i = 0; i < mFractionCache.Num(); i++ )
     {
         FOdysseyVectorFraction* fraction = &mFractionCache[i];
-        FVector2D& p0Coords = fraction->point[0]->GetCoords();
-        FVector2D& p1Coords = fraction->point[1]->GetCoords();
+        FVector2D& p0Coords = fraction->point[0]->GetPosition();
+        FVector2D& p1Coords = fraction->point[1]->GetPosition();
         double polySubT, interPolySubT;
 
         if ( FOdysseyVector::IntersectSegment( p0Coords
@@ -643,8 +687,8 @@ FOdysseyVectorSegmentCubic::Cut( const FVector2D& linePoint0
 
             ExtractPressureProfile( tChain[i], tChain[n], newSegment );
 
-            FVector2D& newSegmentCtrlPoint0 = newSegment->GetHandle(0)->GetCoords();
-            FVector2D& newSegmentCtrlPoint1 = newSegment->GetHandle(1)->GetCoords();
+            FVector2D& newSegmentCtrlPoint0 = newSegment->GetHandle(0)->GetPosition();
+            FVector2D& newSegmentCtrlPoint1 = newSegment->GetHandle(1)->GetPosition();
             // we ignore the coords of the end points because the parametric value "t"
             // that we obtained when intersecting fractions is not accurate enough to be used
             // to position the points. Plus they were already positionned in the above step
@@ -1321,10 +1365,10 @@ FOdysseyVectorSegmentCubic::Update( uint32 iUpdateFlags )
 
     FOdysseyVectorSegment::Update( iUpdateFlags );
 
-    mBezier[0] = mPoint[0]->GetCoords();
-    mBezier[1] = mCtrlPoint[0].GetCoords();
-    mBezier[2] = mCtrlPoint[1].GetCoords();
-    mBezier[3] = mPoint[1]->GetCoords();
+    mBezier[0] = mPoint[0]->GetPosition();
+    mBezier[1] = mCtrlPoint[0].GetPosition();
+    mBezier[2] = mCtrlPoint[1].GetPosition();
+    mBezier[3] = mPoint[1]->GetPosition();
 
     xmin = ULIS::FMath::Min4<double>( mBezier[0].X
                                     , mBezier[1].X

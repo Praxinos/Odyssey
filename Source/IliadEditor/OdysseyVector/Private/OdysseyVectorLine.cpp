@@ -35,7 +35,7 @@ FOdysseyVectorLine::HasBaseClass( uint32 iBaseClassID )
         return true;
     }
 
-    return FOdysseyVectorPath::HasBaseClass( iBaseClassID );
+    return FOdysseyVectorPrimitive::HasBaseClass( iBaseClassID );
 }
 
 void
@@ -44,12 +44,12 @@ FOdysseyVectorLine::UpdateShape( uint32 iUpdateFlags )
     mCubicVertex[0]->SetRadius( mStrokeWidth );
     mCubicVertex[1]->SetRadius( mStrokeWidth );
 
-    mCubicVertex[0]->Set( 0.0f  , 0.0f    );
-    mCubicVertex[1]->Set( mWidth, mHeight );
+    mCubicVertex[0]->SetPosition( 0.0f  , 0.0f    );
+    mCubicVertex[1]->SetPosition( mWidth, mHeight );
 
     // a Line is a cubic segment with its handles at vertex coordinates
-    mCubicSegment->GetHandle(0)->Set( mCubicVertex[0]->GetCoords() );
-    mCubicSegment->GetHandle(1)->Set( mCubicVertex[1]->GetCoords() );
+    mCubicSegment->GetHandle(0)->SetPosition( mCubicVertex[0]->GetPosition() );
+    mCubicSegment->GetHandle(1)->SetPosition( mCubicVertex[1]->GetPosition() );
 
     //mCubicSegment->Update( nullptr );
     FOdysseyVectorPath::UpdateShape( iUpdateFlags );

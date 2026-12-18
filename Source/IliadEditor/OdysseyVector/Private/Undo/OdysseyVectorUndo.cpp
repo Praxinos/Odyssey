@@ -1299,7 +1299,7 @@ FSnapshotPoint::RecordState( eSnapshotState iStateType )
         {
             if( mSnapshotFlags & FSnapshotFlags::Point::POSITION )
             {
-                requestedState->coords = mPoint->GetCoords();
+                requestedState->coords = mPoint->GetPosition();
             }
 
             requestedState->inited = true;
@@ -1330,7 +1330,7 @@ FSnapshotPoint::LoadState( eSnapshotState iStateType )
     {
         if( mSnapshotFlags & FSnapshotFlags::Point::POSITION )
         {
-            mPoint->Set( requestedState->coords.X, requestedState->coords.Y );
+            mPoint->SetPosition( requestedState->coords.X, requestedState->coords.Y );
         }
     }
 
@@ -1717,8 +1717,8 @@ FSnapshotSegmentCubic::RecordState( eSnapshotState iStateType )
     {
         if( mSnapshotFlags & FSnapshotFlags::Segment::Cubic::HANDLES )
         {
-            requestedState->handleCoords[0] = mCubicSegment->GetHandle(0)->GetCoords();
-            requestedState->handleCoords[1] = mCubicSegment->GetHandle(1)->GetCoords();
+            requestedState->handleCoords[0] = mCubicSegment->GetHandle(0)->GetPosition();
+            requestedState->handleCoords[1] = mCubicSegment->GetHandle(1)->GetPosition();
         }
 
         requestedState->inited = true;
@@ -1748,8 +1748,8 @@ FSnapshotSegmentCubic::LoadState( eSnapshotState iStateType )
     {
         if( mSnapshotFlags & FSnapshotFlags::Segment::Cubic::HANDLES )
         {
-            mCubicSegment->GetHandle(0)->Set( requestedState->handleCoords[0].X, requestedState->handleCoords[0].Y );
-            mCubicSegment->GetHandle(1)->Set( requestedState->handleCoords[1].X, requestedState->handleCoords[1].Y );
+            mCubicSegment->GetHandle(0)->SetPosition( requestedState->handleCoords[0].X, requestedState->handleCoords[0].Y );
+            mCubicSegment->GetHandle(1)->SetPosition( requestedState->handleCoords[1].X, requestedState->handleCoords[1].Y );
         }
 
         return true;

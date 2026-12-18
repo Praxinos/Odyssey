@@ -90,7 +90,7 @@ FOdysseyVectorImportV1::ReadBucket( FOdysseyVectorBucket& iBucket, uint64 iChunk
                     Ar << x;
                     Ar << y;
 
-                    iBucket.Set( x, y );
+                    iBucket.SetPosition( x, y );
                 }
                 break;
 

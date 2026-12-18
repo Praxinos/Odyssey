@@ -468,8 +468,8 @@ FInbetweenerGridARAP::DiscardEmptyQuads( TArray<FInterpolatedPath>& iPathBuffer 
 
             for( FOdysseyVectorFraction& fraction : fractionCache )
             {
-                FVector2D& p0Local = fraction.point[0]->GetCoords();
-                FVector2D& p1Local = fraction.point[1]->GetCoords();
+                FVector2D& p0Local = fraction.point[0]->GetPosition();
+                FVector2D& p1Local = fraction.point[1]->GetPosition();
                 BLPoint pt0 = conversionMatrix.map_point( p0Local.X, p0Local.Y );
                 BLPoint pt1 = conversionMatrix.map_point( p1Local.X, p1Local.Y );
                 double xmin = ::ULIS::FMath::Min( pt0.x, pt1.x );
@@ -488,10 +488,10 @@ FInbetweenerGridARAP::DiscardEmptyQuads( TArray<FInterpolatedPath>& iPathBuffer 
                     FOdysseyVectorVertex* vertex1 = segment->GetVertex(1);
                     FOdysseyVectorHandleSegment* handle0 = segment->GetHandle(0);
                     FOdysseyVectorHandleSegment* handle1 = segment->GetHandle(1);
-                    FVector2D& p0Local = vertex0->GetCoords();
-                    FVector2D& p1Local = handle0->GetCoords();
-                    FVector2D& p2Local = handle1->GetCoords();
-                    FVector2D& p3Local = vertex1->GetCoords();
+                    FVector2D& p0Local = vertex0->GetPosition();
+                    FVector2D& p1Local = handle0->GetPosition();
+                    FVector2D& p2Local = handle1->GetPosition();
+                    FVector2D& p3Local = vertex1->GetPosition();
                     BLPoint pt0 = conversionMatrix.map_point( p0Local.X, p0Local.Y );
                     BLPoint pt1 = conversionMatrix.map_point( p1Local.X, p1Local.Y );
                     BLPoint pt2 = conversionMatrix.map_point( p2Local.X, p2Local.Y );

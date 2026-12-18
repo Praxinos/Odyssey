@@ -102,6 +102,8 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         void CopyBuckets( FOdysseyVectorGroupPaint* iDestination, bool iSwitchSpace );
 
         TArray<FOdysseyVectorPath*>& GetPathList();
+        FOdysseyVectorPath* GetCanvasPath();
+        uint32 GetPaintingCode();
         TArray<FOdysseyVectorBucket*>& GetBucketList();
         TArray<FOdysseyVectorCycle*>& GetCycleList();
         void AddBucket( FOdysseyVectorBucket* iBucket );
@@ -159,14 +161,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorGroupPaint : public FOdysseyVectorGroup
         bool IsRealtime();
         void SetWireframeColor( const FColor& iWireframeColor );
         void SetMonochromeColor( const FColor& iMonochromeColor );
-        void EraseSections( TArray<FOdysseyVectorObject*>& oAddedPathArray
-                          , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
-                          , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
-                          , TArray<FOdysseyVectorObject*>& oRemovedPathArray
-                          , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
-                          , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                          , const BLImage& iBLMaskImage
-                          , bool iSplit );
+        /** @brief Relinks the sections and marks those hit by the mask, extended to the next intersections */
+        void MarkErasedSections( const BLImage& InMaskImage );
+        /** @brief Unlinks the sections again and unmarks them */
+        void UnmarkErasedSections();
 
         void SetMultithreaded( bool iMultithreaded );
         bool IsMultithreaded();

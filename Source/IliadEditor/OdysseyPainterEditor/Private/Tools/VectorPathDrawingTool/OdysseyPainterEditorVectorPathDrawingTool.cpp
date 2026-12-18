@@ -315,7 +315,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseDownVector( FOdysseyVectorGro
 
                 if( Snap )
                 {
-                    FVector2D& localCoords = pickedVertex->GetCoords();
+                    FVector2D& localCoords = pickedVertex->GetPosition();
                     double localRadius = pickedVertex->GetRadius();
                     BLPoint worldCoords = pickedVertex->GetOwner()->GetWorldMatrix().map_point( localCoords.X, localCoords.Y );
 
@@ -511,7 +511,7 @@ UOdysseyPainterEditorVectorPathDrawingTool::OnMouseUpVector( FOdysseyVectorGroup
                                                                                  , vertexWorldCoords.Y );
 
                 // this will snap to the correct location and do nothing in the worst case scenario.
-                newSegment->GetVertex(1)->Set( vertexLocalPoint.x, vertexLocalPoint.y );
+                newSegment->GetVertex(1)->SetPosition( vertexLocalPoint.x, vertexLocalPoint.y );
 
                 // the ending vertex is new, unless the stroke was stitched to the targeted vertex
                 if( newSegment->GetVertex(1) != endingVertex )

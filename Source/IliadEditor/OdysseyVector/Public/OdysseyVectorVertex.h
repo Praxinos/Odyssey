@@ -426,7 +426,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
         void Update( FOdysseyVectorSegment* iPrevSegment, FOdysseyVectorSegment* iSegment, uint32 iUpdateFlags );
 
         // a version that does not invalidate the owner
-        void SetCoordsSilent( FVector2D& iCoords );
+        void SetPositionSilent( FVector2D& iCoords );
         uint32 GetErasedSectionCount( eVertexSectionTypeQuery iQuery
                                     , FOdysseyVectorObject* iOwner
                                     , FOdysseyVectorSegment* iSegment );
@@ -438,7 +438,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorVertex : public FOdysseyVectorPoint
          * @param iX the desired coordinate in the X-axis.
          * @param iY the desired coordinate in the Y-axis.
          */
-        virtual void SetCoords( double iX, double iY ) override;
+        virtual void SetPosition_Private( double iX, double iY ) override;
 
         /**
          * @brief Mark all connected segments for update.

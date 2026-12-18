@@ -30,7 +30,7 @@ typedef struct _FSegmentSubLine
     : point { iPoint0, iPoint1 }
     , t { iT0, iT1 }
     {
-        length = ( iPoint1->GetCoords() - iPoint0->GetCoords() ).Length();
+        length = ( iPoint1->GetPosition() - iPoint0->GetPosition() ).Length();
     }
 } FSegmentSubLine;
 
@@ -224,6 +224,21 @@ class ODYSSEYVECTOR_API FOdysseyVectorSegment : public FOdysseyVectorLink
         virtual FOdysseyVectorSegment* Sample( double iFromT
                                              , double iToT
                                              , TArray<FOdysseyVectorVertex*>& oNewVertexArray ){ return nullptr; };
+
+       /**
+         * @brief Extract the part of this segment between two parameters
+         * @param NewSegmentOwner the owner for the new segment
+         * @param NewSegmentVertex0 the vertex 0 to attach to the new segment, its coords and radius are set
+         * @param T0 parametric value for the endpoint 0
+         * @param NewSegmentVertex1 the vertex 1 to attach to the new segment, its coords and radius are set
+         * @param T1 parametric value for the endpoint 1
+         * @return the newly created segment
+         */
+        virtual FOdysseyVectorSegment* Extract( FOdysseyVectorObject* NewSegmentOwner
+                                              , FOdysseyVectorVertex* NewSegmentVertex0
+                                              , double T0
+                                              , FOdysseyVectorVertex* NewSegmentVertex1
+                                              , double T1 ) { return nullptr; };
 
         FBox2D& GetBBoxInParent();
         void SetBBoxInParent( const FBox2D& iBBoxInParent );

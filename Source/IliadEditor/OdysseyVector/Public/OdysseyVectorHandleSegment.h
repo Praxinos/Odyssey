@@ -51,10 +51,10 @@ class ODYSSEYVECTOR_API FOdysseyVectorHandleSegment : public FOdysseyVectorPoint
         FOdysseyVectorVertex* GetAttachedVertex();
 
         // a version that does not invalidate the owner
-        void SetCoordsSilent( FVector2D& iCoords );
+        void SetPositionSilent( FVector2D& iCoords );
 
     protected:
-        virtual void SetCoords( double iX, double iY ) override;
+        virtual void SetPosition_Private( double iX, double iY ) override;
 
     private:
         FOdysseyVectorSegment* mOwnerSegment;

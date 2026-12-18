@@ -40,7 +40,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPoint
          */
         FOdysseyVectorPoint( double iX, double iY );
 
-        FVector2D& GetCoords();
+        FVector2D& GetPosition();
 
         /**
          * @brief Get the point's coordinate on X axis
@@ -58,14 +58,14 @@ class ODYSSEYVECTOR_API FOdysseyVectorPoint
          * @brief Set the point's coordinate on X & Y axis
          * @param iCoords the desired coordinates of type FVector2D
          */
-        void Set( const FVector2D& iCoords );
+        void SetPosition( const FVector2D& iCoords );
 
         /**
          * @brief Set the point's coordinate on X & Y axis
          * @param iX the desired coordinate on X axis
          * @param iY the desired coordinate on Y axis
          */
-        void Set( double iX, double iY );
+        void SetPosition( double iX, double iY );
 
         /**
          * @brief Set the point's coordinate on X axis
@@ -87,7 +87,7 @@ class ODYSSEYVECTOR_API FOdysseyVectorPoint
          * @param iX the desired coordinate on X axis.
          * @param iY the desired coordinate on Y axis.
          */
-        virtual void SetCoords( double iX, double iY );
+        virtual void SetPosition_Private( double iX, double iY );
 
     protected:
         // DO NOT add other member variables. this class must remain small in footprint

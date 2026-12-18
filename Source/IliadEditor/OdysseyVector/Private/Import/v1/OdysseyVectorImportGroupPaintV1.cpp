@@ -44,7 +44,7 @@ FOdysseyVectorImportV1::ReadBucketEntry( FOdysseyVectorBucket& iBucket, uint64 i
                     Ar << x;
                     Ar << y;
 
-                    iBucket.Set( x, y );
+                    iBucket.SetPosition( x, y );
                 }
                 break;
 

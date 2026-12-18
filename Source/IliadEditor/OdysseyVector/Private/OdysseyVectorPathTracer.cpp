@@ -115,7 +115,7 @@ FOdysseyVectorPathTracer::Flush( FOdysseyVectorVertex* EndVertex )
             CommitBestBezier( CurrentCubicSegment );
 
             // relocate the last vertex at the last entry
-            Vertex1->Set( GetLocalPosition( PointBuffer.Last().Position ) );
+            Vertex1->SetPosition( GetLocalPosition( PointBuffer.Last().Position ) );
             // the stroke ends here: a stroke resumed from this vertex is free to leave it in any direction
             Vertex1->DisableHandleAlignment();
 
@@ -359,10 +359,10 @@ FOdysseyVectorPathTracer::ExportBestBezier( FOdysseyVectorSegmentCubic* CubicSeg
                                , GetLocalPosition( BestBezier.Points[2] )
                                , GetLocalPosition( BestBezier.Points[3] ) };
 
-    CubicSegment->GetVertex(0)->Set( LocalPoints[0] );
-    CubicSegment->GetHandle( 0 )->Set( LocalPoints[1] );
-    CubicSegment->GetHandle( 1 )->Set( LocalPoints[2] );
-    CubicSegment->GetVertex(1)->Set( LocalPoints[3] );
+    CubicSegment->GetVertex(0)->SetPosition( LocalPoints[0] );
+    CubicSegment->GetHandle( 0 )->SetPosition( LocalPoints[1] );
+    CubicSegment->GetHandle( 1 )->SetPosition( LocalPoints[2] );
+    CubicSegment->GetVertex(1)->SetPosition( LocalPoints[3] );
 }
 
 void
@@ -407,8 +407,8 @@ FOdysseyVectorSegmentCubic*
 FOdysseyVectorPathTracer::CreateCubicSegment( FOdysseyVectorVertex* StartingVertex
                                             , FOdysseyVectorVertex* EndingVertex )
 {
-    FVector2D StartingPosition = StartingVertex->GetCoords();
-    FVector2D EndingPosition = EndingVertex->GetCoords();
+    FVector2D StartingPosition = StartingVertex->GetPosition();
+    FVector2D EndingPosition = EndingVertex->GetPosition();
     FOdysseyVectorSegmentCubic* NewCubicSegment = new FOdysseyVectorSegmentCubic( CubicPath
                                                                                 , StartingVertex
                                                                                 , StartingPosition.X
@@ -487,8 +487,8 @@ FOdysseyVectorPathTracer::Trace( FOdysseyVectorVertex* StartingVertex
                     memcpy( BestBezier.Points, CandidateBezier, sizeof( CandidateBezier ) );
 
                     // the live handles follow the fit, so that the tangents of the live segment are right
-                    CurrentCubicSegment->GetHandle( 0 )->Set( GetLocalPosition( CandidateBezier[1] ) );
-                    CurrentCubicSegment->GetHandle( 1 )->Set( GetLocalPosition( CandidateBezier[2] ) );
+                    CurrentCubicSegment->GetHandle( 0 )->SetPosition( GetLocalPosition( CandidateBezier[1] ) );
+                    CurrentCubicSegment->GetHandle( 1 )->SetPosition( GetLocalPosition( CandidateBezier[2] ) );
                 }
 
                 if( bPreviousRecordSmooth )

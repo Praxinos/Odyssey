@@ -273,7 +273,7 @@ UOdysseyPainterEditorVectorGridTool::OnMouseDragVector( FOdysseyVectorGroupPaint
 
                 for( int i = 0; i < nodeArray.Num(); i++ )
                 {
-                    nodeArray[i]->Set( nodeArray[i]->GetX() + spaceDif.x
+                    nodeArray[i]->SetPosition( nodeArray[i]->GetX() + spaceDif.x
                                      , nodeArray[i]->GetY() + spaceDif.y );
                 }
 

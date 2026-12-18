@@ -404,14 +404,14 @@ FOdysseyVectorPath::UpdateShape( uint32 iUpdateFlags )
     // cache BL Path (for drawing structure for example)
     for ( FOdysseyVectorSegment* segment : mSegmentList )
     {
-        FVector2D& point0 = segment->GetVertex(0)->GetCoords();
-        FVector2D& point1 = segment->GetVertex(1)->GetCoords();
+        FVector2D& point0 = segment->GetVertex(0)->GetPosition();
+        FVector2D& point1 = segment->GetVertex(1)->GetPosition();
 
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
-            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetPosition();
+            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetPosition();
 
             mBLPath.move_to( point0.X, point0.Y );
             mBLPath.cubic_to( ctrlPoint0.X
@@ -728,19 +728,19 @@ FOdysseyVectorPath::GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool 
                 FOdysseyVectorSegmentCubic *cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
                 FOdysseyVectorVertex* vertex0 = cubicSegment->GetVertex(0);
                 FOdysseyVectorVertex* vertex1 = cubicSegment->GetVertex(1);
-                FVector2D& point0 = vertex0->GetCoords();
-                FVector2D& point1 = vertex1->GetCoords();
-                FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-                FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+                FVector2D& point0 = vertex0->GetPosition();
+                FVector2D& point1 = vertex1->GetPosition();
+                FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetPosition();
+                FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetPosition();
 
                 if( iVertex == vertex0 )
                 {
                     // this is less computation-heavy
                     FVector2D vec = { ctrlPoint0 - point0 };
-                    /*FVector2D vec =  { CubicBezierTangentAtParameter<FVector2D>( point0.GetCoords()
-                                                                         , ctrlPoint0.GetCoords()
-                                                                         , ctrlPoint1.GetCoords()
-                                                                         , point1.GetCoords()
+                    /*FVector2D vec =  { CubicBezierTangentAtParameter<FVector2D>( point0.GetPosition()
+                                                                         , ctrlPoint0.GetPosition()
+                                                                         , ctrlPoint1.GetPosition()
+                                                                         , point1.GetPosition()
                                                                          , 0.0f ) };*/
 
                     if ( vec.SquaredLength() )
@@ -755,10 +755,10 @@ FOdysseyVectorPath::GetPerpendicularVector( FOdysseyVectorVertex* iVertex, bool 
                 if( iVertex == vertex1 )
                 {
                     FVector2D vec = { point1 - ctrlPoint1 };
-                    /*FVector2D vec =  { CubicBezierTangentAtParameter<FVector2D>( point0.GetCoords()
-                                                                         , ctrlPoint0.GetCoords()
-                                                                         , ctrlPoint1.GetCoords()
-                                                                         , point1.GetCoords()
+                    /*FVector2D vec =  { CubicBezierTangentAtParameter<FVector2D>( point0.GetPosition()
+                                                                         , ctrlPoint0.GetPosition()
+                                                                         , ctrlPoint1.GetPosition()
+                                                                         , point1.GetPosition()
                                                                          , 1.0f ) };*/
 
                     if ( vec.SquaredLength() )
@@ -801,7 +801,7 @@ FOdysseyVectorPath::PickVertex( TArray<FOdysseyVectorVertex*>& oPickedVertexArra
 
     for( FOdysseyVectorVertex* vertex : mVertexList )
     {
-        FVector2D& localCoords = vertex->GetCoords();
+        FVector2D& localCoords = vertex->GetPosition();
         // convert vertex coordinates to world coordinates. Easier to detect collision inside the picking circle.
         BLPoint worldCoords = mWorldMatrix.map_point( localCoords.X, localCoords.Y );
         int32 x = (int32) worldCoords.x;
@@ -877,200 +877,6 @@ FOdysseyVectorPath::Subdivide( TArray<FOdysseyVectorVertex*>& oAddedVertexArray
     }
 }
 
-bool
-FOdysseyVectorPath::Erase( TArray<FOdysseyVectorObject*>& oAddedPathArray
-                         , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
-                         , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
-                         , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
-                         , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                         , const BLImage& iBLMaskImage
-                         , bool iWholeSection
-                         , bool iSplit )
-{
-    uint32 removedSegmentCountBeforeAlter = oRemovedSegmentArray.Num();
-    uint32 removedVertexCountBeforeAlter = oRemovedVertexArray.Num();
-    uint32 addedSegmentCountBeforeAlter = oAddedSegmentArray.Num();
-    uint32 addedVertexCountBeforeAlter = oAddedVertexArray.Num();
-    BLImageData imageData;
-
-    iBLMaskImage.get_data( &imageData );
-
-    for( FOdysseyVectorChain& chain : mChainArray )
-    {
-        TArray<FWayFragment> wayFragmentBuffer;
-        TArray<FWayPoint> wayPointBuffer;
-
-        wayPointBuffer.Reserve( 10 );
-        wayFragmentBuffer.Reserve( 10 );
-
-        // this will return an array of "way points". they are the original
-        // points + the points at a contrast zone (erasure boundary).
-        // it will fill a "way segment" array, which are the segments that
-        // should be created between those way points.
-        // no vertex or segment is allocated in chain.HitMask(). the allocation differs
-        // depending on the spliting mode, so it is the responsibility of EraseNoSplit() and
-        // EraseNoSplit() to allocate new vertices / segments or paths
-        bool hit = iWholeSection ? chain.EraseSections( wayPointBuffer
-                                                      , wayFragmentBuffer )
-                                 : chain.EraseSegments( &imageData
-                                                      , wayPointBuffer
-                                                      , wayFragmentBuffer );
-
-        if( hit )
-        {
-            // proceed now we know we have hit anything
-            // determine which vertices / segments will be deleted and which will be kept
-            // it differs in SPLIT and NOSPLIT modes. SPLIT modes removes only those erased,
-            // split removes all
-            chain.ParseWayPoints( wayPointBuffer
-                                , wayFragmentBuffer
-                                , oAddedPathArray
-                                , oAddedVertexArray
-                                , oAddedSegmentArray
-                                , oRemovedVertexArray
-                                , oRemovedSegmentArray
-                                , iSplit );
-        }
-    }
-
-    for( int i = removedSegmentCountBeforeAlter; i < oRemovedSegmentArray.Num(); i++ )
-    {
-        oRemovedSegmentArray[i]->GetOwnerAsPath()->RemoveSegment( oRemovedSegmentArray[i] );
-    }
-
-    for( int i = removedVertexCountBeforeAlter; i < oRemovedVertexArray.Num(); i++ )
-    {
-        oRemovedVertexArray[i]->GetOwnerAsPath()->RemoveVertex( oRemovedVertexArray[i] );
-    }
-
-    for( int i = addedVertexCountBeforeAlter; i < oAddedVertexArray.Num(); i++ )
-    {
-        oAddedVertexArray[i]->GetOwnerAsPath()->AddVertex( oAddedVertexArray[i] );
-    }
-
-    for( int i = addedSegmentCountBeforeAlter; i < oAddedSegmentArray.Num(); i++ )
-    {
-        oAddedSegmentArray[i]->GetOwnerAsPath()->AddSegment( oAddedSegmentArray[i] );
-    }
-
-    //UE_LOG(LogTemp, Warning, TEXT("Removed Segments: %d"), oRemovedSegmentArray.Num() );
-    //UE_LOG(LogTemp, Warning, TEXT("Removed Vertices: %d"), oRemovedVertexArray.Num() );
-    //UE_LOG(LogTemp, Warning, TEXT("Added Segments: %d"), oAddedVertexArray.Num() );
-    //UE_LOG(LogTemp, Warning, TEXT("Added Vertices: %d"), oAddedSegmentArray.Num() );
-
-    Invalidate( FOdysseyVectorObjectInvalidationFlags().Set(FOdysseyVectorObjectInvalidationFlags::SHAPE)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::COLOR)
-                                                       .Set(FOdysseyVectorObjectInvalidationFlags::TOPOLOGY) );
-
-    // return true if path is empty
-    return ( mVertexList.Num() == 0 ) && ( mSegmentList.Num() == 0 );
-}
-
-void
-FOdysseyVectorPath::SplitCut( const TArray<FVector2D>& iSelectionPointArray
-                            , TArray<FOdysseyVectorObject*>& oAddedPathArray
-                            , TArray<FOdysseyVectorVertex*>& oAddedVertexArray
-                            , TArray<FOdysseyVectorSegment*>& oAddedSegmentArray
-                            , TArray<FOdysseyVectorVertex*>& oRemovedVertexArray
-                            , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
-                            , const BLImage& iBLMaskImage
-                            , bool iSplit )
-{
-    TArray<FOdysseyVectorVertexIntersection::TRecord> TRecordBuffer;
-    TArray<FOdysseyVectorSection> sectionBuffer;
-    TArray<FOdysseyVectorVertexIntersection> intersectionVertexBuffer;
-    uint32 sectionCount = 0;
-
-    for( FOdysseyVectorSegment* segment : mSegmentList )
-    {
-        sectionCount++;
-
-        for( int32 i = 0; i < iSelectionPointArray.Num(); i++ )
-        {
-            uint32 n = ( i + 1 ) % iSelectionPointArray.Num();
-            FVector2D linePoint0 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[i] );
-            FVector2D linePoint1 = FOdysseyVector::MapPoint( mInverseWorldMatrix, iSelectionPointArray[n] );
-
-            for( FOdysseyVectorFraction& fraction : segment->GetFractionCache() )
-            {
-                double line0t, line1t;
-
-                if( FOdysseyVector::IntersectSegment( linePoint0
-                                                    , linePoint1
-                                                    , fraction.point[0]->GetCoords()
-                                                    , fraction.point[1]->GetCoords()
-                                                    , &line0t
-                                                    , &line1t ) )
-                {
-                    double t = fraction.fromT + ( ( fraction.toT - fraction.fromT ) * line1t );
-                    FVector2D coords = segment->GetPointAt( t );
-
-                    // We add 2 separate intersections. // first
-                    TRecordBuffer.Emplace( coords.X, coords.Y, segment, t, nullptr );
-
-                    // second
-                    TRecordBuffer.Emplace( coords.X, coords.Y, segment, t, nullptr );
-
-                    sectionCount += 2;
-                }
-            }
-        }
-    }
-
-    intersectionVertexBuffer.Reserve( TRecordBuffer.Num() );
-
-    for( FOdysseyVectorVertexIntersection::TRecord& record : TRecordBuffer )
-    {
-        intersectionVertexBuffer.Emplace( this
-                                        , record.x
-                                        , record.y
-                                        , record.segment
-                                        , record.segmentT
-                                        , nullptr );
-        // Note: intersectionVertex add an intersection to the segment at construction.
-    }
-
-    sectionBuffer.Reserve( sectionCount );
-
-    for( FOdysseyVectorSegment* segment : mSegmentList )
-    {
-        TArray<FOdysseyVectorIntersection*>& intersectionList = segment->GetIntersectionList();
-        FOdysseyVectorSection* sectionBufferStart = sectionBuffer.GetData() + sectionBuffer.Num();
-        uint32 segmentSectionCount = intersectionList.Num() + 1;
-
-        segment->CreateSections( this
-                               , sectionBuffer
-                               , false
-                               , nullptr );
-
-
-        for( uint32 i = 0; i < segmentSectionCount; i++ )
-        {
-            if( ( i % 2 ) == 1 )
-            {
-                sectionBufferStart[i].SetErased( true );
-            }
-        }
-
-        segment->ClearIntersections( sectionBufferStart, segmentSectionCount );
-    }
-
-    Erase( oAddedPathArray
-         , oAddedVertexArray
-         , oAddedSegmentArray
-         , oRemovedVertexArray
-         , oRemovedSegmentArray
-         , iBLMaskImage
-         , true
-         , true );
-
-    // unlink sections
-    for( FOdysseyVectorSection& section : sectionBuffer )
-    {
-        section.Unlink( false );
-    }
-}
-
 void
 FOdysseyVectorPath::Cut( const FVector2D& iLinePoint0
                        , const FVector2D& iLinePoint1
@@ -1129,7 +935,7 @@ GetStitchingVertex( FOdysseyVectorVertex* iVertex
         // return the nextVertex if it is not marked for deletion. Then it will be stitched with its counterpart, if any.
         if( iPickedVertexArray.Contains( currentVertex ) == false )
         {
-            oHandle = currentSegment->GetHandle( currentVertex )->GetCoords();
+            oHandle = currentSegment->GetHandle( currentVertex )->GetPosition();
 
             return currentVertex;
         }
@@ -1724,7 +1530,7 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
 
     for( FOdysseyVectorVertex* originalVertex : mVertexList )
     {
-        FVector2D originalVertexCoords = originalVertex->GetCoords();
+        FVector2D originalVertexCoords = originalVertex->GetPosition();
         double originalVertexRadius = originalVertex->GetRadius();
         FOdysseyVectorVertex* newVertex;
 
@@ -1759,17 +1565,17 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                 FOdysseyVectorVertex* vertex1 = nullptr;
 
                 pointBuffer.Reserve( originalSegment->GetFractionPointBuffer().Num() + 2 );
-                pointBuffer.Add( originalSegment->GetVertex(0)->GetCoords() );
+                pointBuffer.Add( originalSegment->GetVertex(0)->GetPosition() );
 
                 for( uint32 i = 0; i < fractionCount - 1; i++ )
                 {
                     FOdysseyVectorFraction& fraction = fractionCache[i];
-                    FVector2D fractionPointCoords = fraction.point[1]->GetCoords();
+                    FVector2D fractionPointCoords = fraction.point[1]->GetPosition();
 
                     pointBuffer.Add( fractionPointCoords );
                 }
 
-                pointBuffer.Add( originalSegment->GetVertex(1)->GetCoords() );
+                pointBuffer.Add( originalSegment->GetVertex(1)->GetPosition() );
 
                 FOdysseyVector::FitCurve( pointBuffer
                                         , 4.0f
@@ -1831,8 +1637,8 @@ FOdysseyVectorPath::CopyShape( uint64 iCopyFlags )
                 FOdysseyVectorVertex* vertex1 = static_cast<FOdysseyVectorVertex*>( originalCubicSegment->GetPoint(1) );
                 FOdysseyVectorHandleSegment* originalHandle0 = originalSegment->GetHandle(0);
                 FOdysseyVectorHandleSegment* originalHandle1 = originalSegment->GetHandle(1);
-                FVector2D originalHandle0Coords = originalHandle0->GetCoords();
-                FVector2D originalHandle1Coords = originalHandle1->GetCoords();
+                FVector2D originalHandle0Coords = originalHandle0->GetPosition();
+                FVector2D originalHandle1Coords = originalHandle1->GetPosition();
 
                 FOdysseyVectorSegmentCubic* newCubicSegment = new FOdysseyVectorSegmentCubic( cubicPathCopy
                                                                                             , lookupTable[vertex0]
@@ -1936,13 +1742,13 @@ FOdysseyVectorPath::ApplyMatrix( BLMatrix2D& iMatrix )
 {
     for( FOdysseyVectorVertex* vertex : mVertexList )
     {
-        FVector2D& point = vertex->GetCoords();
+        FVector2D& point = vertex->GetPosition();
         BLPoint localPt = iMatrix.map_point( point.X, point.Y );
         BLPoint localVec = iMatrix.map_vector( 0.70710678118f * vertex->GetRadius()
                                             , 0.70710678118f * vertex->GetRadius() );
         FVector2D vec = { localVec.x, localVec.y };
 
-        vertex->Set( localPt.x, localPt.y );
+        vertex->SetPosition( localPt.x, localPt.y );
         vertex->SetRadius( vec.Length() );
     }
 
@@ -1955,8 +1761,8 @@ FOdysseyVectorPath::ApplyMatrix( BLMatrix2D& iMatrix )
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
-            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetPosition();
+            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetPosition();
             BLPoint localPt0 = iMatrix.map_point( ctrlPoint0.X, ctrlPoint0.Y );
             BLPoint localPt1 = iMatrix.map_point( ctrlPoint1.X, ctrlPoint1.Y );
             bool isAligned0 = cubicSegment->GetVertex(0)->IsHandleAligned();
@@ -1965,8 +1771,8 @@ FOdysseyVectorPath::ApplyMatrix( BLMatrix2D& iMatrix )
             cubicSegment->GetVertex(0)->DisableHandleAlignment();
             cubicSegment->GetVertex(1)->DisableHandleAlignment();
 
-            cubicSegment->GetHandle(0)->Set( localPt0.x, localPt0.y );
-            cubicSegment->GetHandle(1)->Set( localPt1.x, localPt1.y );
+            cubicSegment->GetHandle(0)->SetPosition( localPt0.x, localPt0.y );
+            cubicSegment->GetHandle(1)->SetPosition( localPt1.x, localPt1.y );
 
             if( isAligned0 )
             {
@@ -2016,7 +1822,7 @@ FOdysseyVectorPath::SwitchSpace( FOdysseyVectorObject& iNewSpace )
 
     for( FOdysseyVectorVertex* cubicVertex : mVertexList )
     {
-        FVector2D& point = cubicVertex->GetCoords();
+        FVector2D& point = cubicVertex->GetPosition();
         BLPoint worldPt = mWorldMatrix.map_point( point.X, point.Y );
         BLPoint wordlVec = mWorldMatrix.map_vector( 0.70710678118f * cubicVertex->GetRadius()
                                                  , 0.70710678118f * cubicVertex->GetRadius() );
@@ -2035,8 +1841,8 @@ FOdysseyVectorPath::SwitchSpace( FOdysseyVectorObject& iNewSpace )
         if( segment->GetClass() == FOdysseyVectorSegmentCubic::StaticClass() )
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
-            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetCoords();
-            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetCoords();
+            FVector2D& ctrlPoint0 = cubicSegment->GetHandle(0)->GetPosition();
+            FVector2D& ctrlPoint1 = cubicSegment->GetHandle(1)->GetPosition();
             BLPoint pt;
 
             pt = newSpaceInverseWorldMatrix.map_point( mWorldMatrix.map_point( ctrlPoint0.X, ctrlPoint0.Y ) );
@@ -2065,7 +1871,7 @@ FOdysseyVectorPath::SharpSegments( FOdysseyVectorVertex* iVertex, bool iPreserve
         {
             FOdysseyVectorSegmentCubic* cubicSegment = static_cast<FOdysseyVectorSegmentCubic*>(segment);
 
-            cubicSegment->GetHandle( iVertex )->Set( iVertex->GetX(), iVertex->GetY() );
+            cubicSegment->GetHandle( iVertex )->SetPosition( iVertex->GetX(), iVertex->GetY() );
 
             cubicSegment->Invalidate();
         }
@@ -2118,8 +1924,8 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, FVector2D iPe
 
                     if( iPreserveHandleLength )
                     {
-                        FVector2D& handlePos = cubicSegment->GetHandle(0)->GetCoords();
-                        FVector2D handleVec = handlePos - iVertex->GetCoords();
+                        FVector2D& handlePos = cubicSegment->GetHandle(0)->GetPosition();
+                        FVector2D handleVec = handlePos - iVertex->GetPosition();
 
                         distance = handleVec.Length();
                     }
@@ -2128,7 +1934,7 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, FVector2D iPe
                         distance = cubicSegment->GetStraightDistance() * 0.35f;
                     }
 
-                    cubicSegment->GetHandle(0)->Set( iVertex->GetX() + ( tangentVector.X * distance ),
+                    cubicSegment->GetHandle(0)->SetPosition( iVertex->GetX() + ( tangentVector.X * distance ),
                                                      iVertex->GetY() + ( tangentVector.Y * distance ) );
                 }
 
@@ -2148,8 +1954,8 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, FVector2D iPe
 
                     if( iPreserveHandleLength )
                     {
-                        FVector2D& handlePos = cubicSegment->GetHandle(1)->GetCoords();
-                        FVector2D handleVec = handlePos - iVertex->GetCoords();
+                        FVector2D& handlePos = cubicSegment->GetHandle(1)->GetPosition();
+                        FVector2D handleVec = handlePos - iVertex->GetPosition();
 
                         distance = handleVec.Length();
                     }
@@ -2158,7 +1964,7 @@ FOdysseyVectorPath::SmoothSegments( FOdysseyVectorVertex* iVertex, FVector2D iPe
                         distance = cubicSegment->GetStraightDistance() * 0.35f;
                     }
 
-                    cubicSegment->GetHandle(1)->Set( iVertex->GetX() + ( tangentVector.X * distance ),
+                    cubicSegment->GetHandle(1)->SetPosition( iVertex->GetX() + ( tangentVector.X * distance ),
                                                      iVertex->GetY() + ( tangentVector.Y * distance ) );
                 }
 
@@ -2183,8 +1989,8 @@ FOdysseyVectorPath::PickShape( const FBox2D &iRoi
 
         for( int32 i = 0; i < fractionCache.Num(); i++ )
         {
-            FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
-            FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
+            FVector2D& p0Coords = fractionCache[i].point[0]->GetPosition();
+            FVector2D& p1Coords = fractionCache[i].point[1]->GetPosition();
             FVector2D texP0Coords = FOdysseyVector::MapPoint( mWorldMatrix, FVector2D( p0Coords.X
                                                                                      , p0Coords.Y ) );
             FVector2D texP1Coords = FOdysseyVector::MapPoint( mWorldMatrix, FVector2D( p1Coords.X

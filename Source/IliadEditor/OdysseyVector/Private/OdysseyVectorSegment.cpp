@@ -245,7 +245,7 @@ FOdysseyVectorSegment::GetTangentAt( double t, bool iNormalize )
 FVector2D
 FOdysseyVectorSegment::GetVectorAtStart( bool iNormalize )
 {
-    FVector2D vec = GetVertex(1)->GetCoords() - GetVertex(0)->GetCoords();
+    FVector2D vec = GetVertex(1)->GetPosition() - GetVertex(0)->GetPosition();
 
     if( iNormalize && vec.SquaredLength() )
     {
@@ -289,18 +289,18 @@ FOdysseyVectorSegment::ProjectConstrained( const FVector2D& iPoint
     {
         double distance;
         double t = FOdysseyVector::DistanceToSegmentConstrained( iPoint
-                                                               , fraction.point[0]->GetCoords()
-                                                               , fraction.point[1]->GetCoords()
+                                                               , fraction.point[0]->GetPosition()
+                                                               , fraction.point[1]->GetPosition()
                                                                , distance );
 
         if( distance < minDistance )
         {
-            FVector2D fractionVector = ( fraction.point[1]->GetCoords()
-                                       - fraction.point[0]->GetCoords() );
+            FVector2D fractionVector = ( fraction.point[1]->GetPosition()
+                                       - fraction.point[0]->GetPosition() );
 
             minDistance = distance;
 
-            oProjectedPoint = fraction.point[0]->GetCoords() + ( fractionVector * t );
+            oProjectedPoint = fraction.point[0]->GetPosition() + ( fractionVector * t );
 
             projectedPointT = fraction.fromT + ( ( fraction.toT - fraction.fromT ) * t );
         }
@@ -486,7 +486,7 @@ FOdysseyVectorSegment::Update( uint32 iUpdateFlags )
     // a live segment gets its length from SetFractions
     if( bAutoFractioned )
     {
-        mLength = FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
+        mLength = FVector2D( mPoint[1]->GetPosition() - mPoint[0]->GetPosition() ).Length();
     }
 }
 
@@ -527,8 +527,8 @@ FOdysseyVectorSegment::SetFractions( const TArray<FVector2D>& InFractionPoints
             mFractionPointBuffer.Emplace( InFractionPoints[i].X, InFractionPoints[i].Y );
         }
 
-        GetVertex(0)->Set( InFractionPoints[0].X, InFractionPoints[0].Y );
-        GetVertex(1)->Set( InFractionPoints[LastIndex].X, InFractionPoints[LastIndex].Y );
+        GetVertex(0)->SetPosition( InFractionPoints[0].X, InFractionPoints[0].Y );
+        GetVertex(1)->SetPosition( InFractionPoints[LastIndex].X, InFractionPoints[LastIndex].Y );
 
         mFractionCache.Reserve( LastIndex );
 
@@ -536,7 +536,7 @@ FOdysseyVectorSegment::SetFractions( const TArray<FVector2D>& InFractionPoints
         {
             FOdysseyVectorPoint* Point0 = ( i == 0 ) ? mPoint[0] : &mFractionPointBuffer[i - 1];
             FOdysseyVectorPoint* Point1 = ( i == LastIndex - 1 ) ? mPoint[1] : &mFractionPointBuffer[i];
-            double Length = ( Point1->GetCoords() - Point0->GetCoords() ).Length();
+            double Length = ( Point1->GetPosition() - Point0->GetPosition() ).Length();
 
             mFractionCache.Emplace( Point0, double( i ) / LastIndex, Point1, double( i + 1 ) / LastIndex, Length );
 
@@ -671,7 +671,7 @@ FOdysseyVectorSegment::GetVectorFromVertex( FOdysseyVectorVertex* iVertex, bool 
 double
 FOdysseyVectorSegment::GetLength()
 {
-    //return FVector2D( mPoint[1]->GetCoords() - mPoint[0]->GetCoords() ).Length();
+    //return FVector2D( mPoint[1]->GetPosition() - mPoint[0]->GetPosition() ).Length();
     return mLength;
 }
 

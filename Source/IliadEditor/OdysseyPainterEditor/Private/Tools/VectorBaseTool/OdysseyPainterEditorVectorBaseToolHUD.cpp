@@ -141,7 +141,7 @@ MapPath( FOdysseyVectorPath* iPath
 {
     for( FOdysseyVectorVertex* vertex : iPath->GetVertexList() )
     {
-        FVector2D& coords = vertex->GetCoords();
+        FVector2D& coords = vertex->GetPosition();
         BLPoint worldCoords = iPath->GetWorldMatrix().map_point( coords.X, coords.Y );
         FVector2D screenCoords = FVector2D( worldCoords.x, worldCoords.y );
 
@@ -471,8 +471,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPath( FOdysseyVectorGroup* iSelectio
 
         for( int32 i = 0; i < fractionCache.Num(); i++ )
         {
-            FVector2D& p0Coords = fractionCache[i].point[0]->GetCoords();
-            FVector2D& p1Coords = fractionCache[i].point[1]->GetCoords();
+            FVector2D& p0Coords = fractionCache[i].point[0]->GetPosition();
+            FVector2D& p1Coords = fractionCache[i].point[1]->GetPosition();
             FVector2D texP0Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p0Coords.X
                                                                                     , p0Coords.Y ) );
             FVector2D texP1Coords = FOdysseyVector::MapPoint( worldMatrix, FVector2D( p1Coords.X
@@ -571,7 +571,7 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
         // Pick vertex
         if ( iSelectionFlags & PICK_VERTEX )
         {
-            FVector2D& vertexLocalCoords = vertex->GetCoords();
+            FVector2D& vertexLocalCoords = vertex->GetPosition();
             // convert vertex coordinates to world coordinates. Easier to detect collision inside the picking circle.
             FVector2D vertexWorldCoords = FOdysseyVector::MapPoint( worldMatrix
                                                                   , vertexLocalCoords.X
@@ -622,8 +622,8 @@ FOdysseyPainterEditorVectorBaseToolHUD::PickPathPoints( FOdysseyVectorPath* iPat
             // TODO: hit-test with segment's bounding box.
             FOdysseyVectorHandleSegment* handle0 = segment->GetHandle(0);
             FOdysseyVectorHandleSegment* handle1 = segment->GetHandle(1);
-            FVector2D& handle0LocalCoords = handle0->GetCoords();
-            FVector2D& handle1LocalCoords = handle1->GetCoords();
+            FVector2D& handle0LocalCoords = handle0->GetPosition();
+            FVector2D& handle1LocalCoords = handle1->GetPosition();
             // convert handles coordinates to world coordinates. Easier to detect collision inside
             // the picking circle.
             FVector2D handle0WorldCoords = FOdysseyVector::MapPoint( worldMatrix
@@ -1910,12 +1910,12 @@ FOdysseyPainterEditorVectorBaseToolHUD::DrawCubicSegment( const FOdysseyHUDEleme
                                           , iCubicSegment->GetVertex(1) };
         FOdysseyVectorHandleSegment* handle[2] = { iCubicSegment->GetHandle(0)
                                                  , iCubicSegment->GetHandle(1) };
-        FVector2D texVertex[2] = { FOdysseyVector::MapPoint( worldMatrix, vertex[0]->GetCoords() )
-                                 , FOdysseyVector::MapPoint( worldMatrix, vertex[1]->GetCoords() ) };
+        FVector2D texVertex[2] = { FOdysseyVector::MapPoint( worldMatrix, vertex[0]->GetPosition() )
+                                 , FOdysseyVector::MapPoint( worldMatrix, vertex[1]->GetPosition() ) };
         FVector2D hudVertex[2] = { TextureToHUD( FVector2D( texVertex[0].X, texVertex[0].Y ) )
                                  , TextureToHUD( FVector2D( texVertex[1].X, texVertex[1].Y ) ) };
-        FVector2D texHandle[2] = { FOdysseyVector::MapPoint( worldMatrix, handle[0]->GetCoords() )
-                                 , FOdysseyVector::MapPoint( worldMatrix, handle[1]->GetCoords() ) };
+        FVector2D texHandle[2] = { FOdysseyVector::MapPoint( worldMatrix, handle[0]->GetPosition() )
+                                 , FOdysseyVector::MapPoint( worldMatrix, handle[1]->GetPosition() ) };
         FVector2D hudHandle[2] = { TextureToHUD( FVector2D( texHandle[0].X, texHandle[0].Y ) )
                                  , TextureToHUD( FVector2D( texHandle[1].X, texHandle[1].Y ) ) };
         FVector2D hudFractionP0 = hudVertex[0];

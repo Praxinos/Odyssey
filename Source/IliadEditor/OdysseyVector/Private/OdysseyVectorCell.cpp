@@ -445,8 +445,8 @@ FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
      && ( iVertexB->GetSegmentCount() == 1 )
      && ( iVertexA->GetOwnerAsPath() == iVertexB->GetOwnerAsPath() ) )
     {
-        FVector2D& vertexACoords = iVertexA->GetCoords();
-        FVector2D& vertexBCoords = iVertexB->GetCoords();
+        FVector2D& vertexACoords = iVertexA->GetPosition();
+        FVector2D& vertexBCoords = iVertexB->GetPosition();
         FVector2D averageCoords = ( vertexACoords + vertexBCoords ) * 0.5f;
         double vertexARadius = iVertexA->GetRadius();
         double vertexBRadius = iVertexB->GetRadius();
@@ -469,13 +469,13 @@ FOdysseyVectorCell::Stitch( FOdysseyVectorVertex* iVertexA
                                                                                             ,  knotVertex
                                                                                             ,  nextVertex
                                                                                             ,  true ) };
-            FVector2D vertexAToHandle = vertexASegment->GetHandle( iVertexA  )->GetCoords() - iVertexA->GetCoords();
-            FVector2D vertexBToHandle = vertexBSegment->GetHandle( iVertexB  )->GetCoords() - iVertexB->GetCoords();
+            FVector2D vertexAToHandle = vertexASegment->GetHandle( iVertexA  )->GetPosition() - iVertexA->GetPosition();
+            FVector2D vertexBToHandle = vertexBSegment->GetHandle( iVertexB  )->GetPosition() - iVertexB->GetPosition();
 
-            newCubicSegment[0]->GetHandle(0)->Set( vertexASegment->GetHandle(prevVertex)->GetCoords() );
-            newCubicSegment[0]->GetHandle(1)->Set( knotVertex->GetCoords() + vertexAToHandle );
-            newCubicSegment[1]->GetHandle(0)->Set( knotVertex->GetCoords() + vertexBToHandle );
-            newCubicSegment[1]->GetHandle(1)->Set( vertexBSegment->GetHandle(nextVertex)->GetCoords() );
+            newCubicSegment[0]->GetHandle(0)->SetPosition( vertexASegment->GetHandle(prevVertex)->GetPosition() );
+            newCubicSegment[0]->GetHandle(1)->SetPosition( knotVertex->GetPosition() + vertexAToHandle );
+            newCubicSegment[1]->GetHandle(0)->SetPosition( knotVertex->GetPosition() + vertexBToHandle );
+            newCubicSegment[1]->GetHandle(1)->SetPosition( vertexBSegment->GetHandle(nextVertex)->GetPosition() );
 
             path->RemoveSegment( vertexASegment );
             path->RemoveSegment( vertexBSegment );

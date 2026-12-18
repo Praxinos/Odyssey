@@ -95,7 +95,7 @@ FOdysseyVectorExportV2::WriteBucketPosition( FOdysseyVectorBucket& iBucket, FArc
                             , Ar
                             , [&iBucket](FArchive &Ar) -> void
     {
-        FVector2D position = iBucket.GetCoords();
+        FVector2D position = iBucket.GetPosition();
 
         Ar << position.X;
         Ar << position.Y;

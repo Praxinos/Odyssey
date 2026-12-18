@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseTool.h"
+#include "Tools/VectorBaseTool/OdysseyPainterEditorVectorEraser.h"
 #include <ULIS>
 
 #include "OdysseyPainterEditorVectorEraserTool.generated.h"
@@ -100,6 +101,11 @@ class ODYSSEYPAINTEREDITOR_API UOdysseyPainterEditorVectorEraserTool : public UO
                  , Category=EraserTool
                  , meta = ( Tooltip = "Split Path" ) )
         bool SplitPath;
+
+        UPROPERTY( EditAnywhere
+                 , Category=EraserTool
+                 , meta = ( Tooltip = "What to do with the primitives (ellipse, rectangle, line) hit by the eraser" ) )
+        EOdysseyPainterEditorVectorEraserPrimitiveBehaviour PrimitiveBehaviour;
 
         UPROPERTY( EditAnywhere
                  , Category=EraserTool

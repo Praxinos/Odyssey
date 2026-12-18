@@ -9,6 +9,7 @@
 
 #include "Tools/VectorCutTool/OdysseyPainterEditorVectorCutToolHUD.h"
 #include "Tools/VectorBaseTool/OdysseyPainterEditorVectorBaseToolHUD.h"
+#include "Tools/VectorBaseTool/OdysseyPainterEditorVectorEraser.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorSource.h"
 #include "OdysseyPainterEditorViewportTab.h"
@@ -310,12 +311,15 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
                                             , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                                             , TArray<FOdysseyVectorObject*>& oRemovedObjectArray )
 {
+    FOdysseyPainterEditorVectorEraser Eraser( *mPickHUD->GetMask(), true, EOdysseyPainterEditorVectorEraserPrimitiveBehaviour::ConvertToPath );
+
     FOdysseyVectorObject::Traverse
     ( iScene
     , GetEditor()->GetVectorHUDFlags()
     , [ this
       , iScene
       , &iErasureArea
+      , &Eraser
       , &oAddedObjectArray
       , &oAddedVertexArray
       , &oAddedSegmentArray
@@ -332,14 +336,13 @@ UOdysseyPainterEditorVectorCutTool::CutPaths( FOdysseyVectorGroupPaint* iScene
 
                   if( pathWorldBBox.Intersect( iErasureArea ) )
                   {
-                      if( path->Erase( oAddedObjectArray
-                                      , oAddedVertexArray
-                                      , oAddedSegmentArray
-                                      , oRemovedVertexArray
-                                      , oRemovedSegmentArray
-                                      , *mPickHUD->GetMask()
-                                      , false
-                                      , true ) )
+                      if( Eraser.ErasePath( path
+                                            , oAddedObjectArray
+                                            , oAddedVertexArray
+                                            , oAddedSegmentArray
+                                            , oRemovedVertexArray
+                                            , oRemovedSegmentArray
+                                            , false ) )
                       {
                           oRemovedObjectArray.Add( path );
                       }

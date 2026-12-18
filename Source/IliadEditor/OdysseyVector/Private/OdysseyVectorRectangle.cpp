@@ -45,7 +45,7 @@ FOdysseyVectorRectangle::HasBaseClass( uint32 iBaseClassID )
         return true;
     }
 
-    return FOdysseyVectorPath::HasBaseClass( iBaseClassID );
+    return FOdysseyVectorPrimitive::HasBaseClass( iBaseClassID );
 }
 
 void
@@ -56,22 +56,22 @@ FOdysseyVectorRectangle::UpdateShape( uint32 iUpdateFlags )
     mCubicVertex[2]->SetRadius( mStrokeWidth );
     mCubicVertex[3]->SetRadius( mStrokeWidth );
 
-    mCubicVertex[0]->Set( 0.0f  , 0.0f    );
-    mCubicVertex[1]->Set( mWidth, 0.0f    );
-    mCubicVertex[2]->Set( mWidth, mHeight );
-    mCubicVertex[3]->Set( 0.0f  , mHeight );
+    mCubicVertex[0]->SetPosition( 0.0f  , 0.0f    );
+    mCubicVertex[1]->SetPosition( mWidth, 0.0f    );
+    mCubicVertex[2]->SetPosition( mWidth, mHeight );
+    mCubicVertex[3]->SetPosition( 0.0f  , mHeight );
 
-    mCubicSegment[0]->GetHandle(0)->Set(  mWidth  * 0.25f,  0.0f           );
-    mCubicSegment[0]->GetHandle(1)->Set(  mWidth  * 0.75f,  0.0f           );
+    mCubicSegment[0]->GetHandle(0)->SetPosition(  mWidth  * 0.25f,  0.0f           );
+    mCubicSegment[0]->GetHandle(1)->SetPosition(  mWidth  * 0.75f,  0.0f           );
 
-    mCubicSegment[1]->GetHandle(0)->Set(  mWidth         , mHeight * 0.25f );
-    mCubicSegment[1]->GetHandle(1)->Set(  mWidth         , mHeight * 0.75f );
+    mCubicSegment[1]->GetHandle(0)->SetPosition(  mWidth         , mHeight * 0.25f );
+    mCubicSegment[1]->GetHandle(1)->SetPosition(  mWidth         , mHeight * 0.75f );
 
-    mCubicSegment[2]->GetHandle(0)->Set(  mWidth  * 0.75f,  mHeight        );
-    mCubicSegment[2]->GetHandle(1)->Set(  mWidth  * 0.25f,  mHeight        );
+    mCubicSegment[2]->GetHandle(0)->SetPosition(  mWidth  * 0.75f,  mHeight        );
+    mCubicSegment[2]->GetHandle(1)->SetPosition(  mWidth  * 0.25f,  mHeight        );
 
-    mCubicSegment[3]->GetHandle(0)->Set(  0.0f           , mHeight * 0.75f );
-    mCubicSegment[3]->GetHandle(1)->Set(  0.0f           , mHeight * 0.25f );
+    mCubicSegment[3]->GetHandle(0)->SetPosition(  0.0f           , mHeight * 0.75f );
+    mCubicSegment[3]->GetHandle(1)->SetPosition(  0.0f           , mHeight * 0.25f );
 /*
     mCubicSegment[0]->Update();
     mCubicSegment[1]->Update();

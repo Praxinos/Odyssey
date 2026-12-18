@@ -11,6 +11,7 @@
 #include "Widgets/Layout/SBox.h"
 
 #include "Tools/VectorEraserTool/OdysseyPainterEditorVectorEraserToolHUD.h"
+#include "Tools/VectorBaseTool/OdysseyPainterEditorVectorEraser.h"
 #include "OdysseyMediaVector.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorViewportTab.h"
@@ -33,6 +34,7 @@ UOdysseyPainterEditorVectorEraserTool::UOdysseyPainterEditorVectorEraserTool()
     : UOdysseyPainterEditorVectorBaseTool( MakeShared<FOdysseyPainterEditorVectorEraserToolHUD>( this ), false, true )
     , mEditionMode( eVectorEraserEditionMode::Default )
     , SplitPath( true )
+    , PrimitiveBehaviour( EOdysseyPainterEditorVectorEraserPrimitiveBehaviour::ConvertToPath )
     , Radius( 20.0f )
 {
     mIconStyleSet = FName(TEXT("PainterEditor.ToolsTab.Eraser64"));
@@ -247,6 +249,8 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
           return 0;
       } );
 
+    FOdysseyPainterEditorVectorEraser Eraser( *mEraserHUD->GetMask(), SplitPath, PrimitiveBehaviour );
+
     // proceed
     for( FOdysseyVectorGroupPaint* paintGroup : oPaintGroupArray )
     {
@@ -258,14 +262,13 @@ UOdysseyPainterEditorVectorEraserTool::EraseSections( FOdysseyVectorGroupPaint* 
             // The picking system used in the selection tool e.g works in the Viewport coordinates system
             // and should be the one used here.  Thus the code below should be refactored to use a
             // "viewport mask" to be able to erase objects outside the canvas
-            paintGroup->EraseSections( oAddedObjectArray
-                                     , oAddedVertexArray
-                                     , oAddedSegmentArray
-                                     , oRemovedObjectArray
-                                     , oRemovedVertexArray
-                                     , oRemovedSegmentArray
-                                     , *mEraserHUD->GetMask()
-                                     , SplitPath );
+            Eraser.EraseSections( paintGroup
+                                , oAddedObjectArray
+                                , oAddedVertexArray
+                                , oAddedSegmentArray
+                                , oRemovedObjectArray
+                                , oRemovedVertexArray
+                                , oRemovedSegmentArray );
         }
     }
 
@@ -313,12 +316,15 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
                                                  , TArray<FOdysseyVectorSegment*>& oRemovedSegmentArray
                                                  , TArray<FOdysseyVectorObject*>& oRemovedObjectArray )
 {
+    FOdysseyPainterEditorVectorEraser Eraser( *mEraserHUD->GetMask(), SplitPath, PrimitiveBehaviour );
+
     FOdysseyVectorObject::Traverse
     ( iScene
     , GetEditor()->GetVectorHUDFlags()
     , [ this
       , iScene
       , &iErasureArea
+      , &Eraser
       , &oAddedObjectArray
       , &oAddedVertexArray
       , &oAddedSegmentArray
@@ -341,14 +347,13 @@ UOdysseyPainterEditorVectorEraserTool::ErasePaths( FOdysseyVectorGroupPaint* iSc
                           // The picking system used in the selection tool e.g works in the Viewport coordinates system
                           // and should be the one used here.  Thus the code below should be refactored to use a
                           // "viewport mask" to be able to erase objects outside the canvas
-                          if( path->Erase( oAddedObjectArray
-                                         , oAddedVertexArray
-                                         , oAddedSegmentArray
-                                         , oRemovedVertexArray
-                                         , oRemovedSegmentArray
-                                         , *mEraserHUD->GetMask()
-                                         , false
-                                         , SplitPath ) )
+                          if( Eraser.ErasePath( path
+                                              , oAddedObjectArray
+                                              , oAddedVertexArray
+                                              , oAddedSegmentArray
+                                              , oRemovedVertexArray
+                                              , oRemovedSegmentArray
+                                              , false ) )
                           {
                               oRemovedObjectArray.Add( path );
                           }
@@ -586,6 +591,19 @@ UOdysseyPainterEditorVectorEraserTool::ExtendToolbar( UToolMenu* iToolMenu )
             .Padding(10.f, 0.f, 10.f, 0.f)
             [
                 SNew(SOdysseySinglePropertyView, this, GET_MEMBER_NAME_CHECKED( UOdysseyPainterEditorVectorEraserTool, SplitPath ), FSinglePropertyParams())
+                .InnerPadding(10.f)
+            ],
+            FText()
+        )
+    );
+
+    section.AddEntry(
+        FToolMenuEntry::InitWidget(
+            NAME_None,
+            SNew(SBox)
+            .Padding(10.f, 0.f, 10.f, 0.f)
+            [
+                SNew(SOdysseySinglePropertyView, this, GET_MEMBER_NAME_CHECKED( UOdysseyPainterEditorVectorEraserTool, PrimitiveBehaviour ), FSinglePropertyParams())
                 .InnerPadding(10.f)
             ],
             FText()
