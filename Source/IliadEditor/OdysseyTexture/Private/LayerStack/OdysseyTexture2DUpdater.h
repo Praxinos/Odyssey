@@ -92,15 +92,20 @@ public:
     /** Renders the changed areas into the texture now: its displayed pixels while it is edited, its source otherwise. */
     void Update();
 
-    /** Returns true while the updater holds the render target the node is rendered into. For tests. */
-    bool HasRenderTarget() const;
-
     //~ Begin FTickableEditorObject interface
     /** Uploads the displayed pixels when asked, and updates the texture when the update mode is OnTick. */
     virtual void Tick(float DeltaTime) override;
     /** Returns the stat the ticks of the updaters are counted under. */
     virtual TStatId GetStatId() const override;
     //~ End FTickableEditorObject interface
+
+public:
+    //~ Begin Access for the automation tests only: nothing else must call these functions
+
+    /** Returns true while the updater holds the render target the node is rendered into. For the automation tests only. */
+    bool HasRenderTarget() const;
+
+    //~ End Access for the automation tests only
 
 private:
     /** Creates the render target when missing, and gives it the compositing format and the size of the texture. */

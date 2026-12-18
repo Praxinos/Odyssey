@@ -16,23 +16,13 @@
 #include "OdysseyTextureLayerFolder.h"
 #include "OdysseyTextureLayerImageRaster.h"
 #include "OdysseyTextureLayerStack.h"
-#include "OdysseyTextureTestUtils.h"
+#include "Tests/OdysseyTextureTestUtils.h"
 
 namespace Odyssey::RenderContextTests
 {
 namespace TextureTests = Odyssey::TextureTests;
 constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 constexpr float Tolerance = 0.001f;
-
-/** A render function filling the destination area with a color. */
-IOdysseyTextureRenderingAbility::FRenderFunction Solid(FLinearColor Color)
-{
-    return [Color](FRDGBuilder& Graph, EShaderPlatform, FRDGTextureRef Target,
-        const FIntRect&, const FIntRect& Destination, const FMatrix&) -> void
-    {
-        AddClearRenderTargetPass(Graph, Target, Color, Destination);
-    };
-}
 
 /** Renders a node through Render_GameThread() with an optional context, and reads the whole canvas back. */
 TArray<FLinearColor> ReadAs(IOdysseyTextureRenderingAbility* Renderer, EOdysseyRenderingType Type, const FOdysseyRenderContext* Context)
@@ -84,6 +74,39 @@ FOdysseyLayerStackRenderContext& AddLayerContext(FOdysseyRenderContext& Context)
     FOdysseyLayerStackRenderContext& LayerContext = Context.FindOrAddExtension<FOdysseyLayerStackRenderContext>();
     LayerContext.bUseDisplayOnlyCurrentLayer = false;
     return LayerContext;
+}
+
+/** A pattern stack, its document render, and a context replacing the render of its raster layer with opaque red. */
+struct FReplacedLayerFixture
+{
+    /** The texture, the raster layer and the layer stack. */
+    FStackFixture Stack;
+    /** The rendering id of the raster layer: the key of its override in the context. */
+    FGuid LayerId;
+    /** The render of the stack without context. */
+    TArray<FLinearColor> Document;
+    /** The context holding the layer stack extension and the red render replacement of the raster layer. */
+    FOdysseyRenderContext Context;
+};
+
+/**
+ * Fills a fixture with a pattern stack, its document render and a context replacing the render of its raster layer with opaque red.
+ * @return False, after reporting it to the test, when the document does not render the whole canvas.
+ */
+bool FillReplacedLayerFixture(FAutomationTestBase& Test, FReplacedLayerFixture& OutFixture)
+{
+    OutFixture.Stack = MakeStack();
+    OutFixture.LayerId = OutFixture.Stack.Layer->GetRenderingId();
+    OutFixture.Document = Read(OutFixture.Stack.Stack, nullptr);
+    if (!Test.TestEqual(TEXT("The document renders the whole canvas"), OutFixture.Document.Num(), TextureTests::PatternWidth * TextureTests::PatternHeight))
+    {
+        return false;
+    }
+
+    AddLayerContext(OutFixture.Context);
+    FOdysseyRenderOverride& Override = OutFixture.Context.Overrides.FindOrAdd(OutFixture.LayerId);
+    Override.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
+    return true;
 }
 
 /** A folder above the raster layer of the fixture, holding a raster layer. */
@@ -141,7 +164,8 @@ bool CheckChannels(FAutomationTestBase& Test, const FString& What, TConstArrayVi
 }
 
 // Guards the hand-written FOdysseyLayerStackRenderContext::Clone(), which copies each member by name. The generic copy of
-// FOdysseyRenderContext is covered by Odyssey.Rendering.Context.Copy (OdysseyAnimationEditor). To move to OdysseyLayerStack.
+// FOdysseyRenderContext is covered by Odyssey.Rendering.Context.CopyKeepsValues and
+// Odyssey.Rendering.Context.CopyLeavesOriginalUnchanged (OdysseyAnimationEditor). To move to OdysseyLayerStack.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextCopyTest, "Odyssey.Texture.RenderContext.LayerStackExtensionClones", Odyssey::RenderContextTests::Flags)
 
 /** A copied context holds a copy of every member of the layer stack extension, and changing the copy leaves the original as it is. */
@@ -193,7 +217,7 @@ bool FOdysseyTextureRenderContextOpacityTest::RunTest(const FString& Parameters)
     FOdysseyLayerStackRenderContext& LayerContext = AddLayerContext(Context);
     LayerContext.Overrides.FindOrAdd(LayerId).Opacity = 0.5f;
     FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+    LayerOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
 
     // Red at half opacity over nothing: the red channel depends on whether the result is premultiplied, the others do not.
     const TArray<FLinearColor> Pixels = Read(Fixture.Stack, &Context);
@@ -202,40 +226,49 @@ bool FOdysseyTextureRenderContextOpacityTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextClearedOverrideTest, "Odyssey.Texture.RenderContext.ClearedOverrideRestoresDocument", Odyssey::RenderContextTests::Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextResetOverrideTest, "Odyssey.Texture.RenderContext.ResetOverrideRestoresDocument", Odyssey::RenderContextTests::Flags)
 
-/** Once its override is cleared, by resetting its callbacks and settings or by removing it, a layer renders the document again. */
-bool FOdysseyTextureRenderContextClearedOverrideTest::RunTest(const FString& Parameters)
+/** Once the callbacks and the settings of its override are reset, a layer renders the document again. */
+bool FOdysseyTextureRenderContextResetOverrideTest::RunTest(const FString& Parameters)
 {
     using namespace Odyssey::RenderContextTests;
-    FStackFixture Fixture = MakeStack();
-    const FGuid Id = Fixture.Layer->GetRenderingId();
-    const TArray<FLinearColor> Document = Read(Fixture.Stack, nullptr);
-    if (!TestEqual(TEXT("The document renders the whole canvas"), Document.Num(), TextureTests::PatternWidth * TextureTests::PatternHeight))
+    FReplacedLayerFixture Fixture;
+    if (!FillReplacedLayerFixture(*this, Fixture))
     {
         return false;
     }
 
-    FOdysseyRenderContext Context;
-    FOdysseyLayerStackRenderContext& LayerContext = AddLayerContext(Context);
-    FOdysseyRenderOverride& Override = Context.Overrides.FindOrAdd(Id);
-    Override.RenderReplacement = Solid(FLinearColor::Red);
-    LayerContext.Overrides.FindOrAdd(Id).Opacity = 0.5f;
-    const TArray<FLinearColor> Overridden = Read(Fixture.Stack, &Context);
+    FOdysseyLayerStackRenderContext& LayerContext = AddLayerContext(Fixture.Context);
+    FOdysseyLayerPropertiesOverride& LayerOverride = LayerContext.Overrides.FindOrAdd(Fixture.LayerId);
+    LayerOverride.Opacity = 0.5f;
+    // Red at half opacity over nothing: the red channel depends on whether the result is premultiplied, the others do not.
+    const TArray<FLinearColor> Overridden = Read(Fixture.Stack.Stack, &Fixture.Context);
     CheckChannels(*this, TEXT("The override applies"), Overridden, {}, 0.0f, 0.0f, 0.5f);
-    FOdysseyRenderOverride& ResetOverride = Context.Overrides.FindOrAdd(Id);
+    FOdysseyRenderOverride& ResetOverride = Fixture.Context.Overrides.FindOrAdd(Fixture.LayerId);
     ResetOverride.RenderReplacement = {};
-    LayerContext.Overrides.FindOrAdd(Id).Opacity.Reset();
-    const TArray<FLinearColor> ResetPixels = Read(Fixture.Stack, &Context);
-    TextureTests::ComparePixels(*this, TEXT("Resetting the override restores the document pixels"), Document, ResetPixels, Tolerance);
+    LayerOverride.Opacity.Reset();
+    const TArray<FLinearColor> ResetPixels = Read(Fixture.Stack.Stack, &Fixture.Context);
+    TextureTests::ComparePixels(*this, TEXT("Resetting the override restores the document pixels"), Fixture.Document, ResetPixels, Tolerance);
+    return true;
+}
 
-    FOdysseyRenderOverride& ReappliedOverride = Context.Overrides.FindOrAdd(Id);
-    ReappliedOverride.RenderReplacement = Solid(FLinearColor::Red);
-    const TArray<FLinearColor> OverriddenAgain = Read(Fixture.Stack, &Context);
-    TextureTests::CheckUniform(*this, TEXT("The override applies again"), OverriddenAgain, FLinearColor::Red, Tolerance);
-    Context.Overrides.Remove(Id);
-    const TArray<FLinearColor> Removed = Read(Fixture.Stack, &Context);
-    TextureTests::ComparePixels(*this, TEXT("Removing the override restores the document pixels"), Document, Removed, Tolerance);
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextRemovedOverrideTest, "Odyssey.Texture.RenderContext.RemovedOverrideRestoresDocument", Odyssey::RenderContextTests::Flags)
+
+/** Once its override is removed from the context, a layer renders the document again. */
+bool FOdysseyTextureRenderContextRemovedOverrideTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RenderContextTests;
+    FReplacedLayerFixture Fixture;
+    if (!FillReplacedLayerFixture(*this, Fixture))
+    {
+        return false;
+    }
+
+    const TArray<FLinearColor> Overridden = Read(Fixture.Stack.Stack, &Fixture.Context);
+    TextureTests::CheckUniform(*this, TEXT("The override applies"), Overridden, FLinearColor::Red, Tolerance);
+    Fixture.Context.Overrides.Remove(Fixture.LayerId);
+    const TArray<FLinearColor> Removed = Read(Fixture.Stack.Stack, &Fixture.Context);
+    TextureTests::ComparePixels(*this, TEXT("Removing the override restores the document pixels"), Fixture.Document, Removed, Tolerance);
     return true;
 }
 
@@ -252,43 +285,11 @@ bool FOdysseyTextureRenderContextVisibilityTest::RunTest(const FString& Paramete
     FOdysseyLayerStackRenderContext& LayerContext = AddLayerContext(Context);
     LayerContext.Overrides.FindOrAdd(LayerId).bVisible = false;
     FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+    LayerOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
     // Nothing is left to render: Render_GameThread() clears the target.
     const TArray<FLinearColor> Pixels = Read(Fixture.Stack, &Context);
     TextureTests::CheckUniform(*this, TEXT("A hidden layer renders nothing"), Pixels, FLinearColor::Transparent, Tolerance);
     TestEqual(TEXT("The visibility of the layer is unchanged"), Fixture.Layer->IsActivated(), bLayerVisible);
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextPreviewTest, "Odyssey.Texture.RenderContext.PreviewIsolatedPerView", Odyssey::RenderContextTests::Flags)
-
-/** The context of a view preview applies to the renders of that view only, until the preview is reset. */
-bool FOdysseyTextureRenderContextPreviewTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::RenderContextTests;
-    FStackFixture Fixture = MakeStack();
-    const TArray<FLinearColor> Document = Read(Fixture.Stack, nullptr);
-    if (!TestEqual(TEXT("The document renders the whole canvas"), Document.Num(), TextureTests::PatternWidth * TextureTests::PatternHeight))
-    {
-        return false;
-    }
-
-    FOdysseyRenderContext Context;
-    AddLayerContext(Context);
-    const FGuid LayerId = Fixture.Layer->GetRenderingId();
-    FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
-    FOdysseyRenderPreview Preview;
-    Preview.SetContext(Context);
-    const FOdysseyRenderContext& PreviewContext = Preview.GetContext();
-
-    const TArray<FLinearColor> Previewed = Read(Fixture.Stack, &PreviewContext);
-    TextureTests::CheckUniform(*this, TEXT("The view shows its preview"), Previewed, FLinearColor::Red, Tolerance);
-    const TArray<FLinearColor> OtherView = Read(Fixture.Stack, nullptr);
-    TextureTests::ComparePixels(*this, TEXT("Another view shows the document"), Document, OtherView, Tolerance);
-    Preview.Reset();
-    const TArray<FLinearColor> ResetPreview = Read(Fixture.Stack, &PreviewContext);
-    TextureTests::ComparePixels(*this, TEXT("A reset preview shows the document"), Document, ResetPreview, Tolerance);
     return true;
 }
 
@@ -314,6 +315,41 @@ bool FOdysseyRenderPreviewInvalidationTest::RunTest(const FString& Parameters)
     return true;
 }
 
+// To move to OdysseyRendering: the context of a preview needs no layer stack nor GPU.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderPreviewResetTest, "Odyssey.Rendering.Preview.ResetClearsContext", Odyssey::RenderContextTests::Flags)
+
+/** Resetting a preview empties the context its view renders with: no override and no filter are left. */
+bool FOdysseyRenderPreviewResetTest::RunTest(const FString& Parameters)
+{
+    const FGuid NodeId = FGuid::NewGuid();
+    FOdysseyRenderContext Context;
+    Context.Overrides.Add(NodeId, FOdysseyRenderOverride());
+    Context.Filter = [](const IOdysseyTextureRenderingAbility&) -> bool
+    {
+        return false;
+    };
+    FOdysseyRenderPreview Preview;
+    Preview.SetContext(Context);
+    const FOdysseyRenderContext& PreviewContext = Preview.GetContext();
+    // Without these, the assertions after Reset() would pass on a preview that never held the context.
+    const bool bHoldsOverride = PreviewContext.Overrides.Contains(NodeId);
+    if (!TestTrue(TEXT("The preview holds the override of the context it is given"), bHoldsOverride))
+    {
+        return false;
+    }
+
+    if (!TestTrue(TEXT("The preview holds the filter of the context it is given"), PreviewContext.Filter.IsSet()))
+    {
+        return false;
+    }
+
+    Preview.Reset();
+    const FOdysseyRenderContext& ResetContext = Preview.GetContext();
+    TestTrue(TEXT("A reset preview holds no override"), ResetContext.Overrides.IsEmpty());
+    TestFalse(TEXT("A reset preview holds no filter"), ResetContext.Filter.IsSet());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTextureRenderContextGroupBlendTest, "Odyssey.Texture.RenderContext.GroupBlendOverrideUsesLowerBackdrop", Odyssey::RenderContextTests::Flags)
 
 /** A blend mode override of a folder blends the render of the folder with the layers below it. */
@@ -330,9 +366,9 @@ bool FOdysseyTextureRenderContextGroupBlendTest::RunTest(const FString& Paramete
     FOdysseyLayerStackRenderContext& LayerContext = AddLayerContext(Context);
     LayerContext.Overrides.FindOrAdd(FolderId).BlendMode = EOdysseyBlendMode::Multiply;
     FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+    LayerOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
     FOdysseyRenderOverride& ChildOverride = Context.Overrides.FindOrAdd(ChildId);
-    ChildOverride.RenderReplacement = Solid(FLinearColor::Green);
+    ChildOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Green);
     // Opaque green multiplied with the opaque red below: black. Without the backdrop, the folder would show green.
     const TArray<FLinearColor> Pixels = Read(Fixture.Stack, &Context);
     TextureTests::CheckUniform(*this, TEXT("The folder multiplies the layers below"), Pixels, FLinearColor::Black, Tolerance);
@@ -354,9 +390,9 @@ bool FOdysseyTextureRenderContextFilterTest::RunTest(const FString& Parameters)
     FOdysseyLayerStackRenderContext& LayerContext = AddLayerContext(Context);
     LayerContext.Overrides.FindOrAdd(ChildId).Opacity = 0.5f;
     FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+    LayerOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
     FOdysseyRenderOverride& ChildOverride = Context.Overrides.FindOrAdd(ChildId);
-    ChildOverride.RenderReplacement = Solid(FLinearColor::Green);
+    ChildOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Green);
     const FGuid ExcludedId = LayerId;
     Context.Filter = [ExcludedId](const IOdysseyTextureRenderingAbility& Node) -> bool
     {
@@ -405,9 +441,9 @@ bool FOdysseyTextureRenderContextInheritsAlphaTest::RunTest(const FString& Param
     FOdysseyLayerStackRenderContext& LayerContext = AddLayerContext(Context);
     LayerContext.Overrides.FindOrAdd(ChildId).bInheritsAlpha = true;
     FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+    LayerOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
     FOdysseyRenderOverride& ChildOverride = Context.Overrides.FindOrAdd(ChildId);
-    ChildOverride.RenderReplacement = Solid(FLinearColor::Green);
+    ChildOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Green);
     // The folder renders nothing: only the opaque red layer below it shows. Clipped to the red layer, the child would show green.
     const TArray<FLinearColor> Pixels = Read(Fixture.Stack, &Context);
     TextureTests::CheckUniform(*this, TEXT("The child is clipped to its empty folder"), Pixels, FLinearColor::Red, Tolerance);
@@ -429,11 +465,11 @@ bool FOdysseyTextureRenderContextFolderContentTest::RunTest(const FString& Param
     const FGuid ChildId = Folder.Child->GetRenderingId();
     const FGuid FolderId = Folder.Folder->GetRenderingId();
     FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+    LayerOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
     FOdysseyRenderOverride& ChildOverride = Context.Overrides.FindOrAdd(ChildId);
-    ChildOverride.RenderReplacement = Solid(FLinearColor::Green);
+    ChildOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Green);
     FOdysseyRenderOverride& FolderOverride = Context.Overrides.FindOrAdd(FolderId);
-    FolderOverride.ContentReplacement = Solid(FLinearColor::Blue);
+    FolderOverride.ContentReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Blue);
     // Opaque blue over the red layer; the green child would show if the folder rendered its children.
     const TArray<FLinearColor> Pixels = Read(Fixture.Stack, &Context);
     TextureTests::CheckUniform(*this, TEXT("The folder shows its content replacement"), Pixels, FLinearColor::Blue, Tolerance);
@@ -451,7 +487,7 @@ bool FOdysseyTextureRenderContextStackReplacementTest::RunTest(const FString& Pa
     AddLayerContext(Context);
     const FGuid StackId = Fixture.Stack->GetRenderingId();
     FOdysseyRenderOverride& StackOverride = Context.Overrides.FindOrAdd(StackId);
-    StackOverride.RenderReplacement = Solid(FLinearColor::Blue);
+    StackOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Blue);
     const TArray<FLinearColor> Pixels = Read(Fixture.Stack, &Context);
     TextureTests::CheckUniform(*this, TEXT("The stack shows its replacement"), Pixels, FLinearColor::Blue, Tolerance);
     return true;
@@ -474,7 +510,7 @@ bool FOdysseyTextureRenderContextDisplayOnlyCurrentLayerTest::RunTest(const FStr
     FOdysseyRenderContext Context;
     const FGuid LayerId = Fixture.Layer->GetRenderingId();
     FOdysseyRenderOverride& LayerOverride = Context.Overrides.FindOrAdd(LayerId);
-    LayerOverride.RenderReplacement = Solid(FLinearColor::Red);
+    LayerOverride.RenderReplacement = TextureTests::MakeSolidRenderFunction(FLinearColor::Red);
 
     // The current layer is empty: only the opaque red layer, which is not current, shows.
     const TArray<FLinearColor> Final = ReadAs(Fixture.Stack, EOdysseyRenderingType::Render, &Context);

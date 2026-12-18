@@ -216,11 +216,6 @@ void FOdysseyTexture2DUpdater::Update()
     InvalidTileMap.Clear();
 }
 
-bool FOdysseyTexture2DUpdater::HasRenderTarget() const
-{
-    return RenderTarget.IsValid();
-}
-
 void FOdysseyTexture2DUpdater::Tick(float DeltaTime)
 {
     if (bUploadDisplayedPixels)
@@ -239,6 +234,11 @@ void FOdysseyTexture2DUpdater::Tick(float DeltaTime)
 TStatId FOdysseyTexture2DUpdater::GetStatId() const
 {
     RETURN_QUICK_DECLARE_CYCLE_STAT(FOdysseyTexture2DUpdater, STATGROUP_Tickables);
+}
+
+bool FOdysseyTexture2DUpdater::HasRenderTarget() const
+{
+    return RenderTarget.IsValid();
 }
 
 void FOdysseyTexture2DUpdater::PrepareRenderTarget(TNotNull<UTexture2D*> TextureToRender)
