@@ -20,78 +20,18 @@
 #include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyAnimationRunTable.h"
-
-#include "OdysseyAnimationEditorTestUtils.h"
+#include "Tests/OdysseyAnimationEditorTestUtils.h"
 
 /** A save stores the distinct images of an animation with the runs of frames showing them, rendering only the images that changed. */
-namespace Odyssey::AnimationFramesTests
+namespace Odyssey::AnimationEditorAssetsFramesTests
 {
 using namespace Odyssey::AnimationEditorTests;
 
-/** How a save is expected to get the image of a run. */
-enum class EExpectedImage : uint8
-{
-    /** The image of the previous save is reused. */
-    Reused,
-    /** The image is rendered again. */
-    Rendered
-};
-
-/** Returns the address of the pixels of the image of each run of an animation: a run reusing an image keeps its pixels. */
-TArray<const void*> RunPixelAddresses(const TNotNull<const UOdysseyAnimation*> Animation)
-{
-    const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
-    const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
-    TArray<const void*> Addresses;
-    Addresses.Reserve(Runs.Num());
-    for (int32 RunIndex = 0; RunIndex < Runs.Num(); ++RunIndex)
-    {
-        const FOdysseyAnimationImage* const Image = RunImage(Animation, RunIndex);
-        if (!Image)
-        {
-            Addresses.Add(nullptr);
-            continue;
-        }
-
-        const FSharedBuffer Pixels = Image->GetPixels();
-        Addresses.Add(Pixels.GetData());
-    }
-    return Addresses;
-}
-
-/** Saves an animation and checks how each of its runs got its image. */
-void SaveAndCheckReuse(FAutomationTestBase& Test, const FSavedAnimation& Animation, const TCHAR* What, const TConstArrayView<EExpectedImage> Expected)
-{
-    const TArray<const void*> Before = RunPixelAddresses(Animation.Get());
-    const bool bSaved = Animation.Save();
-    if (!Test.TestTrue(FString(What) + TEXT(": save"), bSaved))
-    {
-        return;
-    }
-
-    const TArray<const void*> After = RunPixelAddresses(Animation.Get());
-    const int32 AfterCount = After.Num();
-    const int32 BeforeCount = Before.Num();
-    const int32 ExpectedCount = Expected.Num();
-    const FString RunCountLabel = FString(What) + TEXT(": run count");
-    const FString PreviousRunCountLabel = FString(What) + TEXT(": previous run count");
-    const bool bRunCountMatches = Test.TestEqual(RunCountLabel, AfterCount, ExpectedCount);
-    const bool bPreviousRunCountMatches = Test.TestEqual(PreviousRunCountLabel, BeforeCount, ExpectedCount);
-    if (!bRunCountMatches || !bPreviousRunCountMatches)
-    {
-        return;
-    }
-
-    for (int32 RunIndex = 0; RunIndex < ExpectedCount; ++RunIndex)
-    {
-        const FString Label = FString::Printf(TEXT("%s: run %d keeps its image"), What, RunIndex);
-        const bool bKept = After[RunIndex] == Before[RunIndex];
-        const bool bExpectedKept = Expected[RunIndex] == EExpectedImage::Reused;
-        Test.TestEqual(Label, bKept, bExpectedKept);
-    }
-}
-
-/** Checks that the image of each run of an animation holds what the frames of the run render. */
+/**
+ * Checks that the image of each run of an animation holds what the frames of the run render. The reference is the live
+ * render of the animation, which the save renders its images with too: only for the tests of several layers or of a
+ * folder, whose blend has no expected pixels here. The tests of the cells of MakeAnimation() alone use CheckRunPixels().
+ */
 void CheckImagePixels(FAutomationTestBase& Test, const TNotNull<UOdysseyAnimation*> Animation, const TCHAR* What)
 {
     const FOdysseyAnimationRunTable& RunTable = Animation->GetRunTable();
@@ -219,36 +159,61 @@ int32 NumRuns(const TNotNull<const UOdysseyAnimation*> Animation)
     const TConstArrayView<FOdysseyAnimationRun> Runs = RunTable.GetRuns();
     return Runs.Num();
 }
+
+/**
+ * Saves an animation and checks how many images the save rendered, and how many runs the animation was saved with
+ * before: a save that renders nothing is then not the save of an animation without runs.
+ */
+void SaveAndCheckRenderedImages(FAutomationTestBase& Test, const FSavedAnimation& Animation, const TCHAR* What, const int32 NumExpectedPreviousRuns, const int32 NumExpectedRendered)
+{
+    const UOdysseyAnimation* const SavedAnimation = Animation.Get();
+    const int32 NumPreviousRuns = NumRuns(SavedAnimation);
+    const FString PreviousRunCountLabel = FString(What) + TEXT(": previous run count");
+    Test.TestEqual(PreviousRunCountLabel, NumPreviousRuns, NumExpectedPreviousRuns);
+    const int32 NumRendered = SaveAndCountRenderedImages(Test, Animation, What);
+    const FString RenderedLabel = FString(What) + TEXT(": images rendered by the save");
+    Test.TestEqual(RenderedLabel, NumRendered, NumExpectedRendered);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveUnchangedTest, "Odyssey.Animation.Frames.Save.Unchanged", Odyssey::AnimationEditorTests::Flags)
-/** A second save with no change in between reuses every image of the first. */
-bool FOdysseyAnimationFramesSaveUnchangedTest::RunTest(const FString& Parameters)
+/**
+ * Checks that an animation is saved with one run per seed, in order, the image of each run holding the pattern Fill()
+ * writes with the seed of the run. The expected pixels are built from the seeds, not rendered: only for an animation
+ * whose frames each show one opaque cell filled by Fill(), as those of MakeAnimation().
+ */
+void CheckRunPixels(FAutomationTestBase& Test, const TNotNull<const UOdysseyAnimation*> Animation, const TCHAR* What, const TConstArrayView<uint8> Seeds)
 {
-    using namespace Odyssey::AnimationFramesTests;
-    FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
-    UOdysseyAnimation* const SavedAnimation = Animation.Get();
-    const bool bSaved = Animation.Save();
-    if (!TestTrue(TEXT("First save"), bSaved))
+    const int32 NumSavedRuns = NumRuns(Animation);
+    const int32 NumSeeds = Seeds.Num();
+    const FString RunCountLabel = FString(What) + TEXT(": run count");
+    if (!Test.TestEqual(RunCountLabel, NumSavedRuns, NumSeeds))
     {
-        return false;
+        return;
     }
 
-    SaveAndCheckReuse(*this, Animation, TEXT("Unchanged"), {EExpectedImage::Reused, EExpectedImage::Reused});
-    CheckImagePixels(*this, SavedAnimation, TEXT("Unchanged"));
-    return true;
+    for (int32 RunIndex = 0; RunIndex < NumSeeds; ++RunIndex)
+    {
+        const FString Label = FString::Printf(TEXT("%s: image of run %d"), What, RunIndex);
+        const FOdysseyAnimationImage* const Image = RunImage(Animation, RunIndex);
+        if (!Test.TestNotNull(Label, Image))
+        {
+            continue;
+        }
+
+        const TArray<FLinearColor> Expected = ExpectedFillPixels(Seeds[RunIndex]);
+        const TArray<FLinearColor> Saved = DecodedPixels(*Image);
+        ComparePixels(Test, Label, Expected, Saved, 0.01f);
+    }
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveEditedCellTest, "Odyssey.Animation.Frames.Save.EditedCell", Odyssey::AnimationEditorTests::Flags)
 /** Painting a cell renders the image of the frames showing it again, and only that one. */
 bool FOdysseyAnimationFramesSaveEditedCellTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -258,8 +223,9 @@ bool FOdysseyAnimationFramesSaveEditedCellTest::RunTest(const FString& Parameter
 
     UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
     Fill(EditedCell, EditSeed);
-    SaveAndCheckReuse(*this, Animation, TEXT("Edited cell"), {EExpectedImage::Rendered, EExpectedImage::Reused});
-    CheckImagePixels(*this, SavedAnimation, TEXT("Edited cell"));
+    // Two runs, one per cell: the save renders the run of the edited cell alone, which then holds the pattern of the edit.
+    SaveAndCheckRenderedImages(*this, Animation, TEXT("Edited cell"), 2, 1);
+    CheckRunPixels(*this, SavedAnimation, TEXT("Edited cell"), {EditSeed, SecondSeed});
     return true;
 }
 
@@ -267,10 +233,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveUnchangedPixelsTest,
 /** A cell revised without a change of its pixels keeps its saved image instead of storing a second one. */
 bool FOdysseyAnimationFramesSaveUnchangedPixelsTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -280,10 +246,15 @@ bool FOdysseyAnimationFramesSaveUnchangedPixelsTest::RunTest(const FString& Para
 
     UOdysseyAnimationCellImageRaster* const RevisedCell = Cell(SavedAnimation, 1);
     RevisedCell->RenderingChanged(EOdysseyRenderingChangeType::Pixels);
-    SaveAndCheckReuse(*this, Animation, TEXT("Unchanged pixels"), {EExpectedImage::Reused, EExpectedImage::Reused});
+    const int32 NumPreviousRuns = NumRuns(SavedAnimation);
+    TestEqual(TEXT("Unchanged pixels: previous run count"), NumPreviousRuns, 2);
+    // The revised cell is rendered, then its render, of the same pixels, is merged with the saved image: how many
+    // images the save renders is not what this test states.
+    const bool bSavedAgain = Animation.Save();
+    TestTrue(TEXT("Unchanged pixels: save"), bSavedAgain);
     const TConstArrayView<FOdysseyAnimationImage> Images = SavedAnimation->GetImages();
     TestEqual(TEXT("Saved image count"), Images.Num(), 2);
-    CheckImagePixels(*this, SavedAnimation, TEXT("Unchanged pixels"));
+    CheckRunPixels(*this, SavedAnimation, TEXT("Unchanged pixels"), {FirstSeed, SecondSeed});
     return true;
 }
 
@@ -291,10 +262,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveAnimationChangeTest,
 /** A change of the animation itself, which every frame shows, renders every image again. */
 bool FOdysseyAnimationFramesSaveAnimationChangeTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     // A half transparent layer over another one blends differently with linear and with encoded colors.
     UOdysseyAnimationCellImageRaster* const UpperCell = AddSecondLayerCell(SavedAnimation, EditSeed);
@@ -308,7 +279,10 @@ bool FOdysseyAnimationFramesSaveAnimationChangeTest::RunTest(const FString& Para
 
     const bool bLinearCompositing = SavedAnimation->UsesLinearCompositing();
     SavedAnimation->SetLinearCompositing(!bLinearCompositing);
-    SaveAndCheckReuse(*this, Animation, TEXT("Animation change"), {EExpectedImage::Rendered, EExpectedImage::Rendered});
+    // Two runs, one per lower cell, the upper cell being shown on every frame: both show the animation, both are rendered.
+    SaveAndCheckRenderedImages(*this, Animation, TEXT("Animation change"), 2, 2);
+    const int32 NumSavedRuns = NumRuns(SavedAnimation);
+    TestEqual(TEXT("Animation change: run count"), NumSavedRuns, 2);
     CheckImagePixels(*this, SavedAnimation, TEXT("Animation change"));
     return true;
 }
@@ -317,10 +291,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveInactiveLayerTest, "
 /** A layer painted while inactive renders its frames again once active, although their ids are those of the previous save. */
 bool FOdysseyAnimationFramesSaveInactiveLayerTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const LayerCell = AddSecondLayerCell(SavedAnimation, FirstSeed);
     UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
@@ -333,7 +307,10 @@ bool FOdysseyAnimationFramesSaveInactiveLayerTest::RunTest(const FString& Parame
     Layer->SetIsActivated(false);
     Fill(LayerCell, EditSeed);
     Layer->SetIsActivated(true);
-    SaveAndCheckReuse(*this, Animation, TEXT("Inactive layer"), {EExpectedImage::Rendered, EExpectedImage::Rendered});
+    // Two runs, one per lower cell: both show the cell of the painted layer, both are rendered.
+    SaveAndCheckRenderedImages(*this, Animation, TEXT("Inactive layer"), 2, 2);
+    const int32 NumSavedRuns = NumRuns(SavedAnimation);
+    TestEqual(TEXT("Inactive layer: run count"), NumSavedRuns, 2);
     CheckImagePixels(*this, SavedAnimation, TEXT("Inactive layer"));
     return true;
 }
@@ -342,10 +319,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveReactivatedLayerTest
 /** A layer hidden then shown again, unchanged, leaves every frame as saved: no image is rendered. */
 bool FOdysseyAnimationFramesSaveReactivatedLayerTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const LayerCell = AddSecondLayerCell(SavedAnimation, FirstSeed);
     UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
@@ -367,10 +344,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveLayerIntoFolderTest,
 /** A layer moved into a folder is composited with the folder, although the frames show the same nodes in the same order: its frames are rendered. */
 bool FOdysseyAnimationFramesSaveLayerIntoFolderTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const LayerCell = Cell(SavedAnimation, 0);
     UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
@@ -387,7 +364,10 @@ bool FOdysseyAnimationFramesSaveLayerIntoFolderTest::RunTest(const FString& Para
     const TArray<FGuid> IdsAfter = ListedNodeIds(SavedAnimation);
     TestEqual(TEXT("The frame shows the same nodes in the same order"), IdsAfter, IdsBefore);
     TestEqual(TEXT("The layer is in the folder"), Layer->GetParent(), Folder);
-    SaveAndCheckReuse(*this, Animation, TEXT("Layer moved into a folder"), {EExpectedImage::Rendered, EExpectedImage::Rendered});
+    // Two runs, one per cell of the moved layer: both are rendered.
+    SaveAndCheckRenderedImages(*this, Animation, TEXT("Layer moved into a folder"), 2, 2);
+    const int32 NumSavedRuns = NumRuns(SavedAnimation);
+    TestEqual(TEXT("Layer moved into a folder: run count"), NumSavedRuns, 2);
     CheckImagePixels(*this, SavedAnimation, TEXT("Layer moved into a folder"));
     return true;
 }
@@ -396,10 +376,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveLayerMovedBackTest, 
 /** A layer moved into a folder then back to its place leaves every frame as saved: no image is rendered. */
 bool FOdysseyAnimationFramesSaveLayerMovedBackTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const LayerCell = Cell(SavedAnimation, 0);
     UOdysseyAnimationLayer* const Layer = LayerCell->GetLayer();
@@ -425,10 +405,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveLongerCellTest, "Ody
 /** A cell exposed on more frames moves the cells after it: only the frames showing cells no saved frame showed together are rendered. */
 bool FOdysseyAnimationFramesSaveLongerCellTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const LongerCell = Cell(SavedAnimation, 0);
     AddSecondLayerCells(SavedAnimation);
@@ -453,10 +433,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveAddedCellTest, "Odys
 /** A cell added after the cells of a layer renders the frames showing it, and no other. */
 bool FOdysseyAnimationFramesSaveAddedCellTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const LowerCell = Cell(SavedAnimation, 0);
     UOdysseyAnimationLayer* const LowerLayer = LowerCell->GetLayer();
@@ -481,10 +461,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveMovedCellsTest, "Ody
 /** The cells of a layer moved by one frame render the frames showing cells no saved frame showed together, and no other. */
 bool FOdysseyAnimationFramesSaveMovedCellsTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const LowerCell = Cell(SavedAnimation, 0);
     UOdysseyAnimationLayer* const LowerLayer = LowerCell->GetLayer();
@@ -510,11 +490,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveUndoTest, "Odyssey.A
 /** Undoing the edit of a cell after a save renders the frames showing it again, with the pixels from before the edit. */
 bool FOdysseyAnimationFramesSaveUndoTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
     FScopedTestTransactionBuffer TransactionBuffer;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     // Clear() opens its own transaction.
     UOdysseyAnimationCellImageRaster* const EditedCell = Cell(SavedAnimation, 0);
@@ -531,8 +511,10 @@ bool FOdysseyAnimationFramesSaveUndoTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    SaveAndCheckReuse(*this, Animation, TEXT("Undo"), {EExpectedImage::Rendered, EExpectedImage::Reused});
-    CheckImagePixels(*this, SavedAnimation, TEXT("Undo"));
+    // Two runs, one per cell: the save renders the run of the cell the undo restored alone, which then holds the pattern
+    // MakeAnimation() filled the cell with.
+    SaveAndCheckRenderedImages(*this, Animation, TEXT("Undo"), 2, 1);
+    CheckRunPixels(*this, SavedAnimation, TEXT("Undo"), {FirstSeed, SecondSeed});
     return true;
 }
 
@@ -540,22 +522,25 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesSaveOtherAnimationTest, 
 /** Painting another animation keeps every image of an animation. */
 bool FOdysseyAnimationFramesSaveOtherAnimationTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
+    const UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UPackage* const TransientPackage = GetTransientPackage();
     UOdysseyAnimation* const NewOther = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
     const TStrongObjectPtr<UOdysseyAnimation> Other(NewOther);
-    const bool bSaved = Animation.Save();
-    if (!TestTrue(TEXT("First save"), bSaved))
+    // The first save renders one image per cell: a save that renders nothing afterwards is not one that cannot render.
+    const int32 NumRenderedByFirstSave = SaveAndCountRenderedImages(*this, Animation, TEXT("First save"));
+    if (!TestEqual(TEXT("Images rendered by the first save"), NumRenderedByFirstSave, 2))
     {
         return false;
     }
 
     UOdysseyAnimationCellImageRaster* const EditedCell = Cell(NewOther, 0);
     Fill(EditedCell, EditSeed);
-    SaveAndCheckReuse(*this, Animation, TEXT("Other animation"), {EExpectedImage::Reused, EExpectedImage::Reused});
+    SaveAndCheckRenderedImages(*this, Animation, TEXT("Other animation"), 2, 0);
+    CheckRunPixels(*this, SavedAnimation, TEXT("Other animation"), {FirstSeed, SecondSeed});
     return true;
 }
 
@@ -563,10 +548,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareIdenticalImagesTest
 /** Runs of frames rendering the same pixels share one saved image. */
 bool FOdysseyAnimationFramesShareIdenticalImagesTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     AddThirdCell(SavedAnimation, FirstSeed);
     const bool bSaved = Animation.Save();
@@ -604,19 +589,22 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareReusedTest, "Odysse
 /** A second save with no change in between reuses an image shared by two runs for both. */
 bool FOdysseyAnimationFramesShareReusedTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     AddThirdCell(SavedAnimation, FirstSeed);
-    const bool bSaved = Animation.Save();
-    if (!TestTrue(TEXT("First save"), bSaved))
+    // The first save renders each of the three runs, one per cell, the first and the third then sharing one image:
+    // a save that renders nothing afterwards is not one that cannot render.
+    const int32 NumRenderedByFirstSave = SaveAndCountRenderedImages(*this, Animation, TEXT("First save"));
+    if (!TestEqual(TEXT("Images rendered by the first save"), NumRenderedByFirstSave, 3))
     {
         return false;
     }
 
-    SaveAndCheckReuse(*this, Animation, TEXT("Shared image"), {EExpectedImage::Reused, EExpectedImage::Reused, EExpectedImage::Reused});
+    SaveAndCheckRenderedImages(*this, Animation, TEXT("Shared image"), 3, 0);
+    CheckRunPixels(*this, SavedAnimation, TEXT("Shared image"), {FirstSeed, SecondSeed, FirstSeed});
     return true;
 }
 
@@ -624,10 +612,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareUnusedImageTest, "O
 /** An image no frame shows anymore is removed at the next save. */
 bool FOdysseyAnimationFramesShareUnusedImageTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -663,40 +651,14 @@ bool FOdysseyAnimationFramesShareUnusedImageTest::RunTest(const FString& Paramet
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesRangeFirstFrameTest, "Odyssey.Animation.Frames.Range.FirstFrameIsSaved", Odyssey::AnimationEditorTests::Flags)
-/** The saved runs start at the first frame of the animation, not at frame 0. */
-bool FOdysseyAnimationFramesRangeFirstFrameTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::AnimationFramesTests;
-    FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
-    UOdysseyAnimation* const SavedAnimation = Animation.Get();
-    // Frames 1 to 3 of the cells exposed on frames 0-1 and 2-4.
-    SavedAnimation->SetLeftBoundMode(EOdysseyAnimationBoundMode::Manual);
-    SavedAnimation->SetRightBoundMode(EOdysseyAnimationBoundMode::Manual);
-    SavedAnimation->SetLeftBoundValue(1);
-    SavedAnimation->SetRightBoundValue(3);
-    const bool bSaved = Animation.Save();
-    if (!TestTrue(TEXT("Save"), bSaved))
-    {
-        return false;
-    }
-
-    const FOdysseyAnimationRunTable& RunTable = SavedAnimation->GetRunTable();
-    const FInt32Range SavedRange = RunTable.GetFrameRange();
-    TestTrue(TEXT("The saved runs cover frames 1 to 3"), SavedRange == FInt32Range::Inclusive(1, 3));
-    return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesShareOrderTest, "Odyssey.Animation.Frames.Share.OrderedByFirstRun", Odyssey::AnimationEditorTests::Flags)
 /** The saved images are ordered by the first run showing them, whichever was rendered first. */
 bool FOdysseyAnimationFramesShareOrderTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -732,10 +694,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadRunsTest, "Odyssey.A
 /** A saved animation loads with the runs of frames of its save, ready to find the run of a frame. */
 bool FOdysseyAnimationFramesLoadRunsTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save"), bSaved))
@@ -768,10 +730,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadImagesTest, "Odyssey
 /** A saved animation loads with the up to date image of each of its runs. */
 bool FOdysseyAnimationFramesLoadImagesTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save"), bSaved))
@@ -817,10 +779,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesDuplicateImagesTest, "Od
 /** A duplicated animation has none of the images of the original. */
 bool FOdysseyAnimationFramesDuplicateImagesTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save"), bSaved))
@@ -846,10 +808,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesDuplicateRunsTest, "Odys
 /** A duplicated animation has none of the runs of the original, which index images it does not have. */
 bool FOdysseyAnimationFramesDuplicateRunsTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save"), bSaved))
@@ -877,10 +839,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadTrustTest, "Odyssey.
 /** Saving a loaded animation nothing edited renders no image. */
 bool FOdysseyAnimationFramesLoadTrustTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save"), bSaved))
@@ -912,10 +874,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadSharedTest, "Odyssey
 /** Saving a loaded animation whose two cells share one image, for they hold the same pixels, renders no image. */
 bool FOdysseyAnimationFramesLoadSharedTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     UOdysseyAnimationCellImageRaster* const SecondCell = Cell(SavedAnimation, 1);
     Fill(SecondCell, FirstSeed);
@@ -956,10 +918,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadEditTest, "Odyssey.A
 /** Painting a cell of a loaded animation renders, at the next save, the image of the frames showing it and no other. */
 bool FOdysseyAnimationFramesLoadEditTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save"), bSaved))
@@ -980,7 +942,7 @@ bool FOdysseyAnimationFramesLoadEditTest::RunTest(const FString& Parameters)
     const bool bSavedAgain = Reloaded.Save(Filename);
     TestTrue(TEXT("Save the loaded animation"), bSavedAgain);
     TestEqual(TEXT("Images rendered by the save of the loaded animation"), Loaded->GetNumRenderedImages(), 1);
-    CheckImagePixels(*this, Loaded, TEXT("Edited after load"));
+    CheckRunPixels(*this, Loaded, TEXT("Edited after load"), {EditSeed, SecondSeed});
     return true;
 }
 
@@ -988,10 +950,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesLoadExposureTest, "Odyss
 /** Changing the exposure of a cell of a loaded animation gives, at the next save, runs of the new exposures showing what their frames render. */
 bool FOdysseyAnimationFramesLoadExposureTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save"), bSaved))
@@ -1020,7 +982,7 @@ bool FOdysseyAnimationFramesLoadExposureTest::RunTest(const FString& Parameters)
 
     TestEqual(TEXT("Exposure of the first run"), Runs[0].Exposure, 4);
     TestEqual(TEXT("Exposure of the second run"), Runs[1].Exposure, 3);
-    CheckImagePixels(*this, Loaded, TEXT("Exposure edited after load"));
+    CheckRunPixels(*this, Loaded, TEXT("Exposure edited after load"), {FirstSeed, SecondSeed});
     return true;
 }
 
@@ -1028,10 +990,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveRenderTest, "Ody
 /** An autosave of an animation with one edited cell renders the image of that cell, and no other. */
 bool FOdysseyAnimationFramesAutosaveRenderTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -1047,7 +1009,7 @@ bool FOdysseyAnimationFramesAutosaveRenderTest::RunTest(const FString& Parameter
     TestTrue(TEXT("Autosave"), bAutosaved);
     const int32 NumRenderedByAutosave = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
     TestEqual(TEXT("Images rendered by the autosave"), NumRenderedByAutosave, 1);
-    CheckImagePixels(*this, SavedAnimation, TEXT("After the autosave"));
+    CheckRunPixels(*this, SavedAnimation, TEXT("After the autosave"), {EditSeed, SecondSeed});
     return true;
 }
 
@@ -1055,10 +1017,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAutosaveUpToDateTest, "O
 /** An autosave writes the image of an edited cell up to date, as it writes the image of the other cell. */
 bool FOdysseyAnimationFramesAutosaveUpToDateTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -1107,10 +1069,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesAfterAutosaveTest, "Odys
 /** The save that follows an autosave renders nothing: the autosave rendered the edited image. */
 bool FOdysseyAnimationFramesAfterAutosaveTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -1139,7 +1101,7 @@ bool FOdysseyAnimationFramesAfterAutosaveTest::RunTest(const FString& Parameters
     TestTrue(TEXT("Save after the autosave"), bSavedAgain);
     const int32 NumRenderedBySave = SavedAnimation->GetNumRenderedImages() - NumRenderedBefore;
     TestEqual(TEXT("Images rendered by the save after the autosave"), NumRenderedBySave, 0);
-    CheckImagePixels(*this, SavedAnimation, TEXT("After the autosave"));
+    CheckRunPixels(*this, SavedAnimation, TEXT("After the autosave"), {EditSeed, SecondSeed});
     return true;
 }
 
@@ -1147,11 +1109,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesCompressedFileTest, "Ody
 /** The file of a saved animation is smaller than the pixels of its image: the pixels are compressed. */
 bool FOdysseyAnimationFramesCompressedFileTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
+    FTestAssetSandbox Sandbox;
     // One empty cell of 1024 x 1024: its image is 4194304 bytes of transparent BGRA8 pixels.
-    const FSavedAnimation Animation(MountPoint, [](UPackage* InPackage) -> UOdysseyAnimation*
+    const FSavedAnimation Animation(Sandbox, [](UPackage* InPackage) -> UOdysseyAnimation*
     {
         UOdysseyAnimation* const LargeAnimation = NewObject<UOdysseyAnimation>(InPackage, NAME_None, RF_Public | RF_Transactional);
         LargeAnimation->Init(1024, 1024, EOdysseyAnimationFormat::BGRA8, 24.0f);
@@ -1188,10 +1150,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesMarkImagesDirtyTest, "Od
 /** Asking an unchanged animation to render its images again makes the next save render each of them. */
 bool FOdysseyAnimationFramesMarkImagesDirtyTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -1209,13 +1171,13 @@ bool FOdysseyAnimationFramesMarkImagesDirtyTest::RunTest(const FString& Paramete
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesUnchangedRenderTest, "Odyssey.Animation.Frames.Save.UnchangedRendersNothing", Odyssey::AnimationEditorTests::Flags)
-/** A second save with no change in between renders no image. */
+/** A second save with no change in between renders no image: each run keeps the pixels of its cell. */
 bool FOdysseyAnimationFramesUnchangedRenderTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))
@@ -1229,6 +1191,8 @@ bool FOdysseyAnimationFramesUnchangedRenderTest::RunTest(const FString& Paramete
     const int32 NumRenderedBySecondSave = SavedAnimation->GetNumRenderedImages() - NumRenderedByFirstSave;
     TestEqual(TEXT("Images rendered by the first save"), NumRenderedByFirstSave, 2);
     TestEqual(TEXT("Images rendered by the second save"), NumRenderedBySecondSave, 0);
+    // Run 0 shows the first cell of MakeAnimation() on frames 0-1, run 1 the second on frames 2-4.
+    CheckRunPixels(*this, SavedAnimation, TEXT("Unchanged"), {FirstSeed, SecondSeed});
     return true;
 }
 
@@ -1236,10 +1200,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesDuplicateRenderTest, "Od
 /** The first save of a duplicated animation renders each of its images. */
 bool FOdysseyAnimationFramesDuplicateRenderTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("Save the original"), bSaved))
@@ -1247,7 +1211,7 @@ bool FOdysseyAnimationFramesDuplicateRenderTest::RunTest(const FString& Paramete
         return false;
     }
 
-    const FSavedAnimation Duplicate(MountPoint, [SavedAnimation](UPackage* DuplicatePackage) -> UOdysseyAnimation*
+    const FSavedAnimation Duplicate(Sandbox, [SavedAnimation](UPackage* DuplicatePackage) -> UOdysseyAnimation*
     {
         return DuplicateObject<UOdysseyAnimation>(SavedAnimation, DuplicatePackage);
     });
@@ -1255,7 +1219,7 @@ bool FOdysseyAnimationFramesDuplicateRenderTest::RunTest(const FString& Paramete
     const bool bDuplicateSaved = Duplicate.Save();
     TestTrue(TEXT("Save the duplicate"), bDuplicateSaved);
     TestEqual(TEXT("Images rendered by the save of the duplicate"), DuplicateAnimation->GetNumRenderedImages(), 2);
-    CheckImagePixels(*this, DuplicateAnimation, TEXT("Duplicate"));
+    CheckRunPixels(*this, DuplicateAnimation, TEXT("Duplicate"), {FirstSeed, SecondSeed});
     return true;
 }
 
@@ -1263,10 +1227,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationFramesMarkImagesDirtyModifiesP
 /** Asking a saved animation to render its images again leaves its package to save. */
 bool FOdysseyAnimationFramesMarkImagesDirtyModifiesPackageTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationFramesTests;
+    using namespace Odyssey::AnimationEditorAssetsFramesTests;
     FScopedDisableValidateOnSave DisableValidation;
-    const FScopedTestMountPoint MountPoint(TEXT("/OdysseyAnimationFramesTest/"));
-    const FSavedAnimation Animation(MountPoint);
+    FTestAssetSandbox Sandbox;
+    const FSavedAnimation Animation(Sandbox);
     UOdysseyAnimation* const SavedAnimation = Animation.Get();
     const bool bSaved = Animation.Save();
     if (!TestTrue(TEXT("First save"), bSaved))

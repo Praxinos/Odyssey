@@ -22,37 +22,17 @@
 #include "OdysseyAnimationPlayer.h"
 #include "OdysseyAnimationViewers.h"
 
-#include "OdysseyAnimationEditorTestUtils.h"
+#include "Tests/OdysseyAnimationEditorTestUtils.h"
 
-namespace Odyssey::AnimationOffScreenTests
+namespace Odyssey::AnimationEditorCoreOffScreenTests
 {
 using namespace Odyssey::AnimationEditorTests;
-
-/** The largest difference between a rendered component and the fill it shows. */
-constexpr float FillTolerance = 0.002f;
 
 /** A frame of the first cell of MakeAnimation(), which the second cell does not cover. */
 constexpr int32 FirstCellFrame = 0;
 
 /** A frame of the second cell of MakeAnimation(), which the first cell does not cover. */
 constexpr int32 SecondCellFrame = 2;
-
-/** Creates the animation of MakeAnimation(), 8 bits per channel, kept alive by the returned pointer. */
-TStrongObjectPtr<UOdysseyAnimation> MakeTwoCellAnimation()
-{
-    UPackage* const TransientPackage = GetTransientPackage();
-    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
-    return TStrongObjectPtr<UOdysseyAnimation>(NewAnimation);
-}
-
-/** Creates a player of an animation; it has no render target yet. */
-TStrongObjectPtr<UOdysseyAnimationPlayer> MakePlayer(const TNotNull<UOdysseyAnimation*> Animation)
-{
-    UOdysseyAnimationPlayer* const NewPlayer = NewObject<UOdysseyAnimationPlayer>();
-    TStrongObjectPtr<UOdysseyAnimationPlayer> Player(NewPlayer);
-    Player->SetAnimation(Animation);
-    return Player;
-}
 
 /** Creates a player of an animation whose render target shows the first frame. */
 TStrongObjectPtr<UOdysseyAnimationPlayer> MakeShowingPlayer(const TNotNull<UOdysseyAnimation*> Animation)
@@ -61,13 +41,6 @@ TStrongObjectPtr<UOdysseyAnimationPlayer> MakeShowingPlayer(const TNotNull<UOdys
     // The first call creates the render target and renders the frame of the player.
     Player->GetRenderTarget();
     return Player;
-}
-
-/** Updates a player as the engine does at each frame, without advancing its time. */
-void UpdatePlayer(const TNotNull<UOdysseyAnimationPlayer*> Player)
-{
-    FTickableObjectBase* const Tickable = Player;
-    Tickable->Tick(0.0f);
 }
 
 /** Makes a component show an animation with its own player; returns that player, or null when it has none. */
@@ -82,18 +55,6 @@ void ShowPlayer(const TNotNull<UOdysseyAnimationComponent*> Component, const TNo
 {
     Component->SetMode(EOdysseyAnimationComponentMode::Player);
     Component->SetPlayer(Player);
-}
-
-/** Returns the pixels the render target of a player shows; empty, with the reason logged, when it has none. */
-TArray<FLinearColor> ReadShownPixels(const TNotNull<UOdysseyAnimationPlayer*> Player)
-{
-    UTextureRenderTarget2D* const Target = Player->GetRenderTarget();
-    if (Target == nullptr)
-    {
-        UE_LOGF(LogTemp, Error, "The player of %ls has no render target.", *GetNameSafe(Player->GetAnimation()));
-        return {};
-    }
-    return ReadPixels(Target);
 }
 
 /** Checks that a player shows the cell of MakeAnimation() filled with Seed; returns whether it does. */
@@ -246,10 +207,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerOffScreenKeepsImageTest,
 /** A player whose only viewer is off screen renders no image: its render target keeps the image it showed. */
 bool FOdysseyAnimationPlayerOffScreenKeepsImageTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> PlayerOwner = MakeShowingPlayer(Animation.Get());
     UOdysseyAnimationPlayer* const Player = PlayerOwner.Get();
     if (!CheckShowsCell(*this, TEXT("The player shows the first cell before its viewer is off screen"), Player, FirstSeed))
@@ -269,10 +230,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerOffScreenChangesFrameTes
 /** A player whose only viewer is off screen still changes frame. */
 bool FOdysseyAnimationPlayerOffScreenChangesFrameTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> Player = MakeShowingPlayer(Animation.Get());
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
 
@@ -289,10 +250,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerBackOnScreenTest, "Odyss
 /** A player renders the frame it is on as soon as a viewer is back on screen. */
 bool FOdysseyAnimationPlayerBackOnScreenTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> PlayerOwner = MakeShowingPlayer(Animation.Get());
     UOdysseyAnimationPlayer* const Player = PlayerOwner.Get();
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
@@ -313,10 +274,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerRemovedViewerNoImageTest
 /** Removing the last viewer of a player, off screen, renders no image: a viewer destroyed with its player costs none. */
 bool FOdysseyAnimationPlayerRemovedViewerNoImageTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> PlayerOwner = MakeShowingPlayer(Animation.Get());
     UOdysseyAnimationPlayer* const Player = PlayerOwner.Get();
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
@@ -337,10 +298,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerRemovedViewerTest, "Odys
 /** A player whose last viewer, off screen, is removed renders the frame it is on at its next update. */
 bool FOdysseyAnimationPlayerRemovedViewerTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> PlayerOwner = MakeShowingPlayer(Animation.Get());
     UOdysseyAnimationPlayer* const Player = PlayerOwner.Get();
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
@@ -363,11 +324,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerOneOnScreenTest, "Odysse
 /** A player with a viewer on screen renders its frames, whatever its other viewers. */
 bool FOdysseyAnimationPlayerOneOnScreenTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
     const UObject* const OtherViewer = UObject::StaticClass();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> Player = MakeShowingPlayer(Animation.Get());
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
     Player->SetViewerState(OtherViewer, EOdysseyAnimationViewerState::OnScreen);
@@ -383,10 +344,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerFirstImageTest, "Odyssey
 /** A player whose render target shows no image yet renders one, though its only viewer is off screen. */
 bool FOdysseyAnimationPlayerFirstImageTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> Player = MakePlayer(Animation.Get());
 
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
@@ -401,10 +362,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerOfflineRenderTest, "Odys
 /** An offline render, which uses a fixed time step, renders the frames of a player whose only viewer is off screen. */
 bool FOdysseyAnimationPlayerOfflineRenderTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> Player = MakeShowingPlayer(Animation.Get());
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
     // Restored by RealTimeRender.
@@ -421,10 +382,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationPlayerBenchmarkTest, "Odyssey.
 /** A benchmark renders the frames of a player whose only viewer is off screen. */
 bool FOdysseyAnimationPlayerBenchmarkTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
     const UObject* const Viewer = GetTransientPackage();
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> Player = MakeShowingPlayer(Animation.Get());
     Player->SetViewerState(Viewer, EOdysseyAnimationViewerState::OffScreen);
     // Restored by RealTimeRender.
@@ -441,9 +402,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentUndrawnSuspendsTest, 
 /** In a game, the player of a component no view draws renders no image: its render target keeps the image it showed. */
 bool FOdysseyAnimationComponentUndrawnSuspendsTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Game);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -474,9 +435,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentDrawnAgainTest, "Odys
 /** In a game, the player of a component a view draws on screen again renders the frame it is on. */
 bool FOdysseyAnimationComponentDrawnAgainTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Game);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -515,9 +476,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentNoLongerDrawnTest, "O
 /** In a game, the player of a component views no longer draw renders no image: its render target keeps the image it showed. */
 bool FOdysseyAnimationComponentNoLongerDrawnTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Game);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -552,9 +513,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentUpdateBehaviourTest, 
 /** In a game, the player of a component no view draws renders the frame it is on once the component updates off screen. */
 bool FOdysseyAnimationComponentUpdateBehaviourTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Game);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -592,9 +553,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentEditorWorldTest, "Ody
 /** In an editor world, the player of a component no view draws renders its frames. */
 bool FOdysseyAnimationComponentEditorWorldTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Editor);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -633,9 +594,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentWithoutTickTest, "Ody
 /** In a game, the player of a component no view draws renders the frame it is on once the component no longer ticks. */
 bool FOdysseyAnimationComponentWithoutTickTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Game);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -673,9 +634,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentUnregisteredNoImageTe
 /** In a game, unregistering a component no view draws renders no image of its player. */
 bool FOdysseyAnimationComponentUnregisteredNoImageTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Game);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -708,9 +669,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentUnregisteredTest, "Od
 /** In a game, a player whose component, which no view draws, is unregistered renders the frame it is on at its next update. */
 bool FOdysseyAnimationComponentUnregisteredTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     FScopedUndrawnWorld World(EWorldType::Game);
     UOdysseyAnimationComponent* const Component = World.SpawnComponent();
     if (!TestNotNull(TEXT("Spawned component"), Component))
@@ -745,9 +706,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentChangedPlayerTest, "O
 /** In a game, a player a component, which no view draws, no longer shows renders the frame it is on at its next update. */
 bool FOdysseyAnimationComponentChangedPlayerTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> FormerPlayerOwner = MakeShowingPlayer(Animation.Get());
     UOdysseyAnimationPlayer* const FormerPlayer = FormerPlayerOwner.Get();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> NewPlayer = MakePlayer(Animation.Get());
@@ -779,9 +740,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationComponentSharedPlayerTest, "Od
 /** In a game, a player shown by a component that updates off screen renders its frames, though another of its components suspends it. */
 bool FOdysseyAnimationComponentSharedPlayerTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationOffScreenTests;
+    using namespace Odyssey::AnimationEditorCoreOffScreenTests;
     const FScopedRealTimeRender RealTimeRender;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTwoCellAnimation();
+    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     const TStrongObjectPtr<UOdysseyAnimationPlayer> PlayerOwner = MakeShowingPlayer(Animation.Get());
     UOdysseyAnimationPlayer* const Player = PlayerOwner.Get();
     FScopedUndrawnWorld World(EWorldType::Game);

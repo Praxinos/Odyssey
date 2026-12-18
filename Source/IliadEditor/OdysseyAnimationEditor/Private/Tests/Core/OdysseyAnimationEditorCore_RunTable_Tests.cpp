@@ -9,9 +9,9 @@
 #include "OdysseyAnimationRun.h"
 #include "OdysseyAnimationRunTable.h"
 
-#include "OdysseyAnimationEditorTestUtils.h"
+#include "Tests/OdysseyAnimationEditorTestUtils.h"
 
-namespace Odyssey::AnimationRunTableTests
+namespace Odyssey::AnimationEditorCoreRunTableTests
 {
 /** Returns a table starting at frame 10, of a run of two frames showing image 0 then a run of three frames showing image 1. */
 FOdysseyAnimationRunTable MakeRunTable()
@@ -39,7 +39,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingForwardTest, "
 /** A reader going forward shows the image of its frame, then the images of the next runs, each once. */
 bool FOdysseyAnimationRunTableUpcomingForwardTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeLongRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeLongRunTable();
     const FInt32Range ReadRange = FInt32Range::Inclusive(0, 9);
     // Frame 3 is in the run of image 1; the next runs show the images 0 then 2.
     const TArray<int32> Images = RunTable.FindUpcomingImages(3, EOdysseyAnimationReadDirection::Forward, ReadRange, 3);
@@ -52,7 +52,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingBackwardTest, 
 /** A reader going backward shows the image of its frame, then the images of the previous runs. */
 bool FOdysseyAnimationRunTableUpcomingBackwardTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeLongRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeLongRunTable();
     const FInt32Range ReadRange = FInt32Range::Inclusive(0, 9);
     // Frame 8 is in the run of image 3; the previous runs show the images 2 then 0.
     const TArray<int32> Images = RunTable.FindUpcomingImages(8, EOdysseyAnimationReadDirection::Backward, ReadRange, 3);
@@ -65,7 +65,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingLoopTest, "Ody
 /** Past the last run of its range, a reader shows the first run of the range, not the run after the range. */
 bool FOdysseyAnimationRunTableUpcomingLoopTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeLongRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeLongRunTable();
     // The runs of the images 1, 0 and 2.
     const FInt32Range ReadRange = FInt32Range::Inclusive(2, 7);
     const TArray<int32> Images = RunTable.FindUpcomingImages(6, EOdysseyAnimationReadDirection::Forward, ReadRange, 3);
@@ -78,7 +78,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingBackwardLoopTe
 /** Before the first run of its range, a reader going backward shows the last run of the range, not the run before the range. */
 bool FOdysseyAnimationRunTableUpcomingBackwardLoopTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeLongRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeLongRunTable();
     // The runs of the images 1, 0 and 2.
     const FInt32Range ReadRange = FInt32Range::Inclusive(2, 7);
     const TArray<int32> Images = RunTable.FindUpcomingImages(2, EOdysseyAnimationReadDirection::Backward, ReadRange, 3);
@@ -91,7 +91,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingWideRangeTest,
 /** A reader whose range goes past the frames of the table loops over the frames of the table. */
 bool FOdysseyAnimationRunTableUpcomingWideRangeTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeLongRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeLongRunTable();
     const FInt32Range ReadRange = FInt32Range::Inclusive(-5, 20);
     // Frame 8 is in the last run, of image 3; the first runs show the images 0 then 1.
     const TArray<int32> Images = RunTable.FindUpcomingImages(8, EOdysseyAnimationReadDirection::Forward, ReadRange, 3);
@@ -105,7 +105,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingFirstFrameTest
 bool FOdysseyAnimationRunTableUpcomingFirstFrameTest::RunTest(const FString& Parameters)
 {
     // Frames 10-11 show image 0 and frames 12-14 image 1.
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeRunTable();
     const FInt32Range ReadRange = FInt32Range::Inclusive(10, 14);
     const TArray<int32> Images = RunTable.FindUpcomingImages(12, EOdysseyAnimationReadDirection::Forward, ReadRange, 3);
     const TArray<int32> ExpectedImages = { 1, 0 };
@@ -117,7 +117,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingFewTest, "Odys
 /** A range that shows fewer distinct images than asked gives each of them once. */
 bool FOdysseyAnimationRunTableUpcomingFewTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeLongRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeLongRunTable();
     // The runs of the images 0, 1 and 0.
     const FInt32Range ReadRange = FInt32Range::Inclusive(0, 5);
     const TArray<int32> Images = RunTable.FindUpcomingImages(0, EOdysseyAnimationReadDirection::Forward, ReadRange, 3);
@@ -130,7 +130,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableUpcomingOutsideTest, "
 /** A reader showing a frame the table does not hold shows no image. */
 bool FOdysseyAnimationRunTableUpcomingOutsideTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeLongRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeLongRunTable();
     const FInt32Range ReadRange = FInt32Range::Inclusive(0, 9);
     const TArray<int32> Images = RunTable.FindUpcomingImages(10, EOdysseyAnimationReadDirection::Forward, ReadRange, 3);
     const int32 NumImages = Images.Num();
@@ -158,7 +158,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableFindRunTest, "Odyssey.
 /** A frame belongs to the run whose exposure covers it, counted from the first frame of the table; a frame outside the runs has none. */
 bool FOdysseyAnimationRunTableFindRunTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeRunTable();
     TestEqual(TEXT("Run of frame 9"), RunTable.FindRun(9), static_cast<int32>(INDEX_NONE));
     TestEqual(TEXT("Run of frame 10"), RunTable.FindRun(10), 0);
     TestEqual(TEXT("Run of frame 11"), RunTable.FindRun(11), 0);
@@ -172,7 +172,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableFrameRangeTest, "Odyss
 /** The frame range of a table starts at its first frame and lasts the sum of the exposures of its runs. */
 bool FOdysseyAnimationRunTableFrameRangeTest::RunTest(const FString& Parameters)
 {
-    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationRunTableTests::MakeRunTable();
+    const FOdysseyAnimationRunTable RunTable = Odyssey::AnimationEditorCoreRunTableTests::MakeRunTable();
     const FInt32Range FrameRange = RunTable.GetFrameRange();
     TestTrue(TEXT("Frames 10 to 14"), FrameRange == FInt32Range::Inclusive(10, 14));
     return true;
@@ -183,7 +183,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationRunTableCookedLoadTest, "Odyss
 bool FOdysseyAnimationRunTableCookedLoadTest::RunTest(const FString& Parameters)
 {
     UScriptStruct* const Struct = FOdysseyAnimationRunTable::StaticStruct();
-    FOdysseyAnimationRunTable Saved = Odyssey::AnimationRunTableTests::MakeRunTable();
+    FOdysseyAnimationRunTable Saved = Odyssey::AnimationEditorCoreRunTableTests::MakeRunTable();
     TArray<uint8> Bytes;
     FMemoryWriter Writer(Bytes);
     Writer.SetUseUnversionedPropertySerialization(true);

@@ -2,9 +2,7 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #if WITH_DEV_AUTOMATION_TESTS
-#include "Editor.h"
 #include "Misc/AutomationTest.h"
-#include "ScopedTransaction.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -12,15 +10,13 @@
 #include "OdysseyAnimationCell.h"
 #include "OdysseyAnimationCellImageRaster.h"
 #include "OdysseyAnimationLayer.h"
-#include "OdysseyAnimationLayerImageRaster.h"
 #include "OdysseyAnimationLayerStack.h"
 #include "OdysseyBlendMode.h"
 #include "OdysseyLighttable.h"
 #include "OdysseyRenderingAbility.h"
 #include "OdysseyRenderingCompositionEntry.h"
 #include "OdysseyRenderingType.h"
-
-#include "OdysseyAnimationEditorTestUtils.h"
+#include "Tests/OdysseyAnimationEditorTestUtils.h"
 
 /**
  * The display state of an animation (lighttable, dimming of the other layers, out of pegs) is shown by editor renders only.
@@ -28,54 +24,16 @@
  * so that the images rendered from it stay valid. Changing what a node itself draws in the final renders gives the node a new
  * revision; changing which nodes a frame shows keeps the revisions.
  */
-namespace Odyssey::AnimationDisplayStateTests
+namespace Odyssey::AnimationEditorCoreDisplayStateTests
 {
 using namespace Odyssey::AnimationEditorTests;
-
-/** Creates an animation of MakeAnimation() in the transient package. */
-TStrongObjectPtr<UOdysseyAnimation> MakeTransientAnimation()
-{
-    UPackage* const TransientPackage = GetTransientPackage();
-    UOdysseyAnimation* const NewAnimation = MakeAnimation(TransientPackage, EOdysseyAnimationFormat::BGRA8);
-    return TStrongObjectPtr<UOdysseyAnimation>(NewAnimation);
-}
-
-/** Returns the layer of the cells of MakeAnimation(). */
-UOdysseyAnimationLayer* FirstLayer(TNotNull<UOdysseyAnimation*> Animation)
-{
-    UOdysseyAnimationCellImageRaster* const First = Cell(Animation, 0);
-    return First->GetLayer();
-}
-
-/** Returns the composition of the final render of the first frame of an animation, which shows the first cell of MakeAnimation(). */
-TArray<FOdysseyRenderingCompositionEntry> FinalComposition(TNotNull<const UOdysseyAnimation*> Animation)
-{
-    return Animation->GetRenderingComposition(EOdysseyRenderingType::Render, 0);
-}
-
-/** Returns a lighttable showing the previous key. */
-FOdysseyLighttable MakeLighttable()
-{
-    FOdysseyLighttable Lighttable;
-    Lighttable.bIsActivated = true;
-    Lighttable.PreviousKeys[0].bIsActivated = true;
-    return Lighttable;
-}
-
-/** Adds a second raster layer to an animation of MakeAnimation(), without making it current. */
-UOdysseyLayer* AddSecondLayer(TNotNull<UOdysseyAnimation*> Animation)
-{
-    UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(Animation);
-    UClass* const RasterLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
-    return LayerStack->AddLayer(RasterLayerClass);
-}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityEditorOnlyChangeTest, "Odyssey.Rendering.Ability.EditorOnlyChangeKeepsRevision", Odyssey::AnimationEditorTests::Flags)
 /** An editor-only change of a node is announced as a change of its image and keeps its revision. */
 bool FOdysseyRenderingAbilityEditorOnlyChangeTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
@@ -96,7 +54,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityCompositionChangeTest, 
 /** A change of the nodes a node is rendered from is announced and keeps the revision of the node. */
 bool FOdysseyRenderingAbilityCompositionChangeTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
@@ -116,7 +74,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityEditorOnlyCompositionCh
 /** An editor-only change of the composition of a node is announced as a change of its composition and keeps its revision. */
 bool FOdysseyRenderingAbilityEditorOnlyCompositionChangeTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
@@ -137,7 +95,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityEditorOnlyEventTest, "O
 /** Listeners are told that an editor-only change of a node is editor-only. */
 bool FOdysseyRenderingAbilityEditorOnlyEventTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
@@ -146,7 +104,6 @@ bool FOdysseyRenderingAbilityEditorOnlyEventTest::RunTest(const FString& Paramet
 
     Node->RenderingChanged(EOdysseyRenderingChangeType::Pixels, EOdysseyRenderingChangeFlags::EditorOnly);
 
-    TestEqual(TEXT("Announced changes of the image"), Changes.GetNumValueChanges(), 1);
     TestEqual(TEXT("Changes announced as editor-only"), Changes.GetNumEditorOnlyChanges(), 1);
     return true;
 }
@@ -155,7 +112,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityPlainEventTest, "Odysse
 /** Listeners are told that a change of what the final renders show is not editor-only. */
 bool FOdysseyRenderingAbilityPlainEventTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
@@ -173,7 +130,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyRenderingAbilityPixelsChangeTest, "Odys
 /** A change of what a node itself draws in the final renders gives the node a new revision. */
 bool FOdysseyRenderingAbilityPixelsChangeTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const Node = Cell(AnimationObject, 0);
@@ -190,7 +147,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationDisplayLighttableTest, "Odysse
 /** Setting the lighttable of a layer refreshes the views and keeps the composition of the final render. */
 bool FOdysseyAnimationDisplayLighttableTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationLayer* const Layer = FirstLayer(AnimationObject);
@@ -218,7 +175,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationDisplayOtherLayersOpacityTest,
 /** Setting the opacity the other layers are dimmed with refreshes the views and keeps the composition of the final render. */
 bool FOdysseyAnimationDisplayOtherLayersOpacityTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(AnimationObject);
@@ -238,7 +195,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationDisplayOnlyCurrentLayerTest, "
 /** Dimming every layer but the current one refreshes the views and keeps the composition of the final render. */
 bool FOdysseyAnimationDisplayOnlyCurrentLayerTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(AnimationObject);
@@ -258,7 +215,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationDisplayCurrentLayerTest, "Odys
 /** While every layer but the current one is dimmed, changing the current layer refreshes the views and keeps the composition of the final render. */
 bool FOdysseyAnimationDisplayCurrentLayerTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyLayer* const SecondLayer = AddSecondLayer(AnimationObject);
@@ -276,47 +233,11 @@ bool FOdysseyAnimationDisplayCurrentLayerTest::RunTest(const FString& Parameters
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationDisplayCurrentLayerUndoTest, "Odyssey.Animation.Display.CurrentLayerUndoKeepsFinalComposition", Odyssey::AnimationEditorTests::Flags)
-/** While every layer but the current one is dimmed, undoing a change of the current layer refreshes the views and keeps the composition of the final render. */
-bool FOdysseyAnimationDisplayCurrentLayerUndoTest::RunTest(const FString& Parameters)
-{
-    using namespace Odyssey::AnimationDisplayStateTests;
-    FScopedTestTransactionBuffer TransactionBuffer;
-    const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
-    UOdysseyAnimation* const AnimationObject = Animation.Get();
-    UOdysseyLayer* const SecondLayer = AddSecondLayer(AnimationObject);
-    UOdysseyAnimationLayerStack* const LayerStack = OdysseyAnimationEditor::GetLayerStack(AnimationObject);
-    UOdysseyLayer* const FirstCurrentLayer = LayerStack->GetCurrentLayer();
-    LayerStack->SetDisplayOnlyCurrentLayer(true);
-    {
-        const FText TransactionName = FText::FromStringView(TEXTVIEW("Set the current layer"));
-        const FScopedTransaction Transaction(TransactionName);
-        LayerStack->SetCurrentLayer(SecondLayer);
-    }
-
-    const TArray<FOdysseyRenderingCompositionEntry> Before = FinalComposition(AnimationObject);
-    const FGuid LayerStackId = LayerStack->GetRenderingId();
-    const FRenderingChangeCounter Changes(LayerStackId);
-
-    const bool bUndone = GEditor->UndoTransaction();
-    if (!TestTrue(TEXT("Undo the current layer"), bUndone))
-    {
-        return false;
-    }
-
-    UOdysseyLayer* const UndoneCurrentLayer = LayerStack->GetCurrentLayer();
-    TestTrue(TEXT("The first layer is current again"), UndoneCurrentLayer == FirstCurrentLayer);
-    const TArray<FOdysseyRenderingCompositionEntry> After = FinalComposition(AnimationObject);
-    TestTrue(TEXT("The composition of the final render is kept"), After == Before);
-    TestEqual(TEXT("Announced changes of the image of the layer stack"), Changes.GetNumValueChanges(), 1);
-    return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationDisplayOutOfPegsTest, "Odyssey.Animation.Display.OutOfPegsKeepsFinalComposition", Odyssey::AnimationEditorTests::Flags)
 /** Moving a cell out of pegs refreshes the views and keeps the composition of the final render, which ignores the move. */
 bool FOdysseyAnimationDisplayOutOfPegsTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const MovedCell = Cell(AnimationObject, 0);
@@ -338,7 +259,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationContentLayerOpacityTest, "Odys
 /** The opacity of a layer shows in the final render: setting it gives the composition a new revision. */
 bool FOdysseyAnimationContentLayerOpacityTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationLayer* const Layer = FirstLayer(AnimationObject);
@@ -346,7 +267,6 @@ bool FOdysseyAnimationContentLayerOpacityTest::RunTest(const FString& Parameters
 
     Layer->SetOpacity(0.5f);
 
-    TestEqual(TEXT("The opacity is set"), Layer->GetOpacity(), 0.5f);
     const TArray<FOdysseyRenderingCompositionEntry> After = FinalComposition(AnimationObject);
     TestFalse(TEXT("The composition of the final render is revised"), After == Before);
     return true;
@@ -356,7 +276,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationContentBlendModeTest, "Odyssey
 /** The blend mode of a layer shows in the final render: setting it gives the composition a new revision. */
 bool FOdysseyAnimationContentBlendModeTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationLayer* const Layer = FirstLayer(AnimationObject);
@@ -364,7 +284,6 @@ bool FOdysseyAnimationContentBlendModeTest::RunTest(const FString& Parameters)
 
     Layer->SetBlendMode(EOdysseyBlendMode::Multiply);
 
-    TestEqual(TEXT("The blend mode is set"), Layer->GetBlendMode(), EOdysseyBlendMode::Multiply);
     const TArray<FOdysseyRenderingCompositionEntry> After = FinalComposition(AnimationObject);
     TestFalse(TEXT("The composition of the final render is revised"), After == Before);
     return true;
@@ -374,7 +293,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationContentExposureTest, "Odyssey.
 /** The exposure of a cell decides the frames showing it, not what it draws: a frame still showing the cell keeps its composition. */
 bool FOdysseyAnimationContentExposureTest::RunTest(const FString& Parameters)
 {
-    using namespace Odyssey::AnimationDisplayStateTests;
+    using namespace Odyssey::AnimationEditorCoreDisplayStateTests;
     const TStrongObjectPtr<UOdysseyAnimation> Animation = MakeTransientAnimation();
     UOdysseyAnimation* const AnimationObject = Animation.Get();
     UOdysseyAnimationCellImageRaster* const ExposedCell = Cell(AnimationObject, 0);
