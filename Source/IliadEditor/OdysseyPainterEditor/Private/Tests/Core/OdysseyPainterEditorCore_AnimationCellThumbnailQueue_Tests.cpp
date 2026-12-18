@@ -8,12 +8,10 @@
 #include "Misc/AutomationTest.h"
 
 #include "OdysseyAnimationCellThumbnailRequester.h"
+#include "Tests/OdysseyPainterEditorTestUtils.h"
 
 namespace Odyssey::AnimationCellThumbnailQueueTests
 {
-/** The flags shared by the tests of this file. */
-constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-
 /** A budget no render of a test reaches. */
 constexpr double UnlimitedBudgetSeconds = 3600.0;
 
@@ -59,7 +57,7 @@ public:
 };
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueSpentBudgetTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.SpentBudgetRendersOneThumbnailPerServe", Odyssey::AnimationCellThumbnailQueueTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueSpentBudgetTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.SpentBudgetRendersOneThumbnailPerServe", Odyssey::PainterEditorTests::TestFlags)
 /** A budget spent by the first render leaves the other thumbnails for the next serves, in the order of their requests. */
 bool FOdysseyAnimationCellThumbnailQueueSpentBudgetTest::RunTest(const FString& Parameters)
 {
@@ -82,7 +80,7 @@ bool FOdysseyAnimationCellThumbnailQueueSpentBudgetTest::RunTest(const FString& 
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueRepeatedRequestTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.RepeatedRequestRendersOnce", Odyssey::AnimationCellThumbnailQueueTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueRepeatedRequestTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.RepeatedRequestRendersOnce", Odyssey::PainterEditorTests::TestFlags)
 /** A requester that requests twice before a serve renders once. */
 bool FOdysseyAnimationCellThumbnailQueueRepeatedRequestTest::RunTest(const FString& Parameters)
 {
@@ -98,7 +96,7 @@ bool FOdysseyAnimationCellThumbnailQueueRepeatedRequestTest::RunTest(const FStri
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueHiddenRequesterTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.HiddenRequesterIsCancelled", Odyssey::AnimationCellThumbnailQueueTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueHiddenRequesterTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.HiddenRequesterIsCancelled", Odyssey::PainterEditorTests::TestFlags)
 /** A thumbnail no longer shown is cancelled and forgotten instead of rendered, and takes nothing from the shown ones. */
 bool FOdysseyAnimationCellThumbnailQueueHiddenRequesterTest::RunTest(const FString& Parameters)
 {
@@ -121,7 +119,7 @@ bool FOdysseyAnimationCellThumbnailQueueHiddenRequesterTest::RunTest(const FStri
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueDestroyedRequesterTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.DestroyedRequesterIsSkipped", Odyssey::AnimationCellThumbnailQueueTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueDestroyedRequesterTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.DestroyedRequesterIsSkipped", Odyssey::PainterEditorTests::TestFlags)
 /** A requester destroyed while it waits is skipped, and the requesters after it render. */
 bool FOdysseyAnimationCellThumbnailQueueDestroyedRequesterTest::RunTest(const FString& Parameters)
 {
@@ -139,7 +137,7 @@ bool FOdysseyAnimationCellThumbnailQueueDestroyedRequesterTest::RunTest(const FS
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueServedRequesterTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.ServedRequesterRendersAgainAfterNewRequest", Odyssey::AnimationCellThumbnailQueueTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueServedRequesterTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.ServedRequesterRendersAgainAfterNewRequest", Odyssey::PainterEditorTests::TestFlags)
 /** A served requester is forgotten: it renders again only after a new request. */
 bool FOdysseyAnimationCellThumbnailQueueServedRequesterTest::RunTest(const FString& Parameters)
 {
@@ -155,7 +153,7 @@ bool FOdysseyAnimationCellThumbnailQueueServedRequesterTest::RunTest(const FStri
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueRequestDuringServeTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.RequestDuringServeWaitsBehindLeftRequests", Odyssey::AnimationCellThumbnailQueueTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAnimationCellThumbnailQueueRequestDuringServeTest, "Odyssey.PainterEditor.AnimationCellThumbnailQueue.RequestDuringServeWaitsBehindLeftRequests", Odyssey::PainterEditorTests::TestFlags)
 /** A request made during a serve is served after the requests the budget left waiting. */
 bool FOdysseyAnimationCellThumbnailQueueRequestDuringServeTest::RunTest(const FString& Parameters)
 {

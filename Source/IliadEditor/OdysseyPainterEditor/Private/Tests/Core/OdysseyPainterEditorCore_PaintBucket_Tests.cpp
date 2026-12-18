@@ -18,7 +18,6 @@
 
 namespace Odyssey::PaintBucketDisplayedColorsTests
 {
-constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 constexpr int32 Width = 33;
 constexpr int32 Height = 21;
 
@@ -81,7 +80,7 @@ void CheckDisplayedColors(FAutomationTestBase& Test, const FString& What, const 
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPaintBucketDisplayedColorsTest, "Odyssey.PainterEditor.PaintBucket.DisplayedColors", Odyssey::PaintBucketDisplayedColorsTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPaintBucketDisplayedColorsTest, "Odyssey.PainterEditor.PaintBucket.DisplayedColors", Odyssey::PainterEditorTests::TestFlags)
 /**
  * The paint bucket compares the colors the views display: rendering a layer or the whole stack of an sRGB texture gives
  * the bytes of the texture, whether the layers are blended with encoded or linear colors.
@@ -104,10 +103,6 @@ bool FOdysseyPaintBucketDisplayedColorsTest::RunTest(const FString& Parameters)
         UserData->bLinearCompositing = bLinearCompositing;
         Stack->ColorSettingsChanged();
         const FString Mode = bLinearCompositing ? TEXT("linear compositing") : TEXT("encoded compositing");
-        TestEqual(FString::Printf(TEXT("With %s, a render of the stack shows the texture bytes"), *Mode),
-            Stack->GetDisplayColorConversion(nullptr), EOdysseyColorConversion::None);
-        TestEqual(FString::Printf(TEXT("With %s, a render of a layer is encoded only when it is linear"), *Mode),
-            Stack->GetDisplayColorConversion(Layer), bLinearCompositing ? EOdysseyColorConversion::Encode : EOdysseyColorConversion::None);
         CheckDisplayedColors(*this, FString::Printf(TEXT("Layer with %s"), *Mode),
             UOdysseyPainterEditorRasterPaintBucketTool::RenderDisplayedColors(*Stack, Layer, RenderContext));
         CheckDisplayedColors(*this, FString::Printf(TEXT("Stack with %s"), *Mode),

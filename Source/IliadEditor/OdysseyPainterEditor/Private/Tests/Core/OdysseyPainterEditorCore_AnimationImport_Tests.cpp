@@ -14,12 +14,7 @@
 #include "OdysseyImportTexturesParameters.h"
 #include "Tests/OdysseyPainterEditorTestUtils.h"
 
-namespace Odyssey::PainterEditorAnimationImportTests
-{
-constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPainterEditorAnimationImportWithoutLayerStackTest, "Odyssey.PainterEditor.AnimationImport.DoesNotCreateLayerStack", Odyssey::PainterEditorAnimationImportTests::TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPainterEditorAnimationImportWithoutLayerStackTest, "Odyssey.PainterEditor.AnimationImport.DoesNotCreateLayerStack", Odyssey::PainterEditorTests::TestFlags)
 /** Importing a texture in an animation that has no layer stack imports nothing and leaves the animation without source. */
 bool FOdysseyPainterEditorAnimationImportWithoutLayerStackTest::RunTest(const FString& Parameters)
 {
