@@ -11,7 +11,7 @@ namespace Odyssey::TileAtlasLayoutTests
 {
 constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 
-/** A number of tiles and the columns and rows the layout gives it. */
+/** A number of tiles, the columns and rows the layout gives it and the slot of its last tile. */
 struct FLayoutCase
 {
     /** The number of tiles the layout is built for. */
@@ -20,27 +20,34 @@ struct FLayoutCase
     int32 NumColumns;
     /** The rows the layout must give NumTiles. */
     int32 NumRows;
+    /** The column and row, in slots, of the tile of index NumTiles - 1. */
+    FIntPoint LastSlot;
 };
 
-/** The tile counts to check, with the columns and rows the layout must give each. */
+/**
+ * The tile counts to check, with the columns and rows the layout must give each.
+ * The tiles fill the atlas row after row, so the last tile, of index NumTiles - 1, lies at the column and row that give
+ * NumTiles - 1 = row * NumColumns + column, with column < NumColumns: 64 = 1 * 33 + 31, 127 = 1 * 64 + 63,
+ * 204 = 3 * 52 + 48, 255 = 3 * 64 + 63, 511 = 7 * 64 + 63, 4095 = 63 * 64 + 63.
+ */
 const FLayoutCase LayoutCases[] = {
-    {1, 1, 1},
-    {8, 8, 1},
-    {17, 17, 1},
-    {32, 32, 1},
-    {64, 64, 1},
-    {65, 33, 2},
-    {128, 64, 2},
-    {205, 52, 4},
-    {256, 64, 4},
-    {512, 64, 8},
-    {4096, 64, 64},
+    {1, 1, 1, {0, 0}},
+    {8, 8, 1, {7, 0}},
+    {17, 17, 1, {16, 0}},
+    {32, 32, 1, {31, 0}},
+    {64, 64, 1, {63, 0}},
+    {65, 33, 2, {31, 1}},
+    {128, 64, 2, {63, 1}},
+    {205, 52, 4, {48, 3}},
+    {256, 64, 4, {63, 3}},
+    {512, 64, 8, {63, 7}},
+    {4096, 64, 64, {63, 63}},
 };
 }
 
 // To move to OdysseyRendering, which owns FOdysseyTileAtlasLayout, once that module has automation tests.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyTileAtlasLayoutRuleTest, "Odyssey.Rendering.TileAtlasLayout.Rule", Odyssey::TileAtlasLayoutTests::TestFlags)
-/** The layout of an atlas holds every tile inside its extent; the columns and rows of the table are the current rule, as a spec. */
+/** The layout of an atlas places the tiles row after row; the columns, rows and last slot of the table are the current rule, as a spec. */
 bool FOdysseyTileAtlasLayoutRuleTest::RunTest(const FString& Parameters)
 {
     constexpr int32 TileSize = 64;
@@ -50,22 +57,12 @@ bool FOdysseyTileAtlasLayoutRuleTest::RunTest(const FString& Parameters)
         const FString Prefix = FString::Printf(TEXT("%d tiles"), Case.NumTiles);
         TestEqual(Prefix + TEXT(": columns"), Layout.GetNumColumns(), Case.NumColumns);
         TestEqual(Prefix + TEXT(": rows"), Layout.GetNumRows(), Case.NumRows);
-        TestTrue(Prefix + TEXT(": at most MaxColumns columns"), Layout.GetNumColumns() <= FOdysseyTileAtlasLayout::MaxColumns);
-        TestTrue(Prefix + TEXT(": rows are a power of two"), FMath::IsPowerOfTwo(Layout.GetNumRows()));
-        TestTrue(Prefix + TEXT(": capacity holds every tile"), Layout.GetCapacity() >= Case.NumTiles);
-        if (FMath::IsPowerOfTwo(Case.NumTiles))
-        {
-            TestEqual(Prefix + TEXT(": a power of two has no empty slot"), Layout.GetCapacity(), Case.NumTiles);
-        }
         const FIntPoint Extent = Layout.GetExtent();
         TestEqual(Prefix + TEXT(": extent"), Extent, FIntPoint(Case.NumColumns, Case.NumRows) * TileSize);
-        const FIntPoint LastSlot = Layout.GetSlotOrigin(Case.NumTiles - 1);
-        const FIntRect Atlas(FIntPoint::ZeroValue, Extent);
-        const FIntPoint LastTexel = LastSlot + FIntPoint(TileSize - 1, TileSize - 1);
-        const bool bFirstTexelInside = Atlas.Contains(LastSlot);
-        TestTrue(Prefix + TEXT(": the first texel of the last slot lies inside the atlas"), bFirstTexelInside);
-        const bool bLastTexelInside = Atlas.Contains(LastTexel);
-        TestTrue(Prefix + TEXT(": the last texel of the last slot lies inside the atlas"), bLastTexelInside);
+        const FIntPoint FirstSlotOrigin = Layout.GetSlotOrigin(0);
+        TestEqual(Prefix + TEXT(": origin of the first slot"), FirstSlotOrigin, FIntPoint(0, 0));
+        const FIntPoint LastSlotOrigin = Layout.GetSlotOrigin(Case.NumTiles - 1);
+        TestEqual(Prefix + TEXT(": origin of the last slot"), LastSlotOrigin, Case.LastSlot * TileSize);
     }
 
     for (int32 NumTiles = 1; NumTiles <= FOdysseyTileAtlasLayout::MaxColumns * FOdysseyTileAtlasLayout::MaxColumns; NumTiles *= 2)

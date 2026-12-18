@@ -74,17 +74,11 @@ enum class EPatternAlpha : uint8
     Sparse,
 };
 
-/** The space in which two channels are compared. */
-enum class EStepSpace : uint8
-{
-    /** The values themselves. */
-    Linear,
-    /** Their sRGB encoded bytes. */
-    SRGBEncoded,
-};
-
 using Odyssey::ImagingTests::CreateFloatTarget;
+using Odyssey::ImagingTests::EStepSpace;
+using Odyssey::ImagingTests::IsPatternStrokePainted;
 using Odyssey::ImagingTests::PatternByte;
+using Odyssey::ImagingTests::PixelDifference;
 
 /** Converts a block to another format, at the origin, and waits for completion. */
 TSharedRef<::ULIS::FBlock> ConvertBlock(const ::ULIS::FBlock& Source, ::ULIS::eFormat Format)
@@ -111,7 +105,7 @@ TSharedRef<::ULIS::FBlock> CreatePatternBlock(::ULIS::eFormat Format, int32 Seed
                 Pixel[Channel] = PatternByte(PixelX, PixelY, Channel, Seed);
             }
 
-            if (Alpha == EPatternAlpha::Sparse && (PixelX / 7 + PixelY / 5 + Seed) % 3 == 0)
+            if (Alpha == EPatternAlpha::Sparse && !IsPatternStrokePainted(PixelX, PixelY, Seed))
             {
                 Pixel[3] = 0;
             }
@@ -527,28 +521,6 @@ double FindTolerance(EOdysseyColorBlendMode Color, EOdysseyRasterComposeEncoding
     }
 }
 
-/** Returns the difference between two channels, in steps of 1/255 of the space the owner blends in. */
-double StepDifference(float Expected, float Actual, EStepSpace Space)
-{
-    if (Space == EStepSpace::SRGBEncoded)
-    {
-        const FColor ExpectedByte = FLinearColor(Expected, 0.f, 0.f, 1.f).ToFColorSRGB();
-        const FColor ActualByte = FLinearColor(Actual, 0.f, 0.f, 1.f).ToFColorSRGB();
-        return FMath::Abs(int32(ExpectedByte.R) - int32(ActualByte.R));
-    }
-    return FMath::Abs(double(Expected) - double(Actual)) * 255.0;
-}
-
-/** Returns the largest difference between the channels of two pixels, in steps; colors are compared in ColorSpace. */
-double PixelDifference(FLinearColor Expected, FLinearColor Actual, EStepSpace ColorSpace)
-{
-    const double Red = StepDifference(Expected.R, Actual.R, ColorSpace);
-    const double Green = StepDifference(Expected.G, Actual.G, ColorSpace);
-    const double Blue = StepDifference(Expected.B, Actual.B, ColorSpace);
-    const double Alpha = StepDifference(Expected.A, Actual.A, EStepSpace::Linear);
-    return FMath::Max(FMath::Max3(Red, Green, Blue), Alpha);
-}
-
 /** Returns the name of a case in the failures. */
 FString FindCaseName(FFormatCase Format, FComposeCase Case, const TCHAR* BaseName)
 {
@@ -732,7 +704,19 @@ bool FOdysseyBlendFormulaTest::RunTest(const FString& Parameters)
     {
         TestFormulaCase(*this, Case);
     }
+    return true;
+}
 
+/**
+ * Checks the dithered blend modes of the GPU on uniform pixels: each pixel is either drawn or left as it was, and the
+ * share of drawn pixels is the alpha of the source.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDitherShareTest, "Odyssey.Imaging.RasterCompose.DitherDrawsShareOfSourceAlpha", Odyssey::RasterComposeTests::TestFlags)
+bool FOdysseyDitherShareTest::RunTest(const FString& Parameters)
+{
+    using namespace Odyssey::RasterComposeTests;
+
+    constexpr EOdysseyAlphaBlendMode Normal = EOdysseyAlphaBlendMode::Normal;
     const FLinearColor Backdrop(0.2f, 0.2f, 0.2f, 0.5f);
     const FLinearColor Source(0.8f, 0.8f, 0.8f, 0.5f);
     const FDitherCase DitherCases[] = {
