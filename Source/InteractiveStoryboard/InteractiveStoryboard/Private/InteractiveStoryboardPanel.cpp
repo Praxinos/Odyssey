@@ -28,7 +28,14 @@ UInteractiveStoryboardPanel::GetDisplayName() const
 
     UObject* Content = GetContent();
     if( !Content )
+    {
+#if WITH_EDITOR
         return GetClass()->GetDisplayNameText();
+#else
+        // The display name of a class only exists in the editor
+        return FText::FromString( GetClass()->GetName() );
+#endif
+    }
 
     // A scene is a blueprint class: display the name of the blueprint, without the suffix of its generated class
     FString ContentName = Content->GetName();
