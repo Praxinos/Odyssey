@@ -701,11 +701,12 @@ class ODYSSEYVECTOR_API FOdysseyVectorObject
         bool bVisible;
         FBox2D mBBox = FBox2D( ForceInit );
         FBox2D mInDepthBBox = FBox2D( ForceInit );
+        // Declared before the buckets: their constructor invalidates the owner, which needs the flags
+        FOdysseyVectorObjectInvalidationFlags* InvalidationFlags; // owned, its type is given by the most derived class
+        bool bInvalidatedInParent;
         FOdysseyVectorBucket mBackgroundBucket;
         FOdysseyVectorBucket mForegroundBucket;
         uint32 mID;
-        FOdysseyVectorObjectInvalidationFlags* InvalidationFlags; // owned, its type is given by the most derived class
-        bool bInvalidatedInParent;
 
         FString mName;
         double mOpacity;

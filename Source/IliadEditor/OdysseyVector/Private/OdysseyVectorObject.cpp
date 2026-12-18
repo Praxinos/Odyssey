@@ -142,10 +142,10 @@ FOdysseyVectorObject::FOdysseyVectorObject( const FString& iName, FOdysseyVector
     , bExpanded( false )
     , bSystem( false )
     , bVisible ( true )
-    , mBackgroundBucket( this, 0.0f, 0.0f, false )
-    , mForegroundBucket( this, 0.0f, 0.0f, false )
     , InvalidationFlags( InInvalidationFlags )
     , bInvalidatedInParent( false )
+    , mBackgroundBucket( this, 0.0f, 0.0f, false )
+    , mForegroundBucket( this, 0.0f, 0.0f, false )
 {
     mLocalMatrix.reset();
     mWorldMatrix.reset();
