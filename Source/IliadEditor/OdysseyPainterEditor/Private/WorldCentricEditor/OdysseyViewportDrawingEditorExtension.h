@@ -14,6 +14,7 @@
 class FOdysseyPainterEditor;
 class FOdysseyViewportDrawingEditorGUI;
 class IMeshPaintGeometryAdapter;
+class FOdysseyMeshRayUVQuery;
 class FOdysseyPainterEditorSource;
 class IOdysseyViewportDrawingEditorAdapter;
 class UMeshComponent;
@@ -69,6 +70,9 @@ public:
     const TArray<FPaintableTexture>& SelectableTextures() const;
 
     const TMap<TObjectPtr<UMeshComponent>, TSharedPtr<IMeshPaintGeometryAdapter>>& ComponentToAdapterMap() const;
+
+    /** Ray query on the triangles of the selected component; null when no component with a geometry adapter is selected. */
+    FOdysseyMeshRayUVQuery* ComponentRayUVQuery() const;
 
     EOdysseyViewportDrawingPaintingAdapterMethod PaintingAdapterMethod() const;
 
@@ -181,6 +185,9 @@ private:
 
     /** Map of geometry adapters for each selectable mesh component, so that we don't recreate a GeometryAdapter each time we select a mesh to paint */
     TMap<TObjectPtr<UMeshComponent>, TSharedPtr<IMeshPaintGeometryAdapter>> mComponentToAdapterMap;
+
+    /** Ray query on the triangles of mComponent, built when the component is selected */
+    TUniquePtr<FOdysseyMeshRayUVQuery> mComponentRayUVQuery;
 
     /** The corresponding render target for the Texture of the editor above */
     UTextureRenderTarget2D* mPaintingTexture2DRenderTarget;

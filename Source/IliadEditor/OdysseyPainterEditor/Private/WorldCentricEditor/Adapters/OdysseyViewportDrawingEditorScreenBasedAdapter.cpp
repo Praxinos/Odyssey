@@ -7,7 +7,6 @@
 #include "CanvasTypes.h"
 #include "Engine/Canvas.h"
 #include "IMeshPaintGeometryAdapter.h"
-#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "LevelEditorViewport.h"
 #include "MeshPaintHelpers.h"
@@ -16,6 +15,7 @@
 #include "Slate/SceneViewport.h"
 #include "TextureResource.h"
 
+#include "OdysseyMeshRayUVQuery.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorRasterDrawingTool.h"
 #include "OdysseySurfaceTexture2DEditable.h"
@@ -136,18 +136,11 @@ void FOdysseyViewportDrawingEditorScreenBasedAdapter::RenderInteractorWidget(con
     if (!meshAdapterPtr)
         return;
 
-    TSharedPtr<IMeshPaintGeometryAdapter> meshAdapter = *meshAdapterPtr;
-
     TArray<MeshPaintHelpers::FPaintRay> paintRays;
     MeshPaintHelpers::RetrieveViewportPaintRays(iView, iViewport, iPDI, paintRays);
 
     for (const MeshPaintHelpers::FPaintRay& paintRay : paintRays)
     {
-        FHitResult traceHitResult(1.0f);
-        const FVector rayEnd(paintRay.CameraLocation + paintRay.RayDirection * HALF_WORLD_MAX);
-
-        meshAdapter->LineTraceComponent(traceHitResult, paintRay.CameraLocation, rayEnd, FCollisionQueryParams(SCENE_QUERY_STAT(Paint), true));
-
         FVector originDeproj, xDeproj, yDeproj, xScreenAxis, yScreenAxis, zScreenAxis, mousePosInWorld;
 
         iView->DeprojectFVector2D(FVector2D(0, 0), originDeproj, zScreenAxis);
@@ -325,16 +318,26 @@ float FOdysseyViewportDrawingEditorScreenBasedAdapter::GetStampQuality()
 
     const FViewportCursorLocation mouseViewportRay(view, viewportClient, iStampParams.mPosition.x, iStampParams.mPosition.y);
 
-    FHitResult traceHitResult(1.0f);
-    const FVector rayEnd(mouseViewportRay.GetOrigin() + mouseViewportRay.GetDirection() * HALF_WORLD_MAX);
+    FOdysseyMeshRayUVQuery* rayUVQuery = mExtension->ComponentRayUVQuery();
+    if (!rayUVQuery)
+    {
+        return iStampParams.mEvent;
+    }
 
-    meshAdapter->LineTraceComponent(traceHitResult, mouseViewportRay.GetOrigin(), rayEnd, FCollisionQueryParams(SCENE_QUERY_STAT(Paint), true));
-
+    const int32 uvChannel = mExtension->GetUVIndexUsedByCurrentTexture();
+    const TOptional<FOdysseyMeshRayHit> hit = rayUVQuery->Trace(mouseViewportRay.GetOrigin(), mouseViewportRay.GetDirection(), uvChannel);
+    // A stamp whose center misses the mesh may still overlap it on screen: fall back to the world origin
+    FVector hitLocation = FVector::ZeroVector;
+    if (hit.IsSet())
+    {
+        hitLocation = hit->mLocation;
+    }
 
     FVector brushXAxis = FVector( 1, 0, 0 );
     FVector brushYAxis = FVector( 0, 1, 0 );
     FVector brushZAxis = FVector( 0, 0, 1 );
-    const FMatrix worldToBrushMatrix = FMatrix(brushXAxis, brushYAxis, brushZAxis, traceHitResult.Location).Inverse();
+    const FMatrix brushToWorldMatrix(brushXAxis, brushYAxis, brushZAxis, hitLocation);
+    const FMatrix worldToBrushMatrix = brushToWorldMatrix.Inverse();
 
     //Screen axis calculations -----------------------------------------------------
 
@@ -345,7 +348,7 @@ float FOdysseyViewportDrawingEditorScreenBasedAdapter::GetStampQuality()
     view->DeprojectFVector2D(FVector2D(0, 1), yDeproj, zScreenAxis);
     view->DeprojectFVector2D(FVector2D(mLastKnownViewport->GetSizeXY().X / 2, mLastKnownViewport->GetSizeXY().Y / 2), middleViewport, zScreenAxis);
     view->DeprojectFVector2D(FVector2D(mLastKnownViewport->GetMouseX(), mLastKnownViewport->GetMouseY()), mousePosInWorld, zScreenAxis);
-    FPlane plan = view->Project(traceHitResult.Location);
+    const FPlane plan = view->Project(hitLocation);
 
     float multiplier = FMath::Pow(90.f / view->FOV, 2) * (400.f / plan.W);
 
@@ -353,7 +356,7 @@ float FOdysseyViewportDrawingEditorScreenBasedAdapter::GetStampQuality()
     yScreenAxis = yDeproj - originDeproj;
 
     //The position of the projection of the hit result on the sphere view
-    FVector projectionOnSphere = traceHitResult.Location - mouseViewportRay.GetOrigin();
+    FVector projectionOnSphere = hitLocation - mouseViewportRay.GetOrigin();
     projectionOnSphere = (view->NearClippingDistance / projectionOnSphere.Size()) * projectionOnSphere;
     double projOnSpherelongitude = FMath::Atan2(projectionOnSphere.Y, projectionOnSphere.X);
     double projOnSpherelatitude = FMath::Acos(projectionOnSphere.Z / view->NearClippingDistance);
@@ -424,7 +427,7 @@ float FOdysseyViewportDrawingEditorScreenBasedAdapter::GetStampQuality()
 
     const FMatrix& componentToWorldMatrix = meshAdapter->GetComponentToWorldMatrix();
     const FVector componentSpaceCameraPosition(componentToWorldMatrix.InverseTransformPosition(mouseViewportRay.GetOrigin()));
-    const FVector componentSpaceBrushPosition(componentToWorldMatrix.InverseTransformPosition(traceHitResult.Location));
+    const FVector componentSpaceBrushPosition(componentToWorldMatrix.InverseTransformPosition(hitLocation));
 
     triangles = meshAdapter->SphereIntersectTriangles(brushSize, componentSpaceBrushPosition, componentSpaceCameraPosition, true);
 

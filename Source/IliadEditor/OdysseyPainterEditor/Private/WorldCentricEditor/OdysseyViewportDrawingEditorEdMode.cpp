@@ -10,7 +10,6 @@
 #include "EditorModeManager.h"
 #include "LevelEditor.h"
 #include "Interfaces/IMainFrameModule.h"
-#include "PhysicsEngine/PhysicsSettings.h"
 #include "Toolkits/ToolkitManager.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Framework/Application/SlateApplication.h"
@@ -25,7 +24,6 @@
 #include "SEditorViewport.h"
 #include "EditorWorldExtension.h"
 #include "ViewportWorldInteraction.h"
-#include "Misc/MessageDialog.h"
 
 #include "OdysseyViewportDrawingEditorToolkit.h"
 #include "Adapters/IOdysseyViewportDrawingEditorAdapter.h"
@@ -260,11 +258,6 @@ void FOdysseyViewportDrawingEditorEdMode::Enter()
             mViewportDrawingEditorExtension->SetActor(selectedActor);
             break;
         }
-    }
-
-    if( !UPhysicsSettings::Get()->bSupportUVFromHitResults )
-    {
-        FMessageDialog::Open(EAppMsgType::Ok,LOCTEXT("editor-mode.no-collision-uv-support-window.message","'Support UV From Hit Results' doesn't seem to be enabled. Enable it from project settings in order to use this paint editor properly."),LOCTEXT("editor-mode.no-collision-uv-support-window.title","CollisionUVNoSupport"));
     }
 }
 

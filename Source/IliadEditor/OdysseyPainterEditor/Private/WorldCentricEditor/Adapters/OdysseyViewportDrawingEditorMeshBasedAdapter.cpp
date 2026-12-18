@@ -3,13 +3,13 @@
 
 #include "OdysseyViewportDrawingEditorMeshBasedAdapter.h"
 #include "MeshPaintHelpers.h"
-#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "CanvasTypes.h"
 #include "CanvasItem.h"
 #include "SceneView.h"
 #include "TextureResource.h"
 #include "Engine/Canvas.h"
+#include "OdysseyMeshRayUVQuery.h"
 #include "OdysseyViewportDrawingEditorUtils.h"
 #include <ULIS>
 #include "ULISLoaderModule.h"
@@ -163,23 +163,23 @@ void FOdysseyViewportDrawingEditorMeshBasedAdapter::RenderInteractorWidget(const
     else
         return;
 
-    const TSharedPtr<IMeshPaintGeometryAdapter>* meshAdapterPtr = mExtension->ComponentToAdapterMap().Find(mExtension->Component());
-    if (!meshAdapterPtr)
+    FOdysseyMeshRayUVQuery* rayUVQuery = mExtension->ComponentRayUVQuery();
+    if (!rayUVQuery)
+    {
         return;
-
-    TSharedPtr<IMeshPaintGeometryAdapter> meshAdapter = *meshAdapterPtr;
+    }
 
     TArray<MeshPaintHelpers::FPaintRay> paintRays;
     MeshPaintHelpers::RetrieveViewportPaintRays(iView, iViewport, iPDI, paintRays);
 
+    const int32 uvChannel = mExtension->GetUVIndexUsedByCurrentTexture();
     for (const MeshPaintHelpers::FPaintRay& paintRay : paintRays)
     {
-        FHitResult traceHitResult(1.0f);
-        const FVector rayEnd(paintRay.CameraLocation + paintRay.RayDirection * HALF_WORLD_MAX);
-
-        meshAdapter->LineTraceComponent(traceHitResult, paintRay.CameraLocation, rayEnd, FCollisionQueryParams(SCENE_QUERY_STAT(Paint), true));
-
-        FPlane plan = iView->Project(traceHitResult.Location);
+        const TOptional<FOdysseyMeshRayHit> hit = rayUVQuery->Trace(paintRay.CameraLocation, paintRay.RayDirection, uvChannel);
+        if (!hit.IsSet())
+        {
+            continue;
+        }
 
         // Display settings
         const float visualBiasDistance = 0.15f;
@@ -187,16 +187,19 @@ void FOdysseyViewportDrawingEditorMeshBasedAdapter::RenderInteractorWidget(const
         const FLinearColor brushCueColor = FLinearColor(1.0f, 1.0f, 0.3f);
 
         FVector brushXAxis, brushYAxis;
-        traceHitResult.Normal.FindBestAxisVectors(brushXAxis, brushYAxis);
-        const FVector brushVisualPosition = traceHitResult.Location + traceHitResult.Normal * visualBiasDistance;
+        hit->mNormal.FindBestAxisVectors(brushXAxis, brushYAxis);
+        const FVector brushVisualPosition = hit->mLocation + hit->mNormal * visualBiasDistance;
 
         if (iPDI != NULL)
         {
             int numCircleSides = 128;
+            UOdysseyBrushAssetBase* brushInstance = drawingTool->GetBrushInstance();
+            const float brushSize = brushInstance->GetSizeModifier();
+            const float brushRadius = brushSize / GetStampQuality();
             // Draw brush circle
-            DrawCircle(iPDI, brushVisualPosition, brushXAxis, brushYAxis, brushCueColor, drawingTool->GetBrushInstance()->GetSizeModifier() / GetStampQuality(), numCircleSides, SDPG_World, 0.2f);
+            DrawCircle(iPDI, brushVisualPosition, brushXAxis, brushYAxis, brushCueColor, brushRadius, numCircleSides, SDPG_World, 0.2f);
 
-            const FVector normalLineEnd(brushVisualPosition + traceHitResult.Normal * drawingTool->GetBrushInstance()->GetSizeModifier() / GetStampQuality() * 0.2f);
+            const FVector normalLineEnd(brushVisualPosition + hit->mNormal * brushRadius * 0.2f);
             iPDI->DrawLine(brushVisualPosition, normalLineEnd, normalLineColor, SDPG_World, 0.1f);
         }
     }
@@ -361,23 +364,30 @@ float FOdysseyViewportDrawingEditorMeshBasedAdapter::GetStampQuality()
 
     const FViewportCursorLocation mouseViewportRay(view, viewportClient, iStampParams.mPosition.x, iStampParams.mPosition.y);
 
-    FHitResult traceHitResult(1.0f);
-    const FVector rayEnd(mouseViewportRay.GetOrigin() + mouseViewportRay.GetDirection() * HALF_WORLD_MAX);
+    FOdysseyMeshRayUVQuery* rayUVQuery = mExtension->ComponentRayUVQuery();
+    if (!rayUVQuery)
+    {
+        return iStampParams.mEvent;
+    }
 
-    meshAdapter->LineTraceComponent(traceHitResult, mouseViewportRay.GetOrigin(), rayEnd, FCollisionQueryParams(SCENE_QUERY_STAT(Paint), true));
+    const int32 uvChannel = mExtension->GetUVIndexUsedByCurrentTexture();
+    const TOptional<FOdysseyMeshRayHit> hit = rayUVQuery->Trace(mouseViewportRay.GetOrigin(), mouseViewportRay.GetDirection(), uvChannel);
+    // A stamp outside the mesh has no texture coordinate and no surface to project on
+    if (!hit.IsSet())
+    {
+        return iStampParams.mEvent;
+    }
 
     FVector brushXAxis, brushYAxis;
-    traceHitResult.Normal.FindBestAxisVectors(brushXAxis, brushYAxis);
-    const FMatrix worldToBrushMatrix = FMatrix(brushXAxis, brushYAxis, traceHitResult.Normal, traceHitResult.Location).Inverse();
+    hit->mNormal.FindBestAxisVectors(brushXAxis, brushYAxis);
+    const FMatrix brushToWorldMatrix(brushXAxis, brushYAxis, hit->mNormal, hit->mLocation);
+    const FMatrix worldToBrushMatrix = brushToWorldMatrix.Inverse();
 
-
-    // Convert trace to UV position
-    FVector2D coord;
-    if (UGameplayStatics::FindCollisionUV(traceHitResult, mExtension->GetUVIndexUsedByCurrentTexture(), coord))
+    // Blend the stamp in the stroke buffer at the texture coordinate of the hit
     {
         //And here we shift back the coordinates, because we converted it to texture coordinates
-        iStampParams.mPosition.x = coord.X * mTexture->GetSurfaceWidth() - iStampParams.mBlock->Width() / 2.f;
-        iStampParams.mPosition.y = coord.Y * mTexture->GetSurfaceHeight() - iStampParams.mBlock->Height() / 2.f;
+        iStampParams.mPosition.x = hit->mUV.X * mTexture->GetSurfaceWidth() - iStampParams.mBlock->Width() / 2.f;
+        iStampParams.mPosition.y = hit->mUV.Y * mTexture->GetSurfaceHeight() - iStampParams.mBlock->Height() / 2.f;
 
         ::ULIS::FEvent eventBlendd;
         ::ULIS::eFormat target_formatt = ::ULIS::eFormat::Format_RGBAF;
@@ -442,7 +452,7 @@ float FOdysseyViewportDrawingEditorMeshBasedAdapter::GetStampQuality()
 
     const FMatrix& componentToWorldMatrix = meshAdapter->GetComponentToWorldMatrix();
     const FVector componentSpaceCameraPosition(componentToWorldMatrix.InverseTransformPosition(mCurrentStrokeRay.mRayOrigin));
-    const FVector componentSpaceBrushPosition(componentToWorldMatrix.InverseTransformPosition(traceHitResult.Location));
+    const FVector componentSpaceBrushPosition(componentToWorldMatrix.InverseTransformPosition(hit->mLocation));
 
     //TODO: make ellipseIntersectTriangles ?
     TArray<uint32> triangles;

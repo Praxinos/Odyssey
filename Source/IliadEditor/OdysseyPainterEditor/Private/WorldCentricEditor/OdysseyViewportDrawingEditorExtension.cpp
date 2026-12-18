@@ -40,6 +40,7 @@
 #include "OdysseyAnimationTimelineTrack.h"
 #include "OdysseyAnimationTimelineSection.h"
 #include "OdysseyAnimationTimelineTemplate.h"
+#include "OdysseyMeshRayUVQuery.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyPainterEditorAnimationSource.h"
 #include "OdysseyPainterEditorSource.h"
@@ -275,6 +276,12 @@ FOdysseyViewportDrawingEditorExtension::ComponentToAdapterMap() const
     return mComponentToAdapterMap;
 }
 
+FOdysseyMeshRayUVQuery*
+FOdysseyViewportDrawingEditorExtension::ComponentRayUVQuery() const
+{
+    return mComponentRayUVQuery.Get();
+}
+
 EOdysseyViewportDrawingPaintingAdapterMethod FOdysseyViewportDrawingEditorExtension::PaintingAdapterMethod() const
 {
     return mPaintingAdapterMethod;
@@ -359,6 +366,14 @@ FOdysseyViewportDrawingEditorExtension::SetComponent(UMeshComponent* iComponent)
 
     // Change the selected component
     mComponent = iComponent;
+
+    mComponentRayUVQuery.Reset();
+    const TSharedPtr<IMeshPaintGeometryAdapter>* meshAdapterPtr = mComponentToAdapterMap.Find(mComponent);
+    if (meshAdapterPtr && meshAdapterPtr->IsValid())
+    {
+        mComponentRayUVQuery = MakeUnique<FOdysseyMeshRayUVQuery>(meshAdapterPtr->ToSharedRef());
+    }
+
     SelectDefaultMaterial();
 }
 

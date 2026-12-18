@@ -7,7 +7,6 @@
 #include "OdysseyPainterEditorTextureSource.h"
 #include "OdysseyBrushAssetBase.h"
 #include "IOdysseyStylusInputModule.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "Framework/Application/SlateApplication.h"
 #include "SceneView.h"
 #include "MouseDeltaTracker.h"
@@ -16,11 +15,11 @@
 #include "Tools/OdysseyPainterEditorTool.h"
 #include "TextureCompiler.h"
 #include "FileHelpers.h"
-#include "Kismet/GameplayStatics.h"
 #include "OdysseyPainterEditorRasterDrawingTool.h"
 #include "TexturePaintHelpers.h"
 #include "OdysseyKeyState.h"
 #include "OdysseyPainterEditorCommands.h"
+#include "OdysseyMeshRayUVQuery.h"
 #include "OdysseyViewportDrawingEditorExtension.h"
 #include "OdysseyPainterEditor.h"
 #include "OdysseyStylusInputSettings.h"
@@ -142,53 +141,22 @@ IOdysseyViewportDrawingEditorAdapter::ViewportCoordinatesToTextureCoordinates(FV
     if ( !mTexture )
         return false;
 
-    const TSharedPtr<IMeshPaintGeometryAdapter>* meshAdapterPtr = mExtension->ComponentToAdapterMap().Find(mExtension->Component());
-    if (!meshAdapterPtr)
-        return false;
-
-    TSharedPtr<IMeshPaintGeometryAdapter> meshAdapter = *meshAdapterPtr;
-
-    FCollisionQueryParams CollisionParams;
-    CollisionParams.bTraceComplex = true;
-    CollisionParams.bReturnFaceIndex = true;
-    CollisionParams.bReturnPhysicalMaterial = true;
-
-    /*USkeletalMeshComponent* SkeletalMeshComponent = Cast< USkeletalMeshComponent >(mExtension->Component());
-    if (SkeletalMeshComponent)
+    FOdysseyMeshRayUVQuery* rayUVQuery = mExtension->ComponentRayUVQuery();
+    if (!rayUVQuery)
     {
-        SkeletalMeshComponent->SetCollisionObjectType(ECC_PhysicsBody);
-        SkeletalMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-        SkeletalMeshComponent->bEnablePerPolyCollision = true;
-        SkeletalMeshComponent->RecreatePhysicsState();
-    }*/
-
-    // Compute a world space ray from the screen space mouse coordinates
-    /* FSceneViewFamilyContext viewFamily(FSceneViewFamily::ConstructionValues(
-        iViewportClient->Viewport,
-        iViewportClient->GetScene(),
-        iViewportClient->EngineShowFlags)
-        .SetRealtimeUpdate(iViewportClient->IsRealtime()));
-    FSceneView* view = iViewportClient->CalcSceneView(&viewFamily);
-
-    const FViewportCursorLocation mouseViewportRay(view, iViewportClient, iPositionInViewport.X, iPositionInViewport.Y); */
+        return false;
+    }
 
     FVector rayOrigin;
     FVector rayDirection;
     GetRayParamsFromViewportPosition(iViewportClient, iPositionInViewport.X, iPositionInViewport.Y, &rayOrigin, &rayDirection);
 
-    FHitResult traceHitResult(1.0f);
-    const FVector rayEnd(rayOrigin + rayDirection * HALF_WORLD_MAX);
-
-    meshAdapter->LineTraceComponent(traceHitResult, rayOrigin, rayEnd, CollisionParams);
-
-    //UE_LOG(LogTemp, Display, TEXT("%d"), traceHitResult.FaceIndex) // is 0 for Skeletal Mesh
-
-    // Convert trace to UV position
-    FVector2D coord;
-    if (UGameplayStatics::FindCollisionUV(traceHitResult, mExtension->GetUVIndexUsedByCurrentTexture(), coord))
+    const int32 uvChannel = mExtension->GetUVIndexUsedByCurrentTexture();
+    const TOptional<FOdysseyMeshRayHit> hit = rayUVQuery->Trace(rayOrigin, rayDirection, uvChannel);
+    if (hit.IsSet())
     {
-        oPositionInTexture->X = coord.X * mTexture->GetSurfaceWidth();
-        oPositionInTexture->Y = coord.Y * mTexture->GetSurfaceHeight();
+        oPositionInTexture->X = hit->mUV.X * mTexture->GetSurfaceWidth();
+        oPositionInTexture->Y = hit->mUV.Y * mTexture->GetSurfaceHeight();
         return true;
     }
 
