@@ -7,6 +7,9 @@ Have fun working with **Iliad**.
 ## Build And Package
 Follow [this tutorial](md_documentation_manual__build_and_package.html) to build and package **Iliad**.
 
+## Guides
+Read [this page](md_documentation_manual__guides.html) to learn how the visual guides of the painter editor work.
+
 ## Links
 - [Official Repository](https://github.com/Praxinos/Iliad)  
 - [Official Home Page](https://praxinos.coop/iliad)  

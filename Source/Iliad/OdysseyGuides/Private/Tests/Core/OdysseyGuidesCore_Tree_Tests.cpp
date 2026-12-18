@@ -3,7 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 
-#include "OdysseyGuidesTestUtils.h"
+#include "Tests/OdysseyGuidesTestUtils.h"
 #include "OdysseyPainterEditorGuideFolder.h"
 #include "OdysseyPainterEditorGuideTree.h"
 #include "Shapes/OdysseyPainterEditorLineGuide.h"
