@@ -11,7 +11,9 @@
 // - EPOS-BUG-020: BuildAnimationsOpacityChannelProxy.
 //
 // Also left out:
-// - the lookups of spawned actors and of their templates (spawnable bindings): the Sequencer of the tests has no spawn register, only possessables are used here.
+// - the lookups of the spawned actors and of their templates in a shot of a NESTED board: the spawnables of the tests are created by
+//   BoardSequenceTools::CreateCameraWithAnimation in a shot of the root board (see FTestSpawnedBoardSequenceHelpersHierarchy), only possessables are used under a nested board.
+// - a spawnable animation actor whose animation holds a cell: its thumbnail cannot be built without rendering (see FTestSpawningSequencer).
 
 #include "Channels/MovieSceneChannelProxy.h"
 #include "Channels/MovieSceneDoubleChannel.h"
@@ -37,12 +39,14 @@
 #include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
 #include "EposSequenceHelpers.h"
+#include "OdysseyAnimation.h"
 #include "OdysseyAnimationActor.h"
 #include "OdysseyAnimationComponent.h"
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
 #include "Tests/EposTracksEditorTestUtils.h"
+#include "Tools/EposSequenceTools.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -294,6 +298,140 @@ CreateBoardSequenceHelpersShotWithCameraKeys( FTestSequences& Sequences, const T
 
     return Shot;
 }
+
+/**
+ * A board playing two shots, whose first shot holds a SPAWNABLE camera and a SPAWNABLE animation actor, played by a Sequencer with a spawn register:
+ *
+ *   Board: [0, 48) FirstShot    [48, 96) SecondShot
+ *
+ * FirstShot holds the camera and the animation actor created by BoardSequenceTools::CreateCameraWithAnimation; SecondShot is empty.
+ * Once the fixture is built, the time is in FirstShot: its camera and its animation actor are spawned in the world of the editor,
+ * and they are the only new camera and the only new animation actor of this world (SpawnedCamera, SpawnedAnimation).
+ * LeaveFirstShot() moves the time into SecondShot: the spawn register then destroys both actors, and only their templates remain in FirstShot.
+ *
+ * The animation of the animation actor has no cell: see the known crashes of FTestSpawningSequencer.
+ */
+struct FTestSpawnedBoardSequenceHelpersHierarchy
+{
+    FTestSpawnedBoardSequenceHelpersHierarchy()
+        : ArrangeSections( EArrangeSections::OnOneRow )
+    {
+        Board = Sequences.CreateBoard( ETestSequenceKind::InMemoryAsset );
+        FirstShot = Sequences.CreateShot( ETestSequenceKind::InMemoryAsset );
+        FirstShot->Resize( FramesToTicks( 48 ) );
+        SecondShot = Sequences.CreateShot( ETestSequenceKind::InMemoryAsset );
+        SecondShot->Resize( FramesToTicks( 48 ) );
+        FirstShotSection = FTestSequences::AddSection( Board, FirstShot, 0, 48 );
+        SecondShotSection = FTestSequences::AddSection( Board, SecondShot, 48, 48 );
+
+        TestSequencer = MakeUnique<FTestSpawningSequencer>( Board );
+        if( !FirstShotSection || !SecondShotSection )
+        {
+            return;
+        }
+
+        FCameraArgs CameraArgs;
+        CameraArgs.mSpawnable = true;
+
+        FAnimationArgs AnimationArgs;
+        AnimationArgs.mAnimation = Animations.CreateWithoutCell();
+        AnimationArgs.mSpawnable = true;
+
+        BoardSequenceTools::CreateCameraWithAnimation( TestSequencer->Sequencer.Get(), *FirstShotSection, FrameToTick( 0 ), CameraArgs, AnimationArgs );
+        TestSequencer->Refresh();
+
+        CameraBinding = BoardSequenceHelpers::GetCameraBinding( GetPlayer(), *FirstShotSection, MovieSceneSequenceID::Root );
+
+        const TArray<FGuid> AnimationBindings = BoardSequenceHelpers::GetAnimationBindings( GetPlayer(), *FirstShotSection, MovieSceneSequenceID::Root );
+        if( AnimationBindings.Num() == 1 )
+        {
+            AnimationBinding = AnimationBindings[0];
+        }
+
+        // The spawned actors are known by the world, not by the functions under test
+        const TArray<ACineCameraActor*> NewCameras = WorldScope.GetNewActorsOfClass<ACineCameraActor>();
+        if( NewCameras.Num() == 1 )
+        {
+            SpawnedCamera = NewCameras[0];
+        }
+
+        const TArray<AOdysseyAnimationActor*> NewAnimations = WorldScope.GetNewActorsOfClass<AOdysseyAnimationActor>();
+        if( NewAnimations.Num() == 1 )
+        {
+            SpawnedAnimation = NewAnimations[0];
+        }
+    }
+
+    FTestSpawnedBoardSequenceHelpersHierarchy( const FTestSpawnedBoardSequenceHelpersHierarchy& ) = delete;
+    FTestSpawnedBoardSequenceHelpersHierarchy& operator=( const FTestSpawnedBoardSequenceHelpersHierarchy& ) = delete;
+
+    /** Return whether the sections are created, the Sequencer is opened, the camera and the animation of the first shot are bound, and each one is spawned once in the world. */
+    bool IsBuilt() const
+    {
+        if( !FirstShotSection || !SecondShotSection )
+        {
+            return false;
+        }
+
+        if( !TestSequencer.IsValid() || !TestSequencer->Sequencer.IsValid() )
+        {
+            return false;
+        }
+
+        return CameraBinding.IsValid() && AnimationBinding.IsValid() && SpawnedCamera != nullptr && SpawnedAnimation != nullptr;
+    }
+
+    /**
+     * Move the time to frame 60, inside the second shot: [48, 96).
+     *
+     * @return  Whether the camera and the animation actor of the first shot are not in the world anymore.
+     */
+    bool LeaveFirstShot()
+    {
+        TestSequencer->GoToFrame( 60 );
+
+        const int32 CameraCount = WorldScope.GetNewActorsOfClass<ACineCameraActor>().Num();
+        const int32 AnimationCount = WorldScope.GetNewActorsOfClass<AOdysseyAnimationActor>().Num();
+
+        return CameraCount == 0 && AnimationCount == 0;
+    }
+
+    /** Return the player of the hierarchy. */
+    IMovieScenePlayer& GetPlayer() const
+    {
+        return *TestSequencer->Sequencer;
+    }
+
+    FTestTracksEditorSettings TracksEditorSettings;
+    FTestNamingConventionSettings NamingSettings;
+    FTestArrangeSectionsSetting ArrangeSections;
+    FTestSequences Sequences;
+    FTestAnimations Animations;
+    FTestEditorWorldScope WorldScope;
+    FTestLevelViewportClient Viewport;
+
+    UBoardSequence* Board = nullptr;
+    UShotSequence* FirstShot = nullptr;
+    UShotSequence* SecondShot = nullptr;
+
+    UMovieSceneSubSection* FirstShotSection = nullptr;
+    UMovieSceneSubSection* SecondShotSection = nullptr;
+
+    /** The binding of the spawnable camera of the first shot. */
+    FGuid CameraBinding;
+
+    /** The binding of the spawnable animation actor of the first shot. */
+    FGuid AnimationBinding;
+
+    /** The camera of the first shot spawned in the world when the fixture is built: destroyed once the time leaves the first shot. */
+    ACineCameraActor* SpawnedCamera = nullptr;
+
+    /** The animation actor of the first shot spawned in the world when the fixture is built: destroyed once the time leaves the first shot. */
+    AOdysseyAnimationActor* SpawnedAnimation = nullptr;
+
+    /** Declared last: the Sequencer is closed before the world, the animations and the sequences are restored or destroyed. */
+    TUniquePtr<FTestSpawningSequencer> TestSequencer;
+};
 
 } // namespace TracksEditorTests
 } // namespace Epos
@@ -1201,6 +1339,555 @@ FEposBoardSequenceHelpersBuildAnimationsTransformChannelProxyMapsTheTransformSec
     {
         TestEqual( TEXT( "An animation without transform section has no transform proxy" ), SecondAnimationProxies->Num(), 0 );
     }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsTheSpawnedCameraTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOfSectionReturnsTheSpawnedCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsTheSpawnedCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawned( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.CameraBinding );
+
+    TestTrue( TEXT( "The camera of a section is the camera actor spawned in the world for its shot" ), Camera == Hierarchy.SpawnedCamera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedAtFrameReturnsTheSpawnedCameraTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedAtFrameReturnsTheSpawnedCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedAtFrameReturnsTheSpawnedCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // Frame 6 is in the section of the first shot: [0, 48)
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawned( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 6 ), Hierarchy.CameraBinding );
+
+    TestTrue( TEXT( "The camera at a frame is the camera actor spawned in the world for the shot under this frame" ), Camera == Hierarchy.SpawnedCamera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsNothingOnceTheCameraIsNotSpawnedTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOfSectionReturnsNothingOnceTheCameraIsNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsNothingOnceTheCameraIsNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawned( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.CameraBinding );
+
+    TestNull( TEXT( "A section whose spawnable camera is not spawned has no camera" ), Camera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateOfSectionReturnsTheSpawnedCameraTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOrTemplateOfSectionReturnsTheSpawnedCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateOfSectionReturnsTheSpawnedCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawnedOrTemplate( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.CameraBinding );
+
+    TestTrue( TEXT( "The camera or template of a section is the camera actor spawned in the world, not its template, while it is spawned" ), Camera == Hierarchy.SpawnedCamera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateOfSectionReturnsTheTemplateOnceTheCameraIsNotSpawnedTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOrTemplateOfSectionReturnsTheTemplateOnceTheCameraIsNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateOfSectionReturnsTheTemplateOnceTheCameraIsNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawnedOrTemplate( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.CameraBinding );
+
+    // The template of a spawnable is an actor stored in the sequence of its binding, not in a world
+    if( TestNotNull( TEXT( "A section whose spawnable camera is not spawned still has a camera or template" ), Camera ) )
+    {
+        TestTrue( TEXT( "The camera or template of a section whose camera is not spawned is the template stored in its shot" ), Camera->GetTypedOuter<UShotSequence>() == Hierarchy.FirstShot );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateAtFrameReturnsTheTemplateOnceTheCameraIsNotSpawnedTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOrTemplateAtFrameReturnsTheTemplateOnceTheCameraIsNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateAtFrameReturnsTheTemplateOnceTheCameraIsNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    // Frame 6 is in the section of the first shot: [0, 48)
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawnedOrTemplate( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 6 ), Hierarchy.CameraBinding );
+
+    if( TestNotNull( TEXT( "A frame over a shot whose spawnable camera is not spawned still has a camera or template" ), Camera ) )
+    {
+        TestTrue( TEXT( "The camera or template at a frame over a shot whose camera is not spawned is the template stored in this shot" ), Camera->GetTypedOuter<UShotSequence>() == Hierarchy.FirstShot );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsNothingForAnAnimationBindingTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOfSectionReturnsNothingForAnAnimationBinding", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsNothingForAnAnimationBindingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawned( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.AnimationBinding );
+
+    TestNull( TEXT( "The binding of a spawned animation actor gives no camera" ), Camera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateOfSectionReturnsNothingForTheTemplateOfAnAnimationTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOrTemplateOfSectionReturnsNothingForTheTemplateOfAnAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOrTemplateOfSectionReturnsNothingForTheTemplateOfAnAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawnedOrTemplate( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.AnimationBinding );
+
+    TestNull( TEXT( "The binding of an animation actor which is not spawned gives no camera or template" ), Camera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedAtFrameReturnsNothingForACameraOfAnotherShotTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedAtFrameReturnsNothingForACameraOfAnotherShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedAtFrameReturnsNothingForACameraOfAnotherShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // Frame 60 is in the section of the second shot, [48, 96), and the camera is a binding of the first shot
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawned( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 60 ), Hierarchy.CameraBinding );
+
+    TestNull( TEXT( "The binding of the spawned camera of a shot gives no camera at a frame over another shot" ), Camera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedAtFrameReturnsNothingAfterTheLastSectionTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedAtFrameReturnsNothingAfterTheLastSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedAtFrameReturnsNothingAfterTheLastSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The last section of the board ends at frame 96
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawned( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 200 ), Hierarchy.CameraBinding );
+
+    TestNull( TEXT( "The binding of a spawned camera gives no camera at a frame after the last section" ), Camera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsNothingForASectionPlayingABoardTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOfSectionReturnsNothingForASectionPlayingABoard", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsNothingForASectionPlayingABoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestBoardSequenceHelpersHierarchy Hierarchy( ETestBoardSequenceHelpersContent::WithPossessedActors );
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and its actors are possessed" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The camera is possessed by the shot of the nested board, and the section plays the nested board
+    ACineCameraActor* Camera = BoardSequenceHelpers::GetCameraSpawned( Hierarchy.GetPlayer(), *Hierarchy.NestedBoardSection, MovieSceneSequenceID::Root, Hierarchy.NestedCameraBinding );
+
+    TestNull( TEXT( "A section playing a board has no camera, even for the binding of the camera of a shot of this board" ), Camera );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsTheSpawnedAnimationTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOfSectionReturnsTheSpawnedAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsTheSpawnedAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.AnimationBinding );
+
+    if( TestEqual( TEXT( "A spawned animation binding of a section gives 1 animation" ), Animations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation of a binding of a section is the animation actor spawned in the world for its shot" ), Animations[0] == Hierarchy.SpawnedAnimation );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedAtFrameReturnsTheSpawnedAnimationTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedAtFrameReturnsTheSpawnedAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedAtFrameReturnsTheSpawnedAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // Frame 6 is in the section of the first shot: [0, 48)
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 6 ), Hierarchy.AnimationBinding );
+
+    if( TestEqual( TEXT( "A spawned animation binding of the shot under a frame gives 1 animation" ), Animations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation of a binding at a frame is the animation actor spawned in the world for the shot under this frame" ), Animations[0] == Hierarchy.SpawnedAnimation );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsNothingOnceTheAnimationIsNotSpawnedTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOfSectionReturnsNothingOnceTheAnimationIsNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsNothingOnceTheAnimationIsNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.AnimationBinding );
+
+    TestEqual( TEXT( "A spawnable animation binding which is not spawned gives no animation" ), Animations.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateOfSectionReturnsTheSpawnedAnimationTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOrTemplateOfSectionReturnsTheSpawnedAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateOfSectionReturnsTheSpawnedAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawnedOrTemplate( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.AnimationBinding );
+
+    if( TestEqual( TEXT( "A spawned animation binding of a section gives 1 animation or template" ), Animations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation or template of a binding of a section is the animation actor spawned in the world, not its template, while it is spawned" ), Animations[0] == Hierarchy.SpawnedAnimation );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateOfSectionReturnsTheTemplateOnceTheAnimationIsNotSpawnedTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOrTemplateOfSectionReturnsTheTemplateOnceTheAnimationIsNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateOfSectionReturnsTheTemplateOnceTheAnimationIsNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawnedOrTemplate( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.AnimationBinding );
+
+    // The template of a spawnable is an actor stored in the sequence of its binding, not in a world
+    if( TestEqual( TEXT( "A spawnable animation binding which is not spawned still gives 1 animation or template" ), Animations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation or template of a binding which is not spawned is the template stored in its shot" ), Animations[0]->GetTypedOuter<UShotSequence>() == Hierarchy.FirstShot );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateAtFrameReturnsTheTemplateOnceTheAnimationIsNotSpawnedTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOrTemplateAtFrameReturnsTheTemplateOnceTheAnimationIsNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateAtFrameReturnsTheTemplateOnceTheAnimationIsNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    // Frame 6 is in the section of the first shot: [0, 48)
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawnedOrTemplate( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 6 ), Hierarchy.AnimationBinding );
+
+    if( TestEqual( TEXT( "A spawnable animation binding which is not spawned, in the shot under a frame, still gives 1 animation or template" ), Animations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation or template of a binding which is not spawned, at a frame, is the template stored in the shot under this frame" ), Animations[0]->GetTypedOuter<UShotSequence>() == Hierarchy.FirstShot );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsNothingForACameraBindingTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOfSectionReturnsNothingForACameraBinding", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsNothingForACameraBindingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.CameraBinding );
+
+    TestEqual( TEXT( "The binding of a spawned camera gives no animation" ), Animations.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateOfSectionReturnsNothingForTheTemplateOfACameraTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOrTemplateOfSectionReturnsNothingForTheTemplateOfACamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOrTemplateOfSectionReturnsNothingForTheTemplateOfACameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The actors of the first shot are destroyed once the time is in the second shot" ), Hierarchy.LeaveFirstShot() ) )
+    {
+        return true;
+    }
+
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawnedOrTemplate( Hierarchy.GetPlayer(), *Hierarchy.FirstShotSection, MovieSceneSequenceID::Root, Hierarchy.CameraBinding );
+
+    TestEqual( TEXT( "The binding of a camera which is not spawned gives no animation or template" ), Animations.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedAtFrameReturnsNothingForAnAnimationOfAnotherShotTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedAtFrameReturnsNothingForAnAnimationOfAnotherShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedAtFrameReturnsNothingForAnAnimationOfAnotherShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // Frame 60 is in the section of the second shot, [48, 96), and the animation is a binding of the first shot
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 60 ), Hierarchy.AnimationBinding );
+
+    TestEqual( TEXT( "The binding of the spawned animation of a shot gives no animation at a frame over another shot" ), Animations.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedAtFrameReturnsNothingAfterTheLastSectionTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedAtFrameReturnsNothingAfterTheLastSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedAtFrameReturnsNothingAfterTheLastSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSpawnedBoardSequenceHelpersHierarchy Hierarchy;
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and the actors of its first shot are spawned" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The last section of the board ends at frame 96
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), Hierarchy.Board, MovieSceneSequenceID::Root, FrameToTick( 200 ), Hierarchy.AnimationBinding );
+
+    TestEqual( TEXT( "The binding of a spawned animation gives no animation at a frame after the last section" ), Animations.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsNothingForASectionPlayingABoardTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAnimationSpawnedOfSectionReturnsNothingForASectionPlayingABoard", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsNothingForASectionPlayingABoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestBoardSequenceHelpersHierarchy Hierarchy( ETestBoardSequenceHelpersContent::WithPossessedActors );
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and its actors are possessed" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The animation is possessed by the shot of the nested board, and the section plays the nested board
+    const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), *Hierarchy.NestedBoardSection, MovieSceneSequenceID::Root, Hierarchy.NestedAnimationBinding );
+
+    TestEqual( TEXT( "A section playing a board has no animation, even for the binding of the animation of a shot of this board" ), Animations.Num(), 0 );
 
     return true;
 }

@@ -1,0 +1,336 @@
+// IDDN.FR.001.060015.015.S.X.2019.000.00000
+// ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
+
+// Tests of the animation asset created by ShotSequenceTools::CreateAnimation when no animation is given to it.
+//
+// Tests of the kind Assets: the tool then creates a real animation asset through the asset tools and the naming convention,
+// next to the root sequence; the root sequence is a real shot asset of the sandbox folder of the module
+// (Saved/Automation/Tmp/EposTracksEditorTests), so that the created assets land in it and are deleted with it.
+// The Core tests of this category always give their animation to the tool.
+
+#include "Misc/AutomationTest.h"
+
+#include "AssetRegistry/AssetData.h"
+#include "Containers/Array.h"
+#include "CineCameraActor.h"
+#include "CineCameraComponent.h"
+#include "IMovieScenePlayer.h"
+#include "ISequencer.h"
+#include "Misc/FrameRate.h"
+#include "Misc/Guid.h"
+#include "MovieSceneSequenceID.h"
+#include "UObject/Package.h"
+
+#include "EposSequenceHelpers.h"
+#include "OdysseyAnimation.h"
+#include "OdysseyAnimationActor.h"
+#include "OdysseyAnimationComponent.h"
+#include "Shot/ShotSequence.h"
+#include "Tests/EposTracksEditorAssetTestUtils.h"
+#include "Tests/EposTracksEditorTestUtils.h"
+#include "Tools/EposSequenceTools.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+// Not tested until decided (Documentation/Tests/EposSuspectedBugs.md):
+// - EPOS-BUG-005, EPOS-BUG-194: the width of the animation when the view of the camera gives a width with a fraction, or has no height
+//   (the view of the test camera gives a whole width, already a multiple of 4);
+// - EPOS-BUG-012: the boards of the project loaded by each search of a parent;
+// - EPOS-BUG-250: the folder chosen when two folders hold the same number of animations (the shot of these tests has one folder of animations).
+// Not tested either:
+// - under a board, the animation asset created by the tools: it holds a cell, whose thumbnail cannot be built without rendering (see FTestSpawningSequencer);
+// - the clone of the animations of a shot (ShotSequenceTools::CloneInnerAnimation, only called by CinematicBoardTrackTools::CloneSection under a board).
+
+namespace Odyssey
+{
+namespace Epos
+{
+namespace TracksEditorTests
+{
+
+/** Create a shot asset of 48 frames without any track in the folder of the test. */
+static UShotSequence*
+CreateToolsAnimationAssetsShot( FTestStoryboardSandbox& Storyboard )
+{
+    UShotSequence* Shot = Storyboard.CreateShot( TEXT( "Shot" ) );
+    Shot->Resize( FramesToTicks( 48 ) );
+
+    return Shot;
+}
+
+/**
+ * Empties the history of the actors selected by the user, which the tools keep for the whole session, and gives it back on destruction.
+ *
+ * The tools select the actors they create, and the customizations of the Epos sequences, active on the test Sequencer,
+ * add each selected actor to this history: without this fixture, a test would leave its actors in the history read by the next tests.
+ * The history is a protected static member of the tools of the shots: this fixture reaches it as a class derived from them.
+ * It is only emptied and given back: no test reads it.
+ *
+ * Declare it before the Sequencer of the test.
+ */
+class FTestToolsAnimationAssetsSelectionHistory : private ShotSequenceTools
+{
+public:
+    FTestToolsAnimationAssetsSelectionHistory()
+        : PreviousHistory( mDirectBindingsSelectedHistory )
+    {
+        mDirectBindingsSelectedHistory.Reset();
+    }
+
+    ~FTestToolsAnimationAssetsSelectionHistory()
+    {
+        mDirectBindingsSelectedHistory = PreviousHistory;
+    }
+
+    FTestToolsAnimationAssetsSelectionHistory( const FTestToolsAnimationAssetsSelectionHistory& ) = delete;
+    FTestToolsAnimationAssetsSelectionHistory& operator=( const FTestToolsAnimationAssetsSelectionHistory& ) = delete;
+
+private:
+    /** The history when the fixture was created. */
+    TArray<FBindingAndActorClass> PreviousHistory;
+};
+
+/**
+ * A shot asset of 48 frames of the folder of the test, opened as the root sequence of a Sequencer, holding the spawnable camera
+ * and the first spawnable animation actor the tools create in it.
+ *
+ * No animation is given to the tools: they create the asset of the first animation in the private folder of the shot.
+ * Once created, the camera gets the test lens (SetTestCameraLens()): horizontal field of view of 90 degrees, aspect ratio of 1.5,
+ * so the animations created afterwards do not depend on the camera presets of the project.
+ */
+struct FTestToolsAnimationAssetsShot
+{
+    FTestToolsAnimationAssetsShot()
+        : Shot( CreateToolsAnimationAssetsShot( Storyboard ) )
+        , TestSequencer( Shot )
+        , FirstAnimation( nullptr )
+        , Camera( nullptr )
+    {
+        FCameraArgs CameraArgs;
+        CameraArgs.mSpawnable = true;
+        ShotSequenceTools::CreateCameraWithAnimation( GetSequencer(), CameraArgs, MakeAnimationArgs() );
+
+        const FGuid CameraBinding = ShotSequenceHelpers::GetCameraBinding( GetPlayer(), Shot, MovieSceneSequenceID::Root );
+        Camera = ShotSequenceHelpers::GetCameraSpawned( GetPlayer(), Shot, MovieSceneSequenceID::Root, CameraBinding );
+        if( Camera )
+        {
+            SetTestCameraLens( Camera->GetCineCameraComponent() );
+        }
+
+        const TArray<UOdysseyAnimation*> ShotAnimations = GetAnimations();
+        if( ShotAnimations.Num() == 1 )
+        {
+            FirstAnimation = ShotAnimations[0];
+        }
+    }
+
+    FTestToolsAnimationAssetsShot( const FTestToolsAnimationAssetsShot& ) = delete;
+    FTestToolsAnimationAssetsShot& operator=( const FTestToolsAnimationAssetsShot& ) = delete;
+
+    /** Return the message of the error raised when the camera or the first animation of the shot is not created. */
+    static const TCHAR* GetNotCreatedMessage()
+    {
+        return TEXT( "The camera of the test shot, or its first animation actor with its animation asset, is not created: the test cannot run" );
+    }
+
+    /** Return the arguments creating a spawnable animation actor named by the naming convention, without giving its animation. */
+    static FAnimationArgs MakeAnimationArgs()
+    {
+        FAnimationArgs AnimationArgs;
+        AnimationArgs.mSpawnable = true;
+
+        return AnimationArgs;
+    }
+
+    /** Return true if the camera and the first animation actor, with its animation, are created. */
+    bool IsValid() const
+    {
+        return Camera && FirstAnimation;
+    }
+
+    /** Return the Sequencer playing the shot. */
+    ISequencer* GetSequencer() const
+    {
+        return TestSequencer.Sequencer.Get();
+    }
+
+    /** Return the Sequencer as the player the helpers of the sequences take. */
+    IMovieScenePlayer& GetPlayer() const
+    {
+        return TestSequencer.GetPlayer();
+    }
+
+    /** Return the animations displayed by the animation actors spawned for the shot. */
+    TArray<UOdysseyAnimation*> GetAnimations() const
+    {
+        TArray<UOdysseyAnimation*> ShotAnimations;
+
+        const TArray<FGuid> AnimationBindings = ShotSequenceHelpers::GetAnimationBindings( GetPlayer(), Shot, MovieSceneSequenceID::Root );
+        for( const FGuid& Binding : AnimationBindings )
+        {
+            const TArray<AOdysseyAnimationActor*> AnimationActors = ShotSequenceHelpers::GetAnimationSpawned( GetPlayer(), Shot, MovieSceneSequenceID::Root, Binding );
+            for( AOdysseyAnimationActor* AnimationActor : AnimationActors )
+            {
+                if( UOdysseyAnimation* Animation = AnimationActor->GetAnimationComponent()->GetAnimation() )
+                {
+                    ShotAnimations.Add( Animation );
+                }
+            }
+        }
+
+        return ShotAnimations;
+    }
+
+    /**
+     * Create an animation actor in the shot with ShotSequenceTools::CreateAnimation, at the first frame, without giving its animation.
+     *
+     * @return  The animation the tool created for the new actor, or null if the shot has not exactly one animation more than the first one.
+     */
+    UOdysseyAnimation* CreateAnimation()
+    {
+        ShotSequenceTools::CreateAnimation( GetSequencer(), FrameToTick( 0 ), MakeAnimationArgs() );
+        TestSequencer.Refresh();
+
+        TArray<UOdysseyAnimation*> ShotAnimations = GetAnimations();
+        ShotAnimations.Remove( FirstAnimation );
+
+        return ShotAnimations.Num() == 1 ? ShotAnimations[0] : nullptr;
+    }
+
+    FTestTracksEditorSettings TracksEditorSettings;
+    FTestNamingConventionSettings NamingSettings;
+    FTestStoryboardSandbox Storyboard;
+
+    /** The shot asset, root sequence of the Sequencer. */
+    UShotSequence* Shot;
+
+    FTestEditorWorldScope WorldScope;
+    FTestLevelViewportClient Viewport;
+    FTestToolsAnimationAssetsSelectionHistory SelectionHistory;
+    FTestSpawningSequencer TestSequencer;
+
+    /** The animation asset created by the tools for the first animation actor; null if it is not created. */
+    UOdysseyAnimation* FirstAnimation;
+
+    /** The camera of the shot, with the test lens; null if it is not created. */
+    ACineCameraActor* Camera;
+};
+
+} // namespace TracksEditorTests
+} // namespace Epos
+} // namespace Odyssey
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationAssetsCreateAddsAnAnimationAssetTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.Assets.CreateAnimationWithoutGivenAnimationCreatesAnAnimationAsset", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationAssetsCreateAddsAnAnimationAssetTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestToolsAnimationAssetsShot TestShot;
+    if( !TestShot.IsValid() )
+    {
+        AddError( FTestToolsAnimationAssetsShot::GetNotCreatedMessage() );
+        return true;
+    }
+    if( !TestEqual( TEXT( "The folder of the test holds 1 animation asset before the creation" ), TestShot.Storyboard.FindAssets( UOdysseyAnimation::StaticClass() ).Num(), 1 ) )
+    {
+        return true;
+    }
+
+    const UOdysseyAnimation* CreatedAnimation = TestShot.CreateAnimation();
+
+    TestNotNull( TEXT( "The created animation actor displays a new animation" ), CreatedAnimation );
+    TestEqual( TEXT( "The folder of the test holds 2 animation assets once an animation is created" ), TestShot.Storyboard.FindAssets( UOdysseyAnimation::StaticClass() ).Num(), 2 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationAssetsCreatePutsTheAssetWithTheOtherAnimationsTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.Assets.CreateAnimationCreatesItsAssetInTheFolderOfTheAnimationOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationAssetsCreatePutsTheAssetWithTheOtherAnimationsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestToolsAnimationAssetsShot TestShot;
+    if( !TestShot.IsValid() )
+    {
+        AddError( FTestToolsAnimationAssetsShot::GetNotCreatedMessage() );
+        return true;
+    }
+
+    const UOdysseyAnimation* CreatedAnimation = TestShot.CreateAnimation();
+
+    // The first animation of a root shot is created in its private folder; the next ones go with it
+    if( TestNotNull( TEXT( "The created animation actor displays a new animation" ), CreatedAnimation ) )
+    {
+        TestEqual( TEXT( "The asset of the created animation is in the private folder of the root shot, with the first animation" ), FTestStoryboardSandbox::GetFolderOf( CreatedAnimation ), TestShot.Shot->GetPackage()->GetName() + TEXT( "_Private" ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationAssetsCreateSizesTheAnimationTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.Assets.CreateAnimationSizesTheAnimationFromTheHeightOfTheSettingsAndTheViewOfTheCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationAssetsCreateSizesTheAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestToolsAnimationAssetsShot TestShot;
+    if( !TestShot.IsValid() )
+    {
+        AddError( FTestToolsAnimationAssetsShot::GetNotCreatedMessage() );
+        return true;
+    }
+    // The width of the settings is not the one of the view of the camera for this height: it must not be used
+    TestShot.TracksEditorSettings.Settings->AnimationSettings.Width = 200;
+    TestShot.TracksEditorSettings.Settings->AnimationSettings.Height = 64;
+
+    const UOdysseyAnimation* CreatedAnimation = TestShot.CreateAnimation();
+
+    // The view of the camera has an aspect ratio of 1.5: 64 * 1.5 = 96 pixels wide, already a multiple of 4
+    if( TestNotNull( TEXT( "The created animation actor displays a new animation" ), CreatedAnimation ) )
+    {
+        TestEqual( TEXT( "The height of the created animation is the one of the settings" ), CreatedAnimation->GetHeight(), 64 );
+        TestEqual( TEXT( "The width of the created animation gives it the aspect ratio of the view of the camera" ), CreatedAnimation->GetWidth(), 96 );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationAssetsCreateGivesTheFrameRateOfTheSettingsTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.Assets.CreateAnimationGivesTheFrameRateOfTheSettingsToTheAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationAssetsCreateGivesTheFrameRateOfTheSettingsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestToolsAnimationAssetsShot TestShot;
+    if( !TestShot.IsValid() )
+    {
+        AddError( FTestToolsAnimationAssetsShot::GetNotCreatedMessage() );
+        return true;
+    }
+    TestShot.TracksEditorSettings.Settings->AnimationSettings.FrameRate = FFrameRate( 12, 1 );
+
+    const UOdysseyAnimation* CreatedAnimation = TestShot.CreateAnimation();
+
+    if( TestNotNull( TEXT( "The created animation actor displays a new animation" ), CreatedAnimation ) )
+    {
+        TestEqual( TEXT( "The created animation plays 12 images per second, like the settings ask" ), CreatedAnimation->GetFramesPerSecond(), 12.f );
+    }
+
+    return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

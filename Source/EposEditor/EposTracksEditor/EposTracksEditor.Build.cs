@@ -100,6 +100,7 @@ public class EposTracksEditor : ModuleRules
                 "MaterialEditor",
                 "EditorScriptingUtilities",
                 "LevelEditor",
+                "LevelSequenceEditor", // Tests of the tools: spawn register of the test Sequencer
                 // [EDITOR] custom plugin dependencies
                 "EposNamingConvention",
                 "OdysseyAnimationEditor",

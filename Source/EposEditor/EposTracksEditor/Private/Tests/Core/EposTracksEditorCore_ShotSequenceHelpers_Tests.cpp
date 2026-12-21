@@ -30,6 +30,7 @@
 #include "Sections/MovieScene3DTransformSection.h"
 #include "Sections/MovieSceneComponentMaterialParameterSection.h"
 #include "Sections/MovieSceneParameterSection.h"
+#include "Sections/MovieSceneSubSection.h"
 #include "Templates/Casts.h"
 #include "Templates/SharedPointer.h"
 #include "Tracks/MovieScene3DAttachTrack.h"
@@ -38,7 +39,9 @@
 #include "UObject/UObjectGlobals.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
+#include "Board/BoardSequence.h"
 #include "EposSequenceHelpers.h"
+#include "OdysseyAnimation.h"
 #include "OdysseyAnimationActor.h"
 #include "OdysseyAnimationComponent.h"
 #include "OdysseyAnimationCutChannel.h"
@@ -48,6 +51,7 @@
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
 #include "Tests/EposTracksEditorTestUtils.h"
+#include "Tools/EposSequenceTools.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -55,9 +59,16 @@
 // - EPOS-BUG-015: the creation of the material track of a binding without any resolved object;
 // - EPOS-BUG-016: the search of a child binding when a parent is not a possessable, or when two children hold the same kind of track;
 // - EPOS-BUG-019: the order of the camera transform times when several channels are keyed at different times (the tests key one channel, or one time);
-// - EPOS-BUG-020: the opacity channels exposed outside the editor.
+// - EPOS-BUG-020: the opacity channels exposed outside the editor;
+// - EPOS-BUG-150: GetAnimationSpawned called without sequence (every lookup of a spawnable gives its shot here);
+// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation (the animation actor created under a board has its animation);
+// - EPOS-BUG-213: which binding wins when a shot holds several cameras, and the order of the animation bindings (the shots with spawnables hold one camera and one animation).
+// The lookups of the spawned actors and of their templates are tested with possessables (FTestBareSequencer), then with real spawnables
+// (FTestSpawningSequencer): spawned in a root shot, and not spawned in a shot of a board while the time is in another shot.
 // Not tested either:
-// - the lookups of spawned actors and of their templates (spawnable bindings): only possessables are used here;
+// - a spawnable with several binding references, and the lookups of the bindings (GetCameraBinding, GetAnimationBindings) of spawnables which are not spawned:
+//   they are only used here to prepare the tests;
+// - under a board, an animation holding a cell: the thumbnail of its timeline cannot be built without rendering, and the editor crashes (see FTestSpawningSequencer);
 // - the creation of the material track by FindOrCreateMaterialParameterTrackAndSections, which needs the binding of the component known by the player;
 // - ConvertToOpacityKey with a channel which is not a float channel: the engine asserts on the cast of the handle before the function can answer.
 
@@ -254,6 +265,296 @@ ShotSequenceHelpersTimesToString( TArrayView<const FFrameNumber> Times )
 {
     return FString::JoinBy( Times, TEXT( "," ), []( const FFrameNumber& Time ) { return FString::FromInt( Time.Value ); } );
 }
+
+/** Create a test shot of 48 frames without any track. */
+static UShotSequence*
+CreateShotSequenceHelpersSpawnShot( FTestSequences& Sequences, ETestSequenceKind Kind )
+{
+    UShotSequence* Shot = Sequences.CreateShot( Kind );
+    Shot->Resize( FramesToTicks( 48 ) );
+
+    return Shot;
+}
+
+/** Return the arguments creating a spawnable camera named by the naming convention. */
+static FCameraArgs
+MakeShotSequenceHelpersSpawnCameraArgs()
+{
+    FCameraArgs CameraArgs;
+    CameraArgs.mSpawnable = true;
+
+    return CameraArgs;
+}
+
+/** Return the arguments creating a spawnable animation actor named by the naming convention, displaying an animation of the test. */
+static FAnimationArgs
+MakeShotSequenceHelpersSpawnAnimationArgs( UOdysseyAnimation* Animation )
+{
+    FAnimationArgs AnimationArgs;
+    AnimationArgs.mAnimation = Animation;
+    AnimationArgs.mSpawnable = true;
+
+    return AnimationArgs;
+}
+
+/**
+ * A root test shot of 48 frames opened in a Sequencer with a spawn register, holding one spawnable camera and one spawnable animation actor
+ * created by the tools of the shots: both are spawned in the world of the editor.
+ *
+ * The settings read by the tools, the world of the editor and the current viewport are isolated, and restored on destruction.
+ * Check GetSetupError() before using it.
+ */
+struct FTestShotSequenceHelpersSpawnedShot
+{
+    FTestShotSequenceHelpersSpawnedShot()
+        : Shot( CreateShotSequenceHelpersSpawnShot( Sequences, ETestSequenceKind::Transient ) )
+        , TestSequencer( Shot )
+    {
+        // Without its animation, the tool would create an animation asset next to the shot: it is not called
+        UOdysseyAnimation* Animation = Animations.Create();
+        bHasAnimation = Animation != nullptr;
+        if( !bHasAnimation )
+        {
+            return;
+        }
+
+        ShotSequenceTools::CreateCameraWithAnimation( TestSequencer.Sequencer.Get(), MakeShotSequenceHelpersSpawnCameraArgs(), MakeShotSequenceHelpersSpawnAnimationArgs( Animation ) );
+
+        IMovieScenePlayer& Player = TestSequencer.GetPlayer();
+        CameraGuid = ShotSequenceHelpers::GetCameraBinding( Player, Shot, MovieSceneSequenceID::Root );
+        const TArray<FGuid> AnimationGuids = ShotSequenceHelpers::GetAnimationBindings( Player, Shot, MovieSceneSequenceID::Root );
+        if( AnimationGuids.Num() == 1 )
+        {
+            AnimationGuid = AnimationGuids[0];
+        }
+    }
+
+    FTestShotSequenceHelpersSpawnedShot( const FTestShotSequenceHelpersSpawnedShot& ) = delete;
+    FTestShotSequenceHelpersSpawnedShot& operator=( const FTestShotSequenceHelpersSpawnedShot& ) = delete;
+
+    /** Return what is missing to run a test, or an empty string when the camera and the animation actor are bound and spawned once. */
+    FString GetSetupError() const
+    {
+        if( !bHasAnimation )
+        {
+            return TEXT( "The animation of the test is not created" );
+        }
+        if( !CameraGuid.IsValid() )
+        {
+            return TEXT( "The shot of the test has no camera binding" );
+        }
+        if( !AnimationGuid.IsValid() )
+        {
+            return TEXT( "The shot of the test does not have its only animation binding" );
+        }
+        if( WorldScope.GetNewActorsOfClass<ACineCameraActor>().Num() != 1 )
+        {
+            return TEXT( "The world of the editor does not hold the only spawned camera of the test" );
+        }
+        if( WorldScope.GetNewActorsOfClass<AOdysseyAnimationActor>().Num() != 1 )
+        {
+            return TEXT( "The world of the editor does not hold the only spawned animation actor of the test" );
+        }
+
+        return FString();
+    }
+
+    /** Return the player the helpers of the sequences take. */
+    IMovieScenePlayer& GetPlayer() const
+    {
+        return TestSequencer.GetPlayer();
+    }
+
+    /** Return the only camera spawned in the world of the editor since the fixture exists. */
+    ACineCameraActor* GetWorldCamera() const
+    {
+        return WorldScope.GetNewActorsOfClass<ACineCameraActor>()[0];
+    }
+
+    /** Return the only animation actor spawned in the world of the editor since the fixture exists. */
+    AOdysseyAnimationActor* GetWorldAnimationActor() const
+    {
+        return WorldScope.GetNewActorsOfClass<AOdysseyAnimationActor>()[0];
+    }
+
+    /** The settings of the Epos tracks editor read by the tools. */
+    FTestTracksEditorSettings TracksEditorSettings;
+
+    /** The naming convention naming the created actors. */
+    FTestNamingConventionSettings NamingSettings;
+
+    /** The owner of the shot. */
+    FTestSequences Sequences;
+
+    /** The owner of the animation displayed by the animation actor. */
+    FTestAnimations Animations;
+
+    /** The root shot. */
+    UShotSequence* Shot;
+
+    /** The world of the editor, whose new actors are the spawned ones. */
+    FTestEditorWorldScope WorldScope;
+
+    /** The viewport at whose view the tools create the camera. */
+    FTestLevelViewportClient Viewport;
+
+    /** The Sequencer opened on the shot. */
+    FTestSpawningSequencer TestSequencer;
+
+    /** Whether the animation given to the tool creating the animation actor was created. */
+    bool bHasAnimation = false;
+
+    /** The binding of the spawnable camera. */
+    FGuid CameraGuid;
+
+    /** The binding of the spawnable animation actor. */
+    FGuid AnimationGuid;
+};
+
+/**
+ * A test board playing two shots of 48 frames one after the other, opened in a Sequencer with a spawn register.
+ * The first shot holds one spawnable camera and one spawnable animation actor created by the tools of the boards.
+ * The time is then moved to the frame 60, inside the second shot: the spawnables of the first shot are not spawned anymore.
+ *
+ * The animation holds no cell: see the known crashes of FTestSpawningSequencer.
+ * The settings read by the tools, the world of the editor and the current viewport are isolated, and restored on destruction.
+ * Check GetSetupError() before using it.
+ */
+struct FTestShotSequenceHelpersUnspawnedShot
+{
+    FTestShotSequenceHelpersUnspawnedShot()
+        : Board( Sequences.CreateBoard( ETestSequenceKind::InMemoryAsset ) )
+        , Shot( CreateShotSequenceHelpersSpawnShot( Sequences, ETestSequenceKind::InMemoryAsset ) )
+        , OtherShot( CreateShotSequenceHelpersSpawnShot( Sequences, ETestSequenceKind::InMemoryAsset ) )
+        , ShotSection( FTestSequences::AddSection( Board, Shot, 0, 48 ) )
+        , OtherShotSection( FTestSequences::AddSection( Board, OtherShot, 48, 48 ) )
+        , TestSequencer( Board )
+    {
+        if( !ShotSection || !OtherShotSection )
+        {
+            return;
+        }
+
+        BoardSequenceTools::CreateCameraWithAnimation( TestSequencer.Sequencer.Get(), *ShotSection, FrameToTick( 0 ), MakeShotSequenceHelpersSpawnCameraArgs(), MakeShotSequenceHelpersSpawnAnimationArgs( Animations.CreateWithoutCell() ) );
+        TestSequencer.Refresh();
+
+        IMovieScenePlayer& Player = TestSequencer.GetPlayer();
+        ShotSequenceID = BoardSequenceHelpers::GetInnerSequence( Player, *ShotSection, MovieSceneSequenceID::Root ).mInnerSequenceId;
+        CameraGuid = BoardSequenceHelpers::GetCameraBinding( Player, *ShotSection, MovieSceneSequenceID::Root );
+        const TArray<FGuid> AnimationGuids = BoardSequenceHelpers::GetAnimationBindings( Player, *ShotSection, MovieSceneSequenceID::Root );
+        if( AnimationGuids.Num() == 1 )
+        {
+            AnimationGuid = AnimationGuids[0];
+        }
+        SpawnedCameraCountInShot = WorldScope.GetNewActorsOfClass<ACineCameraActor>().Num();
+        SpawnedAnimationActorCountInShot = WorldScope.GetNewActorsOfClass<AOdysseyAnimationActor>().Num();
+
+        // Frame 60 is in the other shot, which plays the frames 48 to 96 of the board
+        TestSequencer.GoToFrame( 60 );
+    }
+
+    FTestShotSequenceHelpersUnspawnedShot( const FTestShotSequenceHelpersUnspawnedShot& ) = delete;
+    FTestShotSequenceHelpersUnspawnedShot& operator=( const FTestShotSequenceHelpersUnspawnedShot& ) = delete;
+
+    /**
+     * Return what is missing to run a test, or an empty string when the camera and the animation actor of the first shot are bound,
+     * were spawned once while the time was in their shot, and are not in the world anymore.
+     */
+    FString GetSetupError() const
+    {
+        if( !ShotSection || !OtherShotSection )
+        {
+            return TEXT( "The sections of the board of the test are not created" );
+        }
+        if( ShotSequenceID == MovieSceneSequenceID::Invalid )
+        {
+            return TEXT( "The shot of the test is not played by the board" );
+        }
+        if( !CameraGuid.IsValid() )
+        {
+            return TEXT( "The shot of the test has no camera binding" );
+        }
+        if( !AnimationGuid.IsValid() )
+        {
+            return TEXT( "The shot of the test does not have its only animation binding" );
+        }
+        if( SpawnedCameraCountInShot != 1 )
+        {
+            return TEXT( "The camera of the test was not spawned once while the time was in its shot" );
+        }
+        if( SpawnedAnimationActorCountInShot != 1 )
+        {
+            return TEXT( "The animation actor of the test was not spawned once while the time was in its shot" );
+        }
+        if( WorldScope.GetNewActorsOfClass<ACineCameraActor>().Num() != 0 )
+        {
+            return TEXT( "The camera of the test is still in the world of the editor while the time is in the other shot" );
+        }
+        if( WorldScope.GetNewActorsOfClass<AOdysseyAnimationActor>().Num() != 0 )
+        {
+            return TEXT( "The animation actor of the test is still in the world of the editor while the time is in the other shot" );
+        }
+
+        return FString();
+    }
+
+    /** Return the player the helpers of the sequences take. */
+    IMovieScenePlayer& GetPlayer() const
+    {
+        return TestSequencer.GetPlayer();
+    }
+
+    /** The settings of the Epos tracks editor read by the tools. */
+    FTestTracksEditorSettings TracksEditorSettings;
+
+    /** The naming convention naming the created actors. */
+    FTestNamingConventionSettings NamingSettings;
+
+    /** The owner of the board and of the shots. */
+    FTestSequences Sequences;
+
+    /** The owner of the animation displayed by the animation actor. */
+    FTestAnimations Animations;
+
+    /** The root board. */
+    UBoardSequence* Board;
+
+    /** The shot holding the spawnables, played by the frames 0 to 48 of the board. */
+    UShotSequence* Shot;
+
+    /** The shot without any binding, played by the frames 48 to 96 of the board. */
+    UShotSequence* OtherShot;
+
+    /** The section of the board playing the shot holding the spawnables. */
+    UMovieSceneSubSection* ShotSection;
+
+    /** The section of the board playing the other shot. */
+    UMovieSceneSubSection* OtherShotSection;
+
+    /** The world of the editor, whose new actors are the spawned ones. */
+    FTestEditorWorldScope WorldScope;
+
+    /** The viewport at whose view the tools create the camera. */
+    FTestLevelViewportClient Viewport;
+
+    /** The Sequencer opened on the board. */
+    FTestSpawningSequencer TestSequencer;
+
+    /** The id, in the Sequencer, of the shot holding the spawnables. */
+    FMovieSceneSequenceID ShotSequenceID = MovieSceneSequenceID::Invalid;
+
+    /** The binding of the spawnable camera. */
+    FGuid CameraGuid;
+
+    /** The binding of the spawnable animation actor. */
+    FGuid AnimationGuid;
+
+    /** The number of cameras spawned in the world of the editor while the time was in the shot holding the spawnables. */
+    int32 SpawnedCameraCountInShot = 0;
+
+    /** The number of animation actors spawned in the world of the editor while the time was in the shot holding the spawnables. */
+    int32 SpawnedAnimationActorCountInShot = 0;
+};
 
 } // namespace TracksEditorTests
 } // namespace Epos
@@ -1710,6 +2011,258 @@ FEposSequenceShotSequenceHelpersAnimationsOpacityProxyExposesOnlyTheDrawingOpaci
             }
         }
     }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersCameraSpawnedIsTheSpawnedCameraOfASpawnableTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.CameraSpawnedIsTheSpawnedCameraOfASpawnable", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersCameraSpawnedIsTheSpawnedCameraOfASpawnableTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersSpawnedShot SpawnedShot;
+    const FString SetupError = SpawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const ACineCameraActor* FoundCamera = ShotSequenceHelpers::GetCameraSpawned( SpawnedShot.GetPlayer(), SpawnedShot.Shot, MovieSceneSequenceID::Root, SpawnedShot.CameraGuid );
+
+    TestTrue( TEXT( "The camera of a spawnable camera binding is the camera spawned in the world of the editor" ), FoundCamera == SpawnedShot.GetWorldCamera() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersCameraSpawnedOrTemplateIsTheSpawnedCameraOfASpawnableTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.CameraSpawnedOrTemplateIsTheSpawnedCameraOfASpawnable", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersCameraSpawnedOrTemplateIsTheSpawnedCameraOfASpawnableTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersSpawnedShot SpawnedShot;
+    const FString SetupError = SpawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const ACineCameraActor* FoundCamera = ShotSequenceHelpers::GetCameraSpawnedOrTemplate( SpawnedShot.GetPlayer(), SpawnedShot.Shot, MovieSceneSequenceID::Root, SpawnedShot.CameraGuid );
+
+    TestTrue( TEXT( "The camera or template of a spawned spawnable is the camera spawned in the world of the editor, not its template" ), FoundCamera == SpawnedShot.GetWorldCamera() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersAnimationSpawnedIsTheSpawnedAnimationActorOfASpawnableTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.AnimationSpawnedIsTheSpawnedAnimationActorOfASpawnable", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersAnimationSpawnedIsTheSpawnedAnimationActorOfASpawnableTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersSpawnedShot SpawnedShot;
+    const FString SetupError = SpawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const TArray<AOdysseyAnimationActor*> FoundAnimations = ShotSequenceHelpers::GetAnimationSpawned( SpawnedShot.GetPlayer(), SpawnedShot.Shot, MovieSceneSequenceID::Root, SpawnedShot.AnimationGuid );
+
+    if( TestEqual( TEXT( "A spawned spawnable animation binding gives 1 animation actor" ), FoundAnimations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation actor of a spawnable animation binding is the actor spawned in the world of the editor" ), FoundAnimations[0] == SpawnedShot.GetWorldAnimationActor() );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersAnimationSpawnedOrTemplateIsTheSpawnedAnimationActorOfASpawnableTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.AnimationSpawnedOrTemplateIsTheSpawnedAnimationActorOfASpawnable", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersAnimationSpawnedOrTemplateIsTheSpawnedAnimationActorOfASpawnableTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersSpawnedShot SpawnedShot;
+    const FString SetupError = SpawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const TArray<AOdysseyAnimationActor*> FoundAnimations = ShotSequenceHelpers::GetAnimationSpawnedOrTemplate( SpawnedShot.GetPlayer(), SpawnedShot.Shot, MovieSceneSequenceID::Root, SpawnedShot.AnimationGuid );
+
+    if( TestEqual( TEXT( "A spawned spawnable animation binding gives 1 animation actor or template: its template is not added to the spawned actor" ), FoundAnimations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation actor or template of a spawned spawnable is the actor spawned in the world of the editor" ), FoundAnimations[0] == SpawnedShot.GetWorldAnimationActor() );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersCameraSpawnedIsNullForASpawnableNotSpawnedTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.CameraSpawnedIsNullForASpawnableNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersCameraSpawnedIsNullForASpawnableNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersUnspawnedShot UnspawnedShot;
+    const FString SetupError = UnspawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const ACineCameraActor* FoundCamera = ShotSequenceHelpers::GetCameraSpawned( UnspawnedShot.GetPlayer(), UnspawnedShot.Shot, UnspawnedShot.ShotSequenceID, UnspawnedShot.CameraGuid );
+
+    TestTrue( TEXT( "A spawnable camera binding gives no camera while the time is outside its shot: its template is not a spawned camera" ), FoundCamera == nullptr );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersCameraSpawnedOrTemplateIsTheTemplateOfASpawnableNotSpawnedTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.CameraSpawnedOrTemplateIsTheTemplateOfASpawnableNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersCameraSpawnedOrTemplateIsTheTemplateOfASpawnableNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersUnspawnedShot UnspawnedShot;
+    const FString SetupError = UnspawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const ACineCameraActor* FoundCamera = ShotSequenceHelpers::GetCameraSpawnedOrTemplate( UnspawnedShot.GetPlayer(), UnspawnedShot.Shot, UnspawnedShot.ShotSequenceID, UnspawnedShot.CameraGuid );
+
+    if( TestTrue( TEXT( "A spawnable camera binding gives a camera or template while the time is outside its shot" ), FoundCamera != nullptr ) )
+    {
+        TestTrue( TEXT( "The camera given for a spawnable which is not spawned is the template stored in its shot" ), FoundCamera->IsIn( UnspawnedShot.Shot ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersAnimationSpawnedIsEmptyForASpawnableNotSpawnedTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.AnimationSpawnedIsEmptyForASpawnableNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersAnimationSpawnedIsEmptyForASpawnableNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersUnspawnedShot UnspawnedShot;
+    const FString SetupError = UnspawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const TArray<AOdysseyAnimationActor*> FoundAnimations = ShotSequenceHelpers::GetAnimationSpawned( UnspawnedShot.GetPlayer(), UnspawnedShot.Shot, UnspawnedShot.ShotSequenceID, UnspawnedShot.AnimationGuid );
+
+    TestEqual( TEXT( "A spawnable animation binding gives no animation actor while the time is outside its shot: its template is not a spawned actor" ), FoundAnimations.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersAnimationSpawnedOrTemplateIsTheTemplateOfASpawnableNotSpawnedTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.AnimationSpawnedOrTemplateIsTheTemplateOfASpawnableNotSpawned", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersAnimationSpawnedOrTemplateIsTheTemplateOfASpawnableNotSpawnedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersUnspawnedShot UnspawnedShot;
+    const FString SetupError = UnspawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const TArray<AOdysseyAnimationActor*> FoundAnimations = ShotSequenceHelpers::GetAnimationSpawnedOrTemplate( UnspawnedShot.GetPlayer(), UnspawnedShot.Shot, UnspawnedShot.ShotSequenceID, UnspawnedShot.AnimationGuid );
+
+    if( TestEqual( TEXT( "A spawnable animation binding gives 1 animation actor or template while the time is outside its shot" ), FoundAnimations.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation actor given for a spawnable which is not spawned is the template stored in its shot" ), FoundAnimations[0]->IsIn( UnspawnedShot.Shot ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersCameraSpawnedOrTemplateIsNullForTheTemplateOfAnotherActorTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.CameraSpawnedOrTemplateIsNullForTheTemplateOfAnotherActor", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersCameraSpawnedOrTemplateIsNullForTheTemplateOfAnotherActorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersUnspawnedShot UnspawnedShot;
+    const FString SetupError = UnspawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const ACineCameraActor* FoundCamera = ShotSequenceHelpers::GetCameraSpawnedOrTemplate( UnspawnedShot.GetPlayer(), UnspawnedShot.Shot, UnspawnedShot.ShotSequenceID, UnspawnedShot.AnimationGuid );
+
+    TestTrue( TEXT( "A spawnable binding whose template is an animation actor gives no camera or template" ), FoundCamera == nullptr );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceShotSequenceHelpersAnimationSpawnedOrTemplateIsEmptyForTheTemplateOfAnotherActorTest, "Odyssey.Epos.Sequence.ShotSequenceHelpers.AnimationSpawnedOrTemplateIsEmptyForTheTemplateOfAnotherActor", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposSequenceShotSequenceHelpersAnimationSpawnedOrTemplateIsEmptyForTheTemplateOfAnotherActorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestShotSequenceHelpersUnspawnedShot UnspawnedShot;
+    const FString SetupError = UnspawnedShot.GetSetupError();
+    if( !SetupError.IsEmpty() )
+    {
+        AddError( SetupError );
+        return false;
+    }
+
+    const TArray<AOdysseyAnimationActor*> FoundAnimations = ShotSequenceHelpers::GetAnimationSpawnedOrTemplate( UnspawnedShot.GetPlayer(), UnspawnedShot.Shot, UnspawnedShot.ShotSequenceID, UnspawnedShot.CameraGuid );
+
+    TestEqual( TEXT( "A spawnable binding whose template is a camera gives no animation actor or template" ), FoundAnimations.Num(), 0 );
 
     return true;
 }
