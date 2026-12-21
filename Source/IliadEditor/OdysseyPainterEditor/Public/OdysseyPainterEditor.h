@@ -21,11 +21,13 @@
 
 class IOdysseySurfaceEditable;
 class UOdysseyPainterEditorTool;
+class UOdysseyPainterEditorGuideEditTool;
 class FOdysseyBrushContext;
 class FOdysseyPainterEditorExtension;
 class UOdysseyLayerStack;
 class FOdysseyMeshSelector;
 class UOdysseyTextureLayerStackUserData;
+class UOdysseyPainterEditorGuideTree;
 class UOdysseyPainterEditorRasterSelection;
 class FOdysseyVectorGroupPaint;
 class FOdysseyVectorSegment;
@@ -203,6 +205,8 @@ public:
     virtual UOdysseyPainterEditorRasterTransformTool*                GetRasterTransformTool() const;
     virtual UOdysseyPainterEditorRasterPrimitiveDrawingTool*         GetRasterPrimitiveDrawingTool() const;
     virtual UOdysseyPainterEditorRasterLiquifyTool*                  GetRasterLiquifyTool() const;
+    /** Temporary tool that edits the selected guide in the viewport. */
+    virtual UOdysseyPainterEditorGuideEditTool*                      GetGuideEditTool() const;
     virtual UOdysseyPainterEditorRasterPaintBucketTool*              GetRasterPaintBucketTool() const;
     virtual UOdysseyPainterEditorVectorPrimitiveDrawingTool*         GetVectorPrimitiveDrawingTool() const;
     virtual UOdysseyPainterEditorVectorPathDrawingTool*              GetVectorPathDrawingTool() const;
@@ -243,6 +247,10 @@ public:
 
     UOdysseyAnimation*                                       GetAnimation() const;
     UOdysseyTextureLayerStackUserData*                       GetTextureUserData() const;
+    /** Guide tree of the edited asset: the animation's tree, or the texture's asset user data. Null if the asset has none yet. */
+    UOdysseyPainterEditorGuideTree* GetGuideTree() const;
+    /** Same as GetGuideTree, but creates the tree on the asset when missing. The creation is undoable, and merges into the caller's transaction if any. */
+    UOdysseyPainterEditorGuideTree* FindOrCreateGuideTree();
     UOdysseyAnimationPlayer* GetAnimationPlayer() const;
     TSharedPtr<FOdysseyPainterEditorAnimationFlipSystem>            GetAnimationFlipSystem() const;
     TSharedRef<FOdysseyPainterEditorAnimationTimelinePosition>      GetAnimationTimelinePosition();
@@ -251,6 +259,12 @@ public:
     virtual UOdysseyLayerStack*                              LayerStack() const;
     virtual TObjectPtr<UOdysseyPainterEditorRasterSelection> RasterSelection();
     int GetCurrentFrame() const;
+    /** Frame shown in the viewport. Unlike GetCurrentFrame, it follows playback and scrubbing. Equals GetCurrentFrame without an animation player. */
+    int GetDisplayedFrame() const;
+    /** Whether drawing strokes snap to the guides, each with its own snapping mode. Kept for the editor's lifetime, not saved. */
+    bool IsGuideSnappingEnabled() const;
+    /** Enables or disables guide snapping for the strokes begun afterwards. */
+    void SetGuideSnappingEnabled(bool InEnabled);
 
     const TArray<UOdysseyPaletteSet*> GetPaletteSets() const;
     //const FOdysseyPainterEditorPaletteEntryColor& GetPaletteCurrentColorEntry() const;
@@ -455,6 +469,10 @@ protected:
 
     TObjectPtr<UOdysseyPainterEditorAnimationOutOfPegsTool> mOutOfPegsTool;
     TObjectPtr<UOdysseyPainterEditorColorPickerTool> mTemporaryColorPickerTool;
+    /** Temporary tool editing the selected guide, created with the editor's other temporary tools. */
+    TObjectPtr<UOdysseyPainterEditorGuideEditTool> mGuideEditTool;
+    /** Whether drawing strokes snap to the guides, see IsGuideSnappingEnabled. */
+    bool mGuideSnappingEnabled = false;
 
     TMap<UClass*, UOdysseyPainterEditorTool*> mCurrentMainToolPerLayerClass;
 

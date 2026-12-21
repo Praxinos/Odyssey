@@ -9,6 +9,7 @@
 #include "OdysseyTextureRenderingAbility.h"
 #include "UObject/SoftObjectPath.h"
 #include "OdysseyPaletteReferencer.h"
+#include "OdysseyPainterEditorGuideTree.h"
 
 #include "OdysseyAnimation.generated.h"
 
@@ -175,6 +176,11 @@ public:
     virtual UTextureRenderTarget2D* CreateRenderingRenderTarget() const override;
 
 #if WITH_EDITOR
+    /** Returns this animation's visual guide tree, if one exists. */
+    UOdysseyPainterEditorGuideTree* GetGuideTree() const;
+    /** Assigns this animation's visual guide tree. */
+    void SetGuideTree(UOdysseyPainterEditorGuideTree* InTree);
+
     virtual UTexture2D* CreateExportTexture(const FString& iAssetName, const FString& iPackagePath, UClass* iAssetClass, UFactory* iFactory) override;
 #endif
 
@@ -216,6 +222,12 @@ protected:
     /** The layer stack holding the layers and cells of the animation. */
     UPROPERTY(BlueprintReadOnly, Category = "Odyssey|Animation", meta = (DisplayName = "Layer Stack", LoadBehavior = "LazyOnDemand"))
     TObjectPtr<UOdysseyLayerStack> mLayerStack;
+
+#if WITH_EDITORONLY_DATA
+    /** Visual guides drawn over the animation in the painter editor. Editor-only, stripped from cooked builds. */
+    UPROPERTY(Instanced)
+    TObjectPtr<UOdysseyPainterEditorGuideTree> GuideTree;
+#endif
 
     /**
      * How the first frame of the animation is defined.

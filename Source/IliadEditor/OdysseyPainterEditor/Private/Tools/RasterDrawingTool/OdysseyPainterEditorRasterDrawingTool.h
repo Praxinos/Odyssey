@@ -15,6 +15,7 @@
 #include "OdysseyBrushContext.h"
 #include "OdysseyPainterEditorRasterDrawingToolWorker.h"
 #include "OdysseyInterpolationTypes.h"
+#include "OdysseyPainterEditorStrokeSnapping.h"
 
 #include "OdysseyPainterEditorRasterDrawingTool.generated.h"
 
@@ -174,6 +175,8 @@ private:
     void OnShapeBegin();
     void OnShapeInteractive(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeCommit(const TArray<FOdysseyPoint>& iPoints, bool iReset);
+    /** Strokes through iPoints, already snapped, starting the brush stroke at the first point drawn. */
+    void StrokeToSnappedPoints(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeAbort();
 
     void OnPaintEngineBlockChanged();
@@ -285,6 +288,8 @@ protected:
     TArray<FOdysseyBrushContext*>*       mBrushContexts;
     FOdysseyPainterEditorRasterDrawingToolWorker     mWorker;
     TSharedPtr<IOdysseyInterpolation>   mInterpolator;
+    /** Moves the shape's points onto the guides before interpolation, when guide snapping is on. */
+    FOdysseyPainterEditorStrokeSnapping mSnapping;
     float mBaseSize; //Size on which the tool is based to compute its size from a percentage
 
     //---

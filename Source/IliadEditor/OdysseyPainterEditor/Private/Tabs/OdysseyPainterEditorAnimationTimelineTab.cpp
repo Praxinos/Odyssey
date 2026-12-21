@@ -86,6 +86,7 @@ FOdysseyPainterEditorAnimationTimelineTab::CreateWidget()
             .CustomValidRange(this, &FOdysseyPainterEditorAnimationTimelineTab::GetAnimationValidRange)
             .OnScrubStart(this, &FOdysseyPainterEditorAnimationTimelineTab::OnScrubStart)
             .OnScrubEnd(this, &FOdysseyPainterEditorAnimationTimelineTab::OnScrubEnd)
+            .GuideTree_Raw(mEditor, &FOdysseyPainterEditor::GetGuideTree)
         ]
         +SWidgetSwitcher::Slot()
         [

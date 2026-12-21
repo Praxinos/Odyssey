@@ -11,6 +11,7 @@
 #include "OdysseyPaintEngine.h"
 #include "OdysseyInterpolationTypes.h"
 #include "OdysseyPainterEditorRasterDrawingToolWorker.h"
+#include "OdysseyPainterEditorStrokeSnapping.h"
 #include "OdysseyPainterEditorRasterEraserTool.generated.h"
 
 class FOdysseyPaintEngine;
@@ -86,6 +87,8 @@ private:
     void OnShapeBegin();
     void OnShapeInteractive(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeCommit(const TArray<FOdysseyPoint>& iPoints, bool iReset);
+    /** Queues the stamps along iPoints, already snapped, on the worker. */
+    void PushSnappedPoints(const TArray<FOdysseyPoint>& iPoints);
     void OnShapeAbort();
 
     void OnRasterSelectionChanged();
@@ -186,6 +189,8 @@ protected:
     TSharedPtr<::ULIS::FBlock>          mStampBlockMask;
     FOdysseyBlendParameters             mBlendParameters;
     TSharedPtr<IOdysseyInterpolation>   mInterpolator;
+    /** Moves the shape's points onto the guides before interpolation, when guide snapping is on. */
+    FOdysseyPainterEditorStrokeSnapping mSnapping;
     FOdysseyPoint mLastPoint;
     FOdysseyPainterEditorRasterDrawingToolWorker mWorker;
     //---

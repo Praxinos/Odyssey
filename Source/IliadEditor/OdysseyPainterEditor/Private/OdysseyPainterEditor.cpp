@@ -11,6 +11,7 @@
 #include "ToolMenus.h"
 #include "PaperFlipbook.h"
 #include "PaperSprite.h"
+#include "ScopedTransaction.h"
 
 #include "HUD/OdysseyVectorHUD.h"
 #include "Mesh/FOdysseyMeshSelector.h"
@@ -40,6 +41,7 @@
 #include "OdysseyPainterEditorFlipbookListener.h"
 #include "OdysseyPainterEditorFlipbookTimelineTab.h"
 #include "OdysseyPainterEditorGlobalShortcuts.h"
+#include "OdysseyPainterEditorGuideTree.h"
 #include "OdysseyPainterEditorModule.h"
 #include "OdysseyPainterEditorRasterSelection.h"
 #include "OdysseyPainterEditorSource.h"
@@ -117,6 +119,10 @@
 #include "OdysseyPainterEditorAnimationDetailsTab.h"
 #include "OdysseyPainterEditorColorSelectorTab.h"
 #include "OdysseyPainterEditorFlipbookTimelineTab.h"
+#include "OdysseyPainterEditorGuideOverlay.h"
+#include "OdysseyPainterEditorViewportOverlay.h"
+#include "OdysseyPainterEditorGuideEditTool.h"
+#include "OdysseyPainterEditorGuidesTab.h"
 #include "OdysseyPainterEditorLayerStackTab.h"
 #include "OdysseyPainterEditorMeshSelectorTab.h"
 #include "OdysseyPainterEditorTextureDetailsTab.h"
@@ -217,6 +223,9 @@ FOdysseyPainterEditor::InitHUD()
     mToolsHUD->SetIsVisible(MakeAttributeSP(this, &FOdysseyPainterEditor::IsToolsHUDVisible));
     mRasterSelectionHUD->SetIsVisible(MakeAttributeSP(this, &FOdysseyPainterEditor::IsRasterSelectionHUDVisible));
     mHUDSystem->AddElement(mRasterSelectionHUD);
+    // Under the guides: the overlay is a backdrop for drawing, the guides are edited over it.
+    mHUDSystem->AddElement(MakeShared<FOdysseyPainterEditorViewportOverlay>());
+    mHUDSystem->AddElement(MakeShared<FOdysseyPainterEditorGuideOverlay>(this));
     mHUDSystem->AddElement(mToolsHUD);
 }
 
@@ -251,6 +260,7 @@ FOdysseyPainterEditor::InitTools()
     mOutOfPegsTool = AddTemporaryTool<UOdysseyPainterEditorAnimationOutOfPegsTool>();
     mTemporaryColorPickerTool = AddTemporaryTool<UOdysseyPainterEditorColorPickerTool>();
     mTemporaryColorPickerTool->mIsTemporaryTool = true;
+    mGuideEditTool = AddTemporaryTool<UOdysseyPainterEditorGuideEditTool>();
 
     mRasterDrawingTool->SetBrushContexts(&mBrushContexts);
 }
@@ -270,6 +280,7 @@ FOdysseyPainterEditor::InitTabs()
     TSharedRef<FOdysseyPainterEditorAnimationTimelineTab> animationTimelineTab = MakeShared<FOdysseyPainterEditorAnimationTimelineTab>(this);
     TSharedRef<FOdysseyPainterEditorAnimationLighttableTab> animationLighttableTab = MakeShared<FOdysseyPainterEditorAnimationLighttableTab>(this);
     TSharedRef<FOdysseyPainterEditorAnimationDetailsTab> animationDetailsTab = MakeShared<FOdysseyPainterEditorAnimationDetailsTab>(this);
+    TSharedRef<FOdysseyPainterEditorGuidesTab> guidesTab = MakeShared<FOdysseyPainterEditorGuidesTab>(this);
 
     AddTab(toolsTab);
     AddTab(toolCollectionTab);
@@ -283,6 +294,7 @@ FOdysseyPainterEditor::InitTabs()
     AddTab(animationTimelineTab);
     AddTab(animationLighttableTab);
     AddTab(animationDetailsTab);
+    AddTab(guidesTab);
 
     for (const TSharedPtr<FOdysseyEditorTab> tab : mTabs)
     {
@@ -913,6 +925,12 @@ FOdysseyPainterEditor::GetRasterLiquifyTool() const
     return mRasterLiquifyTool;
 }
 
+UOdysseyPainterEditorGuideEditTool*
+FOdysseyPainterEditor::GetGuideEditTool() const
+{
+    return mGuideEditTool;
+}
+
 UOdysseyPainterEditorRasterPaintBucketTool*
 FOdysseyPainterEditor::GetRasterPaintBucketTool() const
 {
@@ -1180,6 +1198,50 @@ FOdysseyPainterEditor::GetTextureUserData() const
 
     TSharedPtr<FOdysseyPainterEditorTextureSource> textureSource = StaticCastSharedPtr<FOdysseyPainterEditorTextureSource>(mSource);
     return textureSource->TextureUserData();
+}
+
+UOdysseyPainterEditorGuideTree*
+FOdysseyPainterEditor::GetGuideTree() const
+{
+    if (UOdysseyAnimation* animation = GetAnimation())
+        return animation->GetGuideTree();
+
+    TSharedPtr<FOdysseyPainterEditorTextureSource> textureSource = GetSourceTyped<FOdysseyPainterEditorTextureSource>();
+    UTexture2D* texture = textureSource.IsValid() ? textureSource->GetTexture() : nullptr;
+    if (!texture)
+        return nullptr;
+
+    return Cast<UOdysseyPainterEditorGuideTree>(texture->GetAssetUserDataOfClass(UOdysseyPainterEditorGuideTree::StaticClass()));
+}
+
+UOdysseyPainterEditorGuideTree*
+FOdysseyPainterEditor::FindOrCreateGuideTree()
+{
+    if (UOdysseyPainterEditorGuideTree* tree = GetGuideTree())
+        return tree;
+
+    // Nested in the caller's transaction when there is one, so the creation is undone with the caller's action.
+    FScopedTransaction transaction(LOCTEXT("create-guide-tree-transaction", "Create Guide Tree"));
+
+    if (UOdysseyAnimation* animation = GetAnimation())
+    {
+        UOdysseyPainterEditorGuideTree* tree = NewObject<UOdysseyPainterEditorGuideTree>(animation, NAME_None, RF_Transactional);
+        animation->Modify();
+        animation->SetGuideTree(tree);
+        animation->MarkPackageDirty();
+        return tree;
+    }
+
+    TSharedPtr<FOdysseyPainterEditorTextureSource> textureSource = GetSourceTyped<FOdysseyPainterEditorTextureSource>();
+    UTexture2D* texture = textureSource.IsValid() ? textureSource->GetTexture() : nullptr;
+    if (!texture)
+        return nullptr;
+
+    UOdysseyPainterEditorGuideTree* tree = NewObject<UOdysseyPainterEditorGuideTree>(texture, NAME_None, RF_Transactional);
+    texture->Modify();
+    texture->AddAssetUserData(tree);
+    texture->MarkPackageDirty();
+    return tree;
 }
 
 UOdysseyAnimationPlayer*
@@ -1467,6 +1529,28 @@ FOdysseyPainterEditor::GetCurrentFrame() const
     }
 
     return INDEX_NONE;
+}
+
+int
+FOdysseyPainterEditor::GetDisplayedFrame() const
+{
+    UOdysseyAnimationPlayer* player = GetAnimationPlayer();
+    if (!player)
+        return GetCurrentFrame();
+
+    return player->GetDisplayedFrame().FrameNumber.Value;
+}
+
+bool
+FOdysseyPainterEditor::IsGuideSnappingEnabled() const
+{
+    return mGuideSnappingEnabled;
+}
+
+void
+FOdysseyPainterEditor::SetGuideSnappingEnabled(bool InEnabled)
+{
+    mGuideSnappingEnabled = InEnabled;
 }
 
 //--------------------------------------------------------------------------------------

@@ -910,6 +910,7 @@ void
 UOdysseyPainterEditorRasterDrawingTool::OnShapeBegin()
 {
     mTransaction = MakeShared<FScopedTransaction>(LOCTEXT("raster-drawing-tool.transaction.paint-stroke", "Paint Stroke"));
+    mSnapping.Begin(*GetEditor());
 }
 
 void
@@ -918,24 +919,9 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeInteractive(const TArray<FOdyssey
     if ( !Shapes.GetActiveShape()->IsProgressive() )
         return;
 
-    for (const FOdysseyPoint& point : iPoints)
-    {
-        TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
-
-        if (interpolatedPoints.IsEmpty())
-            continue;
-
-        if (mIsFirstPoint)
-        {
-            BeginStroke();
-            mIsFirstPoint = false;
-        }
-
-        if (interpolatedPoints.IsEmpty())
-            continue;
-
-        StrokeTo(interpolatedPoints);
-    }
+    TArray<FOdysseyPoint> snappedPoints;
+    mSnapping.Apply(iPoints, snappedPoints);
+    StrokeToSnappedPoints(snappedPoints);
 }
 
 void
@@ -958,25 +944,17 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeCommit(const TArray<FOdysseyPoint
 
         mIsFirstPoint = true;
 
-        for (const FOdysseyPoint& point : iPoints)
-        {
-            TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
-
-            if ( interpolatedPoints.IsEmpty() )
-                continue;
-
-            if ( mIsFirstPoint )
-            {
-                BeginStroke();
-                mIsFirstPoint = false;
-            }
-
-            if ( interpolatedPoints.IsEmpty() )
-                continue;
-
-            StrokeTo(interpolatedPoints);
-        }
+        //Snap the whole stroke again, from its first point
+        mSnapping.Begin(*GetEditor());
+        TArray<FOdysseyPoint> snappedPoints;
+        mSnapping.Apply(iPoints, snappedPoints);
+        StrokeToSnappedPoints(snappedPoints);
     }
+
+    //Draw the points snapping still holds back, if the stroke ended before leaving the dead zone
+    TArray<FOdysseyPoint> heldPoints;
+    mSnapping.Flush(heldPoints);
+    StrokeToSnappedPoints(heldPoints);
 
     StrokeEnd();
 
@@ -986,12 +964,34 @@ UOdysseyPainterEditorRasterDrawingTool::OnShapeCommit(const TArray<FOdysseyPoint
 
     mIsFirstPoint = true;
     ResetInterpolation();
+    mSnapping.End();
+}
+
+void
+UOdysseyPainterEditorRasterDrawingTool::StrokeToSnappedPoints(const TArray<FOdysseyPoint>& iPoints)
+{
+    for (const FOdysseyPoint& point : iPoints)
+    {
+        TArray<FOdysseyPoint> interpolatedPoints = InterpolateTo(point);
+
+        if (interpolatedPoints.IsEmpty())
+            continue;
+
+        if (mIsFirstPoint)
+        {
+            BeginStroke();
+            mIsFirstPoint = false;
+        }
+
+        StrokeTo(interpolatedPoints);
+    }
 }
 
 void
 UOdysseyPainterEditorRasterDrawingTool::OnShapeAbort()
 {
     ResetInterpolation();
+    mSnapping.End();
 
     Flush(); //Finish pending work
 

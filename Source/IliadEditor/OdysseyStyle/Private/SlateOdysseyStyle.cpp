@@ -287,6 +287,13 @@ FOdysseyStyleDefault::SetupClassIconsAndThumbnails()
 
     Set( "PainterEditor.Mesh16", new IMAGE_BRUSH_SVG( "PainterEditor/mesh_selector", mIcon16x16 ) );
     Set( "PainterEditor.ToolCollection16", new IMAGE_BRUSH_SVG("PainterEditor/tool_collection_tab", mIcon16x16));
+    Set( "PainterEditor.Guides16", new IMAGE_BRUSH_SVG("PainterEditor/guides_tab", mIcon16x16));
+    Set( "PainterEditor.Guides.SnappingOff16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/snapping_off", mIcon16x16));
+    Set( "PainterEditor.Guides.SnappingAbsolute16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/snapping_absolute", mIcon16x16));
+    Set( "PainterEditor.Guides.SnappingRelative16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/snapping_relative", mIcon16x16));
+    Set( "PainterEditor.Guides.Grid16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/grid", mIcon16x16));
+    Set( "PainterEditor.Guides.Perspective16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/perspective", mIcon16x16));
+    Set( "PainterEditor.Guides.Image16", new IMAGE_BRUSH_SVG("PainterEditor/Guides/image", mIcon16x16));
 
     Set("PainterEditor.FlipVertical32", new IMAGE_BRUSH_SVG("PainterEditor/flip_vertical", mIcon32x32));        // In OdysseyPainterEditorRasterTransformTool.cpp
     Set("PainterEditor.FlipHorizontal32", new IMAGE_BRUSH_SVG("PainterEditor/flip_horizontal", mIcon32x32));
@@ -334,6 +341,7 @@ FOdysseyStyleDefault::SetupClassIconsAndThumbnails()
     Set( "PainterEditor.TopBar.Save32", new IMAGE_BRUSH_SVG( "PainterEditor/save", mIcon32x32 ) );
     Set( "PainterEditor.TopBar.Eraser32", new IMAGE_BRUSH_SVG( "PainterEditor/eraser", mIcon32x32 ) );
     Set( "PainterEditor.TopBar.Clear32", new IMAGE_BRUSH_SVG( "PainterEditor/trash", mIcon32x32 ) );
+    Set( "PainterEditor.Clear16", new IMAGE_BRUSH_SVG("PainterEditor/trash", mIcon16x16));
     Set( "PainterEditor.TopBar.VectorModeVertex32",new IMAGE_BRUSH_SVG("PainterEditor/vector_mode_vertex",mIcon32x32));
     Set( "PainterEditor.TopBar.VectorModeObject32",new IMAGE_BRUSH_SVG("PainterEditor/vector_mode_object",mIcon32x32));
     Set( "PainterEditor.TopBar.VectorModeInbetween32",new IMAGE_BRUSH_SVG("PainterEditor/vector_mode_inbetween",mIcon32x32));
@@ -395,7 +403,9 @@ FOdysseyStyleDefault::SetupClassIconsAndThumbnails()
     Set( "OdysseyLayerStack.LayerBitmap16", new IMAGE_BRUSH( "OdysseyLayerStack/layer_bitmap_16", mIcon16x16 ) );
     Set( "OdysseyLayerStack.LayerVector16", new IMAGE_BRUSH( "OdysseyLayerStack/layer_vector_16", mIcon16x16 ) );
     Set( "OdysseyLayerStack.Visible16", new IMAGE_BRUSH_SVG( "OdysseyLayerStack/visible", mIcon16x16 ) );
+    Set( "OdysseyLayerStack.NotVisible16", new IMAGE_BRUSH_SVG("OdysseyLayerStack/not_visible", mIcon16x16));
     Set( "OdysseyLayerStack.Locked16", new IMAGE_BRUSH_SVG( "OdysseyLayerStack/locked", mIcon16x16 ) );
+    Set( "OdysseyLayerStack.Unlocked16", new IMAGE_BRUSH_SVG("OdysseyLayerStack/unlocked", mIcon16x16));
     Set( "OdysseyLayerStack.OptionsHeader16", new IMAGE_BRUSH_SVG( "OdysseyLayerStack/options_header", mIcon16x16 ) );
     Set( "OdysseyLayerStack.ColumnHeader.InheritsAlpha", new IMAGE_BRUSH_SVG( "OdysseyLayerStack/inherits_alpha_header", mIcon16x16 ) );
 

@@ -271,6 +271,18 @@ UOdysseyAnimation::CreateRenderingRenderTarget() const
     return renderTarget;
 }
 
+#if WITH_EDITOR
+UOdysseyPainterEditorGuideTree* UOdysseyAnimation::GetGuideTree() const
+{
+    return GuideTree;
+}
+
+void UOdysseyAnimation::SetGuideTree(UOdysseyPainterEditorGuideTree* InTree)
+{
+    GuideTree = InTree;
+}
+#endif
+
 EOdysseyAnimationBoundMode
 UOdysseyAnimation::GetLeftBoundMode() const
 {

@@ -11,6 +11,7 @@
 #include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Colors/SColorBlock.h"
 #include "Widgets/Colors/SColorPicker.h"
+#include "Widgets/Input/SSpinBox.h"
 #include "Widgets/Input/STextComboBox.h"
 
 #include "OdysseyHUDElement.h"
@@ -136,6 +137,129 @@ FOdysseyPainterEditorViewportTab::BuildOptionsMenu( FMenuBuilder& ioMenuBuilder 
         LOCTEXT( "viewport.background.menu.name", "Background" ),
         LOCTEXT( "viewport.background.menu.tooltip", "Manage the background of the viewport and canvas" ),
         FNewMenuDelegate::CreateSP( this, &FOdysseyPainterEditorViewportTab::BuildBackgroundSubMenu )
+    );
+    ioMenuBuilder.AddSubMenu(
+        LOCTEXT( "viewport.overlay.menu.name", "Overlay" ),
+        LOCTEXT( "viewport.overlay.menu.tooltip", "Show a field chart, the safe areas or an animator field over the canvas" ),
+        FNewMenuDelegate::CreateSP( this, &FOdysseyPainterEditorViewportTab::BuildOverlaySubMenu )
+    );
+}
+
+void
+FOdysseyPainterEditorViewportTab::BuildOverlaySubMenu( FMenuBuilder& ioMenuBuilder )
+{
+    ioMenuBuilder.SetSearchable( false );
+
+    ioMenuBuilder.BeginSection( NAME_None, LOCTEXT( "section.viewport.overlay.type.label", "Overlay" ) );
+    BuildOverlayTypeEntry( ioMenuBuilder, EOdysseyPainterEditorViewportOverlay::Off, LOCTEXT( "viewport.overlay.off.label", "Off" ) );
+    BuildOverlayTypeEntry( ioMenuBuilder, EOdysseyPainterEditorViewportOverlay::FieldChart, LOCTEXT( "viewport.overlay.field-chart.label", "Field Chart" ) );
+    BuildOverlayTypeEntry( ioMenuBuilder, EOdysseyPainterEditorViewportOverlay::SafeArea, LOCTEXT( "viewport.overlay.safe-area.label", "Safe Area" ) );
+    BuildOverlayTypeEntry( ioMenuBuilder, EOdysseyPainterEditorViewportOverlay::AnimatorField, LOCTEXT( "viewport.overlay.animator-field.label", "Animator Field" ) );
+    ioMenuBuilder.EndSection();
+
+    ioMenuBuilder.BeginSection( NAME_None, LOCTEXT( "section.viewport.overlay.style.label", "Style" ) );
+    BuildOverlayColorEntry( ioMenuBuilder );
+    BuildOverlayOpacityEntry( ioMenuBuilder );
+    ioMenuBuilder.EndSection();
+}
+
+void
+FOdysseyPainterEditorViewportTab::BuildOverlayTypeEntry( FMenuBuilder& ioMenuBuilder, EOdysseyPainterEditorViewportOverlay InOverlay, const FText& InLabel )
+{
+    ioMenuBuilder.AddMenuEntry(
+        InLabel,
+        FText(),
+        FSlateIcon(),
+        FUIAction(
+            FExecuteAction::CreateLambda( [InOverlay]()
+                                          {
+                                              UOdysseyPainterEditorSettings* Settings = GetMutableDefault<UOdysseyPainterEditorSettings>();
+                                              Settings->ViewportOverlay = InOverlay;
+                                              Settings->SaveConfig();
+                                          } ),
+            FCanExecuteAction(),
+            FIsActionChecked::CreateLambda( [InOverlay]()
+                                            {
+                                                return GetDefault<UOdysseyPainterEditorSettings>()->ViewportOverlay == InOverlay;
+                                            } )
+        ),
+        NAME_None,
+        EUserInterfaceActionType::RadioButton
+    );
+}
+
+void
+FOdysseyPainterEditorViewportTab::BuildOverlayColorEntry( FMenuBuilder& ioMenuBuilder )
+{
+    const FOnLinearColorValueChanged OnColorChanged = FOnLinearColorValueChanged::CreateLambda( []( FLinearColor InColor )
+                                                                                               {
+                                                                                                   GetMutableDefault<UOdysseyPainterEditorSettings>()->ViewportOverlayColor = InColor;
+                                                                                               } );
+    const FSimpleDelegate OnColorCommitted = FSimpleDelegate::CreateLambda( []()
+                                                                            {
+                                                                                GetMutableDefault<UOdysseyPainterEditorSettings>()->SaveConfig();
+                                                                            } );
+    auto GetColor = []() -> FLinearColor
+        {
+            return GetDefault<UOdysseyPainterEditorSettings>()->ViewportOverlayColor;
+        };
+
+    TSharedPtr<SButton> ButtonWidget = SNew( SButton )
+        .ContentPadding( 0 )
+        .VAlign( VAlign_Fill )
+        .HAlign( HAlign_Right )
+        .ButtonStyle( FAppStyle::Get(), "NoBorder" )
+        [
+            SNew( SColorBlock )
+            .AlphaDisplayMode( EColorBlockAlphaDisplayMode::Ignore )
+            .Size( FVector2D( 80, 20 ) )
+            .CornerRadius( FVector4( 4.0f, 4.0f, 4.0f, 4.0f ) )
+            .Color_Lambda( GetColor )
+        ];
+    ButtonWidget->SetOnClicked( FOnClicked::CreateSP( SharedThis( this ), &FOdysseyPainterEditorViewportTab::OnColorBlockClicked, ButtonWidget, GetColor(), OnColorChanged, OnColorCommitted ) );
+
+    ioMenuBuilder.AddWidget(
+        ButtonWidget.ToSharedRef(),
+        LOCTEXT( "viewport.overlay-color.label", "Color" ),
+        true /* =bNoIndent */,
+        true /* =bInSearchable */,
+        LOCTEXT( "viewport.overlay-color.tooltip", "Color of the overlay." )
+    );
+}
+
+void
+FOdysseyPainterEditorViewportTab::BuildOverlayOpacityEntry( FMenuBuilder& ioMenuBuilder )
+{
+    TSharedRef<SWidget> Widget = SNew( SBox )
+        .WidthOverride( 80 )
+        .HAlign( HAlign_Right )
+        [
+            SNew( SSpinBox<float> )
+            .MinValue( 0.f )
+            .MaxValue( 1.f )
+            .Delta( 0.01f )
+            .Value_Lambda( []()
+                           {
+                               return GetDefault<UOdysseyPainterEditorSettings>()->ViewportOverlayOpacity;
+                           } )
+            .OnValueChanged_Lambda( []( float InOpacity )
+                                    {
+                                        GetMutableDefault<UOdysseyPainterEditorSettings>()->ViewportOverlayOpacity = InOpacity;
+                                    } )
+            .OnValueCommitted_Lambda( []( float InOpacity, ETextCommit::Type InCommitType )
+                                      {
+                                          UOdysseyPainterEditorSettings* Settings = GetMutableDefault<UOdysseyPainterEditorSettings>();
+                                          Settings->ViewportOverlayOpacity = InOpacity;
+                                          Settings->SaveConfig();
+                                      } )
+        ];
+
+    ioMenuBuilder.AddWidget(
+        Widget,
+        LOCTEXT( "viewport.overlay-opacity.label", "Opacity" ),
+        true /* =bNoIndent */,
+        true /* =bInSearchable */,
+        LOCTEXT( "viewport.overlay-opacity.tooltip", "Opacity of the overlay, from 0 (transparent) to 1 (opaque)." )
     );
 }
 
