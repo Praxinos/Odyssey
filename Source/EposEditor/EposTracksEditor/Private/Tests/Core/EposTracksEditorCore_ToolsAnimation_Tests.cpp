@@ -11,9 +11,11 @@
 #include "Containers/Array.h"
 #include "Editor.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
+#include "LevelEditorViewport.h"
 #include "Math/Range.h"
 #include "Misc/FrameNumber.h"
 #include "Misc/Guid.h"
@@ -43,6 +45,8 @@
 #include "OdysseyLayerStack.h"
 #include "ScalingComponent.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposTracksEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposTracksEditorTestAccess_ShotSequenceTools.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -62,14 +66,15 @@
 // - EPOS-BUG-213: the order of the animation bindings (each binding is found here by the animation of its actor);
 // - EPOS-BUG-040, EPOS-BUG-041, EPOS-BUG-042: the names of the animations beyond the first two of a shot.
 // Not tested either:
-// - under a board, an animation holding a cell (its thumbnail cannot be built without rendering) and a timeline section without animation (EPOS-BUG-193):
-//   every animation given to the tools under a board is created without cell;
+// - under a board, an animation holding a cell (not tested yet here: it crashed the editor run without rendering before the commit 2c604d41d, EPOS-BUG-343)
+//   and a timeline section without animation (EPOS-BUG-193, fixed by the commit cb63ab42c): every animation given to the tools under a board is created without cell;
 // - an animation created without camera: the tool raises an ensure, the editor never calls it without CanCreateAnimation;
 // - IsAnimationInEditionMode: opening the editor of an animation needs a window, and without any opened editor the answer is false whatever is asked;
 // - SetCameraFocalLengthAndScaleActor giving the focal length, scaling an actor on the axis and keeping its scale without scaling:
 //   see the tests of the tools of the cameras (EposTracksEditorCore_ToolsCamera_Tests.cpp);
-// - the clone of the animations of a shot (ShotSequenceTools::CloneInnerAnimation is private and only called by CinematicBoardTrackTools::CloneSection,
-//   which creates assets under a board);
+// - the clone of the animations of a shot (ShotSequenceTools::CloneInnerContent and CloneInnerAnimation): it creates assets, see the Assets tests of this category;
+// - the search of a free location for an animation asked on the location of the camera (EPOS-BUG-153);
+// - the order of the children of one binding given by the search of the sub-bindings (only "the children come before their parent" is tested);
 // - the animation asset created by the tools when no animation is given: see the Assets tests of this category.
 
 namespace Odyssey
@@ -183,23 +188,23 @@ SpawnToolsAnimationCoreFacingActor( FTestEditorActors& Actors, const FVector& Lo
  *
  * The tools select the actors they create, and the customizations of the Epos sequences, active on the test Sequencer,
  * add each selected actor to this history: without this fixture, a test would leave its actors in the history read by the next tests.
- * The history is a protected static member of the tools of the shots: this fixture reaches it as a class derived from them.
+ * The history is a protected static member of the tools of the shots: this fixture reaches it through the test access of the tools.
  * It is only emptied and given back: no test reads it.
  *
  * Declare it before the Sequencer of the test.
  */
-class FTestToolsAnimationCoreSelectionHistory : private ShotSequenceTools
+class FTestToolsAnimationCoreSelectionHistory
 {
 public:
     FTestToolsAnimationCoreSelectionHistory()
-        : PreviousHistory( mDirectBindingsSelectedHistory )
+        : PreviousHistory( ShotSequenceTools::FTest::GetSelectedHistory() )
     {
-        mDirectBindingsSelectedHistory.Reset();
+        ShotSequenceTools::FTest::ResetSelectedHistory();
     }
 
     ~FTestToolsAnimationCoreSelectionHistory()
     {
-        mDirectBindingsSelectedHistory = PreviousHistory;
+        ShotSequenceTools::FTest::GetSelectedHistory() = PreviousHistory;
     }
 
     FTestToolsAnimationCoreSelectionHistory( const FTestToolsAnimationCoreSelectionHistory& ) = delete;
@@ -207,8 +212,25 @@ public:
 
 private:
     /** The history when the fixture was created. */
-    TArray<FBindingAndActorClass> PreviousHistory;
+    TArray<ShotSequenceTools::FTest::FBindingAndActorClass> PreviousHistory;
 };
+
+/**
+ * Add to a movie scene a binding which is the child of another binding, like the binding of a component under the binding of its actor.
+ *
+ * @param MovieScene        The movie scene receiving the binding.
+ * @param Name              The name of the new binding.
+ * @param ParentBinding     The binding the new one is the child of.
+ * @return                  The new binding.
+ */
+static FGuid
+AddToolsAnimationCoreChildBinding( UMovieScene* MovieScene, const TCHAR* Name, const FGuid& ParentBinding )
+{
+    const FGuid ChildBinding = MovieScene->AddPossessable( Name, USceneComponent::StaticClass() );
+    MovieScene->FindPossessable( ChildBinding )->SetParent( ParentBinding, MovieScene );
+
+    return ChildBinding;
+}
 
 /**
  * A test shot of 48 frames opened as the root sequence of a Sequencer, holding the camera and the first animation actor the tools create in it.
@@ -363,7 +385,7 @@ struct FTestToolsAnimationCoreShot
  * A test board opened as the root sequence of a Sequencer, whose only section plays, over the frames 0 to 48, a shot of 48 frames
  * holding the spawnable camera and the first spawnable animation actor the tools create in it.
  *
- * The animations of the animation actors have no cell: see the known crashes of FTestSpawningSequencer.
+ * The animations of the animation actors have no cell: it was the only kind allowed under a board before the commit 2c604d41d (see FTestSpawningSequencer).
  */
 struct FTestToolsAnimationCoreBoard
 {
@@ -2604,6 +2626,382 @@ FEposTracksEditorToolsAnimationFocalLengthSkipsAnActorWhichDoesNotExistTest::Run
     ShotSequenceTools::SetCameraFocalLengthAndScaleActor( { TWeakObjectPtr<AActor>(), TWeakObjectPtr<AActor>( Actor ) }, Camera, 36.f, EScaleActor::kRelativeScale, nullptr );
 
     TestEqual( TEXT( "The actor given after an entry without actor is scaled" ), Actor->GetActorScale3D(), FVector( 1., 1.5, 1. ), 0.001f );
+
+    return true;
+}
+
+//---
+// FindNextFreeAnimationLocation
+//
+// In the tests below, the location asked for the animation is (5110, -7020, 9030) and the camera is 100 units above it, at (5110, -7020, 9130):
+// the direction from the animation to the camera is +Z.
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationFreeLocationIsTheAskedOneWithoutAnimationTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.FindNextFreeAnimationLocationReturnsTheAskedLocationWhenNoAnimationActorIsOnIt", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationFreeLocationIsTheAskedOneWithoutAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestEditorWorldScope WorldScope;
+
+    const FVector FreeLocation = CallFindNextFreeAnimationLocation( WorldScope.World, FVector( 5110., -7020., 9030. ), FVector( 5110., -7020., 9130. ) );
+
+    TestEqual( TEXT( "The free location is the asked one when no animation actor is on it" ), FreeLocation, FVector( 5110., -7020., 9030. ), 0.0001f );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationFreeLocationIsCloserToTheCameraThanAnAnimationTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.FindNextFreeAnimationLocationMovesTowardsTheCameraFromAnAnimationActor", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationFreeLocationIsCloserToTheCameraThanAnAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    AOdysseyAnimationActor* ExistingActor = Actors.Spawn<AOdysseyAnimationActor>();
+    if( !TestNotNull( TEXT( "The animation actor is spawned" ), ExistingActor ) )
+    {
+        return true;
+    }
+    ExistingActor->SetActorLocation( FVector( 5110., -7020., 9030. ) );
+
+    const FVector FreeLocation = CallFindNextFreeAnimationLocation( WorldScope.World, FVector( 5110., -7020., 9030. ), FVector( 5110., -7020., 9130. ) );
+
+    TestEqual( TEXT( "The free location is 0.01 unit closer to the camera than the animation actor which is on the asked location" ), FreeLocation, FVector( 5110., -7020., 9030.01 ), 0.001f );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationFreeLocationSkipsEveryStackedAnimationTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.FindNextFreeAnimationLocationMovesTowardsTheCameraUntilNoAnimationActorIsOnTheLocation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationFreeLocationSkipsEveryStackedAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    AOdysseyAnimationActor* FirstActor = Actors.Spawn<AOdysseyAnimationActor>();
+    AOdysseyAnimationActor* SecondActor = Actors.Spawn<AOdysseyAnimationActor>();
+    if( !TestNotNull( TEXT( "The first animation actor is spawned" ), FirstActor ) || !TestNotNull( TEXT( "The second animation actor is spawned" ), SecondActor ) )
+    {
+        return true;
+    }
+    // The second actor is where the first step from the first actor leads: 0.01 unit closer to the camera
+    FirstActor->SetActorLocation( FVector( 5110., -7020., 9030. ) );
+    SecondActor->SetActorLocation( FVector( 5110., -7020., 9030.01 ) );
+
+    const FVector FreeLocation = CallFindNextFreeAnimationLocation( WorldScope.World, FVector( 5110., -7020., 9030. ), FVector( 5110., -7020., 9130. ) );
+
+    TestEqual( TEXT( "The free location is 0.02 unit closer to the camera than the asked location, in front of the two stacked animation actors" ), FreeLocation, FVector( 5110., -7020., 9030.02 ), 0.001f );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationFreeLocationIgnoresTheOtherActorsTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.FindNextFreeAnimationLocationIgnoresAnActorWhichIsNotAnAnimationActor", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationFreeLocationIgnoresTheOtherActorsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    AStaticMeshActor* OtherActor = Actors.Spawn<AStaticMeshActor>();
+    if( !TestNotNull( TEXT( "The actor which is not an animation actor is spawned" ), OtherActor ) )
+    {
+        return true;
+    }
+    OtherActor->SetMobility( EComponentMobility::Movable );
+    OtherActor->SetActorLocation( FVector( 5110., -7020., 9030. ) );
+
+    const FVector FreeLocation = CallFindNextFreeAnimationLocation( WorldScope.World, FVector( 5110., -7020., 9030. ), FVector( 5110., -7020., 9130. ) );
+
+    TestEqual( TEXT( "The free location is the asked one when the actor on it is not an animation actor" ), FreeLocation, FVector( 5110., -7020., 9030. ), 0.0001f );
+
+    return true;
+}
+
+//---
+// GetSubBindings
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSubBindingsOfBindingWithoutChildTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.GetSubBindingsReturnsOnlyTheBindingWhenItHasNoChild", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSubBindingsOfBindingWithoutChildTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieScene* MovieScene = Sequences.CreateShot()->GetMovieScene();
+    const FGuid ActorBinding = MovieScene->AddPossessable( TEXT( "Actor" ), AActor::StaticClass() );
+
+    const TArray<FGuid> SubBindings = CallGetSubBindings( MovieScene, ActorBinding );
+
+    if( TestEqual( TEXT( "1 binding is returned for a binding without child" ), SubBindings.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The returned binding is the given one" ), SubBindings[0] == ActorBinding );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSubBindingsStartWithTheDeepestChildTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.GetSubBindingsReturnsEachChildBeforeItsParent", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSubBindingsStartWithTheDeepestChildTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieScene* MovieScene = Sequences.CreateShot()->GetMovieScene();
+    // Actor > Component > SubComponent
+    const FGuid ActorBinding = MovieScene->AddPossessable( TEXT( "Actor" ), AActor::StaticClass() );
+    const FGuid ComponentBinding = AddToolsAnimationCoreChildBinding( MovieScene, TEXT( "Component" ), ActorBinding );
+    const FGuid SubComponentBinding = AddToolsAnimationCoreChildBinding( MovieScene, TEXT( "SubComponent" ), ComponentBinding );
+
+    const TArray<FGuid> SubBindings = CallGetSubBindings( MovieScene, ActorBinding );
+
+    if( TestEqual( TEXT( "3 bindings are returned for a binding with a child which has a child" ), SubBindings.Num(), 3 ) )
+    {
+        TestTrue( TEXT( "The first returned binding is the child of the child" ), SubBindings[0] == SubComponentBinding );
+        TestTrue( TEXT( "The second returned binding is the child" ), SubBindings[1] == ComponentBinding );
+        TestTrue( TEXT( "The last returned binding is the given one" ), SubBindings[2] == ActorBinding );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSubBindingsHoldEveryChildTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.GetSubBindingsReturnsEveryChildOfTheBinding", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSubBindingsHoldEveryChildTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieScene* MovieScene = Sequences.CreateShot()->GetMovieScene();
+    const FGuid ActorBinding = MovieScene->AddPossessable( TEXT( "Actor" ), AActor::StaticClass() );
+    const FGuid FirstComponentBinding = AddToolsAnimationCoreChildBinding( MovieScene, TEXT( "FirstComponent" ), ActorBinding );
+    const FGuid SecondComponentBinding = AddToolsAnimationCoreChildBinding( MovieScene, TEXT( "SecondComponent" ), ActorBinding );
+
+    const TArray<FGuid> SubBindings = CallGetSubBindings( MovieScene, ActorBinding );
+
+    // The order of the two children is not asserted: both come before their parent
+    if( TestEqual( TEXT( "3 bindings are returned for a binding with two children" ), SubBindings.Num(), 3 ) )
+    {
+        TestTrue( TEXT( "The first child is returned" ), SubBindings.Contains( FirstComponentBinding ) );
+        TestTrue( TEXT( "The second child is returned" ), SubBindings.Contains( SecondComponentBinding ) );
+        TestTrue( TEXT( "The last returned binding is the given one" ), SubBindings[2] == ActorBinding );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSubBindingsLeaveOutTheOtherChildrenTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.GetSubBindingsLeavesOutTheChildrenOfAnotherBinding", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSubBindingsLeaveOutTheOtherChildrenTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieScene* MovieScene = Sequences.CreateShot()->GetMovieScene();
+    const FGuid FirstActorBinding = MovieScene->AddPossessable( TEXT( "FirstActor" ), AActor::StaticClass() );
+    const FGuid SecondActorBinding = MovieScene->AddPossessable( TEXT( "SecondActor" ), AActor::StaticClass() );
+    const FGuid FirstComponentBinding = AddToolsAnimationCoreChildBinding( MovieScene, TEXT( "FirstComponent" ), FirstActorBinding );
+    AddToolsAnimationCoreChildBinding( MovieScene, TEXT( "SecondComponent" ), SecondActorBinding );
+
+    const TArray<FGuid> SubBindings = CallGetSubBindings( MovieScene, FirstActorBinding );
+
+    if( TestEqual( TEXT( "2 of the 4 bindings of the movie scene are returned" ), SubBindings.Num(), 2 ) )
+    {
+        TestTrue( TEXT( "The first returned binding is the child of the given binding" ), SubBindings[0] == FirstComponentBinding );
+        TestTrue( TEXT( "The last returned binding is the given one" ), SubBindings[1] == FirstActorBinding );
+    }
+
+    return true;
+}
+
+//---
+// SpawnAnimation
+//
+// In the tests below, the camera is at (10, 20, 30) and looks along +X, with the test lens:
+// at a distance D, its view is 2 * D wide and 2 * D / 1.5 high.
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSpawnPutsTheActorAtTheFocusDistanceTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.SpawnAnimationPlacesTheActorAtTheGivenDistanceInFrontOfTheCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSpawnPutsTheActorAtTheFocusDistanceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors, FVector( 10., 20., 30. ) );
+    if( !TestNotNull( TEXT( "The test camera is spawned" ), Camera ) )
+    {
+        return true;
+    }
+
+    // No safe margin, relative scaling of 100 percent
+    const AOdysseyAnimationActor* AnimationActor = ShotSequenceTools::FTest::SpawnAnimation( WorldScope.World, Camera, 250.f, 0.f, FVector2D( 100., 100. ) );
+
+    if( TestNotNull( TEXT( "The animation actor is spawned" ), AnimationActor ) )
+    {
+        TestEqual( TEXT( "The spawned animation actor is 250 units in front of the camera" ), AnimationActor->GetActorLocation(), FVector( 260., 20., 30. ), 0.001f );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSpawnScalesTheActorToTheViewAtTheFocusDistanceTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.SpawnAnimationScalesTheActorToTheViewOfTheCameraAtTheGivenDistance", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSpawnScalesTheActorToTheViewAtTheFocusDistanceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors, FVector( 10., 20., 30. ) );
+    if( !TestNotNull( TEXT( "The test camera is spawned" ), Camera ) )
+    {
+        return true;
+    }
+
+    // No safe margin, relative scaling of 100 percent
+    const AOdysseyAnimationActor* AnimationActor = ShotSequenceTools::FTest::SpawnAnimation( WorldScope.World, Camera, 250.f, 0.f, FVector2D( 100., 100. ) );
+
+    // At 250 units, the view of the camera is 2 * 250 wide and 500 / 1.5 high
+    if( TestNotNull( TEXT( "The animation actor is spawned" ), AnimationActor ) )
+    {
+        TestEqual( TEXT( "The scale of the spawned animation actor is the size of the view of the camera at 250 units" ), AnimationActor->GetActorScale3D(), FVector( 500., 333.3333, 1. ), 0.01f );
+    }
+
+    return true;
+}
+
+//---
+// SpawnAndBindAnimation
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSpawnAndBindNeedsALevelViewportTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.SpawnAndBindAnimationCreatesNoAnimationWithoutLevelViewport", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSpawnAndBindNeedsALevelViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestToolsAnimationCoreShot TestShot( /* bSpawnable */ false );
+    if( !TestShot.IsValid() )
+    {
+        AddError( FTestToolsAnimationCoreShot::GetNotCreatedMessage() );
+        return true;
+    }
+    UOdysseyAnimation* SecondAnimation = TestShot.Animations.Create();
+    if( !TestNotNull( TEXT( "The animation given to the tool is created" ), SecondAnimation ) )
+    {
+        return true;
+    }
+
+    const AOdysseyAnimationActor* CreatedActor = nullptr;
+    {
+        // No level viewport is the current one during the call; the one of the test shot is given back at the end of the scope
+        const TGuardValue<FLevelEditorViewportClient*> NoViewportGuard( GCurrentLevelEditingViewportClient, nullptr );
+
+        CreatedActor = ShotSequenceTools::FTest::SpawnAndBindAnimation( *TestShot.GetSequencer(), TestShot.Shot, MovieSceneSequenceID::Root, TestShot.CameraBinding, TestShot.Camera, FrameToTick( 0 ), MakeToolsAnimationCoreArgs( SecondAnimation, false ), nullptr );
+    }
+
+    TestNull( TEXT( "No animation actor is returned without level viewport" ), CreatedActor );
+    TestEqual( TEXT( "The shot still has 1 animation binding" ), TestShot.GetAnimationBindings().Num(), 1 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSpawnAndBindGivesTheBindingOfThePossessedActorTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.SpawnAndBindAnimationGivesTheBindingOfTheReturnedPossessedActor", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSpawnAndBindGivesTheBindingOfThePossessedActorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestToolsAnimationCoreShot TestShot( /* bSpawnable */ false );
+    if( !TestShot.IsValid() )
+    {
+        AddError( FTestToolsAnimationCoreShot::GetNotCreatedMessage() );
+        return true;
+    }
+    UOdysseyAnimation* SecondAnimation = TestShot.Animations.Create();
+    if( !TestNotNull( TEXT( "The animation given to the tool is created" ), SecondAnimation ) )
+    {
+        return true;
+    }
+
+    FGuid CreatedBinding;
+    const AOdysseyAnimationActor* CreatedActor = ShotSequenceTools::FTest::SpawnAndBindAnimation( *TestShot.GetSequencer(), TestShot.Shot, MovieSceneSequenceID::Root, TestShot.CameraBinding, TestShot.Camera, FrameToTick( 0 ), MakeToolsAnimationCoreArgs( SecondAnimation, false ), &CreatedBinding );
+    TestShot.TestSequencer.Refresh();
+
+    if( TestNotNull( TEXT( "An animation actor is returned" ), CreatedActor ) )
+    {
+        TestTrue( TEXT( "The binding given back is the one of the returned actor of the level" ), TestShot.GetActor( CreatedBinding ) == CreatedActor );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationSpawnAndBindGivesTheBindingOfTheSpawnedActorTest, "Odyssey.Epos.TracksEditor.ToolsAnimation.SpawnAndBindAnimationGivesTheBindingOfTheReturnedSpawnableActor", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationSpawnAndBindGivesTheBindingOfTheSpawnedActorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestToolsAnimationCoreShot TestShot( /* bSpawnable */ true );
+    if( !TestShot.IsValid() )
+    {
+        AddError( FTestToolsAnimationCoreShot::GetNotCreatedMessage() );
+        return true;
+    }
+    UOdysseyAnimation* SecondAnimation = TestShot.Animations.Create();
+    if( !TestNotNull( TEXT( "The animation given to the tool is created" ), SecondAnimation ) )
+    {
+        return true;
+    }
+
+    FGuid CreatedBinding;
+    const AOdysseyAnimationActor* CreatedActor = ShotSequenceTools::FTest::SpawnAndBindAnimation( *TestShot.GetSequencer(), TestShot.Shot, MovieSceneSequenceID::Root, TestShot.CameraBinding, TestShot.Camera, FrameToTick( 0 ), MakeToolsAnimationCoreArgs( SecondAnimation, true ), &CreatedBinding );
+    TestShot.TestSequencer.Refresh();
+
+    // The actor spawned in the level is replaced by the one the Sequencer spawns for the binding: this one is returned
+    if( TestNotNull( TEXT( "An animation actor is returned" ), CreatedActor ) )
+    {
+        TestTrue( TEXT( "The binding given back is the one of the returned actor, spawned by the Sequencer" ), TestShot.GetActor( CreatedBinding ) == CreatedActor );
+    }
 
     return true;
 }

@@ -79,38 +79,6 @@ CreateToolsNoteAssetsShot( FTestStoryboardSandbox& Storyboard )
     return Shot;
 }
 
-/** Return the note tracks of the movie scene of a sequence. */
-static TArray<const UMovieSceneNoteTrack*>
-FindToolsNoteAssetsNoteTracks( const UMovieSceneSequence* Sequence )
-{
-    TArray<const UMovieSceneNoteTrack*> NoteTracks;
-    const TArray<UMovieSceneTrack*>& Tracks = Sequence->GetMovieScene()->GetTracks();
-    for( const UMovieSceneTrack* Track : Tracks )
-    {
-        if( const UMovieSceneNoteTrack* NoteTrack = Cast<UMovieSceneNoteTrack>( Track ) )
-        {
-            NoteTracks.Add( NoteTrack );
-        }
-    }
-
-    return NoteTracks;
-}
-
-/** Return the note section of a sequence having one note track which holds one section, or null in any other case. */
-static const UMovieSceneNoteSection*
-FindToolsNoteAssetsOnlyNoteSection( const UMovieSceneSequence* Sequence )
-{
-    const TArray<const UMovieSceneNoteTrack*> NoteTracks = FindToolsNoteAssetsNoteTracks( Sequence );
-    if( NoteTracks.Num() != 1 )
-    {
-        return nullptr;
-    }
-
-    const TArray<UMovieSceneSection*>& NoteSections = NoteTracks[0]->GetAllSections();
-
-    return NoteSections.Num() == 1 ? Cast<UMovieSceneNoteSection>( NoteSections[0] ) : nullptr;
-}
-
 /** Return the message of the error raised when the tool creates no note section in the shot of a test. */
 static const TCHAR*
 GetToolsNoteAssetsNoSectionMessage()
@@ -138,7 +106,7 @@ FEposTracksEditorToolsNoteCreateNoteAddsOneNoteTrackWithOneSectionTest::RunTest(
 
     ShotSequenceTools::CreateNote( TestSequencer.Sequencer.Get(), FrameToTick( 0 ) );
 
-    const TArray<const UMovieSceneNoteTrack*> NoteTracks = FindToolsNoteAssetsNoteTracks( Shot );
+    const TArray<UMovieSceneNoteTrack*> NoteTracks = FindTestNoteTracks( Shot );
     if( TestEqual( TEXT( "A shot without note has 1 note track once a note is created" ), NoteTracks.Num(), 1 ) )
     {
         TestEqual( TEXT( "The note track of the created note holds 1 section" ), NoteTracks[0]->GetAllSections().Num(), 1 );
@@ -163,7 +131,7 @@ FEposTracksEditorToolsNoteCreateNoteCoversThePlaybackRangeOfTheShotTest::RunTest
 
     ShotSequenceTools::CreateNote( TestSequencer.Sequencer.Get(), FrameToTick( 0 ) );
 
-    const UMovieSceneNoteSection* NoteSection = FindToolsNoteAssetsOnlyNoteSection( Shot );
+    const UMovieSceneNoteSection* NoteSection = GetOnlyNoteSection( Shot );
     if( !NoteSection )
     {
         AddError( GetToolsNoteAssetsNoSectionMessage() );
@@ -190,7 +158,7 @@ FEposTracksEditorToolsNoteCreateNoteHoldsANoteWithTheDefaultTextTest::RunTest( c
 
     ShotSequenceTools::CreateNote( TestSequencer.Sequencer.Get(), FrameToTick( 0 ) );
 
-    const UMovieSceneNoteSection* NoteSection = FindToolsNoteAssetsOnlyNoteSection( Shot );
+    const UMovieSceneNoteSection* NoteSection = GetOnlyNoteSection( Shot );
     if( !NoteSection )
     {
         AddError( GetToolsNoteAssetsNoSectionMessage() );
@@ -221,7 +189,7 @@ FEposTracksEditorToolsNoteCreateNoteCreatesItsAssetInThePrivateFolderTest::RunTe
 
     ShotSequenceTools::CreateNote( TestSequencer.Sequencer.Get(), FrameToTick( 0 ) );
 
-    const UMovieSceneNoteSection* NoteSection = FindToolsNoteAssetsOnlyNoteSection( Shot );
+    const UMovieSceneNoteSection* NoteSection = GetOnlyNoteSection( Shot );
     if( !NoteSection )
     {
         AddError( GetToolsNoteAssetsNoSectionMessage() );
@@ -261,8 +229,8 @@ FEposTracksEditorToolsNoteBoardCreateNoteAddsTheNoteTrackToTheShotOfTheSectionTe
     // The board is the focused sequence: the note is created in the shot played by the given section of the board
     BoardSequenceTools::CreateNote( TestSequencer.Sequencer.Get(), *ShotSection, FrameToTick( 0 ) );
 
-    TestEqual( TEXT( "The shot of the section has 1 note track once a note is created from the board" ), FindToolsNoteAssetsNoteTracks( Shot ).Num(), 1 );
-    TestEqual( TEXT( "The board has no note track once a note is created in the shot of one of its sections" ), FindToolsNoteAssetsNoteTracks( Storyboard.Root ).Num(), 0 );
+    TestEqual( TEXT( "The shot of the section has 1 note track once a note is created from the board" ), FindTestNoteTracks( Shot ).Num(), 1 );
+    TestEqual( TEXT( "The board has no note track once a note is created in the shot of one of its sections" ), FindTestNoteTracks( Storyboard.Root ).Num(), 0 );
 
     return true;
 }

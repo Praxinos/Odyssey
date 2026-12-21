@@ -12,8 +12,11 @@
 #include "Engine/Selection.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Evaluation/MovieSceneEvaluationTemplateInstance.h"
+#include "Evaluation/MovieSceneSequenceHierarchy.h"
 #include "Factories/Factory.h"
 #include "GameFramework/Actor.h"
+#include "IMovieScenePlayer.h"
 #include "ISequencer.h"
 #include "ISequencerModule.h"
 #include "LevelEditorViewport.h"
@@ -24,23 +27,37 @@
 #include "Misc/LevelSequenceEditorSpawnRegister.h"
 #include "Modules/ModuleManager.h"
 #include "MovieScene.h"
+#include "MovieSceneSection.h"
+#include "MovieSceneSequence.h"
 #include "MovieSceneSequenceID.h"
+#include "MovieSceneTrack.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "SequencerSettings.h"
+#include "Templates/Casts.h"
+#include "Templates/UniquePtr.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
+#include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
+#include "CinematicBoardTrack/MovieSceneCinematicBoardSection.h"
 #include "CinematicBoardTrack/MovieSceneCinematicBoardTrack.h"
+#include "EposSequenceHelpers.h"
 #include "LayerStack/Layers/LayerImageRaster/OdysseyAnimationLayerImageRaster.h"
+#include "NoteTrack/MovieSceneNoteSection.h"
+#include "NoteTrack/MovieSceneNoteTrack.h"
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationFactory.h"
+#include "OdysseyLayer.h"
+#include "OdysseyLayerCell.h"
 #include "OdysseyLayerStack.h"
 #include "Settings/EposTracksEditorSettings.h"
 #include "Settings/EposTracksSettings.h"
 #include "Settings/NamingConventionSettings.h"
 #include "Shot/ShotSequence.h"
+#include "StoryNote.h"
+#include "Tools/EposSequenceTools.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -262,6 +279,248 @@ struct FTestBareSequencer
     /** The Sequencer, null once closed. */
     TSharedPtr<ISequencer> Sequencer;
 };
+
+/**
+ * A hierarchy of empty test sequences played by a Sequencer opened on the root board:
+ *
+ *   RootBoard:   [0, 24) NestedBoard    [24, 48) Shot
+ *   NestedBoard: [0, 24) NestedShot
+ *
+ * Every shot lasts 24 frames and holds nothing. No sequence is an asset: adding a section resizes no parent board.
+ *
+ * A fixture adding content to the shots derives from it: it calls Refresh() once the content is added,
+ * and closes the Sequencer (BareSequencer.Reset()) in its destructor when the Sequencer must be closed before its own members are destroyed.
+ */
+struct FTestBoardHierarchy
+{
+    FTestBoardHierarchy()
+        : ArrangeSections( EArrangeSections::OnOneRow )
+    {
+        NestedShot = Sequences.CreateShot();
+        NestedShot->Resize( FramesToTicks( 24 ) );
+        Shot = Sequences.CreateShot();
+        Shot->Resize( FramesToTicks( 24 ) );
+
+        NestedBoard = Sequences.CreateBoard();
+        NestedShotSection = FTestSequences::AddSection( NestedBoard, NestedShot, 0, 24 );
+
+        RootBoard = Sequences.CreateBoard();
+        NestedBoardSection = FTestSequences::AddSection( RootBoard, NestedBoard, 0, 24 );
+        ShotSection = FTestSequences::AddSection( RootBoard, Shot, 24, 24 );
+
+        BareSequencer = MakeUnique<FTestBareSequencer>( RootBoard );
+        Refresh();
+    }
+
+    FTestBoardHierarchy( const FTestBoardHierarchy& ) = delete;
+    FTestBoardHierarchy& operator=( const FTestBoardHierarchy& ) = delete;
+
+    /** Return whether the sections are created, the Sequencer is opened and its hierarchy is compiled with the 3 played sequences. */
+    bool IsBuilt() const
+    {
+        if( !NestedShotSection || !NestedBoardSection || !ShotSection )
+        {
+            return false;
+        }
+
+        if( !BareSequencer.IsValid() || !BareSequencer->Sequencer.IsValid() )
+        {
+            return false;
+        }
+
+        // Without compiled hierarchy, the helpers return nothing and the tools refuse everything: a test expecting nothing or a refusal would pass without testing anything
+        const FMovieSceneSequenceHierarchy* CompiledHierarchy = BareSequencer->Sequencer->GetEvaluationTemplate().GetHierarchy();
+
+        return CompiledHierarchy && CompiledHierarchy->FindSubData( GetNestedBoardID() ) && CompiledHierarchy->FindSubData( GetShotID() ) && CompiledHierarchy->FindSubData( GetNestedShotID() );
+    }
+
+    /** Make the Sequencer compile the hierarchy again: to call after a change of the sequences. */
+    void Refresh()
+    {
+        if( BareSequencer.IsValid() && BareSequencer->Sequencer.IsValid() )
+        {
+            BareSequencer->Sequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
+            BareSequencer->Sequencer->ForceEvaluate();
+        }
+    }
+
+    /** Return the Sequencer playing the root board, as the tools take it. */
+    ISequencer* GetSequencer() const
+    {
+        return BareSequencer->Sequencer.Get();
+    }
+
+    /** Return the player of the hierarchy. */
+    IMovieScenePlayer& GetPlayer() const
+    {
+        return *BareSequencer->Sequencer;
+    }
+
+    /** Return the id of NestedBoard in the hierarchy: the engine gives a sequence played by the root the id of its section. */
+    FMovieSceneSequenceID GetNestedBoardID() const
+    {
+        return NestedBoardSection->GetSequenceID();
+    }
+
+    /** Return the id of Shot in the hierarchy: the engine gives a sequence played by the root the id of its section. */
+    FMovieSceneSequenceID GetShotID() const
+    {
+        return ShotSection->GetSequenceID();
+    }
+
+    /** Return the id of NestedShot in the hierarchy: the engine combines the id of its section with the id of the section of its parent. */
+    FMovieSceneSequenceID GetNestedShotID() const
+    {
+        return NestedShotSection->GetSequenceID().AccumulateParentID( NestedBoardSection->GetSequenceID() );
+    }
+
+    FTestArrangeSectionsSetting ArrangeSections;
+    FTestSequences Sequences;
+
+    UBoardSequence* RootBoard = nullptr;
+    UBoardSequence* NestedBoard = nullptr;
+    UShotSequence* Shot = nullptr;
+    UShotSequence* NestedShot = nullptr;
+
+    UMovieSceneSubSection* NestedBoardSection = nullptr;
+    UMovieSceneSubSection* ShotSection = nullptr;
+    UMovieSceneSubSection* NestedShotSection = nullptr;
+
+    /** Declared last: the Sequencer is closed before the sequences are destroyed. */
+    TUniquePtr<FTestBareSequencer> BareSequencer;
+};
+
+/**
+ * A transient test board whose board track holds two shots in a row:
+ * the first shot over the frames 0 to 48, the following shot over the frames 48 to 72.
+ *
+ * The section of the first shot has a second take: a shot of 24 frames, which the section does not play.
+ * Like the shots inserted in a board by the editor, the playback range of each shot has the duration of its section;
+ * the shots hold no track. Nothing of it is created inside a transaction.
+ */
+struct FTestTakeBoard
+{
+    explicit FTestTakeBoard( FTestSequences& Sequences )
+    {
+        Board = Sequences.CreateBoard();
+        FirstShot = CreateShot( Sequences, 48 );
+        TakeShot = CreateShot( Sequences, 24 );
+        Section = Cast<UMovieSceneCinematicBoardSection>( FTestSequences::AddSection( Board, FirstShot, 0, 48 ) );
+        FollowingSection = FTestSequences::AddSection( Board, CreateShot( Sequences, 24 ), 48, 24 );
+        if( Section )
+        {
+            Section->AddTake( FBoardSectionTake( TakeShot ) );
+        }
+    }
+
+    /** Return the message of the error raised when the board of a test is not created. */
+    static const TCHAR* GetNotCreatedMessage()
+    {
+        return TEXT( "One of the two sections of the test board is not created: the test cannot run" );
+    }
+
+    /** Create a transient shot without any track, whose playback range has a duration given in displayed frames. */
+    static UShotSequence* CreateShot( FTestSequences& Sequences, int32 DurationInFrames )
+    {
+        UShotSequence* Shot = Sequences.CreateShot();
+        Shot->Resize( FramesToTicks( DurationInFrames ) );
+
+        return Shot;
+    }
+
+    /** Return true if the two sections of the board are created. */
+    bool IsValid() const
+    {
+        return Section && FollowingSection;
+    }
+
+    /** The board. */
+    UBoardSequence* Board = nullptr;
+
+    /** The shot of 48 frames the first section plays: its first take. */
+    UShotSequence* FirstShot = nullptr;
+
+    /** The shot of 24 frames which is the second take of the first section. */
+    UShotSequence* TakeShot = nullptr;
+
+    /** The first section, over the frames 0 to 48, or null if it is not created. */
+    UMovieSceneCinematicBoardSection* Section = nullptr;
+
+    /** The section following the first one, over the frames 48 to 72, or null if it is not created. */
+    UMovieSceneSubSection* FollowingSection = nullptr;
+};
+
+/**
+ * Create a test shot of 48 frames holding an empty note track.
+ *
+ * @param Sequences     The fixture destroying the shot at the end of the test.
+ * @param Kind          How the shot is known by the editor.
+ * @param OutNoteTrack  The note track of the shot, or null if it is not created.
+ * @return              The shot.
+ */
+inline UShotSequence*
+CreateTestShotWithNoteTrack( FTestSequences& Sequences, ETestSequenceKind Kind, UMovieSceneNoteTrack*& OutNoteTrack )
+{
+    UShotSequence* Shot = Sequences.CreateShot( Kind );
+    Shot->Resize( FramesToTicks( 48 ) );
+    OutNoteTrack = Shot->GetMovieScene()->AddTrack<UMovieSceneNoteTrack>();
+
+    return Shot;
+}
+
+/**
+ * Add to a note track a section holding a new transient note.
+ *
+ * @param NoteTrack         The note track receiving the section.
+ * @param StartFrame        The first displayed frame of the new section.
+ * @param DurationInFrames  The duration of the new section, in displayed frames.
+ * @return                  The new section, or null if it is not created.
+ */
+inline UMovieSceneSection*
+AddTestNote( UMovieSceneNoteTrack* NoteTrack, int32 StartFrame, int32 DurationInFrames )
+{
+    return NoteTrack->AddNewNote( NewObject<UStoryNote>(), FrameToTick( StartFrame ), FramesToTicks( DurationInFrames ) );
+}
+
+/** Return the note tracks of the movie scene of a sequence. */
+inline TArray<UMovieSceneNoteTrack*>
+FindTestNoteTracks( const UMovieSceneSequence* Sequence )
+{
+    TArray<UMovieSceneNoteTrack*> NoteTracks;
+    const TArray<UMovieSceneTrack*>& Tracks = Sequence->GetMovieScene()->GetTracks();
+    for( UMovieSceneTrack* Track : Tracks )
+    {
+        if( UMovieSceneNoteTrack* NoteTrack = Cast<UMovieSceneNoteTrack>( Track ) )
+        {
+            NoteTracks.Add( NoteTrack );
+        }
+    }
+
+    return NoteTracks;
+}
+
+/** Return the section of a note track holding exactly one section, or null (also for a null track). */
+inline UMovieSceneNoteSection*
+GetOnlyNoteSection( const UMovieSceneNoteTrack* NoteTrack )
+{
+    if( !NoteTrack )
+    {
+        return nullptr;
+    }
+
+    const TArray<UMovieSceneSection*>& NoteSections = NoteTrack->GetAllSections();
+
+    return NoteSections.Num() == 1 ? Cast<UMovieSceneNoteSection>( NoteSections[0] ) : nullptr;
+}
+
+/** Return the note section of a sequence having one note track which holds one section, or null in any other case. */
+inline UMovieSceneNoteSection*
+GetOnlyNoteSection( const UMovieSceneSequence* Sequence )
+{
+    const TArray<UMovieSceneNoteTrack*> NoteTracks = FindTestNoteTracks( Sequence );
+
+    return NoteTracks.Num() == 1 ? GetOnlyNoteSection( NoteTracks[0] ) : nullptr;
+}
 
 /** Spawns transient actors in the world of the editor, and destroys them on destruction. */
 struct FTestEditorActors
@@ -696,7 +955,9 @@ SpawnTestCineCamera( FTestEditorActors& Actors, const FVector& Location = FVecto
  * Without it, the tools create an animation ASSET through the naming convention, next to the root sequence:
  * a Core test must always give its animation.
  *
- * Under a ROOT SHOT, use Create(). Under a BOARD, use CreateWithoutCell(): see the known crashes of FTestSpawningSequencer.
+ * Create() gives an animation holding a cell, CreateWithoutCell() an animation without any frame. Both can be given under a root shot and,
+ * since the commit 2c604d41d, under a board: before it, an animation holding a cell under a board crashed the editor run without rendering
+ * (see FTestSpawningSequencer; FTestAnimationCutBoard is a fixture with such an animation).
  *
  * Limits: nothing is rendered (the tests run with -nullrhi), so the content of the animation and the thumbnails of the board sections are not covered.
  */
@@ -719,7 +980,7 @@ struct FTestAnimations
     /**
      * Create an animation like the factory of the animation assets does: one raster layer holding one cell.
      *
-     * Not under a board: see CreateWithoutCell().
+     * Allowed under a board since the commit 2c604d41d (see FTestSpawningSequencer).
      *
      * @param Width     The width of the animation, in pixels.
      * @param Height    The height of the animation, in pixels.
@@ -753,8 +1014,8 @@ struct FTestAnimations
     /**
      * Create an animation holding one raster layer without any cell: it has no frame.
      *
-     * To use under a board: the timeline section of its animation actor then has no key, so the section of the board builds no thumbnail for it
-     * (building one needs rendering, and crashes the editor run with -nullrhi).
+     * The timeline section of its animation actor then has no key (no animation cut). It was the only animation allowed under a board
+     * before the commit 2c604d41d: use it now only when the test wants an animation without frame.
      *
      * @param Width     The width of the animation, in pixels.
      * @param Height    The height of the animation, in pixels.
@@ -815,12 +1076,16 @@ private:
  * Limits:
  * - it is not hosted by a toolkit and not registered to the level editor: no selection synchronization with the outliner,
  *   no "save as", no widget of the viewport;
- * - KNOWN CRASH (EPOS-BUG-193): opened on a BOARD, never let a shot hold a timeline section whose animation is null;
- * - KNOWN CRASH without rendering (-nullrhi): opened on a BOARD, never let a shot hold a timeline section whose animation has a cell.
- *   On the next data-changed notification received while the board is focused (Refresh(), or any tool notifying the Sequencer),
- *   the section of the board builds the thumbnail of each key of the timeline: no texture can be built without rendering, and the null texture
- *   is dereferenced (CinematicBoardSection.cpp, RebuildAnimationThumbnailDataInternal). So, under a board, give FTestAnimations::CreateWithoutCell()
- *   to the tools creating an animation actor, and do not let them create the asset of the animation themselves (it has a cell).
+ * - opened on a BOARD, a shot may hold a timeline section whose animation is null: the section of the board builds no thumbnail for it
+ *   (it asserted before the commit cb63ab42c, EPOS-BUG-193; see the tests of the timeline in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp);
+ * - opened on a BOARD, a shot may hold a timeline section whose animation has a cell since the commit 2c604d41d (2026-12-21). Without rendering (-nullrhi),
+ *   on each data-changed notification received while the board is focused (Refresh(), or any tool notifying the Sequencer), the section of the board
+ *   now builds no thumbnail for the keys of the timeline (CinematicBoardSection.cpp, RebuildAnimationThumbnailDataInternal), and the animation renders nothing
+ *   (OdysseyTextureRenderingAbility.cpp, the *_GameThread functions). Before this commit, the render thread dereferenced the null resource of the render target,
+ *   which crashed the editor (EPOS-BUG-343, EPOS-BUG-328). Proven by the tests Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardCreateAnimationCutInsideCellSplitsTheCellAtTheFrameOfTheShot,
+ *   BoardHasNextAnimationCutIsTrueBeforeCutOfTheShotUnderTheFrame and BoardGotoNextAnimationCutMovesTheTimeToTheFrameOfTheBoardPlayingTheCut (fixture FTestAnimationCutBoard),
+ *   with an animation of FTestAnimations::Create() given to the tool. The animation ASSET the tools create themselves under a board is not proven yet;
+ * - nothing is rendered (the tests run with -nullrhi): the thumbnails of the board sections and the content of the animations are not covered.
  */
 struct FTestSpawningSequencer
 {
@@ -952,6 +1217,257 @@ public:
 
     /** The Sequencer, null once closed. */
     TSharedPtr<ISequencer> Sequencer;
+};
+
+/**
+ * A root shot of 48 frames played by a Sequencer, holding a camera and one animation actor created by ShotSequenceTools::CreateCameraWithAnimation.
+ *
+ * The animation runs at 24 frames per second, like the shot: the frame N of the animation is the frame N of the shot.
+ * Its timeline section covers the whole shot: [0, 48).
+ *
+ *   Layer:       one cell of 10 frames: [0, 9]
+ *   SecondLayer: only when asked, one cell of the given exposure, starting at the frame 0
+ *
+ * So the animation has a cut on the frame 0 (start of the cell of Layer) and on the frame 10 (end of the cell of Layer).
+ * The cells are set before the animation is given to the tool: the timeline section then starts at the first frame of the animation without offset.
+ *
+ * The tool creating the camera and the animation actor opens transactions, forgotten when the fixture is destroyed.
+ * A test of the kind Undo declares its FTestTransactions BEFORE this fixture: the transactions are then also forgotten before the shot is built.
+ */
+struct FTestAnimationCutShot
+{
+    /**
+     * @param SecondLayerExposure   The exposure of the cell of a second layer, or 0 to create only one layer.
+     */
+    explicit FTestAnimationCutShot( int32 SecondLayerExposure = 0 )
+    {
+        Animation = Animations.Create();
+        if( !Animation )
+        {
+            // Without animation, the tool would create an animation asset
+            return;
+        }
+
+        UOdysseyLayerStack* LayerStack = Animation->GetLayerStack();
+        Layer = LayerStack->GetCurrentLayer();
+        if( !Layer || Layer->GetCells().Num() != 1 )
+        {
+            return;
+        }
+        Layer->GetCells()[0]->SetExposure( 10 );
+
+        if( SecondLayerExposure > 0 )
+        {
+            SecondLayer = LayerStack->AddLayer( UOdysseyAnimationLayerImageRaster::StaticClass() );
+            UOdysseyLayerCell* SecondLayerCell = SecondLayer ? SecondLayer->AddCell( SecondLayer->GetDefaultCellClass() ) : nullptr;
+            if( !SecondLayerCell )
+            {
+                return;
+            }
+            SecondLayerCell->SetExposure( SecondLayerExposure );
+        }
+
+        Shot = Sequences.CreateShot();
+        Shot->Resize( FramesToTicks( 48 ) );
+
+        TestSequencer = MakeUnique<FTestSpawningSequencer>( Shot );
+
+        FCameraArgs CameraArgs;
+        CameraArgs.mSpawnable = true;
+        FAnimationArgs AnimationArgs;
+        AnimationArgs.mAnimation = Animation;
+        AnimationArgs.mSpawnable = true;
+        ShotSequenceTools::CreateCameraWithAnimation( TestSequencer->Sequencer.Get(), CameraArgs, AnimationArgs );
+
+        const TArray<FGuid> AnimationBindings = ShotSequenceHelpers::GetAnimationBindings( TestSequencer->GetPlayer(), Shot, MovieSceneSequenceID::Root );
+        if( AnimationBindings.Num() == 1 )
+        {
+            AnimationBinding = AnimationBindings[0];
+        }
+    }
+
+    FTestAnimationCutShot( const FTestAnimationCutShot& ) = delete;
+    FTestAnimationCutShot& operator=( const FTestAnimationCutShot& ) = delete;
+
+    /** Return whether the shot has its animation binding, Layer its cell of 10 frames, and the timeline of the animation its cut on the frame 10. */
+    bool IsBuilt() const
+    {
+        if( !TestSequencer.IsValid() || !AnimationBinding.IsValid() )
+        {
+            return false;
+        }
+
+        const TArray<UOdysseyLayerCell*>& Cells = Layer->GetCells();
+        if( Cells.Num() != 1 || Cells[0]->GetExposure() != 10 )
+        {
+            return false;
+        }
+
+        // Without the cuts of the timeline section, the tools find and cut nothing: a test expecting no change would pass without testing anything
+        const TArray<FFrameNumber> CutTimes = ShotSequenceHelpers::GetAllAnimationCutTimes( TestSequencer->GetPlayer(), Shot, MovieSceneSequenceID::Root );
+
+        return CutTimes.Contains( FrameToTick( 10 ) );
+    }
+
+    /** Return the Sequencer playing the shot, as the tools take it. */
+    ISequencer* GetSequencer() const
+    {
+        return TestSequencer->Sequencer.Get();
+    }
+
+    FTestTracksEditorSettings TracksEditorSettings;
+    FTestNamingConventionSettings NamingSettings;
+    FTestSequences Sequences;
+    FTestAnimations Animations;
+    FTestEditorWorldScope WorldScope;
+    FTestLevelViewportClient Viewport;
+
+    UOdysseyAnimation* Animation = nullptr;
+    UOdysseyLayer* Layer = nullptr;
+    UOdysseyLayer* SecondLayer = nullptr;
+    UShotSequence* Shot = nullptr;
+
+    /** The binding of the animation actor of the shot, invalid if it is not created. */
+    FGuid AnimationBinding;
+
+    /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
+    TUniquePtr<FTestSpawningSequencer> TestSequencer;
+};
+
+/**
+ * A board played by a Sequencer, whose second shot holds a camera and one animation actor created by BoardSequenceTools::CreateCameraWithAnimation:
+ *
+ *   Board: [0, 24) EmptyShot    [24, 72) Shot
+ *
+ * The board stays the focused sequence, and the time is on its frame 24, the start of Shot.
+ * The animation runs at 24 frames per second, like the sequences, and its timeline section covers the whole shot: [0, 48) of the shot.
+ * The frame N of the animation is the frame N of the shot, which is the frame 24 + N of the board.
+ *
+ *   Layer: one cell of 10 frames: [0, 9]
+ *
+ * So the animation has a cut on the frame 0 of the shot (frame 24 of the board) and on the frame 10 of the shot (frame 34 of the board).
+ * The cell is set before the animation is given to the tool: the timeline section then starts at the first frame of the animation without offset.
+ *
+ * The animation holds a cell under a board: it needs the commit 2c604d41d (see FTestSpawningSequencer). The Sequencer was notified
+ * with the board focused once the animation actor is created (Refresh()): a test may notify it again, and should after a tool changing the cells.
+ *
+ * The board and its shots are in-memory assets, like the tools of BoardSequenceTools need. The tool creating the camera and the animation actor
+ * opens transactions, forgotten when the fixture is destroyed.
+ * A test of the kind Undo declares its FTestTransactions BEFORE this fixture: the transactions are then also forgotten before the board is built.
+ */
+struct FTestAnimationCutBoard
+{
+    FTestAnimationCutBoard()
+        : ArrangeSections( EArrangeSections::OnOneRow )
+    {
+        Animation = Animations.Create();
+        if( !Animation )
+        {
+            // Without animation, the tool would create an animation asset
+            return;
+        }
+
+        Layer = Animation->GetLayerStack()->GetCurrentLayer();
+        if( !Layer || Layer->GetCells().Num() != 1 )
+        {
+            return;
+        }
+        Layer->GetCells()[0]->SetExposure( 10 );
+
+        Board = Sequences.CreateBoard( ETestSequenceKind::InMemoryAsset );
+        UShotSequence* EmptyShot = Sequences.CreateShot( ETestSequenceKind::InMemoryAsset );
+        EmptyShot->Resize( FramesToTicks( 24 ) );
+        Shot = Sequences.CreateShot( ETestSequenceKind::InMemoryAsset );
+        Shot->Resize( FramesToTicks( 48 ) );
+        FTestSequences::AddSection( Board, EmptyShot, 0, 24 );
+        ShotSection = FTestSequences::AddSection( Board, Shot, 24, 48 );
+        if( !ShotSection )
+        {
+            return;
+        }
+
+        TestSequencer = MakeUnique<FTestSpawningSequencer>( Board );
+        TestSequencer->GoToFrame( 24 );
+
+        FCameraArgs CameraArgs;
+        CameraArgs.mSpawnable = true;
+        FAnimationArgs AnimationArgs;
+        AnimationArgs.mAnimation = Animation;
+        AnimationArgs.mSpawnable = true;
+        BoardSequenceTools::CreateCameraWithAnimation( TestSequencer->Sequencer.Get(), *ShotSection, FrameToTick( 24 ), CameraArgs, AnimationArgs );
+        TestSequencer->Refresh();
+
+        const TArray<FGuid> AnimationBindings = BoardSequenceHelpers::GetAnimationBindings( TestSequencer->GetPlayer(), *ShotSection, MovieSceneSequenceID::Root );
+        if( AnimationBindings.Num() == 1 )
+        {
+            AnimationBinding = AnimationBindings[0];
+        }
+    }
+
+    FTestAnimationCutBoard( const FTestAnimationCutBoard& ) = delete;
+    FTestAnimationCutBoard& operator=( const FTestAnimationCutBoard& ) = delete;
+
+    /**
+     * Return whether the board is still the focused sequence, the shot has its animation binding, Layer its cell of 10 frames,
+     * and the timeline of the animation its 2 cuts, on the frames 0 and 10 of the shot.
+     */
+    bool IsBuilt() const
+    {
+        if( !TestSequencer.IsValid() || !AnimationBinding.IsValid() )
+        {
+            return false;
+        }
+
+        if( TestSequencer->Sequencer->GetFocusedMovieSceneSequence() != Board )
+        {
+            return false;
+        }
+
+        const TArray<UOdysseyLayerCell*>& Cells = Layer->GetCells();
+        if( Cells.Num() != 1 || Cells[0]->GetExposure() != 10 )
+        {
+            return false;
+        }
+
+        // Without the cuts of the timeline section, the tools find and cut nothing: a test expecting no change would pass without testing anything
+        const TArray<FFrameNumber> CutTimes = GetCutTimes();
+
+        return CutTimes.Num() == 2 && CutTimes[0] == FrameToTick( 0 ) && CutTimes[1] == FrameToTick( 10 );
+    }
+
+    /** Return the times of the animation cuts of Shot, in ticks of the shot, as found from the frame 30 of the board (frame 6 of the shot). */
+    TArray<FFrameNumber> GetCutTimes() const
+    {
+        return BoardSequenceHelpers::GetAllAnimationCutTimes( TestSequencer->GetPlayer(), Board, MovieSceneSequenceID::Root, FrameToTick( 30 ) );
+    }
+
+    /** Return the Sequencer playing the board, as the tools take it. */
+    ISequencer* GetSequencer() const
+    {
+        return TestSequencer->Sequencer.Get();
+    }
+
+    FTestTracksEditorSettings TracksEditorSettings;
+    FTestNamingConventionSettings NamingSettings;
+    FTestArrangeSectionsSetting ArrangeSections;
+    FTestSequences Sequences;
+    FTestAnimations Animations;
+    FTestEditorWorldScope WorldScope;
+    FTestLevelViewportClient Viewport;
+
+    UOdysseyAnimation* Animation = nullptr;
+    UOdysseyLayer* Layer = nullptr;
+    UBoardSequence* Board = nullptr;
+    UShotSequence* Shot = nullptr;
+
+    /** The section of the board playing Shot: [24, 72), or null if it is not created. */
+    UMovieSceneSubSection* ShotSection = nullptr;
+
+    /** The binding of the animation actor of the shot, invalid if it is not created. */
+    FGuid AnimationBinding;
+
+    /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
+    TUniquePtr<FTestSpawningSequencer> TestSequencer;
 };
 
 } // namespace TracksEditorTests

@@ -2,12 +2,15 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #include "Misc/AutomationTest.h"
+#include "Containers/Array.h"
 #include "Delegates/IDelegateInstance.h"
 #include "ISequencer.h"
+#include "Math/Range.h"
 #include "Misc/FrameNumber.h"
 #include "Misc/FrameTime.h"
 #include "Misc/QualifiedFrameTime.h"
 #include "MovieScene.h"
+#include "MovieSceneSection.h"
 #include "MovieSceneSequence.h"
 #include "MovieSceneTrack.h"
 #include "Sections/MovieSceneSubSection.h"
@@ -17,6 +20,7 @@
 #include "CinematicBoardTrack/MovieSceneCinematicBoardSection.h"
 #include "CinematicBoardTrack/MovieSceneCinematicBoardTrack.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposTracksEditorTestAccess_ShotSequenceTools.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -24,7 +28,8 @@
 
 // Tests of the tools of the board track which create no asset (Private/Tools/EposSequenceTools_Board.cpp):
 // the search and the creation of the board track of the focused sequence, the step from a focused shot to the next or the previous one,
-// and the clone of a section which plays no sequence (refused before anything is created).
+// the search of the section following or preceding a time of a board (ShotSequenceTools::FindNextOrPreviousShot, private: reached through
+// ShotSequenceTools::FTest), and the clone of a section which plays no sequence (refused before anything is created).
 //
 // The tools inserting or cloning a section create assets: they are tested in Assets/EposTracksEditorAssets_ToolsBoard_Tests.cpp.
 // BoardSequenceTools::UpdateViewRange (in EposSequenceTools.cpp) is tested in Core/EposTracksEditorCore_ToolsCommon_Tests.cpp.
@@ -34,8 +39,9 @@
 // - EPOS-BUG-012: the boards of the project loaded each time a section is added to a board track (the test boards are transient, never found as parents).
 //
 // Not tested either:
-// - ShotSequenceTools::FindNextOrPreviousShot on its own (sections stored out of the order of their times, sections starting at the same time,
-//   a search before the first section): it is private, only the steps between three sections in a row are tested here;
+// - ShotSequenceTools::FindNextOrPreviousShot with sections starting at the same time: only one of them is kept by the search,
+//   and which one is not a behavior to keep;
+// - ShotSequenceTools::FindNextOrPreviousShot with a section which has no start: it is ignored, whether it should be is not decided;
 // - a step from a shot opened as the root sequence: nothing observable changes.
 
 // Every range below is given in displayed frames: 1 displayed frame = 1000 ticks, 24 displayed frames = 1 second.
@@ -128,6 +134,22 @@ CreateToolsBoardCoreInnerBoard( FTestSequences& Sequences )
     Board->Resize( FramesToTicks( 48 ) );
 
     return Board;
+}
+
+/**
+ * Give to a section of a test board the range [StartFrame, EndFrame), in displayed frames.
+ *
+ * Unlike the addition of a section to the board track, it neither sorts nor shifts the sections of the track.
+ *
+ * @return  Whether the section has the asked range.
+ */
+static bool
+SetToolsBoardCoreSectionFrames( UMovieSceneSubSection* Section, int32 StartFrame, int32 EndFrame )
+{
+    const TRange<FFrameNumber> NewRange = FramesToRange( StartFrame, EndFrame );
+    Section->SetRange( NewRange );
+
+    return Section->GetRange() == NewRange;
 }
 
 /** Return the number of board tracks of a sequence. */
@@ -556,6 +578,239 @@ FEposTracksEditorToolsBoardCloneSectionWithoutSequenceIsNullTest::RunTest( const
     const UMovieSceneTrack* BoardTrack = FTestSequences::GetBoardTrack( Board );
     TestNull( TEXT( "No section is returned by the clone of a section which plays no sequence" ), ClonedSection );
     TestEqual( TEXT( "The focused board, which had no section, still has none" ), BoardTrack ? BoardTrack->GetAllSections().Num() : 0, 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindShotIsNullWithoutBoardTrackTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindNextOrPreviousShotIsNullWithoutBoardTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindShotIsNullWithoutBoardTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = CreateToolsBoardCoreBoardWithoutTrack( Sequences );
+    if( FTestSequences::GetBoardTrack( Board ) )
+    {
+        AddError( TEXT( "The board track of the test board is not removed: the test cannot run" ) );
+        return false;
+    }
+
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( Board, FrameToTick( 0 ), /* bNextShot */ true );
+
+    TestNull( TEXT( "No next section is found in a board which has no board track" ), FoundSection );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindNextShotReturnsTheClosestSectionTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindNextShotReturnsTheClosestSectionStartingAfterTheTime", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindNextShotReturnsTheClosestSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+
+    // The frame 10 is inside the section A: the sections B (frame 24) and C (frame 72) both start after it
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 10 ), /* bNextShot */ true );
+
+    TestTrue( TEXT( "The next section from the frame 10 is the section B, which starts at the frame 24, not the section C which starts later" ), FoundSection == TestBoard.SectionB );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindNextShotSkipsTheSectionStartingAtTheTimeTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindNextShotSkipsTheSectionStartingAtTheTime", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindNextShotSkipsTheSectionStartingAtTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 24 ), /* bNextShot */ true );
+
+    TestTrue( TEXT( "The next section from the frame 24, the start of the section B, is the section C" ), FoundSection == TestBoard.SectionC );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindNextShotIsNullInTheLastSectionTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindNextShotIsNullInsideTheLastSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindNextShotIsNullInTheLastSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 80 ), /* bNextShot */ true );
+
+    TestNull( TEXT( "No next section is found from the frame 80, inside the section C which is the last one" ), FoundSection );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindPreviousShotReturnsTheSectionBeforeTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindPreviousShotReturnsTheSectionBeforeTheOneHoldingTheTime", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindPreviousShotReturnsTheSectionBeforeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+
+    // The frame 80 is inside the section C: the sections A and B both start before it
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 80 ), /* bNextShot */ false );
+
+    TestTrue( TEXT( "The previous section from the frame 80, inside the section C, is the section B, not the section A which starts earlier" ), FoundSection == TestBoard.SectionB );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindPreviousShotFromTheStartOfASectionTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindPreviousShotFromTheStartOfASectionReturnsTheSectionBeforeIt", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindPreviousShotFromTheStartOfASectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 24 ), /* bNextShot */ false );
+
+    TestTrue( TEXT( "The previous section from the frame 24, the start of the section B, is the section A" ), FoundSection == TestBoard.SectionA );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindPreviousShotIsNullInTheFirstSectionTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindPreviousShotIsNullInsideTheFirstSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindPreviousShotIsNullInTheFirstSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 10 ), /* bNextShot */ false );
+
+    TestNull( TEXT( "No previous section is found from the frame 10, inside the section A which is the first one" ), FoundSection );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindPreviousShotIsNullBeforeTheFirstSectionTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindPreviousShotIsNullBeforeTheFirstSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindPreviousShotIsNullBeforeTheFirstSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+    // The three sections are moved 24 frames later: nothing is played over the frames 0 to 24
+    const bool bSectionCMoved = SetToolsBoardCoreSectionFrames( TestBoard.SectionC, 96, 120 );
+    const bool bSectionBMoved = SetToolsBoardCoreSectionFrames( TestBoard.SectionB, 48, 96 );
+    const bool bSectionAMoved = SetToolsBoardCoreSectionFrames( TestBoard.SectionA, 24, 48 );
+    if( !bSectionAMoved || !bSectionBMoved || !bSectionCMoved )
+    {
+        AddError( TEXT( "The sections of the test board are not moved 24 frames later: the test cannot run" ) );
+        return false;
+    }
+
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 10 ), /* bNextShot */ false );
+
+    TestNull( TEXT( "No previous section is found from the frame 10 when the first section starts at the frame 24" ), FoundSection );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsBoardFindPreviousShotFollowsTheTimesTest, "Odyssey.Epos.TracksEditor.ToolsBoard.FindPreviousShotFollowsTheTimesOfSectionsStoredOutOfOrder", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsBoardFindPreviousShotFollowsTheTimesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    const FToolsBoardCoreThreeShotsBoard TestBoard( Sequences );
+    if( !TestTrue( FToolsBoardCoreThreeShotsBoard::GetNotCreatedMessage(), TestBoard.IsValid() ) )
+    {
+        return false;
+    }
+    // The sections stay stored in the order A, B, C, but are now played in the order C, A, B, like while a section is dragged before the other ones:
+    // C over the frames 0 to 24, A over the frames 24 to 48, B over the frames 48 to 72
+    const bool bSectionAMoved = SetToolsBoardCoreSectionFrames( TestBoard.SectionA, 24, 48 );
+    const bool bSectionBMoved = SetToolsBoardCoreSectionFrames( TestBoard.SectionB, 48, 72 );
+    const bool bSectionCMoved = SetToolsBoardCoreSectionFrames( TestBoard.SectionC, 0, 24 );
+    // The sections are read through the base class of the tracks
+    const UMovieSceneTrack* BoardTrack = FTestSequences::GetBoardTrack( TestBoard.Board );
+    const TArray<UMovieSceneSection*>& StoredSections = BoardTrack->GetAllSections();
+    if( !bSectionAMoved || !bSectionBMoved || !bSectionCMoved || StoredSections.Num() != 3 || StoredSections[0] != TestBoard.SectionA || StoredSections[1] != TestBoard.SectionB || StoredSections[2] != TestBoard.SectionC )
+    {
+        AddError( TEXT( "The sections of the test board are not stored in the order A, B, C with the times of the order C, A, B: the test cannot run" ) );
+        return false;
+    }
+
+    // The frame 30 is inside the section A, the first one stored
+    const UMovieSceneSubSection* FoundSection = ShotSequenceTools::FTest::FindNextOrPreviousShot( TestBoard.Board, FrameToTick( 30 ), /* bNextShot */ false );
+
+    TestTrue( TEXT( "The previous section from the frame 30, inside the section A, is the section C, played before it although stored after it" ), FoundSection == TestBoard.SectionC );
 
     return true;
 }

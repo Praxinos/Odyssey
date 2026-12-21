@@ -7,6 +7,7 @@
 #include "Containers/Array.h"
 #include "Containers/Set.h"
 #include "Containers/UnrealString.h"
+#include "Delegates/IDelegateInstance.h"
 #include "DragAndDrop/AssetDragDropOp.h"
 #include "GenericPlatform/GenericApplication.h"
 #include "ISequencer.h"
@@ -30,6 +31,7 @@
 #include "Templates/Casts.h"
 #include "Templates/SharedPointer.h"
 #include "Tracks/MovieSceneAudioTrack.h"
+#include "Types/SlateEnums.h"
 #include "UObject/Object.h"
 #include "UObject/ScriptInterface.h"
 #include "UObject/UObjectGlobals.h"
@@ -43,6 +45,8 @@
 #include "NoteTrack/SNoteSectionContent.h"
 #include "Shot/ShotSequence.h"
 #include "StoryNote.h"
+#include "Tests/Access/EposTracksEditorTestAccess_NoteSectionContent.h"
+#include "Tests/Access/EposTracksEditorTestAccess_NoteTrackEditor.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -52,6 +56,8 @@
 //
 // The track editor tested is an instance created by its factory on the Sequencer of the test, like the Sequencer creates its own one.
 // OnInitialize is not called on it: the Sequencer already mapped the command of the notes with its own instance.
+// The tests of its private handlers create the instance themselves, to keep its class: the handlers are reached through
+// FNoteTrackEditor::FTest, and those of the content of the section through SNoteSectionContent::FTest (Tests/Access).
 //
 // A note of these tests is a transient object, never an asset: the handlers tested here receive the note, they do not create it.
 // The handlers creating the asset of the note are tested in the Assets tests of this category.
@@ -77,7 +83,8 @@
 // - a note attached to an object binding (HandleAssetAdded and OnDrop with a target binding): the resolution of the binding by
 //   the Sequencer of the tests, and the selection of the new section, were not verified by a run;
 // - the title of a note section (always empty) and the handlers which only forward (IsResizable, GetIconBrush, MakeSectionInterface);
-// - Ctrl + double click on a section holding a note, and the edit button of the section: they open the editor of the note.
+// - Ctrl + double click on a section holding a note, and the edit button of the section: they open the editor of the note;
+// - the display name given to the track added by the menu entry Note Track: it is the default display name of a note track.
 
 // Every range below is given in displayed frames: 1 displayed frame = 1000 ticks.
 
@@ -168,20 +175,6 @@ MakeNoteTrackEditorTestDropParams( UMovieSceneTrack* Track, int32 RowIndex = IND
     return FSequencerDragDropParams( Track, RowIndex, FGuid(), FrameToTick( 0 ), FramesToRange( 0, 48 ) );
 }
 
-/** Return the section of a note track holding exactly one section, or null. */
-static UMovieSceneNoteSection*
-GetNoteTrackEditorTestOnlySection( const UMovieSceneNoteTrack* Track )
-{
-    if( !Track )
-    {
-        return nullptr;
-    }
-
-    const TArray<UMovieSceneSection*>& TrackSections = Track->GetAllSections();
-
-    return TrackSections.Num() == 1 ? Cast<UMovieSceneNoteSection>( TrackSections[0] ) : nullptr;
-}
-
 /** Return the lines of the tooltip of a note section, the empty ones included. */
 static TArray<FString>
 GetNoteTrackEditorTestToolTipLines( const FNoteSection& NoteSection )
@@ -215,6 +208,41 @@ GetNoteTrackEditorTestSectionNotCreatedMessage()
 {
     return TEXT( "The note section is not created in the note track of the test shot: the test cannot run" );
 }
+
+/**
+ * Counts the notifications "track value changed" a Sequencer receives while the fixture lives.
+ *
+ * The other kinds of notification are not counted: the Sequencer of the tests may send some itself.
+ */
+struct FNoteTrackEditorTestTrackValueNotifications
+{
+    explicit FNoteTrackEditorTestTrackValueNotifications( const TSharedPtr<ISequencer>& InSequencer )
+        : Sequencer( InSequencer )
+    {
+        Handle = Sequencer->OnMovieSceneDataChanged().AddLambda( [this]( EMovieSceneDataChangeType DataChangeType )
+                                                                 {
+                                                                     if( DataChangeType == EMovieSceneDataChangeType::TrackValueChanged )
+                                                                     {
+                                                                         ++Num;
+                                                                     }
+                                                                 } );
+    }
+
+    ~FNoteTrackEditorTestTrackValueNotifications()
+    {
+        Sequencer->OnMovieSceneDataChanged().Remove( Handle );
+    }
+
+    FNoteTrackEditorTestTrackValueNotifications( const FNoteTrackEditorTestTrackValueNotifications& ) = delete;
+    FNoteTrackEditorTestTrackValueNotifications& operator=( const FNoteTrackEditorTestTrackValueNotifications& ) = delete;
+
+    /** Number of notifications "track value changed" received since the fixture was created. */
+    int32 Num = 0;
+
+private:
+    TSharedPtr<ISequencer> Sequencer;
+    FDelegateHandle Handle;
+};
 
 } // namespace TracksEditorTests
 } // namespace Epos
@@ -449,7 +477,7 @@ FEposTracksEditorNoteTrackEditorHandleAssetAddedAddsSectionHoldingNoteTest::RunT
 
     TrackEditor->HandleAssetAdded( Note, FGuid() );
 
-    const UMovieSceneNoteSection* Section = GetNoteTrackEditorTestOnlySection( Shot->GetMovieScene()->FindTrack<UMovieSceneNoteTrack>() );
+    const UMovieSceneNoteSection* Section = GetOnlyNoteSection( Shot->GetMovieScene()->FindTrack<UMovieSceneNoteTrack>() );
     if( TestNotNull( TEXT( "The note track of the focused shot holds 1 note section once a note is added" ), Section ) )
     {
         TestTrue( TEXT( "The section created for an added note holds that note" ), Section->GetNote() == Note );
@@ -477,7 +505,7 @@ FEposTracksEditorNoteTrackEditorHandleAssetAddedSectionCoversPlaybackRangeTest::
 
     TrackEditor->HandleAssetAdded( CreateNoteTrackEditorTestNote(), FGuid() );
 
-    const UMovieSceneNoteSection* Section = GetNoteTrackEditorTestOnlySection( Shot->GetMovieScene()->FindTrack<UMovieSceneNoteTrack>() );
+    const UMovieSceneNoteSection* Section = GetOnlyNoteSection( Shot->GetMovieScene()->FindTrack<UMovieSceneNoteTrack>() );
     if( TestNotNull( TEXT( "The note track of the focused shot holds 1 note section once a note is added" ), Section ) )
     {
         TestTrue( TEXT( "The section of a note added at the frame 24 of a shot playing the frames 0 to 48 covers the frames 0 to 48" ), Section->GetRange() == FramesToRange( 0, 48 ) );
@@ -510,7 +538,7 @@ FEposTracksEditorNoteTrackEditorHandleAssetAddedReusesExistingNoteTrackTest::Run
 
     TrackEditor->HandleAssetAdded( Note, FGuid() );
 
-    const UMovieSceneNoteSection* Section = GetNoteTrackEditorTestOnlySection( ExistingTrack );
+    const UMovieSceneNoteSection* Section = GetOnlyNoteSection( ExistingTrack );
     if( TestNotNull( TEXT( "The note track the focused shot already had holds 1 note section once a note is added" ), Section ) )
     {
         TestTrue( TEXT( "The section added to the note track the focused shot already had holds the added note" ), Section->GetNote() == Note );
@@ -787,7 +815,7 @@ FEposTracksEditorNoteTrackEditorOnDropOfNoteAddsSectionHoldingNoteTest::RunTest(
     const FReply Reply = TrackEditor->OnDrop( DragEvent, MakeNoteTrackEditorTestDropParams( Track ) );
 
     TestTrue( TEXT( "A note dropped on a note track is handled" ), Reply.IsEventHandled() );
-    const UMovieSceneNoteSection* Section = GetNoteTrackEditorTestOnlySection( Track );
+    const UMovieSceneNoteSection* Section = GetOnlyNoteSection( Track );
     if( TestNotNull( TEXT( "The note track holds 1 note section once a note is dropped on it" ), Section ) )
     {
         TestTrue( TEXT( "The section created for a dropped note holds that note" ), Section->GetNote() == Note );
@@ -820,7 +848,7 @@ FEposTracksEditorNoteTrackEditorOnDropOfNoteGoesToAskedRowTest::RunTest( const F
 
     TrackEditor->OnDrop( DragEvent, MakeNoteTrackEditorTestDropParams( Track, 2 ) );
 
-    const UMovieSceneNoteSection* Section = GetNoteTrackEditorTestOnlySection( Track );
+    const UMovieSceneNoteSection* Section = GetOnlyNoteSection( Track );
     if( TestNotNull( TEXT( "The note track holds 1 note section once a note is dropped on it" ), Section ) )
     {
         TestEqual( TEXT( "The section of a note dropped on the row 2 of a note track without section is on the row 2" ), Section->GetRowIndex(), 2 );
@@ -1061,6 +1089,288 @@ FEposTracksEditorNoteSectionContentCtrlDoubleClickWithoutNoteIsNotHandledTest::R
 
     // With a note, this double click opens the editor of the note: there is none to open here
     TestFalse( TEXT( "A double click made with Ctrl down on the content of a note section without note is not handled" ), Reply.IsEventHandled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteTrackEditorAddNoteTrackMenuEntryAddsNoteTrackTest, "Odyssey.Epos.TracksEditor.NoteTrackEditor.AddNoteTrackMenuEntryAddsNoteTrackToFocusedSequence", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteTrackEditorAddNoteTrackMenuEntryAddsNoteTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = CreateNoteTrackEditorTestShot( Sequences );
+    FTestEditorWorldScope WorldScope;
+    FTestSpawningSequencer TestSequencer( Shot );
+    const TSharedRef<FNoteTrackEditor> TrackEditor = MakeShared<FNoteTrackEditor>( TestSequencer.Sequencer.ToSharedRef() );
+
+    FNoteTrackEditor::FTest::HandleAddNoteTrackMenuEntryExecute( *TrackEditor );
+
+    TestEqual( TEXT( "The focused shot, which had no note track, has 1 note track once the menu entry Note Track is executed" ), FindTestNoteTracks( Shot ).Num(), 1 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteTrackEditorAddNoteTrackMenuEntryAddsSecondNoteTrackTest, "Odyssey.Epos.TracksEditor.NoteTrackEditor.AddNoteTrackMenuEntryAddsNoteTrackNextToExistingOne", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteTrackEditorAddNoteTrackMenuEntryAddsSecondNoteTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* ExistingTrack = nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, ExistingTrack );
+    if( !ExistingTrack )
+    {
+        AddError( GetNoteTrackEditorTestTrackNotCreatedMessage() );
+        return false;
+    }
+    FTestEditorWorldScope WorldScope;
+    FTestSpawningSequencer TestSequencer( Shot );
+    const TSharedRef<FNoteTrackEditor> TrackEditor = MakeShared<FNoteTrackEditor>( TestSequencer.Sequencer.ToSharedRef() );
+
+    FNoteTrackEditor::FTest::HandleAddNoteTrackMenuEntryExecute( *TrackEditor );
+
+    // Unlike an added note, the menu entry does not reuse the note track of the sequence
+    TestEqual( TEXT( "The focused shot, which had 1 note track, has 2 note tracks once the menu entry Note Track is executed" ), FindTestNoteTracks( Shot ).Num(), 2 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteTrackEditorAddNoteTrackMenuEntryAddsNoTrackToReadOnlySequenceTest, "Odyssey.Epos.TracksEditor.NoteTrackEditor.AddNoteTrackMenuEntryAddsNoTrackToReadOnlySequence", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteTrackEditorAddNoteTrackMenuEntryAddsNoTrackToReadOnlySequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = CreateNoteTrackEditorTestShot( Sequences );
+    Shot->GetMovieScene()->SetReadOnly( true );
+    FTestEditorWorldScope WorldScope;
+    FTestSpawningSequencer TestSequencer( Shot );
+    const TSharedRef<FNoteTrackEditor> TrackEditor = MakeShared<FNoteTrackEditor>( TestSequencer.Sequencer.ToSharedRef() );
+
+    FNoteTrackEditor::FTest::HandleAddNoteTrackMenuEntryExecute( *TrackEditor );
+
+    TestEqual( TEXT( "A focused shot which is read-only has no note track once the menu entry Note Track is executed" ), FindTestNoteTracks( Shot ).Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentNoteTextIsTextOfNoteTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.NoteTextIsTextOfNote", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentNoteTextIsTextOfNoteTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( CreateNoteTrackEditorTestNote( TEXT( "Remember the umbrella" ) ), FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( GetNoteTrackEditorTestSectionNotCreatedMessage() );
+        return false;
+    }
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>() );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+
+    const FText NoteText = SNoteSectionContent::FTest::GetNoteText( *Content );
+
+    TestEqual( TEXT( "The text shown by the content of a note section is the text of its note" ), NoteText.ToString(), FString( TEXT( "Remember the umbrella" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentNoteTextWithoutNoteIsEmptyTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.NoteTextOfSectionWithoutNoteIsEmpty", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentNoteTextWithoutNoteIsEmptyTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( nullptr, FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( GetNoteTrackEditorTestSectionNotCreatedMessage() );
+        return false;
+    }
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>() );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+
+    const FText NoteText = SNoteSectionContent::FTest::GetNoteText( *Content );
+
+    TestTrue( TEXT( "The text shown by the content of a note section without note is empty" ), NoteText.IsEmpty() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentTextCommittedWithEnterSetsTextOfNoteTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.TextCommittedWithEnterSetsTextOfNote", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentTextCommittedWithEnterSetsTextOfNoteTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    UStoryNote* Note = CreateNoteTrackEditorTestNote( TEXT( "Remember the umbrella" ) );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( Note, FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( GetNoteTrackEditorTestSectionNotCreatedMessage() );
+        return false;
+    }
+    FTestBareSequencer BareSequencer( Shot );
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>( BareSequencer.Sequencer ) );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+
+    SNoteSectionContent::FTest::OnNoteTextCommited( *Content, FText::FromString( TEXT( "Bring the raincoat" ) ), ETextCommit::OnEnter );
+
+    TestEqual( TEXT( "The text of the note is the text committed with Enter in the content of its section" ), Note->Text, FString( TEXT( "Bring the raincoat" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentTextCommittedWithEnterNotifiesSequencerTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.TextCommittedWithEnterNotifiesSequencerOfChangedValue", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentTextCommittedWithEnterNotifiesSequencerTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( CreateNoteTrackEditorTestNote( TEXT( "Remember the umbrella" ) ), FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( GetNoteTrackEditorTestSectionNotCreatedMessage() );
+        return false;
+    }
+    FTestBareSequencer BareSequencer( Shot );
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>( BareSequencer.Sequencer ) );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+    FNoteTrackEditorTestTrackValueNotifications Notifications( BareSequencer.Sequencer );
+
+    SNoteSectionContent::FTest::OnNoteTextCommited( *Content, FText::FromString( TEXT( "Bring the raincoat" ) ), ETextCommit::OnEnter );
+
+    TestEqual( TEXT( "The Sequencer is notified once of a changed track value when another text is committed with Enter in the content of a note section" ), Notifications.Num, 1 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentTextCommittedWithoutEnterKeepsTextOfNoteTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.TextCommittedWithoutEnterKeepsTextOfNote", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentTextCommittedWithoutEnterKeepsTextOfNoteTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    UStoryNote* Note = CreateNoteTrackEditorTestNote( TEXT( "Remember the umbrella" ) );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( Note, FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( GetNoteTrackEditorTestSectionNotCreatedMessage() );
+        return false;
+    }
+    FTestBareSequencer BareSequencer( Shot );
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>( BareSequencer.Sequencer ) );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+
+    // The focus leaves the text while another text is typed: the edition is given up
+    SNoteSectionContent::FTest::OnNoteTextCommited( *Content, FText::FromString( TEXT( "Bring the raincoat" ) ), ETextCommit::OnUserMovedFocus );
+
+    TestEqual( TEXT( "The text of the note is unchanged when another text is committed without Enter in the content of its section" ), Note->Text, FString( TEXT( "Remember the umbrella" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentSameTextCommittedDoesNotNotifySequencerTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.SameTextCommittedWithEnterDoesNotNotifySequencer", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentSameTextCommittedDoesNotNotifySequencerTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( CreateNoteTrackEditorTestNote( TEXT( "Remember the umbrella" ) ), FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( GetNoteTrackEditorTestSectionNotCreatedMessage() );
+        return false;
+    }
+    FTestBareSequencer BareSequencer( Shot );
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>( BareSequencer.Sequencer ) );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+    FNoteTrackEditorTestTrackValueNotifications Notifications( BareSequencer.Sequencer );
+
+    SNoteSectionContent::FTest::OnNoteTextCommited( *Content, FText::FromString( TEXT( "Remember the umbrella" ) ), ETextCommit::OnEnter );
+
+    TestEqual( TEXT( "The Sequencer is not notified of a changed track value when the text of the note is committed again with Enter" ), Notifications.Num, 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentTextCommittedWithoutNoteDoesNotNotifySequencerTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.TextCommittedWithEnterOnSectionWithoutNoteDoesNotNotifySequencer", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentTextCommittedWithoutNoteDoesNotNotifySequencerTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( nullptr, FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( GetNoteTrackEditorTestSectionNotCreatedMessage() );
+        return false;
+    }
+    FTestBareSequencer BareSequencer( Shot );
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>( BareSequencer.Sequencer ) );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+    FNoteTrackEditorTestTrackValueNotifications Notifications( BareSequencer.Sequencer );
+
+    SNoteSectionContent::FTest::OnNoteTextCommited( *Content, FText::FromString( TEXT( "Bring the raincoat" ) ), ETextCommit::OnEnter );
+
+    // There is no note to receive the text: nothing changes, so nothing is notified
+    TestEqual( TEXT( "The Sequencer is not notified of a changed track value when a text is committed with Enter in the content of a note section without note" ), Notifications.Num, 0 );
 
     return true;
 }

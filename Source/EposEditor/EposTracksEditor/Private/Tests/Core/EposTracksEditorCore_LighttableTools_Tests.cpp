@@ -42,7 +42,7 @@
 // - EPOS-BUG-140: GetState when a timeline section has no animation;
 // - EPOS-BUG-016: an animation whose binding is a child of a binding which is not a possessable, or which has two children holding a timeline
 //   (every animation of these tests is a possessable with one component holding the timeline);
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation (the sections without animation are in a root shot here).
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation (the sections without animation are in a root shot here).
 // Not tested either:
 // - IsOn and IsOff when a timeline section has no animation: same early return as EPOS-BUG-140;
 // - Deactivate( ISequencer* ) on a root shot without sub-sequence: the hierarchy of the Sequencer is then null, and is used without check;

@@ -13,7 +13,9 @@
 // Also left out:
 // - the lookups of the spawned actors and of their templates in a shot of a NESTED board: the spawnables of the tests are created by
 //   BoardSequenceTools::CreateCameraWithAnimation in a shot of the root board (see FTestSpawnedBoardSequenceHelpersHierarchy), only possessables are used under a nested board.
-// - a spawnable animation actor whose animation holds a cell: its thumbnail cannot be built without rendering (see FTestSpawningSequencer).
+// - the lookups of a spawnable animation actor whose animation holds a cell: the lookups do not read the cells, so they are only tested with an animation
+//   without cell (FTestSpawnedBoardSequenceHelpersHierarchy). Such an animation under a board crashed the editor run without rendering before the commit 2c604d41d
+//   (EPOS-BUG-343, see FTestSpawningSequencer); the timeline proxies of such an animation are now built with FTestAnimationCutBoard.
 
 #include "Channels/MovieSceneChannelProxy.h"
 #include "Channels/MovieSceneDoubleChannel.h"
@@ -42,6 +44,8 @@
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationActor.h"
 #include "OdysseyAnimationComponent.h"
+#include "OdysseyAnimationTimelineSection.h"
+#include "OdysseyAnimationTimelineTrack.h"
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
@@ -50,9 +54,10 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-// Not tested here: the timeline sections of an animation of a shot played by a board (BuildAnimationsTimelineChannelProxy, GetAllAnimationCutTimes with cuts).
-// With a Sequencer opened on the board, a timeline section without animation makes the section of the board track assert (EPOS-BUG-193).
-// The same functions are tested on a shot in EposTracksEditorCore_ShotSequenceHelpers_Tests.cpp.
+// The timeline sections of an animation of a shot played by a board (BuildAnimationsTimelineChannelProxy, GetAllAnimationCutTimes) are tested
+// with timeline sections WITHOUT animation, holding cuts, and a Sequencer opened on the board: the section of the board track asserted on them
+// before the commit cb63ab42c (EPOS-BUG-193), so these tests also guard this fix.
+// The other behaviors of the same functions are tested on a shot in EposTracksEditorCore_ShotSequenceHelpers_Tests.cpp.
 
 namespace Odyssey
 {
@@ -71,7 +76,7 @@ enum class ETestBoardSequenceHelpersContent
 };
 
 /**
- * A hierarchy of test sequences played by a Sequencer:
+ * The hierarchy of test sequences FTestBoardHierarchy, played by a Sequencer:
  *
  *   RootBoard:   [0, 24) NestedBoard    [24, 48) Shot
  *   NestedBoard: [0, 24) NestedShot
@@ -82,23 +87,11 @@ enum class ETestBoardSequenceHelpersContent
  * No sequence is an asset: adding a section resizes no parent board.
  */
 struct FTestBoardSequenceHelpersHierarchy
+    : public FTestBoardHierarchy
 {
     explicit FTestBoardSequenceHelpersHierarchy( ETestBoardSequenceHelpersContent Content )
-        : ArrangeSections( EArrangeSections::OnOneRow )
-        , bPossessesActors( Content == ETestBoardSequenceHelpersContent::WithPossessedActors )
+        : bPossessesActors( Content == ETestBoardSequenceHelpersContent::WithPossessedActors )
     {
-        NestedShot = Sequences.CreateShot();
-        NestedShot->Resize( FramesToTicks( 24 ) );
-        Shot = Sequences.CreateShot();
-        Shot->Resize( FramesToTicks( 24 ) );
-
-        NestedBoard = Sequences.CreateBoard();
-        NestedShotSection = FTestSequences::AddSection( NestedBoard, NestedShot, 0, 24 );
-
-        RootBoard = Sequences.CreateBoard();
-        NestedBoardSection = FTestSequences::AddSection( RootBoard, NestedBoard, 0, 24 );
-        ShotSection = FTestSequences::AddSection( RootBoard, Shot, 24, 24 );
-
         if( bPossessesActors )
         {
             FirstAnimation = Actors.Spawn<AOdysseyAnimationActor>();
@@ -112,14 +105,17 @@ struct FTestBoardSequenceHelpersHierarchy
             SecondAnimationBinding = Possess( *Shot, SecondAnimation );
             NestedCameraBinding = Possess( *NestedShot, NestedCamera );
             NestedAnimationBinding = Possess( *NestedShot, NestedAnimation );
-        }
 
-        BareSequencer = MakeUnique<FTestBareSequencer>( RootBoard );
-        Refresh();
+            // The Sequencer is already opened on the empty shots
+            Refresh();
+        }
     }
 
-    FTestBoardSequenceHelpersHierarchy( const FTestBoardSequenceHelpersHierarchy& ) = delete;
-    FTestBoardSequenceHelpersHierarchy& operator=( const FTestBoardSequenceHelpersHierarchy& ) = delete;
+    ~FTestBoardSequenceHelpersHierarchy()
+    {
+        // The Sequencer is closed before the actors are destroyed
+        BareSequencer.Reset();
+    }
 
     /** Make a sequence possess an object, and return the new binding, invalid if the object is not possessed. */
     static FGuid Possess( UMovieSceneSequence& Sequence, UObject* Object )
@@ -127,22 +123,10 @@ struct FTestBoardSequenceHelpersHierarchy
         return Object ? Sequence.CreatePossessable( Object ) : FGuid();
     }
 
-    /** Return whether the sections are created, the Sequencer is opened, its hierarchy is compiled with the 3 played sequences and, when asked, every actor is possessed. */
+    /** Return whether the hierarchy of the sequences is built and, when asked, every actor is possessed. */
     bool IsBuilt() const
     {
-        if( !NestedShotSection || !NestedBoardSection || !ShotSection )
-        {
-            return false;
-        }
-
-        if( !BareSequencer.IsValid() || !BareSequencer->Sequencer.IsValid() )
-        {
-            return false;
-        }
-
-        // Without compiled hierarchy, the functions under test return nothing: a test expecting nothing would pass without testing anything
-        const FMovieSceneSequenceHierarchy* CompiledHierarchy = BareSequencer->Sequencer->GetEvaluationTemplate().GetHierarchy();
-        if( !CompiledHierarchy || !CompiledHierarchy->FindSubData( GetNestedBoardID() ) || !CompiledHierarchy->FindSubData( GetShotID() ) || !CompiledHierarchy->FindSubData( GetNestedShotID() ) )
+        if( !FTestBoardHierarchy::IsBuilt() )
         {
             return false;
         }
@@ -155,52 +139,7 @@ struct FTestBoardSequenceHelpersHierarchy
         return FirstAnimationBinding.IsValid() && CameraBinding.IsValid() && SecondAnimationBinding.IsValid() && NestedCameraBinding.IsValid() && NestedAnimationBinding.IsValid();
     }
 
-    /** Make the Sequencer compile the hierarchy again: to call after a change of the sequences. */
-    void Refresh()
-    {
-        if( BareSequencer.IsValid() && BareSequencer->Sequencer.IsValid() )
-        {
-            BareSequencer->Sequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
-            BareSequencer->Sequencer->ForceEvaluate();
-        }
-    }
-
-    /** Return the player of the hierarchy. */
-    IMovieScenePlayer& GetPlayer() const
-    {
-        return *BareSequencer->Sequencer;
-    }
-
-    /** Return the id of NestedBoard in the hierarchy: the engine gives a sequence played by the root the id of its section. */
-    FMovieSceneSequenceID GetNestedBoardID() const
-    {
-        return NestedBoardSection->GetSequenceID();
-    }
-
-    /** Return the id of Shot in the hierarchy: the engine gives a sequence played by the root the id of its section. */
-    FMovieSceneSequenceID GetShotID() const
-    {
-        return ShotSection->GetSequenceID();
-    }
-
-    /** Return the id of NestedShot in the hierarchy: the engine combines the id of its section with the id of the section of its parent. */
-    FMovieSceneSequenceID GetNestedShotID() const
-    {
-        return NestedShotSection->GetSequenceID().AccumulateParentID( NestedBoardSection->GetSequenceID() );
-    }
-
-    FTestArrangeSectionsSetting ArrangeSections;
-    FTestSequences Sequences;
     FTestEditorActors Actors;
-
-    UBoardSequence* RootBoard = nullptr;
-    UBoardSequence* NestedBoard = nullptr;
-    UShotSequence* Shot = nullptr;
-    UShotSequence* NestedShot = nullptr;
-
-    UMovieSceneSubSection* NestedBoardSection = nullptr;
-    UMovieSceneSubSection* ShotSection = nullptr;
-    UMovieSceneSubSection* NestedShotSection = nullptr;
 
     AOdysseyAnimationActor* FirstAnimation = nullptr;
     ACineCameraActor* Camera = nullptr;
@@ -213,9 +152,6 @@ struct FTestBoardSequenceHelpersHierarchy
     FGuid SecondAnimationBinding;
     FGuid NestedCameraBinding;
     FGuid NestedAnimationBinding;
-
-    /** Declared last: the Sequencer is closed before the actors and the sequences are destroyed. */
-    TUniquePtr<FTestBareSequencer> BareSequencer;
 
 private:
     bool bPossessesActors = false;
@@ -250,6 +186,41 @@ GetBoardSequenceHelpersFirstTransformChannel( const UMovieSceneSection* Section 
     const TArrayView<FMovieSceneDoubleChannel*> Channels = Section->GetChannelProxy().GetChannels<FMovieSceneDoubleChannel>();
 
     return Channels.Num() > 0 ? Channels[0] : nullptr;
+}
+
+/**
+ * Give to an animation binding of a test shot a timeline track holding one section [0, 24) WITHOUT animation, with a cut on each given frame.
+ *
+ * The track is added to a new child binding of the animation binding, like the one of the animation component.
+ *
+ * @param Shot              The shot holding the animation binding.
+ * @param AnimationBinding  The binding of the animation actor.
+ * @param CutFrames         The frames of the shot receiving a cut.
+ * @return                  The timeline section, or null if it is not created.
+ */
+static UOdysseyAnimationTimelineSection*
+AddBoardSequenceHelpersTimelineSectionWithoutAnimation( UShotSequence* Shot, const FGuid& AnimationBinding, const TArray<int32>& CutFrames )
+{
+    UMovieScene* MovieScene = Shot->GetMovieScene();
+    const FGuid ComponentBinding = MovieScene->AddPossessable( TEXT( "AnimationComponent" ), UOdysseyAnimationComponent::StaticClass() );
+    MovieScene->FindPossessable( ComponentBinding )->SetParent( AnimationBinding, MovieScene );
+
+    UOdysseyAnimationTimelineTrack* Track = MovieScene->AddTrack<UOdysseyAnimationTimelineTrack>( ComponentBinding );
+    UOdysseyAnimationTimelineSection* Section = Track ? Cast<UOdysseyAnimationTimelineSection>( Track->CreateNewSection() ) : nullptr;
+    if( !Section )
+    {
+        return nullptr;
+    }
+
+    Section->SetRange( FramesToRange( 0, 24 ) );
+    Track->AddSection( *Section );
+
+    for( const int32 CutFrame : CutFrames )
+    {
+        Section->GetAnimationCutChannel().GetData().AddKey( FrameToTick( CutFrame ), FOdysseyAnimationCutValue() );
+    }
+
+    return Section;
 }
 
 /** Create a test shot of 24 frames without any track. */
@@ -309,7 +280,7 @@ CreateBoardSequenceHelpersShotWithCameraKeys( FTestSequences& Sequences, const T
  * and they are the only new camera and the only new animation actor of this world (SpawnedCamera, SpawnedAnimation).
  * LeaveFirstShot() moves the time into SecondShot: the spawn register then destroys both actors, and only their templates remain in FirstShot.
  *
- * The animation of the animation actor has no cell: see the known crashes of FTestSpawningSequencer.
+ * The animation of the animation actor has no cell: it was the only kind allowed under a board before the commit 2c604d41d (see FTestSpawningSequencer).
  */
 struct FTestSpawnedBoardSequenceHelpersHierarchy
 {
@@ -1345,6 +1316,84 @@ FEposBoardSequenceHelpersBuildAnimationsTransformChannelProxyMapsTheTransformSec
 
 //---
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersBuildAnimationsTimelineChannelProxyExposesTheCutChannelOfTheTimelineSectionTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.BuildAnimationsTimelineChannelProxyExposesTheCutChannelOfTheTimelineSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersBuildAnimationsTimelineChannelProxyExposesTheCutChannelOfTheTimelineSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestBoardSequenceHelpersHierarchy Hierarchy( ETestBoardSequenceHelpersContent::WithPossessedActors );
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and its actors are possessed" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    UOdysseyAnimationTimelineSection* TimelineSection = AddBoardSequenceHelpersTimelineSectionWithoutAnimation( Hierarchy.Shot, Hierarchy.FirstAnimationBinding, { 3 } );
+    if( !TestNotNull( TEXT( "The timeline section of the first animation is created" ), TimelineSection ) )
+    {
+        return true;
+    }
+    Hierarchy.Refresh();
+
+    const TMap<FGuid, FChannelProxyBySectionMap> Proxies = BoardSequenceHelpers::BuildAnimationsTimelineChannelProxy( Hierarchy.GetPlayer(), *Hierarchy.ShotSection, MovieSceneSequenceID::Root );
+
+    const FChannelProxyBySectionMap* FirstAnimationProxies = Proxies.Find( Hierarchy.FirstAnimationBinding );
+    if( TestNotNull( TEXT( "The timeline proxies hold an entry for the animation with a timeline section" ), FirstAnimationProxies ) )
+    {
+        const TSharedPtr<FMovieSceneChannelProxy> Proxy = FirstAnimationProxies->FindRef( TWeakObjectPtr<UMovieSceneSection>( TimelineSection ) );
+        if( TestTrue( TEXT( "The timeline proxy of an animation is stored under its timeline section" ), Proxy.IsValid() ) )
+        {
+            const TArrayView<FOdysseyAnimationCutChannel*> Channels = Proxy->GetChannels<FOdysseyAnimationCutChannel>();
+            if( TestEqual( TEXT( "The timeline proxy of an animation exposes 1 channel" ), Channels.Num(), 1 ) )
+            {
+                TestTrue( TEXT( "The channel of the timeline proxy is the channel of the cuts of the timeline section itself" ), Channels[0] == &TimelineSection->GetAnimationCutChannel() );
+            }
+        }
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetAllAnimationCutTimesAtFrameReturnsTheCutsOfTheShotUnderTheFrameTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetAllAnimationCutTimesAtFrameReturnsTheCutsOfTheShotUnderTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersGetAllAnimationCutTimesAtFrameReturnsTheCutsOfTheShotUnderTheFrameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestBoardSequenceHelpersHierarchy Hierarchy( ETestBoardSequenceHelpersContent::WithPossessedActors );
+    if( !TestTrue( TEXT( "The hierarchy of the test is built and its actors are possessed" ), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    const UOdysseyAnimationTimelineSection* FirstTimelineSection = AddBoardSequenceHelpersTimelineSectionWithoutAnimation( Hierarchy.Shot, Hierarchy.FirstAnimationBinding, { 5, 1 } );
+    const UOdysseyAnimationTimelineSection* SecondTimelineSection = AddBoardSequenceHelpersTimelineSectionWithoutAnimation( Hierarchy.Shot, Hierarchy.SecondAnimationBinding, { 3 } );
+    if( !TestNotNull( TEXT( "The timeline section of the first animation is created" ), FirstTimelineSection ) || !TestNotNull( TEXT( "The timeline section of the second animation is created" ), SecondTimelineSection ) )
+    {
+        return true;
+    }
+    Hierarchy.Refresh();
+
+    // Frame 30 is in the section of the shot: [24, 48)
+    const TArray<FFrameNumber> Times = BoardSequenceHelpers::GetAllAnimationCutTimes( Hierarchy.GetPlayer(), Hierarchy.RootBoard, MovieSceneSequenceID::Root, FrameToTick( 30 ) );
+
+    // The times are the ones of the shot, not of the board: the callers compare them with the inner time of the frame
+    if( TestEqual( TEXT( "A frame over a shot whose animations have 3 cuts has 3 animation cut times" ), Times.Num(), 3 ) )
+    {
+        TestEqual( TEXT( "The first animation cut time is the cut at frame 1 of the shot, in ticks" ), Times[0].Value, 1000 );
+        TestEqual( TEXT( "The second animation cut time is the cut at frame 3 of the shot, in ticks" ), Times[1].Value, 3000 );
+        TestEqual( TEXT( "The third animation cut time is the cut at frame 5 of the shot, in ticks" ), Times[2].Value, 5000 );
+    }
+
+    return true;
+}
+
+//---
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersGetCameraSpawnedOfSectionReturnsTheSpawnedCameraTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.GetCameraSpawnedOfSectionReturnsTheSpawnedCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
 
 bool
@@ -1888,6 +1937,83 @@ FEposBoardSequenceHelpersGetAnimationSpawnedOfSectionReturnsNothingForASectionPl
     const TArray<AOdysseyAnimationActor*> Animations = BoardSequenceHelpers::GetAnimationSpawned( Hierarchy.GetPlayer(), *Hierarchy.NestedBoardSection, MovieSceneSequenceID::Root, Hierarchy.NestedAnimationBinding );
 
     TestEqual( TEXT( "A section playing a board has no animation, even for the binding of the animation of a shot of this board" ), Animations.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposBoardSequenceHelpersBuildAnimationsTimelineChannelProxyStoresTheTimelineProxyUnderTheBindingOfASpawnableAnimationTest, "Odyssey.Epos.Sequence.BoardSequenceHelpers.BuildAnimationsTimelineChannelProxyStoresTheTimelineProxyUnderTheBindingOfASpawnableAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposBoardSequenceHelpersBuildAnimationsTimelineChannelProxyStoresTheTimelineProxyUnderTheBindingOfASpawnableAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    // The animation actor is a spawnable created by the tools, and its animation holds one cell
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The timeline section is read from the bindings of the shot, without the helpers: only the component of the animation actor holds a timeline track
+    const UMovieScene* ShotMovieScene = TestBoard.Shot->GetMovieScene();
+    const TArray<FMovieSceneBinding>& ShotBindings = ShotMovieScene->GetBindings();
+    TArray<UOdysseyAnimationTimelineTrack*> TimelineTracks;
+    for( const FMovieSceneBinding& ShotBinding : ShotBindings )
+    {
+        UOdysseyAnimationTimelineTrack* TimelineTrack = ShotMovieScene->FindTrack<UOdysseyAnimationTimelineTrack>( ShotBinding.GetObjectGuid() );
+        if( TimelineTrack )
+        {
+            TimelineTracks.Add( TimelineTrack );
+        }
+    }
+    if( TimelineTracks.Num() != 1 )
+    {
+        AddError( TEXT( "The shot of the test does not hold exactly 1 timeline track" ) );
+        return true;
+    }
+    const TArray<UMovieSceneSection*>& TimelineSections = TimelineTracks[0]->GetAllSections();
+    if( TimelineSections.Num() != 1 )
+    {
+        AddError( TEXT( "The timeline track of the test does not hold exactly 1 section" ) );
+        return true;
+    }
+    UOdysseyAnimationTimelineSection* TimelineSection = Cast<UOdysseyAnimationTimelineSection>( TimelineSections[0] );
+    if( !TimelineSection )
+    {
+        AddError( TEXT( "The section of the timeline track of the test is not a timeline section" ) );
+        return true;
+    }
+
+    const TMap<FGuid, FChannelProxyBySectionMap> Proxies = BoardSequenceHelpers::BuildAnimationsTimelineChannelProxy( TestBoard.TestSequencer->GetPlayer(), *TestBoard.ShotSection, MovieSceneSequenceID::Root );
+
+    if( !TestEqual( TEXT( "The timeline proxies of a shot with 1 animation hold 1 entry" ), Proxies.Num(), 1 ) )
+    {
+        return true;
+    }
+
+    // The timeline track is on the binding of the component, a child of the binding of the spawnable: the entry is stored under the binding of the animation actor
+    const FChannelProxyBySectionMap* AnimationProxies = Proxies.Find( TestBoard.AnimationBinding );
+    if( !TestNotNull( TEXT( "The timeline proxies hold an entry for the binding of the spawnable animation actor" ), AnimationProxies ) )
+    {
+        return true;
+    }
+
+    TestEqual( TEXT( "An animation with 1 timeline section has 1 timeline proxy" ), AnimationProxies->Num(), 1 );
+
+    const TSharedPtr<FMovieSceneChannelProxy> Proxy = AnimationProxies->FindRef( TWeakObjectPtr<UMovieSceneSection>( TimelineSection ) );
+    if( !TestTrue( TEXT( "The timeline proxy of a spawnable animation is stored under its timeline section" ), Proxy.IsValid() ) )
+    {
+        return true;
+    }
+
+    const TArrayView<FOdysseyAnimationCutChannel*> Channels = Proxy->GetChannels<FOdysseyAnimationCutChannel>();
+    if( TestEqual( TEXT( "The timeline proxy of an animation exposes 1 channel" ), Channels.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The channel of the timeline proxy is the channel of the cuts of the timeline section itself" ), Channels[0] == &TimelineSection->GetAnimationCutChannel() );
+    }
 
     return true;
 }

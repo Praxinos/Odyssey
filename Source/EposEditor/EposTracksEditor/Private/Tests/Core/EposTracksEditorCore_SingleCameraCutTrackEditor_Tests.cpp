@@ -11,8 +11,11 @@
 #include "Containers/UnrealString.h"
 #include "DragAndDrop/ActorDragDropGraphEdOp.h"
 #include "DragAndDrop/DecoratedDragDropOp.h"
+#include "Editor.h"
+#include "Engine/Selection.h"
 #include "Engine/StaticMeshActor.h"
 #include "Framework/Commands/InputBindingManager.h"
+#include "Framework/Commands/InputChord.h"
 #include "Framework/Commands/UICommandInfo.h"
 #include "Framework/Commands/UICommandList.h"
 #include "GameFramework/Actor.h"
@@ -32,12 +35,15 @@
 #include "MovieSceneSection.h"
 #include "MovieSceneSequenceID.h"
 #include "MovieSceneTrack.h"
+#include "MovieSceneTrackEditor.h"
+#include "Styling/SlateTypes.h"
 #include "Templates/Casts.h"
 #include "Templates/SharedPointer.h"
 #include "TrackEditorThumbnail/TrackEditorThumbnailPool.h"
 #include "Tracks/MovieScene3DTransformTrack.h"
 #include "Tracks/MovieSceneCameraCutTrack.h"
 #include "UObject/NameTypes.h"
+#include "UObject/UObjectGlobals.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
 #include "Board/BoardSequence.h"
@@ -47,26 +53,34 @@
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
 #include "SingleCameraCutTrack/SingleCameraCutSection.h"
 #include "SingleCameraCutTrack/SingleCameraCutTrackEditor.h"
+#include "Tests/Access/EposTracksEditorTestAccess_SingleCameraCutSection.h"
+#include "Tests/Access/EposTracksEditorTestAccess_SingleCameraCutTrackEditor.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 // Not tested until decided (Documentation/Tests/EposSuspectedBugs.md):
 // - EPOS-BUG-178: SupportsSequence without sequence;
-// - EPOS-BUG-184: a camera cut added to a read-only movie scene;
+// - EPOS-BUG-184: a camera cut added to a read-only movie scene, and the track found or created in it;
 // - EPOS-BUG-185, EPOS-BUG-247: the level sequences accepted by SupportsSequence, and what a camera cut does in them;
 // - EPOS-BUG-186: a drop holding actors without camera next to a camera (each drop of these tests holds one actor);
 // - EPOS-BUG-187: OnRelease on a track editor whose commands were never bound (the track editors created by these tests are never released);
 // - EPOS-BUG-188: a trailing resize at or before the frame 0;
-// - EPOS-BUG-192: the key chord of the lock command (the command is executed by its name, not by its chord);
+// - EPOS-BUG-192: the key chord of the lock command (the command is executed by its name, not by its chord; the chord the tooltip
+//   of the lock button shows is read from the registered command, not expected as a literal);
 // - EPOS-BUG-215: the thumbnail keys of a cut without camera binding, or whose camera has no transform track (no default key);
 // - EPOS-BUG-019: the order of the thumbnail keys when several channels of the camera are keyed at different times (one channel is keyed here);
 // - not yet in the list (reported by the review of these tests): the start of the range previewed by OnAllowDrop, which is the dragged frame
 //   while the cut created by the drop always starts at the frame 0 (only the end of the preview is asserted).
 // Not tested either:
-// - the menus (add track entry, camera picker, binding picker, context menu of the section), the lock button of the outliner and its tooltip:
-//   their handlers are private, or lambdas of the menu builders;
-// - the undo of a dropped camera: the fixtures of the Sequencer are not proven with undo;
+// - the menus themselves (add track entry, camera picker, binding picker, context menu of the section) and the lock button of the outliner:
+//   only their handlers are called, through the access of the tests (Tests/Access); the lambdas of the menu builders, the list of
+//   the cameras of the context menu and the column of the lock button are not reachable;
+// - a camera hidden from the outliner, which the camera picker refuses: only the engine hides an actor from the outliner;
+// - the camera of a cut bound to a spawnable which is not spawned (its template);
+// - a camera set by the context menu of a cut whose movie scene is read-only, or without camera;
+// - the undo of a dropped or picked camera: only the undo of the added track and of the camera set by the context menu are tested
+//   (Undo tests of this category);
 // - the selection of the section created by a drop: it depends on the tree of the Sequencer, refreshed by its widget;
 // - what is painted or rendered (thumbnails, red frame of a section without camera, height and padding of the section).
 // The texts are compared through their source string: the displayed one depends on the language of the editor.
@@ -222,6 +236,37 @@ static TSharedPtr<FUICommandInfo>
 FindSingleCameraCutTrackEditorLockCommand()
 {
     return FInputBindingManager::Get().FindCommandInContext( FName( TEXT( "SingleCameraCutTrack" ) ), FName( TEXT( "ToggleLockCamera" ) ) );
+}
+
+/**
+ * Return a single camera cut track editor created on a Sequencer, like the Sequencer creates its own one.
+ *
+ * It is typed, so that the access of the tests (FSingleCameraCutTrackEditor::FTest) reaches its non-public members.
+ */
+static TSharedRef<FSingleCameraCutTrackEditor>
+MakeSingleCameraCutTrackEditorForTest( const TSharedPtr<ISequencer>& Sequencer )
+{
+    return MakeShared<FSingleCameraCutTrackEditor>( Sequencer.ToSharedRef() );
+}
+
+/**
+ * Return what the tooltip of the lock button shows after its sentence: a space then the key chord of the lock command,
+ * or nothing when the command has no key chord.
+ *
+ * The key chord is the one of the user of the editor: it is read from the registered command, not expected as a literal.
+ */
+static FString
+GetSingleCameraCutTrackEditorLockChordSuffix()
+{
+    const TSharedPtr<FUICommandInfo> LockCommand = FindSingleCameraCutTrackEditorLockCommand();
+    if( !LockCommand.IsValid() )
+    {
+        return FString();
+    }
+
+    const TSharedRef<const FInputChord> LockChord = LockCommand->GetFirstValidChord();
+
+    return LockChord->IsValidChord() ? FString( TEXT( " " ) ) + LockChord->GetInputText().BuildSourceString() : FString();
 }
 
 } // namespace TracksEditorTests
@@ -1033,6 +1078,658 @@ FEposTracksEditorSingleCameraCutSectionThumbnailKeysFollowTheChangesOfTheShotTes
 
     const TArray<double> ThumbnailKeys = SectionInterface.Interface->GetThumbnailKeys();
     TestEqual( TEXT( "A key added to the camera at the frame 24, once the Sequencer is told, gives a thumbnail at 1 second" ), SingleCameraCutTrackEditorSecondsToString( ThumbnailKeys ), FString( TEXT( "1.0" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryCanExecuteWithoutCameraCutTrackTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.AddTrackEntryCanExecuteWithoutCameraCutTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryCanExecuteWithoutCameraCutTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+
+    const bool bCanExecute = FSingleCameraCutTrackEditor::FTest::HandleAddSingleCameraCutTrackMenuEntryCanExecute( *TrackEditor );
+
+    TestTrue( TEXT( "The entry adding the single camera cut track can be executed in a shot without camera cut track" ), bCanExecute );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryCannotExecuteWithCameraCutTrackTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.AddTrackEntryCannotExecuteWithCameraCutTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryCannotExecuteWithCameraCutTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+
+    const bool bCanExecute = FSingleCameraCutTrackEditor::FTest::HandleAddSingleCameraCutTrackMenuEntryCanExecute( *TrackEditor );
+
+    TestFalse( TEXT( "The entry adding the single camera cut track cannot be executed in a shot which already has its camera cut track" ), bCanExecute );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryIsVisibleInAShotTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.AddTrackEntryIsVisibleInAShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryIsVisibleInAShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+
+    const bool bVisible = FSingleCameraCutTrackEditor::FTest::HandleAddSingleCameraCutTrackMenuEntryIsVisible( *TrackEditor );
+
+    TestTrue( TEXT( "The entry adding the single camera cut track is shown while a shot is focused" ), bVisible );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryIsNotVisibleInABoardTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.AddTrackEntryIsNotVisibleInABoard", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryIsNotVisibleInABoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestBareSequencer BareSequencer( Sequences.CreateBoard() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+
+    const bool bVisible = FSingleCameraCutTrackEditor::FTest::HandleAddSingleCameraCutTrackMenuEntryIsVisible( *TrackEditor );
+
+    // The track editor exists in a board only for the shots the board plays (see SupportsBoardSequences)
+    TestFalse( TEXT( "The entry adding the single camera cut track is hidden while a board is focused" ), bVisible );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryAddsTheSingleCameraCutTrackTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.AddTrackEntryAddsTheSingleCameraCutTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorAddTrackEntryAddsTheSingleCameraCutTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot();
+    Shot->Resize( FramesToTicks( 48 ) );
+    // The entry reuses a camera cut track the shot already has: the test would then pass without the entry adding anything
+    if( Shot->GetMovieScene()->GetCameraCutTrack() )
+    {
+        AddError( TEXT( "The shot of the test already has a camera cut track: the test cannot run" ) );
+        return false;
+    }
+    // The track editor records its change in the history of the editor: the scope forgets it at the end of the test
+    FTestEditorWorldScope WorldScope;
+    FTestSpawningSequencer TestSequencer( Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( TestSequencer.Sequencer );
+
+    FSingleCameraCutTrackEditor::FTest::HandleAddSingleCameraCutTrackMenuEntryExecute( *TrackEditor );
+
+    const UMovieSceneSingleCameraCutTrack* AddedTrack = Cast<UMovieSceneSingleCameraCutTrack>( Shot->GetMovieScene()->GetCameraCutTrack() );
+    TestNotNull( TEXT( "The entry gives to a shot without camera cut track a camera cut track which is a single camera cut track" ), AddedTrack );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorFindOrCreateTrackReusesTheTrackOfTheShotTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.FindOrCreateTrackReusesTheTrackOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorFindOrCreateTrackReusesTheTrackOfTheShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+
+    const UMovieSceneSingleCameraCutTrack* FoundTrack = FSingleCameraCutTrackEditor::FTest::FindOrCreateSingleCameraCutTrack( *TrackEditor );
+
+    TestTrue( TEXT( "The track found in a shot which already has its single camera cut track is this track" ), FoundTrack == TestShot.Track );
+    TestTrue( TEXT( "The camera cut track of the shot is still the one it had" ), TestShot.MovieScene->GetCameraCutTrack() == TestShot.Track );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorAddKeyInternalAddsACutShowingTheBindingTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.AddKeyInternalAddsACutShowingTheBinding", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorAddKeyInternalAddsACutShowingTheBindingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    const FGuid CameraGuid = TestShot.AddCameraBinding();
+    FTestEditorWorldScope WorldScope;
+    FTestSpawningSequencer TestSequencer( TestShot.Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( TestSequencer.Sequencer );
+
+    FSingleCameraCutTrackEditor::FTest::AddKeyInternal( *TrackEditor, FrameToTick( 0 ), CameraGuid );
+
+    const UMovieSceneSingleCameraCutSection* Cut = TestShot.GetCut();
+    if( TestNotNull( TEXT( "A key added at the frame 0 of an empty single camera cut track adds a camera cut" ), Cut ) )
+    {
+        TestTrue( TEXT( "The camera cut added by the key shows the binding given with the key" ), Cut->GetCameraBindingID().GetGuid() == CameraGuid );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorAddKeyInternalReportsTheCutItCreatesTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.AddKeyInternalReportsTheCutItCreates", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorAddKeyInternalReportsTheCutItCreatesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    const FGuid CameraGuid = TestShot.AddCameraBinding();
+    FTestEditorWorldScope WorldScope;
+    FTestSpawningSequencer TestSequencer( TestShot.Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( TestSequencer.Sequencer );
+
+    const FKeyPropertyResult Result = FSingleCameraCutTrackEditor::FTest::AddKeyInternal( *TrackEditor, FrameToTick( 0 ), CameraGuid );
+
+    // The Sequencer is told of the change, and selects the new cut, from what this result reports
+    TestTrue( TEXT( "A key added to a single camera cut track reports the track as modified" ), Result.bTrackModified );
+    const UMovieSceneSingleCameraCutSection* Cut = TestShot.GetCut();
+    if( TestNotNull( TEXT( "A key added at the frame 0 of an empty single camera cut track adds a camera cut" ), Cut )
+        && TestEqual( TEXT( "A key added to a single camera cut track reports 1 created section" ), Result.SectionsCreated.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The section reported as created by the key is the camera cut of the shot" ), Result.SectionsCreated[0].Get() == Cut );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorPickedBindingBecomesTheCameraOfTheCutTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.PickedBindingBecomesTheCameraOfTheCut", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorPickedBindingBecomesTheCameraOfTheCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    const FGuid CameraGuid = TestShot.AddCameraBinding();
+    const FMovieSceneObjectBindingID PickedBindingID = UE::MovieScene::FRelativeObjectBindingID( CameraGuid );
+    FTestEditorWorldScope WorldScope;
+    FTestSpawningSequencer TestSequencer( TestShot.Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( TestSequencer.Sequencer );
+
+    FSingleCameraCutTrackEditor::FTest::CreateNewSectionFromBinding( *TrackEditor, PickedBindingID );
+
+    const UMovieSceneSingleCameraCutSection* Cut = TestShot.GetCut();
+    if( TestNotNull( TEXT( "A binding of the shot picked for an empty single camera cut track adds a camera cut" ), Cut ) )
+    {
+        TestTrue( TEXT( "The camera cut added by the binding picker shows the picked binding" ), Cut->GetCameraBindingID().GetGuid() == CameraGuid );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorCameraIsPickableTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.CameraIsPickable", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorCameraIsPickableTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestEditorActors Actors;
+    const ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned" ) );
+        return false;
+    }
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+
+    const bool bPickable = FSingleCameraCutTrackEditor::FTest::IsCameraPickable( *TrackEditor, Camera );
+
+    TestTrue( TEXT( "A camera of the world is offered by the camera picker of the single camera cut track" ), bPickable );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorActorWithoutCameraIsNotPickableTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.ActorWithoutCameraIsNotPickable", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorActorWithoutCameraIsNotPickableTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestEditorActors Actors;
+    const AStaticMeshActor* MeshActor = Actors.Spawn<AStaticMeshActor>();
+    if( !MeshActor )
+    {
+        AddError( TEXT( "The actor of the test is not spawned" ) );
+        return false;
+    }
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+
+    const bool bPickable = FSingleCameraCutTrackEditor::FTest::IsCameraPickable( *TrackEditor, MeshActor );
+
+    TestFalse( TEXT( "An actor of the world without camera component is not offered by the camera picker of the single camera cut track" ), bPickable );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorPickedCameraBecomesTheCameraOfTheCutTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.PickedCameraBecomesTheCameraOfTheCut", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorPickedCameraBecomesTheCameraOfTheCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    FTestEditorWorldScope WorldScope;
+    // The engine pilots the current level viewport with a camera which gets its binding: this one, not the one of the user
+    FTestLevelViewportClient ViewportClient;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned" ) );
+        return false;
+    }
+    FTestSpawningSequencer TestSequencer( TestShot.Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( TestSequencer.Sequencer );
+
+    FSingleCameraCutTrackEditor::FTest::HandleAddSingleCameraCutComboButtonMenuEntryExecute( *TrackEditor, Camera );
+    TestSequencer.Refresh();
+
+    const UMovieSceneSingleCameraCutSection* Cut = TestShot.GetCut();
+    if( TestNotNull( TEXT( "A camera of the world picked for an empty single camera cut track adds a camera cut" ), Cut ) )
+    {
+        const UCameraComponent* CutCamera = Cut->GetFirstCamera( TestSequencer.GetPlayer(), MovieSceneSequenceID::Root );
+        TestTrue( TEXT( "The camera cut added by the camera picker shows the picked camera" ), CutCamera == Camera->GetCineCameraComponent() );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorPickedBoundCameraKeepsItsBindingTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.PickedBoundCameraKeepsItsBinding", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorPickedBoundCameraKeepsItsBindingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    FTestEditorWorldScope WorldScope;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned" ) );
+        return false;
+    }
+    const FGuid CameraGuid = TestShot.PossessActor( Camera );
+    FTestSpawningSequencer TestSequencer( TestShot.Shot );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( TestSequencer.Sequencer );
+
+    FSingleCameraCutTrackEditor::FTest::HandleAddSingleCameraCutComboButtonMenuEntryExecute( *TrackEditor, Camera );
+
+    TestEqual( TEXT( "A picked camera which already has a binding in the shot gets no second binding" ), TestShot.MovieScene->GetPossessableCount(), 1 );
+    const UMovieSceneSingleCameraCutSection* Cut = TestShot.GetCut();
+    if( TestNotNull( TEXT( "A camera of the world picked for an empty single camera cut track adds a camera cut" ), Cut ) )
+    {
+        TestTrue( TEXT( "The camera cut added by the camera picker shows the binding the camera already had" ), Cut->GetCameraBindingID().GetGuid() == CameraGuid );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorLockButtonIsUncheckedWhileTheViewportIsNotLockedTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.LockButtonIsUncheckedWhileTheViewportIsNotLocked", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorLockButtonIsUncheckedWhileTheViewportIsNotLockedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+    // This only stores the state of the lock in the Sequencer: nothing is saved
+    BareSequencer.Sequencer->SetPerspectiveViewportCameraCutEnabled( false );
+
+    const ECheckBoxState LockState = FSingleCameraCutTrackEditor::FTest::IsCameraLocked( *TrackEditor );
+
+    TestTrue( TEXT( "The lock button of the single camera cut track is unchecked while the viewport is not locked to the camera cuts" ), LockState == ECheckBoxState::Unchecked );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorLockButtonIsCheckedWhileTheViewportIsLockedTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.LockButtonIsCheckedWhileTheViewportIsLocked", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorLockButtonIsCheckedWhileTheViewportIsLockedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+    // This only stores the state of the lock in the Sequencer: nothing is saved
+    BareSequencer.Sequencer->SetPerspectiveViewportCameraCutEnabled( true );
+
+    const ECheckBoxState LockState = FSingleCameraCutTrackEditor::FTest::IsCameraLocked( *TrackEditor );
+
+    TestTrue( TEXT( "The lock button of the single camera cut track is checked while the viewport is locked to the camera cuts" ), LockState == ECheckBoxState::Checked );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorLockButtonTooltipOffersToLockTheUnlockedViewportTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.LockButtonTooltipOffersToLockTheUnlockedViewport", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorLockButtonTooltipOffersToLockTheUnlockedViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+    // This only stores the state of the lock in the Sequencer: nothing is saved
+    BareSequencer.Sequencer->SetPerspectiveViewportCameraCutEnabled( false );
+
+    const FText ToolTip = FSingleCameraCutTrackEditor::FTest::GetLockCameraToolTip( *TrackEditor );
+
+    TestEqual( TEXT( "The tooltip of the lock button offers to lock the viewport while it is not locked to the camera cuts" ), ToolTip.BuildSourceString(), FString( TEXT( "Lock Viewport to Camera Cuts" ) ) + GetSingleCameraCutTrackEditorLockChordSuffix() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutTrackEditorLockButtonTooltipOffersToUnlockTheLockedViewportTest, "Odyssey.Epos.TracksEditor.SingleCameraCutTrackEditor.LockButtonTooltipOffersToUnlockTheLockedViewport", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutTrackEditorLockButtonTooltipOffersToUnlockTheLockedViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    FTestBareSequencer BareSequencer( Sequences.CreateShot() );
+    const TSharedRef<FSingleCameraCutTrackEditor> TrackEditor = MakeSingleCameraCutTrackEditorForTest( BareSequencer.Sequencer );
+    // This only stores the state of the lock in the Sequencer: nothing is saved
+    BareSequencer.Sequencer->SetPerspectiveViewportCameraCutEnabled( true );
+
+    const FText ToolTip = FSingleCameraCutTrackEditor::FTest::GetLockCameraToolTip( *TrackEditor );
+
+    TestEqual( TEXT( "The tooltip of the lock button offers to unlock the viewport while it is locked to the camera cuts" ), ToolTip.BuildSourceString(), FString( TEXT( "Unlock Viewport from Camera Cuts" ) ) + GetSingleCameraCutTrackEditorLockChordSuffix() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionCameraOfTheWorldCanBeSelectedTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.CameraOfTheWorldCanBeSelected", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionCameraOfTheWorldCanBeSelectedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned" ) );
+        return false;
+    }
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( FGuid() );
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( BareSequencer.Sequencer, *Section );
+
+    const bool bCanSelect = FSingleCameraCutSection::FTest::CanSelectCameraActor( *SectionInterface.Interface, Camera );
+
+    TestTrue( TEXT( "The context menu of a camera cut can select a camera which is in a world" ), bCanSelect );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionNoCameraCannotBeSelectedTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.NoCameraCannotBeSelected", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionNoCameraCannotBeSelectedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( FGuid() );
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( BareSequencer.Sequencer, *Section );
+
+    const bool bCanSelect = FSingleCameraCutSection::FTest::CanSelectCameraActor( *SectionInterface.Interface, nullptr );
+
+    TestFalse( TEXT( "The context menu of a camera cut cannot select a camera which does not exist" ), bCanSelect );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionCameraOutOfAnyWorldCannotBeSelectedTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.CameraOutOfAnyWorldCannotBeSelected", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionCameraOutOfAnyWorldCannotBeSelectedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    // Like the template of a spawnable camera which is not spawned: an actor owned by the movie scene, in no level
+    ACineCameraActor* CameraTemplate = NewObject<ACineCameraActor>( TestShot.MovieScene, NAME_None, RF_Transient );
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( FGuid() );
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( BareSequencer.Sequencer, *Section );
+
+    const bool bCanSelect = FSingleCameraCutSection::FTest::CanSelectCameraActor( *SectionInterface.Interface, CameraTemplate );
+
+    TestFalse( TEXT( "The context menu of a camera cut cannot select a camera which is in no world" ), bCanSelect );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionSelectCameraEntrySelectsTheCameraTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.SelectCameraEntrySelectsTheCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionSelectCameraEntrySelectsTheCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    // Gives back to the user the selection of the editor at the end of the test
+    FTestEditorWorldScope WorldScope;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned" ) );
+        return false;
+    }
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( FGuid() );
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( BareSequencer.Sequencer, *Section );
+    const USelection* SelectedActors = GEditor->GetSelectedActors();
+    if( SelectedActors->IsSelected( Camera ) )
+    {
+        AddError( TEXT( "The camera of the test is selected before the entry is executed: the test cannot run" ) );
+        return false;
+    }
+
+    FSingleCameraCutSection::FTest::HandleSelectCameraMenuEntryExecute( *SectionInterface.Interface, Camera );
+
+    TestTrue( TEXT( "The entry of the context menu of a camera cut selecting a camera selects this camera in the editor" ), SelectedActors->IsSelected( Camera ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionSetCameraEntryShowsTheBindingOfTheCameraTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.SetCameraEntryShowsTheBindingOfTheCamera", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionSetCameraEntryShowsTheBindingOfTheCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    FTestEditorWorldScope WorldScope;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned" ) );
+        return false;
+    }
+    const FGuid CameraGuid = TestShot.PossessActor( Camera );
+    // The cut first shows another binding of the shot, bound to no object
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( TestShot.AddCameraBinding() );
+    FTestSpawningSequencer TestSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( TestSequencer.Sequencer, *Section );
+
+    FSingleCameraCutSection::FTest::HandleSetCameraMenuEntryExecute( *SectionInterface.Interface, Camera );
+
+    TestTrue( TEXT( "A camera cut whose camera is changed to a camera already bound in the shot shows the binding of this camera" ), Section->GetCameraBindingID().GetGuid() == CameraGuid );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionSetCameraEntryBindsTheCameraWithoutBindingTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.SetCameraEntryBindsTheCameraWithoutBinding", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionSetCameraEntryBindsTheCameraWithoutBindingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    FTestEditorWorldScope WorldScope;
+    // The engine pilots the current level viewport with a camera which gets its binding: this one, not the one of the user
+    FTestLevelViewportClient ViewportClient;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned" ) );
+        return false;
+    }
+    // The cut first shows a binding of the shot bound to no object
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( TestShot.AddCameraBinding() );
+    FTestSpawningSequencer TestSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( TestSequencer.Sequencer, *Section );
+
+    FSingleCameraCutSection::FTest::HandleSetCameraMenuEntryExecute( *SectionInterface.Interface, Camera );
+    TestSequencer.Refresh();
+
+    const UCameraComponent* CutCamera = Section->GetFirstCamera( TestSequencer.GetPlayer(), MovieSceneSequenceID::Root );
+    TestTrue( TEXT( "A camera cut whose camera is changed to a camera without binding in the shot shows this camera" ), CutCamera == Camera->GetCineCameraComponent() );
 
     return true;
 }

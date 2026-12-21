@@ -7,6 +7,9 @@
 // The track editor and the section interface of a test are created like the Sequencer creates them:
 // FCinematicBoardTrackEditor::CreateTrackEditor(), then MakeSectionInterface(). The commands are run through
 // the command list of the Sequencer, so on the track editor the Sequencer created itself.
+//
+// The members of both classes which are not public are called through their nested class FTest
+// (Tests/Access/EposTracksEditorTestAccess_CinematicBoardSection.h and ..._CinematicBoardTrackEditor.h).
 
 #include "Camera/CameraComponent.h"
 #include "Channels/MovieSceneChannelProxy.h"
@@ -16,8 +19,15 @@
 #include "Containers/Array.h"
 #include "Containers/ArrayView.h"
 #include "Containers/UnrealString.h"
+#include "Evaluation/MovieSceneEvaluationTemplateInstance.h"
+#include "Evaluation/MovieSceneSequenceHierarchy.h"
+#include "Framework/Commands/UIAction.h"
 #include "Framework/Commands/UICommandInfo.h"
 #include "Framework/Commands/UICommandList.h"
+#include "Framework/MultiBox/MultiBox.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
+#include "Framework/MultiBox/MultiBoxDefs.h"
+#include "IMovieScenePlayer.h"
 #include "ISequencer.h"
 #include "ISequencerSection.h"
 #include "ISequencerTrackEditor.h"
@@ -25,18 +35,24 @@
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "Internationalization/Text.h"
+#include "Layout/Geometry.h"
 #include "LevelSequence.h"
 #include "MVVM/ViewModels/ViewDensity.h"
 #include "Math/Range.h"
+#include "Math/Vector2D.h"
 #include "Misc/Attribute.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FrameNumber.h"
+#include "Misc/FrameRate.h"
 #include "Misc/Guid.h"
+#include "Misc/Optional.h"
 #include "MovieScene.h"
 #include "MovieSceneSection.h"
 #include "MovieSceneSequence.h"
 #include "MovieSceneSequenceID.h"
+#include "MovieSceneToolsUserSettings.h"
 #include "MovieSceneTrack.h"
+#include "Rendering/SlateLayoutTransform.h"
 #include "Sections/MovieScene3DTransformSection.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "Styling/SlateTypes.h"
@@ -48,6 +64,7 @@
 #include "Types/SlateEnums.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
+#include "Variants/MovieSceneTimeWarpVariant.h"
 
 #include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
@@ -62,6 +79,8 @@
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
+#include "Tests/Access/EposTracksEditorTestAccess_CinematicBoardSection.h"
+#include "Tests/Access/EposTracksEditorTestAccess_CinematicBoardTrackEditor.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -83,7 +102,12 @@
 // - the drop of an asset on the track (the asset drag and drop operation builds an asset thumbnail and a window), and what is painted: see the report of this file;
 // - a name committed with Enter which is the current name: nothing observable changes, but the transaction which is not opened;
 // - the lowest height of a section: it is an unnamed value of GetSectionHeight, to name in FCinematicBoardSection first;
-// - the reference time a ticked section gives to its single thumbnail: it is only kept in a protected member, which needs an access for the tests first.
+// - the camera cut chosen among several ones by its row then by its overlap priority (FindCameraCutComponentRecursive):
+//   the camera cut track of a shot holds one section only, so the rule cannot be reached with the sequences of the plugin;
+// - the view range and the geometry a view state reads from a Sequencer: the documentation of the view range (padded by the width of a key)
+//   and the code (the view range itself) differ, and the time slider of a Sequencer without window has no geometry;
+// - the entries of the takes menu while an animation of the shot is opened in an editor: see the tests of the takes (ToolsTake);
+// - a takes menu built for a section which plays no sequence: see the report of this file.
 
 // Every range below is given in displayed frames: 1 displayed frame = 1000 ticks, and 24 displayed frames last 1 second.
 
@@ -436,6 +460,183 @@ CreateBoardTrackEditorTestLevelSequence()
 
     return LevelSequence;
 }
+
+/**
+ * Return the track editor of the board track behind the interface the Sequencer knows.
+ *
+ * To call with a valid track editor created by CreateBoardTrackEditorTestTrackEditor(): its class is then FCinematicBoardTrackEditor.
+ */
+static FCinematicBoardTrackEditor&
+GetBoardTrackEditorTestBoardTrackEditor( const TSharedPtr<ISequencerTrackEditor>& TrackEditor )
+{
+    return static_cast<FCinematicBoardTrackEditor&>( *TrackEditor );
+}
+
+/** Return the entries of a menu under construction, in the order they were added, without its other blocks (headings, separators, widgets). */
+static TArray<TSharedRef<const FMultiBlock>>
+GetBoardTrackEditorTestMenuEntries( FMenuBuilder& MenuBuilder )
+{
+    TArray<TSharedRef<const FMultiBlock>> Entries;
+    const TArray<TSharedRef<const FMultiBlock>>& Blocks = MenuBuilder.GetMultiBox()->GetBlocks();
+    for( const TSharedRef<const FMultiBlock>& Block : Blocks )
+    {
+        if( Block->GetType() == EMultiBlockType::MenuEntry )
+        {
+            Entries.Add( Block );
+        }
+    }
+
+    return Entries;
+}
+
+/**
+ * The test board of the takes (FTestTakeBoard), a Sequencer opened on it, and the interface of its first section:
+ * the section over the frames 0 to 48, which plays FirstShot and whose second take is TakeShot.
+ *
+ * The Sequencer is the one the tests of the takes use: the entry of a take switches the take with the tool of the takes.
+ * The world of the editor and its transactions are restored on destruction: switching a take opens a transaction.
+ */
+struct FBoardTrackEditorTestTakesMenu
+{
+    FBoardTrackEditorTestTakesMenu()
+        : ArrangeSectionsSetting( EArrangeSections::OnOneRow )
+        , TakeBoard( Sequences )
+        , TestSequencer( TakeBoard.Board )
+        , TestSection( CreateBoardTrackEditorTestTrackEditor( TestSequencer.Sequencer ), TakeBoard.Section )
+    {
+    }
+
+    FBoardTrackEditorTestTakesMenu( const FBoardTrackEditorTestTakesMenu& ) = delete;
+    FBoardTrackEditorTestTakesMenu& operator=( const FBoardTrackEditorTestTakesMenu& ) = delete;
+
+    /** Message of the tests whose board or section interface is not created. */
+    static const TCHAR* GetNotBuiltMessage()
+    {
+        return TEXT( "The two sections of the test board of the takes are created, and a track editor creates the interface of the first one" );
+    }
+
+    /** Return whether the two sections of the board and the interface of the first one are created. */
+    bool IsBuilt() const
+    {
+        return TakeBoard.IsValid() && TestSection.Interface.IsValid();
+    }
+
+    /** Build the takes menu of the section in a new menu, and return its entries. To call on a built fixture. */
+    TArray<TSharedRef<const FMultiBlock>> BuildEntries()
+    {
+        FMenuBuilder MenuBuilder( /* bInShouldCloseWindowAfterMenuSelection */ true, nullptr );
+        FCinematicBoardSection::FTest::AddTakesMenu( *TestSection.Interface, MenuBuilder );
+
+        return GetBoardTrackEditorTestMenuEntries( MenuBuilder );
+    }
+
+    /** The way to arrange the sections during the test. */
+    FTestArrangeSectionsSetting ArrangeSectionsSetting;
+
+    /** The owner of the board and of its shots. */
+    FTestSequences Sequences;
+
+    /** The board, its two sections and the shot of the second take. */
+    FTestTakeBoard TakeBoard;
+
+    /** Restores the world of the editor and forgets its transactions, once the Sequencer is closed. */
+    FTestEditorWorldScope WorldScope;
+
+    /** The Sequencer opened on the board. */
+    FTestSpawningSequencer TestSequencer;
+
+    /** The interface of the first section: destroyed before the Sequencer is closed. */
+    FBoardTrackEditorTestSection TestSection;
+};
+
+/**
+ * The hierarchy of test sequences FTestBoardHierarchy, whose two shots each show a camera of the world of the editor:
+ *
+ *   RootBoard:   [0, 24) NestedBoard    [24, 48) Shot
+ *   NestedBoard: [0, 24) NestedShot
+ *
+ * Shot possesses Camera and NestedShot possesses NestedCamera. The camera cut of each shot shows its camera over the frames 0 to 24 of the shot.
+ * The cameras are possessed, not spawned: the Sequencer finds them whatever its time.
+ *
+ * After a change of a camera cut, call Refresh().
+ */
+struct FBoardTrackEditorTestCameraHierarchy
+    : public FTestBoardHierarchy
+{
+    FBoardTrackEditorTestCameraHierarchy()
+    {
+        Camera = Actors.Spawn<ACineCameraActor>();
+        NestedCamera = Actors.Spawn<ACineCameraActor>();
+
+        ShotCut = AddCameraCut( *Shot, Camera );
+        NestedShotCut = AddCameraCut( *NestedShot, NestedCamera );
+
+        // The Sequencer is already opened on the empty shots
+        Refresh();
+    }
+
+    ~FBoardTrackEditorTestCameraHierarchy()
+    {
+        // The Sequencer is closed before the cameras are destroyed
+        BareSequencer.Reset();
+    }
+
+    /** Message of the tests whose hierarchy is not built. */
+    static const TCHAR* GetNotBuiltMessage()
+    {
+        return TEXT( "The hierarchy of the test is built, and each of its two shots has a camera cut showing a possessed camera" );
+    }
+
+    /** Return whether the hierarchy of the sequences is built and each shot has its camera and its camera cut. */
+    bool IsBuilt() const
+    {
+        return FTestBoardHierarchy::IsBuilt() && Camera && NestedCamera && ShotCut && NestedShotCut;
+    }
+
+    /** Return the hierarchy compiled by the Sequencer, or null if there is none. */
+    const FMovieSceneSequenceHierarchy* GetCompiledHierarchy() const
+    {
+        return BareSequencer->Sequencer->GetEvaluationTemplate().GetHierarchy();
+    }
+
+    FTestEditorActors Actors;
+
+    /** The camera possessed by Shot. */
+    ACineCameraActor* Camera = nullptr;
+
+    /** The camera possessed by NestedShot. */
+    ACineCameraActor* NestedCamera = nullptr;
+
+    /** The camera cut of Shot, over the frames 0 to 24 of the shot, null if it is not created. */
+    UMovieSceneSingleCameraCutSection* ShotCut = nullptr;
+
+    /** The camera cut of NestedShot, over the frames 0 to 24 of the shot, null if it is not created. */
+    UMovieSceneSingleCameraCutSection* NestedShotCut = nullptr;
+
+private:
+    /** Make a shot possess a camera and show it with a camera cut over the frames 0 to 24, and return the camera cut, or null if it is not created. */
+    static UMovieSceneSingleCameraCutSection* AddCameraCut( UMovieSceneSequence& Sequence, ACineCameraActor* CameraToShow )
+    {
+        if( !CameraToShow )
+        {
+            return nullptr;
+        }
+
+        const FGuid CameraBinding = Sequence.CreatePossessable( CameraToShow );
+        UMovieSceneTrack* CutTrack = Sequence.GetMovieScene()->AddCameraCutTrack( UMovieSceneSingleCameraCutTrack::StaticClass() );
+        UMovieSceneSingleCameraCutSection* CutSection = CutTrack ? Cast<UMovieSceneSingleCameraCutSection>( CutTrack->CreateNewSection() ) : nullptr;
+        if( !CameraBinding.IsValid() || !CutSection )
+        {
+            return nullptr;
+        }
+
+        CutSection->SetCameraGuid( CameraBinding );
+        CutSection->SetRange( FramesToRange( 0, 24 ) );
+        CutTrack->AddSection( *CutSection );
+
+        return CutSection;
+    }
+};
 
 } // namespace TracksEditorTests
 } // namespace Epos
@@ -1676,7 +1877,7 @@ FEposTracksEditorBoardTrackEditorSectionViewCameraIsTheCameraOfTheShotUnderTheTi
     FCameraArgs CameraArgs;
     CameraArgs.mSpawnable = true;
     FAnimationArgs AnimationArgs;
-    // Under a board, an animation without cell: the thumbnails of the cells cannot be built without rendering
+    // An animation without cell: the only kind allowed under a board before the commit 2c604d41d (see FTestSpawningSequencer)
     AnimationArgs.mAnimation = Animations.CreateWithoutCell();
     AnimationArgs.mSpawnable = true;
     BoardSequenceTools::CreateCameraWithAnimation( TestSequencer.Sequencer.Get(), *ShotSection, FrameToTick( 0 ), CameraArgs, AnimationArgs );
@@ -1698,6 +1899,848 @@ FEposTracksEditorBoardTrackEditorSectionViewCameraIsTheCameraOfTheShotUnderTheTi
     const UCameraComponent* ViewCamera = TestSection.Interface->GetViewCamera();
 
     TestTrue( TEXT( "The camera drawing the thumbnails of a section is the camera component of the camera of its shot, while the time is in the shot" ), ViewCamera == Camera->GetCineCameraComponent() );
+
+    return true;
+}
+
+
+//---
+// Entry adding the board track, in the menu of the tracks of the Sequencer
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsEnabledForABoardWithoutBoardTrackTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.AddTrackMenuEntryIsEnabledForABoardWithoutBoardTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsEnabledForABoardWithoutBoardTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    TestBoard.RemoveBoardTrack();
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    if( !TestNull( TEXT( "The board whose board track is removed has no board track once the Sequencer is opened" ), TestBoard.FindBoardTrack() ) )
+    {
+        return true;
+    }
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    TestTrue( TEXT( "The entry adding the board track can be executed when the focused board has no board track" ), FCinematicBoardTrackEditor::FTest::HandleAddSubTrackMenuEntryCanExecute( BoardTrackEditor ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsDisabledForABoardWithABoardTrackTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.AddTrackMenuEntryIsDisabledForABoardWithABoardTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsDisabledForABoardWithABoardTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    // A board holds one board track only
+    TestFalse( TEXT( "The entry adding the board track cannot be executed when the focused board already has a board track" ), FCinematicBoardTrackEditor::FTest::HandleAddSubTrackMenuEntryCanExecute( BoardTrackEditor ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsVisibleWhenTheFocusedSequenceIsABoardTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.AddTrackMenuEntryIsVisibleWhenTheFocusedSequenceIsABoard", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsVisibleWhenTheFocusedSequenceIsABoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    TestTrue( TEXT( "The entry adding the board track is visible when the Sequencer focuses a board" ), FCinematicBoardTrackEditor::FTest::HandleAddCinematicBoardTrackMenuEntryIsVisible( BoardTrackEditor ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsHiddenWhenTheFocusedSequenceIsAShotTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.AddTrackMenuEntryIsHiddenWhenTheFocusedSequenceIsAShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorAddTrackMenuEntryIsHiddenWhenTheFocusedSequenceIsAShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot();
+    Shot->Resize( FramesToTicks( 24 ) );
+    FTestBareSequencer BareSequencer( Shot );
+    const TSharedPtr<ISequencerTrackEditor> TrackEditor = CreateBoardTrackEditorTestTrackEditor( BareSequencer.Sequencer );
+    if( !TestTrue( TEXT( "A track editor of the board track is created for a Sequencer opened on a shot" ), TrackEditor.IsValid() ) )
+    {
+        return true;
+    }
+    FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TrackEditor );
+
+    TestFalse( TEXT( "The entry adding the board track is hidden when the Sequencer focuses a shot" ), FCinematicBoardTrackEditor::FTest::HandleAddCinematicBoardTrackMenuEntryIsVisible( BoardTrackEditor ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorAddTrackMenuEntryExecutedAddsABoardTrackToTheFocusedBoardTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.AddTrackMenuEntryExecutedAddsABoardTrackToTheFocusedBoard", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorAddTrackMenuEntryExecutedAddsABoardTrackToTheFocusedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    TestBoard.RemoveBoardTrack();
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    if( !TestEqual( TEXT( "The board whose board track is removed holds no board track once the Sequencer is opened" ), TestBoard.CountBoardTracks(), 0 ) )
+    {
+        return true;
+    }
+    FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    FCinematicBoardTrackEditor::FTest::HandleAddSubTrackMenuEntryExecute( BoardTrackEditor );
+
+    TestEqual( TEXT( "A board without board track holds 1 board track once the entry adding the board track is executed" ), TestBoard.CountBoardTracks(), 1 );
+
+    return true;
+}
+
+//---
+// Asset added to the sequence: whether the track editor handles it
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorAssetAddedCanBeHandledForABoardWithoutBoardTrackTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.AssetAddedCanBeHandledForABoardWithoutBoardTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorAssetAddedCanBeHandledForABoardWithoutBoardTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    TestBoard.RemoveBoardTrack();
+    UShotSequence* Shot = TestBoard.Sequences.CreateShot();
+    Shot->Resize( FramesToTicks( 48 ) );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    if( !TestNull( TEXT( "The board whose board track is removed has no board track once the Sequencer is opened" ), TestBoard.FindBoardTrack() ) )
+    {
+        return true;
+    }
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    TestTrue( TEXT( "A shot added to the focused board can be handled when the board has no board track" ), FCinematicBoardTrackEditor::FTest::CanHandleAssetAdded( BoardTrackEditor, Shot ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorAssetAddedCannotBeHandledForABoardWithABoardTrackTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.AssetAddedCannotBeHandledForABoardWithABoardTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorAssetAddedCannotBeHandledForABoardWithABoardTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    UShotSequence* Shot = TestBoard.Sequences.CreateShot();
+    Shot->Resize( FramesToTicks( 48 ) );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    // The shot must then be dropped on the board track itself
+    TestFalse( TEXT( "A shot added to the focused board cannot be handled when the board already has a board track" ), FCinematicBoardTrackEditor::FTest::CanHandleAssetAdded( BoardTrackEditor, Shot ) );
+
+    return true;
+}
+
+//---
+// Lock of the viewport to the boards
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorLockBoardsCheckedMakesTheSequencerCutThePerspectiveViewportsTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.LockBoardsCheckedMakesTheSequencerCutThePerspectiveViewports", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorLockBoardsCheckedMakesTheSequencerCutThePerspectiveViewportsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    const TSharedPtr<ISequencer> Sequencer = TestBoard.GetSequencer();
+    // A state of this Sequencer only: it is not a setting, nothing is saved to the configuration file
+    Sequencer->SetPerspectiveViewportCameraCutEnabled( false );
+    FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    FCinematicBoardTrackEditor::FTest::OnLockBoardsClicked( BoardTrackEditor, ECheckBoxState::Checked );
+
+    TestTrue( TEXT( "The Sequencer cuts the perspective viewports to its cameras once the lock button of the board track is checked" ), Sequencer->IsPerspectiveViewportCameraCutEnabled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorLockBoardsUncheckedStopsTheSequencerCuttingThePerspectiveViewportsTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.LockBoardsUncheckedStopsTheSequencerCuttingThePerspectiveViewports", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorLockBoardsUncheckedStopsTheSequencerCuttingThePerspectiveViewportsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    const TSharedPtr<ISequencer> Sequencer = TestBoard.GetSequencer();
+    FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+    FCinematicBoardTrackEditor::FTest::OnLockBoardsClicked( BoardTrackEditor, ECheckBoxState::Checked );
+    if( !TestTrue( TEXT( "The Sequencer cuts the perspective viewports to its cameras once the lock button of the board track is checked" ), Sequencer->IsPerspectiveViewportCameraCutEnabled() ) )
+    {
+        return true;
+    }
+
+    FCinematicBoardTrackEditor::FTest::OnLockBoardsClicked( BoardTrackEditor, ECheckBoxState::Unchecked );
+
+    TestFalse( TEXT( "The Sequencer does not cut the perspective viewports to its cameras anymore once the lock button of the board track is unchecked" ), Sequencer->IsPerspectiveViewportCameraCutEnabled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorLockBoardsButtonIsCheckedWhileTheSequencerCutsThePerspectiveViewportsTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.LockBoardsButtonIsCheckedWhileTheSequencerCutsThePerspectiveViewports", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorLockBoardsButtonIsCheckedWhileTheSequencerCutsThePerspectiveViewportsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    // A state of this Sequencer only: it is not a setting, nothing is saved to the configuration file
+    TestBoard.GetSequencer()->SetPerspectiveViewportCameraCutEnabled( true );
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    const ECheckBoxState LockState = FCinematicBoardTrackEditor::FTest::AreBoardsLocked( BoardTrackEditor );
+
+    TestTrue( TEXT( "The lock button of the board track is checked while the Sequencer cuts the perspective viewports to its cameras" ), LockState == ECheckBoxState::Checked );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorLockBoardsButtonIsUncheckedWhileTheSequencerLeavesThePerspectiveViewportsTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.LockBoardsButtonIsUncheckedWhileTheSequencerLeavesThePerspectiveViewports", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorLockBoardsButtonIsUncheckedWhileTheSequencerLeavesThePerspectiveViewportsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    // A state of this Sequencer only: it is not a setting, nothing is saved to the configuration file
+    TestBoard.GetSequencer()->SetPerspectiveViewportCameraCutEnabled( false );
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    const ECheckBoxState LockState = FCinematicBoardTrackEditor::FTest::AreBoardsLocked( BoardTrackEditor );
+
+    TestTrue( TEXT( "The lock button of the board track is unchecked while the Sequencer does not cut the perspective viewports to its cameras" ), LockState == ECheckBoxState::Unchecked );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorLockBoardsToolTipOffersToLockAnUnlockedViewportTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.LockBoardsToolTipOffersToLockAnUnlockedViewport", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorLockBoardsToolTipOffersToLockAnUnlockedViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    // A state of this Sequencer only: it is not a setting, nothing is saved to the configuration file
+    TestBoard.GetSequencer()->SetPerspectiveViewportCameraCutEnabled( false );
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    // The text as written in the code, whatever the language of the editor
+    const FString ToolTip = FCinematicBoardTrackEditor::FTest::GetLockBoardsToolTip( BoardTrackEditor ).BuildSourceString();
+
+    TestEqual( TEXT( "The tooltip of the lock button offers to lock the viewport while the Sequencer does not cut the perspective viewports" ), ToolTip, FString( TEXT( "Lock Viewport to Boards" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorLockBoardsToolTipOffersToUnlockALockedViewportTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.LockBoardsToolTipOffersToUnlockALockedViewport", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorLockBoardsToolTipOffersToUnlockALockedViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    // A state of this Sequencer only: it is not a setting, nothing is saved to the configuration file
+    TestBoard.GetSequencer()->SetPerspectiveViewportCameraCutEnabled( true );
+    const FCinematicBoardTrackEditor& BoardTrackEditor = GetBoardTrackEditorTestBoardTrackEditor( TestBoard.TrackEditor );
+
+    // The text as written in the code, whatever the language of the editor
+    const FString ToolTip = FCinematicBoardTrackEditor::FTest::GetLockBoardsToolTip( BoardTrackEditor ).BuildSourceString();
+
+    TestEqual( TEXT( "The tooltip of the lock button offers to unlock the viewport while the Sequencer cuts the perspective viewports" ), ToolTip, FString( TEXT( "Unlock Viewport from Boards" ) ) );
+
+    return true;
+}
+
+//---
+// Data of a section on which its thumbnails depend
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionThumbnailCachesOfTheSameSectionAreNotDifferentTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionThumbnailCachesOfTheSameSectionAreNotDifferent", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionThumbnailCachesOfTheSameSectionAreNotDifferentTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 3 );
+    if( !TestNotNull( TEXT( "The middle section of the test board is created" ), TestBoard.Sections[1] ) )
+    {
+        return true;
+    }
+    TestBoard.Sections[1]->Parameters.StartFrameOffset = FrameToTick( 3 );
+
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail Cache( TestBoard.Sections[1] );
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail OtherCache( TestBoard.Sections[1] );
+
+    // A difference makes the section draw its thumbnails again
+    TestFalse( TEXT( "Two thumbnail caches of the same unchanged section are not different" ), Cache != OtherCache );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheStartFrameOfTheSectionTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionThumbnailCachesDifferByTheStartFrameOfTheSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheStartFrameOfTheSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    // Two sections which only differ by their start: frames [0,24) and [24,48), each playing its own shot of the same tick resolution
+    FBoardTrackEditorTestBoard TestBoard( 3 );
+    if( !TestNotNull( TEXT( "The first section of the test board is created" ), TestBoard.Sections[0] ) )
+    {
+        return true;
+    }
+    if( !TestNotNull( TEXT( "The middle section of the test board is created" ), TestBoard.Sections[1] ) )
+    {
+        return true;
+    }
+
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail Cache( TestBoard.Sections[0] );
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail OtherCache( TestBoard.Sections[1] );
+
+    // A difference makes the section draw its thumbnails again
+    TestTrue( TEXT( "The thumbnail caches of two sections which only differ by their start frame, 0 and 24, are different" ), Cache != OtherCache );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheStartOffsetOfTheSectionTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionThumbnailCachesDifferByTheStartOffsetOfTheSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheStartOffsetOfTheSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 3 );
+    UMovieSceneCinematicBoardSection* Section = TestBoard.Sections[1];
+    if( !TestNotNull( TEXT( "The middle section of the test board is created" ), Section ) )
+    {
+        return true;
+    }
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail Cache( Section );
+
+    // The section now plays its shot from the frame 3 of the shot
+    Section->Parameters.StartFrameOffset = FrameToTick( 3 );
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail OtherCache( Section );
+
+    TestTrue( TEXT( "The thumbnail caches of a section before and after it plays its shot from the frame 3 instead of the frame 0 are different" ), Cache != OtherCache );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheTickResolutionOfThePlayedSequenceTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionThumbnailCachesDifferByTheTickResolutionOfThePlayedSequence", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheTickResolutionOfThePlayedSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    // A shot of 24000 ticks per second, like the board
+    UShotSequence* Shot = TestBoard.Sequences.CreateShot();
+    Shot->GetMovieScene()->SetPlaybackRange( FramesToRange( 0, 24 ) );
+    UMovieSceneCinematicBoardSection* Section = TestBoard.AddSequence( Shot, 0, 24 );
+    if( !TestNotNull( TEXT( "The section playing the shot is created" ), Section ) )
+    {
+        return true;
+    }
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail Cache( Section );
+
+    // Only the tick resolution of the played shot changes: the section itself is left as it is
+    Shot->GetMovieScene()->SetTickResolutionDirectly( FFrameRate( 48000, 1 ) );
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail OtherCache( Section );
+
+    TestTrue( TEXT( "The thumbnail caches of a section before and after its shot goes from 24000 to 48000 ticks per second are different" ), Cache != OtherCache );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheTimeScaleOfTheSectionTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionThumbnailCachesDifferByTheTimeScaleOfTheSection", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionThumbnailCachesDifferByTheTimeScaleOfTheSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 3 );
+    UMovieSceneCinematicBoardSection* Section = TestBoard.Sections[1];
+    if( !TestNotNull( TEXT( "The middle section of the test board is created" ), Section ) )
+    {
+        return true;
+    }
+    Section->Parameters.TimeScale.Set( 1.0 );
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail Cache( Section );
+
+    // The section now plays its shot twice faster
+    Section->Parameters.TimeScale.Set( 2.0 );
+    const FCinematicBoardSection::FTest::FCinematicSectionCacheForThumbnail OtherCache( Section );
+
+    TestTrue( TEXT( "The thumbnail caches of a section before and after its time scale goes from 1 to 2 are different" ), Cache != OtherCache );
+
+    return true;
+}
+
+//---
+// Data of the view on which the drawing of a section depends
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionViewStatesWithoutSequencerAreNotDifferentTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionViewStatesWithoutSequencerAreNotDifferent", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionViewStatesWithoutSequencerAreNotDifferentTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestNotNull( TEXT( "The section of the test board is created" ), TestBoard.Sections[0] ) )
+    {
+        return true;
+    }
+
+    // Like the interface of a section does when it is created: the Sequencer has no widget yet
+    const FCinematicBoardSection::FTest::FViewCachedState State( *TestBoard.Sections[0], nullptr );
+    const FCinematicBoardSection::FTest::FViewCachedState OtherState( *TestBoard.Sections[0], nullptr );
+
+    // A difference makes the section merge its keys again
+    TestFalse( TEXT( "Two view states created without Sequencer are not different" ), State != OtherState );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionViewStatesDifferByTheViewRangeTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionViewStatesDifferByTheViewRange", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionViewStatesDifferByTheViewRangeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestNotNull( TEXT( "The section of the test board is created" ), TestBoard.Sections[0] ) )
+    {
+        return true;
+    }
+    FCinematicBoardSection::FTest::FViewCachedState State( *TestBoard.Sections[0], nullptr );
+    State.mPaddedViewRange = TRange<double>( 0.0, 10.0 );
+    FCinematicBoardSection::FTest::FViewCachedState OtherState( *TestBoard.Sections[0], nullptr );
+    // The same duration, scrolled by 2 seconds
+    OtherState.mPaddedViewRange = TRange<double>( 2.0, 12.0 );
+
+    TestTrue( TEXT( "Two view states which only differ by the view range, 0 to 10 seconds and 2 to 12 seconds, are different" ), State != OtherState );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionViewStatesDifferByTheGeometryOfTheTimeSliderTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionViewStatesDifferByTheGeometryOfTheTimeSlider", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionViewStatesDifferByTheGeometryOfTheTimeSliderTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestNotNull( TEXT( "The section of the test board is created" ), TestBoard.Sections[0] ) )
+    {
+        return true;
+    }
+    FCinematicBoardSection::FTest::FViewCachedState State( *TestBoard.Sections[0], nullptr );
+    State.mTimeSliderGeometry = FGeometry::MakeRoot( FVector2f( 100.f, 20.f ), FSlateLayoutTransform() );
+    FCinematicBoardSection::FTest::FViewCachedState OtherState( *TestBoard.Sections[0], nullptr );
+    // The time slider gets wider when the Sequencer is resized
+    OtherState.mTimeSliderGeometry = FGeometry::MakeRoot( FVector2f( 200.f, 20.f ), FSlateLayoutTransform() );
+
+    TestTrue( TEXT( "Two view states which only differ by the width of the time slider, 100 and 200, are different" ), State != OtherState );
+
+    return true;
+}
+
+//---
+// Reference time of the single thumbnail of a section
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionTickGivesItsReferenceTimeToTheSingleThumbnailTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionTickGivesItsReferenceTimeToTheSingleThumbnail", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionTickGivesItsReferenceTimeToTheSingleThumbnailTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    // No thumbnail is drawn (the tests run without rendering), and each section draws a single thumbnail. Nothing is saved to the configuration file
+    UMovieSceneUserThumbnailSettings* ThumbnailSettings = GetMutableDefault<UMovieSceneUserThumbnailSettings>();
+    TGuardValue<bool> DrawThumbnailsGuard( ThumbnailSettings->bDrawThumbnails, false );
+    TGuardValue<bool> DrawSingleThumbnailsGuard( ThumbnailSettings->bDrawSingleThumbnails, true );
+    FBoardTrackEditorTestBoard TestBoard( 3 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    // The middle section: frames [24,48), so it starts 1 second after the start of the board
+    FBoardTrackEditorTestSection TestSection( TestBoard.TrackEditor, TestBoard.Sections[1] );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+    TestSection.Section->SetThumbnailReferenceOffset( 0.5f );
+
+    TestSection.Interface->Tick( FGeometry(), FGeometry(), 0.0, 0.f );
+
+    const TOptional<double> ReferenceTime = FCinematicBoardSection::FTest::GetSingleReferenceFrame( *TestSection.Interface );
+    if( TestTrue( TEXT( "A ticked section drawing a single thumbnail gives a reference time to its thumbnail" ), ReferenceTime.IsSet() ) )
+    {
+        TestEqual( TEXT( "The reference time of the single thumbnail of a section starting at 1 second, whose thumbnail is 0.5 second after its start, is 1.5 seconds" ), ReferenceTime.GetValue(), 1.5 );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionTickRemovesTheReferenceTimeWhenAThumbnailIsDrawnForEachKeyTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionTickRemovesTheReferenceTimeWhenAThumbnailIsDrawnForEachKey", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionTickRemovesTheReferenceTimeWhenAThumbnailIsDrawnForEachKeyTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    // No thumbnail is drawn (the tests run without rendering), and each section draws a single thumbnail. Nothing is saved to the configuration file
+    UMovieSceneUserThumbnailSettings* ThumbnailSettings = GetMutableDefault<UMovieSceneUserThumbnailSettings>();
+    TGuardValue<bool> DrawThumbnailsGuard( ThumbnailSettings->bDrawThumbnails, false );
+    TGuardValue<bool> DrawSingleThumbnailsGuard( ThumbnailSettings->bDrawSingleThumbnails, true );
+    FBoardTrackEditorTestBoard TestBoard( 3 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( TestBoard.TrackEditor, TestBoard.Sections[1] );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+    TestSection.Interface->Tick( FGeometry(), FGeometry(), 0.0, 0.f );
+    if( !TestTrue( TEXT( "A ticked section drawing a single thumbnail gives a reference time to its thumbnail" ), FCinematicBoardSection::FTest::GetSingleReferenceFrame( *TestSection.Interface ).IsSet() ) )
+    {
+        return true;
+    }
+
+    // The user asks for a thumbnail for each key again: the guard restores the value of the user
+    ThumbnailSettings->bDrawSingleThumbnails = false;
+    TestSection.Interface->Tick( FGeometry(), FGeometry(), 0.0, 0.f );
+
+    TestFalse( TEXT( "A ticked section drawing a thumbnail for each key has no reference time of a single thumbnail anymore" ), FCinematicBoardSection::FTest::GetSingleReferenceFrame( *TestSection.Interface ).IsSet() );
+
+    return true;
+}
+
+//---
+// Takes menu of a section
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionTakesMenuHasOneEntryForEachTakeTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionTakesMenuHasOneEntryForEachTake", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionTakesMenuHasOneEntryForEachTakeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestTakesMenu TakesMenu;
+    if( !TestTrue( FBoardTrackEditorTestTakesMenu::GetNotBuiltMessage(), TakesMenu.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    const TArray<TSharedRef<const FMultiBlock>> Entries = TakesMenu.BuildEntries();
+
+    TestEqual( TEXT( "The takes menu of a section which has 2 takes has 2 entries" ), Entries.Num(), 2 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionTakesMenuSkipsATakeWhoseSequenceIsDestroyedTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionTakesMenuSkipsATakeWhoseSequenceIsDestroyed", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionTakesMenuSkipsATakeWhoseSequenceIsDestroyedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestTakesMenu TakesMenu;
+    if( !TestTrue( FBoardTrackEditorTestTakesMenu::GetNotBuiltMessage(), TakesMenu.IsBuilt() ) )
+    {
+        return true;
+    }
+    // The shot of the second take, which the section does not play, is destroyed: the section keeps the take
+    TakesMenu.TakeBoard.TakeShot->MarkAsGarbage();
+
+    const TArray<TSharedRef<const FMultiBlock>> Entries = TakesMenu.BuildEntries();
+
+    TestEqual( TEXT( "The takes menu of a section which has 2 takes, the shot of one being destroyed, has 1 entry" ), Entries.Num(), 1 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionTakesMenuEntryMakesTheSectionPlayItsTakeTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionTakesMenuEntryMakesTheSectionPlayItsTake", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionTakesMenuEntryMakesTheSectionPlayItsTakeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestTakesMenu TakesMenu;
+    if( !TestTrue( FBoardTrackEditorTestTakesMenu::GetNotBuiltMessage(), TakesMenu.IsBuilt() ) )
+    {
+        return true;
+    }
+    const TArray<TSharedRef<const FMultiBlock>> Entries = TakesMenu.BuildEntries();
+    if( !TestEqual( TEXT( "The takes menu of a section which has 2 takes has 2 entries" ), Entries.Num(), 2 ) )
+    {
+        return true;
+    }
+
+    // The entries follow the takes: the second one is the entry of the second take, which the section does not play
+    const bool bExecuted = Entries[1]->GetDirectActions().Execute();
+
+    TestTrue( TEXT( "The entry of the second take is executed" ), bExecuted );
+    TestTrue( TEXT( "The section plays the shot of the second take once the entry of this take is executed" ), TakesMenu.TakeBoard.Section->GetSequence() == TakesMenu.TakeBoard.TakeShot );
+
+    return true;
+}
+
+//---
+// Camera shown by a sequence played under a time
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionCameraCutComponentIsTheCameraShownByTheShotUnderTheTimeTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionCameraCutComponentIsTheCameraShownByTheShotUnderTheTime", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionCameraCutComponentIsTheCameraShownByTheShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestCameraHierarchy Hierarchy;
+    if( !TestTrue( FBoardTrackEditorTestCameraHierarchy::GetNotBuiltMessage(), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    const FMovieSceneSequenceHierarchy* CompiledHierarchy = Hierarchy.GetCompiledHierarchy();
+    FBoardTrackEditorTestSection TestSection( CreateBoardTrackEditorTestTrackEditor( Hierarchy.BareSequencer->Sequencer ), Hierarchy.ShotSection );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+
+    // Frame 30 of the root board is frame 6 of the shot, which plays over the frames 24 to 48 of the board
+    const UCameraComponent* CameraComponent = FCinematicBoardSection::FTest::FindCameraCutComponentRecursive( *TestSection.Interface, FrameToTick( 30 ), Hierarchy.GetShotID(), *CompiledHierarchy, Hierarchy.GetPlayer() );
+
+    TestTrue( TEXT( "The camera found for a shot, at a time inside its camera cut, is the camera component of the camera the cut shows" ), CameraComponent == Hierarchy.Camera->GetCineCameraComponent() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionCameraCutComponentIsNullOutsideThePlayRangeOfTheShotTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionCameraCutComponentIsNullOutsideThePlayRangeOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionCameraCutComponentIsNullOutsideThePlayRangeOfTheShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestCameraHierarchy Hierarchy;
+    if( !TestTrue( FBoardTrackEditorTestCameraHierarchy::GetNotBuiltMessage(), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    // The camera cut is longer than what the board plays of the shot: the frames 0 to 24 of the shot
+    Hierarchy.ShotCut->SetRange( FramesToRange( 0, 48 ) );
+    Hierarchy.Refresh();
+    const FMovieSceneSequenceHierarchy* CompiledHierarchy = Hierarchy.GetCompiledHierarchy();
+    if( !TestNotNull( TEXT( "The Sequencer compiles the hierarchy again once the camera cut is changed" ), CompiledHierarchy ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( CreateBoardTrackEditorTestTrackEditor( Hierarchy.BareSequencer->Sequencer ), Hierarchy.ShotSection );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+    const UCameraComponent* PlayedCameraComponent = FCinematicBoardSection::FTest::FindCameraCutComponentRecursive( *TestSection.Interface, FrameToTick( 30 ), Hierarchy.GetShotID(), *CompiledHierarchy, Hierarchy.GetPlayer() );
+    if( !TestTrue( TEXT( "The camera of the shot is found at a time the board plays" ), PlayedCameraComponent == Hierarchy.Camera->GetCineCameraComponent() ) )
+    {
+        return true;
+    }
+
+    // Frame 60 of the root board is frame 36 of the shot: inside its camera cut, but after what the board plays of the shot
+    const UCameraComponent* CameraComponent = FCinematicBoardSection::FTest::FindCameraCutComponentRecursive( *TestSection.Interface, FrameToTick( 60 ), Hierarchy.GetShotID(), *CompiledHierarchy, Hierarchy.GetPlayer() );
+
+    TestNull( TEXT( "No camera is found for a shot at a time the board does not play, even inside the camera cut of the shot" ), CameraComponent );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionCameraCutComponentIsNullOutsideTheCameraCutOfTheShotTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionCameraCutComponentIsNullOutsideTheCameraCutOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionCameraCutComponentIsNullOutsideTheCameraCutOfTheShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestCameraHierarchy Hierarchy;
+    if( !TestTrue( FBoardTrackEditorTestCameraHierarchy::GetNotBuiltMessage(), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    // The camera cut is shorter than the shot: the frames 0 to 12 of the 24 frames of the shot
+    Hierarchy.ShotCut->SetRange( FramesToRange( 0, 12 ) );
+    Hierarchy.Refresh();
+    const FMovieSceneSequenceHierarchy* CompiledHierarchy = Hierarchy.GetCompiledHierarchy();
+    if( !TestNotNull( TEXT( "The Sequencer compiles the hierarchy again once the camera cut is changed" ), CompiledHierarchy ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( CreateBoardTrackEditorTestTrackEditor( Hierarchy.BareSequencer->Sequencer ), Hierarchy.ShotSection );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+    const UCameraComponent* CutCameraComponent = FCinematicBoardSection::FTest::FindCameraCutComponentRecursive( *TestSection.Interface, FrameToTick( 30 ), Hierarchy.GetShotID(), *CompiledHierarchy, Hierarchy.GetPlayer() );
+    if( !TestTrue( TEXT( "The camera of the shot is found at a time inside its camera cut" ), CutCameraComponent == Hierarchy.Camera->GetCineCameraComponent() ) )
+    {
+        return true;
+    }
+
+    // Frame 42 of the root board is frame 18 of the shot: played by the board, but after the camera cut of the shot
+    const UCameraComponent* CameraComponent = FCinematicBoardSection::FTest::FindCameraCutComponentRecursive( *TestSection.Interface, FrameToTick( 42 ), Hierarchy.GetShotID(), *CompiledHierarchy, Hierarchy.GetPlayer() );
+
+    TestNull( TEXT( "No camera is found for a shot at a time outside its camera cut" ), CameraComponent );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionCameraCutComponentOfABoardIsTheCameraOfItsShotUnderTheTimeTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionCameraCutComponentOfABoardIsTheCameraOfItsShotUnderTheTime", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionCameraCutComponentOfABoardIsTheCameraOfItsShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestCameraHierarchy Hierarchy;
+    if( !TestTrue( FBoardTrackEditorTestCameraHierarchy::GetNotBuiltMessage(), Hierarchy.IsBuilt() ) )
+    {
+        return true;
+    }
+    const FMovieSceneSequenceHierarchy* CompiledHierarchy = Hierarchy.GetCompiledHierarchy();
+    FBoardTrackEditorTestSection TestSection( CreateBoardTrackEditorTestTrackEditor( Hierarchy.BareSequencer->Sequencer ), Hierarchy.NestedBoardSection );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+
+    // Frame 6 of the root board is frame 6 of the nested board, then frame 6 of the shot the nested board plays over its frames 0 to 24.
+    // The nested board has no camera cut: the camera is the one of the sequence it plays under the time
+    const UCameraComponent* CameraComponent = FCinematicBoardSection::FTest::FindCameraCutComponentRecursive( *TestSection.Interface, FrameToTick( 6 ), Hierarchy.GetNestedBoardID(), *CompiledHierarchy, Hierarchy.GetPlayer() );
+
+    TestTrue( TEXT( "The camera found for a board is the camera component of the camera shown by the shot the board plays under the time" ), CameraComponent == Hierarchy.NestedCamera->GetCineCameraComponent() );
 
     return true;
 }

@@ -7,17 +7,20 @@
 // - EPOS-BUG-139: ShotSequenceTools::GotoPreviousAnimationCut / GotoNextAnimationCut with a shot opened as root sequence;
 // - EPOS-BUG-144: a cut on an animation layer without cell;
 // - EPOS-BUG-148: the overloads of BoardSequenceTools::CreateAnimationCut taking a time instead of a section, on a nested board;
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation;
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation;
 // - EPOS-BUG-216: the cut times of two animations cut on the same frame.
 //
 // Not tested either:
-// - under a board, an animation holding a cell (a cut is a key of its timeline): the thumbnail of the key cannot be built without rendering,
-//   and the editor crashes (see FTestSpawningSequencer). So the cuts are created and searched on a root shot only,
-//   and BoardSequenceTools::CreateAnimationCut, HasPreviousAnimationCut, HasNextAnimationCut, GotoPreviousAnimationCut and GotoNextAnimationCut are left out;
 // - ShotSequenceTools::CanCreateAnimationCut: it always answers true.
+//
+// The cuts are mostly created and searched on a root shot (FTestAnimationCutShot). Under a board (FTestAnimationCutBoard: an animation holding a cell,
+// which crashed the editor run without rendering before the commit 2c604d41d, EPOS-BUG-343), only the conversion of the frame of the board to the frame
+// of the shot is tested: BoardSequenceTools::CreateAnimationCut (with a section, and with a frame of the board only), HasPreviousAnimationCut,
+// HasNextAnimationCut, GotoPreviousAnimationCut and GotoNextAnimationCut, then ShotSequenceTools::GotoPreviousAnimationCut and GotoNextAnimationCut
+// with the shot focused under the board.
+// Not tested under a board: the guard of BoardSequenceTools::CreateAnimationCut on a frame outside the given section (the frame of the shot is then
+// outside the timeline section of the animation, which changes nothing either: the guard cannot be told from it).
 
-#include "Evaluation/MovieSceneEvaluationTemplateInstance.h"
-#include "Evaluation/MovieSceneSequenceHierarchy.h"
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
 #include "Misc/AutomationTest.h"
@@ -25,9 +28,7 @@
 #include "Misc/Guid.h"
 #include "MovieSceneSequenceID.h"
 #include "Sections/MovieSceneSubSection.h"
-#include "Templates/UniquePtr.h"
 
-#include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
 #include "EposSequenceHelpers.h"
 #include "LayerStack/Layers/LayerImageRaster/OdysseyAnimationLayerImageRaster.h"
@@ -41,198 +42,6 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-namespace Odyssey
-{
-namespace Epos
-{
-namespace TracksEditorTests
-{
-
-/**
- * A root shot of 48 frames played by a Sequencer, holding a camera and one animation actor created by ShotSequenceTools::CreateCameraWithAnimation.
- *
- * The animation runs at 24 frames per second, like the shot: the frame N of the animation is the frame N of the shot.
- * Its timeline section covers the whole shot: [0, 48).
- *
- *   Layer:       one cell of 10 frames: [0, 9]
- *   SecondLayer: only when asked, one cell of the given exposure, starting at the frame 0
- *
- * So the animation has a cut on the frame 0 (start of the cell of Layer) and on the frame 10 (end of the cell of Layer).
- * The cells are set before the animation is given to the tool: the timeline section then starts at the first frame of the animation without offset.
- */
-struct FTestToolsAnimationCutCoreShot
-{
-    /**
-     * @param SecondLayerExposure   The exposure of the cell of a second layer, or 0 to create only one layer.
-     */
-    explicit FTestToolsAnimationCutCoreShot( int32 SecondLayerExposure = 0 )
-    {
-        Animation = Animations.Create();
-        if( !Animation )
-        {
-            // Without animation, the tool would create an animation asset
-            return;
-        }
-
-        UOdysseyLayerStack* LayerStack = Animation->GetLayerStack();
-        Layer = LayerStack->GetCurrentLayer();
-        if( !Layer || Layer->GetCells().Num() != 1 )
-        {
-            return;
-        }
-        Layer->GetCells()[0]->SetExposure( 10 );
-
-        if( SecondLayerExposure > 0 )
-        {
-            SecondLayer = LayerStack->AddLayer( UOdysseyAnimationLayerImageRaster::StaticClass() );
-            UOdysseyLayerCell* SecondLayerCell = SecondLayer ? SecondLayer->AddCell( SecondLayer->GetDefaultCellClass() ) : nullptr;
-            if( !SecondLayerCell )
-            {
-                return;
-            }
-            SecondLayerCell->SetExposure( SecondLayerExposure );
-        }
-
-        Shot = Sequences.CreateShot();
-        Shot->Resize( FramesToTicks( 48 ) );
-
-        TestSequencer = MakeUnique<FTestSpawningSequencer>( Shot );
-
-        FCameraArgs CameraArgs;
-        CameraArgs.mSpawnable = true;
-        FAnimationArgs AnimationArgs;
-        AnimationArgs.mAnimation = Animation;
-        AnimationArgs.mSpawnable = true;
-        ShotSequenceTools::CreateCameraWithAnimation( TestSequencer->Sequencer.Get(), CameraArgs, AnimationArgs );
-
-        const TArray<FGuid> AnimationBindings = ShotSequenceHelpers::GetAnimationBindings( TestSequencer->GetPlayer(), Shot, MovieSceneSequenceID::Root );
-        if( AnimationBindings.Num() == 1 )
-        {
-            AnimationBinding = AnimationBindings[0];
-        }
-    }
-
-    FTestToolsAnimationCutCoreShot( const FTestToolsAnimationCutCoreShot& ) = delete;
-    FTestToolsAnimationCutCoreShot& operator=( const FTestToolsAnimationCutCoreShot& ) = delete;
-
-    /** Return whether the shot has its animation binding, Layer its cell of 10 frames, and the timeline of the animation its cut on the frame 10. */
-    bool IsBuilt() const
-    {
-        if( !TestSequencer.IsValid() || !AnimationBinding.IsValid() )
-        {
-            return false;
-        }
-
-        const TArray<UOdysseyLayerCell*>& Cells = Layer->GetCells();
-        if( Cells.Num() != 1 || Cells[0]->GetExposure() != 10 )
-        {
-            return false;
-        }
-
-        // Without the cuts of the timeline section, the tools find nothing: a test expecting no change would pass without testing anything
-        const TArray<FFrameNumber> CutTimes = ShotSequenceHelpers::GetAllAnimationCutTimes( TestSequencer->GetPlayer(), Shot, MovieSceneSequenceID::Root );
-
-        return CutTimes.Contains( FrameToTick( 10 ) );
-    }
-
-    /** Return the Sequencer playing the shot, as the tools take it. */
-    ISequencer* GetSequencer() const
-    {
-        return TestSequencer->Sequencer.Get();
-    }
-
-    FTestTracksEditorSettings TracksEditorSettings;
-    FTestNamingConventionSettings NamingSettings;
-    FTestSequences Sequences;
-    FTestAnimations Animations;
-    FTestEditorWorldScope WorldScope;
-    FTestLevelViewportClient Viewport;
-
-    UOdysseyAnimation* Animation = nullptr;
-    UOdysseyLayer* Layer = nullptr;
-    UOdysseyLayer* SecondLayer = nullptr;
-    UShotSequence* Shot = nullptr;
-
-    /** The binding of the animation actor of the shot, invalid if it is not created. */
-    FGuid AnimationBinding;
-
-    /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
-    TUniquePtr<FTestSpawningSequencer> TestSequencer;
-};
-
-/**
- * A hierarchy of test sequences without any animation, played by a Sequencer opened on the root board:
- *
- *   RootBoard:   [0, 24) NestedBoard    [24, 48) Shot
- *   NestedBoard: [0, 24) NestedShot
- *
- * Every shot lasts 24 frames and is empty. No sequence is an asset: adding a section resizes no parent board.
- */
-struct FTestToolsAnimationCutCoreBoards
-{
-    FTestToolsAnimationCutCoreBoards()
-        : ArrangeSections( EArrangeSections::OnOneRow )
-    {
-        NestedShot = Sequences.CreateShot();
-        NestedShot->Resize( FramesToTicks( 24 ) );
-        Shot = Sequences.CreateShot();
-        Shot->Resize( FramesToTicks( 24 ) );
-
-        NestedBoard = Sequences.CreateBoard();
-        NestedShotSection = FTestSequences::AddSection( NestedBoard, NestedShot, 0, 24 );
-
-        RootBoard = Sequences.CreateBoard();
-        NestedBoardSection = FTestSequences::AddSection( RootBoard, NestedBoard, 0, 24 );
-        ShotSection = FTestSequences::AddSection( RootBoard, Shot, 24, 24 );
-
-        BareSequencer = MakeUnique<FTestBareSequencer>( RootBoard );
-        BareSequencer->Sequencer->NotifyMovieSceneDataChanged( EMovieSceneDataChangeType::MovieSceneStructureItemsChanged );
-        BareSequencer->Sequencer->ForceEvaluate();
-    }
-
-    FTestToolsAnimationCutCoreBoards( const FTestToolsAnimationCutCoreBoards& ) = delete;
-    FTestToolsAnimationCutCoreBoards& operator=( const FTestToolsAnimationCutCoreBoards& ) = delete;
-
-    /** Return whether the sections are created and the hierarchy of the Sequencer is compiled with the sequences played by the root board. */
-    bool IsBuilt() const
-    {
-        if( !NestedShotSection || !NestedBoardSection || !ShotSection )
-        {
-            return false;
-        }
-
-        // Without compiled hierarchy, the tools refuse everything: a test expecting a refusal would pass without testing anything
-        const FMovieSceneSequenceHierarchy* CompiledHierarchy = BareSequencer->Sequencer->GetEvaluationTemplate().GetHierarchy();
-
-        return CompiledHierarchy && CompiledHierarchy->FindSubData( NestedBoardSection->GetSequenceID() ) && CompiledHierarchy->FindSubData( ShotSection->GetSequenceID() );
-    }
-
-    /** Return the Sequencer playing the root board, as the tools take it. */
-    ISequencer* GetSequencer() const
-    {
-        return BareSequencer->Sequencer.Get();
-    }
-
-    FTestArrangeSectionsSetting ArrangeSections;
-    FTestSequences Sequences;
-
-    UBoardSequence* RootBoard = nullptr;
-    UBoardSequence* NestedBoard = nullptr;
-    UShotSequence* Shot = nullptr;
-    UShotSequence* NestedShot = nullptr;
-
-    UMovieSceneSubSection* NestedBoardSection = nullptr;
-    UMovieSceneSubSection* ShotSection = nullptr;
-    UMovieSceneSubSection* NestedShotSection = nullptr;
-
-    /** Declared last: the Sequencer is closed before the sequences are destroyed. */
-    TUniquePtr<FTestBareSequencer> BareSequencer;
-};
-
-} // namespace TracksEditorTests
-} // namespace Epos
-} // namespace Odyssey
-
 //---
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutCreateInsideCellSplitsTheCellTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.CreateAnimationCutInsideCellSplitsTheCellAtTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
@@ -242,7 +51,7 @@ FEposTracksEditorToolsAnimationCutCreateInsideCellSplitsTheCellTest::RunTest( co
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -270,7 +79,7 @@ FEposTracksEditorToolsAnimationCutCreateOnFirstFrameOfCellAddsNoCellTest::RunTes
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -297,7 +106,7 @@ FEposTracksEditorToolsAnimationCutCreateAfterLastCellAddsCellTest::RunTest( cons
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -327,7 +136,7 @@ FEposTracksEditorToolsAnimationCutCreateBeforeFirstCellAddsCellTest::RunTest( co
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -357,7 +166,7 @@ FEposTracksEditorToolsAnimationCutCreateOutsideTimelineSectionAddsNoCellTest::Ru
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -385,7 +194,7 @@ FEposTracksEditorToolsAnimationCutCreateSplitsTheCellOfEachLayerTest::RunTest( c
     using namespace Odyssey::Epos::TracksEditorTests;
 
     // The second layer has one cell of 6 frames: [0, 5]
-    FTestToolsAnimationCutCoreShot TestShot( 6 );
+    FTestAnimationCutShot TestShot( 6 );
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) || !TestNotNull( TEXT( "The second layer of the animation is created" ), TestShot.SecondLayer ) )
     {
         return true;
@@ -419,7 +228,7 @@ FEposTracksEditorToolsAnimationCutShotHasPreviousIsTrueAfterACutTest::RunTest( c
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -440,7 +249,7 @@ FEposTracksEditorToolsAnimationCutShotHasPreviousIsFalseOnTheFirstCutTest::RunTe
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -461,7 +270,7 @@ FEposTracksEditorToolsAnimationCutShotHasNextIsTrueBeforeACutTest::RunTest( cons
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -482,7 +291,7 @@ FEposTracksEditorToolsAnimationCutShotHasNextIsFalseOnTheLastCutTest::RunTest( c
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreShot TestShot;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -503,7 +312,7 @@ FEposTracksEditorToolsAnimationCutBoardCanCreateInSectionOfShotTest::RunTest( co
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreBoards Boards;
+    FTestBoardHierarchy Boards;
     if( !TestTrue( TEXT( "The hierarchy of the test is built" ), Boards.IsBuilt() ) )
     {
         return true;
@@ -524,7 +333,7 @@ FEposTracksEditorToolsAnimationCutBoardCannotCreateOutsideSectionTest::RunTest( 
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreBoards Boards;
+    FTestBoardHierarchy Boards;
     if( !TestTrue( TEXT( "The hierarchy of the test is built" ), Boards.IsBuilt() ) )
     {
         return true;
@@ -545,7 +354,7 @@ FEposTracksEditorToolsAnimationCutBoardCannotCreateInSectionOfBoardTest::RunTest
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreBoards Boards;
+    FTestBoardHierarchy Boards;
     if( !TestTrue( TEXT( "The hierarchy of the test is built" ), Boards.IsBuilt() ) )
     {
         return true;
@@ -566,7 +375,7 @@ FEposTracksEditorToolsAnimationCutBoardCannotCreateInSectionOfAnotherBoardTest::
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreBoards Boards;
+    FTestBoardHierarchy Boards;
     if( !TestTrue( TEXT( "The hierarchy of the test is built" ), Boards.IsBuilt() ) )
     {
         return true;
@@ -587,7 +396,7 @@ FEposTracksEditorToolsAnimationCutBoardCanCreateOnFrameOfShotTest::RunTest( cons
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreBoards Boards;
+    FTestBoardHierarchy Boards;
     if( !TestTrue( TEXT( "The hierarchy of the test is built" ), Boards.IsBuilt() ) )
     {
         return true;
@@ -608,7 +417,7 @@ FEposTracksEditorToolsAnimationCutBoardCannotCreateOnFrameOfBoardTest::RunTest( 
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreBoards Boards;
+    FTestBoardHierarchy Boards;
     if( !TestTrue( TEXT( "The hierarchy of the test is built" ), Boards.IsBuilt() ) )
     {
         return true;
@@ -629,7 +438,7 @@ FEposTracksEditorToolsAnimationCutBoardCannotCreateOnFrameWithoutSectionTest::Ru
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutCoreBoards Boards;
+    FTestBoardHierarchy Boards;
     if( !TestTrue( TEXT( "The hierarchy of the test is built" ), Boards.IsBuilt() ) )
     {
         return true;
@@ -637,6 +446,358 @@ FEposTracksEditorToolsAnimationCutBoardCannotCreateOnFrameWithoutSectionTest::Ru
 
     // The sections of the root board end on the frame 48
     TestFalse( TEXT( "No animation cut can be created on a frame of the focused board which plays nothing" ), BoardSequenceTools::CanCreateAnimationCut( Boards.GetSequencer(), FrameToTick( 60 ), FGuid() ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardCreateInsideCellSplitsTheCellTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardCreateAnimationCutInsideCellSplitsTheCellAtTheFrameOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardCreateInsideCellSplitsTheCellTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The frame 28 of the board is the frame 4 of the shot, whose section starts at the frame 24: inside the cell [0, 9]
+    BoardSequenceTools::CreateAnimationCut( TestBoard.GetSequencer(), *TestBoard.ShotSection, FrameToTick( 28 ), TestBoard.AnimationBinding );
+    // The focused board is notified again, now that the animation holds 2 cells
+    TestBoard.TestSequencer->Refresh();
+
+    const TArray<UOdysseyLayerCell*>& Cells = TestBoard.Layer->GetCells();
+    if( TestEqual( TEXT( "The layer has 2 cells once its cell of 10 frames is cut from the board" ), Cells.Num(), 2 ) )
+    {
+        TestEqual( TEXT( "The cell before a cut on the frame 28 of the board lasts the 4 frames of the shot before the cut" ), Cells[0]->GetExposure(), 4 );
+        TestEqual( TEXT( "The cell after a cut on the frame 28 of the board lasts the 6 frames left" ), Cells[1]->GetExposure(), 6 );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardHasNextIsTrueBeforeACutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardHasNextAnimationCutIsTrueBeforeCutOfTheShotUnderTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardHasNextIsTrueBeforeACutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The cuts are on the frames 0 and 10 of the shot: the frame 30 of the board is the frame 6 of the shot
+    TestTrue( TEXT( "The frame 30 of the board has a next animation cut: the one on the frame 10 of the shot" ), BoardSequenceTools::HasNextAnimationCut( TestBoard.GetSequencer(), FrameToTick( 30 ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardGotoNextMovesTheTimeToTheCutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardGotoNextAnimationCutMovesTheTimeToTheFrameOfTheBoardPlayingTheCut", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardGotoNextMovesTheTimeToTheCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The frame 30 of the board is the frame 6 of the shot: the next cut is on the frame 10 of the shot
+    BoardSequenceTools::GotoNextAnimationCut( TestBoard.GetSequencer(), FrameToTick( 30 ) );
+
+    // The frame 10 of the shot is played by the frame 24 + 10 = 34 of the board: 34000 ticks
+    TestEqual( TEXT( "The time goes to the frame 34 of the board, which plays the next cut of the shot, in ticks" ), TestBoard.GetSequencer()->GetGlobalTime().Time.GetFrame().Value, 34000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardCreateOnFrameOfBoardSplitsTheCellTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardCreateAnimationCutOnFrameOfTheBoardSplitsTheCellAtTheFrameOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardCreateOnFrameOfBoardSplitsTheCellTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // No section is given: the frame 28 of the board is played by the section of the shot, which starts at the frame 24.
+    // It is the frame 4 of the shot, inside the cell [0, 9]
+    BoardSequenceTools::CreateAnimationCut( TestBoard.GetSequencer(), FrameToTick( 28 ), TestBoard.AnimationBinding );
+    // The focused board is notified again, now that the animation holds 2 cells
+    TestBoard.TestSequencer->Refresh();
+
+    const TArray<UOdysseyLayerCell*>& Cells = TestBoard.Layer->GetCells();
+    if( TestEqual( TEXT( "The layer has 2 cells once its cell of 10 frames is cut on a frame of the board" ), Cells.Num(), 2 ) )
+    {
+        TestEqual( TEXT( "The cell before a cut on the frame 28 of the board, given without section, lasts the 4 frames of the shot before the cut" ), Cells[0]->GetExposure(), 4 );
+        TestEqual( TEXT( "The cell after a cut on the frame 28 of the board, given without section, lasts the 6 frames left" ), Cells[1]->GetExposure(), 6 );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardHasPreviousIsTrueAfterACutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardHasPreviousAnimationCutIsTrueAfterCutOfTheShotUnderTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardHasPreviousIsTrueAfterACutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The cuts are on the frames 0 and 10 of the shot: the frame 25 of the board is the frame 1 of the shot
+    TestTrue( TEXT( "The frame 25 of the board has a previous animation cut: the one on the frame 0 of the shot" ), BoardSequenceTools::HasPreviousAnimationCut( TestBoard.GetSequencer(), FrameToTick( 25 ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardHasPreviousIsFalseOnTheFirstCutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardHasPreviousAnimationCutIsFalseOnTheFirstCutOfTheShotUnderTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardHasPreviousIsFalseOnTheFirstCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The cuts are on the frames 0 and 10 of the shot: the frame 24 of the board is the frame 0 of the shot, which holds the first cut.
+    // Compared without conversion, the frame 24 would be after both cuts
+    TestFalse( TEXT( "The frame 24 of the board, which plays the first animation cut of the shot, has no previous animation cut" ), BoardSequenceTools::HasPreviousAnimationCut( TestBoard.GetSequencer(), FrameToTick( 24 ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardHasPreviousIsFalseInShotWithoutAnimationTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardHasPreviousAnimationCutIsFalseOnFramePlayingShotWithoutAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardHasPreviousIsFalseInShotWithoutAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The frame 5 of the board is played by the first shot [0, 24), which has no animation: the cuts on the frames 0 and 10 belong to the second shot
+    TestFalse( TEXT( "A frame of the board playing a shot without animation has no previous animation cut, even after the frame of a cut of another shot" ), BoardSequenceTools::HasPreviousAnimationCut( TestBoard.GetSequencer(), FrameToTick( 5 ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardHasNextIsFalseOnTheLastCutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardHasNextAnimationCutIsFalseOnTheLastCutOfTheShotUnderTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardHasNextIsFalseOnTheLastCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The cuts are on the frames 0 and 10 of the shot: the frame 34 of the board is the frame 10 of the shot, which holds the last cut
+    TestFalse( TEXT( "The frame 34 of the board, which plays the last animation cut of the shot, has no next animation cut" ), BoardSequenceTools::HasNextAnimationCut( TestBoard.GetSequencer(), FrameToTick( 34 ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardHasNextIsFalseInShotWithoutAnimationTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardHasNextAnimationCutIsFalseOnFramePlayingShotWithoutAnimation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardHasNextIsFalseInShotWithoutAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The frame 5 of the board is played by the first shot [0, 24), which has no animation: the cuts on the frames 0 and 10 belong to the second shot
+    TestFalse( TEXT( "A frame of the board playing a shot without animation has no next animation cut, even before the frame of a cut of another shot" ), BoardSequenceTools::HasNextAnimationCut( TestBoard.GetSequencer(), FrameToTick( 5 ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardGotoPreviousMovesTheTimeToTheCutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardGotoPreviousAnimationCutMovesTheTimeToTheFrameOfTheBoardPlayingTheCut", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardGotoPreviousMovesTheTimeToTheCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+
+    // The frame 40 of the board is the frame 16 of the shot: the previous cut is on the frame 10 of the shot
+    BoardSequenceTools::GotoPreviousAnimationCut( TestBoard.GetSequencer(), FrameToTick( 40 ) );
+
+    // The frame 10 of the shot is played by the frame 24 + 10 = 34 of the board: 34000 ticks
+    TestEqual( TEXT( "The time goes to the frame 34 of the board, which plays the previous cut of the shot, in ticks" ), TestBoard.GetSequencer()->GetGlobalTime().Time.GetFrame().Value, 34000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardGotoPreviousOnTheFirstCutKeepsTheTimeTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardGotoPreviousAnimationCutOnTheFirstCutOfTheShotKeepsTheTime", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardGotoPreviousOnTheFirstCutKeepsTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+    // The time is not on the asked frame: a cut on the asked frame taken as the previous one would move the time to the frame 24 of the board
+    TestBoard.TestSequencer->GoToFrame( 30 );
+    ISequencer* Sequencer = TestBoard.GetSequencer();
+    if( !TestEqual( TEXT( "The time is on the frame 30 of the board before the tool, in ticks" ), Sequencer->GetGlobalTime().Time.GetFrame().Value, 30000 ) )
+    {
+        return true;
+    }
+
+    // The frame 24 of the board is the frame 0 of the shot, which holds the first cut: there is no previous cut.
+    // Compared without conversion, the frame 24 would be after the cut on the frame 10 of the shot, played by the frame 34 of the board
+    BoardSequenceTools::GotoPreviousAnimationCut( Sequencer, FrameToTick( 24 ) );
+
+    TestEqual( TEXT( "The time stays on the frame 30 of the board when the shot has no previous animation cut, in ticks" ), Sequencer->GetGlobalTime().Time.GetFrame().Value, 30000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutBoardGotoNextOnTheLastCutKeepsTheTimeTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.BoardGotoNextAnimationCutOnTheLastCutOfTheShotKeepsTheTime", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutBoardGotoNextOnTheLastCutKeepsTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+    ISequencer* Sequencer = TestBoard.GetSequencer();
+    if( !TestEqual( TEXT( "The time is on the frame 24 of the board before the tool, in ticks" ), Sequencer->GetGlobalTime().Time.GetFrame().Value, 24000 ) )
+    {
+        return true;
+    }
+
+    // The frame 34 of the board is the frame 10 of the shot, which holds the last cut: there is no next cut.
+    // The time is not on the asked frame: a cut on the asked frame taken as the next one would move the time to the frame 34 of the board
+    BoardSequenceTools::GotoNextAnimationCut( Sequencer, FrameToTick( 34 ) );
+
+    TestEqual( TEXT( "The time stays on the frame 24 of the board when the shot has no next animation cut, in ticks" ), Sequencer->GetGlobalTime().Time.GetFrame().Value, 24000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutShotUnderBoardGotoNextMovesTheTimeToTheCutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.ShotGotoNextAnimationCutInShotFocusedUnderBoardMovesTheTimeToTheFrameOfTheBoard", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutShotUnderBoardGotoNextMovesTheTimeToTheCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The shot is the focused sequence once its section is focused" ), TestBoard.TestSequencer->Focus( *TestBoard.ShotSection ) ) )
+    {
+        return true;
+    }
+
+    // The frame is now the one of the focused shot: the next cut after its frame 6 is on its frame 10
+    ShotSequenceTools::GotoNextAnimationCut( TestBoard.GetSequencer(), FrameToTick( 6 ) );
+
+    // The global time is the one of the root board: the frame 10 of the shot is played by the frame 24 + 10 = 34 of the board, 34000 ticks
+    TestEqual( TEXT( "The global time goes to the frame 34 of the board, which plays the next cut of the focused shot, in ticks" ), TestBoard.GetSequencer()->GetGlobalTime().Time.GetFrame().Value, 34000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutShotUnderBoardGotoPreviousMovesTheTimeToTheCutTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.ShotGotoPreviousAnimationCutInShotFocusedUnderBoardMovesTheTimeToTheFrameOfTheBoard", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsAnimationCutShotUnderBoardGotoPreviousMovesTheTimeToTheCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestAnimationCutBoard TestBoard;
+    if( !TestTrue( TEXT( "The board of the test is built" ), TestBoard.IsBuilt() ) )
+    {
+        return true;
+    }
+    if( !TestTrue( TEXT( "The shot is the focused sequence once its section is focused" ), TestBoard.TestSequencer->Focus( *TestBoard.ShotSection ) ) )
+    {
+        return true;
+    }
+
+    // The frame is now the one of the focused shot: the previous cut before its frame 16 is on its frame 10
+    ShotSequenceTools::GotoPreviousAnimationCut( TestBoard.GetSequencer(), FrameToTick( 16 ) );
+
+    // The global time is the one of the root board: the frame 10 of the shot is played by the frame 24 + 10 = 34 of the board, 34000 ticks
+    TestEqual( TEXT( "The global time goes to the frame 34 of the board, which plays the previous cut of the focused shot, in ticks" ), TestBoard.GetSequencer()->GetGlobalTime().Time.GetFrame().Value, 34000 );
 
     return true;
 }

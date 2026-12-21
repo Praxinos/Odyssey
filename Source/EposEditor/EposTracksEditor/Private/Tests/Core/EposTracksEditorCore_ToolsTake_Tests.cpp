@@ -25,7 +25,7 @@
 // Not tested until decided (Documentation/Tests/EposSuspectedBugs.md):
 // - EPOS-BUG-146: a section which is not a board section given to SwitchTake or to CreateTake;
 // - EPOS-BUG-236: the take switched in a locked section;
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation (the shots of these tests hold no track).
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation (the shots of these tests hold no track).
 // Not tested either:
 // - the refusal of both tools while an animation of the shot is opened in an editor: telling the editor that an asset is opened
 //   (UAssetEditorSubsystem::NotifyAssetOpened) changes the list of the recent assets of the user;
@@ -37,77 +37,6 @@
 
 // Every range below is given in displayed frames: 1 displayed frame = 1000 ticks.
 
-namespace Odyssey
-{
-namespace Epos
-{
-namespace TracksEditorTests
-{
-
-/**
- * A transient test board whose board track holds two shots in a row:
- * the first shot over the frames 0 to 48, the following shot over the frames 48 to 72.
- *
- * The section of the first shot has a second take: a shot of 24 frames, which the section does not play.
- * Like the shots inserted in a board by the editor, the playback range of each shot has the duration of its section;
- * the shots hold no track.
- */
-struct FCoreToolsTakeTestBoard
-{
-    explicit FCoreToolsTakeTestBoard( FTestSequences& Sequences )
-    {
-        Board = Sequences.CreateBoard();
-        FirstShot = CreateShot( Sequences, 48 );
-        TakeShot = CreateShot( Sequences, 24 );
-        Section = Cast<UMovieSceneCinematicBoardSection>( FTestSequences::AddSection( Board, FirstShot, 0, 48 ) );
-        FollowingSection = FTestSequences::AddSection( Board, CreateShot( Sequences, 24 ), 48, 24 );
-        if( Section )
-        {
-            Section->AddTake( FBoardSectionTake( TakeShot ) );
-        }
-    }
-
-    /** Return the message of the error raised when the board of a test is not created. */
-    static const TCHAR* GetNotCreatedMessage()
-    {
-        return TEXT( "One of the two sections of the test board is not created: the test cannot run" );
-    }
-
-    /** Create a transient shot without any track, whose playback range has a duration given in displayed frames. */
-    static UShotSequence* CreateShot( FTestSequences& Sequences, int32 DurationInFrames )
-    {
-        UShotSequence* Shot = Sequences.CreateShot();
-        Shot->Resize( FramesToTicks( DurationInFrames ) );
-
-        return Shot;
-    }
-
-    /** Return true if the two sections of the board are created. */
-    bool IsValid() const
-    {
-        return Section && FollowingSection;
-    }
-
-    /** The board. */
-    UBoardSequence* Board = nullptr;
-
-    /** The shot of 48 frames the first section plays: its first take. */
-    UShotSequence* FirstShot = nullptr;
-
-    /** The shot of 24 frames which is the second take of the first section. */
-    UShotSequence* TakeShot = nullptr;
-
-    /** The first section, over the frames 0 to 48, or null if it is not created. */
-    UMovieSceneCinematicBoardSection* Section = nullptr;
-
-    /** The section following the first one, over the frames 48 to 72, or null if it is not created. */
-    UMovieSceneSubSection* FollowingSection = nullptr;
-};
-
-} // namespace TracksEditorTests
-} // namespace Epos
-} // namespace Odyssey
-
 //---
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsTakeSwitchTakeMakesTheSectionPlayTheTakeTest, "Odyssey.Epos.TracksEditor.ToolsTake.SwitchTakeMakesTheSectionPlayTheSequenceOfTheTake", Odyssey::Epos::TracksEditorTests::TestFlags )
@@ -118,10 +47,10 @@ FEposTracksEditorToolsTakeSwitchTakeMakesTheSectionPlayTheTakeTest::RunTest( con
     using namespace Odyssey::Epos::TracksEditorTests;
 
     FTestSequences Sequences;
-    FCoreToolsTakeTestBoard TestBoard( Sequences );
+    FTestTakeBoard TestBoard( Sequences );
     if( !TestBoard.IsValid() )
     {
-        AddError( FCoreToolsTakeTestBoard::GetNotCreatedMessage() );
+        AddError( FTestTakeBoard::GetNotCreatedMessage() );
         return false;
     }
     FTestEditorWorldScope WorldScope;
@@ -144,10 +73,10 @@ FEposTracksEditorToolsTakeSwitchTakeReturnsThePreviousTakeTest::RunTest( const F
     using namespace Odyssey::Epos::TracksEditorTests;
 
     FTestSequences Sequences;
-    FCoreToolsTakeTestBoard TestBoard( Sequences );
+    FTestTakeBoard TestBoard( Sequences );
     if( !TestBoard.IsValid() )
     {
-        AddError( FCoreToolsTakeTestBoard::GetNotCreatedMessage() );
+        AddError( FTestTakeBoard::GetNotCreatedMessage() );
         return false;
     }
     FTestEditorWorldScope WorldScope;
@@ -173,10 +102,10 @@ FEposTracksEditorToolsTakeSwitchTakeResizesTheSectionTest::RunTest( const FStrin
     using namespace Odyssey::Epos::TracksEditorTests;
 
     FTestSequences Sequences;
-    FCoreToolsTakeTestBoard TestBoard( Sequences );
+    FTestTakeBoard TestBoard( Sequences );
     if( !TestBoard.IsValid() )
     {
-        AddError( FCoreToolsTakeTestBoard::GetNotCreatedMessage() );
+        AddError( FTestTakeBoard::GetNotCreatedMessage() );
         return false;
     }
     FTestEditorWorldScope WorldScope;
@@ -200,10 +129,10 @@ FEposTracksEditorToolsTakeSwitchTakeMovesTheFollowingSectionTest::RunTest( const
     using namespace Odyssey::Epos::TracksEditorTests;
 
     FTestSequences Sequences;
-    FCoreToolsTakeTestBoard TestBoard( Sequences );
+    FTestTakeBoard TestBoard( Sequences );
     if( !TestBoard.IsValid() )
     {
-        AddError( FCoreToolsTakeTestBoard::GetNotCreatedMessage() );
+        AddError( FTestTakeBoard::GetNotCreatedMessage() );
         return false;
     }
     FTestEditorWorldScope WorldScope;
@@ -227,10 +156,10 @@ FEposTracksEditorToolsTakeSwitchTakeRefusesNoTakeTest::RunTest( const FString& P
     using namespace Odyssey::Epos::TracksEditorTests;
 
     FTestSequences Sequences;
-    FCoreToolsTakeTestBoard TestBoard( Sequences );
+    FTestTakeBoard TestBoard( Sequences );
     if( !TestBoard.IsValid() )
     {
-        AddError( FCoreToolsTakeTestBoard::GetNotCreatedMessage() );
+        AddError( FTestTakeBoard::GetNotCreatedMessage() );
         return false;
     }
     FTestEditorWorldScope WorldScope;
@@ -254,10 +183,10 @@ FEposTracksEditorToolsTakeSwitchTakeRefusesTakeWithoutSequenceTest::RunTest( con
     using namespace Odyssey::Epos::TracksEditorTests;
 
     FTestSequences Sequences;
-    FCoreToolsTakeTestBoard TestBoard( Sequences );
+    FTestTakeBoard TestBoard( Sequences );
     if( !TestBoard.IsValid() )
     {
-        AddError( FCoreToolsTakeTestBoard::GetNotCreatedMessage() );
+        AddError( FTestTakeBoard::GetNotCreatedMessage() );
         return false;
     }
     FTestEditorWorldScope WorldScope;
@@ -282,17 +211,17 @@ FEposTracksEditorToolsTakeSwitchTakeRefusesTakeOfAnotherSectionTest::RunTest( co
     using namespace Odyssey::Epos::TracksEditorTests;
 
     FTestSequences Sequences;
-    FCoreToolsTakeTestBoard TestBoard( Sequences );
+    FTestTakeBoard TestBoard( Sequences );
     if( !TestBoard.IsValid() )
     {
-        AddError( FCoreToolsTakeTestBoard::GetNotCreatedMessage() );
+        AddError( FTestTakeBoard::GetNotCreatedMessage() );
         return false;
     }
     FTestEditorWorldScope WorldScope;
     FTestSpawningSequencer TestSequencer( TestBoard.Board );
 
     // A take of a shot of 12 frames which was never added to the takes of the section
-    const FBoardSectionTake UnknownTake( FCoreToolsTakeTestBoard::CreateShot( Sequences, 12 ) );
+    const FBoardSectionTake UnknownTake( FTestTakeBoard::CreateShot( Sequences, 12 ) );
 
     const FBoardSectionTake* PreviousTake = BoardSequenceTools::SwitchTake( TestSequencer.Sequencer.Get(), *TestBoard.Section, &UnknownTake );
 
@@ -315,7 +244,7 @@ FEposTracksEditorToolsTakeCreateTakeRefusesSectionPlayingBoardTest::RunTest( con
     FTestSequences Sequences;
     UBoardSequence* RootBoard = Sequences.CreateBoard();
     UBoardSequence* NestedBoard = Sequences.CreateBoard();
-    FTestSequences::AddSection( NestedBoard, FCoreToolsTakeTestBoard::CreateShot( Sequences, 24 ), 0, 24 );
+    FTestSequences::AddSection( NestedBoard, FTestTakeBoard::CreateShot( Sequences, 24 ), 0, 24 );
     UMovieSceneCinematicBoardSection* NestedBoardSection = Cast<UMovieSceneCinematicBoardSection>( FTestSequences::AddSection( RootBoard, NestedBoard, 0, 24 ) );
     if( !NestedBoardSection )
     {

@@ -27,6 +27,9 @@ public:
 
     virtual FReply OnMouseButtonDoubleClick( const FGeometry& InMyGeometry, const FPointerEvent& InMouseEvent ) override;
 
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
+
 protected:
     FText           GetNoteText() const;
     void            OnNoteTextCommited( const FText& iText, ETextCommit::Type CommitType );

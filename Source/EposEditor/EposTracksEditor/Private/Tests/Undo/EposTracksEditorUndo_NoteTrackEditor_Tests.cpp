@@ -1,30 +1,41 @@
 // IDDN.FR.001.060015.015.S.X.2019.000.00000
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
-// Tests of the undo and of the redo of a note added by the editor of the note track (FNoteTrackEditor::HandleAssetAdded).
+// Tests of the undo and of the redo of a note added by the editor of the note track (FNoteTrackEditor::HandleAssetAdded),
+// of the undo of the note track added by its menu entry, and of the undo of a text committed in the content of a note section
+// (SNoteSectionContent). The handlers which are not public are reached through the classes FTest of Tests/Access.
 //
 // Unlike the Core tests of the editor of the note track, these tests undo or redo the transaction the editor opens:
 // they are in the Undo folder, and their names hold Undo.
 //
-// The tests open no transaction themselves: the transaction undone is the one opened by the editor of the note track.
+// The tests open no transaction themselves: the transaction undone is the one opened by the tested code.
 
 #include "Containers/Array.h"
 #include "Editor.h"
 #include "ISequencer.h"
 #include "ISequencerTrackEditor.h"
+#include "Internationalization/Text.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Guid.h"
 #include "MovieScene.h"
 #include "MovieSceneSection.h"
 #include "Templates/Casts.h"
 #include "Templates/SharedPointer.h"
+#include "Types/SlateEnums.h"
+#include "UObject/ObjectMacros.h"
+#include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
+#include "Widgets/DeclarativeSyntaxSupport.h"
 
 #include "NoteTrack/MovieSceneNoteSection.h"
 #include "NoteTrack/MovieSceneNoteTrack.h"
+#include "NoteTrack/NoteSection.h"
 #include "NoteTrack/NoteTrackEditor.h"
+#include "NoteTrack/SNoteSectionContent.h"
 #include "Shot/ShotSequence.h"
 #include "StoryNote.h"
+#include "Tests/Access/EposTracksEditorTestAccess_NoteSectionContent.h"
+#include "Tests/Access/EposTracksEditorTestAccess_NoteTrackEditor.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 #include "Tests/EposTracksEditorUndoTestUtils.h"
 
@@ -38,7 +49,8 @@
 //
 // Not tested either:
 // - the undo of a note attached to an object binding (see the Core tests of this category);
-// - the undo of a renamed note (SNoteSectionContent::OnNoteTextCommited is not reachable).
+// - the undo of the note typed in the text box of the outliner (FNoteTrackEditor::OnNoteTextCommited): it creates the asset of the note,
+//   which the undo does not delete.
 
 // The track editor tested is an instance created by its factory on the Sequencer of the test, like the Sequencer creates its own one.
 //
@@ -135,6 +147,66 @@ FEposTracksEditorNoteTrackEditorRedoOfAddedNoteRestoresSectionTest::RunTest( con
             }
         }
     }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteTrackEditorUndoOfAddNoteTrackMenuEntryRemovesTrackTest, "Odyssey.Epos.TracksEditor.NoteTrackEditor.Undo.UndoOfAddNoteTrackMenuEntryRemovesAddedNoteTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteTrackEditorUndoOfAddNoteTrackMenuEntryRemovesTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot();
+    Shot->Resize( FramesToTicks( 48 ) );
+    FTestTransactions Transactions;
+    FTestSpawningSequencer TestSequencer( Shot );
+    const TSharedRef<FNoteTrackEditor> TrackEditor = MakeShared<FNoteTrackEditor>( TestSequencer.Sequencer.ToSharedRef() );
+    FNoteTrackEditor::FTest::HandleAddNoteTrackMenuEntryExecute( *TrackEditor );
+    TestEqual( TEXT( "The focused shot has 1 note track before the undo" ), FindTestNoteTracks( Shot ).Num(), 1 );
+
+    TestTrue( TEXT( "The execution of the menu entry Note Track is undone" ), GEditor->UndoTransaction() );
+
+    TestEqual( TEXT( "The focused shot, which had no note track, has none once the execution of the menu entry Note Track is undone" ), FindTestNoteTracks( Shot ).Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorNoteSectionContentUndoOfCommittedTextRestoresPreviousTextTest, "Odyssey.Epos.TracksEditor.NoteSectionContent.Undo.UndoOfTextCommittedWithEnterRestoresPreviousTextOfNote", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorNoteSectionContentUndoOfCommittedTextRestoresPreviousTextTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UMovieSceneNoteTrack* Track = nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, Track );
+    // Transactional like the notes created by the factory of the notes: a note which is not is saved by no transaction
+    UStoryNote* Note = NewObject<UStoryNote>( GetTransientPackage(), NAME_None, RF_Transactional );
+    Note->Text = TEXT( "Remember the umbrella" );
+    UMovieSceneSection* Section = Track ? Track->AddNewNote( Note, FrameToTick( 0 ), FramesToTicks( 48 ) ) : nullptr;
+    if( !Section )
+    {
+        AddError( TEXT( "The note section is not created in the note track of the test shot: the test cannot run" ) );
+        return false;
+    }
+    FTestTransactions Transactions;
+    FTestSpawningSequencer TestSequencer( Shot );
+    const TSharedRef<FNoteSection> NoteSection = MakeShared<FNoteSection>( *Section, TWeakPtr<ISequencer>( TestSequencer.Sequencer ) );
+    const TSharedRef<SNoteSectionContent> Content = SNew( SNoteSectionContent, NoteSection );
+    SNoteSectionContent::FTest::OnNoteTextCommited( *Content, FText::FromString( TEXT( "Bring the raincoat" ) ), ETextCommit::OnEnter );
+    TestEqual( TEXT( "The note has the committed text before the undo" ), Note->Text, FString( TEXT( "Bring the raincoat" ) ) );
+
+    TestTrue( TEXT( "The commit of the text of the note is undone" ), GEditor->UndoTransaction() );
+
+    TestEqual( TEXT( "The note has its previous text once the commit of another text is undone" ), Note->Text, FString( TEXT( "Remember the umbrella" ) ) );
 
     return true;
 }

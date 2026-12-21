@@ -3,6 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "Channels/MovieSceneBoolChannel.h"
 #include "Channels/MovieSceneChannel.h"
 #include "Channels/MovieSceneChannelData.h"
 #include "Channels/MovieSceneChannelEditorData.h"
@@ -13,6 +14,7 @@
 #include "Containers/ArrayView.h"
 #include "Containers/Map.h"
 #include "Curves/KeyHandle.h"
+#include "ISequencerModule.h"
 #include "MVVM/Views/KeyDrawParams.h"
 #include "Math/Color.h"
 #include "Math/Range.h"
@@ -20,6 +22,7 @@
 #include "Misc/FrameRate.h"
 #include "Misc/FrameTime.h"
 #include "Misc/Optional.h"
+#include "Modules/ModuleManager.h"
 #include "MovieSceneSection.h"
 #include "Sections/MovieSceneFloatSection.h"
 #include "Styling/AppStyle.h"
@@ -31,6 +34,7 @@
 
 #include "CinematicBoardTrack/MetaChannelProxy.h"
 #include "EposSequenceHelpers.h"
+#include "Tests/Access/EposTracksEditorTestAccess_MetaChannel.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -41,6 +45,9 @@
 // - EPOS-BUG-157: a move of an empty meta channel, a move with an empty range;
 // - EPOS-BUG-158: the end of the range of a move when the keys have an offset to the moved time
 //   (only a key without offset is moved against the end of a range here), a range shorter than the span of the moved keys.
+//
+// Not tested: the channel editor searched for a channel type which has none. The Sequencer module reports it with an ensure
+// (ISequencerModule::FindChannelEditorInterface), which fails an automation test.
 //
 // The times of these tests are ticks: the channels have no sequence. Only the snap of a move uses a tick resolution and a display rate.
 
@@ -1080,6 +1087,84 @@ FEposTracksEditorMetaChannelMoveShiftsTheLaterKeysOfAMetaChannelCreatedBeyondATi
         TestEqual( TEXT( "The key at the tick 3000 moved to the tick 3500 is at the tick 3500" ), KeyTicks[1], 3500 );
         TestEqual( TEXT( "The key at the tick 5000, after the key moved by 500 ticks, is at the tick 5500" ), KeyTicks[2], 5500 );
     }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorMetaChannelFindChannelEditorInterfaceGivesTheEditorOfTheChannelTypeTest, "Odyssey.Epos.TracksEditor.MetaChannel.FindChannelEditorInterfaceGivesTheEditorOfTheChannelType", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorMetaChannelFindChannelEditorInterfaceGivesTheEditorOfTheChannelTypeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    // The editor is searched from the type named by the handle only: the handle needs no channel
+    const FName BoolChannelTypeName = FMovieSceneBoolChannel::StaticStruct()->GetFName();
+    const FMovieSceneChannelHandle BoolChannelHandle( TWeakPtr<FMovieSceneChannelProxy>(), BoolChannelTypeName, 0 );
+    const ISequencerModule& SequencerModule = FModuleManager::LoadModuleChecked<ISequencerModule>( "Sequencer" );
+    const ISequencerChannelInterface* BoolChannelEditor = SequencerModule.FindChannelEditorInterface( BoolChannelTypeName );
+    if( !TestNotNull( TEXT( "The Sequencer module has a channel editor for the bool channels" ), BoolChannelEditor ) )
+    {
+        return false;
+    }
+    const FMetaChannel MetaChannel( FFrameNumber( 0 ) );
+
+    const ISequencerChannelInterface* FoundChannelEditor = FMetaChannel::FTest::FindChannelEditorInterface( MetaChannel, BoolChannelHandle );
+
+    TestTrue( TEXT( "The channel editor found for the handle of a bool channel is the one the Sequencer module has for the bool channels" ), FoundChannelEditor == BoolChannelEditor );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorMetaChannelFindFirstChannelEditorInterfaceIsNullWithoutMetaKeyTest, "Odyssey.Epos.TracksEditor.MetaChannel.FindFirstChannelEditorInterfaceIsNullWithoutMetaKey", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorMetaChannelFindFirstChannelEditorInterfaceIsNullWithoutMetaKeyTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    const FMetaChannel MetaChannel( FFrameNumber( 0 ) );
+
+    const ISequencerChannelInterface* FoundChannelEditor = FMetaChannel::FTest::FindFirstChannelEditorInterface( MetaChannel );
+
+    TestNull( TEXT( "A meta channel without meta key has no channel editor" ), FoundChannelEditor );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorMetaChannelFindFirstChannelEditorInterfaceGivesTheEditorOfTheSubKeyChannelsTest, "Odyssey.Epos.TracksEditor.MetaChannel.FindFirstChannelEditorInterfaceGivesTheEditorOfTheSubKeyChannels", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorMetaChannelFindFirstChannelEditorInterfaceGivesTheEditorOfTheSubKeyChannelsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FMetaChannelTestSection Section;
+    Section.AddChannel().AddLinearKey( FFrameNumber( 2000 ), 0.f );
+    FChannelProxyBySectionMap ChannelProxyMap;
+    Section.AddProxyTo( ChannelProxyMap );
+    FMetaChannel MetaChannel( FFrameNumber( 0 ) );
+    MetaChannel.Build( ChannelProxyMap );
+    if( !TestEqual( TEXT( "A float channel with a key at the tick 2000 gives 1 meta key" ), MetaChannel.NumMetaKeys(), 1 ) )
+    {
+        return false;
+    }
+    const ISequencerModule& SequencerModule = FModuleManager::LoadModuleChecked<ISequencerModule>( "Sequencer" );
+    const ISequencerChannelInterface* FloatChannelEditor = SequencerModule.FindChannelEditorInterface( FMovieSceneFloatChannel::StaticStruct()->GetFName() );
+    if( !TestNotNull( TEXT( "The Sequencer module has a channel editor for the float channels" ), FloatChannelEditor ) )
+    {
+        return false;
+    }
+
+    const ISequencerChannelInterface* FoundChannelEditor = FMetaChannel::FTest::FindFirstChannelEditorInterface( MetaChannel );
+
+    TestTrue( TEXT( "The channel editor of a meta channel whose sub key is a key of a float channel is the one the Sequencer module has for the float channels" ), FoundChannelEditor == FloatChannelEditor );
 
     return true;
 }

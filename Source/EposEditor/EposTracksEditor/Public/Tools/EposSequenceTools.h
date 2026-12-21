@@ -699,6 +699,9 @@ public:
     static void StepToNextShot( ISequencer* iSequencer );
     static void StepToPreviousShot( ISequencer* iSequencer );
 
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
+
 private:
     static void StepToNextShot( ISequencer& iSequencer, UMovieSceneSequence* iSequence, FMovieSceneSequenceIDRef iSequenceID );
     static void StepToPreviousShot( ISequencer& iSequencer, UMovieSceneSequence* iSequence, FMovieSceneSequenceIDRef iSequenceID );

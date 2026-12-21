@@ -54,7 +54,7 @@
 // - EPOS-BUG-145: DeleteOpacity and SetOpacity when one of the given keys is not valid (every key given here is valid);
 // - EPOS-BUG-148: the overload of BoardSequenceTools::CreateOpacity taking a time instead of a section, over a section playing a board
 //   (it is only tested over a section playing a shot);
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation (the animations of the shots of the board
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation (the animations of the shots of the board
 //   are bindings without actor and without timeline track);
 // - EPOS-BUG-214: DeleteOpacity and SetOpacity with a channel which is not a float channel;
 // - EPOS-BUG-217: the creation of the opacity parameter in a material section with an end (the material sections of these tests have no end).

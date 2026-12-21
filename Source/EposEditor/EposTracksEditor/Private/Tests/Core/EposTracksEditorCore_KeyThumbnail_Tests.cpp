@@ -26,6 +26,7 @@
 #include "KeyThumbnail/KeyThumbnailSection.h"
 #include "KeyThumbnail/TrackEditorKeyThumbnail.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposTracksEditorTestAccess_TrackEditorKeyThumbnailCache.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -702,6 +703,54 @@ FEposTracksEditorKeyThumbnailCacheScrollingKeepsTheSingleThumbnailTest::RunTest(
     if( TestEqual( TEXT( "A section with a single reference frame still has 1 thumbnail after the view moved" ), Thumbnails.Num(), 1 ) )
     {
         TestTrue( TEXT( "The single thumbnail is not made again when only the view moves" ), Thumbnails[0] == PreviousThumbnails[0] );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorKeyThumbnailCacheDataKeepsAKeyAtTheEndOfTheBoundaryTest, "Odyssey.Epos.TracksEditor.KeyThumbnail.CacheDataKeepsAKeyAtTheEndOfTheBoundary", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorKeyThumbnailCacheDataKeepsAKeyAtTheEndOfTheBoundaryTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FKeyThumbnailTestCache Fixture;
+    Fixture.Update( TRange<double>( 0., 16. ), TRange<double>( 0., 16. ), { 2., 8., 12. }, 128, 1. );
+
+    // The boundary from 4 s to 8 s does not contain its end, 8 s
+    const TArray<FTrackEditorKeyThumbnailCache::FTest::FThumbnailData> Data = FTrackEditorKeyThumbnailCache::FTest::GenerateData( Fixture.Cache, TRange<double>( 4., 8. ) );
+
+    if( TestEqual( TEXT( "The data of a cache with 3 keys have 3 entries" ), Data.Num(), 3 ) )
+    {
+        TestFalse( TEXT( "The key at 8 s, right at the end of the boundary from 4 s to 8 s, is not marked as removed" ), Data[1].mRemoved );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorKeyThumbnailCacheDataMarksEveryKeyAsRemovedForAnEmptyBoundaryTest, "Odyssey.Epos.TracksEditor.KeyThumbnail.CacheDataMarksEveryKeyAsRemovedForAnEmptyBoundary", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorKeyThumbnailCacheDataMarksEveryKeyAsRemovedForAnEmptyBoundaryTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FKeyThumbnailTestCache Fixture;
+    Fixture.Update( TRange<double>( 0., 16. ), TRange<double>( 0., 16. ), { 2., 6., 12. }, 128, 1. );
+
+    // A boundary holding no time; no key is at 0 s, the value of both bounds of this empty range
+    const TArray<FTrackEditorKeyThumbnailCache::FTest::FThumbnailData> Data = FTrackEditorKeyThumbnailCache::FTest::GenerateData( Fixture.Cache, TRange<double>::Empty() );
+
+    if( TestEqual( TEXT( "The data of a cache with 3 keys have 3 entries, even for an empty boundary" ), Data.Num(), 3 ) )
+    {
+        TestTrue( TEXT( "The first key is marked as removed for an empty boundary" ), Data[0].mRemoved );
+        TestTrue( TEXT( "The second key is marked as removed for an empty boundary" ), Data[1].mRemoved );
+        TestTrue( TEXT( "The third key is marked as removed for an empty boundary" ), Data[2].mRemoved );
     }
 
     return true;

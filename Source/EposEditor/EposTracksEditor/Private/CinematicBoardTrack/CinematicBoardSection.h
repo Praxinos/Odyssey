@@ -36,6 +36,9 @@ public:
     /** Virtual destructor. */
     virtual ~FCinematicBoardSection();
 
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
+
 public:
     virtual void AddReferencedObjects( FReferenceCollector& Collector ) override;
     virtual FString GetReferencerName() const override;

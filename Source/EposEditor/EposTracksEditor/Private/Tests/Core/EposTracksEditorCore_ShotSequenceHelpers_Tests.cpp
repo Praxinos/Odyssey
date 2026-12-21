@@ -61,14 +61,14 @@
 // - EPOS-BUG-019: the order of the camera transform times when several channels are keyed at different times (the tests key one channel, or one time);
 // - EPOS-BUG-020: the opacity channels exposed outside the editor;
 // - EPOS-BUG-150: GetAnimationSpawned called without sequence (every lookup of a spawnable gives its shot here);
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation (the animation actor created under a board has its animation);
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation (the animation actor created under a board has its animation);
 // - EPOS-BUG-213: which binding wins when a shot holds several cameras, and the order of the animation bindings (the shots with spawnables hold one camera and one animation).
 // The lookups of the spawned actors and of their templates are tested with possessables (FTestBareSequencer), then with real spawnables
 // (FTestSpawningSequencer): spawned in a root shot, and not spawned in a shot of a board while the time is in another shot.
 // Not tested either:
 // - a spawnable with several binding references, and the lookups of the bindings (GetCameraBinding, GetAnimationBindings) of spawnables which are not spawned:
 //   they are only used here to prepare the tests;
-// - under a board, an animation holding a cell: the thumbnail of its timeline cannot be built without rendering, and the editor crashes (see FTestSpawningSequencer);
+// - under a board, an animation holding a cell: not tested yet here. It crashed the editor run without rendering before the commit 2c604d41d (EPOS-BUG-343, see FTestSpawningSequencer);
 // - the creation of the material track by FindOrCreateMaterialParameterTrackAndSections, which needs the binding of the component known by the player;
 // - ConvertToOpacityKey with a channel which is not a float channel: the engine asserts on the cast of the handle before the function can answer.
 
@@ -416,7 +416,7 @@ struct FTestShotSequenceHelpersSpawnedShot
  * The first shot holds one spawnable camera and one spawnable animation actor created by the tools of the boards.
  * The time is then moved to the frame 60, inside the second shot: the spawnables of the first shot are not spawned anymore.
  *
- * The animation holds no cell: see the known crashes of FTestSpawningSequencer.
+ * The animation holds no cell: it was the only kind allowed under a board before the commit 2c604d41d (see FTestSpawningSequencer).
  * The settings read by the tools, the world of the editor and the current viewport are isolated, and restored on destruction.
  * Check GetSetupError() before using it.
  */

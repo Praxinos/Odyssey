@@ -66,6 +66,9 @@ public:
     /** Create a new meta channel with all meta keys at the given time and beyond of the current meta channel */
     virtual TSharedPtr<FMetaChannel> CreateFromTimeAndBeyond( const FFrameTime& iTime, const FFrameNumber& iTolerance ) const;
 
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
+
 protected:
     /** Build all the sub keys */
     virtual void BuildSubKeys( const FChannelProxyBySectionMap& iChannelProxyMap );

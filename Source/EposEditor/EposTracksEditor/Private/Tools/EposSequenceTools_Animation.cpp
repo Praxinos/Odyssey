@@ -1244,3 +1244,36 @@ ShotSequenceTools::SelectMultiAnimation( ISequencer& iSequencer, UMovieSceneSubS
 //---
 
 #undef LOCTEXT_NAMESPACE
+
+//---
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposTracksEditorTestAccess_CppOnly.h"
+
+// Wrappers giving the automation tests access to the functions which exist only in this file.
+
+namespace Odyssey
+{
+namespace Epos
+{
+namespace TracksEditorTests
+{
+
+FVector
+CallFindNextFreeAnimationLocation( UWorld* World, FVector AnimationLocation, FVector CameraLocation )
+{
+    return ::FindNextFreeAnimationLocation( World, AnimationLocation, CameraLocation );
+}
+
+TArray<FGuid>
+CallGetSubBindings( UMovieScene* MovieScene, FGuid AnimationBinding )
+{
+    return ::GetSubBindings( MovieScene, AnimationBinding );
+}
+
+} // namespace TracksEditorTests
+} // namespace Epos
+} // namespace Odyssey
+
+#endif // WITH_DEV_AUTOMATION_TESTS

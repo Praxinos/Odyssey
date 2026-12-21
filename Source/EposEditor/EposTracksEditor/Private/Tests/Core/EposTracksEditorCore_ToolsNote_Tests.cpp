@@ -48,48 +48,6 @@ namespace Epos
 namespace TracksEditorTests
 {
 
-/** Create a transient test shot of 48 frames holding an empty note track; the track is null if it is not created. */
-static UShotSequence*
-CreateToolsNoteCoreShot( FTestSequences& Sequences, ETestSequenceKind Kind, UMovieSceneNoteTrack*& OutNoteTrack )
-{
-    UShotSequence* Shot = Sequences.CreateShot( Kind );
-    Shot->Resize( FramesToTicks( 48 ) );
-    OutNoteTrack = Shot->GetMovieScene()->AddTrack<UMovieSceneNoteTrack>();
-
-    return Shot;
-}
-
-/**
- * Add to a note track a section holding a new transient note.
- *
- * @param NoteTrack         The note track receiving the section.
- * @param StartFrame        The first displayed frame of the new section.
- * @param DurationInFrames  The duration of the new section, in displayed frames.
- * @return                  The new section, or null if it is not created.
- */
-static UMovieSceneSection*
-AddToolsNoteCoreNote( UMovieSceneNoteTrack* NoteTrack, int32 StartFrame, int32 DurationInFrames )
-{
-    return NoteTrack->AddNewNote( NewObject<UStoryNote>(), FrameToTick( StartFrame ), FramesToTicks( DurationInFrames ) );
-}
-
-/** Return the number of note tracks of the movie scene of a sequence. */
-static int32
-CountToolsNoteCoreNoteTracks( const UMovieSceneSequence* Sequence )
-{
-    int32 NoteTrackCount = 0;
-    const TArray<UMovieSceneTrack*>& Tracks = Sequence->GetMovieScene()->GetTracks();
-    for( const UMovieSceneTrack* Track : Tracks )
-    {
-        if( Cast<UMovieSceneNoteTrack>( Track ) )
-        {
-            NoteTrackCount++;
-        }
-    }
-
-    return NoteTrackCount;
-}
-
 /** Return the message of the error raised when the note track of a test, or one of its notes, is not created. */
 static const TCHAR*
 GetToolsNoteCoreNotCreatedMessage()
@@ -112,9 +70,9 @@ FEposTracksEditorToolsNoteDeleteNoteRemovesTheSectionOfTheNoteTest::RunTest( con
 
     FTestSequences Sequences;
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::Transient, NoteTrack );
-    UMovieSceneSection* DeletedSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 0, 24 ) : nullptr;
-    UMovieSceneSection* KeptSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 24, 24 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, NoteTrack );
+    UMovieSceneSection* DeletedSection = NoteTrack ? AddTestNote( NoteTrack, 0, 24 ) : nullptr;
+    UMovieSceneSection* KeptSection = NoteTrack ? AddTestNote( NoteTrack, 24, 24 ) : nullptr;
     if( !DeletedSection || !KeptSection )
     {
         AddError( GetToolsNoteCoreNotCreatedMessage() );
@@ -141,9 +99,9 @@ FEposTracksEditorToolsNoteDeleteNoteKeepsTheOtherNoteOfTheTrackTest::RunTest( co
 
     FTestSequences Sequences;
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::Transient, NoteTrack );
-    UMovieSceneSection* DeletedSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 0, 24 ) : nullptr;
-    UMovieSceneSection* KeptSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 24, 24 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, NoteTrack );
+    UMovieSceneSection* DeletedSection = NoteTrack ? AddTestNote( NoteTrack, 0, 24 ) : nullptr;
+    UMovieSceneSection* KeptSection = NoteTrack ? AddTestNote( NoteTrack, 24, 24 ) : nullptr;
     if( !DeletedSection || !KeptSection )
     {
         AddError( GetToolsNoteCoreNotCreatedMessage() );
@@ -154,7 +112,7 @@ FEposTracksEditorToolsNoteDeleteNoteKeepsTheOtherNoteOfTheTrackTest::RunTest( co
 
     ShotSequenceTools::DeleteNote( TestSequencer.Sequencer.Get(), TWeakObjectPtr<UMovieSceneSection>( DeletedSection ) );
 
-    TestEqual( TEXT( "The shot still has its note track, once 1 of its 2 notes is deleted" ), CountToolsNoteCoreNoteTracks( Shot ), 1 );
+    TestEqual( TEXT( "The shot still has its note track, once 1 of its 2 notes is deleted" ), FindTestNoteTracks( Shot ).Num(), 1 );
     const TArray<UMovieSceneSection*>& NoteSections = NoteTrack->GetAllSections();
     if( TestEqual( TEXT( "The note track holds 1 section, once 1 of its 2 notes is deleted" ), NoteSections.Num(), 1 ) )
     {
@@ -175,8 +133,8 @@ FEposTracksEditorToolsNoteDeleteNoteOfLastNoteRemovesTheTrackTest::RunTest( cons
 
     FTestSequences Sequences;
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::Transient, NoteTrack );
-    UMovieSceneSection* NoteSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 0, 48 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, NoteTrack );
+    UMovieSceneSection* NoteSection = NoteTrack ? AddTestNote( NoteTrack, 0, 48 ) : nullptr;
     if( !NoteSection )
     {
         AddError( GetToolsNoteCoreNotCreatedMessage() );
@@ -187,7 +145,7 @@ FEposTracksEditorToolsNoteDeleteNoteOfLastNoteRemovesTheTrackTest::RunTest( cons
 
     ShotSequenceTools::DeleteNote( TestSequencer.Sequencer.Get(), TWeakObjectPtr<UMovieSceneSection>( NoteSection ) );
 
-    TestEqual( TEXT( "The shot has no note track anymore, once the only note of its note track is deleted" ), CountToolsNoteCoreNoteTracks( Shot ), 0 );
+    TestEqual( TEXT( "The shot has no note track anymore, once the only note of its note track is deleted" ), FindTestNoteTracks( Shot ).Num(), 0 );
 
     return true;
 }
@@ -203,8 +161,8 @@ FEposTracksEditorToolsNoteDeleteNoteWithoutSectionKeepsTheNotesTest::RunTest( co
 
     FTestSequences Sequences;
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::Transient, NoteTrack );
-    UMovieSceneSection* NoteSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 0, 48 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, NoteTrack );
+    UMovieSceneSection* NoteSection = NoteTrack ? AddTestNote( NoteTrack, 0, 48 ) : nullptr;
     if( !NoteSection )
     {
         AddError( GetToolsNoteCoreNotCreatedMessage() );
@@ -216,7 +174,7 @@ FEposTracksEditorToolsNoteDeleteNoteWithoutSectionKeepsTheNotesTest::RunTest( co
     // The section of a note destroyed since it was listed: its weak pointer is not valid anymore
     ShotSequenceTools::DeleteNote( TestSequencer.Sequencer.Get(), TWeakObjectPtr<UMovieSceneSection>() );
 
-    TestEqual( TEXT( "The shot still has its note track, once a note section which does not exist anymore is deleted" ), CountToolsNoteCoreNoteTracks( Shot ), 1 );
+    TestEqual( TEXT( "The shot still has its note track, once a note section which does not exist anymore is deleted" ), FindTestNoteTracks( Shot ).Num(), 1 );
     TestEqual( TEXT( "The note track still holds its 1 section, once a note section which does not exist anymore is deleted" ), NoteTrack->GetAllSections().Num(), 1 );
 
     return true;
@@ -234,8 +192,8 @@ FEposTracksEditorToolsNoteBoardDeleteNoteRemovesTheNoteOfTheShotOfTheSectionTest
     FTestSequences Sequences;
     UBoardSequence* Board = Sequences.CreateBoard( ETestSequenceKind::InMemoryAsset );
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::InMemoryAsset, NoteTrack );
-    UMovieSceneSection* NoteSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 0, 48 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::InMemoryAsset, NoteTrack );
+    UMovieSceneSection* NoteSection = NoteTrack ? AddTestNote( NoteTrack, 0, 48 ) : nullptr;
     UMovieSceneSubSection* ShotSection = FTestSequences::AddSection( Board, Shot, 0, 48 );
     if( !NoteSection || !ShotSection )
     {
@@ -248,7 +206,7 @@ FEposTracksEditorToolsNoteBoardDeleteNoteRemovesTheNoteOfTheShotOfTheSectionTest
     // The board is the focused sequence: the note is the one of the shot played by the given section of the board
     BoardSequenceTools::DeleteNote( TestSequencer.Sequencer.Get(), *ShotSection, TWeakObjectPtr<UMovieSceneSection>( NoteSection ) );
 
-    TestEqual( TEXT( "The shot of the section has no note track anymore, once its only note is deleted from the board" ), CountToolsNoteCoreNoteTracks( Shot ), 0 );
+    TestEqual( TEXT( "The shot of the section has no note track anymore, once its only note is deleted from the board" ), FindTestNoteTracks( Shot ).Num(), 0 );
 
     return true;
 }
@@ -265,8 +223,8 @@ FEposTracksEditorToolsNoteGetAllNotesListsTheNotesOfTheFocusedSequenceTest::RunT
     FTestSequences Sequences;
     UBoardSequence* Board = Sequences.CreateBoard( ETestSequenceKind::InMemoryAsset );
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::InMemoryAsset, NoteTrack );
-    UMovieSceneSection* NoteSection = NoteTrack ? AddToolsNoteCoreNote( NoteTrack, 0, 48 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::InMemoryAsset, NoteTrack );
+    UMovieSceneSection* NoteSection = NoteTrack ? AddTestNote( NoteTrack, 0, 48 ) : nullptr;
     UMovieSceneSubSection* ShotSection = FTestSequences::AddSection( Board, Shot, 0, 48 );
     if( !NoteSection || !ShotSection )
     {
@@ -304,11 +262,11 @@ FEposTracksEditorToolsNoteBoardGetAllNotesListsTheNotesOfTheShotOfTheSectionTest
     FTestSequences Sequences;
     UBoardSequence* Board = Sequences.CreateBoard( ETestSequenceKind::InMemoryAsset );
     UMovieSceneNoteTrack* FirstNoteTrack = nullptr;
-    UShotSequence* FirstShot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::InMemoryAsset, FirstNoteTrack );
+    UShotSequence* FirstShot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::InMemoryAsset, FirstNoteTrack );
     UMovieSceneNoteTrack* SecondNoteTrack = nullptr;
-    UShotSequence* SecondShot = CreateToolsNoteCoreShot( Sequences, ETestSequenceKind::InMemoryAsset, SecondNoteTrack );
-    UMovieSceneSection* FirstNoteSection = FirstNoteTrack ? AddToolsNoteCoreNote( FirstNoteTrack, 0, 48 ) : nullptr;
-    UMovieSceneSection* SecondNoteSection = SecondNoteTrack ? AddToolsNoteCoreNote( SecondNoteTrack, 0, 48 ) : nullptr;
+    UShotSequence* SecondShot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::InMemoryAsset, SecondNoteTrack );
+    UMovieSceneSection* FirstNoteSection = FirstNoteTrack ? AddTestNote( FirstNoteTrack, 0, 48 ) : nullptr;
+    UMovieSceneSection* SecondNoteSection = SecondNoteTrack ? AddTestNote( SecondNoteTrack, 0, 48 ) : nullptr;
     UMovieSceneSubSection* FirstShotSection = FTestSequences::AddSection( Board, FirstShot, 0, 48 );
     UMovieSceneSubSection* SecondShotSection = FTestSequences::AddSection( Board, SecondShot, 48, 48 );
     if( !FirstNoteSection || !SecondNoteSection || !FirstShotSection || !SecondShotSection )

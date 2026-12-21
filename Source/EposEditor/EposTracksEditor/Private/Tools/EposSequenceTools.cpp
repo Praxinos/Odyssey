@@ -1038,3 +1038,36 @@ ShotSequenceTools::FitActorToCameraView( AActor* ioActor, const ACineCameraActor
 }
 
 #undef LOCTEXT_NAMESPACE
+
+//---
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposTracksEditorTestAccess_CppOnly.h"
+
+// Wrappers giving the automation tests access to the functions which exist only in this file.
+
+namespace Odyssey
+{
+namespace Epos
+{
+namespace TracksEditorTests
+{
+
+float
+CallUnwindChannel( const float& OldValue, float NewValue )
+{
+    return ::UnwindChannel( OldValue, NewValue );
+}
+
+FRotator
+CallUnwindRotator( const FRotator& Old, const FRotator& New )
+{
+    return ::UnwindRotator( Old, New );
+}
+
+} // namespace TracksEditorTests
+} // namespace Epos
+} // namespace Odyssey
+
+#endif // WITH_DEV_AUTOMATION_TESTS

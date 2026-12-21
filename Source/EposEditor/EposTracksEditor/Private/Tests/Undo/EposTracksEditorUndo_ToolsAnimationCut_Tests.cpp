@@ -6,11 +6,12 @@
 // Not tested until decided (Documentation/Tests/EposSuspectedBugs.md):
 // - EPOS-BUG-144: a cut on an animation layer without cell;
 // - EPOS-BUG-148: the overloads of BoardSequenceTools::CreateAnimationCut taking a time instead of a section, on a nested board;
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation.
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation.
 //
-// Not tested either:
-// - under a board, an animation holding a cell (a cut is a key of its timeline): the thumbnail of the key cannot be built without rendering,
-//   and the editor crashes (see FTestSpawningSequencer). So the cut is created on a root shot only.
+// Not tested:
+// - the undo of a cut created under a board (BoardSequenceTools::CreateAnimationCut): the cut is created on a root shot only. The board tool opens
+//   no transaction of its own: it converts the frame, then calls the tool of the shot, whose transaction is the one tested here. The conversion is
+//   tested in EposTracksEditorCore_ToolsAnimationCut_Tests.cpp (FTestAnimationCutBoard, possible since the commit 2c604d41d, EPOS-BUG-343).
 
 #include "Editor.h"
 #include "IMovieScenePlayer.h"
@@ -19,7 +20,6 @@
 #include "Misc/FrameNumber.h"
 #include "Misc/Guid.h"
 #include "MovieSceneSequenceID.h"
-#include "Templates/UniquePtr.h"
 
 #include "EposSequenceHelpers.h"
 #include "OdysseyAnimation.h"
@@ -33,111 +33,6 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-namespace Odyssey
-{
-namespace Epos
-{
-namespace TracksEditorTests
-{
-
-/**
- * A root shot of 48 frames played by a Sequencer, holding a camera and one animation actor created by ShotSequenceTools::CreateCameraWithAnimation.
- *
- * The animation runs at 24 frames per second, like the shot: the frame N of the animation is the frame N of the shot.
- * Its timeline section covers the whole shot: [0, 48). Its layer holds one cell of 10 frames: [0, 9].
- * The cell is set before the animation is given to the tool: the timeline section then starts at the first frame of the animation without offset.
- *
- * The transactions of the editor are forgotten when the fixture is created and when it is destroyed.
- */
-struct FTestToolsAnimationCutUndoShot
-{
-    FTestToolsAnimationCutUndoShot()
-    {
-        Animation = Animations.Create();
-        if( !Animation )
-        {
-            // Without animation, the tool would create an animation asset
-            return;
-        }
-
-        Layer = Animation->GetLayerStack()->GetCurrentLayer();
-        if( !Layer || Layer->GetCells().Num() != 1 )
-        {
-            return;
-        }
-        Layer->GetCells()[0]->SetExposure( 10 );
-
-        Shot = Sequences.CreateShot();
-        Shot->Resize( FramesToTicks( 48 ) );
-
-        TestSequencer = MakeUnique<FTestSpawningSequencer>( Shot );
-
-        FCameraArgs CameraArgs;
-        CameraArgs.mSpawnable = true;
-        FAnimationArgs AnimationArgs;
-        AnimationArgs.mAnimation = Animation;
-        AnimationArgs.mSpawnable = true;
-        ShotSequenceTools::CreateCameraWithAnimation( TestSequencer->Sequencer.Get(), CameraArgs, AnimationArgs );
-
-        const TArray<FGuid> AnimationBindings = ShotSequenceHelpers::GetAnimationBindings( TestSequencer->GetPlayer(), Shot, MovieSceneSequenceID::Root );
-        if( AnimationBindings.Num() == 1 )
-        {
-            AnimationBinding = AnimationBindings[0];
-        }
-    }
-
-    FTestToolsAnimationCutUndoShot( const FTestToolsAnimationCutUndoShot& ) = delete;
-    FTestToolsAnimationCutUndoShot& operator=( const FTestToolsAnimationCutUndoShot& ) = delete;
-
-    /** Return whether the shot has its animation binding, the layer its cell of 10 frames, and the timeline of the animation its cut on the frame 10. */
-    bool IsBuilt() const
-    {
-        if( !TestSequencer.IsValid() || !AnimationBinding.IsValid() )
-        {
-            return false;
-        }
-
-        const TArray<UOdysseyLayerCell*>& Cells = Layer->GetCells();
-        if( Cells.Num() != 1 || Cells[0]->GetExposure() != 10 )
-        {
-            return false;
-        }
-
-        // Without the cuts of the timeline section, the tool cuts nothing: the undo would have nothing to restore
-        const TArray<FFrameNumber> CutTimes = ShotSequenceHelpers::GetAllAnimationCutTimes( TestSequencer->GetPlayer(), Shot, MovieSceneSequenceID::Root );
-
-        return CutTimes.Contains( FrameToTick( 10 ) );
-    }
-
-    /** Return the Sequencer playing the shot, as the tools take it. */
-    ISequencer* GetSequencer() const
-    {
-        return TestSequencer->Sequencer.Get();
-    }
-
-    FTestTracksEditorSettings TracksEditorSettings;
-    FTestNamingConventionSettings NamingSettings;
-    FTestSequences Sequences;
-    FTestAnimations Animations;
-    FTestTransactions Transactions;
-    FTestEditorWorldScope WorldScope;
-    FTestLevelViewportClient Viewport;
-
-    UOdysseyAnimation* Animation = nullptr;
-    UOdysseyLayer* Layer = nullptr;
-    UShotSequence* Shot = nullptr;
-
-    /** The binding of the animation actor of the shot, invalid if it is not created. */
-    FGuid AnimationBinding;
-
-    /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
-    TUniquePtr<FTestSpawningSequencer> TestSequencer;
-};
-
-} // namespace TracksEditorTests
-} // namespace Epos
-} // namespace Odyssey
-
 //---
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsAnimationCutUndoOfCutInsideCellRestoresTheCellTest, "Odyssey.Epos.TracksEditor.ToolsAnimationCut.Undo.UndoOfCutInsideCellRestoresTheCell", Odyssey::Epos::TracksEditorTests::TestFlags )
@@ -147,7 +42,9 @@ FEposTracksEditorToolsAnimationCutUndoOfCutInsideCellRestoresTheCellTest::RunTes
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutUndoShot TestShot;
+    // Declared before the shot: the transactions are forgotten before the shot is built, and after it is destroyed
+    FTestTransactions Transactions;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;
@@ -179,7 +76,9 @@ FEposTracksEditorToolsAnimationCutRedoOfCutInsideCellSplitsTheCellAgainTest::Run
 {
     using namespace Odyssey::Epos::TracksEditorTests;
 
-    FTestToolsAnimationCutUndoShot TestShot;
+    // Declared before the shot: the transactions are forgotten before the shot is built, and after it is destroyed
+    FTestTransactions Transactions;
+    FTestAnimationCutShot TestShot;
     if( !TestTrue( TEXT( "The shot of the test is built" ), TestShot.IsBuilt() ) )
     {
         return true;

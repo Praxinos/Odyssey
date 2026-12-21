@@ -2,26 +2,37 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 #include "Containers/Array.h"
+#include "Containers/UnrealString.h"
+#include "Delegates/Delegate.h"
+#include "Internationalization/Text.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FrameNumber.h"
 #include "Misc/FrameRate.h"
 #include "Misc/FrameTime.h"
 #include "MovieScene.h"
 #include "Sections/MovieSceneSubSection.h"
+#include "Templates/SharedPointer.h"
+#include "Types/SlateEnums.h"
 
 #include "Board/BoardSequence.h"
 #include "Helpers/SectionHelpersConvert.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposTracksEditorTestAccess_CppOnly.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 // Category "BlueprintLibrary": EposTracksEditorBlueprintLibrary, Helpers/SectionHelpersConvert, EposTracksToolbarHelpers.
 //
-// Only SectionHelpersConvert::FrameToSecond is tested here:
+// Tested here:
+// - SectionHelpersConvert::FrameToSecond;
+// - the commit of the name typed in the menus of EposTracksToolbarHelpers (MakeCameraEntries / MakeAnimationEntries): the file-static
+//   TextCommited, reached through CallTextCommited (Tests/Access/EposTracksEditorTestAccess_CppOnly.h).
+//
+// Not tested:
 // - UEposTracksEditorBlueprintLibrary::GetEposTracksEditorDefaultSettings only returns the settings object: no behavior of its own;
-// - the logic of EposTracksToolbarHelpers (commit of the name, visible properties of the settings) is in a file-static function
-//   and in lambdas given to widgets: it needs an exposure in the production code.
+// - the visible properties of the settings menus of EposTracksToolbarHelpers: lambdas given to widgets;
+// - a name committed with Enter while the delegate is not bound: TextCommited executes the delegate without checking it.
 //
 // Not tested until decided (Documentation/Tests/EposSuspectedBugs.md):
 // - EPOS-BUG-151: the root property taken by the filters of the settings menus of EposTracksToolbarHelpers (first parent or last parent).
@@ -134,6 +145,128 @@ FEposTracksEditorSectionHelpersConvertFrameToSecondUsesTheTickResolutionOfTheOwn
         // 30000 / 60000; with the 24000 ticks per second of the played shot the result is 1.25
         TestEqual( TEXT( "A key at 30000 ticks of a board of 60000 ticks per second is at 0.5 second" ), SecondKeys[0], 0.5, BlueprintLibraryTestSecondsTolerance );
     }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolbarHelpersNameCommittedWithEnterIsStoredTest, "Odyssey.Epos.TracksEditor.ToolbarHelpers.NameCommittedWithEnterIsStored", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolbarHelpersNameCommittedWithEnterIsStoredTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    const TSharedRef<FString> Name = MakeShared<FString>( TEXT( "OldName" ) );
+    // The delegate must be bound: it is executed on Enter
+    const FSimpleDelegate OnTextCommit = FSimpleDelegate::CreateLambda( []() {} );
+
+    CallTextCommited( FText::FromString( TEXT( "NewName" ) ), ETextCommit::OnEnter, Name, OnTextCommit );
+
+    TestEqual( TEXT( "The name committed with Enter replaces the shared name" ), *Name, FString( TEXT( "NewName" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolbarHelpersNameCommittedWithEnterExecutesTheDelegateOnceTest, "Odyssey.Epos.TracksEditor.ToolbarHelpers.NameCommittedWithEnterExecutesTheDelegateOnce", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolbarHelpersNameCommittedWithEnterExecutesTheDelegateOnceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    const TSharedRef<FString> Name = MakeShared<FString>( TEXT( "OldName" ) );
+    int32 ExecutionCount = 0;
+    const FSimpleDelegate OnTextCommit = FSimpleDelegate::CreateLambda( [&ExecutionCount]() { ExecutionCount++; } );
+
+    CallTextCommited( FText::FromString( TEXT( "NewName" ) ), ETextCommit::OnEnter, Name, OnTextCommit );
+
+    TestEqual( TEXT( "The delegate is executed once when the name is committed with Enter" ), ExecutionCount, 1 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolbarHelpersDelegateOfTheCommitWithEnterReadsTheNewNameTest, "Odyssey.Epos.TracksEditor.ToolbarHelpers.DelegateOfTheCommitWithEnterReadsTheNewName", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolbarHelpersDelegateOfTheCommitWithEnterReadsTheNewNameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    // The callers of MakeCameraEntries / MakeAnimationEntries read the shared name inside the delegate: it must already be stored
+    const TSharedRef<FString> Name = MakeShared<FString>( TEXT( "OldName" ) );
+    FString NameReadByTheDelegate = TEXT( "NotExecuted" );
+    const FSimpleDelegate OnTextCommit = FSimpleDelegate::CreateLambda( [Name, &NameReadByTheDelegate]() { NameReadByTheDelegate = *Name; } );
+
+    CallTextCommited( FText::FromString( TEXT( "NewName" ) ), ETextCommit::OnEnter, Name, OnTextCommit );
+
+    TestEqual( TEXT( "The delegate reads the committed name in the shared name" ), NameReadByTheDelegate, FString( TEXT( "NewName" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolbarHelpersNameCommittedByFocusLossIsStoredTest, "Odyssey.Epos.TracksEditor.ToolbarHelpers.NameCommittedByFocusLossIsStored", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolbarHelpersNameCommittedByFocusLossIsStoredTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    const TSharedRef<FString> Name = MakeShared<FString>( TEXT( "OldName" ) );
+    const FSimpleDelegate OnTextCommit = FSimpleDelegate::CreateLambda( []() {} );
+
+    CallTextCommited( FText::FromString( TEXT( "NewName" ) ), ETextCommit::OnUserMovedFocus, Name, OnTextCommit );
+
+    TestEqual( TEXT( "The name committed by moving the focus replaces the shared name" ), *Name, FString( TEXT( "NewName" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolbarHelpersNameCommittedByFocusLossDoesNotExecuteTheDelegateTest, "Odyssey.Epos.TracksEditor.ToolbarHelpers.NameCommittedByFocusLossDoesNotExecuteTheDelegate", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolbarHelpersNameCommittedByFocusLossDoesNotExecuteTheDelegateTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    const TSharedRef<FString> Name = MakeShared<FString>( TEXT( "OldName" ) );
+    int32 ExecutionCount = 0;
+    const FSimpleDelegate OnTextCommit = FSimpleDelegate::CreateLambda( [&ExecutionCount]() { ExecutionCount++; } );
+
+    CallTextCommited( FText::FromString( TEXT( "NewName" ) ), ETextCommit::OnUserMovedFocus, Name, OnTextCommit );
+
+    TestEqual( TEXT( "The delegate is not executed when the name is committed by moving the focus" ), ExecutionCount, 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolbarHelpersClearedCommitIsIgnoredTest, "Odyssey.Epos.TracksEditor.ToolbarHelpers.ClearedCommitIsIgnored", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolbarHelpersClearedCommitIsIgnoredTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    const TSharedRef<FString> Name = MakeShared<FString>( TEXT( "OldName" ) );
+    int32 ExecutionCount = 0;
+    const FSimpleDelegate OnTextCommit = FSimpleDelegate::CreateLambda( [&ExecutionCount]() { ExecutionCount++; } );
+
+    // Escape in the text box: the text given with the commit is not the name wanted by the user
+    CallTextCommited( FText::FromString( TEXT( "NewName" ) ), ETextCommit::OnCleared, Name, OnTextCommit );
+
+    TestEqual( TEXT( "The shared name is kept when the commit is cleared" ), *Name, FString( TEXT( "OldName" ) ) );
+    TestEqual( TEXT( "The delegate is not executed when the commit is cleared" ), ExecutionCount, 0 );
 
     return true;
 }

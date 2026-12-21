@@ -52,6 +52,9 @@ public:
     UE_DEPRECATED( 5.5, "Use FCameraCutPlaybackCapability::LastViewTargetCamera instead." )
     TWeakObjectPtr<AActor> GetBoardCamera() const;
 
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
+
 public:
 
     // ISequencerTrackEditor interface

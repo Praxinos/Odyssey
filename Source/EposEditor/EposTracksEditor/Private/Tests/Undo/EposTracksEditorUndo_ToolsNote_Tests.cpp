@@ -48,48 +48,6 @@ namespace Epos
 namespace TracksEditorTests
 {
 
-/** Create a transient test shot of 48 frames holding an empty note track; the track is null if it is not created. */
-static UShotSequence*
-CreateToolsNoteUndoShot( FTestSequences& Sequences, UMovieSceneNoteTrack*& OutNoteTrack )
-{
-    UShotSequence* Shot = Sequences.CreateShot();
-    Shot->Resize( FramesToTicks( 48 ) );
-    OutNoteTrack = Shot->GetMovieScene()->AddTrack<UMovieSceneNoteTrack>();
-
-    return Shot;
-}
-
-/**
- * Add to a note track a section holding a new transient note.
- *
- * @param NoteTrack         The note track receiving the section.
- * @param StartFrame        The first displayed frame of the new section.
- * @param DurationInFrames  The duration of the new section, in displayed frames.
- * @return                  The new section, or null if it is not created.
- */
-static UMovieSceneSection*
-AddToolsNoteUndoNote( UMovieSceneNoteTrack* NoteTrack, int32 StartFrame, int32 DurationInFrames )
-{
-    return NoteTrack->AddNewNote( NewObject<UStoryNote>(), FrameToTick( StartFrame ), FramesToTicks( DurationInFrames ) );
-}
-
-/** Return the number of note tracks of the movie scene of a sequence. */
-static int32
-CountToolsNoteUndoNoteTracks( const UMovieSceneSequence* Sequence )
-{
-    int32 NoteTrackCount = 0;
-    const TArray<UMovieSceneTrack*>& Tracks = Sequence->GetMovieScene()->GetTracks();
-    for( const UMovieSceneTrack* Track : Tracks )
-    {
-        if( Cast<UMovieSceneNoteTrack>( Track ) )
-        {
-            NoteTrackCount++;
-        }
-    }
-
-    return NoteTrackCount;
-}
-
 /**
  * Delete a note of a root test shot with the tool, through a Sequencer opened on the shot and closed before returning.
  *
@@ -124,9 +82,9 @@ FEposTracksEditorToolsNoteUndoOfDeleteNoteGivesTheSectionBackTest::RunTest( cons
 
     FTestSequences Sequences;
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteUndoShot( Sequences, NoteTrack );
-    UMovieSceneSection* DeletedSection = NoteTrack ? AddToolsNoteUndoNote( NoteTrack, 0, 24 ) : nullptr;
-    UMovieSceneSection* KeptSection = NoteTrack ? AddToolsNoteUndoNote( NoteTrack, 24, 24 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, NoteTrack );
+    UMovieSceneSection* DeletedSection = NoteTrack ? AddTestNote( NoteTrack, 0, 24 ) : nullptr;
+    UMovieSceneSection* KeptSection = NoteTrack ? AddTestNote( NoteTrack, 24, 24 ) : nullptr;
     if( !DeletedSection || !KeptSection )
     {
         AddError( GetToolsNoteUndoNotCreatedMessage() );
@@ -156,8 +114,8 @@ FEposTracksEditorToolsNoteUndoOfDeleteNoteOfLastNoteGivesTheTrackBackTest::RunTe
 
     FTestSequences Sequences;
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteUndoShot( Sequences, NoteTrack );
-    UMovieSceneSection* NoteSection = NoteTrack ? AddToolsNoteUndoNote( NoteTrack, 0, 48 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, NoteTrack );
+    UMovieSceneSection* NoteSection = NoteTrack ? AddTestNote( NoteTrack, 0, 48 ) : nullptr;
     if( !NoteSection )
     {
         AddError( GetToolsNoteUndoNotCreatedMessage() );
@@ -166,11 +124,11 @@ FEposTracksEditorToolsNoteUndoOfDeleteNoteOfLastNoteGivesTheTrackBackTest::RunTe
     FTestEditorWorldScope WorldScope;
     FTestTransactions Transactions;
     DeleteToolsNoteUndoNote( Shot, NoteSection );
-    TestEqual( TEXT( "The shot has no note track before the undo" ), CountToolsNoteUndoNoteTracks( Shot ), 0 );
+    TestEqual( TEXT( "The shot has no note track before the undo" ), FindTestNoteTracks( Shot ).Num(), 0 );
 
     TestTrue( TEXT( "The deletion of the note is undone" ), GEditor->UndoTransaction() );
 
-    TestEqual( TEXT( "The shot has its note track again, once the deletion of the only note of the track is undone" ), CountToolsNoteUndoNoteTracks( Shot ), 1 );
+    TestEqual( TEXT( "The shot has its note track again, once the deletion of the only note of the track is undone" ), FindTestNoteTracks( Shot ).Num(), 1 );
     TestTrue( TEXT( "The note track holds the section of the deleted note again" ), NoteTrack->HasSection( *NoteSection ) );
 
     return true;
@@ -187,8 +145,8 @@ FEposTracksEditorToolsNoteRedoOfDeleteNoteOfLastNoteRemovesTheTrackAgainTest::Ru
 
     FTestSequences Sequences;
     UMovieSceneNoteTrack* NoteTrack = nullptr;
-    UShotSequence* Shot = CreateToolsNoteUndoShot( Sequences, NoteTrack );
-    UMovieSceneSection* NoteSection = NoteTrack ? AddToolsNoteUndoNote( NoteTrack, 0, 48 ) : nullptr;
+    UShotSequence* Shot = CreateTestShotWithNoteTrack( Sequences, ETestSequenceKind::Transient, NoteTrack );
+    UMovieSceneSection* NoteSection = NoteTrack ? AddTestNote( NoteTrack, 0, 48 ) : nullptr;
     if( !NoteSection )
     {
         AddError( GetToolsNoteUndoNotCreatedMessage() );
@@ -198,7 +156,7 @@ FEposTracksEditorToolsNoteRedoOfDeleteNoteOfLastNoteRemovesTheTrackAgainTest::Ru
     FTestTransactions Transactions;
     DeleteToolsNoteUndoNote( Shot, NoteSection );
     GEditor->UndoTransaction();
-    if( CountToolsNoteUndoNoteTracks( Shot ) != 1 )
+    if( FindTestNoteTracks( Shot ).Num() != 1 )
     {
         AddError( TEXT( "The undo of the deletion of the note does not give the note track back to the shot: the redo cannot be tested" ) );
         return false;
@@ -206,7 +164,7 @@ FEposTracksEditorToolsNoteRedoOfDeleteNoteOfLastNoteRemovesTheTrackAgainTest::Ru
 
     TestTrue( TEXT( "The deletion of the note is redone" ), GEditor->RedoTransaction() );
 
-    TestEqual( TEXT( "The shot has no note track anymore, once the deletion of the only note of the track is redone" ), CountToolsNoteUndoNoteTracks( Shot ), 0 );
+    TestEqual( TEXT( "The shot has no note track anymore, once the deletion of the only note of the track is redone" ), FindTestNoteTracks( Shot ).Num(), 0 );
 
     return true;
 }

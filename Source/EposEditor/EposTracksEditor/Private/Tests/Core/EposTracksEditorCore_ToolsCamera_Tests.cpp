@@ -10,12 +10,15 @@
 #include "Containers/ArrayView.h"
 #include "Containers/UnrealString.h"
 #include "Curves/KeyHandle.h"
+#include "Curves/RealCurve.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/StaticMeshActor.h"
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
+#include "KeyParams.h"
 #include "LevelEditorViewport.h"
 #include "Math/Rotator.h"
+#include "Math/Transform.h"
 #include "Math/Vector.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FrameNumber.h"
@@ -40,8 +43,10 @@
 #include "Board/BoardSequence.h"
 #include "EposSequenceHelpers.h"
 #include "OdysseyAnimation.h"
+#include "OdysseyAnimationActor.h"
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
+#include "Tests/Access/EposTracksEditorTestAccess_ShotSequenceTools.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -49,19 +54,23 @@
 
 // Tests of the tools of the cameras (Private/Tools/EposSequenceTools_Camera.cpp): creation, snap to the viewport, keys, pilot and eject,
 // camera positions, focal length.
+// The private functions of ShotSequenceTools (CreateCamera, SpawnCamera, CreateCameraCut, and the overloads of SnapCameraToViewport and
+// StopPilotingCamera taking the sequence) are called through ShotSequenceTools::FTest (Tests/Access/EposTracksEditorTestAccess_ShotSequenceTools.h).
 //
 // Not tested until decided (Documentation/Tests/EposSuspectedBugs.md):
 // - EPOS-BUG-019: the order of the camera positions when the channels of the camera are not keyed on the same frames (every key is made by a snap here, on every channel);
 // - EPOS-BUG-139: ShotSequenceTools::GotoPreviousCameraPosition and GotoNextCameraPosition on a shot opened as the root sequence (they are called on a shot focused inside a board);
 // - EPOS-BUG-145: DeleteCameraKey with a handle which is not the one of a key of a double channel;
 // - EPOS-BUG-148: the overloads of BoardSequenceTools taking a time instead of a section, on a nested board (only the Can* functions, which have the guard, are tested there);
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation (every animation actor created here has its animation);
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation (every animation actor created here has its animation);
 // - EPOS-BUG-213: a shot possessing several cameras;
 // - EPOS-BUG-251: the name of a second camera created while a shot is the root sequence;
 // - suspected bug without id yet (Private/Tools/EposSequenceTools_Camera.cpp:572-584): the default value of a channel of the camera once it has 2 keys or more
-//   (the snap only sets it while the channel has 1 key at most; only the default after the first snap is tested).
+//   (the snap only sets it while the channel has 1 key at most; only the default after the first snap is tested);
+// - EPOS-BUG-266: the crop settings and the overscan of a spawned camera, which are not taken from the settings;
+// - EPOS-BUG-273: the undo of StopPilotingCamera (no Undo test of it).
 // Not tested either:
-// - under a board, an animation holding a cell: the thumbnail of its timeline cannot be built without rendering, and the editor crashes (see FTestSpawningSequencer);
+// - under a board, an animation holding a cell: not tested yet here. It crashed the editor run without rendering before the commit 2c604d41d (EPOS-BUG-343, see FTestSpawningSequencer);
 // - SetCameraFocalLengthAndScaleActor with a Sequencer: updating the channels of an actor calls a setter of the Sequencer, which saves its configuration file.
 
 namespace Odyssey
@@ -316,7 +325,7 @@ struct FToolsCameraTestBoard
     /**
      * Move the time to the frame 50 of the board, inside SecondShot, then create the camera of SecondShot and its animation actor with the tool.
      *
-     * The animation has no cell: see the known crashes of FTestSpawningSequencer.
+     * The animation has no cell: it was the only kind allowed under a board before the commit 2c604d41d (see FTestSpawningSequencer).
      *
      * @return  The camera in the world, or null if it is not created.
      */
@@ -430,6 +439,41 @@ struct FToolsCameraTestNestedBoard
     FTestLevelViewportClient Viewport;
     FTestSpawningSequencer TestSequencer;
 };
+
+/** Return the only section of the camera cut track of a sequence, or null without camera cut track or when it does not hold exactly 1 single camera cut section. */
+static const UMovieSceneSingleCameraCutSection*
+FindToolsCameraTestOnlyCameraCut( const UMovieSceneSequence* Sequence )
+{
+    const UMovieSceneTrack* CameraCutTrack = Sequence->GetMovieScene()->GetCameraCutTrack();
+    if( !CameraCutTrack )
+    {
+        return nullptr;
+    }
+
+    const TArray<UMovieSceneSection*>& CameraCutSections = CameraCutTrack->GetAllSections();
+
+    return CameraCutSections.Num() == 1 ? Cast<UMovieSceneSingleCameraCutSection>( CameraCutSections[0] ) : nullptr;
+}
+
+/**
+ * Snap the camera of a root shot to a location, without rotation, at a displayed frame, with the private tool taking the transform.
+ *
+ * The view of the viewport is not read: it stays at (100, 200, 300).
+ *
+ * @return  The result of the tool: whether the camera is snapped.
+ */
+static bool
+SnapToolsCameraTestShotCameraToLocation( const FToolsCameraTestShot& TestShot, int32 Frame, const FVector& Location, EMovieSceneKeyInterpolation Interpolation )
+{
+    return ShotSequenceTools::FTest::SnapCameraToViewport( TestShot.TestSequencer.GetPlayer(), TestShot.Shot, MovieSceneSequenceID::Root, TestShot.GetCameraBinding(), FrameToTick( Frame ), FTransform( FRotator::ZeroRotator, Location ), Interpolation );
+}
+
+/** Stop piloting the camera of a root shot at a displayed frame, the pilot leaving it at a location without rotation, with the private tool taking the sequence. */
+static void
+StopPilotingToolsCameraTestShotCamera( const FToolsCameraTestShot& TestShot, ACineCameraActor* Camera, int32 Frame, const FVector& Location )
+{
+    ShotSequenceTools::FTest::StopPilotingCamera( *TestShot.GetSequencer(), TestShot.Shot, MovieSceneSequenceID::Root, FrameToTick( Frame ), Camera, TOptional<FTransformData>(), FTransformData( Location, FRotator::ZeroRotator, FVector::OneVector ) );
+}
 
 /** Message of the error of a test whose board is not built. */
 static const TCHAR* const ToolsCameraTestBoardNotBuiltMessage = TEXT( "The sections of the board of the test are not created" );
@@ -3074,6 +3118,405 @@ FEposTracksEditorToolsCameraSetCameraFocalLengthKeepsTheScaleOfAnActorNotFacingT
     ShotSequenceTools::SetCameraFocalLengthAndScaleActor( ActorsToScale, Camera, 36.f, EScaleActor::kRelativeScale, nullptr );
 
     TestEqual( TEXT( "The scale of an actor which does not face the camera does not change with the focal length" ), Actor->GetActorScale3D(), FVector( 2., 3., 1. ), 0.01f );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSpawnCameraPlacesTheCameraAtTheGivenTransformTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SpawnCameraPlacesTheCameraAtTheGivenTransform", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSpawnCameraPlacesTheCameraAtTheGivenTransformTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestTracksEditorSettings TracksEditorSettings;
+    FTestEditorWorldScope WorldScope;
+
+    const ACineCameraActor* Camera = ShotSequenceTools::FTest::SpawnCamera( WorldScope.World, FTransform( FRotator( 0., 45., 0. ), FVector( 10., 20., 30. ) ) );
+
+    if( TestNotNull( TEXT( "A camera is spawned in the world" ), Camera ) )
+    {
+        TestEqual( TEXT( "The spawned camera is at the location of the given transform" ), Camera->GetActorLocation(), FVector( 10., 20., 30. ), 0.01f );
+        TestEqual( TEXT( "The spawned camera has the rotation of the given transform" ), Camera->GetActorRotation(), FRotator( 0., 45., 0. ), 0.01f );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSpawnCameraTakesTheLensOfTheSettingsTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SpawnCameraTakesTheLensOfTheSettings", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSpawnCameraTakesTheLensOfTheSettingsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestTracksEditorSettings TracksEditorSettings;
+    TracksEditorSettings.Settings->CameraSettings.LensSettings.MaxFStop = 16.f;
+    FTestEditorWorldScope WorldScope;
+
+    const ACineCameraActor* Camera = ShotSequenceTools::FTest::SpawnCamera( WorldScope.World, FTransform::Identity );
+
+    if( TestNotNull( TEXT( "A camera is spawned in the world" ), Camera ) )
+    {
+        TestEqual( TEXT( "The maximum f-stop of the lens of the spawned camera is the one of the settings" ), Camera->GetCineCameraComponent()->LensSettings.MaxFStop, 16.f );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSpawnCameraTakesTheFocusOfTheSettingsTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SpawnCameraTakesTheFocusOfTheSettings", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSpawnCameraTakesTheFocusOfTheSettingsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestTracksEditorSettings TracksEditorSettings;
+    TracksEditorSettings.Settings->CameraSettings.FocusSettings.ManualFocusDistance = 1234.f;
+    FTestEditorWorldScope WorldScope;
+
+    const ACineCameraActor* Camera = ShotSequenceTools::FTest::SpawnCamera( WorldScope.World, FTransform::Identity );
+
+    if( TestNotNull( TEXT( "A camera is spawned in the world" ), Camera ) )
+    {
+        TestEqual( TEXT( "The manual focus distance of the spawned camera is the one of the settings" ), Camera->GetCineCameraComponent()->FocusSettings.ManualFocusDistance, 1234.f );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraCreateCameraWithoutAnimationCreatesNoAnimationActorTest, "Odyssey.Epos.TracksEditor.ToolsCamera.CreateCameraWithoutAnimationCreatesNoAnimationActor", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraCreateCameraWithoutAnimationCreatesNoAnimationActorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+
+    ShotSequenceTools::FTest::CreateCamera( *TestShot.GetSequencer(), TestShot.Shot, MovieSceneSequenceID::Root, MakeToolsCameraTestCameraArgs( true ), nullptr );
+
+    if( !TestShot.GetCamera() )
+    {
+        AddError( ToolsCameraTestCameraNotCreatedMessage );
+        return false;
+    }
+
+    TestEqual( TEXT( "The world holds no new animation actor once a camera is created without animation" ), TestShot.WorldScope.GetNewActorsOfClass<AOdysseyAnimationActor>().Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraCreateCameraDoesNothingWithoutSequenceTest, "Odyssey.Epos.TracksEditor.ToolsCamera.CreateCameraDoesNothingWithoutSequence", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraCreateCameraDoesNothingWithoutSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+
+    ShotSequenceTools::FTest::CreateCamera( *TestShot.GetSequencer(), nullptr, MovieSceneSequenceID::Root, MakeToolsCameraTestCameraArgs( true ), nullptr );
+
+    TestEqual( TEXT( "The world holds no new camera once a camera is asked without sequence" ), TestShot.WorldScope.GetNewActorsOfClass<ACineCameraActor>().Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraCreateCameraCutAddsNoCutToASequenceWithABoardTrackTest, "Odyssey.Epos.TracksEditor.ToolsCamera.CreateCameraCutAddsNoCutToASequenceWithABoardTrack", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraCreateCameraCutAddsNoCutToASequenceWithABoardTrackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestBoardHierarchy Hierarchy;
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( ToolsCameraTestBoardNotBuiltMessage );
+        return false;
+    }
+
+    ShotSequenceTools::FTest::CreateCameraCut( Hierarchy.GetPlayer(), Hierarchy.RootBoard, FGuid( 1, 2, 3, 4 ), FrameToTick( 0 ) );
+
+    TestNull( TEXT( "A sequence holding a board track gets no camera cut track once a camera cut is asked for it" ), Hierarchy.RootBoard->GetMovieScene()->GetCameraCutTrack() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraCreateCameraCutStartsTheNewCutAtTheStartOfTheShotTest, "Odyssey.Epos.TracksEditor.ToolsCamera.CreateCameraCutStartsTheNewCutAtTheStartOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraCreateCameraCutStartsTheNewCutAtTheStartOfTheShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = CreateToolsCameraTestShot( Sequences, ETestSequenceKind::Transient );
+    FTestBareSequencer BareSequencer( Shot );
+
+    // The cut is asked at the frame 10 of the shot
+    ShotSequenceTools::FTest::CreateCameraCut( *BareSequencer.Sequencer, Shot, FGuid( 1, 2, 3, 4 ), FrameToTick( 10 ) );
+
+    const UMovieSceneSingleCameraCutSection* CameraCut = FindToolsCameraTestOnlyCameraCut( Shot );
+    if( TestNotNull( TEXT( "A shot without camera cut has 1 camera cut once a camera cut is asked for it" ), CameraCut ) && TestTrue( TEXT( "The new camera cut of the shot has a start" ), CameraCut->HasStartFrame() ) )
+    {
+        TestEqual( TEXT( "The new camera cut starts at the frame 0 of the shot, whatever the frame it is asked at" ), CameraCut->GetInclusiveStartFrame().Value, 0 );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraCreateCameraCutRetargetsTheExistingCutTest, "Odyssey.Epos.TracksEditor.ToolsCamera.CreateCameraCutRetargetsTheExistingCut", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraCreateCameraCutRetargetsTheExistingCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = CreateToolsCameraTestShot( Sequences, ETestSequenceKind::Transient );
+    FTestBareSequencer BareSequencer( Shot );
+    ShotSequenceTools::FTest::CreateCameraCut( *BareSequencer.Sequencer, Shot, FGuid( 1, 2, 3, 4 ), FrameToTick( 0 ) );
+    if( !FindToolsCameraTestOnlyCameraCut( Shot ) )
+    {
+        AddError( TEXT( "The shot of the test does not have 1 camera cut" ) );
+        return false;
+    }
+
+    ShotSequenceTools::FTest::CreateCameraCut( *BareSequencer.Sequencer, Shot, FGuid( 5, 6, 7, 8 ), FrameToTick( 0 ) );
+
+    const UMovieSceneSingleCameraCutSection* CameraCut = FindToolsCameraTestOnlyCameraCut( Shot );
+    if( TestNotNull( TEXT( "A shot with 1 camera cut still has 1 camera cut once a camera cut is asked for another camera" ), CameraCut ) )
+    {
+        TestTrue( TEXT( "The existing camera cut of the shot is bound to the last camera given" ), CameraCut->GetCameraBindingID().GetGuid() == FGuid( 5, 6, 7, 8 ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSnapToTransformReturnsTrueOnceTheCameraIsKeyedTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SnapToTransformReturnsTrueOnceTheCameraIsKeyed", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSnapToTransformReturnsTrueOnceTheCameraIsKeyedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+    if( !TestShot.CreateCamera() )
+    {
+        AddError( ToolsCameraTestCameraNotCreatedMessage );
+        return false;
+    }
+
+    const bool bSnapped = SnapToolsCameraTestShotCameraToLocation( TestShot, 10, FVector( -50., 60., 70. ), EMovieSceneKeyInterpolation::Linear );
+
+    TestTrue( TEXT( "The snap of the camera of a shot to a transform says that the camera is snapped" ), bSnapped );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSnapToTransformReturnsFalseInReadOnlyShotTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SnapToTransformReturnsFalseInReadOnlyShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSnapToTransformReturnsFalseInReadOnlyShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+    if( !TestShot.CreateCamera() )
+    {
+        AddError( ToolsCameraTestCameraNotCreatedMessage );
+        return false;
+    }
+    TestShot.Shot->GetMovieScene()->SetReadOnly( true );
+
+    const bool bSnapped = SnapToolsCameraTestShotCameraToLocation( TestShot, 10, FVector( -50., 60., 70. ), EMovieSceneKeyInterpolation::Linear );
+
+    TestFalse( TEXT( "The snap of the camera of a read-only shot to a transform says that the camera is not snapped" ), bSnapped );
+
+    TestShot.Shot->GetMovieScene()->SetReadOnly( false );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSnapToTransformReturnsFalseWithoutTransformSectionAtTheFrameTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SnapToTransformReturnsFalseWithoutTransformSectionAtTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSnapToTransformReturnsFalseWithoutTransformSectionAtTheFrameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+    TestShot.CreateCamera();
+    UMovieSceneSection* TransformSection = TestShot.GetCameraTransformSection();
+    if( !TransformSection )
+    {
+        AddError( ToolsCameraTestNoChannelMessage );
+        return false;
+    }
+    // The transform section of the camera now covers the frames 0 to 10 only
+    TransformSection->SetRange( FramesToRange( 0, 10 ) );
+
+    const bool bSnapped = SnapToolsCameraTestShotCameraToLocation( TestShot, 20, FVector( -50., 60., 70. ), EMovieSceneKeyInterpolation::Linear );
+
+    TestFalse( TEXT( "The snap of a camera at a frame outside its transform section says that the camera is not snapped" ), bSnapped );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSnapToTransformReturnsFalseWithoutSequenceTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SnapToTransformReturnsFalseWithoutSequence", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSnapToTransformReturnsFalseWithoutSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+
+    const bool bSnapped = ShotSequenceTools::FTest::SnapCameraToViewport( TestShot.TestSequencer.GetPlayer(), nullptr, MovieSceneSequenceID::Root, FGuid(), FrameToTick( 10 ), FTransform::Identity, EMovieSceneKeyInterpolation::Linear );
+
+    TestFalse( TEXT( "The snap of a camera to a transform without sequence says that no camera is snapped" ), bSnapped );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSnapToTransformKeysWithConstantInterpolationTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SnapToTransformKeysWithConstantInterpolation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSnapToTransformKeysWithConstantInterpolationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+    TestShot.CreateCamera();
+    const FMovieSceneDoubleChannel* LocationX = TestShot.GetCameraTransformChannel( ToolsCameraTestLocationXChannel );
+    if( !LocationX )
+    {
+        AddError( ToolsCameraTestNoChannelMessage );
+        return false;
+    }
+
+    SnapToolsCameraTestShotCameraToLocation( TestShot, 10, FVector( -50., 60., 70. ), EMovieSceneKeyInterpolation::Constant );
+
+    if( TestEqual( TEXT( "The X location of a camera snapped once has 1 key" ), LocationX->GetNumKeys(), 1 ) )
+    {
+        TestEqual( TEXT( "The key of a camera snapped with the constant interpolation is a constant key" ), static_cast<int32>( LocationX->GetValues()[0].InterpMode.GetValue() ), static_cast<int32>( RCIM_Constant ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraSnapToTransformKeysWithLinearInterpolationTest, "Odyssey.Epos.TracksEditor.ToolsCamera.SnapToTransformKeysWithLinearInterpolation", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraSnapToTransformKeysWithLinearInterpolationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+    TestShot.CreateCamera();
+    const FMovieSceneDoubleChannel* LocationX = TestShot.GetCameraTransformChannel( ToolsCameraTestLocationXChannel );
+    if( !LocationX )
+    {
+        AddError( ToolsCameraTestNoChannelMessage );
+        return false;
+    }
+
+    SnapToolsCameraTestShotCameraToLocation( TestShot, 10, FVector( -50., 60., 70. ), EMovieSceneKeyInterpolation::Linear );
+
+    if( TestEqual( TEXT( "The X location of a camera snapped once has 1 key" ), LocationX->GetNumKeys(), 1 ) )
+    {
+        TestEqual( TEXT( "The key of a camera snapped with the linear interpolation is a linear key" ), static_cast<int32>( LocationX->GetValues()[0].InterpMode.GetValue() ), static_cast<int32>( RCIM_Linear ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraShotStopPilotingCameraDoesNothingInReadOnlyShotTest, "Odyssey.Epos.TracksEditor.ToolsCamera.ShotStopPilotingCameraDoesNothingInReadOnlyShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraShotStopPilotingCameraDoesNothingInReadOnlyShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+    TestShot.CreateCamera();
+    TestShot.SnapCamera( 10, FVector( -50., 60., 70. ) );
+    ACineCameraActor* Camera = TestShot.GetCamera();
+    const FMovieSceneDoubleChannel* LocationX = TestShot.GetCameraTransformChannel( ToolsCameraTestLocationXChannel );
+    if( !Camera || !LocationX || LocationX->GetNumKeys() != 1 )
+    {
+        AddError( TEXT( "The X location of the camera of the test does not have 1 key" ) );
+        return false;
+    }
+    TestShot.Shot->GetMovieScene()->SetReadOnly( true );
+
+    StopPilotingToolsCameraTestShotCamera( TestShot, Camera, 20, FVector( 7., 8., 9. ) );
+
+    TestEqual( TEXT( "The X location of the camera of a read-only shot keeps its only key once the camera is not piloted anymore on another frame" ), LocationX->GetNumKeys(), 1 );
+
+    TestShot.Shot->GetMovieScene()->SetReadOnly( false );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsCameraShotStopPilotingCameraDoesNothingWithoutTransformSectionAtTheFrameTest, "Odyssey.Epos.TracksEditor.ToolsCamera.ShotStopPilotingCameraDoesNothingWithoutTransformSectionAtTheFrame", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsCameraShotStopPilotingCameraDoesNothingWithoutTransformSectionAtTheFrameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FToolsCameraTestShot TestShot;
+    TestShot.CreateCamera();
+    TestShot.SnapCamera( 5, FVector( -50., 60., 70. ) );
+    ACineCameraActor* Camera = TestShot.GetCamera();
+    UMovieSceneSection* TransformSection = TestShot.GetCameraTransformSection();
+    const FMovieSceneDoubleChannel* LocationX = TestShot.GetCameraTransformChannel( ToolsCameraTestLocationXChannel );
+    if( !Camera || !TransformSection || !LocationX || LocationX->GetNumKeys() != 1 )
+    {
+        AddError( TEXT( "The X location of the camera of the test does not have 1 key" ) );
+        return false;
+    }
+    // The transform section of the camera now covers the frames 0 to 10 only
+    TransformSection->SetRange( FramesToRange( 0, 10 ) );
+
+    StopPilotingToolsCameraTestShotCamera( TestShot, Camera, 20, FVector( 7., 8., 9. ) );
+
+    TestEqual( TEXT( "The X location of the camera keeps its only key once the camera is not piloted anymore at a frame outside its transform section" ), LocationX->GetNumKeys(), 1 );
 
     return true;
 }

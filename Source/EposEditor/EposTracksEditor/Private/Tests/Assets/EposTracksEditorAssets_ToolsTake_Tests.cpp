@@ -3,23 +3,43 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "AssetToolsModule.h"
+#include "Containers/Array.h"
+#include "Containers/UnrealString.h"
 #include "Editor.h"
 #include "Engine/Level.h"
+#include "IAssetTools.h"
 #include "ISequencer.h"
 #include "ISourceControlModule.h"
 #include "LevelEditorSubsystem.h"
 #include "Math/Range.h"
 #include "Misc/FrameNumber.h"
+#include "Misc/FrameRate.h"
+#include "Modules/ModuleManager.h"
 #include "MovieScene.h"
+#include "MovieSceneBinding.h"
+#include "MovieSceneSection.h"
 #include "MovieSceneSequence.h"
+#include "MovieSceneSequenceID.h"
+#include "MovieSceneTrack.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "Templates/Casts.h"
+#include "Templates/UniquePtr.h"
 #include "UObject/Package.h"
 
+#include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
 #include "CinematicBoardTrack/MovieSceneCinematicBoardSection.h"
+#include "EposSequenceHelpers.h"
+#include "LayerStack/Layers/LayerImageRaster/OdysseyAnimationLayerImageRaster.h"
+#include "OdysseyAnimation.h"
+#include "OdysseyAnimationFactory.h"
+#include "OdysseyAnimationTimelineSection.h"
+#include "OdysseyLayer.h"
+#include "OdysseyLayerStack.h"
 #include "SequenceNameElements.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposTracksEditorTestAccess_ShotSequenceTools.h"
 #include "Tests/EposTracksEditorAssetTestUtils.h"
 #include "Tests/EposTracksEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
@@ -42,11 +62,16 @@
 // - EPOS-BUG-012: the boards of the project loaded by each search of a parent;
 // - EPOS-BUG-038: the take index of a take created when the section already holds several takes (only the first created take is tested here);
 // - EPOS-BUG-039, EPOS-BUG-146: a section which is not a board section, and the duplication of the shot which fails;
-// - EPOS-BUG-138: the animations cloned for the take (the shot of these tests holds no camera, so nothing is cloned);
-// - EPOS-BUG-193: a Sequencer opened on a board whose shot holds a timeline section without animation.
+// - EPOS-BUG-138: the animations cloned for a take whose shot holds several timeline sections playing the same animation
+//   (only a shot holding one animation in one timeline section is tested here);
+// - EPOS-BUG-193 (fixed by the commit cb63ab42c, now tested in EposTracksEditorCore_BoardSequenceHelpers_Tests.cpp): a Sequencer opened on a board whose shot holds a timeline section without animation.
 // Not tested either:
-// - the camera, the animations and the notes cloned for the take: under a board, an animation holding a cell crashes the editor
-//   run without rendering (see FTestSpawningSequencer), and the clone of an animation is such an animation;
+// - the camera and the notes cloned for the take, and what the clone of an animation gives to its actor and to its asset: they belong to the clone
+//   of the content of a shot (ShotSequenceTools::CloneInnerContent, see Tests/Assets/EposTracksEditorAssets_ToolsBoard_Tests.cpp).
+//   Only the wiring is tested here, with one animation holding a cell: allowed under a board, in the editor run without rendering,
+//   since the commit 2c604d41d (EPOS-BUG-343, see FTestSpawningSequencer);
+// - the camera piloted again once the take is created: the camera of these tests is ejected before the take is created
+//   (under a board the spawn register of the tests is not the one of the Epos sequence editor);
 // - the refusal while an animation of the shot is opened in an editor: telling the editor that an asset is opened
 //   (UAssetEditorSubsystem::NotifyAssetOpened) changes the list of the recent assets of the user;
 // - the section selected in the Sequencer once the take is created: the selection of a Sequencer without window is not verified.
@@ -150,6 +175,224 @@ struct FAssetsToolsTakeLockedLevel
 private:
     /** Whether the level was locked when the fixture was created. */
     bool bWasLocked;
+};
+
+/**
+ * Empties the history of the actors selected by the user, which the tools keep for the whole session, and gives it back on destruction.
+ *
+ * The tools select the actors they create, and the customizations of the Epos sequences, active on the test Sequencer,
+ * add each selected actor to this history: without this fixture, a test would leave its actors in the history read by the next tests.
+ * It is only emptied and given back: no test of this file reads it.
+ *
+ * Declare it before the Sequencer of the test.
+ */
+struct FAssetsToolsTakeSelectedHistory
+{
+    FAssetsToolsTakeSelectedHistory()
+        : PreviousHistory( ShotSequenceTools::FTest::GetSelectedHistory() )
+    {
+        ShotSequenceTools::FTest::ResetSelectedHistory();
+    }
+
+    ~FAssetsToolsTakeSelectedHistory()
+    {
+        ShotSequenceTools::FTest::GetSelectedHistory() = PreviousHistory;
+    }
+
+    FAssetsToolsTakeSelectedHistory( const FAssetsToolsTakeSelectedHistory& ) = delete;
+    FAssetsToolsTakeSelectedHistory& operator=( const FAssetsToolsTakeSelectedHistory& ) = delete;
+
+private:
+    /** The history when the fixture was created. */
+    TArray<ShotSequenceTools::FTest::FBindingAndActorClass> PreviousHistory;
+};
+
+/**
+ * The storyboard of the test of the content cloned for a created take: the root board of the sandbox, saved, opened in a Sequencer,
+ * whose board track holds one section over the frames 0 to 48, playing a shot asset of 48 frames.
+ *
+ * The shot holds the spawnable camera and the spawnable animation actor the tools create in it. The animation of the actor is an asset
+ * of the folder of the test, holding one layer with one cell, created like the tools create it and given to them:
+ * the clone of an asset needs a real asset (the transient animations of FTestAnimations cannot be cloned), and the naming convention
+ * puts the clone next to the animations already played, so inside the folder of the test.
+ *
+ * The board stays the focused sequence, and the time is on its frame 0, the start of the shot: the camera and the animation actor are spawned.
+ * The camera, which the tools pilot when they create it, is ejected: no camera is piloted when the take is created.
+ *
+ * The animation holds a cell under a board: it needs the commit 2c604d41d (see FTestSpawningSequencer).
+ *
+ * The name elements of the shot are the ones of a first shot named by the naming convention of the tests
+ * (see FTestNamingConventionSettings): shot index 8, take index 3.
+ */
+struct FAssetsToolsTakeTestStoryboardWithAnimation
+{
+    FAssetsToolsTakeTestStoryboardWithAnimation()
+        : ArrangeSections( EArrangeSections::OnOneRow )
+    {
+        Storyboard.CreateRoot();
+
+        Shot = Storyboard.CreateShot( TEXT( "Shot" ) );
+        Shot->Resize( FramesToTicks( 48 ) );
+        Shot->NameElements.Index = 8;
+        Shot->NameElements.TakeIndex = 3;
+
+        Section = Cast<UMovieSceneCinematicBoardSection>( FTestStoryboardSandbox::AddSection( Storyboard.Root, Shot, 0, 48 ) );
+        if( !Section )
+        {
+            return;
+        }
+
+        Animation = CreateAnimationAsset( Storyboard.GetFolder() );
+        if( !Animation )
+        {
+            // Without animation, the tool would create an animation asset by itself
+            return;
+        }
+
+        TestSequencer = MakeUnique<FTestSpawningSequencer>( Storyboard.Root );
+        TestSequencer->GoToFrame( 0 );
+
+        FCameraArgs CameraArgs;
+        CameraArgs.mSpawnable = true;
+        FAnimationArgs AnimationArgs;
+        AnimationArgs.mAnimation = Animation;
+        AnimationArgs.mSpawnable = true;
+        BoardSequenceTools::CreateCameraWithAnimation( GetSequencer(), *Section, FrameToTick( 0 ), CameraArgs, AnimationArgs );
+        TestSequencer->Refresh();
+
+        BoardSequenceTools::EjectCamera( GetSequencer(), *Section, FrameToTick( 0 ) );
+    }
+
+    FAssetsToolsTakeTestStoryboardWithAnimation( const FAssetsToolsTakeTestStoryboardWithAnimation& ) = delete;
+    FAssetsToolsTakeTestStoryboardWithAnimation& operator=( const FAssetsToolsTakeTestStoryboardWithAnimation& ) = delete;
+
+    /** Return the message of the error raised when the storyboard of a test is not built. */
+    static const TCHAR* GetNotBuiltMessage()
+    {
+        return TEXT( "The shot of the test storyboard, with its animation actor playing the animation asset of the test under the focused root board, is not built: the test cannot run" );
+    }
+
+    /**
+     * Return the animation played by the only timeline section of a sequence, whatever binding holds it,
+     * or null if the sequence has not exactly one timeline section.
+     *
+     * The sections are read in the movie scene: the sequence does not have to be played by the Sequencer.
+     */
+    static UOdysseyAnimation* GetTimelineAnimation( const UMovieSceneSequence* Sequence )
+    {
+        const UMovieScene* MovieScene = Sequence ? Sequence->GetMovieScene() : nullptr;
+        if( !MovieScene )
+        {
+            return nullptr;
+        }
+
+        TArray<const UOdysseyAnimationTimelineSection*> TimelineSections;
+        const TArray<FMovieSceneBinding>& Bindings = MovieScene->GetBindings();
+        for( const FMovieSceneBinding& Binding : Bindings )
+        {
+            const TArray<UMovieSceneTrack*>& Tracks = Binding.GetTracks();
+            for( const UMovieSceneTrack* Track : Tracks )
+            {
+                const TArray<UMovieSceneSection*>& TrackSections = Track->GetAllSections();
+                for( const UMovieSceneSection* TrackSection : TrackSections )
+                {
+                    if( const UOdysseyAnimationTimelineSection* TimelineSection = Cast<UOdysseyAnimationTimelineSection>( TrackSection ) )
+                    {
+                        TimelineSections.Add( TimelineSection );
+                    }
+                }
+            }
+        }
+
+        return TimelineSections.Num() == 1 ? TimelineSections[0]->GetAnimation() : nullptr;
+    }
+
+    /**
+     * Return whether the root board is still the focused sequence, the shot has its only animation binding, whose only timeline section
+     * plays the animation asset of the test, the animation holds its cell, and no camera is piloted.
+     */
+    bool IsBuilt() const
+    {
+        if( !TestSequencer.IsValid() || !Section || !Animation )
+        {
+            return false;
+        }
+
+        if( GetSequencer()->GetFocusedMovieSceneSequence() != Storyboard.Root )
+        {
+            return false;
+        }
+
+        if( BoardSequenceHelpers::GetAnimationBindings( TestSequencer->GetPlayer(), *Section, MovieSceneSequenceID::Root ).Num() != 1 )
+        {
+            return false;
+        }
+
+        const UOdysseyLayer* Layer = Animation->GetLayerStack()->GetCurrentLayer();
+        if( !Layer || Layer->GetCells().Num() != 1 )
+        {
+            return false;
+        }
+
+        // A piloted camera is ejected then piloted again by the tool: not the case of these tests
+        if( BoardSequenceTools::IsPilotingCamera( GetSequencer(), *Section ) )
+        {
+            return false;
+        }
+
+        // Without it, the take would have no animation to clone: a test would pass without testing anything
+        return GetTimelineAnimation( Shot ) == Animation;
+    }
+
+    /** Return the Sequencer playing the root board, as the tools take it. */
+    ISequencer* GetSequencer() const
+    {
+        return TestSequencer->Sequencer.Get();
+    }
+
+private:
+    /**
+     * Create an animation asset like the tools do (ProjectAssetTools::CreateAnimation): 48 x 32 pixels, 24 frames per second,
+     * one raster layer holding one cell, no background layer, not saved.
+     *
+     * @param Folder    The folder of the new asset.
+     * @return          The animation, or null if it is not created.
+     */
+    static UOdysseyAnimation* CreateAnimationAsset( const FString& Folder )
+    {
+        UOdysseyAnimationFactory* AnimationFactory = NewObject<UOdysseyAnimationFactory>();
+        AnimationFactory->Width = 48;
+        AnimationFactory->Height = 32;
+        AnimationFactory->Format = EOdysseyAnimationFormat::BGRA8;
+        AnimationFactory->FrameRate = FFrameRate( 24, 1 );
+        AnimationFactory->DefaultLayerClass = UOdysseyAnimationLayerImageRaster::StaticClass();
+        AnimationFactory->LayerBackgroundColor.Reset();
+
+        IAssetTools& AssetTools = FModuleManager::LoadModuleChecked<FAssetToolsModule>( TEXT( "AssetTools" ) ).Get();
+
+        return Cast<UOdysseyAnimation>( AssetTools.CreateAsset( FTestAssetSandbox::UniqueName( TEXT( "Animation" ) ), Folder, UOdysseyAnimation::StaticClass(), AnimationFactory ) );
+    }
+
+public:
+    FTestTracksEditorSettings TracksEditorSettings;
+    FTestNamingConventionSettings NamingSettings;
+    FTestArrangeSectionsSetting ArrangeSections;
+    FTestStoryboardSandbox Storyboard;
+    FTestEditorWorldScope WorldScope;
+    FTestLevelViewportClient Viewport;
+    FAssetsToolsTakeSelectedHistory SelectedHistory;
+
+    /** The shot asset of 48 frames the section plays. */
+    UShotSequence* Shot = nullptr;
+
+    /** The section of the root board playing the shot: [0, 48), or null if it is not created. */
+    UMovieSceneCinematicBoardSection* Section = nullptr;
+
+    /** The animation asset played by the timeline section of the animation actor of the shot, or null if it is not created. */
+    UOdysseyAnimation* Animation = nullptr;
+
+    /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
+    TUniquePtr<FTestSpawningSequencer> TestSequencer;
 };
 
 } // namespace TracksEditorTests
@@ -454,6 +697,42 @@ FEposTracksEditorToolsTakeCreateTakeRefusesLockedLevelTest::RunTest( const FStri
     TestEqual( TEXT( "The section still has 1 take while the current level is locked" ), TestStoryboard.Section->GetTakes().Num(), 1 );
     TestTrue( TEXT( "The section still plays its shot while the current level is locked" ), TestStoryboard.Section->GetSequence() == TestStoryboard.Shot );
     TestEqual( TEXT( "The folder of the test holds no other shot than the one of the section while the current level is locked" ), Storyboard.FindAssets( UShotSequence::StaticClass() ).Num(), 1 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorToolsTakeCreateTakeClonesTheAnimationOfTheShotTest, "Odyssey.Epos.TracksEditor.ToolsTake.Assets.CreateTakeGivesTheTakeACopyOfTheAnimationOfTheShot", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorToolsTakeCreateTakeClonesTheAnimationOfTheShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    if( SkipAssetsToolsTakeTestUnderRevisionControl( *this ) )
+    {
+        return true;
+    }
+    FAssetsToolsTakeTestStoryboardWithAnimation TestStoryboard;
+    if( !TestStoryboard.IsBuilt() )
+    {
+        AddError( FAssetsToolsTakeTestStoryboardWithAnimation::GetNotBuiltMessage() );
+        return false;
+    }
+
+    const FBoardSectionTake* Take = BoardSequenceTools::CreateTake( TestStoryboard.GetSequencer(), *TestStoryboard.Section );
+
+    // The take is a duplicate of the shot, whose timeline section first plays the animation of the shot: the tool then clones this animation for the take
+    if( TestNotNull( TEXT( "A take is returned for a section playing a shot holding an animation" ), Take ) )
+    {
+        const UOdysseyAnimation* TakeAnimation = FAssetsToolsTakeTestStoryboardWithAnimation::GetTimelineAnimation( Take->GetSequence() );
+        if( TestNotNull( TEXT( "The timeline section of the created take plays an animation" ), TakeAnimation ) )
+        {
+            TestTrue( TEXT( "The animation played by the created take is not the animation of the shot it is created from" ), TakeAnimation != TestStoryboard.Animation );
+        }
+        TestTrue( TEXT( "The shot the take is created from still plays its own animation" ), FAssetsToolsTakeTestStoryboardWithAnimation::GetTimelineAnimation( TestStoryboard.Shot ) == TestStoryboard.Animation );
+    }
 
     return true;
 }
