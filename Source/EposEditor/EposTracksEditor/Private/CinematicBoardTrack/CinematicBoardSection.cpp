@@ -771,6 +771,10 @@ FCinematicBoardSection::RebuildAnimationThumbnailDataInternal( UOdysseyAnimation
     if( !outer_time )
         return FThumbnailData();
 
+    // Without rendering (-nullrhi, commandlet), no thumbnail can be built: neither the render target nor the texture would have a resource
+    if( !FApp::CanEverRender() )
+        return FThumbnailData();
+
     //---
 
     float ratio = animation->GetWidth() / float( animation->GetHeight() );

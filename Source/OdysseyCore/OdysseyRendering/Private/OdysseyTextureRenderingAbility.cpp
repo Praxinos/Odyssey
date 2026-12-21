@@ -69,6 +69,9 @@ IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRend
 void
 IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRenderTarget, FFrameNumber iFrame, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, FCanRenderFunction iCanRenderFunction) const
 {
+    if( !FApp::CanEverRender() )
+        return;
+
     const EShaderPlatform shaderPlatform = iRenderTarget->GetWorld() ? GetFeatureLevelShaderPlatform( iRenderTarget->GetWorld()->GetFeatureLevel() ) : GMaxRHIShaderPlatform;
 
     IOdysseyTextureRenderingAbility::FRenderFunction renderFunction;
@@ -77,9 +80,13 @@ IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRend
         ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
             [this, iRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
             {
+                FTextureRenderTargetResource* resource = iRenderTarget->GetRenderTargetResource();
+                if( !resource )
+                    return;
+
                 FRDGBuilder graphBuilder(RHICmdList);
 
-                FRDGTextureRef destinationTexture = iRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture( graphBuilder );
+                FRDGTextureRef destinationTexture = resource->GetRenderTargetTexture( graphBuilder );
                 AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, iDstRect);
 
                 graphBuilder.Execute();
@@ -94,9 +101,13 @@ IOdysseyTextureRenderingAbility::Render_GameThread(UTextureRenderTarget2D* iRend
     ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
         [this, renderFunction, iRenderTarget, shaderPlatform, iSrcRect, iDstRect](FRHICommandListImmediate& RHICmdList)
         {
+            FTextureRenderTargetResource* resource = iRenderTarget->GetRenderTargetResource();
+            if( !resource )
+                return;
+
             FRDGBuilder graphBuilder(RHICmdList);
 
-            FRDGTextureRef destinationTexture = iRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture( graphBuilder );
+            FRDGTextureRef destinationTexture = resource->GetRenderTargetTexture( graphBuilder );
 
             //ensure the render target is cleared
             //this ensures that, if there is nothing to render the result will be a fully transparent texture
@@ -129,6 +140,9 @@ IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget
 void
 IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget2D* iDstRenderTarget, FFrameNumber iFrame, uint64 iType, const FIntRect& iSrcRect, const FIntRect& iDstRect, FCanRenderFunction iCanRenderFunction) const
 {
+    if( !FApp::CanEverRender() )
+        return;
+
     const EShaderPlatform shaderPlatform = iDstRenderTarget->GetWorld() ? GetFeatureLevelShaderPlatform( iDstRenderTarget->GetWorld()->GetFeatureLevel() ) : GMaxRHIShaderPlatform;
     const ERHIFeatureLevel::Type featureLevel = iDstRenderTarget->GetWorld() ? iDstRenderTarget->GetWorld()->GetFeatureLevel() : GMaxRHIFeatureLevel;
 
@@ -138,9 +152,13 @@ IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget
         ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
             [this, iDstRenderTarget, iDstRect](FRHICommandListImmediate& RHICmdList)
             {
+                FTextureRenderTargetResource* resource = iDstRenderTarget->GetRenderTargetResource();
+                if( !resource )
+                    return;
+
                 FRDGBuilder graphBuilder(RHICmdList);
 
-                FRDGTextureRef destinationTexture = iDstRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture( graphBuilder );
+                FRDGTextureRef destinationTexture = resource->GetRenderTargetTexture( graphBuilder );
                 AddClearRenderTargetPass(graphBuilder, destinationTexture, FLinearColor::Transparent, iDstRect);
 
                 graphBuilder.Execute();
@@ -152,11 +170,15 @@ IOdysseyTextureRenderingAbility::RenderAndResize_GameThread(UTextureRenderTarget
     ENQUEUE_RENDER_COMMAND(IOdysseyTextureRenderingAbility_RenderRectAtRect)(
         [this, renderFunction, iDstRenderTarget, shaderPlatform, featureLevel, iSrcRect, iDstRect](FRHICommandListImmediate& RHICmdList)
         {
+            FTextureRenderTargetResource* resource = iDstRenderTarget->GetRenderTargetResource();
+            if( !resource )
+                return;
+
             FRDGBuilder graphBuilder( RHICmdList );
 
             FRDGTextureRef destinationTexture = graphBuilder.RegisterExternalTexture(
                 CreateRenderTarget(
-                    iDstRenderTarget->GetRenderTargetResource()->GetRenderTargetTexture(),
+                    resource->GetRenderTargetTexture(),
                     TEXT( "UOdysseyAnimationCellThumbnailRenderer::destinationTexture" )
                 )
             );
