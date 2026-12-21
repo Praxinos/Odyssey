@@ -828,6 +828,9 @@ FCinematicBoardSection::RebuildAnimationThumbnailDataInternal( UOdysseyAnimation
             mAnimationsTimelineTexturePool.Add( pool_data.Texture );
         }
 
+        if( !texture )
+            return FThumbnailData();
+
         //mAnimationsTimelineThumbnailPool.Add( rendering_composition, FPoolData{ mBuildRenderTargetTmp } );
         mAnimationsTimelineThumbnailPool.Add( rendering_composition, FPoolData{ texture } );
     }
@@ -847,7 +850,8 @@ FCinematicBoardSection::RebuildAnimationThumbnailDataInternal( UOdysseyAnimation
 
     //FSlateBrush* brush = new FSlateBrush();
     //FSlateImageBrush* brush = new FSlateImageBrush( renderTarget, FVector2f( renderTarget->SizeX, renderTarget->SizeY ) ); // There are problems when using a render target (the brush seems to not update its resource once Render_GameThread())
-    FSlateImageBrush* brush = new FSlateImageBrush( texture, FVector2f( texture->GetSizeX(), texture->GetSizeY() ) );
+    // Done outside this function
+    //FSlateImageBrush* brush = new FSlateImageBrush( texture, FVector2f( texture->GetSizeX(), texture->GetSizeY() ) );
 
     //brush->SetResourceObject( renderTarget ); // There are problems when using a render target (the brush seems to not update its resource once Render_GameThread())
     //brush->SetResourceObject( texture ); // There are problems when using a render target (the brush seems to not update its resource once Render_GameThread())
@@ -916,7 +920,8 @@ FCinematicBoardSection::ReBuildAnimationsTimelineThumbnails( FGuid iGuid, TOptio
             FThumbnailData thumbnail = RebuildAnimationThumbnailDataInternal( animation_timeline_section, iGuid, meta_frame, iFrameId );
             //if( !thumbnail.RenderTarget )
             //if( !thumbnail.Texture )
-            //    continue;
+            if( thumbnail.RenderingComposition.IsEmpty() )
+                continue;
 
             thumbnail.MultipleSubkey = pair.Value.mSubKeys.Num() > 1;
 
