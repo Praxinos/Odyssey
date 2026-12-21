@@ -13,6 +13,8 @@
 #include "ISequencerTrackEditor.h"
 #include "IContentBrowserSingleton.h"
 
+#include "OdysseySlateDriverIds.h"
+
 /**
  * Class for note sections, handles displaying of all notes.
  */
@@ -26,6 +28,12 @@ public:
 
     /** Virtual destructor. */
     virtual ~FNoteSection();
+
+public:
+    SLATEDRIVER_IDS_BEGIN( FNoteSection )
+        /** The content of the section in the track area, the key being the section: Section:<name of the section object>. */
+        SLATEDRIVER_ID_WITH_KEY( Content )
+    SLATEDRIVER_IDS_END()
 
 public:
     // ISequencerSection interface

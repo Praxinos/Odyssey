@@ -19,6 +19,7 @@
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
 #include "ISequencerModule.h"
+#include "Layout/Children.h"
 #include "LevelEditorViewport.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FeedbackContext.h"
@@ -27,6 +28,7 @@
 #include "Misc/LevelSequenceEditorSpawnRegister.h"
 #include "Modules/ModuleManager.h"
 #include "MovieScene.h"
+#include "MovieSceneObjectBindingID.h"
 #include "MovieSceneSection.h"
 #include "MovieSceneSequence.h"
 #include "MovieSceneSequenceID.h"
@@ -38,6 +40,8 @@
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 #include "UObject/WeakObjectPtrTemplates.h"
+#include "Widgets/SWidget.h"
+#include "Widgets/Text/STextBlock.h"
 
 #include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
@@ -56,6 +60,8 @@
 #include "Settings/EposTracksSettings.h"
 #include "Settings/NamingConventionSettings.h"
 #include "Shot/ShotSequence.h"
+#include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
+#include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
 #include "StoryNote.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -946,6 +952,86 @@ SpawnTestCineCamera( FTestEditorActors& Actors, const FVector& Location = FVecto
 }
 
 /**
+ * Spawn a cine camera with a label in the world of the editor.
+ *
+ * @param Actors    The fixture destroying the camera at the end of the test.
+ * @param Label     The label of the camera.
+ * @return          The camera, or null if it is not spawned.
+ */
+inline ACineCameraActor*
+SpawnTestLabelledCineCamera( FTestEditorActors& Actors, const TCHAR* Label )
+{
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( Camera )
+    {
+        Camera->SetActorLabel( Label, /* bMarkDirty */ false );
+    }
+
+    return Camera;
+}
+
+/**
+ * Add a binding to a test sequence, and bind an actor of the world of the editor to it.
+ *
+ * @return  The binding of the actor in the sequence.
+ */
+inline FGuid
+PossessTestActor( UMovieSceneSequence& Sequence, AActor& Actor )
+{
+    const FGuid Guid = Sequence.GetMovieScene()->AddPossessable( Actor.GetName(), Actor.GetClass() );
+    Sequence.BindPossessableObject( Guid, Actor, Actor.GetWorld() );
+
+    return Guid;
+}
+
+/** Add the camera cut of a single camera cut track, showing a binding: it starts at the frame 0, and spans the playback range of its shot. */
+inline UMovieSceneSingleCameraCutSection*
+AddTestSingleCameraCut( UMovieSceneSingleCameraCutTrack& Track, const FGuid& CameraGuid )
+{
+    return Track.AddNewSingleCameraCut( UE::MovieScene::FRelativeObjectBindingID( CameraGuid ), FrameToTick( 0 ) );
+}
+
+/** Return the camera cut of a single camera cut track holding exactly one, or null. */
+inline UMovieSceneSingleCameraCutSection*
+GetOnlySingleCameraCut( const UMovieSceneSingleCameraCutTrack& Track )
+{
+    const TArray<UMovieSceneSection*>& Cuts = Track.GetAllSections();
+
+    return Cuts.Num() == 1 ? Cast<UMovieSceneSingleCameraCutSection>( Cuts[0] ) : nullptr;
+}
+
+/**
+ * Add to a list the text of each visible text block of a widget tree, in the order of the tree, without the empty texts.
+ *
+ * The texts are read as written in the code, whatever the language of the editor. The widget needs no window: nothing is drawn.
+ * The widget of a menu (FMenuBuilder::MakeWidget()) gives the titles of its parts, in upper case like a menu shows them, and the labels of its entries.
+ */
+inline void
+AddTestWidgetTexts( const TSharedRef<SWidget>& Widget, TArray<FString>& OutTexts )
+{
+    // An entry of a menu holds texts it does not show
+    if( !Widget->GetVisibility().IsVisible() )
+    {
+        return;
+    }
+
+    if( Widget->GetType() == FName( TEXT( "STextBlock" ) ) )
+    {
+        const FString Text = StaticCastSharedRef<STextBlock>( Widget )->GetText().BuildSourceString();
+        if( !Text.IsEmpty() )
+        {
+            OutTexts.Add( Text );
+        }
+    }
+
+    FChildren* Children = Widget->GetAllChildren();
+    for( int32 ChildIndex = 0; Children && ChildIndex < Children->Num(); ++ChildIndex )
+    {
+        AddTestWidgetTexts( Children->GetChildAt( ChildIndex ), OutTexts );
+    }
+}
+
+/**
  * Creates the animations of a test, and destroys them on destruction.
  *
  * An animation is created like the factory of the animation assets does (one raster layer holding one cell), without rendering,
@@ -1059,6 +1145,7 @@ private:
  * Each time the fixture is created, they get the default values of the engine, then the values the plugin gives to the Epos sequence editor
  * (section [EposSequencerEditor SequencerSettings] of Config/BaseOdyssey.ini): key all, auto key,
  * auto set track defaults, infinite key areas, play range kept in the section bounds, frames displayed on 4 digits.
+ * The outliner of its widget is 600 pixels wide instead of 250: the driven tests (EposTracksEditorDrivenTestUtils.h) click the buttons of its rows.
  * "Auto set track defaults" matters: without it the transform track of a created camera gets no default, and the camera goes to the origin of the world.
  * Nothing is saved by the fixture; a test must not call the setters of the Sequencer or of its settings, which save the configuration file:
  * change a value with SetSetting().
@@ -1208,6 +1295,9 @@ private:
         SetSetting( TEXT( "FrameNumberDisplayFormat" ), TEXT( "Frames" ) );
         SetSetting( TEXT( "KeyGroupMode" ), TEXT( "KeyAll" ) );
         SetSetting( TEXT( "AutoChangeMode" ), TEXT( "AutoKey" ) );
+
+        // Wider than the default of the engine (250): in a narrow outliner, the label of the row under the mouse covers the buttons of the row, which the driven tests click
+        SetSetting( TEXT( "TreeViewWidth" ), TEXT( "600" ) );
     }
 
 public:

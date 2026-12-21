@@ -13,6 +13,8 @@
 #include "ISequencerTrackEditor.h"
 #include "IContentBrowserSingleton.h"
 
+#include "OdysseySlateDriverIds.h"
+
 class UStoryNote;
 class UMovieSceneNoteTrack;
 
@@ -44,6 +46,14 @@ public:
 
     /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
     class FTest;
+
+public:
+    SLATEDRIVER_IDS_BEGIN( FNoteTrackEditor )
+        /** The 'Note' button of the row of a note track, opening the menu which adds a note, the key being the track: Track:<name of the track object>. */
+        SLATEDRIVER_ID_WITH_KEY( AddButton )
+        /** The text box of the menu of the 'Note' button, where the text of the new note is typed. */
+        SLATEDRIVER_ID( NewNoteTextBox )
+    SLATEDRIVER_IDS_END()
 
 public:
     // ISequencerTrackEditor interface

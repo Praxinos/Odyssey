@@ -14,6 +14,8 @@
 #include "MovieSceneTrackEditor.h"
 #include "MovieSceneToolHelpers.h"
 
+#include "OdysseySlateDriverIds.h"
+
 class AActor;
 class FMenuBuilder;
 class FTrackEditorThumbnailPool;
@@ -51,6 +53,14 @@ public:
 
     /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
     class FTest;
+
+public:
+    SLATEDRIVER_IDS_BEGIN( FSingleCameraCutTrackEditor )
+        /** The 'Camera' button of the row of the camera cut track, opening the menu which chooses the camera of the cut. */
+        SLATEDRIVER_ID( AddButton )
+        /** The button of the row of the camera cut track locking the viewport to the camera cuts. */
+        SLATEDRIVER_ID( LockButton )
+    SLATEDRIVER_IDS_END()
 
 public:
 

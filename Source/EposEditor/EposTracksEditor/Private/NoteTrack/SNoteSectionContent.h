@@ -5,6 +5,8 @@
 
 #include "Widgets/SCompoundWidget.h"
 
+#include "OdysseySlateDriverIds.h"
+
 //---
 
 class FNoteSection;
@@ -17,6 +19,13 @@ public:
     SLATE_BEGIN_ARGS( SNoteSectionContent )
         {}
     SLATE_END_ARGS()
+
+    SLATEDRIVER_IDS_BEGIN( SNoteSectionContent )
+        /** The tool bar shown while the mouse is over the section, holding the button which opens the note in its editor. */
+        SLATEDRIVER_ID( ToolBar )
+        /** The text of the note, edited in place. */
+        SLATEDRIVER_ID( Text )
+    SLATEDRIVER_IDS_END()
 
     // Construct the widget
     void Construct(const FArguments& InArgs, TSharedRef<FNoteSection> iNoteSection);

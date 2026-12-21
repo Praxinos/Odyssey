@@ -15,6 +15,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Evaluation/MovieSceneEvaluationTemplateInstance.h"
 #include "Framework/Commands/UIAction.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "ImageUtils.h"
 #include "ImageCoreUtils.h"
@@ -1015,7 +1016,8 @@ FCinematicBoardSection::GetAnimationOpacityMetaChannel( FMovieScenePossessable i
 TSharedRef<SWidget>
 FCinematicBoardSection::GenerateSectionWidget()
 {
-    return SAssignNew( mWidgetSectionContent, SCinematicBoardSectionContent, SharedThis( this ) );
+    return SAssignNew( mWidgetSectionContent, SCinematicBoardSectionContent, SharedThis( this ) )
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Content( TEXT( "Section" ), GetSectionObjectAs<UMovieSceneCinematicBoardSection>().GetFName() ) ) );
 }
 
 void

@@ -18,6 +18,7 @@
 #include "Framework/Commands/InputChord.h"
 #include "Framework/Commands/UICommandInfo.h"
 #include "Framework/Commands/UICommandList.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "GameFramework/Actor.h"
 #include "ISequencer.h"
 #include "ISequencerSection.h"
@@ -73,9 +74,9 @@
 // - not yet in the list (reported by the review of these tests): the start of the range previewed by OnAllowDrop, which is the dragged frame
 //   while the cut created by the drop always starts at the frame 0 (only the end of the preview is asserted).
 // Not tested either:
-// - the menus themselves (add track entry, camera picker, binding picker, context menu of the section) and the lock button of the outliner:
-//   only their handlers are called, through the access of the tests (Tests/Access); the lambdas of the menu builders, the list of
-//   the cameras of the context menu and the column of the lock button are not reachable;
+// - the menus themselves (add track entry, camera picker, binding picker) and the lock button of the outliner: only their handlers
+//   are called, through the access of the tests (Tests/Access); the lambdas of the menu builders and the column of the lock button are
+//   not reachable here (the Slate tests of SingleCameraCut click them). The context menu of a camera cut is built here without being opened;
 // - a camera hidden from the outliner, which the camera picker refuses: only the engine hides an actor from the outliner;
 // - the camera of a cut bound to a spawnable which is not spawned (its template);
 // - a camera set by the context menu of a cut whose movie scene is read-only, or without camera;
@@ -114,7 +115,7 @@ struct FSingleCameraCutTrackEditorTestShot
     /** Add the camera cut of the shot, showing a binding: it spans the 48 frames of the shot. */
     UMovieSceneSingleCameraCutSection* AddCut( const FGuid& CameraGuid )
     {
-        return Track->AddNewSingleCameraCut( UE::MovieScene::FRelativeObjectBindingID( CameraGuid ), FrameToTick( 0 ) );
+        return AddTestSingleCameraCut( *Track, CameraGuid );
     }
 
     /** Add a camera binding to the shot, bound to no object. */
@@ -126,10 +127,7 @@ struct FSingleCameraCutTrackEditorTestShot
     /** Add a binding to the shot, and bind an actor of the world of the editor to it. */
     FGuid PossessActor( AActor* Actor )
     {
-        const FGuid Guid = MovieScene->AddPossessable( Actor->GetName(), Actor->GetClass() );
-        Shot->BindPossessableObject( Guid, *Actor, Actor->GetWorld() );
-
-        return Guid;
+        return PossessTestActor( *Shot, *Actor );
     }
 
     /** Add a transform track with one section without end to a binding of the shot, and return this section. */
@@ -149,12 +147,10 @@ struct FSingleCameraCutTrackEditorTestShot
         return Track->GetAllSections().Num();
     }
 
-    /** Return the camera cut of the shot, or null if it has none. */
+    /** Return the camera cut of the shot holding exactly one, or null. */
     UMovieSceneSingleCameraCutSection* GetCut() const
     {
-        const TArray<UMovieSceneSection*>& Sections = Track->GetAllSections();
-
-        return Sections.Num() > 0 ? Cast<UMovieSceneSingleCameraCutSection>( Sections[0] ) : nullptr;
+        return GetOnlySingleCameraCut( *Track );
     }
 
     /** Owner of the shot. */
@@ -192,6 +188,24 @@ struct FSingleCameraCutTrackEditorTestSectionInterface
     /** The interface of the section. */
     TSharedRef<FSingleCameraCutSection> Interface;
 };
+
+/**
+ * Build the context menu of a camera cut in a new menu, and return the texts this menu shows, from top to bottom:
+ * the titles of its parts, in upper case like a menu shows them, and the labels of its entries.
+ *
+ * The menu is not opened: its widget is built without window.
+ */
+static TArray<FString>
+BuildSingleCameraCutTrackEditorContextMenuTexts( FSingleCameraCutSection& Interface )
+{
+    FMenuBuilder MenuBuilder( /* bInShouldCloseWindowAfterMenuSelection */ true, nullptr );
+    Interface.BuildSectionContextMenu( MenuBuilder, FGuid() );
+
+    TArray<FString> MenuTexts;
+    AddTestWidgetTexts( MenuBuilder.MakeWidget(), MenuTexts );
+
+    return MenuTexts;
+}
 
 /** Add a key to the X location of a transform section, at a displayed frame. */
 static void
@@ -1617,6 +1631,90 @@ FEposTracksEditorSingleCameraCutSectionCameraOutOfAnyWorldCannotBeSelectedTest::
     const bool bCanSelect = FSingleCameraCutSection::FTest::CanSelectCameraActor( *SectionInterface.Interface, CameraTemplate );
 
     TestFalse( TEXT( "The context menu of a camera cut cannot select a camera which is in no world" ), bCanSelect );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionContextMenuListsTheOtherCamerasSortedByLabelTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.ContextMenuListsTheOtherCamerasSortedByLabel", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionContextMenuListsTheOtherCamerasSortedByLabelTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    ACineCameraActor* CutCamera = SpawnTestLabelledCineCamera( Actors, TEXT( "Epos Menu Cut Camera" ) );
+    // Spawned against the order of their labels: the world gives its actors in the order of their creation
+    const ACineCameraActor* ZetaCamera = SpawnTestLabelledCineCamera( Actors, TEXT( "Epos Menu Zeta" ) );
+    const ACineCameraActor* AlphaCamera = SpawnTestLabelledCineCamera( Actors, TEXT( "Epos Menu Alpha" ) );
+    if( !CutCamera || !ZetaCamera || !AlphaCamera )
+    {
+        AddError( TEXT( "The cameras of the test are not spawned" ) );
+        return false;
+    }
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( TestShot.PossessActor( CutCamera ) );
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( BareSequencer.Sequencer, *Section );
+
+    const TArray<FString> MenuTexts = BuildSingleCameraCutTrackEditorContextMenuTexts( *SectionInterface.Interface );
+
+    // The world of the user may hold other cameras, listed too: only the order of the cameras of the test is known
+    const int32 TitleIndex = MenuTexts.IndexOfByKey( FString( TEXT( "CHANGE CAMERA" ) ) );
+    const int32 AlphaIndex = MenuTexts.IndexOfByKey( FString( TEXT( "Epos Menu Alpha" ) ) );
+    const int32 ZetaIndex = MenuTexts.IndexOfByKey( FString( TEXT( "Epos Menu Zeta" ) ) );
+    if( TestTrue( TEXT( "The context menu of a camera cut has a 'Change Camera' part" ), TitleIndex != INDEX_NONE )
+        && TestTrue( TEXT( "The context menu of a camera cut shows the first other camera in the order of the labels" ), AlphaIndex != INDEX_NONE )
+        && TestTrue( TEXT( "The context menu of a camera cut shows the last other camera in the order of the labels" ), ZetaIndex != INDEX_NONE ) )
+    {
+        TestTrue( TEXT( "The other cameras of the context menu of a camera cut are under the title 'Change Camera'" ), TitleIndex < AlphaIndex );
+        TestTrue( TEXT( "The other cameras of the context menu of a camera cut are in the order of their labels" ), AlphaIndex < ZetaIndex );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorSingleCameraCutSectionContextMenuDoesNotOfferToChangeToTheCameraOfTheCutTest, "Odyssey.Epos.TracksEditor.SingleCameraCutSection.ContextMenuDoesNotOfferToChangeToTheCameraOfTheCut", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorSingleCameraCutSectionContextMenuDoesNotOfferToChangeToTheCameraOfTheCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FSingleCameraCutTrackEditorTestShot TestShot;
+    if( !TestNotNull( TEXT( "The single camera cut track is added to the shot" ), TestShot.Track ) )
+    {
+        return false;
+    }
+    FTestEditorActors Actors;
+    ACineCameraActor* CutCamera = SpawnTestLabelledCineCamera( Actors, TEXT( "Epos Menu Cut Camera" ) );
+    // The other camera tells that the cameras of the world are listed by the menu
+    const ACineCameraActor* OtherCamera = SpawnTestLabelledCineCamera( Actors, TEXT( "Epos Menu Other Camera" ) );
+    if( !CutCamera || !OtherCamera )
+    {
+        AddError( TEXT( "The cameras of the test are not spawned" ) );
+        return false;
+    }
+    UMovieSceneSingleCameraCutSection* Section = TestShot.AddCut( TestShot.PossessActor( CutCamera ) );
+    FTestBareSequencer BareSequencer( TestShot.Shot );
+    const FSingleCameraCutTrackEditorTestSectionInterface SectionInterface( BareSequencer.Sequencer, *Section );
+
+    const TArray<FString> MenuTexts = BuildSingleCameraCutTrackEditorContextMenuTexts( *SectionInterface.Interface );
+
+    // The label of the camera of the cut is still in the menu, inside the text of its 'Select' entry
+    if( TestTrue( TEXT( "The context menu of a camera cut lists the cameras of the world: it shows the other camera of the test" ), MenuTexts.Contains( FString( TEXT( "Epos Menu Other Camera" ) ) ) )
+        && TestTrue( TEXT( "The context menu of a camera cut knows the camera of the cut: it offers to select it" ), MenuTexts.Contains( FString( TEXT( "Select Epos Menu Cut Camera" ) ) ) ) )
+    {
+        TestFalse( TEXT( "The context menu of a camera cut has an entry changing its camera to the camera it already shows" ), MenuTexts.Contains( FString( TEXT( "Epos Menu Cut Camera" ) ) ) );
+    }
 
     return true;
 }

@@ -35,6 +35,7 @@
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "Internationalization/Text.h"
+#include "Layout/Children.h"
 #include "Layout/Geometry.h"
 #include "LevelSequence.h"
 #include "MVVM/ViewModels/ViewDensity.h"
@@ -65,6 +66,8 @@
 #include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
 #include "Variants/MovieSceneTimeWarpVariant.h"
+#include "Widgets/SWidget.h"
+#include "Widgets/Text/STextBlock.h"
 
 #include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
@@ -487,6 +490,55 @@ GetBoardTrackEditorTestMenuEntries( FMenuBuilder& MenuBuilder )
     }
 
     return Entries;
+}
+
+/**
+ * Build the context menu of a board section in a new menu, and return the texts this menu shows, from top to bottom:
+ * the titles of its parts, in upper case like a menu shows them, and the labels of its entries.
+ *
+ * The menu is not opened: its widget is built without window. The titles are only known by the widget of the menu (their blocks are private to Slate).
+ *
+ * @param Interface The interface of the section. Its widget is generated first, like the Sequencer does: an entry of the menu is bound to it.
+ */
+static TArray<FString>
+BuildBoardTrackEditorTestContextMenuTexts( FCinematicBoardSection& Interface )
+{
+    const TSharedRef<SWidget> SectionWidget = Interface.GenerateSectionWidget();
+
+    FMenuBuilder MenuBuilder( /* bInShouldCloseWindowAfterMenuSelection */ true, nullptr );
+    Interface.BuildSectionContextMenu( MenuBuilder, FGuid() );
+
+    TArray<FString> MenuTexts;
+    AddTestWidgetTexts( MenuBuilder.MakeWidget(), MenuTexts );
+
+    return MenuTexts;
+}
+
+/**
+ * Return a part of the texts of a menu as one text: the text above an entry (the title of its part, for the first entry of a part),
+ * then this entry and the ones under it, separated by " | ".
+ *
+ * @param MenuTexts     The texts of the menu, from top to bottom.
+ * @param FirstEntry    Label of the first entry of the part.
+ * @param EntryCount    Number of entries of the part.
+ * @return              The part, shorter if the menu ends before, or an empty text if the menu does not show the first entry under another text.
+ */
+static FString
+GetBoardTrackEditorTestMenuPart( const TArray<FString>& MenuTexts, const FString& FirstEntry, int32 EntryCount )
+{
+    const int32 FirstEntryIndex = MenuTexts.IndexOfByKey( FirstEntry );
+    if( FirstEntryIndex < 1 )
+    {
+        return FString();
+    }
+
+    TArray<FString> PartTexts;
+    for( int32 TextIndex = FirstEntryIndex - 1; TextIndex < FirstEntryIndex + EntryCount && TextIndex < MenuTexts.Num(); ++TextIndex )
+    {
+        PartTexts.Add( MenuTexts[TextIndex] );
+    }
+
+    return FString::Join( PartTexts, TEXT( " | " ) );
 }
 
 /**
@@ -2523,6 +2575,149 @@ FEposTracksEditorBoardTrackEditorSectionTickRemovesTheReferenceTimeWhenAThumbnai
     TestSection.Interface->Tick( FGeometry(), FGeometry(), 0.0, 0.f );
 
     TestFalse( TEXT( "A ticked section drawing a thumbnail for each key has no reference time of a single thumbnail anymore" ), FCinematicBoardSection::FTest::GetSingleReferenceFrame( *TestSection.Interface ).IsSet() );
+
+    return true;
+}
+
+//---
+// Context menu of a section
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionContextMenuListsThumbnailsInItsViewPartTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionContextMenuListsThumbnailsInItsViewPart", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionContextMenuListsThumbnailsInItsViewPartTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( TestBoard.TrackEditor, TestBoard.Sections[0] );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+
+    const TArray<FString> MenuTexts = BuildBoardTrackEditorTestContextMenuTexts( *TestSection.Interface );
+
+    TestEqual( TEXT( "The context menu of a board section lists the thumbnails in its view part" ), GetBoardTrackEditorTestMenuPart( MenuTexts, TEXT( "Thumbnails" ), 1 ), FString( TEXT( "VIEW | Thumbnails" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionContextMenuListsBackgroundColorThenRenameBoardThenAdvancedInItsSectionPartTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionContextMenuListsBackgroundColorThenRenameBoardThenAdvancedInItsSectionPart", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionContextMenuListsBackgroundColorThenRenameBoardThenAdvancedInItsSectionPartTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( TestBoard.TrackEditor, TestBoard.Sections[0] );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+
+    const TArray<FString> MenuTexts = BuildBoardTrackEditorTestContextMenuTexts( *TestSection.Interface );
+
+    TestEqual( TEXT( "The context menu of a board section lists the background color, the rename then the advanced options in its section part" ), GetBoardTrackEditorTestMenuPart( MenuTexts, TEXT( "Background Color" ), 3 ), FString( TEXT( "SECTION | Background Color | Rename Board | Advanced" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionContextMenuOfAShotListsTakesThenNewTakeInItsTakePartTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionContextMenuOfAShotListsTakesThenNewTakeInItsTakePart", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionContextMenuOfAShotListsTakesThenNewTakeInItsTakePartTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( TestBoard.TrackEditor, TestBoard.Sections[0] );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+
+    const TArray<FString> MenuTexts = BuildBoardTrackEditorTestContextMenuTexts( *TestSection.Interface );
+
+    TestEqual( TEXT( "The context menu of a section playing a shot lists the takes then the new take in its take part" ), GetBoardTrackEditorTestMenuPart( MenuTexts, TEXT( "Takes" ), 2 ), FString( TEXT( "TAKE | Takes | New Take" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionContextMenuOfABoardHasNoTakePartTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionContextMenuOfABoardHasNoTakePart", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionContextMenuOfABoardHasNoTakePartTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard;
+    UBoardSequence* NestedBoard = TestBoard.Sequences.CreateBoard();
+    NestedBoard->GetMovieScene()->SetPlaybackRange( FramesToRange( 0, 24 ) );
+    TestBoard.AddSequence( NestedBoard, 0, 24 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( TestBoard.TrackEditor, TestBoard.Sections[0] );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+
+    const TArray<FString> MenuTexts = BuildBoardTrackEditorTestContextMenuTexts( *TestSection.Interface );
+
+    // The menu is built: an empty menu would have no take part either
+    if( TestTrue( TEXT( "The context menu of the section playing a board is built" ), MenuTexts.Contains( FString( TEXT( "Rename Board" ) ) ) ) )
+    {
+        TestFalse( TEXT( "The context menu of a section playing a board has no take part" ), MenuTexts.Contains( FString( TEXT( "TAKE" ) ) ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposTracksEditorBoardTrackEditorSectionContextMenuListsTranslationThenRotationInItsActiveChannelsPartTest, "Odyssey.Epos.TracksEditor.BoardTrackEditor.SectionContextMenuListsTranslationThenRotationInItsActiveChannelsPart", Odyssey::Epos::TracksEditorTests::TestFlags )
+
+bool
+FEposTracksEditorBoardTrackEditorSectionContextMenuListsTranslationThenRotationInItsActiveChannelsPartTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::TracksEditorTests;
+
+    FBoardTrackEditorTestBoard TestBoard( 1 );
+    if( !TestTrue( FBoardTrackEditorTestBoard::GetNotOpenedMessage(), TestBoard.Open() ) )
+    {
+        return true;
+    }
+    FBoardTrackEditorTestSection TestSection( TestBoard.TrackEditor, TestBoard.Sections[0] );
+    if( !TestTrue( FBoardTrackEditorTestSection::GetNotCreatedMessage(), TestSection.Interface.IsValid() ) )
+    {
+        return true;
+    }
+
+    const TArray<FString> MenuTexts = BuildBoardTrackEditorTestContextMenuTexts( *TestSection.Interface );
+
+    TestEqual( TEXT( "The context menu of a board section lists the translation then the rotation in its active channels part" ), GetBoardTrackEditorTestMenuPart( MenuTexts, TEXT( "Translation" ), 2 ), FString( TEXT( "ACTIVE CHANNELS | Translation | Rotation" ) ) );
 
     return true;
 }

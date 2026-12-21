@@ -4,6 +4,7 @@
 #include "CinematicBoardWidgets/SCinematicBoardSectionContent.h"
 
 #include "Brushes/SlateColorBrush.h"
+#include "Framework/MetaData/DriverMetaData.h"
 
 #include "CinematicBoardTrack/CinematicBoardSection.h"
 #include "CinematicBoardWidgets/SCinematicBoardSectionAnimations.h"
@@ -31,30 +32,35 @@ SCinematicBoardSectionContent::Construct( const FArguments& InArgs, TSharedRef<F
         .AutoHeight()
         [
             SAssignNew( mWidgetTitle, SCinematicBoardSectionTitle, iBoardSection )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Title ) )
             .OptionalWidgetsVisibility( this, &SCinematicBoardSectionContent::OptionalWidgetsVisibility )
         ]
         + SVerticalBox::Slot()
         .AutoHeight()
         [
             SNew( SCinematicBoardSectionCamera, iBoardSection )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Camera ) )
             .OptionalWidgetsVisibility( this, &SCinematicBoardSectionContent::OptionalWidgetsVisibility )
         ]
         + SVerticalBox::Slot()
         .AutoHeight()
         [
             SNew( SCinematicBoardSectionThumbnails, iBoardSection )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Thumbnails ) )
             .OptionalWidgetsVisibility( this, &SCinematicBoardSectionContent::OptionalWidgetsVisibility )
         ]
         + SVerticalBox::Slot()
         .AutoHeight()
         [
             SNew( SCinematicBoardSectionNotes, iBoardSection )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Notes ) )
             .OptionalWidgetsVisibility( this, &SCinematicBoardSectionContent::OptionalWidgetsVisibility )
         ]
         + SVerticalBox::Slot()
         .AutoHeight()
         [
             SNew( SCinematicBoardSectionAnimations, iBoardSection )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Animations ) )
             .OptionalWidgetsVisibility( this, &SCinematicBoardSectionContent::OptionalWidgetsVisibility )
         ]
     ];

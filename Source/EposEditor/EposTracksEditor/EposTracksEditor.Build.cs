@@ -87,6 +87,7 @@ public class EposTracksEditor : ModuleRules
                 "OdysseyAnimationTracks",
                 "OdysseyLayerStack",
                 "OdysseyRendering",
+                "OdysseyCore",
 
                 // [EDITOR]
                 // [EDITOR] custom engine dependencies
