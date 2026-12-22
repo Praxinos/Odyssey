@@ -16,6 +16,7 @@
 #include "Misc/Optional.h"
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateLayoutTransform.h"
+#include "Styling/SlateBrush.h"
 #include "Styling/WidgetStyle.h"
 #include "Templates/SharedPointer.h"
 #include "Types/PaintArgs.h"
@@ -26,6 +27,9 @@
 
 #include "FilmOverlayToolkit2.h"
 #include "StoryboardViewport/FilmOverlays.h"
+#include "Styles/EposSequenceEditorStyle.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_FilmOverlayOptions.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -343,6 +347,70 @@ PaintFilmOverlaysTestWidget( const SFilmOverlay& Widget, int32 LayerId, FSlateWi
     const FGeometry Geometry = FGeometry::MakeRoot( FVector2f( 300.f, 150.f ), FSlateLayoutTransform() );
 
     return Widget.OnPaint( PaintArgs, Geometry, FSlateRect( 0.f, 0.f, 300.f, 150.f ), OutDrawElements, LayerId, FWidgetStyle(), true );
+}
+
+/**
+ * Film overlay of the tests with a thumbnail of its own, to tell it from the thumbnails of the style.
+ */
+struct FTestFilmOverlaysThumbnailOverlay : FTestFilmOverlaysLineOverlay
+{
+    virtual const FSlateBrush*
+    GetThumbnail() const override
+    {
+        return &Thumbnail;
+    }
+
+    /** The brush given as thumbnail. */
+    FSlateBrush Thumbnail;
+};
+
+/**
+ * Gives back on destruction the default frames known by the scripts (the file-statics DefaultSafeFrames and DefaultLetterBox of FilmOverlays.cpp).
+ *
+ * How to use it: declare it after FTestFilmOverlaysRegistry, so that it is destroyed first: the registry fixture restores the sizes and the
+ * ratio of the frames of the editor through the scripts, which must already know these frames again.
+ */
+struct FTestFilmOverlaysDefaultFrames
+{
+    FTestFilmOverlaysDefaultFrames()
+        : SafeFrames( GetDefaultSafeFrames() )
+        , LetterBox( GetDefaultLetterBox() )
+    {
+    }
+
+    ~FTestFilmOverlaysDefaultFrames()
+    {
+        GetDefaultSafeFrames() = SafeFrames;
+        GetDefaultLetterBox() = LetterBox;
+    }
+
+    FTestFilmOverlaysDefaultFrames( const FTestFilmOverlaysDefaultFrames& ) = delete;
+    FTestFilmOverlaysDefaultFrames& operator=( const FTestFilmOverlaysDefaultFrames& ) = delete;
+
+private:
+    /** The default safe frames known by the scripts when the fixture was created, by name. */
+    TMap<FName, TWeakPtr<FFilmOverlay_SafeFrame>> SafeFrames;
+
+    /** The default letterbox known by the scripts when the fixture was created. */
+    TWeakPtr<FFilmOverlay_LetterBox> LetterBox;
+};
+
+/**
+ * Make RegisterDefaultOverlays create the default safe frames and the default letterbox again, whatever the editor registered before.
+ *
+ * Each of their names is first given an empty overlay (the name keeps its place in the registry), which RegisterDefaultOverlays then
+ * replaces by a new default frame. To call with FTestFilmOverlaysRegistry and FTestFilmOverlaysDefaultFrames alive, which give the
+ * frames of the editor back.
+ */
+static void
+RecreateFilmOverlaysTestDefaultFrames()
+{
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "ActionSafe" ) ), nullptr );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "TitleSafe" ) ), nullptr );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "CustomSafe" ) ), nullptr );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( UE::EposSequenceEditor::FilmOverlays::LetterBoxName, nullptr );
+
+    SFilmOverlayOptions::RegisterDefaultOverlays();
 }
 
 } // namespace SequenceEditorTests
@@ -1151,6 +1219,568 @@ FEposSequenceEditorFilmOverlaysPrimaryTintIsAppliedToTheNextPickedOverlayTest::R
     Widget->SetPrimaryFilmOverlay( SecondName );
 
     TestEqual( TEXT( "Another primary overlay picked afterwards takes the tint set on the viewport" ), SecondPrimary->GetTint(), FLinearColor( 0.25f, 0.5f, 0.75f, 1.f ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysDefaultSafeFramesAreCreatedWithTheirSizesTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.DefaultSafeFramesAreCreatedWithTheirSizes", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysDefaultSafeFramesAreCreatedWithTheirSizesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+    namespace FilmOverlays = UE::EposSequenceEditor::FilmOverlays;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    RecreateFilmOverlaysTestDefaultFrames();
+
+    const TOptional<int32> ActionSafeSize = FilmOverlays::GetSafeFrameSize( FName( TEXT( "ActionSafe" ) ) );
+    if( TestTrue( TEXT( "The new action safe frame gives a size" ), ActionSafeSize.IsSet() ) )
+    {
+        TestEqual( TEXT( "The action safe frame is created with a size of 95 percent" ), ActionSafeSize.GetValue(), 95 );
+    }
+
+    const TOptional<int32> TitleSafeSize = FilmOverlays::GetSafeFrameSize( FName( TEXT( "TitleSafe" ) ) );
+    if( TestTrue( TEXT( "The new title safe frame gives a size" ), TitleSafeSize.IsSet() ) )
+    {
+        TestEqual( TEXT( "The title safe frame is created with a size of 90 percent" ), TitleSafeSize.GetValue(), 90 );
+    }
+
+    const TOptional<int32> CustomSafeSize = FilmOverlays::GetSafeFrameSize( FName( TEXT( "CustomSafe" ) ) );
+    if( TestTrue( TEXT( "The new custom safe frame gives a size" ), CustomSafeSize.IsSet() ) )
+    {
+        TestEqual( TEXT( "The custom safe frame is created with a size of 85 percent" ), CustomSafeSize.GetValue(), 85 );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysDefaultSafeFramesAreCreatedWithTheirColorsTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.DefaultSafeFramesAreCreatedWithTheirColors", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysDefaultSafeFramesAreCreatedWithTheirColorsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    RecreateFilmOverlaysTestDefaultFrames();
+
+    const TMap<FName, TSharedPtr<IFilmOverlay>>& ToggleableOverlays = UFilmOverlayToolkit2::GetToggleableFilmOverlays();
+    const TSharedPtr<IFilmOverlay> ActionSafe = ToggleableOverlays.FindRef( FName( TEXT( "ActionSafe" ) ) );
+    const TSharedPtr<IFilmOverlay> TitleSafe = ToggleableOverlays.FindRef( FName( TEXT( "TitleSafe" ) ) );
+    const TSharedPtr<IFilmOverlay> CustomSafe = ToggleableOverlays.FindRef( FName( TEXT( "CustomSafe" ) ) );
+    if( !ActionSafe.IsValid() || !TitleSafe.IsValid() || !CustomSafe.IsValid() )
+    {
+        AddError( TEXT( "The test cannot run: the default safe frames are not registered" ) );
+        return true;
+    }
+
+    TestEqual( TEXT( "The action safe frame is created red" ), ActionSafe->GetTint(), FLinearColor::Red );
+    TestEqual( TEXT( "The title safe frame is created yellow" ), TitleSafe->GetTint(), FLinearColor::Yellow );
+    TestEqual( TEXT( "The custom safe frame is created green" ), CustomSafe->GetTint(), FLinearColor::Green );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysLetterboxIsCreatedWithTheRatio2Point35To1Test, "Odyssey.Epos.SequenceEditor.FilmOverlays.LetterboxIsCreatedWithTheRatio2Point35To1", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysLetterboxIsCreatedWithTheRatio2Point35To1Test::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TSharedRef<FFilmOverlay_LetterBox> Letterbox = MakeFilmOverlayLetterBox();
+
+    TestEqual( TEXT( "A new letterbox has the width and height terms 2.35 and 1" ), CallLetterBoxGetAspectRatio( *Letterbox ), FVector2D( 2.35f, 1.f ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysLetterboxIsCreatedHalfTransparentBlackTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.LetterboxIsCreatedHalfTransparentBlack", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysLetterboxIsCreatedHalfTransparentBlackTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TSharedRef<IFilmOverlay> Letterbox = AsFilmOverlay( MakeFilmOverlayLetterBox() );
+
+    TestEqual( TEXT( "A new letterbox masks with black at 50 percent of opacity" ), Letterbox->GetTint(), FLinearColor( 0.f, 0.f, 0.f, 0.5f ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysGridPaintsOneLineLessThanItsDivisionsOnEachAxisTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.GridPaintsOneLineLessThanItsDivisionsOnEachAxis", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysGridPaintsOneLineLessThanItsDivisionsOnEachAxisTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TSharedRef<IFilmOverlay> Grid = MakeFilmOverlayGrid( 4, 2 );
+
+    FSlateWindowElementList DrawElements( nullptr );
+    PaintFilmOverlaysTestOverlay( *Grid, FVector2f( 400.f, 200.f ), DrawElements );
+
+    const FSlateDrawElementArray<FSlateLineElement>& Lines = GetFilmOverlaysTestLines( DrawElements );
+    if( TestEqual( TEXT( "A 4x2 grid paints 4 lines" ), Lines.Num(), 4 ) )
+    {
+        TestEqual( TEXT( "On a viewport of 400 x 200, the first line is vertical, at the first quarter of the width" ), DescribeFilmOverlaysTestLine( Lines[0] ), FString( TEXT( "(100,0)(100,200)" ) ) );
+        TestEqual( TEXT( "On a viewport of 400 x 200, the second line is vertical, at the half of the width" ), DescribeFilmOverlaysTestLine( Lines[1] ), FString( TEXT( "(200,0)(200,200)" ) ) );
+        TestEqual( TEXT( "On a viewport of 400 x 200, the third line is vertical, at the third quarter of the width" ), DescribeFilmOverlaysTestLine( Lines[2] ), FString( TEXT( "(300,0)(300,200)" ) ) );
+        TestEqual( TEXT( "On a viewport of 400 x 200, the fourth line is horizontal, at the half of the height" ), DescribeFilmOverlaysTestLine( Lines[3] ), FString( TEXT( "(0,100)(400,100)" ) ) );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysSafeFrameNotRegisteredIsNotReachedByScriptsTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.SafeFrameNotRegisteredIsNotReachedByScripts", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysSafeFrameNotRegisteredIsNotReachedByScriptsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+    namespace FilmOverlays = UE::EposSequenceEditor::FilmOverlays;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    // Known by the scripts under a name of the test, alive, but registered nowhere
+    const FName FrameName( TEXT( "EposFilmOverlaysTestSafeFrame" ) );
+    const TSharedRef<FFilmOverlay_SafeFrame> SafeFrame = MakeFilmOverlaySafeFrame( FText::FromString( TEXT( "Safe frame of the tests" ) ), 40, FLinearColor::Red );
+    GetDefaultSafeFrames().Add( FrameName, SafeFrame );
+
+    TestFalse( TEXT( "A safe frame size is refused for a safe frame which is not registered under its name" ), FilmOverlays::SetSafeFrameSize( FrameName, 70 ) );
+    TestFalse( TEXT( "No safe frame size is given for a safe frame which is not registered under its name" ), FilmOverlays::GetSafeFrameSize( FrameName ).IsSet() );
+    TestEqual( TEXT( "The safe frame which is not registered keeps its 40 percent" ), CallSafeFrameGetSizePercentage( *SafeFrame ), 40 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysLetterboxNotRegisteredIsNotReachedByScriptsTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.LetterboxNotRegisteredIsNotReachedByScripts", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysLetterboxNotRegisteredIsNotReachedByScriptsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+    namespace FilmOverlays = UE::EposSequenceEditor::FilmOverlays;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    // Known by the scripts as the default letterbox, alive, but registered nowhere
+    const TSharedRef<FFilmOverlay_LetterBox> Letterbox = MakeFilmOverlayLetterBox();
+    CallLetterBoxSetAspectRatio( *Letterbox, 2.f, 1.f );
+    GetDefaultLetterBox() = Letterbox;
+
+    TestFalse( TEXT( "A letterbox ratio is refused for a letterbox which is not registered under its name" ), FilmOverlays::SetLetterboxAspectRatio( 2.5f, 1.5f ) );
+    TestFalse( TEXT( "No letterbox ratio is given for a letterbox which is not registered under its name" ), FilmOverlays::GetLetterboxAspectRatio().IsSet() );
+    TestEqual( TEXT( "The letterbox which is not registered keeps its width and height terms, 2 and 1" ), CallLetterBoxGetAspectRatio( *Letterbox ), FVector2D( 2., 1. ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheOneOfThePickedOverlayTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsThumbnailIsTheOneOfThePickedOverlay", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheOneOfThePickedOverlayTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const FName PrimaryName( TEXT( "EposFilmOverlaysTestPrimary" ) );
+    const TSharedRef<FTestFilmOverlaysThumbnailOverlay> Primary = MakeShared<FTestFilmOverlaysThumbnailOverlay>();
+    UFilmOverlayToolkit2::RegisterPrimaryFilmOverlay( PrimaryName, Primary );
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    Widget->SetPrimaryFilmOverlay( PrimaryName );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    TestTrue( TEXT( "The button of the overlay options shows the thumbnail of the primary overlay picked by the viewport" ), SFilmOverlayOptions::FTest::GetCurrentThumbnail( *Options ) == &Primary->Thumbnail );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheDefaultOneWithoutPickedOverlayTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsThumbnailIsTheDefaultOneWithoutPickedOverlay", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheDefaultOneWithoutPickedOverlayTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    TestTrue( TEXT( "The button of the overlay options shows the brush 'FilmOverlay.DefaultThumbnail' when the viewport picked no primary overlay" ), SFilmOverlayOptions::FTest::GetCurrentThumbnail( *Options ) == FEposSequenceEditorStyle::Get().GetBrush( "FilmOverlay.DefaultThumbnail" ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheDefaultOneOnceThePickedOverlayIsUnregisteredTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsThumbnailIsTheDefaultOneOnceThePickedOverlayIsUnregistered", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheDefaultOneOnceThePickedOverlayIsUnregisteredTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const FName PrimaryName( TEXT( "EposFilmOverlaysTestPrimary" ) );
+    UFilmOverlayToolkit2::RegisterPrimaryFilmOverlay( PrimaryName, MakeShared<FTestFilmOverlaysThumbnailOverlay>() );
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    Widget->SetPrimaryFilmOverlay( PrimaryName );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    UFilmOverlayToolkit2::UnregisterPrimaryFilmOverlay( PrimaryName );
+
+    TestTrue( TEXT( "The button of the overlay options shows the brush 'FilmOverlay.DefaultThumbnail' for a picked primary overlay which was unregistered since" ), SFilmOverlayOptions::FTest::GetCurrentThumbnail( *Options ) == FEposSequenceEditorStyle::Get().GetBrush( "FilmOverlay.DefaultThumbnail" ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheDefaultOneWithoutViewportTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsThumbnailIsTheDefaultOneWithoutViewport", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsThumbnailIsTheDefaultOneWithoutViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, TSharedPtr<SFilmOverlay>() );
+
+    TestTrue( TEXT( "The button of the overlay options shows the brush 'FilmOverlay.DefaultThumbnail' when it controls no overlay widget" ), SFilmOverlayOptions::FTest::GetCurrentThumbnail( *Options ) == FEposSequenceEditorStyle::Get().GetBrush( "FilmOverlay.DefaultThumbnail" ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsPickThePrimaryOverlayOfTheViewportTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsPickThePrimaryOverlayOfTheViewport", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsPickThePrimaryOverlayOfTheViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const FName PrimaryName( TEXT( "EposFilmOverlaysTestPrimary" ) );
+    UFilmOverlayToolkit2::RegisterPrimaryFilmOverlay( PrimaryName, MakeShared<FTestFilmOverlaysLineOverlay>() );
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    SFilmOverlayOptions::FTest::SetPrimaryFilmOverlay( *Options, PrimaryName );
+
+    TestEqual( TEXT( "The primary overlay picked in the overlay options is the one picked by the viewport" ), Widget->GetPrimaryFilmOverlay(), PrimaryName );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsGiveThePrimaryOverlayPickedByTheViewportTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsGiveThePrimaryOverlayPickedByTheViewport", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsGiveThePrimaryOverlayPickedByTheViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const FName PrimaryName( TEXT( "EposFilmOverlaysTestPrimary" ) );
+    const TSharedRef<FTestFilmOverlaysLineOverlay> Primary = MakeShared<FTestFilmOverlaysLineOverlay>();
+    UFilmOverlayToolkit2::RegisterPrimaryFilmOverlay( PrimaryName, Primary );
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    Widget->SetPrimaryFilmOverlay( PrimaryName );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    const IFilmOverlay* ExpectedOverlay = &Primary.Get();
+    TestTrue( TEXT( "The overlay options give the overlay registered under the name picked by the viewport" ), SFilmOverlayOptions::FTest::GetPrimaryFilmOverlay( *Options ) == ExpectedOverlay );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsGiveNoPrimaryOverlayWithoutPickedOverlayTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsGiveNoPrimaryOverlayWithoutPickedOverlay", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsGiveNoPrimaryOverlayWithoutPickedOverlayTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    TestNull( TEXT( "The overlay options give no primary overlay when the viewport picked none" ), SFilmOverlayOptions::FTest::GetPrimaryFilmOverlay( *Options ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsToggleEnablesADisabledFrameTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsToggleEnablesADisabledFrame", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsToggleEnablesADisabledFrameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const FName FrameName( TEXT( "EposFilmOverlaysTestFrame" ) );
+    const TSharedRef<FTestFilmOverlaysLineOverlay> Frame = MakeShared<FTestFilmOverlaysLineOverlay>();
+    Frame->SetEnabled( false );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FrameName, Frame );
+
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, TSharedPtr<SFilmOverlay>() );
+
+    SFilmOverlayOptions::FTest::ToggleFilmOverlay( *Options, FrameName );
+
+    TestTrue( TEXT( "A disabled toggleable overlay is enabled once toggled by its name" ), Frame->IsEnabled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsToggleDisablesAnEnabledFrameTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsToggleDisablesAnEnabledFrame", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsToggleDisablesAnEnabledFrameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const FName FrameName( TEXT( "EposFilmOverlaysTestFrame" ) );
+    const TSharedRef<FTestFilmOverlaysLineOverlay> Frame = MakeShared<FTestFilmOverlaysLineOverlay>();
+    Frame->SetEnabled( true );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FrameName, Frame );
+
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, TSharedPtr<SFilmOverlay>() );
+
+    SFilmOverlayOptions::FTest::ToggleFilmOverlay( *Options, FrameName );
+
+    TestFalse( TEXT( "An enabled toggleable overlay is disabled once toggled by its name" ), Frame->IsEnabled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsToggleOfAnUnknownNameChangesNoFrameTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsToggleOfAnUnknownNameChangesNoFrame", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsToggleOfAnUnknownNameChangesNoFrameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const TSharedRef<FTestFilmOverlaysLineOverlay> EnabledFrame = MakeShared<FTestFilmOverlaysLineOverlay>();
+    EnabledFrame->SetEnabled( true );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "EposFilmOverlaysTestEnabledFrame" ) ), EnabledFrame );
+
+    const TSharedRef<FTestFilmOverlaysLineOverlay> DisabledFrame = MakeShared<FTestFilmOverlaysLineOverlay>();
+    DisabledFrame->SetEnabled( false );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "EposFilmOverlaysTestDisabledFrame" ) ), DisabledFrame );
+
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, TSharedPtr<SFilmOverlay>() );
+
+    const FName UnknownName( TEXT( "EposFilmOverlaysTestUnknownFrame" ) );
+    SFilmOverlayOptions::FTest::ToggleFilmOverlay( *Options, UnknownName );
+
+    TestTrue( TEXT( "The enabled toggleable overlay stays enabled when a name which is not registered is toggled" ), EnabledFrame->IsEnabled() );
+    TestFalse( TEXT( "The disabled toggleable overlay stays disabled when a name which is not registered is toggled" ), DisabledFrame->IsEnabled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsActiveOverlaysAreThePickedPrimaryThenTheEnabledFramesTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsActiveOverlaysAreThePickedPrimaryThenTheEnabledFrames", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsActiveOverlaysAreThePickedPrimaryThenTheEnabledFramesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const FName PrimaryName( TEXT( "EposFilmOverlaysTestPrimary" ) );
+    const TSharedRef<FTestFilmOverlaysLineOverlay> Primary = MakeShared<FTestFilmOverlaysLineOverlay>();
+    UFilmOverlayToolkit2::RegisterPrimaryFilmOverlay( PrimaryName, Primary );
+
+    const TSharedRef<FTestFilmOverlaysLineOverlay> EnabledFrame = MakeShared<FTestFilmOverlaysLineOverlay>();
+    EnabledFrame->SetEnabled( true );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "EposFilmOverlaysTestEnabledFrame" ) ), EnabledFrame );
+
+    const TSharedRef<FTestFilmOverlaysLineOverlay> DisabledFrame = MakeShared<FTestFilmOverlaysLineOverlay>();
+    DisabledFrame->SetEnabled( false );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "EposFilmOverlaysTestDisabledFrame" ) ), DisabledFrame );
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    Widget->SetPrimaryFilmOverlay( PrimaryName );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    // Every toggleable overlay of the editor is disabled by the fixture
+    const TArray<IFilmOverlay*> ActiveOverlays = SFilmOverlayOptions::FTest::GetActiveFilmOverlays( *Options );
+
+    const IFilmOverlay* ExpectedPrimary = &Primary.Get();
+    const IFilmOverlay* ExpectedFrame = &EnabledFrame.Get();
+    if( TestEqual( TEXT( "With a picked primary overlay, an enabled and a disabled toggleable overlay, 2 overlays are active" ), ActiveOverlays.Num(), 2 ) )
+    {
+        TestTrue( TEXT( "The first active overlay is the primary overlay picked by the viewport" ), ActiveOverlays[0] == ExpectedPrimary );
+        TestTrue( TEXT( "The second active overlay is the enabled toggleable overlay" ), ActiveOverlays[1] == ExpectedFrame );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsActiveOverlaysWithoutPickedPrimaryAreTheEnabledFramesTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsActiveOverlaysWithoutPickedPrimaryAreTheEnabledFrames", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsActiveOverlaysWithoutPickedPrimaryAreTheEnabledFramesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    // Registered but not picked by the viewport
+    UFilmOverlayToolkit2::RegisterPrimaryFilmOverlay( FName( TEXT( "EposFilmOverlaysTestPrimary" ) ), MakeShared<FTestFilmOverlaysLineOverlay>() );
+
+    const TSharedRef<FTestFilmOverlaysLineOverlay> EnabledFrame = MakeShared<FTestFilmOverlaysLineOverlay>();
+    EnabledFrame->SetEnabled( true );
+    UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( FName( TEXT( "EposFilmOverlaysTestEnabledFrame" ) ), EnabledFrame );
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    // Every toggleable overlay of the editor is disabled by the fixture
+    const TArray<IFilmOverlay*> ActiveOverlays = SFilmOverlayOptions::FTest::GetActiveFilmOverlays( *Options );
+
+    const IFilmOverlay* ExpectedFrame = &EnabledFrame.Get();
+    if( TestEqual( TEXT( "Without picked primary overlay and with an enabled toggleable overlay, 1 overlay is active" ), ActiveOverlays.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The active overlay is the enabled toggleable overlay" ), ActiveOverlays[0] == ExpectedFrame );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsGiveThePrimaryTintOfTheViewportTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsGiveThePrimaryTintOfTheViewport", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsGiveThePrimaryTintOfTheViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    Widget->SetPrimaryTint( FLinearColor( 0.25f, 0.5f, 0.75f, 1.f ) );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    TestEqual( TEXT( "The tint shown by the overlay options is the primary tint of the viewport" ), SFilmOverlayOptions::FTest::GetPrimaryColorTint( *Options ), FLinearColor( 0.25f, 0.5f, 0.75f, 1.f ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsSetThePrimaryTintOfTheViewportTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsSetThePrimaryTintOfTheViewport", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsSetThePrimaryTintOfTheViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    const TSharedRef<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    SFilmOverlayOptions::FTest::SetPrimaryColorTint( *Options, FLinearColor( 0.25f, 0.5f, 0.75f, 1.f ) );
+
+    TestEqual( TEXT( "The tint picked in the overlay options is the primary tint of the viewport" ), Widget->GetPrimaryTint(), FLinearColor( 0.25f, 0.5f, 0.75f, 1.f ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorFilmOverlaysOptionsGiveTheDefaultTintOnceTheViewportIsDestroyedTest, "Odyssey.Epos.SequenceEditor.FilmOverlays.OptionsGiveTheDefaultTintOnceTheViewportIsDestroyed", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorFilmOverlaysOptionsGiveTheDefaultTintOnceTheViewportIsDestroyedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestFilmOverlaysRegistry Registry;
+    FTestFilmOverlaysDefaultFrames DefaultFrames;
+
+    TSharedPtr<SFilmOverlay> Widget = SNew( SFilmOverlay );
+    Widget->SetPrimaryTint( FLinearColor( 0.25f, 0.5f, 0.75f, 1.f ) );
+    const TSharedRef<SFilmOverlayOptions> Options = SNew( SFilmOverlayOptions, Widget );
+
+    // The overlay options do not keep the overlay widget alive
+    Widget.Reset();
+
+    TestEqual( TEXT( "The tint shown by the overlay options is the default tint of the film overlays once the overlay widget is destroyed" ), SFilmOverlayOptions::FTest::GetPrimaryColorTint( *Options ), IFilmOverlay::DefaultTint );
 
     return true;
 }

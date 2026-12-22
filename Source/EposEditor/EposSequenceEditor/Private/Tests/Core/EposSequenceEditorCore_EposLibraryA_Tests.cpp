@@ -5,6 +5,7 @@
 #include "CineCameraComponent.h"
 #include "Containers/Array.h"
 #include "Containers/UnrealString.h"
+#include "Delegates/IDelegateInstance.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -12,6 +13,7 @@
 #include "HAL/Platform.h"
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
+#include "LevelSequence.h"
 #include "Logging/LogVerbosity.h"
 #include "Math/Rotator.h"
 #include "Math/Vector.h"
@@ -37,6 +39,7 @@
 #include "Export/ImageSequence/ExportImageSequenceSettings.h"
 #include "Export/PDF/ExportPDFSettings.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -54,7 +57,6 @@
 // Not tested for another reason:
 // - OpenEposSequence() on a sequence: the asset editor subsystem opens the editor in standalone mode, which asserts in the engine without host;
 // - FitActorToCameraView(): it only forwards, like MoveAndScaleActor() which has the round trip of the family (the tool itself is tested in EposTracksEditor);
-// - the evaluation forced by a time setter given the current time: it has no effect a test can read;
 // - the time code of GetGlobalPosition(): it is the one of the engine for a time given in ticks.
 //
 // Tested elsewhere, not repeated here (Core/EposSequenceEditorCore_FixtureProofs_Tests.cpp, the proofs of FTestBoardHierarchy):
@@ -68,9 +70,6 @@ namespace Epos
 namespace SequenceEditorTests
 {
 
-/** The error of a test which needs no opened Sequencer while one is opened. */
-static const TCHAR* const EposLibraryACoreSequencerOpenedMessage = TEXT( "An Epos sequence is opened in a Sequencer: the test, which needs none, cannot run" );
-
 /** The error of a test whose Sequencer is not the one the Epos library works on. */
 static const TCHAR* const EposLibraryACoreSequencerNotCurrentMessage = TEXT( "The Sequencer of the test is not opened, or is not the current Sequencer of the Epos library: the test cannot run" );
 
@@ -79,6 +78,41 @@ static const TCHAR* const EposLibraryACoreCleanPlaybackNotDisabledMessage = TEXT
 
 /** The error of a test whose side shot could not be focused. */
 static const TCHAR* const EposLibraryACoreSideShotNotFocusedMessage = TEXT( "The board playing two shots is not built, or its second shot is not focused: the test cannot run" );
+
+/** The error of a test which gives the current time to a time setter while the time of its Sequencer is not the one it expects. */
+static const TCHAR* const EposLibraryACoreTimeNotSetMessage = TEXT( "The time of the Sequencer of the test is not the one the test gave it: the test, which gives the same time through the library, cannot run" );
+
+/**
+ * Gives a Sequencer, or none, to the Epos Blueprint libraries while it exists, and gives them back the one they had on destruction.
+ *
+ * The libraries (UEposSequenceEditorBlueprintLibrary and the ones of the boards and of the shots) share one current Sequencer,
+ * which is otherwise only set by the customizations of the boards and of the shots, and never reset.
+ *
+ * How to use it:
+ * - a test which needs the libraries to have no Sequencer: FTestEposLibraryACoreCurrentSequencerGuard NoSequencer;
+ * - a test which gives them a Sequencer of its own: declare the guard after the fixture of this Sequencer, so that the libraries
+ *   get their Sequencer back before this one is closed.
+ */
+struct FTestEposLibraryACoreCurrentSequencerGuard
+{
+    explicit FTestEposLibraryACoreCurrentSequencerGuard( const TSharedPtr<ISequencer>& Sequencer = nullptr )
+        : PreviousSequencer( GetBlueprintLibraryCurrentSequencer() )
+    {
+        GetBlueprintLibraryCurrentSequencer() = Sequencer;
+    }
+
+    ~FTestEposLibraryACoreCurrentSequencerGuard()
+    {
+        GetBlueprintLibraryCurrentSequencer() = PreviousSequencer;
+    }
+
+    FTestEposLibraryACoreCurrentSequencerGuard( const FTestEposLibraryACoreCurrentSequencerGuard& ) = delete;
+    FTestEposLibraryACoreCurrentSequencerGuard& operator=( const FTestEposLibraryACoreCurrentSequencerGuard& ) = delete;
+
+private:
+    /** The Sequencer the libraries had when the guard was created. */
+    TWeakPtr<ISequencer> PreviousSequencer;
+};
 
 /**
  * Keeps the errors raised to the scripts (FFrame::KismetExecutionMessage) while it exists, instead of the log.
@@ -309,6 +343,41 @@ FEposSequenceEditorEposLibraryAGetFocusedEposSequenceGivesTheFocusedShotTest::Ru
 }
 
 //---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryAGetFocusedEposSequenceGivesNothingOnALevelSequenceTest, "Odyssey.Epos.SequenceEditor.EposLibrary.GetFocusedEposSequence.GivesNothingWhileTheFocusedSequenceIsNotAnEposSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryAGetFocusedEposSequenceGivesNothingOnALevelSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // A level sequence is not an Epos sequence: no customization of the boards or of the shots gives its Sequencer to the libraries
+    ULevelSequence* LevelSequence = NewObject<ULevelSequence>( GetTransientPackage(), NAME_None, RF_Transient );
+    LevelSequence->Initialize();
+
+    {
+        FTestBareSequencer BareSequencer( LevelSequence );
+        // Declared after the Sequencer: the libraries get their Sequencer back before this one is closed
+        FTestEposLibraryACoreCurrentSequencerGuard LibrarySequencer( BareSequencer.Sequencer );
+
+        // Without it, the test would pass with libraries which have no Sequencer
+        if( !BareSequencer.Sequencer.IsValid() || UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer() != BareSequencer.Sequencer
+            || BareSequencer.Sequencer->GetFocusedMovieSceneSequence() != LevelSequence )
+        {
+            AddError( TEXT( "The Sequencer of the test is not opened on the level sequence, or is not the current Sequencer of the Epos library: the test cannot run" ) );
+        }
+        else
+        {
+            TestNull( TEXT( "There is no focused Epos sequence while the Sequencer of the library is focused on a level sequence" ), UEposSequenceEditorBlueprintLibrary::GetFocusedEposSequence() );
+        }
+    }
+
+    LevelSequence->MarkAsGarbage();
+
+    return true;
+}
+
+//---
 // Without Sequencer
 //---
 
@@ -319,11 +388,8 @@ FEposSequenceEditorEposLibraryASequenceReadersGiveNothingWithoutSequencerTest::R
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( EposLibraryACoreSequencerOpenedMessage );
-        return true;
-    }
+    // The libraries have no Sequencer during the test, whatever is opened in the editor
+    FTestEposLibraryACoreCurrentSequencerGuard NoSequencer;
 
     TestNull( TEXT( "There is no root sequence when no Sequencer is opened" ), UEposSequenceEditorBlueprintLibrary::GetRootEposSequence() );
     TestNull( TEXT( "There is no focused sequence when no Sequencer is opened" ), UEposSequenceEditorBlueprintLibrary::GetFocusedEposSequence() );
@@ -341,11 +407,8 @@ FEposSequenceEditorEposLibraryATimeReadersGiveZeroWithoutSequencerTest::RunTest(
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( EposLibraryACoreSequencerOpenedMessage );
-        return true;
-    }
+    // The libraries have no Sequencer during the test, whatever is opened in the editor
+    FTestEposLibraryACoreCurrentSequencerGuard NoSequencer;
 
     const FMovieSceneSequencePlaybackParams GlobalPosition = UEposSequenceEditorBlueprintLibrary::GetGlobalPosition( EMovieSceneTimeUnit::DisplayRate );
 
@@ -366,11 +429,8 @@ FEposSequenceEditorEposLibraryAExportsFailWithoutSequencerTest::RunTest( const F
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( EposLibraryACoreSequencerOpenedMessage );
-        return true;
-    }
+    // The libraries have no Sequencer during the test, whatever is opened in the editor
+    FTestEposLibraryACoreCurrentSequencerGuard NoSequencer;
 
     // The options give no path: nothing can be written if an export goes on
     FExportPDFOptions PDFOptions;
@@ -523,7 +583,7 @@ FEposSequenceEditorEposLibraryACloseEposSequenceClosesTheEditorTest::RunTest( co
 // MoveAndScaleActor, SetCameraFocalLengthAndScaleActor
 //
 // In the tests below, the camera is at (10, 20, 30) and looks along +X, with the test lens (sensor of 36 mm, focal length 18 mm),
-// and no Sequencer is opened: the library has no channel to update.
+// and the libraries are given no Sequencer: the library has no channel to update.
 //---
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryAMoveAndScaleActorMovesTheActorToTheDistanceTest, "Odyssey.Epos.SequenceEditor.EposLibrary.MoveAndScaleActor.MovesTheActorToTheDistanceFromTheCamera", Odyssey::Epos::SequenceEditorTests::TestFlags )
@@ -533,11 +593,8 @@ FEposSequenceEditorEposLibraryAMoveAndScaleActorMovesTheActorToTheDistanceTest::
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( EposLibraryACoreSequencerOpenedMessage );
-        return true;
-    }
+    // The libraries have no Sequencer during the test, whatever is opened in the editor
+    FTestEposLibraryACoreCurrentSequencerGuard NoSequencer;
 
     FTestEditorWorldScope WorldScope;
     FTestEditorActors Actors;
@@ -566,11 +623,8 @@ FEposSequenceEditorEposLibraryASetCameraFocalLengthScalesTheActorsGivenTest::Run
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( EposLibraryACoreSequencerOpenedMessage );
-        return true;
-    }
+    // The libraries have no Sequencer during the test, whatever is opened in the editor
+    FTestEposLibraryACoreCurrentSequencerGuard NoSequencer;
 
     FTestEditorWorldScope WorldScope;
     FTestEditorActors Actors;
@@ -606,11 +660,8 @@ FEposSequenceEditorEposLibraryASetCameraFocalLengthWithoutCameraKeepsTheActorsTe
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( EposLibraryACoreSequencerOpenedMessage );
-        return true;
-    }
+    // The libraries have no Sequencer during the test, whatever is opened in the editor
+    FTestEposLibraryACoreCurrentSequencerGuard NoSequencer;
 
     FTestEditorWorldScope WorldScope;
     FTestEditorActors Actors;
@@ -767,6 +818,46 @@ FEposSequenceEditorEposLibraryASetCurrentTimeCountsFromTheStartOfTheRootTest::Ru
 
 //---
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryASetCurrentTimeOnTheCurrentFrameEvaluatesAgainTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SetCurrentTime.EvaluatesAgainWhenGivenTheCurrentFrame", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryASetCurrentTimeOnTheCurrentFrameEvaluatesAgainTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // Declared before the Sequencer: the Sequencer, which may still evaluate when its fixture is destroyed, is destroyed first
+    int32 EvaluationCount = 0;
+
+    // Each evaluation of a stopped Sequencer with nothing selected empties the selection of the editor: it is restored once the Sequencer is closed
+    FTestEditorWorldScope WorldScope;
+    FTestEposLibraryACoreShotSequencer ShotSequencer;
+    if( !ShotSequencer.IsBuilt() )
+    {
+        AddError( EposLibraryACoreSequencerNotCurrentMessage );
+        return true;
+    }
+    ISequencer& Sequencer = *ShotSequencer.TestSequencer.Sequencer;
+    ShotSequencer.SetGlobalTicks( 12000 );
+    // Without it, the library would move the time, which evaluates too
+    if( Sequencer.GetGlobalTime().Time != FFrameTime( FFrameNumber( 12000 ) ) )
+    {
+        AddError( EposLibraryACoreTimeNotSetMessage );
+        return true;
+    }
+    // The Sequencer tells that its time changed each time it evaluates, and does not evaluate when it is given the time it is on
+    const FDelegateHandle EvaluationHandle = Sequencer.OnGlobalTimeChanged().AddLambda( [&EvaluationCount]() { ++EvaluationCount; } );
+
+    UEposSequenceEditorBlueprintLibrary::SetCurrentTime( 12 );
+
+    Sequencer.OnGlobalTimeChanged().Remove( EvaluationHandle );
+
+    TestEqual( TEXT( "The Sequencer evaluates once when the library sets the displayed frame 12 while the time is on the tick 12000" ), EvaluationCount, 1 );
+
+    return true;
+}
+
+//---
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryAGetCurrentTimeGivesTheDisplayedFrameHoldingTheTimeTest, "Odyssey.Epos.SequenceEditor.EposLibrary.GetCurrentTime.GivesTheDisplayedFrameHoldingTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
 
 bool
@@ -834,6 +925,47 @@ FEposSequenceEditorEposLibraryASetCurrentLocalTimeCountsFromTheStartOfTheFocused
 
     // Frame 5 of the shot = frame 24 + 5 = 29 of the root board
     TestEqual( TEXT( "The time of the Sequencer is on the tick 29000 of the root board once the library set the frame 5 of the focused shot" ), GetEposLibraryACoreGlobalTicks( Hierarchy ), 29000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryASetCurrentLocalTimeOnTheCurrentFrameEvaluatesAgainTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SetCurrentLocalTime.EvaluatesAgainWhenGivenTheCurrentFrameOfTheFocusedShot", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryASetCurrentLocalTimeOnTheCurrentFrameEvaluatesAgainTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // Declared before the Sequencer: the Sequencer, which may still evaluate when its fixture is destroyed, is destroyed first
+    int32 EvaluationCount = 0;
+
+    // Each evaluation of a stopped Sequencer with nothing selected empties the selection of the editor: it is restored once the Sequencer is closed
+    FTestEditorWorldScope WorldScope;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !FocusEposLibraryACoreSideShot( Hierarchy ) )
+    {
+        AddError( EposLibraryACoreSideShotNotFocusedMessage );
+        return true;
+    }
+    ISequencer& Sequencer = *Hierarchy.GetSequencer();
+    // Frame 29 of the root board = frame 29 - 24 = 5 of the shot = tick 5000 of the shot
+    Sequencer.SetGlobalTime( FFrameTime( FrameToTick( 29 ) ) );
+    // Without it, the library would move the time, which evaluates too
+    if( Sequencer.GetLocalTime().Time != FFrameTime( FFrameNumber( 5000 ) ) )
+    {
+        AddError( EposLibraryACoreTimeNotSetMessage );
+        return true;
+    }
+    // The Sequencer tells that its time changed each time it evaluates, and does not evaluate when it is given the time it is on
+    const FDelegateHandle EvaluationHandle = Sequencer.OnGlobalTimeChanged().AddLambda( [&EvaluationCount]() { ++EvaluationCount; } );
+
+    UEposSequenceEditorBlueprintLibrary::SetCurrentLocalTime( 5 );
+
+    Sequencer.OnGlobalTimeChanged().Remove( EvaluationHandle );
+
+    TestEqual( TEXT( "The Sequencer evaluates once when the library sets the frame 5 of the focused shot while the time is on the tick 5000 of this shot" ), EvaluationCount, 1 );
 
     return true;
 }
@@ -941,6 +1073,49 @@ FEposSequenceEditorEposLibraryASetGlobalPositionInSecondsTest::RunTest( const FS
 
     // 0.5 second at 24 displayed frames per second = frame 12 = tick 12000
     TestEqual( TEXT( "The time of the Sequencer is on the tick 12000 once the library set the position of half a second" ), ShotSequencer.GetGlobalTicks(), 12000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryASetGlobalPositionOnTheCurrentPositionEvaluatesAgainTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SetGlobalPosition.EvaluatesAgainWhenGivenTheCurrentPosition", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryASetGlobalPositionOnTheCurrentPositionEvaluatesAgainTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // Declared before the Sequencer: the Sequencer, which may still evaluate when its fixture is destroyed, is destroyed first
+    int32 EvaluationCount = 0;
+
+    // Each evaluation of a stopped Sequencer with nothing selected empties the selection of the editor: it is restored once the Sequencer is closed
+    FTestEditorWorldScope WorldScope;
+    FTestEposLibraryACoreShotSequencer ShotSequencer;
+    if( !ShotSequencer.IsBuilt() )
+    {
+        AddError( EposLibraryACoreSequencerNotCurrentMessage );
+        return true;
+    }
+    ISequencer& Sequencer = *ShotSequencer.TestSequencer.Sequencer;
+    ShotSequencer.SetGlobalTicks( 12000 );
+    // Without it, the library would move the time, which evaluates too
+    if( Sequencer.GetGlobalTime().Time != FFrameTime( FFrameNumber( 12000 ) ) )
+    {
+        AddError( EposLibraryACoreTimeNotSetMessage );
+        return true;
+    }
+    FMovieSceneSequencePlaybackParams Position;
+    Position.PositionType = EMovieScenePositionType::Frame;
+    Position.Frame = FFrameTime( FFrameNumber( 12 ) );
+    // The Sequencer tells that its time changed each time it evaluates, and does not evaluate when it is given the time it is on
+    const FDelegateHandle EvaluationHandle = Sequencer.OnGlobalTimeChanged().AddLambda( [&EvaluationCount]() { ++EvaluationCount; } );
+
+    UEposSequenceEditorBlueprintLibrary::SetGlobalPosition( Position, EMovieSceneTimeUnit::DisplayRate );
+
+    Sequencer.OnGlobalTimeChanged().Remove( EvaluationHandle );
+
+    TestEqual( TEXT( "The Sequencer evaluates once when the library sets the frame 12 given in displayed frames while the time is on the tick 12000" ), EvaluationCount, 1 );
 
     return true;
 }

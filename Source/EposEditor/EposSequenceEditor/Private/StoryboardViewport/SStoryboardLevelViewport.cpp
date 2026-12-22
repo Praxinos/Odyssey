@@ -3189,3 +3189,50 @@ void SStoryboardLevelViewport::Tick(const FGeometry& AllottedGeometry, const dou
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TArray<TWeakPtr<SStoryboardLevelViewport>>&
+GetWeakLiveViewports()
+{
+    return UE::StoryboardViewport::Private::WeakLiveViewports;
+}
+
+TSharedPtr<SStoryboardLevelViewport>
+CallFindLiveViewport( const TSharedPtr<SLevelViewport>& LevelViewport )
+{
+    return UE::StoryboardViewport::Private::FindLiveViewport( LevelViewport );
+}
+
+void
+CallAddOverlayOptionsEntry( UToolMenu* Menu )
+{
+    UE::StoryboardViewport::Private::AddOverlayOptionsEntry( Menu );
+}
+
+void
+CallAddStoryboardSettingsEntry( UToolMenu* Menu )
+{
+    UE::StoryboardViewport::Private::AddStoryboardSettingsEntry( Menu );
+}
+
+void
+CallAddPanZoomRotateEntry( UToolMenu* Menu )
+{
+    UE::StoryboardViewport::Private::AddPanZoomRotateEntry( Menu );
+}
+
+TSharedRef<INumericTypeInterface<double>>
+MakeTypeInterfaceProxy()
+{
+    return MakeShared<FTypeInterfaceProxy>();
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

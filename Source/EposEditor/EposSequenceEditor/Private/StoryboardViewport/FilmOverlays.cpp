@@ -1149,3 +1149,98 @@ void SFilmOverlayOptions::BindCommands( TSharedRef<FUICommandList> Bindings )
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TSharedRef<IFilmOverlay>
+MakeFilmOverlayNone()
+{
+    return MakeShared<FFilmOverlay_None>();
+}
+
+TSharedRef<IFilmOverlay>
+MakeFilmOverlayGrid( int32 NumDivsH, int32 NumDivsV )
+{
+    return MakeShared<FFilmOverlay_Grid>( NumDivsH, NumDivsV );
+}
+
+TSharedRef<IFilmOverlay>
+MakeFilmOverlayRabatment()
+{
+    return MakeShared<FFilmOverlay_Rabatment>();
+}
+
+TSharedRef<IFilmOverlay>
+MakeFilmOverlayCrosshair()
+{
+    return MakeShared<FFilmOverlay_Crosshair>();
+}
+
+TSharedRef<FFilmOverlay_SafeFrame>
+MakeFilmOverlaySafeFrame( FText DisplayName, int32 SizePercentage, const FLinearColor& Color )
+{
+    return MakeShared<FFilmOverlay_SafeFrame>( DisplayName, SizePercentage, Color );
+}
+
+TSharedRef<FFilmOverlay_LetterBox>
+MakeFilmOverlayLetterBox()
+{
+    return MakeShared<FFilmOverlay_LetterBox>();
+}
+
+TSharedRef<IFilmOverlay>
+AsFilmOverlay( const TSharedRef<FFilmOverlay_SafeFrame>& SafeFrame )
+{
+    return SafeFrame;
+}
+
+TSharedRef<IFilmOverlay>
+AsFilmOverlay( const TSharedRef<FFilmOverlay_LetterBox>& LetterBox )
+{
+    return LetterBox;
+}
+
+int32
+CallSafeFrameGetSizePercentage( const FFilmOverlay_SafeFrame& SafeFrame )
+{
+    return SafeFrame.GetSizePercentage();
+}
+
+void
+CallSafeFrameSetSizePercentage( FFilmOverlay_SafeFrame& SafeFrame, int32 SizePercentage )
+{
+    SafeFrame.SetSizePercentage( SizePercentage );
+}
+
+FVector2D
+CallLetterBoxGetAspectRatio( const FFilmOverlay_LetterBox& LetterBox )
+{
+    return LetterBox.GetAspectRatio();
+}
+
+void
+CallLetterBoxSetAspectRatio( FFilmOverlay_LetterBox& LetterBox, float Width, float Height )
+{
+    LetterBox.SetAspectRatio( Width, Height );
+}
+
+TMap<FName, TWeakPtr<FFilmOverlay_SafeFrame>>&
+GetDefaultSafeFrames()
+{
+    return UE::EposSequenceEditor::FilmOverlays::DefaultSafeFrames;
+}
+
+TWeakPtr<FFilmOverlay_LetterBox>&
+GetDefaultLetterBox()
+{
+    return UE::EposSequenceEditor::FilmOverlays::DefaultLetterBox;
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

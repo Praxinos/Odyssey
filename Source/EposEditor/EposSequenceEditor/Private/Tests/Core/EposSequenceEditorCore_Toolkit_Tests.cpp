@@ -10,12 +10,18 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "IMovieScenePlaybackClient.h"
 #include "ISequencer.h"
 #include "LevelEditorSequencerIntegration.h"
 #include "LevelEditorViewport.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequenceEditorModule.h"
+#include "Math/Range.h"
+#include "Math/Transform.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FrameNumber.h"
 #include "Misc/Guid.h"
+#include "Misc/Optional.h"
 #include "Misc/QualifiedFrameTime.h"
 #include "Misc/ScopeExit.h"
 #include "Modules/ModuleManager.h"
@@ -34,16 +40,23 @@
 #include "Tracks/MovieSceneSkeletalAnimationTrack.h"
 #include "UObject/NameTypes.h"
 #include "UObject/Package.h"
+#include "UnrealEdMisc.h"
 
 #include "Board/BoardSequence.h"
 #include "EposMovieSceneSequence.h"
 #include "EposSequenceEditorToolkit.h"
 #include "EposSequenceModule.h"
 #include "Misc/EposSequenceEditorPlaybackContext.h"
+#include "Misc/EposSequenceEditorSpawnRegister.h"
 #include "OdysseyAnimation.h"
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_EposSequenceEditorPlaybackContext.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_EposSequenceEditorSpawnRegister.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_EposSequenceEditorToolkit.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_ToolkitHelpers.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 #include "ToolkitHelpers.h"
 #include "Tools/EposSequenceTools.h"
@@ -350,6 +363,137 @@ IsToolkitTestSequencerIntegratedToLevelEditor( const TSharedPtr<ISequencer>& Seq
 
     return false;
 }
+
+/**
+ * Open the editor of the Epos sequences on a new board, tell it a change of map, and return whether it is still listed among the open editors.
+ *
+ * An editor closed by the change of map is released here, like its fixture does once it closed it.
+ *
+ * @return  Not set when the editor is not opened, or not listed among the open editors before the change of map.
+ */
+static TOptional<bool>
+IsToolkitTestEditorListedAsOpenAfterMapChange( EMapChangeType MapChangeType )
+{
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+
+    FTestSequenceEditorToolkit Editor( Board );
+
+    // Kept to be compared only: the editor is destroyed when it is released
+    const FEposSequenceEditorToolkit* Toolkit = Editor.Toolkit.Get();
+    if( !Editor.IsOpened() || !IsToolkitTestEditorListedAsOpen( Toolkit ) )
+    {
+        return TOptional<bool>();
+    }
+
+    FEposSequenceEditorToolkit::FTest::HandleMapChanged( *Editor.Toolkit, GEditor->GetEditorWorldContext().World(), MapChangeType );
+
+    const bool bListed = IsToolkitTestEditorListedAsOpen( Toolkit );
+    if( !bListed )
+    {
+        Editor.Toolkit.Reset();
+    }
+
+    return bListed;
+}
+
+/**
+ * Counts the computations of the playback context of the sequence editors while it exists.
+ *
+ * The playback context of the Epos sequence editor asks the listeners of the level sequence editor module each time it looks for its world.
+ */
+struct FTestToolkitPlaybackContextComputations
+{
+    FTestToolkitPlaybackContextComputations()
+        : Module( FModuleManager::GetModulePtr<ILevelSequenceEditorModule>( TEXT( "LevelSequenceEditor" ) ) )
+    {
+        if( Module )
+        {
+            Handle = Module->OnComputePlaybackContext().AddLambda( [this]( bool& ) { ++Count; } );
+        }
+    }
+
+    ~FTestToolkitPlaybackContextComputations()
+    {
+        if( Module )
+        {
+            Module->OnComputePlaybackContext().Remove( Handle );
+        }
+    }
+
+    FTestToolkitPlaybackContextComputations( const FTestToolkitPlaybackContextComputations& ) = delete;
+    FTestToolkitPlaybackContextComputations& operator=( const FTestToolkitPlaybackContextComputations& ) = delete;
+
+    /** Return whether the computations are counted: the level sequence editor module is loaded. */
+    bool IsListening() const
+    {
+        return Module != nullptr;
+    }
+
+    /** The number of computations since the fixture was created. */
+    int32 Count = 0;
+
+private:
+    /** The level sequence editor module, or null when it is not loaded. */
+    ILevelSequenceEditorModule* Module;
+
+    FDelegateHandle Handle;
+};
+
+/**
+ * A spawn register of the Epos sequence editor without any Sequencer, and a level viewport client it listens to.
+ *
+ * A viewport "waits for the next camera" once the camera its user piloted is destroyed by the register: the register pilots there the camera it spawns next.
+ * Without Sequencer nothing is spawned: the tests tell the register that a camera is about to be destroyed, and call its handlers.
+ */
+struct FTestToolkitLoneSpawnRegister
+{
+    FTestToolkitLoneSpawnRegister()
+        : SpawnRegister( MakeShared<FEposSequenceEditorSpawnRegister>() )
+    {
+    }
+
+    FTestToolkitLoneSpawnRegister( const FTestToolkitLoneSpawnRegister& ) = delete;
+    FTestToolkitLoneSpawnRegister& operator=( const FTestToolkitLoneSpawnRegister& ) = delete;
+
+    /** Tell the register that an actor it spawned is about to be destroyed. The actor is not destroyed. */
+    void AnnounceDestruction( AActor& Actor )
+    {
+        SpawnRegister->PreDestroyObject( Actor, FGuid( 1, 2, 3, 4 ), 0, MovieSceneSequenceID::Root );
+    }
+
+    /** Return whether a viewport waits for the next camera. */
+    bool IsWaitingForNextCamera( const FTestLevelViewportClient& TestViewport ) const
+    {
+        return FEposSequenceEditorSpawnRegister::FTest::GetViewportsPilotingSpawnedCameras( SpawnRegister.Get() ).Contains( &TestViewport.Client.Get() );
+    }
+
+    /**
+     * Make the viewport wait for the next camera: its user pilots a new camera, which is then announced as destroyed.
+     *
+     * @return  Whether the viewport waits for the next camera.
+     */
+    bool MakeViewportWaitForNextCamera()
+    {
+        ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+        if( !Camera )
+        {
+            return false;
+        }
+
+        Viewport.Client->SetActorLock( Camera );
+        AnnounceDestruction( *Camera );
+
+        return IsWaitingForNextCamera( Viewport );
+    }
+
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    FTestLevelViewportClient Viewport;
+
+    /** Declared last: the register is destroyed before the viewport client it listens to. */
+    TSharedRef<FEposSequenceEditorSpawnRegister> SpawnRegister;
+};
 
 } // namespace SequenceEditorTests
 } // namespace Epos
@@ -1645,6 +1789,689 @@ FEposSequenceEditorToolkitHelpersShotWithoutCameraCutTrackGetsNoneFromThePatchTe
     ToolkitHelpers::PatchStandardCameraCutTrack( TestShot.OpenSequencer(), Camera, CameraGuid );
 
     TestNull( TEXT( "The shot which had no camera cut track still has none once it is patched" ), TestShot.GetMovieScene()->GetCameraCutTrack() );
+
+    return true;
+}
+
+
+//---
+// Editor of the Epos sequences: change of map
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitLoadedMapClosesTheEditorTest, "Odyssey.Epos.SequenceEditor.Toolkit.LoadedMapClosesTheEditor", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolkitLoadedMapClosesTheEditorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TOptional<bool> bListed = IsToolkitTestEditorListedAsOpenAfterMapChange( EMapChangeType::LoadMap );
+    if( !bListed.IsSet() )
+    {
+        AddError( TEXT( "The editor of the Epos sequences is not opened on the test board, or is not listed among the open editors: the test cannot run" ) );
+        return true;
+    }
+
+    TestFalse( TEXT( "The editor is not listed among the open editors once it is told that a map was loaded" ), bListed.GetValue() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitNewMapClosesTheEditorTest, "Odyssey.Epos.SequenceEditor.Toolkit.NewMapClosesTheEditor", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolkitNewMapClosesTheEditorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TOptional<bool> bListed = IsToolkitTestEditorListedAsOpenAfterMapChange( EMapChangeType::NewMap );
+    if( !bListed.IsSet() )
+    {
+        AddError( TEXT( "The editor of the Epos sequences is not opened on the test board, or is not listed among the open editors: the test cannot run" ) );
+        return true;
+    }
+
+    TestFalse( TEXT( "The editor is not listed among the open editors once it is told that a new map was created" ), bListed.GetValue() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitTornDownWorldClosesTheEditorTest, "Odyssey.Epos.SequenceEditor.Toolkit.TornDownWorldClosesTheEditor", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolkitTornDownWorldClosesTheEditorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TOptional<bool> bListed = IsToolkitTestEditorListedAsOpenAfterMapChange( EMapChangeType::TearDownWorld );
+    if( !bListed.IsSet() )
+    {
+        AddError( TEXT( "The editor of the Epos sequences is not opened on the test board, or is not listed among the open editors: the test cannot run" ) );
+        return true;
+    }
+
+    TestFalse( TEXT( "The editor is not listed among the open editors once it is told that the world is torn down" ), bListed.GetValue() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitSavedMapKeepsTheEditorOpenedTest, "Odyssey.Epos.SequenceEditor.Toolkit.SavedMapKeepsTheEditorOpened", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolkitSavedMapKeepsTheEditorOpenedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TOptional<bool> bListed = IsToolkitTestEditorListedAsOpenAfterMapChange( EMapChangeType::SaveMap );
+    if( !bListed.IsSet() )
+    {
+        AddError( TEXT( "The editor of the Epos sequences is not opened on the test board, or is not listed among the open editors: the test cannot run" ) );
+        return true;
+    }
+
+    TestTrue( TEXT( "The editor is still listed among the open editors once it is told that the map is saved" ), bListed.GetValue() );
+
+    return true;
+}
+
+//---
+// Playback context: world kept between two asks
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextKeepsItsWorldBetweenTwoAsksTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.KeepsItsWorldBetweenTwoAsks", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextKeepsItsWorldBetweenTwoAsksTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+
+    FTestToolkitPlaybackContextComputations Computations;
+    if( !Computations.IsListening() )
+    {
+        AddError( TEXT( "The level sequence editor module is not loaded: the computations of the playback context cannot be counted, the test cannot run" ) );
+        return true;
+    }
+
+    const TSharedRef<FEposSequenceEditorPlaybackContext> PlaybackContext = MakeShared<FEposSequenceEditorPlaybackContext>( Board );
+    PlaybackContext->GetPlaybackContext();
+    PlaybackContext->GetPlaybackContext();
+
+    TestEqual( TEXT( "The playback context looks for its world 1 time when it is asked 2 times" ), Computations.Count, 1 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextLooksForItsWorldAgainAfterAGameEventTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.LooksForItsWorldAgainAfterAGameEvent", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextLooksForItsWorldAgainAfterAGameEventTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+
+    FTestToolkitPlaybackContextComputations Computations;
+    const TSharedRef<FEposSequenceEditorPlaybackContext> PlaybackContext = MakeShared<FEposSequenceEditorPlaybackContext>( Board );
+    PlaybackContext->GetPlaybackContext();
+
+    // Without the first computation, the second ask would compute whatever the event does
+    if( Computations.Count != 1 )
+    {
+        AddError( TEXT( "The computations of the playback context are not counted, or the first ask does not compute it 1 time: the test cannot run" ) );
+        return true;
+    }
+
+    // The event of a game starting or ending in the editor, here not simulated
+    FEposSequenceEditorPlaybackContext::FTest::OnPieEvent( PlaybackContext.Get(), false );
+    PlaybackContext->GetPlaybackContext();
+
+    TestEqual( TEXT( "The playback context has looked for its world 2 times once it is asked after the event of a game in the editor" ), Computations.Count, 2 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextLooksForItsWorldAgainAfterAMapChangeTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.LooksForItsWorldAgainAfterAMapChange", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextLooksForItsWorldAgainAfterAMapChangeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+
+    FTestToolkitPlaybackContextComputations Computations;
+    const TSharedRef<FEposSequenceEditorPlaybackContext> PlaybackContext = MakeShared<FEposSequenceEditorPlaybackContext>( Board );
+    PlaybackContext->GetPlaybackContext();
+
+    // Without the first computation, the second ask would compute whatever the change of map does
+    if( Computations.Count != 1 )
+    {
+        AddError( TEXT( "The computations of the playback context are not counted, or the first ask does not compute it 1 time: the test cannot run" ) );
+        return true;
+    }
+
+    FEposSequenceEditorPlaybackContext::FTest::OnMapChange( PlaybackContext.Get(), MapChangeEventFlags::NewMap );
+    PlaybackContext->GetPlaybackContext();
+
+    TestEqual( TEXT( "The playback context has looked for its world 2 times once it is asked after a change of map" ), Computations.Count, 2 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextLooksForItsWorldAgainAfterAChangeOfTheWorldsTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.LooksForItsWorldAgainAfterAChangeOfTheWorlds", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextLooksForItsWorldAgainAfterAChangeOfTheWorldsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+
+    FTestToolkitPlaybackContextComputations Computations;
+    const TSharedRef<FEposSequenceEditorPlaybackContext> PlaybackContext = MakeShared<FEposSequenceEditorPlaybackContext>( Board );
+    PlaybackContext->GetPlaybackContext();
+
+    // Without the first computation, the second ask would compute whatever the change of the worlds does
+    if( Computations.Count != 1 )
+    {
+        AddError( TEXT( "The computations of the playback context are not counted, or the first ask does not compute it 1 time: the test cannot run" ) );
+        return true;
+    }
+
+    // The event of a world added to the engine or destroyed: no world is really added
+    FEposSequenceEditorPlaybackContext::FTest::OnWorldListChanged( PlaybackContext.Get(), GEditor->GetEditorWorldContext().World() );
+    PlaybackContext->GetPlaybackContext();
+
+    TestEqual( TEXT( "The playback context has looked for its world 2 times once it is asked after a world was added or destroyed" ), Computations.Count, 2 );
+
+    return true;
+}
+
+//---
+// Playback context: computation
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextComputedClientIsNoneForABoardNoActorPreviewsTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.ComputedClientIsNoneForABoardNoActorPreviews", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextComputedClientIsNoneForABoardNoActorPreviewsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+
+    // No actor selected: a selected playback client would be taken (EPOS-BUG-081)
+    FTestEditorWorldScope WorldScope;
+    GEditor->SelectNone( /* bNoteSelectionChange */ false, /* bDeselectBSPSurfs */ true );
+
+    // A playback client of the world which has no sequence: it does not preview the new board
+    FTestEditorActors Actors;
+    const ALevelSequenceActor* Client = Actors.Spawn<ALevelSequenceActor>();
+    if( !Client )
+    {
+        AddError( TEXT( "The level sequence actor of the test is not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    const FEposSequenceEditorPlaybackContext::FContextAndClient ContextAndClient = FEposSequenceEditorPlaybackContext::FTest::ComputePlaybackContextAndClient( Board );
+
+    TestTrue( TEXT( "The playback client computed for a board no actor previews is none" ), ContextAndClient.Value == nullptr );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextComputedWorldIsTheWorldOfTheEditorWithoutSequenceTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.ComputedWorldIsTheWorldOfTheEditorWithoutSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextComputedWorldIsTheWorldOfTheEditorWithoutSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // No actor selected: a selected playback client would be taken (EPOS-BUG-081)
+    FTestEditorWorldScope WorldScope;
+    GEditor->SelectNone( /* bNoteSelectionChange */ false, /* bDeselectBSPSurfs */ true );
+
+    const FEposSequenceEditorPlaybackContext::FContextAndClient ContextAndClient = FEposSequenceEditorPlaybackContext::FTest::ComputePlaybackContextAndClient( nullptr );
+
+    TestTrue( TEXT( "The world computed without sequence is the world of the editor, while no game is played" ), ContextAndClient.Key == GEditor->GetEditorWorldContext().World() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextNoPlaybackClientIsFoundWithoutWorldTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.NoPlaybackClientIsFoundWithoutWorld", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextNoPlaybackClientIsFoundWithoutWorldTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+
+    TArray<IMovieScenePlaybackClient*> Clients;
+    CallFindPlaybackClientActors( nullptr, Board, Clients );
+
+    TestEqual( TEXT( "0 playback client is found for a board when no world is given" ), Clients.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorPlaybackContextNoPlaybackClientIsFoundWithoutSequenceTest, "Odyssey.Epos.SequenceEditor.PlaybackContext.NoPlaybackClientIsFoundWithoutSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorPlaybackContextNoPlaybackClientIsFoundWithoutSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // A playback client of the world which has no sequence: without the sequence, it must not be asked whether it previews it
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    const ALevelSequenceActor* Client = Actors.Spawn<ALevelSequenceActor>();
+    if( !Client )
+    {
+        AddError( TEXT( "The level sequence actor of the test is not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    TArray<IMovieScenePlaybackClient*> Clients;
+    CallFindPlaybackClientActors( GEditor->GetEditorWorldContext().World(), nullptr, Clients );
+
+    TestEqual( TEXT( "0 playback client is found in the world of the editor when no sequence is given" ), Clients.Num(), 0 );
+
+    return true;
+}
+
+//---
+// Spawn register: level viewport clients listened to
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterListensToTheLevelViewportClientExistingWhenItIsCreatedTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.ListensToTheLevelViewportClientExistingWhenItIsCreated", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterListensToTheLevelViewportClientExistingWhenItIsCreatedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestLevelViewportClient Viewport;
+    const TSharedRef<FEposSequenceEditorSpawnRegister> SpawnRegister = MakeShared<FEposSequenceEditorSpawnRegister>();
+
+    TestTrue( TEXT( "The spawn register listens to the lock changes of a level viewport client which existed when it was created" ), Viewport.Client->OnLockChanged().IsBoundToObject( &SpawnRegister.Get() ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterListensToTheLevelViewportClientCreatedAfterItTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.ListensToTheLevelViewportClientCreatedAfterIt", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterListensToTheLevelViewportClientCreatedAfterItTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const TSharedRef<FEposSequenceEditorSpawnRegister> SpawnRegister = MakeShared<FEposSequenceEditorSpawnRegister>();
+    FTestLevelViewportClient Viewport;
+
+    TestTrue( TEXT( "The spawn register listens to the lock changes of a level viewport client created after it" ), Viewport.Client->OnLockChanged().IsBoundToObject( &SpawnRegister.Get() ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterDestroyedRegisterNoMoreListensToTheLevelViewportClientsTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.DestroyedRegisterNoMoreListensToTheLevelViewportClients", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterDestroyedRegisterNoMoreListensToTheLevelViewportClientsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestLevelViewportClient Viewport;
+    TSharedPtr<FEposSequenceEditorSpawnRegister> SpawnRegister = MakeShared<FEposSequenceEditorSpawnRegister>();
+
+    // Kept to be compared only, once the register is destroyed
+    const FEposSequenceEditorSpawnRegister* SpawnRegisterAddress = SpawnRegister.Get();
+
+    // Without it, the test would pass with a register which never listened
+    if( !Viewport.Client->OnLockChanged().IsBoundToObject( SpawnRegisterAddress ) )
+    {
+        AddError( TEXT( "The spawn register does not listen to the level viewport client of the test: the test cannot run" ) );
+        return true;
+    }
+
+    SpawnRegister.Reset();
+
+    TestFalse( TEXT( "The lock changes of the level viewport client are no more bound to a spawn register which was destroyed" ), Viewport.Client->OnLockChanged().IsBoundToObject( SpawnRegisterAddress ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterForgetsTheLevelViewportClientWhichIsDestroyedTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.ForgetsTheLevelViewportClientWhichIsDestroyed", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterForgetsTheLevelViewportClientWhichIsDestroyedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The register also listens to the level viewport clients of the host: they are counted before
+    const TSharedRef<FEposSequenceEditorSpawnRegister> SpawnRegister = MakeShared<FEposSequenceEditorSpawnRegister>();
+    const int32 PreviousClientCount = FEposSequenceEditorSpawnRegister::FTest::GetLockChangedHandles( SpawnRegister.Get() ).Num();
+
+    TUniquePtr<FTestLevelViewportClient> Viewport = MakeUnique<FTestLevelViewportClient>();
+
+    // Without it, the test would pass with a register which never knew the client
+    if( FEposSequenceEditorSpawnRegister::FTest::GetLockChangedHandles( SpawnRegister.Get() ).Num() != PreviousClientCount + 1 )
+    {
+        AddError( TEXT( "The spawn register does not know one more level viewport client once the one of the test is created: the test cannot run" ) );
+        return true;
+    }
+
+    Viewport.Reset();
+
+    TestEqual( TEXT( "The spawn register knows as many level viewport clients as before the one of the test was created, once it is destroyed" ), FEposSequenceEditorSpawnRegister::FTest::GetLockChangedHandles( SpawnRegister.Get() ).Num(), PreviousClientCount );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterForgetsTheWaitOfTheLevelViewportClientWhichIsDestroyedTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.ForgetsTheWaitOfTheLevelViewportClientWhichIsDestroyed", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterForgetsTheWaitOfTheLevelViewportClientWhichIsDestroyedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    const TSharedRef<FEposSequenceEditorSpawnRegister> SpawnRegister = MakeShared<FEposSequenceEditorSpawnRegister>();
+    TUniquePtr<FTestLevelViewportClient> Viewport = MakeUnique<FTestLevelViewportClient>();
+
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    // The user pilots the camera in the viewport, then the camera is about to be destroyed: the viewport waits for the next camera
+    Viewport->Client->SetActorLock( Camera );
+    SpawnRegister->PreDestroyObject( *Camera, FGuid( 1, 2, 3, 4 ), 0, MovieSceneSequenceID::Root );
+    if( FEposSequenceEditorSpawnRegister::FTest::GetViewportsPilotingSpawnedCameras( SpawnRegister.Get() ).Num() != 1 )
+    {
+        AddError( TEXT( "The viewport of the test is not the only one waiting for the next camera: the test cannot run" ) );
+        return true;
+    }
+
+    Viewport.Reset();
+
+    TestEqual( TEXT( "0 viewport waits for the next camera once the viewport which waited is destroyed" ), FEposSequenceEditorSpawnRegister::FTest::GetViewportsPilotingSpawnedCameras( SpawnRegister.Get() ).Num(), 0 );
+
+    return true;
+}
+
+//---
+// Spawn register: viewports waiting for the next camera
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterDestroyedCameraUnderTheCameraCutMakesNoViewportWaitTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.DestroyedCameraUnderTheCameraCutMakesNoViewportWait", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterDestroyedCameraUnderTheCameraCutMakesNoViewportWaitTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestToolkitLoneSpawnRegister TestRegister;
+    ACineCameraActor* Camera = SpawnTestCineCamera( TestRegister.Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    // The camera is shown in the viewport by a camera cut (cinematic lock), not piloted by the user
+    TestRegister.Viewport.Client->SetCinematicActorLock( Camera );
+    if( TestRegister.Viewport.Client->GetCinematicActorLock().GetLockedActor() != Camera )
+    {
+        AddError( TEXT( "The viewport of the test does not show the camera through the cinematic lock: the test cannot run" ) );
+        return true;
+    }
+
+    TestRegister.AnnounceDestruction( *Camera );
+
+    TestFalse( TEXT( "The viewport showing a camera through the lock of the camera cut does not wait for the next camera once this camera is about to be destroyed" ), TestRegister.IsWaitingForNextCamera( TestRegister.Viewport ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterDestroyedPilotedActorWhichIsNotACameraMakesNoViewportWaitTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.DestroyedPilotedActorWhichIsNotACameraMakesNoViewportWait", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterDestroyedPilotedActorWhichIsNotACameraMakesNoViewportWaitTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestToolkitLoneSpawnRegister TestRegister;
+    AStaticMeshActor* Actor = TestRegister.Actors.Spawn<AStaticMeshActor>();
+    if( !Actor )
+    {
+        AddError( TEXT( "The static mesh actor of the test is not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    TestRegister.Viewport.Client->SetActorLock( Actor );
+
+    // Without it, the test would pass with a viewport which pilots nothing
+    if( !TestRegister.Viewport.Client->IsActorLocked( Actor ) )
+    {
+        AddError( TEXT( "The viewport of the test does not pilot the static mesh actor: the test cannot run" ) );
+        return true;
+    }
+
+    TestRegister.AnnounceDestruction( *Actor );
+
+    TestFalse( TEXT( "The viewport piloting a static mesh actor does not wait for the next camera once this actor is about to be destroyed" ), TestRegister.IsWaitingForNextCamera( TestRegister.Viewport ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterLockChangedInAnotherViewportKeepsTheViewportWaitingTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.LockChangedInAnotherViewportKeepsTheViewportWaiting", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterLockChangedInAnotherViewportKeepsTheViewportWaitingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestToolkitLoneSpawnRegister TestRegister;
+    FTestLevelViewportClient OtherViewport;
+    if( !TestRegister.MakeViewportWaitForNextCamera() )
+    {
+        AddError( TEXT( "The viewport of the test does not wait for the next camera once its piloted camera is about to be destroyed: the test cannot run" ) );
+        return true;
+    }
+
+    FEposSequenceEditorSpawnRegister::FTest::HandleLockChanged( TestRegister.SpawnRegister.Get(), &OtherViewport.Client.Get() );
+
+    TestTrue( TEXT( "The viewport still waits for the next camera once the lock of another viewport changed" ), TestRegister.IsWaitingForNextCamera( TestRegister.Viewport ) );
+
+    return true;
+}
+
+//---
+// Spawn register: camera piloted by the register
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterPilotedCameraIsLockedToTheViewportTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.PilotedCameraIsLockedToTheViewport", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterPilotedCameraIsLockedToTheViewportTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestToolkitLoneSpawnRegister TestRegister;
+    ACineCameraActor* Camera = SpawnTestCineCamera( TestRegister.Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera of the test is not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    FEposSequenceEditorSpawnRegister::FTest::PilotCamera( TestRegister.SpawnRegister.Get(), TestRegister.Viewport.Client.Get(), *Camera );
+
+    TestTrue( TEXT( "The viewport pilots the camera the spawn register made it pilot" ), TestRegister.Viewport.Client->IsActorLocked( Camera ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterPilotedCameraTakesTheViewFromTheCameraCutTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.PilotedCameraTakesTheViewFromTheCameraCut", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterPilotedCameraTakesTheViewFromTheCameraCutTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestToolkitLoneSpawnRegister TestRegister;
+    ACineCameraActor* CutCamera = SpawnTestCineCamera( TestRegister.Actors );
+    ACineCameraActor* Camera = SpawnTestCineCamera( TestRegister.Actors );
+    if( !CutCamera || !Camera )
+    {
+        AddError( TEXT( "The two cameras of the test are not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    // A camera cut shows another camera in the viewport (cinematic lock)
+    TestRegister.Viewport.Client->SetCinematicActorLock( CutCamera );
+    if( TestRegister.Viewport.Client->GetCinematicActorLock().GetLockedActor() != CutCamera )
+    {
+        AddError( TEXT( "The viewport of the test does not show the camera of the camera cut through the cinematic lock: the test cannot run" ) );
+        return true;
+    }
+
+    FEposSequenceEditorSpawnRegister::FTest::PilotCamera( TestRegister.SpawnRegister.Get(), TestRegister.Viewport.Client.Get(), *Camera );
+
+    TestFalse( TEXT( "The viewport has no more camera locked by a camera cut once the spawn register made it pilot a camera" ), TestRegister.Viewport.Client->GetCinematicActorLock().HasValidLockedActor() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSpawnRegisterPilotedCameraKeepsTheViewportWaitingTest, "Odyssey.Epos.SequenceEditor.SpawnRegister.PilotedCameraKeepsTheViewportWaiting", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSpawnRegisterPilotedCameraKeepsTheViewportWaitingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestToolkitLoneSpawnRegister TestRegister;
+    ACineCameraActor* NextCamera = SpawnTestCineCamera( TestRegister.Actors );
+    if( !NextCamera || !TestRegister.MakeViewportWaitForNextCamera() )
+    {
+        AddError( TEXT( "The next camera of the test is not spawned, or the viewport does not wait for the next camera once its piloted camera is about to be destroyed: the test cannot run" ) );
+        return true;
+    }
+
+    // The lock of the viewport changes, but the register changes it, not the user
+    FEposSequenceEditorSpawnRegister::FTest::PilotCamera( TestRegister.SpawnRegister.Get(), TestRegister.Viewport.Client.Get(), *NextCamera );
+
+    TestTrue( TEXT( "The viewport still waits for the next cameras once the spawn register made it pilot a camera" ), TestRegister.IsWaitingForNextCamera( TestRegister.Viewport ) );
+
+    return true;
+}
+
+//---
+// ToolkitHelpers: track of a binding
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitHelpersTrackSectionKeepsItsRangeWithoutInfiniteKeyAreasTest, "Odyssey.Epos.SequenceEditor.ToolkitHelpers.TrackSectionKeepsItsRangeWithoutInfiniteKeyAreas", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolkitHelpersTrackSectionKeepsItsRangeWithoutInfiniteKeyAreasTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestToolkitHelpersShot TestShot;
+    FGuid ActorGuid;
+    AStaticMeshActor* Actor = TestShot.SpawnBoundActor<AStaticMeshActor>( ActorGuid );
+    if( !Actor )
+    {
+        AddError( TEXT( "The static mesh actor of the test is not spawned: the test cannot run" ) );
+        return true;
+    }
+
+    // The binding already has its transform track, with a section over the frames [10, 20)
+    UMovieScene3DTransformTrack* TransformTrack = TestShot.GetMovieScene()->AddTrack<UMovieScene3DTransformTrack>( ActorGuid );
+    UMovieSceneSection* Section = TransformTrack ? TransformTrack->CreateNewSection() : nullptr;
+    if( !Section )
+    {
+        AddError( TEXT( "The transform track of the static mesh actor, or its section, is not created: the test cannot run" ) );
+        return true;
+    }
+    Section->SetRange( FramesToRange( 10, 20 ) );
+    TransformTrack->AddSection( *Section );
+
+    // The settings of the test Sequencers ask for infinite key areas: the value given here lasts until the next test Sequencer is created
+    ISequencer* Sequencer = TestShot.OpenSequencer();
+    if( !FTestSpawningSequencer::SetSetting( TEXT( "bInfiniteKeyAreas" ), TEXT( "false" ) ) || Sequencer->GetInfiniteKeyAreas() )
+    {
+        AddError( TEXT( "The Sequencer of the test still asks for infinite key areas: the test cannot run" ) );
+        return true;
+    }
+
+    ToolkitHelpers::FTest::CreateTrack( Sequencer, Actor, ActorGuid, UMovieScene3DTransformTrack::StaticClass() );
+
+    TestTrue( TEXT( "The section of the transform track is still over the frames [10, 20) when the Sequencer does not ask for infinite key areas" ), Section->GetRange() == FramesToRange( 10, 20 ) );
+
+    return true;
+}
+
+//---
+// ToolkitHelpers: transform origin
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitHelpersTransformOriginIsTheIdentityWithoutPlaybackClientTest, "Odyssey.Epos.SequenceEditor.ToolkitHelpers.TransformOriginIsTheIdentityWithoutPlaybackClient", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolkitHelpersTransformOriginIsTheIdentityWithoutPlaybackClientTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // No actor is selected, and no actor of the world previews the new shot: the Sequencer has no playback client
+    FTestToolkitHelpersShot TestShot;
+    TestShot.OpenSequencer();
+    const TSharedPtr<ISequencer> Sequencer = TestShot.TestSequencer->Sequencer;
+    if( Sequencer->GetPlaybackClient() )
+    {
+        AddError( TEXT( "The Sequencer of the test has a playback client: the test cannot run" ) );
+        return true;
+    }
+
+    TestTrue( TEXT( "The transform origin of a Sequencer without playback client is the identity" ), CallGetTransformOrigin( Sequencer ).Equals( FTransform::Identity ) );
 
     return true;
 }

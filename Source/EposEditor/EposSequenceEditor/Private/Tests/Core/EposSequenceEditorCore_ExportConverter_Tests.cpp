@@ -4,6 +4,7 @@
 #include "CineCameraActor.h"
 #include "CineCameraComponent.h"
 #include "CineCameraSettings.h"
+#include "Evaluation/MovieSceneSequenceTransform.h"
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
 #include "Math/IntPoint.h"
@@ -17,8 +18,11 @@
 #include "MovieSceneSequenceID.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "Templates/SharedPointer.h"
+#include "Templates/Tuple.h"
 #include "Templates/UniquePtr.h"
 #include "UObject/ObjectMacros.h"
+#include "UObject/Package.h"
+#include "UObject/UObjectGlobals.h"
 
 #include "Board/BoardSequence.h"
 #include "EposSequenceHelpers.h"
@@ -34,6 +38,8 @@
 #include "OdysseyLayerStack.h"
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_ExportConverter.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_ExportImageSequenceNamingFormatter.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -50,7 +56,16 @@
 // - EPOS-BUG-213: the order of the cuts of two animations cut on the same frame.
 // Not tested either, suspected and not yet listed in this document (no id yet):
 // - the shot keywords of the name of a panel when the shot is opened as the root sequence (ExportImageSequenceNamingFormatter.cpp:172-175):
-//   they are left as literal text ("{shot-index}") even when the shot has valid name elements.
+//   they are left as literal text ("{shot-index}") even when the shot has valid name elements;
+// - the shot found for a panel whose shot has no camera cut (ExportImageSequenceNamingFormatter.cpp:125-146): no shot is found, so its shot keywords stay as literal text.
+// Not tested either: the shot or the board section found under a root which is not an Epos sequence (no fixture plays a board under a Level Sequence),
+// and the sequence found when the root board plays a shot directly at the panel frame (EPOS-BUG-430, EPOS-BUG-434).
+//
+// Not tested either: UExportImageSequenceUISettings::GetThumbnailScaleMultiplier() and SetThumbnailScaleMultiplier(). The setter saves the configuration file
+// of the user (SaveConfig), and the multiplier is only used by the export dialog (SImageSequenceExportDialog), which is not driven.
+//
+// The private steps of FExportConverter and the private lookups of FExportImageSequenceNamingFormatter
+// are reached through their nested class FTest (Tests/Access/EposSequenceEditorTestAccess_*.h).
 
 namespace Odyssey
 {
@@ -1153,6 +1168,368 @@ FEposSequenceEditorExportPanelThumbnailResizeToEmptySizeCreatesNoRenderTargetTes
 
     TestNull( TEXT( "A thumbnail resized to a width of 0 has no render target" ), Thumbnail->GetRenderTarget() );
     TestNull( TEXT( "A thumbnail resized to a width of 0 has no texture to show" ), Thumbnail->GetViewportRenderTargetTexture() );
+
+    return true;
+}
+
+//---
+// FExportConverter: the conversion and its steps, called alone through FExportConverter::FTest
+
+namespace Odyssey
+{
+namespace Epos
+{
+namespace SequenceEditorTests
+{
+
+/**
+ * A converter whose own conversion gave no panel, to call one of its steps alone on a shot no sequence plays.
+ *
+ * The Sequencer (FTestSpawningSequencer) is opened on RootShot, an empty shot of 48 frames: the converter needs one to be created.
+ * The converter is created with no kind of panel asked, so its conversion visits the root shot and gives nothing.
+ * StepShot is an empty shot of 24 frames (playback range [0, 24)) which is not played by the Sequencer:
+ * a test gives it its marks or its playback range, then gives it to a step with a transform and a list of panels made by hand.
+ *
+ * Limits: the step of the animation cuts reads the bindings of the shot through the Sequencer, so it needs a played shot (FTestExportConverterCutBoard).
+ */
+struct FTestExportConverterSteps
+{
+    FTestExportConverterSteps()
+        : MarkSettings( MakeExportConverterTestMarkSettings( false, false, false ) )
+    {
+        RootShot = Sequences.CreateShot( ETestSequenceKind::Transient, 48 );
+        StepShot = Sequences.CreateShot( ETestSequenceKind::Transient, 24 );
+
+        TestSequencer = MakeUnique<FTestSpawningSequencer>( RootShot );
+        Converter = MakeUnique<FExportConverter>( TestSequencer->Sequencer, MovieSceneSequenceID::Root, &MarkSettings, &Struct );
+    }
+
+    FTestExportConverterSteps( const FTestExportConverterSteps& ) = delete;
+    FTestExportConverterSteps& operator=( const FTestExportConverterSteps& ) = delete;
+
+    FTestSequences Sequences;
+
+    /** The shot the Sequencer is opened on: it holds nothing. */
+    UShotSequence* RootShot = nullptr;
+
+    /** The shot given to the steps: no sequence plays it. */
+    UShotSequence* StepShot = nullptr;
+
+    /** The settings of the converter: no kind of panel is asked. */
+    const FExportMarkSettings MarkSettings;
+
+    /** The result of the conversion done by the constructor of the converter: no panel. */
+    FExportStruct Struct;
+
+    /** Declared after the sequences: the Sequencer is closed before they are destroyed. */
+    TUniquePtr<FTestSpawningSequencer> TestSequencer;
+
+    /** Declared last: the converter is destroyed before the Sequencer, the settings and the result it points to. */
+    TUniquePtr<FExportConverter> Converter;
+};
+
+/**
+ * Return the transform, from the root sequence to a sequence, of a sequence played twice as fast from the frame 12 of the root:
+ * the frame R of the root is the frame 2 * R - 24 of the sequence, so the frame S of the sequence is the frame ( S + 24 ) / 2 of the root.
+ */
+static FMovieSceneSequenceTransform
+MakeExportConverterTestStepTransform()
+{
+    return FMovieSceneSequenceTransform( FFrameTime( FrameToTick( -24 ) ), 2.f );
+}
+
+} // namespace SequenceEditorTests
+} // namespace Epos
+} // namespace Odyssey
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportConverterConvertAgainGivesThePanelsOfTheCurrentSequencesTest, "Odyssey.Epos.SequenceEditor.ExportConverter.ConvertAgainGivesThePanelsOfTheCurrentSequences", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportConverterConvertAgainGivesThePanelsOfTheCurrentSequencesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+
+    // The constructor converts once: the first frame of the leaf shot and of the side shot
+    const FExportMarkSettings MarkSettings = MakeExportConverterTestMarkSettings( false, true, true );
+    FExportStruct Struct;
+    FExportConverter Converter( Hierarchy.TestSequencer->Sequencer, MovieSceneSequenceID::Root, &MarkSettings, &Struct );
+    if( Struct.Panels.Num() != 2 )
+    {
+        AddError( FString::Printf( TEXT( "The first frame of 2 shots gives %d panels instead of 2: the test cannot run" ), Struct.Panels.Num() ) );
+        return true;
+    }
+
+    AddExportConverterTestMark( *Hierarchy.LeafShot, 5, TEXT( "LeafMark" ) );
+    Hierarchy.TestSequencer->Refresh();
+
+    FExportConverter::FTest::Convert( Converter );
+
+    // 2 would be the panels of the first conversion, 5 the new panels added to them
+    TestEqual( TEXT( "A converter converting again after a mark is added gives 3 panels: the first frame of 2 shots and the mark" ), Struct.Panels.Num(), 3 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportConverterMarkStepGivesPanelOnTheRootFrameOfTheGivenTransformTest, "Odyssey.Epos.SequenceEditor.ExportConverter.MarkStepGivesPanelOnTheRootFrameOfTheGivenTransform", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportConverterMarkStepGivesPanelOnTheRootFrameOfTheGivenTransformTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestExportConverterSteps Steps;
+    AddExportConverterTestMark( *Steps.StepShot, 6, TEXT( "StepMark" ) );
+
+    TArray<FExportPanel> Panels;
+    FExportConverter::FTest::ProcessSequencerMarks( *Steps.Converter, *Steps.StepShot, FMovieSceneSequenceID( 7 ), MakeExportConverterTestStepTransform(), Panels );
+
+    if( !TestEqual( TEXT( "The step of the marks gives 1 panel for a shot with one mark" ), Panels.Num(), 1 ) )
+    {
+        return true;
+    }
+
+    // ( 6 + 24 ) / 2 = 15
+    TestEqual( TEXT( "The panel of a mark on the frame 6 of a shot played twice as fast from the frame 12 of the root is on the frame 15 of the root" ), Panels[0].GlobalFrame.Value, FramesToTicks( 15 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportConverterFirstFrameStepGivesPanelAtTheStartOfThePlaybackRangeTest, "Odyssey.Epos.SequenceEditor.ExportConverter.FirstFrameStepGivesPanelAtTheStartOfThePlaybackRange", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportConverterFirstFrameStepGivesPanelAtTheStartOfThePlaybackRangeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestExportConverterSteps Steps;
+
+    // A playback range which does not start at the frame 0, unlike the one of every other test shot
+    Steps.StepShot->GetMovieScene()->SetPlaybackRange( FramesToRange( 10, 34 ) );
+
+    // The identity: the frames of the shot are the frames of the root
+    const FMovieSceneSequenceTransform Transform;
+    TArray<FExportPanel> Panels;
+    FExportConverter::FTest::ProcessFirstShotFrame( *Steps.Converter, *Steps.StepShot, FMovieSceneSequenceID( 7 ), Transform, Panels );
+
+    if( !TestEqual( TEXT( "The step of the first frame gives 1 panel for a shot" ), Panels.Num(), 1 ) )
+    {
+        return true;
+    }
+
+    TestEqual( TEXT( "The panel of the first frame of a shot whose playback range is [10, 34) is on the frame 10" ), Panels[0].GlobalFrame.Value, FramesToTicks( 10 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportConverterFirstFrameStepGivesPanelOnTheRootFrameOfTheGivenTransformTest, "Odyssey.Epos.SequenceEditor.ExportConverter.FirstFrameStepGivesPanelOnTheRootFrameOfTheGivenTransform", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportConverterFirstFrameStepGivesPanelOnTheRootFrameOfTheGivenTransformTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestExportConverterSteps Steps;
+
+    // The playback range of the shot is [0, 24)
+    TArray<FExportPanel> Panels;
+    FExportConverter::FTest::ProcessFirstShotFrame( *Steps.Converter, *Steps.StepShot, FMovieSceneSequenceID( 7 ), MakeExportConverterTestStepTransform(), Panels );
+
+    if( !TestEqual( TEXT( "The step of the first frame gives 1 panel for a shot" ), Panels.Num(), 1 ) )
+    {
+        return true;
+    }
+
+    // ( 0 + 24 ) / 2 = 12
+    TestEqual( TEXT( "The panel of the first frame 0 of a shot played twice as fast from the frame 12 of the root is on the frame 12 of the root" ), Panels[0].GlobalFrame.Value, FramesToTicks( 12 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportConverterAnimationCutStepGivesPanelsOnTheRootFramesOfTheGivenTransformTest, "Odyssey.Epos.SequenceEditor.ExportConverter.AnimationCutStepGivesPanelsOnTheRootFramesOfTheGivenTransform", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportConverterAnimationCutStepGivesPanelsOnTheRootFramesOfTheGivenTransformTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestExportConverterCutBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( TEXT( "The board holding a shot with an animation cut on its frames 0 and 10 is not built: the test cannot run" ) );
+        return true;
+    }
+
+    // No kind of panel is asked: the conversion done by the constructor gives nothing
+    const FExportMarkSettings MarkSettings = MakeExportConverterTestMarkSettings( false, false, false );
+    FExportStruct Struct;
+    const FExportConverter Converter( TestBoard.TestSequencer->Sequencer, MovieSceneSequenceID::Root, &MarkSettings, &Struct );
+
+    // The transform made by hand replaces the one of the board, which plays the shot from its frame 24 at the same speed
+    TArray<FExportPanel> Panels;
+    FExportConverter::FTest::ProcessAnimationCuts( Converter, *TestBoard.Shot, TestBoard.ShotSection->GetSequenceID(), MakeExportConverterTestStepTransform(), Panels );
+
+    if( !TestEqual( TEXT( "The step of the animation cuts gives 2 panels for a shot whose animation has 2 cuts" ), Panels.Num(), 2 ) )
+    {
+        return true;
+    }
+
+    // ( 0 + 24 ) / 2 = 12 and ( 10 + 24 ) / 2 = 17
+    TestEqual( TEXT( "The panel of the cut on the frame 0 of a shot played twice as fast from the frame 12 of the root is on the frame 12 of the root" ), Panels[0].GlobalFrame.Value, FramesToTicks( 12 ) );
+    TestEqual( TEXT( "The panel of the cut on the frame 10 of a shot played twice as fast from the frame 12 of the root is on the frame 17 of the root" ), Panels[1].GlobalFrame.Value, FramesToTicks( 17 ) );
+
+    return true;
+}
+
+//---
+// FExportImageSequenceNamingFormatter: the sequences found for a panel, read through FExportImageSequenceNamingFormatter::FTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportImageSequenceNamingShotOfPanelPlayedTwoBoardsDeepHasItsIdInTheHierarchyTest, "Odyssey.Epos.SequenceEditor.ExportImageSequenceNaming.ShotOfPanelPlayedTwoBoardsDeepHasItsIdInTheHierarchy", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportImageSequenceNamingShotOfPanelPlayedTwoBoardsDeepHasItsIdInTheHierarchyTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEditorActors Actors;
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+
+    const bool bHasCameraCuts = AddExportConverterTestCameraCut( Actors, *Hierarchy.LeafShot, 36.f, 24.f )
+        && AddExportConverterTestCameraCut( Actors, *Hierarchy.SideShot, 36.f, 24.f );
+    if( !bHasCameraCuts )
+    {
+        AddError( TEXT( "The camera or the camera cut of a shot is not created: the test cannot run" ) );
+        return true;
+    }
+    Hierarchy.TestSequencer->Refresh();
+
+    // The frame 5 of the root board is inside the leaf shot, played over [0, 24) by the board the root board plays
+    const FExportImageSequenceOptions Options;
+    const FExportPanel Panel = MakeExportConverterTestPanel( 5, Hierarchy.LeafShot, Hierarchy.GetSequenceID( 1 ) );
+    const FExportImageSequenceNamingFormatter Formatter( Hierarchy.TestSequencer->Sequencer, &Panel, 0, &Options );
+
+    const TTuple<UShotSequence*, FMovieSceneSequenceID> ShotInfo = FExportImageSequenceNamingFormatter::FTest::GetShot( Formatter );
+
+    TestTrue( TEXT( "The shot of a panel on the frame 5 of the root board is the leaf shot, whose camera cut holds this frame" ), ShotInfo.Get<0>() == Hierarchy.LeafShot );
+    TestTrue( TEXT( "The id of the shot played two boards deep is its id in the hierarchy of the Sequencer, not the id of its section alone" ), ShotInfo.Get<1>() == Hierarchy.GetSequenceID( 1 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportImageSequenceNamingPlayedSequenceOfPanelIsTheOneOfTheRootBoardSectionAtThePanelFrameTest, "Odyssey.Epos.SequenceEditor.ExportImageSequenceNaming.PlayedSequenceOfPanelIsTheOneOfTheRootBoardSectionAtThePanelFrame", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportImageSequenceNamingPlayedSequenceOfPanelIsTheOneOfTheRootBoardSectionAtThePanelFrameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestBoardHierarchy Hierarchy( 3 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 3 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+
+    // The frame 5 of the root board is inside its section playing the second board, over [0, 24). The leaf shot of the panel is played by the third board
+    const FExportImageSequenceOptions Options;
+    const FExportPanel Panel = MakeExportConverterTestPanel( 5, Hierarchy.LeafShot, Hierarchy.GetSequenceID( 2 ) );
+    const FExportImageSequenceNamingFormatter Formatter( Hierarchy.TestSequencer->Sequencer, &Panel, 0, &Options );
+
+    const TTuple<UMovieSceneSequence*, FMovieSceneSequenceID> SequenceInfo = FExportImageSequenceNamingFormatter::FTest::GetSequence( Formatter );
+
+    TestTrue( TEXT( "The sequence found for a panel on the frame 5 of the root board is the second board, played by the root board at this frame, not the third board playing the shot" ), SequenceInfo.Get<0>() == Hierarchy.Boards[1] );
+    TestTrue( TEXT( "The id of the sequence found for a panel on the frame 5 of the root board is the one of the section of the root board playing the second board" ), SequenceInfo.Get<1>() == Hierarchy.Sections[0]->GetSequenceID() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportImageSequenceNamingPlayedSequenceOfPanelIsNoneOutsideTheSectionsOfTheRootBoardTest, "Odyssey.Epos.SequenceEditor.ExportImageSequenceNaming.PlayedSequenceOfPanelIsNoneOutsideTheSectionsOfTheRootBoard", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportImageSequenceNamingPlayedSequenceOfPanelIsNoneOutsideTheSectionsOfTheRootBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+
+    // The sections of the root board cover its frames [0, 48): no section holds the frame 60
+    const FExportImageSequenceOptions Options;
+    const FExportPanel Panel = MakeExportConverterTestPanel( 60, Hierarchy.LeafShot, Hierarchy.GetSequenceID( 1 ) );
+    const FExportImageSequenceNamingFormatter Formatter( Hierarchy.TestSequencer->Sequencer, &Panel, 0, &Options );
+
+    // Without root board, no sequence is found either: the test would pass without looking for a section
+    if( FExportImageSequenceNamingFormatter::FTest::GetRootEposSequence( Formatter ) != Hierarchy.GetRootBoard() )
+    {
+        AddError( TEXT( "The root Epos sequence of the panel is not the root board: the test cannot run" ) );
+        return true;
+    }
+
+    const TTuple<UMovieSceneSequence*, FMovieSceneSequenceID> SequenceInfo = FExportImageSequenceNamingFormatter::FTest::GetSequence( Formatter );
+
+    TestNull( TEXT( "No sequence is found for a panel on the frame 60 of a root board whose sections end at the frame 48" ), SequenceInfo.Get<0>() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorExportImageSequenceNamingPlayedSequenceOfPanelIsNoneUnderARootShotTest, "Odyssey.Epos.SequenceEditor.ExportImageSequenceNaming.PlayedSequenceOfPanelIsNoneUnderARootShot", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorExportImageSequenceNamingPlayedSequenceOfPanelIsNoneUnderARootShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot( ETestSequenceKind::Transient, 48 );
+
+    // The Sequencer is opened on the shot itself: no board plays it
+    FTestSpawningSequencer TestSequencer( Shot );
+
+    const FExportImageSequenceOptions Options;
+    const FExportPanel Panel = MakeExportConverterTestPanel( 7, Shot, MovieSceneSequenceID::Root );
+    const FExportImageSequenceNamingFormatter Formatter( TestSequencer.Sequencer, &Panel, 0, &Options );
+
+    // Without root Epos sequence, no sequence is found either: the test would pass without looking for a board track
+    if( FExportImageSequenceNamingFormatter::FTest::GetRootEposSequence( Formatter ) != Shot )
+    {
+        AddError( TEXT( "The root Epos sequence of the panel is not the shot the Sequencer is opened on: the test cannot run" ) );
+        return true;
+    }
+
+    const TTuple<UMovieSceneSequence*, FMovieSceneSequenceID> SequenceInfo = FExportImageSequenceNamingFormatter::FTest::GetSequence( Formatter );
+
+    TestNull( TEXT( "No sequence is found for a panel of a shot opened as the root sequence, which has no board track" ), SequenceInfo.Get<0>() );
 
     return true;
 }

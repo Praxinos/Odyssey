@@ -58,4 +58,8 @@ public:
     static void HandleActorAddedToSequencer( AActor* iActor, const FGuid iBinding, ISequencer* iSequencer );
     static void HandleOnActivateSequence( FMovieSceneSequenceIDRef iSequenceID, ISequencer* iSequencer );
     static void HandleOnSelectionChangedSections( TArray<UMovieSceneSection*> iSections, ISequencer* iSequencer );
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

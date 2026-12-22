@@ -8,14 +8,30 @@
 // that is the commands they map on the command list of the Sequencer (found, asked whether they can execute, and executed through this list),
 // and the handlers they register on the Sequencer and on the level editor (time changed, actor selected).
 // The tools called by the commands are tested in the module EposTracksEditor: here, only the command which calls them, with the time of the Sequencer.
+//
+// Their private handlers (drop, transform and property changes, time changed, text of the info bar) are called through their nested class FTest
+// (Tests/Access/EposSequenceEditorTestAccess_BoardSequenceCustomization.h and ..._ShotSequenceCustomization.h), on a customization built by the test,
+// never registered, which is given the Sequencer of the test. The functions which exist only in the two .cpp files (the animations the commands work on,
+// the warning of the lighttable) are called through the wrappers of Tests/Access/EposSequenceEditorTestAccess_CppOnly.h.
 
+#include "Channels/MovieSceneChannelProxy.h"
+#include "Channels/MovieSceneDoubleChannel.h"
 #include "CineCameraActor.h"
+#include "Components/SceneComponent.h"
 #include "Containers/Array.h"
+#include "Containers/ArrayView.h"
+#include "Containers/UnrealString.h"
+#include "DragAndDrop/ActorDragDropOp.h"
+#include "DragAndDrop/AssetDragDropOp.h"
+#include "DragAndDrop/ClassDragDropOp.h"
 #include "Editor.h"
+#include "EditorModeManager.h"
 #include "Engine/Selection.h"
+#include "Engine/StaticMeshActor.h"
 #include "Framework/Commands/UIAction.h"
 #include "Framework/Commands/UICommandInfo.h"
 #include "Framework/Commands/UICommandList.h"
+#include "GameFramework/Actor.h"
 #include "ILevelEditor.h"
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
@@ -24,22 +40,37 @@
 #include "LevelEditorViewport.h"
 #include "Math/Vector.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FrameNumber.h"
 #include "Misc/Guid.h"
 #include "Modules/ModuleManager.h"
 #include "MovieScene.h"
+#include "MovieSceneBinding.h"
+#include "MovieSceneSection.h"
 #include "MovieSceneSequenceID.h"
 #include "Sections/MovieSceneSubSection.h"
+#include "SequencerCustomizationManager.h"
 #include "Templates/SharedPointer.h"
 #include "Templates/UniquePtr.h"
 #include "Tracks/MovieScene3DAttachTrack.h"
+#include "Tracks/MovieScene3DTransformTrack.h"
 #include "UObject/NameTypes.h"
+#include "UObject/Package.h"
+#include "UObject/UnrealType.h"
+#include "UObject/WeakObjectPtr.h"
 
 #include "Board/BoardSequence.h"
+#include "Board/BoardSequenceCustomization.h"
 #include "EposSequenceEditorCommands.h"
 #include "EposSequenceHelpers.h"
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationActor.h"
+#include "OdysseyViewportDrawingEditorEdMode.h"
+#include "Settings/EposSequenceEditorSettings.h"
 #include "Shot/ShotSequence.h"
+#include "Shot/ShotSequenceCustomization.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_BoardSequenceCustomization.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_ShotSequenceCustomization.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 #include "Tools/LighttableTools.h"
@@ -51,16 +82,22 @@
 // - EPOS-BUG-055: two Sequencers opened on boards (or on shots) at the same time;
 // - EPOS-BUG-056: a time change on a focused board without board track, while a section is selected;
 // - EPOS-BUG-057: a property about to change announced with an empty chain of properties;
-// - EPOS-BUG-058: the notification of an actor which cannot be dropped in a board or in a shot;
+// - EPOS-BUG-058: the notification of an actor which cannot be dropped in a board or in a shot (only actors the sequence can bind are dropped);
 // - EPOS-BUG-059: the commands detaching an animation and creating an animation cut of a BOARD asked whether they can execute while the shot under the time
 //   has several animations and none is selected (only their visibility is asked then; the commands of a shot have no such notification);
-// - EPOS-BUG-060: the text of the info bar of a board;
+// - EPOS-BUG-060: in the text of the info bar of a board, the current frame in the subsequence, and the stop frames of the subsequence
+//   while no section is under the time (the other keywords are tested);
 // - EPOS-BUG-061: the commands stepping to the next or previous shot once their Sequencer is closed (they are executed while it is opened);
 // - EPOS-BUG-062: the two files of the customizations merged in one unity file;
 // - EPOS-BUG-071: the names of the commands setting the zoom of the storyboard viewport;
 // - EPOS-BUG-139 (module EposTracksEditor): the commands going to the previous or next camera position on a shot opened as the root sequence;
 // - EPOS-BUG-295 (module EposTracksEditor): the command deactivating all the lighttables on a shot opened as the root sequence, which has no compiled
 //   hierarchy (the command of a board is executed: a board playing a shot has one).
+
+// Not tested:
+// - the handlers of the transform and of the property changes of the customization of the SHOTS (OnPreTransformChanged, OnTransformChanged,
+//   OnPrePropertyChanged, OnPostPropertyChanged): they have no observable effect while ShotSequenceTools::StopPilotingCamera( ISequencer*, ... ),
+//   the only reader of the transform they keep, is empty. The ones of the customization of the boards are tested through the keys of the camera.
 
 namespace Odyssey
 {
@@ -1970,6 +2007,1364 @@ FEposSequenceEditorShotCustomizationTimeMovedInAShotWithoutActorDeselectsTheActo
     TestShot.TestSequencer.GoToFrame( 10 );
 
     TestFalse( TEXT( "The actor of the level is not selected anymore once the time of a shot without camera nor animation moved, while nothing is selected in the Sequencer" ), IsCustomizationsCoreActorSelected( LevelActor ) );
+
+    return true;
+}
+
+//---
+// The handlers and the file functions of the customizations, called through the test access (Tests/Access)
+//---
+
+namespace Odyssey
+{
+namespace Epos
+{
+namespace SequenceEditorTests
+{
+
+/** Error of a test whose camera of the level is not spawned. */
+static const TCHAR* const CustomizationsCoreLevelCameraNotSpawnedMessage = TEXT( "A camera of the level is not spawned: the test cannot run" );
+
+/** Error of a test whose property is not found, or is not announced to the customization. */
+static const TCHAR* const CustomizationsCorePropertyNotAnnouncedMessage = TEXT( "A property is not found, or is not announced to the customization: the test cannot run" );
+
+/** Error of a test whose camera of the shot is not keyed by a snap. */
+static const TCHAR* const CustomizationsCoreCameraNotKeyedMessage = TEXT( "The camera of the shot is not snapped on the frame 30 of the board, or its X location and its roll do not have keys only before the frame 16 of the shot: the test cannot run" );
+
+/** Error of a test whose Sequencer does not key by group of channels. */
+static const TCHAR* const CustomizationsCoreNotKeyedByGroupMessage = TEXT( "The Sequencer of the test does not key the group of the channel which changed: the test cannot run" );
+
+/** Error of a test whose shot does not have two animation actors. */
+static const TCHAR* const CustomizationsCoreTwoAnimationsNotBuiltMessage = TEXT( "The shot with a camera and two animation actors is not built: the test cannot run" );
+
+/**
+ * Give a Sequencer to a customization built by a test.
+ *
+ * Such a customization is never registered: the one the Sequencer registered for itself cannot be reached, and stays the only registered one (EPOS-BUG-055).
+ */
+template<typename CustomizationType>
+static void
+SetCustomizationsCoreSequencer( CustomizationType& Customization, const TSharedPtr<ISequencer>& Sequencer )
+{
+    CustomizationType::FTest::GetWeakSequencer( Customization ) = Sequencer;
+}
+
+/**
+ * Announce to a customization that a member property of an object is about to change, like the editor does before an edition.
+ *
+ * The chain of properties holds the property alone, as its active member property (a chain without active member property is EPOS-BUG-057).
+ *
+ * @return  Whether the property exists and is announced.
+ */
+template<typename CustomizationType>
+static bool
+AnnounceCustomizationsCorePropertyAboutToChange( CustomizationType& Customization, UObject* Object, FProperty* Property )
+{
+    if( !Property )
+    {
+        return false;
+    }
+
+    FEditPropertyChain PropertyChain;
+    PropertyChain.AddHead( Property );
+    if( !PropertyChain.SetActiveMemberPropertyNode( Property ) )
+    {
+        return false;
+    }
+
+    CustomizationType::FTest::OnPrePropertyChanged( Customization, Object, PropertyChain );
+
+    return true;
+}
+
+/**
+ * Announce to a customization that a member property of an object changed, like the editor does after an edition.
+ *
+ * @return  Whether the property exists and is announced.
+ */
+template<typename CustomizationType>
+static bool
+AnnounceCustomizationsCorePropertyChanged( CustomizationType& Customization, UObject* Object, FProperty* Property )
+{
+    if( !Property )
+    {
+        return false;
+    }
+
+    FPropertyChangedEvent PropertyChangedEvent( Property );
+    CustomizationType::FTest::OnPostPropertyChanged( Customization, Object, PropertyChangedEvent );
+
+    return true;
+}
+
+/** Return the property of the scene components holding their relative location. */
+static FProperty*
+FindCustomizationsCoreLocationProperty()
+{
+    return USceneComponent::StaticClass()->FindPropertyByName( USceneComponent::GetRelativeLocationPropertyName() );
+}
+
+/** Return the property of the scene components holding their relative rotation. */
+static FProperty*
+FindCustomizationsCoreRotationProperty()
+{
+    return USceneComponent::StaticClass()->FindPropertyByName( USceneComponent::GetRelativeRotationPropertyName() );
+}
+
+/** Return the property of the scene components holding their relative scale. */
+static FProperty*
+FindCustomizationsCoreScaleProperty()
+{
+    return USceneComponent::StaticClass()->FindPropertyByName( USceneComponent::GetRelativeScale3DPropertyName() );
+}
+
+/** Return a property of the actors which is no part of a transform: their tags. */
+static FProperty*
+FindCustomizationsCoreTagsProperty()
+{
+    return AActor::StaticClass()->FindPropertyByName( TEXT( "Tags" ) );
+}
+
+/**
+ * Return the text of the info bar a customization of the boards gives for a Sequencer, with the pattern of the settings of the Epos sequence editor.
+ *
+ * The Sequencer must be focused on a board: the customization of the boards asserts otherwise.
+ */
+static FString
+GetCustomizationsCoreBoardInfoText( const TSharedPtr<ISequencer>& Sequencer )
+{
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, Sequencer );
+
+    return FBoardSequenceCustomization::FTest::CreateInfoText( Customization ).ToString();
+}
+
+/** Return a channel of the transform section of a binding of Shot, or null when the binding has not exactly one transform section holding this channel. */
+static FMovieSceneDoubleChannel*
+FindCustomizationsCoreTransformChannel( const FTestCustomizationsCoreCameraBoard& TestBoard, const FGuid& Binding, int32 ChannelIndex )
+{
+    const UMovieScene* ShotMovieScene = TestBoard.Shot->GetMovieScene();
+    const UMovieScene3DTransformTrack* TransformTrack = ShotMovieScene->FindTrack<UMovieScene3DTransformTrack>( Binding );
+    if( !TransformTrack )
+    {
+        return nullptr;
+    }
+
+    const TArray<UMovieSceneSection*>& TransformSections = TransformTrack->GetAllSections();
+    if( TransformSections.Num() != 1 )
+    {
+        return nullptr;
+    }
+
+    // The channels of a transform section are the location (X, Y, Z), then the rotation (roll, pitch, yaw), then the scale (X, Y, Z)
+    const TArrayView<FMovieSceneDoubleChannel*> Channels = TransformSections[0]->GetChannelProxy().GetChannels<FMovieSceneDoubleChannel>();
+
+    return Channels.IsValidIndex( ChannelIndex ) ? Channels[ChannelIndex] : nullptr;
+}
+
+/** Return the binding of the camera of Shot. */
+static FGuid
+GetCustomizationsCoreCameraBinding( const FTestCustomizationsCoreCameraBoard& TestBoard )
+{
+    return BoardSequenceHelpers::GetCameraBinding( TestBoard.TestSequencer->GetPlayer(), *TestBoard.ShotSection, MovieSceneSequenceID::Root );
+}
+
+/** Return the channel of the X location of the camera of Shot, or null when the camera has not exactly one transform section. */
+static const FMovieSceneDoubleChannel*
+FindCustomizationsCoreCameraLocationXChannel( const FTestCustomizationsCoreCameraBoard& TestBoard )
+{
+    return FindCustomizationsCoreTransformChannel( TestBoard, GetCustomizationsCoreCameraBinding( TestBoard ), 0 );
+}
+
+/** Return the channel of the roll of the camera of Shot, or null when the camera has not exactly one transform section. */
+static const FMovieSceneDoubleChannel*
+FindCustomizationsCoreCameraRollChannel( const FTestCustomizationsCoreCameraBoard& TestBoard )
+{
+    return FindCustomizationsCoreTransformChannel( TestBoard, GetCustomizationsCoreCameraBinding( TestBoard ), 3 );
+}
+
+/** Return whether a channel has a key on a tick. */
+static bool
+HasCustomizationsCoreKeyOnTick( const FMovieSceneDoubleChannel& Channel, int32 Tick )
+{
+    return Channel.GetTimes().Contains( FFrameNumber( Tick ) );
+}
+
+/**
+ * The camera of Shot once its location and its rotation have keys, given by a snap on the frame 30 of the board, and the time is on the frame 40 of the board.
+ *
+ * The Sequencer of the test keys automatically, and only the channels which already have a key.
+ * The frames 40, 41 and 42 of the board are the frames 16, 17 and 18 of Shot: the ticks 16000, 17000 and 18000.
+ * The camera is at (-50, 60, 70), the location of the view it was snapped to.
+ */
+struct FTestCustomizationsCoreKeyedCamera
+{
+    explicit FTestCustomizationsCoreKeyedCamera( FTestCustomizationsCoreCameraBoard& TestBoard )
+    {
+        TestBoard.TestSequencer->GoToFrame( 30 );
+        TestBoard.Viewport.Client->SetViewLocation( FVector( -50., 60., 70. ) );
+        if( !ExecuteCustomizationsCoreCommand( TestBoard.GetSequencer(), FEposSequenceEditorCommands::Get().SnapCameraToViewportAtCurrentTime ) )
+        {
+            return;
+        }
+
+        TestBoard.TestSequencer->GoToFrame( 40 );
+        Camera = TestBoard.GetCamera();
+        LocationX = FindCustomizationsCoreCameraLocationXChannel( TestBoard );
+        Roll = FindCustomizationsCoreCameraRollChannel( TestBoard );
+    }
+
+    /** Return whether the camera is spawned, and its X location and its roll have keys, all of them before the tick 16000. */
+    bool IsKeyed() const
+    {
+        return Camera && HasKeysOnlyBeforeTheTime( LocationX ) && HasKeysOnlyBeforeTheTime( Roll );
+    }
+
+    /** The camera of Shot, or null if it is not snapped. */
+    ACineCameraActor* Camera = nullptr;
+
+    /** The channel of the X location of the camera, or null if it is not found. */
+    const FMovieSceneDoubleChannel* LocationX = nullptr;
+
+    /** The channel of the roll of the camera, or null if it is not found. */
+    const FMovieSceneDoubleChannel* Roll = nullptr;
+
+private:
+    /** Return whether a channel has keys, all of them before the tick 16000 (the times of a channel are sorted). */
+    static bool HasKeysOnlyBeforeTheTime( const FMovieSceneDoubleChannel* Channel )
+    {
+        return Channel && Channel->GetNumKeys() > 0 && Channel->GetTimes().Last() < FFrameNumber( 16000 );
+    }
+};
+
+/**
+ * Make the Sequencers of the fixture FTestSpawningSequencer key, when a channel changed, the group of this channel (location, rotation or scale).
+ *
+ * Only this mode shows the transform a customization compares the new transform of a camera with: with "key all", the mode of the fixture,
+ * every channel is keyed whatever changed, and with "key changed" the engine itself leaves out the channels whose value did not change.
+ * The fixture gives the mode of the plugin back the next time it is created.
+ *
+ * @return  Whether the Sequencer now keys by group.
+ */
+static bool
+KeyCustomizationsCoreChannelsByGroup( const ISequencer& Sequencer )
+{
+    return FTestSpawningSequencer::SetSetting( TEXT( "KeyGroupMode" ), TEXT( "KeyGroup" ) ) && Sequencer.GetKeyGroupMode() == EKeyGroupMode::KeyGroup;
+}
+
+/** Move an actor along the X axis only, without telling anyone: its Y and Z locations, its rotation and its scale stay the same. */
+static void
+SetCustomizationsCoreActorLocationX( AActor& Actor, double X )
+{
+    const FVector Location = Actor.GetActorLocation();
+    Actor.SetActorLocation( FVector( X, Location.Y, Location.Z ) );
+}
+
+} // namespace SequenceEditorTests
+} // namespace Epos
+} // namespace Odyssey
+
+//---
+// FBoardSequenceCustomization: what is dropped on the Sequencer
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationAssetsDropIsLeftToTheSequencerTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.AssetsDropIsLeftToTheSequencer", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationAssetsDropIsLeftToTheSequencerTest::RunTest( const FString& Parameters )
+{
+    FBoardSequenceCustomization Customization;
+    TArray<UObject*> Assets;
+    Assets.Add( GetTransientPackage() );
+    FAssetDragDropOp DragDropOp;
+
+    // The Sequencer then handles the assets itself
+    TestTrue( TEXT( "The customization of the boards does not handle the assets dropped on the Sequencer" ), FBoardSequenceCustomization::FTest::OnSequencerAssetsDrop( Customization, Assets, DragDropOp ) == ESequencerDropResult::Unhandled );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationClassesDropIsDeniedTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.ClassesDropIsDenied", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationClassesDropIsDeniedTest::RunTest( const FString& Parameters )
+{
+    FBoardSequenceCustomization Customization;
+    TArray<TWeakObjectPtr<UClass>> Classes;
+    Classes.Add( AActor::StaticClass() );
+    FClassDragDropOp DragDropOp;
+
+    TestTrue( TEXT( "The customization of the boards denies the classes dropped on the Sequencer" ), FBoardSequenceCustomization::FTest::OnSequencerClassesDrop( Customization, Classes, DragDropOp ) == ESequencerDropResult::DropDenied );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationActorsDropOfAnActorTheBoardCanBindIsLeftToTheSequencerTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.ActorsDropOfAnActorTheBoardCanBindIsLeftToTheSequencer", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationActorsDropOfAnActorTheBoardCanBindIsLeftToTheSequencerTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestEditorActors Actors;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+
+    // A board can bind a static mesh actor: no notification of a refused actor is shown (EPOS-BUG-058)
+    AStaticMeshActor* MeshActor = Actors.Spawn<AStaticMeshActor>();
+    if( !MeshActor )
+    {
+        AddError( TEXT( "The static mesh actor of the level is not spawned: the test cannot run" ) );
+        return true;
+    }
+    TArray<TWeakObjectPtr<AActor>> DroppedActors;
+    DroppedActors.Add( MeshActor );
+    FActorDragDropOp DragDropOp;
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, Hierarchy.TestSequencer->Sequencer );
+
+    // The Sequencer then binds the actor itself
+    TestTrue( TEXT( "The customization of the boards does not handle an actor a board can bind, dropped on the Sequencer" ), FBoardSequenceCustomization::FTest::OnSequencerActorsDrop( Customization, DroppedActors, DragDropOp ) == ESequencerDropResult::Unhandled );
+
+    return true;
+}
+
+//---
+// FBoardSequenceCustomization: the transform of a camera changed
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationTransformChangedKeysTheCameraOfTheShotUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.TransformChangedKeysTheCameraOfTheShotUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationTransformChangedKeysTheCameraOfTheShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+
+    // The Sequencer of the test keys automatically, and only the channels which already have a key: the camera gets one on the frame 30 of the board, by a snap
+    TestBoard.TestSequencer->GoToFrame( 30 );
+    TestBoard.Viewport.Client->SetViewLocation( FVector( -50., 60., 70. ) );
+    const bool bSnapExecuted = ExecuteCustomizationsCoreCommand( TestBoard.GetSequencer(), FEposSequenceEditorCommands::Get().SnapCameraToViewportAtCurrentTime );
+
+    // The frame 40 of the board is the frame 16 of Shot: the tick 16000
+    TestBoard.TestSequencer->GoToFrame( 40 );
+    ACineCameraActor* Camera = TestBoard.GetCamera();
+    const FMovieSceneDoubleChannel* LocationX = FindCustomizationsCoreCameraLocationXChannel( TestBoard );
+    if( !bSnapExecuted || !Camera || !LocationX || LocationX->GetNumKeys() == 0 || LocationX->GetTimes().Contains( FFrameNumber( 16000 ) ) )
+    {
+        AddError( TEXT( "The X location of the camera of the shot does not have keys only outside the frame 16 of the shot once snapped on the frame 30 of the board: the test cannot run" ) );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // The camera is moved like the user moves it in the viewport: the transform is announced before and after the move
+    FBoardSequenceCustomization::FTest::OnPreTransformChanged( Customization, *Camera );
+    Camera->SetActorLocation( FVector( 7., 8., 9. ) );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *Camera );
+
+    const int32 KeyIndex = LocationX->GetTimes().IndexOfByKey( FFrameNumber( 16000 ) );
+    if( TestTrue( TEXT( "The X location of the camera has a key on the frame of the shot played at the time of the board (tick 16000) once the transform of the camera changed" ), KeyIndex != INDEX_NONE ) )
+    {
+        TestEqual( TEXT( "The key added once the transform of the camera changed holds the new X location of the camera" ), LocationX->GetValues()[KeyIndex].Value, 7., 0.01 );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationAnnouncedTransformChangeKeysOnlyTheChangedChannelGroupOfTheCameraTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.AnnouncedTransformChangeKeysOnlyTheChangedChannelGroupOfTheCamera", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationAnnouncedTransformChangeKeysOnlyTheChangedChannelGroupOfTheCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+    if( !KeyCustomizationsCoreChannelsByGroup( *TestBoard.GetSequencer() ) )
+    {
+        AddError( CustomizationsCoreNotKeyedByGroupMessage );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // The camera is moved like the user moves it in the viewport: the transform is announced before and after the move, which changes the location only
+    FBoardSequenceCustomization::FTest::OnPreTransformChanged( Customization, *KeyedCamera.Camera );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 7. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+
+    TestTrue( TEXT( "The X location of the camera has a key on the frame of the shot played at the time of the board (tick 16000) once the announced move of the camera ended" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 16000 ) );
+    // Compared with the transform the camera had when the move was announced, the rotation did not change
+    TestFalse( TEXT( "The roll of the camera, which the announced move did not change, has no key on the frame of the shot played at the time of the board (tick 16000)" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.Roll, 16000 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationTransformChangedKeysNothingForAnActorWhichIsNotACameraTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.TransformChangedKeysNothingForAnActorWhichIsNotACamera", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationTransformChangedKeysNothingForAnActorWhichIsNotACameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+    const FGuid AnimationBinding = TestBoard.GetAnimationBindings()[0];
+    AOdysseyAnimationActor* AnimationActor = TestBoard.GetAnimationActor( AnimationBinding );
+    FMovieSceneDoubleChannel* AnimationLocationX = FindCustomizationsCoreTransformChannel( TestBoard, AnimationBinding, 0 );
+    if( !AnimationActor || !AnimationLocationX )
+    {
+        AddError( TEXT( "The animation actor of the shot is not spawned, or has not exactly one transform section: the test cannot run" ) );
+        return true;
+    }
+
+    // Only the channels which already have a key are keyed: the X location of the animation actor gets one, on the first frame of the shot
+    AnimationLocationX->AddLinearKey( FFrameNumber( 0 ), 0. );
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    FBoardSequenceCustomization::FTest::OnPreTransformChanged( Customization, *AnimationActor );
+    SetCustomizationsCoreActorLocationX( *AnimationActor, 7. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *AnimationActor );
+
+    TestFalse( TEXT( "The X location of an animation actor, which is not a camera, has no key on the frame of the shot played at the time of the board (tick 16000) once its transform changed" ), HasCustomizationsCoreKeyOnTick( *AnimationLocationX, 16000 ) );
+    TestFalse( TEXT( "The X location of the camera has no key on the frame of the shot played at the time of the board (tick 16000) once the transform of an animation actor changed" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 16000 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationTransformChangedKeysNothingForAnEditorOnlyCameraTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.TransformChangedKeysNothingForAnEditorOnlyCamera", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationTransformChangedKeysNothingForAnEditorOnlyCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+
+    // The camera of the shot now only exists in the editor: it is destroyed with the Sequencer of the test
+    KeyedCamera.Camera->bIsEditorOnlyActor = true;
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    FBoardSequenceCustomization::FTest::OnPreTransformChanged( Customization, *KeyedCamera.Camera );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 7. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+
+    TestFalse( TEXT( "The X location of a camera which only exists in the editor has no key on the frame of the shot played at the time of the board (tick 16000) once its transform changed" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 16000 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationTransformChangedAgainWithoutAnnouncementKeysEveryChannelGroupOfTheCameraTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.TransformChangedAgainWithoutAnnouncementKeysEveryChannelGroupOfTheCamera", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationTransformChangedAgainWithoutAnnouncementKeysEveryChannelGroupOfTheCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+    if( !KeyCustomizationsCoreChannelsByGroup( *TestBoard.GetSequencer() ) )
+    {
+        AddError( CustomizationsCoreNotKeyedByGroupMessage );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // A first move, announced, changes the location only: the rotation is not keyed
+    FBoardSequenceCustomization::FTest::OnPreTransformChanged( Customization, *KeyedCamera.Camera );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 7. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+    if( HasCustomizationsCoreKeyOnTick( *KeyedCamera.Roll, 16000 ) )
+    {
+        AddError( TEXT( "The roll of the camera is keyed by an announced move which changes the location only: the test cannot run" ) );
+        return true;
+    }
+
+    // A second move of the location ends without having been announced
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 11. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+
+    // The transform kept for the first move is forgotten: there is nothing to compare the new transform with, so every group which has keys is keyed
+    TestTrue( TEXT( "The roll of the camera has a key on the frame of the shot played at the time of the board (tick 16000) once a move which was not announced ended, after an announced one" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.Roll, 16000 ) );
+
+    return true;
+}
+
+//---
+// FBoardSequenceCustomization: a property of an object changed
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationAnnouncedTransformPropertyChangeKeysOnlyTheChangedChannelGroupOfTheCameraTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.AnnouncedTransformPropertyChangeKeysOnlyTheChangedChannelGroupOfTheCamera", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationAnnouncedTransformPropertyChangeKeysOnlyTheChangedChannelGroupOfTheCameraTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+    if( !KeyCustomizationsCoreChannelsByGroup( *TestBoard.GetSequencer() ) )
+    {
+        AddError( CustomizationsCoreNotKeyedByGroupMessage );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // One edition for each property of a transform, each on its own frame of the board: 40, 41 and 42 (ticks 16000, 17000 and 18000 of the shot).
+    // Each edition announces its property before the camera moves, and the move, which changes the location only, ends like a move in the viewport.
+    const bool bLocationAnnounced = AnnounceCustomizationsCorePropertyAboutToChange( Customization, KeyedCamera.Camera, FindCustomizationsCoreLocationProperty() );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 7. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+
+    TestBoard.TestSequencer->GoToFrame( 41 );
+    const bool bRotationAnnounced = AnnounceCustomizationsCorePropertyAboutToChange( Customization, KeyedCamera.Camera, FindCustomizationsCoreRotationProperty() );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 8. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+
+    TestBoard.TestSequencer->GoToFrame( 42 );
+    const bool bScaleAnnounced = AnnounceCustomizationsCorePropertyAboutToChange( Customization, KeyedCamera.Camera, FindCustomizationsCoreScaleProperty() );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 9. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+
+    if( !bLocationAnnounced || !bRotationAnnounced || !bScaleAnnounced )
+    {
+        AddError( CustomizationsCorePropertyNotAnnouncedMessage );
+        return true;
+    }
+
+    // Without it, the test would pass with a customization keying nothing at all
+    if( !HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 16000 ) || !HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 17000 ) || !HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 18000 ) )
+    {
+        AddError( TEXT( "The X location of the camera is not keyed on the three frames where the camera moved: the test cannot run" ) );
+        return true;
+    }
+
+    // Compared with the transform the camera had when the property was announced, the rotation did not change
+    TestFalse( TEXT( "The roll of the camera has no key on the tick 16000 once a move changing the location only ended, after the relative location was announced as about to change" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.Roll, 16000 ) );
+    TestFalse( TEXT( "The roll of the camera has no key on the tick 17000 once a move changing the location only ended, after the relative rotation was announced as about to change" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.Roll, 17000 ) );
+    TestFalse( TEXT( "The roll of the camera has no key on the tick 18000 once a move changing the location only ended, after the relative scale was announced as about to change" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.Roll, 18000 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationOtherPropertyAboutToChangeGivesNoTransformToCompareTheMovedCameraWithTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.OtherPropertyAboutToChangeGivesNoTransformToCompareTheMovedCameraWith", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationOtherPropertyAboutToChangeGivesNoTransformToCompareTheMovedCameraWithTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+    if( !KeyCustomizationsCoreChannelsByGroup( *TestBoard.GetSequencer() ) )
+    {
+        AddError( CustomizationsCoreNotKeyedByGroupMessage );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // The tags, which are no part of a transform, are announced before the camera moves; the move changes the location only
+    if( !AnnounceCustomizationsCorePropertyAboutToChange( Customization, KeyedCamera.Camera, FindCustomizationsCoreTagsProperty() ) )
+    {
+        AddError( CustomizationsCorePropertyNotAnnouncedMessage );
+        return true;
+    }
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 7. );
+    FBoardSequenceCustomization::FTest::OnTransformChanged( Customization, *KeyedCamera.Camera );
+
+    // No transform was kept: there is nothing to compare the new transform with, so every group which has keys is keyed
+    // (the roll is not keyed when the relative location is the announced property: AnnouncedTransformPropertyChangeKeysOnlyTheChangedChannelGroupOfTheCamera)
+    TestTrue( TEXT( "The roll of the camera has a key on the frame of the shot played at the time of the board (tick 16000) once a move ended, after the tags of the camera were announced as about to change" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.Roll, 16000 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationChangedTransformPropertyKeysTheCameraOfTheShotUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.ChangedTransformPropertyKeysTheCameraOfTheShotUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationChangedTransformPropertyKeysTheCameraOfTheShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // One edition for each property of a transform, each on its own frame of the board: 40, 41 and 42 (ticks 16000, 17000 and 18000 of the shot)
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 7. );
+    const bool bLocationAnnounced = AnnounceCustomizationsCorePropertyChanged( Customization, KeyedCamera.Camera, FindCustomizationsCoreLocationProperty() );
+
+    TestBoard.TestSequencer->GoToFrame( 41 );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 8. );
+    const bool bRotationAnnounced = AnnounceCustomizationsCorePropertyChanged( Customization, KeyedCamera.Camera, FindCustomizationsCoreRotationProperty() );
+
+    TestBoard.TestSequencer->GoToFrame( 42 );
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 9. );
+    const bool bScaleAnnounced = AnnounceCustomizationsCorePropertyChanged( Customization, KeyedCamera.Camera, FindCustomizationsCoreScaleProperty() );
+
+    if( !bLocationAnnounced || !bRotationAnnounced || !bScaleAnnounced )
+    {
+        AddError( CustomizationsCorePropertyNotAnnouncedMessage );
+        return true;
+    }
+
+    TestTrue( TEXT( "The X location of the camera has a key on the tick 16000 of the shot once the relative location of the camera changed at the frame 40 of the board" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 16000 ) );
+    TestTrue( TEXT( "The X location of the camera has a key on the tick 17000 of the shot once the relative rotation of the camera changed at the frame 41 of the board" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 17000 ) );
+    TestTrue( TEXT( "The X location of the camera has a key on the tick 18000 of the shot once the relative scale of the camera changed at the frame 42 of the board" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 18000 ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationOtherChangedPropertyKeysNothingTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.OtherChangedPropertyKeysNothing", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationOtherChangedPropertyKeysNothingTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FTestCustomizationsCoreKeyedCamera KeyedCamera( TestBoard );
+    if( !KeyedCamera.IsKeyed() )
+    {
+        AddError( CustomizationsCoreCameraNotKeyedMessage );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // The positive control is ChangedTransformPropertyKeysTheCameraOfTheShotUnderTheTime
+    SetCustomizationsCoreActorLocationX( *KeyedCamera.Camera, 7. );
+    if( !AnnounceCustomizationsCorePropertyChanged( Customization, KeyedCamera.Camera, FindCustomizationsCoreTagsProperty() ) )
+    {
+        AddError( CustomizationsCorePropertyNotAnnouncedMessage );
+        return true;
+    }
+
+    TestFalse( TEXT( "The X location of the camera has no key on the frame of the shot played at the time of the board (tick 16000) once the tags of the camera, which are no part of its transform, changed" ), HasCustomizationsCoreKeyOnTick( *KeyedCamera.LocationX, 16000 ) );
+
+    return true;
+}
+
+//---
+// FBoardSequenceCustomization: the time changed while an actor is piloted
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationTimeChangedWhileAnotherActorIsPilotedPilotsTheCameraOfTheShotUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.TimeChangedWhileAnotherActorIsPilotedPilotsTheCameraOfTheShotUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationTimeChangedWhileAnotherActorIsPilotedPilotsTheCameraOfTheShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEditorActors Actors;
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    ACineCameraActor* LevelCamera = SpawnTestCineCamera( Actors );
+    if( !LevelCamera )
+    {
+        AddError( CustomizationsCoreLevelCameraNotSpawnedMessage );
+        return true;
+    }
+
+    // The viewport pilots a camera of the level, which is not the one of the shot played at the time of the board
+    LockCustomizationsCoreViewport( TestBoard.Viewport.Client.Get(), LevelCamera );
+    if( !TestBoard.Viewport.Client->IsActorLocked( LevelCamera ) || TestBoard.Viewport.Client->IsActorLocked( TestBoard.GetCamera() ) )
+    {
+        AddError( TEXT( "The viewport is not locked to the camera of the level before the time changes: the test cannot run" ) );
+        return true;
+    }
+    FBoardSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestBoard.TestSequencer->Sequencer );
+
+    // The handler is called alone: the time of the Sequencer does not move, so the spawn register of the Sequencer, which also pilots the cameras, does nothing
+    FBoardSequenceCustomization::FTest::OnGlobalTimeChanged( Customization );
+
+    TestTrue( TEXT( "The current viewport is locked to the camera of the shot played at the time of the board once the time changed while another actor was piloted" ), TestBoard.Viewport.Client->IsActorLocked( TestBoard.GetCamera() ) );
+
+    return true;
+}
+
+//---
+// FBoardSequenceCustomization: the text of the info bar
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheNumberOfSectionsOfTheFocusedBoardTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheNumberOfSectionsOfTheFocusedBoard", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheNumberOfSectionsOfTheFocusedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The root board has 2 sections (a board and a shot), and plays 3 sequences with the shot of its inner board
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{sequence.number-of-subsequence}" );
+
+    TestEqual( TEXT( "The info bar of a board gives the number of sections of the board track of the focused board" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "2" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheTotalOfSequencesPlayedByTheStoryboardTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheTotalOfSequencesPlayedByTheStoryboard", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheTotalOfSequencesPlayedByTheStoryboardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The root board has 2 sections (a board and a shot), and plays 3 sequences with the shot of its inner board
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{storyboard.total-of-sequences}" );
+
+    TestEqual( TEXT( "The info bar of a board gives the number of boards and shots played by the root board, at any depth" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "3" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheIndexOfTheFocusedBoardTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheIndexOfTheFocusedBoard", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheIndexOfTheFocusedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    Hierarchy.GetRootBoard()->NameElements.Index = 12;
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{sequence.index}" );
+
+    TestEqual( TEXT( "The info bar of a board gives the index of the naming convention of the focused board" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "12" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheIndexOfTheShotUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheIndexOfTheShotUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheIndexOfTheShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The root board plays LeafShot over [0, 24) and SideShot over [24, 48)
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    Hierarchy.LeafShot->NameElements.Index = 34;
+    Hierarchy.SideShot->NameElements.Index = 78;
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{subsequence.index}" );
+    Hierarchy.TestSequencer->GoToFrame( 10 );
+
+    TestEqual( TEXT( "The info bar of a board gives the index of the naming convention of the shot played at the time of the focused board" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "34" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheIndexOfTheBoardUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheIndexOfTheBoardUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheIndexOfTheBoardUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The root board plays its inner board over [0, 24) and SideShot over [24, 48)
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    Hierarchy.Boards[1]->NameElements.Index = 56;
+    Hierarchy.SideShot->NameElements.Index = 78;
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{subsequence.index}" );
+    Hierarchy.TestSequencer->GoToFrame( 10 );
+
+    TestEqual( TEXT( "The info bar of a board gives the index of the naming convention of the board played at the time of the focused board" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "56" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheCurrentFrameOfTheFocusedBoardTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheCurrentFrameOfTheFocusedBoard", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheCurrentFrameOfTheFocusedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{current-frame.in-sequence}" );
+    Hierarchy.TestSequencer->GoToFrame( 30 );
+
+    // The Sequencer of the test displays the frames on 4 digits
+    TestEqual( TEXT( "The info bar of a board gives the frame of the time of the focused board, displayed like the Sequencer displays the frames" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "0030" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheFirstFrameOfTheSectionUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheFirstFrameOfTheSectionUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheFirstFrameOfTheSectionUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The root board plays LeafShot over [0, 24) and SideShot over [24, 48)
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{start-frame-of-subsequence.in-sequence}" );
+    Hierarchy.TestSequencer->GoToFrame( 30 );
+
+    TestEqual( TEXT( "The info bar of a board gives the first frame of the section played at the time of the focused board, as a frame of this board" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "0024" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheLastFrameOfTheSectionUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheLastFrameOfTheSectionUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheLastFrameOfTheSectionUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The root board plays LeafShot over [0, 24) and SideShot over [24, 48)
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{stop-frame-of-subsequence.in-sequence}" );
+    Hierarchy.TestSequencer->GoToFrame( 10 );
+
+    // The section under the frame 10 ends before the frame 24: its last frame is 23
+    TestEqual( TEXT( "The info bar of a board gives the last frame of the section played at the time of the focused board, as a frame of this board" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "0023" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextGivesTheLastFrameOfTheStoryboardTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextGivesTheLastFrameOfTheStoryboard", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextGivesTheLastFrameOfTheStoryboardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "{stop-frame-of-storyboard.in-storyboard}" );
+
+    // The playback range of the root board is [0, 48): its last frame is 47
+    TestEqual( TEXT( "The info bar of a board gives the last frame of the playback range of the root board" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "0047" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationInfoTextJoinsTheLinesOfThePatternWithTheSeparatorTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.InfoTextJoinsTheLinesOfThePatternWithTheSeparator", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationInfoTextJoinsTheLinesOfThePatternWithTheSeparatorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestBoardHierarchy Hierarchy( 1 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 1 board is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    SequenceEditorSettings.Settings->InfoBarSettings.Pattern = TEXT( "first\nsecond" );
+    SequenceEditorSettings.Settings->InfoBarSettings.Separator = TEXT( " | " );
+
+    TestEqual( TEXT( "The info bar of a board shows the lines of its pattern on one line, with the separator of the settings between them" ), GetCustomizationsCoreBoardInfoText( Hierarchy.TestSequencer->Sequencer ), FString( TEXT( "first | second" ) ) );
+
+    return true;
+}
+
+//---
+// BoardSequenceCustomization.cpp: the warning of the lighttable, the animations the commands work on
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationLighttableWarningTellsThatTheOdysseyModeIsNotActiveTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.LighttableWarningTellsThatTheOdysseyModeIsNotActive", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationLighttableWarningTellsThatTheOdysseyModeIsNotActiveTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // The mode of the level editor belongs to the session of the user: the test does not change it
+    if( GLevelEditorModeTools().IsModeActive( FOdysseyViewportDrawingEditorEdMode::EM_OdysseyViewportDrawingEditorEdModeId ) )
+    {
+        AddWarning( TEXT( "SKIPPED: the Odyssey drawing mode is active in the level editor, so the lighttable has no warning to give" ) );
+        return true;
+    }
+
+    TestEqual( TEXT( "The tooltips of the lighttable end with a warning while the Odyssey drawing mode is not active" ), CallBoardGetLighttableWarning().ToString(), FString( TEXT( "\n\nWarning: Lighttable is only visible when Odyssey Mode is active" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationAnimationBindingsAreOnlyTheSelectedAnimationOfTheShotUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.AnimationBindingsAreOnlyTheSelectedAnimationOfTheShotUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationAnimationBindingsAreOnlyTheSelectedAnimationOfTheShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() || !TestBoard.AddSecondAnimation() )
+    {
+        AddError( CustomizationsCoreTwoAnimationsNotBuiltMessage );
+        return true;
+    }
+    const TArray<FGuid> AnimationBindings = TestBoard.GetAnimationBindings();
+    AOdysseyAnimationActor* SecondAnimationActor = TestBoard.GetAnimationActor( AnimationBindings[1] );
+    if( !SecondAnimationActor )
+    {
+        AddError( TEXT( "The second animation actor of the shot is not spawned: the test cannot run" ) );
+        return true;
+    }
+    SelectOnlyCustomizationsCoreActor( SecondAnimationActor );
+
+    const TArray<FGuid> CommandBindings = CallBoardGetSelectedOrAllAnimationBindings( TestBoard.TestSequencer->Sequencer );
+
+    if( TestEqual( TEXT( "The commands of a board work on 1 animation while one of the two animations of the shot under the time is selected" ), CommandBindings.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation the commands of a board work on is the selected one, not the first one of the shot under the time" ), CommandBindings[0] == AnimationBindings[1] );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationAnimationBindingsFollowTheSortingOrderOfTheShotUnderTheTimeTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.AnimationBindingsFollowTheSortingOrderOfTheShotUnderTheTime", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationAnimationBindingsFollowTheSortingOrderOfTheShotUnderTheTimeTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() || !TestBoard.AddSecondAnimation() )
+    {
+        AddError( CustomizationsCoreTwoAnimationsNotBuiltMessage );
+        return true;
+    }
+    const TArray<FGuid> AnimationBindings = TestBoard.GetAnimationBindings();
+    UMovieScene* ShotMovieScene = TestBoard.Shot->GetMovieScene();
+    FMovieSceneBinding* FirstBinding = ShotMovieScene->FindBinding( AnimationBindings[0] );
+    FMovieSceneBinding* SecondBinding = ShotMovieScene->FindBinding( AnimationBindings[1] );
+    if( !FirstBinding || !SecondBinding )
+    {
+        AddError( TEXT( "The bindings of the two animations are not found in the shot: the test cannot run" ) );
+        return true;
+    }
+
+    // The user dragged the second animation above the first one in the shot
+    FirstBinding->SetSortingOrder( 2 );
+    SecondBinding->SetSortingOrder( 1 );
+    // The tools select the actors they create
+    GEditor->SelectNone( /* bNoteSelectionChange */ false, /* bDeselectBSPSurfs */ true );
+
+    const TArray<FGuid> CommandBindings = CallBoardGetSelectedOrAllAnimationBindings( TestBoard.TestSequencer->Sequencer );
+
+    if( TestEqual( TEXT( "The commands of a board work on the 2 animations of the shot under the time while none is selected" ), CommandBindings.Num(), 2 ) )
+    {
+        TestTrue( TEXT( "The first animation the commands of a board work on is the one sorted first in the shot under the time" ), CommandBindings[0] == AnimationBindings[1] );
+        TestTrue( TEXT( "The second animation the commands of a board work on is the one sorted second in the shot under the time" ), CommandBindings[1] == AnimationBindings[0] );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardCustomizationAttachedAnimationBindingsLeaveOutTheDetachedAnimationTest, "Odyssey.Epos.SequenceEditor.BoardCustomization.AttachedAnimationBindingsLeaveOutTheDetachedAnimation", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardCustomizationAttachedAnimationBindingsLeaveOutTheDetachedAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreCameraBoard TestBoard;
+    if( !TestBoard.IsBuilt() )
+    {
+        AddError( CustomizationsCoreBoardNotBuiltMessage );
+        return true;
+    }
+    const FGuid AnimationBinding = TestBoard.GetAnimationBindings()[0];
+
+    // Without it, the test would pass with an animation which was never attached
+    if( CallBoardGetSelectedOrAllAttachedAnimationBindings( TestBoard.TestSequencer->Sequencer ).Num() != 1 )
+    {
+        AddError( TEXT( "The only animation of the shot is not an attached animation before it is detached: the test cannot run" ) );
+        return true;
+    }
+
+    BoardSequenceTools::DetachAnimation( TestBoard.GetSequencer(), *TestBoard.ShotSection, AnimationBinding );
+
+    TestEqual( TEXT( "The command detaching an animation of a board has no animation to work on once the only animation of the shot under the time is detached" ), CallBoardGetSelectedOrAllAttachedAnimationBindings( TestBoard.TestSequencer->Sequencer ).Num(), 0 );
+
+    return true;
+}
+
+//---
+// FShotSequenceCustomization: what is dropped on the Sequencer
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorShotCustomizationAssetsDropIsLeftToTheSequencerTest, "Odyssey.Epos.SequenceEditor.ShotCustomization.AssetsDropIsLeftToTheSequencer", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorShotCustomizationAssetsDropIsLeftToTheSequencerTest::RunTest( const FString& Parameters )
+{
+    FShotSequenceCustomization Customization;
+    TArray<UObject*> Assets;
+    Assets.Add( GetTransientPackage() );
+    FAssetDragDropOp DragDropOp;
+
+    // The Sequencer then handles the assets itself
+    TestTrue( TEXT( "The customization of the shots does not handle the assets dropped on the Sequencer" ), FShotSequenceCustomization::FTest::OnSequencerAssetsDrop( Customization, Assets, DragDropOp ) == ESequencerDropResult::Unhandled );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorShotCustomizationClassesDropIsDeniedTest, "Odyssey.Epos.SequenceEditor.ShotCustomization.ClassesDropIsDenied", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorShotCustomizationClassesDropIsDeniedTest::RunTest( const FString& Parameters )
+{
+    FShotSequenceCustomization Customization;
+    TArray<TWeakObjectPtr<UClass>> Classes;
+    Classes.Add( AActor::StaticClass() );
+    FClassDragDropOp DragDropOp;
+
+    TestTrue( TEXT( "The customization of the shots denies the classes dropped on the Sequencer" ), FShotSequenceCustomization::FTest::OnSequencerClassesDrop( Customization, Classes, DragDropOp ) == ESequencerDropResult::DropDenied );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorShotCustomizationActorsDropOfAnActorTheShotCanBindIsLeftToTheSequencerTest, "Odyssey.Epos.SequenceEditor.ShotCustomization.ActorsDropOfAnActorTheShotCanBindIsLeftToTheSequencer", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorShotCustomizationActorsDropOfAnActorTheShotCanBindIsLeftToTheSequencerTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEditorActors Actors;
+    FTestCustomizationsCoreShot TestShot;
+
+    // A shot can bind a camera: no notification of a refused actor is shown (EPOS-BUG-058)
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( CustomizationsCoreLevelCameraNotSpawnedMessage );
+        return true;
+    }
+    TArray<TWeakObjectPtr<AActor>> DroppedActors;
+    DroppedActors.Add( Camera );
+    FActorDragDropOp DragDropOp;
+    FShotSequenceCustomization Customization;
+    SetCustomizationsCoreSequencer( Customization, TestShot.TestSequencer.Sequencer );
+
+    // The Sequencer then binds the actor itself
+    TestTrue( TEXT( "The customization of the shots does not handle an actor a shot can bind, dropped on the Sequencer" ), FShotSequenceCustomization::FTest::OnSequencerActorsDrop( Customization, DroppedActors, DragDropOp ) == ESequencerDropResult::Unhandled );
+
+    return true;
+}
+
+//---
+// ShotSequenceCustomization.cpp: the animations the commands work on
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorShotCustomizationAnimationBindingsAreOnlyTheSelectedAnimationOfTheShotTest, "Odyssey.Epos.SequenceEditor.ShotCustomization.AnimationBindingsAreOnlyTheSelectedAnimationOfTheShot", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorShotCustomizationAnimationBindingsAreOnlyTheSelectedAnimationOfTheShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreShot TestShot;
+    if( !TestShot.CreateCamera() || !TestShot.AddSecondAnimation() )
+    {
+        AddError( CustomizationsCoreTwoAnimationsNotBuiltMessage );
+        return true;
+    }
+    const TArray<FGuid> AnimationBindings = TestShot.GetAnimationBindings();
+    AOdysseyAnimationActor* SecondAnimationActor = TestShot.GetAnimationActor( AnimationBindings[1] );
+    if( !SecondAnimationActor )
+    {
+        AddError( TEXT( "The second animation actor of the shot is not spawned: the test cannot run" ) );
+        return true;
+    }
+    SelectOnlyCustomizationsCoreActor( SecondAnimationActor );
+
+    const TArray<FGuid> CommandBindings = CallShotGetSelectedOrAllAnimationBindings( TestShot.TestSequencer.Sequencer );
+
+    if( TestEqual( TEXT( "The commands of a shot work on 1 animation while one of the two animations of the shot is selected" ), CommandBindings.Num(), 1 ) )
+    {
+        TestTrue( TEXT( "The animation the commands of a shot work on is the selected one, not the first one of the shot" ), CommandBindings[0] == AnimationBindings[1] );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorShotCustomizationAnimationBindingsFollowTheSortingOrderOfTheShotTest, "Odyssey.Epos.SequenceEditor.ShotCustomization.AnimationBindingsFollowTheSortingOrderOfTheShot", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorShotCustomizationAnimationBindingsFollowTheSortingOrderOfTheShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreShot TestShot;
+    if( !TestShot.CreateCamera() || !TestShot.AddSecondAnimation() )
+    {
+        AddError( CustomizationsCoreTwoAnimationsNotBuiltMessage );
+        return true;
+    }
+    const TArray<FGuid> AnimationBindings = TestShot.GetAnimationBindings();
+    UMovieScene* ShotMovieScene = TestShot.Shot->GetMovieScene();
+    FMovieSceneBinding* FirstBinding = ShotMovieScene->FindBinding( AnimationBindings[0] );
+    FMovieSceneBinding* SecondBinding = ShotMovieScene->FindBinding( AnimationBindings[1] );
+    if( !FirstBinding || !SecondBinding )
+    {
+        AddError( TEXT( "The bindings of the two animations are not found in the shot: the test cannot run" ) );
+        return true;
+    }
+
+    // The user dragged the second animation above the first one in the shot
+    FirstBinding->SetSortingOrder( 2 );
+    SecondBinding->SetSortingOrder( 1 );
+    // The tools select the actors they create
+    GEditor->SelectNone( /* bNoteSelectionChange */ false, /* bDeselectBSPSurfs */ true );
+
+    const TArray<FGuid> CommandBindings = CallShotGetSelectedOrAllAnimationBindings( TestShot.TestSequencer.Sequencer );
+
+    if( TestEqual( TEXT( "The commands of a shot work on the 2 animations of the shot while none is selected" ), CommandBindings.Num(), 2 ) )
+    {
+        TestTrue( TEXT( "The first animation the commands of a shot work on is the one sorted first in the shot" ), CommandBindings[0] == AnimationBindings[1] );
+        TestTrue( TEXT( "The second animation the commands of a shot work on is the one sorted second in the shot" ), CommandBindings[1] == AnimationBindings[0] );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorShotCustomizationAttachedAnimationBindingsLeaveOutTheDetachedAnimationTest, "Odyssey.Epos.SequenceEditor.ShotCustomization.AttachedAnimationBindingsLeaveOutTheDetachedAnimation", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorShotCustomizationAttachedAnimationBindingsLeaveOutTheDetachedAnimationTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreShot TestShot;
+    if( !TestShot.CreateCamera() )
+    {
+        AddError( CustomizationsCoreShotNotBuiltMessage );
+        return true;
+    }
+    const FGuid AnimationBinding = TestShot.GetAnimationBindings()[0];
+
+    // Without it, the test would pass with an animation which was never attached
+    if( CallShotGetSelectedOrAllAttachedAnimationBindings( TestShot.TestSequencer.Sequencer ).Num() != 1 )
+    {
+        AddError( TEXT( "The only animation of the shot is not an attached animation before it is detached: the test cannot run" ) );
+        return true;
+    }
+
+    ShotSequenceTools::DetachAnimation( TestShot.GetSequencer(), AnimationBinding );
+
+    TestEqual( TEXT( "The command detaching an animation of a shot has no animation to work on once the only animation of the shot is detached" ), CallShotGetSelectedOrAllAttachedAnimationBindings( TestShot.TestSequencer.Sequencer ).Num(), 0 );
 
     return true;
 }

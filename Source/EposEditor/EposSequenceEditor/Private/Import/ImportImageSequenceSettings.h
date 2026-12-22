@@ -86,4 +86,8 @@ private:
     /** Storyboard path. */
     UPROPERTY( config, EditAnywhere, Category=ImportImageSequence )
     float mThumbnailScaleMultiplier { 100.f /* % */ };
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

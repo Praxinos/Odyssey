@@ -87,6 +87,10 @@ private:
     FStoryboardVisibleArea CachedVisibleArea;
     FStoryboardVisibleArea CachedZoomedVisibleArea;
     FStoryboardViewportZoomController mZoomController;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };
 
 /** struct containing UI data - populated once per frame */
@@ -391,4 +395,8 @@ private:
     TSharedPtr<SScrollBar> mVerticalScrollBar;
     TSharedPtr<SScrollBar> mHorizontalScrollBar;
     bool mNeedUpdateScrollbars = true;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

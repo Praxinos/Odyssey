@@ -9,6 +9,8 @@
 #include "GenericPlatform/GenericPlatformApplicationMisc.h"
 #include "HAL/IConsoleManager.h"
 #include "ISequencer.h"
+#include "Internationalization/Text.h"
+#include "LevelSequence.h"
 #include "Logging/LogVerbosity.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CoreMisc.h"
@@ -21,9 +23,13 @@
 #include "MovieSceneTrack.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "SequencerUtilities.h"
+#include "Templates/SharedPointer.h"
 #include "Templates/UniquePtr.h"
+#include "Templates/UnrealTemplate.h"
 #include "UObject/NameTypes.h"
 #include "UObject/Package.h"
+#include "UObject/UObjectGlobals.h"
+#include "Widgets/Notifications/SNotificationList.h"
 
 #include "Board/BoardSequence.h"
 #include "CinematicBoardTrack/MovieSceneCinematicBoardTrack.h"
@@ -31,6 +37,8 @@
 #include "EposSequenceEditorScriptingAccess.h"
 #include "EposSequenceEditorSubsystem.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_EposSequenceEditorSubsystem.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -207,6 +215,55 @@ struct FTestSubsystemOpenedShot
     /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
     TUniquePtr<FTestSpawningSequencer> TestSequencer;
 };
+
+/**
+ * A level sequence of the engine, so a sequence which is not an Epos one, opened in a Sequencer without any asset editor.
+ *
+ * The Epos customizations of the boards and of the shots are not active on this Sequencer: it is not given to the Epos Blueprint libraries.
+ * The Sequencer is closed on destruction, and the world of the editor is given back.
+ * Limits: the engine writes a section "EposSequenceEditorTests SequencerSettings" in the EditorPerProjectUserSettings.ini of the user
+ * when the Sequencer is created (settings name of FTestBareSequencer), as it does for FTestSpawningSequencer.
+ */
+struct FTestSubsystemLevelSequencer
+{
+    FTestSubsystemLevelSequencer()
+    {
+        LevelSequence = NewObject<ULevelSequence>( GetTransientPackage(), NAME_None, RF_Transient );
+        LevelSequence->Initialize();
+        TestSequencer = MakeUnique<FTestBareSequencer>( LevelSequence );
+    }
+
+    FTestSubsystemLevelSequencer( const FTestSubsystemLevelSequencer& ) = delete;
+    FTestSubsystemLevelSequencer& operator=( const FTestSubsystemLevelSequencer& ) = delete;
+
+    /** Return whether the Sequencer is opened with the level sequence as its focused sequence. */
+    bool IsBuilt() const
+    {
+        return TestSequencer.IsValid() && TestSequencer->Sequencer.IsValid() && TestSequencer->Sequencer->GetFocusedMovieSceneSequence() == LevelSequence;
+    }
+
+    FTestEditorWorldScope WorldScope;
+
+    /** The level sequence opened in the Sequencer. */
+    ULevelSequence* LevelSequence = nullptr;
+
+    /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
+    TUniquePtr<FTestBareSequencer> TestSequencer;
+};
+
+/**
+ * Create a folder which belongs to no movie scene: its outer is the transient package.
+ *
+ * @param FolderName    The name of the folder.
+ */
+static UMovieSceneFolder*
+CreateSubsystemTestFolderOutsideAnyMovieScene( FName FolderName )
+{
+    UMovieSceneFolder* Folder = NewObject<UMovieSceneFolder>( GetTransientPackage(), NAME_None, RF_Transient );
+    Folder->SetFolderName( FolderName );
+
+    return Folder;
+}
 
 } // namespace SequenceEditorTests
 } // namespace Epos
@@ -1088,6 +1145,348 @@ FEposSequenceEditorSubsystemFixActorReferencesRefusesAReadOnlyFocusedSequenceTes
 
     // The refusal has no other observable effect than its scripting error
     TestSubsystemTestScriptError( *this, ScriptErrors, TEXT( "The focused epos sequence is read-only" ) );
+
+    return true;
+}
+
+//---
+// Subsystem: active Sequencer (private UEposSequenceEditorSubsystem::GetActiveSequencer)
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemActiveSequencerIsTheCreatedSequencerFocusedOnAnEposSequenceTest, "Odyssey.Epos.SequenceEditor.Subsystem.ActiveSequencerIsTheCreatedSequencerFocusedOnAnEposSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemActiveSequencerIsTheCreatedSequencerFocusedOnAnEposSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const UEposSequenceEditorSubsystem& Subsystem = GetSubsystemTestSubsystem();
+    if( UEposSequenceEditorSubsystem::FTest::GetActiveSequencer( Subsystem ).IsValid() )
+    {
+        AddWarning( TEXT( "SKIPPED: a Sequencer of the editor is focused on an Epos sequence, the test needs none" ) );
+        return true;
+    }
+    FTestSubsystemOpenedShot Opened;
+    if( !Opened.IsBuilt() )
+    {
+        AddError( TEXT( "The Sequencer is not opened on the shot of the test: the test cannot run" ) );
+        return true;
+    }
+    // Without Sequencer in the Epos library, the active Sequencer can only come from the Sequencers the subsystem saw being created
+    const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>() );
+
+    const TSharedPtr<ISequencer> ActiveSequencer = UEposSequenceEditorSubsystem::FTest::GetActiveSequencer( Subsystem );
+
+    TestTrue( TEXT( "The Sequencer created on a shot is the active one although the Epos library has no Sequencer" ), ActiveSequencer == Opened.TestSequencer->Sequencer );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemSequencerFocusedOnANonEposSequenceIsNotActiveTest, "Odyssey.Epos.SequenceEditor.Subsystem.SequencerFocusedOnANonEposSequenceIsNotActive", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemSequencerFocusedOnANonEposSequenceIsNotActiveTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const UEposSequenceEditorSubsystem& Subsystem = GetSubsystemTestSubsystem();
+    if( UEposSequenceEditorSubsystem::FTest::GetActiveSequencer( Subsystem ).IsValid() )
+    {
+        AddWarning( TEXT( "SKIPPED: a Sequencer of the editor is focused on an Epos sequence, the test needs none" ) );
+        return true;
+    }
+    FTestSubsystemLevelSequencer Opened;
+    if( !Opened.IsBuilt() )
+    {
+        AddError( TEXT( "The Sequencer is not opened on the level sequence of the test: the test cannot run" ) );
+        return true;
+    }
+    // Without this Sequencer among the ones the subsystem saw being created, the subsystem would have no Sequencer to refuse
+    if( !UEposSequenceEditorSubsystem::FTest::GetSequencers( Subsystem ).Contains( TWeakPtr<ISequencer>( Opened.TestSequencer->Sequencer ) ) )
+    {
+        AddError( TEXT( "The subsystem did not record the Sequencer of the test: the test cannot run" ) );
+        return true;
+    }
+
+    const TSharedPtr<ISequencer> ActiveSequencer = UEposSequenceEditorSubsystem::FTest::GetActiveSequencer( Subsystem );
+
+    TestFalse( TEXT( "No Sequencer is active while the only Sequencer created is focused on a level sequence" ), ActiveSequencer.IsValid() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemSequencerOfTheEposLibraryFocusedOnANonEposSequenceIsNotActiveTest, "Odyssey.Epos.SequenceEditor.Subsystem.SequencerOfTheEposLibraryFocusedOnANonEposSequenceIsNotActive", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemSequencerOfTheEposLibraryFocusedOnANonEposSequenceIsNotActiveTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const UEposSequenceEditorSubsystem& Subsystem = GetSubsystemTestSubsystem();
+    if( UEposSequenceEditorSubsystem::FTest::GetActiveSequencer( Subsystem ).IsValid() )
+    {
+        AddWarning( TEXT( "SKIPPED: a Sequencer of the editor is focused on an Epos sequence, the test needs none" ) );
+        return true;
+    }
+    FTestSubsystemLevelSequencer Opened;
+    if( !Opened.IsBuilt() )
+    {
+        AddError( TEXT( "The Sequencer is not opened on the level sequence of the test: the test cannot run" ) );
+        return true;
+    }
+    // The Sequencer of the Epos library is the one focused on the level sequence, as when the editor of the Epos sequences focuses a sequence of another kind
+    const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>( Opened.TestSequencer->Sequencer ) );
+
+    const TSharedPtr<ISequencer> ActiveSequencer = UEposSequenceEditorSubsystem::FTest::GetActiveSequencer( Subsystem );
+
+    TestFalse( TEXT( "No Sequencer is active while the Sequencer of the Epos library is focused on a level sequence" ), ActiveSequencer.IsValid() );
+
+    return true;
+}
+
+//---
+// Subsystem: ContainsFolder (cpp only)
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemContainsFolderRefusesANullMovieSceneTest, "Odyssey.Epos.SequenceEditor.Subsystem.ContainsFolderRefusesANullMovieScene", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemContainsFolderRefusesANullMovieSceneTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // Owned by no movie scene: only the check of the movie scene itself refuses the call, not the comparison with the movie scene owning the folder
+    const UMovieSceneFolder* Folder = CreateSubsystemTestFolderOutsideAnyMovieScene( TEXT( "Loose" ) );
+
+    const bool bContained = CallContainsFolder( nullptr, Folder );
+
+    TestFalse( TEXT( "A folder owned by no movie scene is not contained by a null movie scene" ), bContained );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemContainsFolderRefusesANullFolderTest, "Odyssey.Epos.SequenceEditor.Subsystem.ContainsFolderRefusesANullFolder", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemContainsFolderRefusesANullFolderTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot();
+    AddSubsystemTestRootFolder( Shot, TEXT( "Storyboard" ) );
+
+    const bool bContained = CallContainsFolder( Shot->GetMovieScene(), nullptr );
+
+    TestFalse( TEXT( "A null folder is not contained by the movie scene of a shot which has 1 root folder" ), bContained );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemContainsFolderFindsARootFolderBesideANullRootFolderTest, "Odyssey.Epos.SequenceEditor.Subsystem.ContainsFolderFindsARootFolderBesideANullRootFolder", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemContainsFolderFindsARootFolderBesideANullRootFolderTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot();
+    UMovieScene* MovieScene = Shot->GetMovieScene();
+    const UMovieSceneFolder* Folder = AddSubsystemTestRootFolder( Shot, TEXT( "Storyboard" ) );
+    // Added after the folder: the root folders are read from the last one, so the null entry is read before the folder
+    MovieScene->AddRootFolder( nullptr );
+    if( MovieScene->GetRootFolders().Num() != 2 )
+    {
+        AddError( TEXT( "The movie scene of the shot does not have the folder and the null entry as root folders: the test cannot run" ) );
+        return true;
+    }
+
+    const bool bContained = CallContainsFolder( MovieScene, Folder );
+
+    TestTrue( TEXT( "A root folder is found in a movie scene whose root folders also hold a null entry" ), bContained );
+
+    return true;
+}
+
+//---
+// Subsystem: CanPasteSectionsInto (cpp only)
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemCanPasteSectionsIntoAcceptsATrackOfItsSequenceTest, "Odyssey.Epos.SequenceEditor.Subsystem.CanPasteSectionsIntoAcceptsATrackOfItsSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemCanPasteSectionsIntoAcceptsATrackOfItsSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+    UMovieSceneTrack* BoardTrack = FTestSequences::GetBoardTrack( Board );
+    FMovieScenePasteSectionsParams PasteParams;
+    PasteParams.Tracks.Add( BoardTrack );
+    FTestSubsystemScriptErrors ScriptErrors;
+
+    const bool bCanPaste = CallCanPasteSectionsInto( PasteParams );
+
+    TestTrue( TEXT( "The board track of a board is accepted as the destination of pasted sections" ), bCanPaste );
+    TestEqual( TEXT( "No scripting error is raised for the board track of a board" ), ScriptErrors.Errors.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemCanPasteSectionsIntoIgnoresANullTrackBesideATrackOfItsSequenceTest, "Odyssey.Epos.SequenceEditor.Subsystem.CanPasteSectionsIntoIgnoresANullTrackBesideATrackOfItsSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemCanPasteSectionsIntoIgnoresANullTrackBesideATrackOfItsSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+    UMovieSceneTrack* BoardTrack = FTestSequences::GetBoardTrack( Board );
+    UMovieSceneTrack* NullTrack = nullptr;
+    FMovieScenePasteSectionsParams PasteParams;
+    PasteParams.Tracks.Add( NullTrack );
+    PasteParams.Tracks.Add( BoardTrack );
+    FTestSubsystemScriptErrors ScriptErrors;
+
+    const bool bCanPaste = CallCanPasteSectionsInto( PasteParams );
+
+    TestTrue( TEXT( "A null track followed by the board track of a board is accepted as the destination of pasted sections" ), bCanPaste );
+    TestEqual( TEXT( "No scripting error is raised for a null track followed by the board track of a board" ), ScriptErrors.Errors.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemCanPasteSectionsIntoAcceptsADecorationTargetInsideOneSequenceTest, "Odyssey.Epos.SequenceEditor.Subsystem.CanPasteSectionsIntoAcceptsADecorationTargetInsideOneSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemCanPasteSectionsIntoAcceptsADecorationTargetInsideOneSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot();
+    // No destination track: the decoration target is the only destination
+    FMovieScenePasteSectionsParams PasteParams;
+    FMovieScenePasteDecorationTarget& Target = PasteParams.DecorationTargets.AddDefaulted_GetRef();
+    Target.Container = Shot->GetMovieScene();
+    Target.PreferredDecoration = Shot;
+    FTestSubsystemScriptErrors ScriptErrors;
+
+    const bool bCanPaste = CallCanPasteSectionsInto( PasteParams );
+
+    TestTrue( TEXT( "A decoration target whose container is the movie scene of a shot and whose decoration is this shot is accepted" ), bCanPaste );
+    TestEqual( TEXT( "No scripting error is raised for a decoration target inside one shot" ), ScriptErrors.Errors.Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemCanPasteSectionsIntoRefusesADecorationTargetOverTwoSequencesTest, "Odyssey.Epos.SequenceEditor.Subsystem.CanPasteSectionsIntoRefusesADecorationTargetOverTwoSequences", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemCanPasteSectionsIntoRefusesADecorationTargetOverTwoSequencesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* ContainerShot = Sequences.CreateShot();
+    UShotSequence* DecorationShot = Sequences.CreateShot();
+    FMovieScenePasteSectionsParams PasteParams;
+    FMovieScenePasteDecorationTarget& Target = PasteParams.DecorationTargets.AddDefaulted_GetRef();
+    Target.Container = ContainerShot->GetMovieScene();
+    Target.PreferredDecoration = DecorationShot;
+    FTestSubsystemScriptErrors ScriptErrors;
+
+    const bool bCanPaste = CallCanPasteSectionsInto( PasteParams );
+
+    TestFalse( TEXT( "A decoration target whose container is in a shot and whose decoration is another shot is refused" ), bCanPaste );
+    TestSubsystemTestScriptError( *this, ScriptErrors, TEXT( "The decoration target must belong to its epos sequence" ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemCanPasteSectionsIntoRefusesADecorationContainerOfAReadOnlySequenceTest, "Odyssey.Epos.SequenceEditor.Subsystem.CanPasteSectionsIntoRefusesADecorationContainerOfAReadOnlySequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemCanPasteSectionsIntoRefusesADecorationContainerOfAReadOnlySequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot();
+    UMovieScene* MovieScene = Shot->GetMovieScene();
+    MovieScene->SetReadOnly( true );
+    FMovieScenePasteSectionsParams PasteParams;
+    PasteParams.DecorationTargets.AddDefaulted_GetRef().Container = MovieScene;
+    FTestSubsystemScriptErrors ScriptErrors;
+
+    const bool bCanPaste = CallCanPasteSectionsInto( PasteParams );
+
+    TestFalse( TEXT( "A decoration target whose container is the read-only movie scene of a shot is refused" ), bCanPaste );
+    TestSubsystemTestScriptError( *this, ScriptErrors, TEXT( "The epos sequence is read-only" ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemCanPasteSectionsIntoRefusesADecorationOutsideAnySequenceTest, "Odyssey.Epos.SequenceEditor.Subsystem.CanPasteSectionsIntoRefusesADecorationOutsideAnySequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemCanPasteSectionsIntoRefusesADecorationOutsideAnySequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FMovieScenePasteSectionsParams PasteParams;
+    PasteParams.DecorationTargets.AddDefaulted_GetRef().PreferredDecoration = CreateSubsystemTestFolderOutsideAnyMovieScene( TEXT( "Loose" ) );
+    FTestSubsystemScriptErrors ScriptErrors;
+
+    const bool bCanPaste = CallCanPasteSectionsInto( PasteParams );
+
+    TestFalse( TEXT( "A decoration target whose decoration is an object which is in no sequence is refused" ), bCanPaste );
+    TestSubsystemTestScriptError( *this, ScriptErrors, TEXT( "A valid epos sequence is required" ) );
+
+    return true;
+}
+
+//---
+// Subsystem: RaisePasteErrors (cpp only)
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSubsystemRaisePasteErrorsRaisesEachErrorOfThePasteTest, "Odyssey.Epos.SequenceEditor.Subsystem.RaisePasteErrorsRaisesEachErrorOfThePaste", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSubsystemRaisePasteErrorsRaisesEachErrorOfThePasteTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    TArray<FNotificationInfo> PasteErrors;
+    PasteErrors.Add( FNotificationInfo( FText::FromString( TEXT( "The first section cannot be pasted" ) ) ) );
+    PasteErrors.Add( FNotificationInfo( FText::FromString( TEXT( "The second section cannot be pasted" ) ) ) );
+    FTestSubsystemScriptErrors ScriptErrors;
+
+    CallRaisePasteErrors( PasteErrors, TEXT( "sections" ) );
+
+    // The generic 'No sections were pasted...' error is not added to the errors of the paste
+    if( TestEqual( TEXT( "2 errors of the paste raise 2 scripting errors" ), ScriptErrors.Errors.Num(), 2 ) )
+    {
+        TestEqual( TEXT( "The first scripting error is the text of the first error of the paste" ), ScriptErrors.Errors[0], FString( TEXT( "The first section cannot be pasted" ) ) );
+        TestEqual( TEXT( "The second scripting error is the text of the second error of the paste" ), ScriptErrors.Errors[1], FString( TEXT( "The second section cannot be pasted" ) ) );
+    }
 
     return true;
 }

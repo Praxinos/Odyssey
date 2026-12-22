@@ -20,6 +20,8 @@
 #include "MovieSceneSection.h"
 #include "MovieSceneSequence.h"
 #include "Sections/MovieSceneSubSection.h"
+#include "Templates/SharedPointer.h"
+#include "Templates/UnrealTemplate.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -27,6 +29,7 @@
 #include "EposSequenceEditorBlueprintLibrary.h"
 #include "MovieSceneSequenceExtensions2.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -41,6 +44,8 @@
 // Not tested because the engine saves the configuration file of the user on the way:
 // - a track filter really set active or inactive (the filter bar saves the settings of the Sequencer);
 // - a custom color of a channel set, set for several channels with as many colors, set at random or deleted (the settings of the curve editor save themselves).
+//
+// The tests of the library without Sequencer take the current Sequencer of the library away (GetBlueprintLibraryCurrentSequencer()) and give it back when they end.
 
 namespace Odyssey
 {
@@ -140,6 +145,132 @@ FEposSequenceEditorEposLibraryCCurrentSequencerIsNoneOnceClosedTest::RunTest( co
 
 //---
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryCSetSequencerMakesTheGivenSequencerTheCurrentOneTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SetSequencer.MakesTheGivenSequencerTheCurrentOne", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryCSetSequencerMakesTheGivenSequencerTheCurrentOneTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot( ETestSequenceKind::Transient, 24 );
+
+    FTestSpawningSequencer TestSequencer( Shot );
+
+    // The library forgets the Sequencer its opening gave: only the call under test can give it back
+    const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>() );
+
+    UEposSequenceEditorBlueprintLibrary::SetSequencer( TestSequencer.Sequencer.ToSharedRef() );
+
+    TestTrue( TEXT( "The current Sequencer of the Epos library is the Sequencer given to SetSequencer" ), UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer() == TestSequencer.Sequencer );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryCSetLockEposSequenceLocksNothingWithoutCurrentSequencerTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SetLockEposSequence.LocksNothingOfASequencerWhichIsNotTheCurrentOne", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryCSetLockEposSequenceLocksNothingWithoutCurrentSequencerTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+
+    // Without it, the test would pass with a library which never knows the Sequencer of the test
+    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().Get() != Hierarchy.GetSequencer() )
+    {
+        AddError( TEXT( "The Sequencer of the test is not the current Sequencer of the Epos library: the test cannot run" ) );
+        return true;
+    }
+
+    // The Sequencer stays opened on the root board, but the library does not know it anymore
+    const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>() );
+
+    UEposSequenceEditorBlueprintLibrary::SetLockEposSequence( true );
+
+    TestFalse( TEXT( "The root board focused in a Sequencer the library does not know is not read-only after a lock" ), Hierarchy.GetRootBoard()->GetMovieScene()->IsReadOnly() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryCIsEposSequenceLockedIgnoresASequencerWhichIsNotTheCurrentOneTest, "Odyssey.Epos.SequenceEditor.EposLibrary.IsEposSequenceLocked.IgnoresTheReadOnlySequenceOfASequencerWhichIsNotTheCurrentOne", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryCIsEposSequenceLockedIgnoresASequencerWhichIsNotTheCurrentOneTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestBoardHierarchy Hierarchy( 2 );
+    if( !Hierarchy.IsBuilt() )
+    {
+        AddError( FString::Printf( TEXT( "The hierarchy of 2 boards is not built (%s): the test cannot run" ), *Hierarchy.GetBuildFailure() ) );
+        return true;
+    }
+    Hierarchy.GetRootBoard()->GetMovieScene()->SetReadOnly( true );
+
+    // Without it, the test would pass with a library which never sees the lock of the root board
+    if( !UEposSequenceEditorBlueprintLibrary::IsEposSequenceLocked() )
+    {
+        AddError( TEXT( "The read-only root board is not locked for the Epos library while its Sequencer is the current one: the test cannot run" ) );
+        return true;
+    }
+
+    // The Sequencer stays opened on the read-only root board, but the library does not know it anymore
+    const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>() );
+
+    TestFalse( TEXT( "The Epos sequence is not locked when the read-only board is focused in a Sequencer the library does not know" ), UEposSequenceEditorBlueprintLibrary::IsEposSequenceLocked() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryCSetLockCameraCutToViewportLeavesASequencerWhichIsNotTheCurrentOneTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SetLockCameraCutToViewport.LeavesTheLockOfASequencerWhichIsNotTheCurrentOne", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryCSetLockCameraCutToViewportLeavesASequencerWhichIsNotTheCurrentOneTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot( ETestSequenceKind::Transient, 24 );
+
+    // A current viewport which pilots nothing: the customizations of the Epos sequences change the lock for a piloted camera
+    FTestLevelViewportClient Viewport;
+    FTestSpawningSequencer TestSequencer( Shot );
+
+    UEposSequenceEditorBlueprintLibrary::SetLockCameraCutToViewport( true );
+
+    // Without it, the test would pass with a Sequencer whose viewport is never locked to the camera cuts
+    if( !TestSequencer.Sequencer->IsPerspectiveViewportCameraCutEnabled() )
+    {
+        AddError( TEXT( "The viewport of the Sequencer of the test is not locked to the camera cuts once the lock is set: the test cannot run" ) );
+        return true;
+    }
+
+    {
+        // The Sequencer stays opened on the shot, but the library does not know it anymore
+        const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>() );
+
+        UEposSequenceEditorBlueprintLibrary::SetLockCameraCutToViewport( false );
+    }
+
+    TestTrue( TEXT( "The viewport of a Sequencer the library does not know stays locked to the camera cuts after the lock is removed" ), TestSequencer.Sequencer->IsPerspectiveViewportCameraCutEnabled() );
+
+    return true;
+}
+
+//---
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryCReadersGiveNothingWithoutSequencerTest, "Odyssey.Epos.SequenceEditor.EposLibrary.WithoutSequencer.ReadersGiveNothing", Odyssey::Epos::SequenceEditorTests::TestFlags )
 
 bool
@@ -147,11 +278,8 @@ FEposSequenceEditorEposLibraryCReadersGiveNothingWithoutSequencerTest::RunTest( 
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( TEXT( "An Epos sequence is opened in a Sequencer: the test, which needs none, cannot run" ) );
-        return true;
-    }
+    // The library knows no Sequencer during the test, whatever is opened in the editor
+    const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>() );
 
     TestEqual( TEXT( "No object is bound to a binding when no Sequencer is opened" ), UEposSequenceEditorBlueprintLibrary::GetBoundObjects( MakeEposLibraryCLocalBindingID( FGuid( 1, 2, 3, 4 ) ) ).Num(), 0 );
     TestFalse( TEXT( "The Epos sequence is not locked when no Sequencer is opened" ), UEposSequenceEditorBlueprintLibrary::IsEposSequenceLocked() );
@@ -515,11 +643,8 @@ FEposSequenceEditorEposLibraryCSetTrackFilterActiveRaisesAnErrorWithoutSequencer
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
-    {
-        AddError( TEXT( "An Epos sequence is opened in a Sequencer: the test, which needs none, cannot run" ) );
-        return true;
-    }
+    // The library knows no Sequencer during the test, whatever is opened in the editor
+    const TGuardValue<TWeakPtr<ISequencer>> CurrentSequencerGuard( GetBlueprintLibraryCurrentSequencer(), TWeakPtr<ISequencer>() );
 
     FTestEposLibraryCScriptErrors ScriptErrors;
 

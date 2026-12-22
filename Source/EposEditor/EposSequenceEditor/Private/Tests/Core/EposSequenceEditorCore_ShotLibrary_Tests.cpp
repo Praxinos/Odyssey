@@ -15,7 +15,8 @@
 // - EPOS-BUG-319: CreateAnimationCut on an animation whose first cell does not start at the frame 0.
 // Not tested either:
 // - the functions returning nothing called without Sequencer (StepToNextShot, StepToPreviousShot, CreateCameraWithAnimation, CreateAnimation,
-//   ActivateLighttable, DeactivateLighttable, CreateAnimationCut, RenameBinding): they do nothing, there is nothing to observe;
+//   ActivateLighttable, DeactivateLighttable, CreateAnimationCut, RenameBinding): their guard returns before anything is done, and without it
+//   the null Sequencer is dereferenced at once, in the library or in the tool: a removed guard crashes the run, no assertion can show it;
 // - CreateCameraWithAnimation and CreateAnimation: they give no animation to the tools, which then create an animation asset
 //   (see Tests/Assets/EposSequenceEditorAssets_ShotLibrary_Tests.cpp);
 // - CreateAnimation in a shot without camera: the tool raises an ensure (no camera spawned).

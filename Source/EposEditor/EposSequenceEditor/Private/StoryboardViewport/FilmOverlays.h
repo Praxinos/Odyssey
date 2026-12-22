@@ -129,6 +129,10 @@ private:
 
     /** The overlay widget we control - externally owned */
     TWeakPtr<SFilmOverlay> WeakOverlayWidget;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };
 
 /** Script access to the settings of the default frame overlays RegisterDefaultOverlays creates, which their settings widgets otherwise own */

@@ -16,6 +16,8 @@
 // - EPOS-BUG-274: the frame given by CreateAnimation to the tool, which is not used;
 // - EPOS-BUG-275: CreateAnimation when the animation asset is not created, or without current level viewport.
 // Not tested either:
+// - the two functions called without current Sequencer: their guard returns before anything is created, and without it the null Sequencer
+//   is dereferenced at once: a removed guard crashes the run, no assertion can show it;
 // - the parameter iSpawnable given as false (possessable camera and animation actor attached in the level): this path of the tools has no test
 //   in the module EposTracksEditor, and could not be run when these tests were written;
 // - the time moved to the start of the shot by CreateAnimation before it calls the tool: the tool moves the time to the start of the shot itself

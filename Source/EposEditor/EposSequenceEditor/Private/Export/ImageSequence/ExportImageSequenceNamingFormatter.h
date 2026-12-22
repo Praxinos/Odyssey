@@ -36,4 +36,8 @@ private:
     const FExportPanel*                 mCurrentPanel { nullptr };
     int32                               mIndex;
     const FExportImageSequenceOptions*  mImageSequenceOptions { nullptr };
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

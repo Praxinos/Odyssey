@@ -119,4 +119,8 @@ private:
 
     /** Mapping of objects to their existing transform data (for comparing against new transform data) */
     TMap< TWeakObjectPtr<UObject>, FTransformData > mObjectToExistingTransform;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

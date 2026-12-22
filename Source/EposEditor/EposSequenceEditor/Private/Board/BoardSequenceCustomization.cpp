@@ -1930,3 +1930,32 @@ FBoardSequenceCustomization::OnSequencerActorsDrop( const TArray<TWeakObjectPtr<
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TArray<FGuid>
+CallBoardGetSelectedOrAllAnimationBindings( TSharedPtr<ISequencer> Sequencer )
+{
+    return ::GetSelectedOrAllAnimationBindings( Sequencer );
+}
+
+TArray<FGuid>
+CallBoardGetSelectedOrAllAttachedAnimationBindings( TSharedPtr<ISequencer> Sequencer )
+{
+    return ::GetSelectedOrAllAttachedAnimationBindings( Sequencer );
+}
+
+const FText&
+CallBoardGetLighttableWarning()
+{
+    return ::GetLighttableWarning();
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

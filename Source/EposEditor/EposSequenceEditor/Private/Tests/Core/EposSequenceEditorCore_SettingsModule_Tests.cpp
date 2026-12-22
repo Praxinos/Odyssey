@@ -13,8 +13,13 @@
 #include "Engine/DeveloperSettings.h"
 #include "Factories/Factory.h"
 #include "Framework/Commands/UICommandInfo.h"
+#include "Framework/Commands/UICommandList.h"
+#include "Framework/MultiBox/MultiBoxExtender.h"
+#include "IDetailTreeNode.h"
 #include "ILevelEditor.h"
 #include "IMovieRendererInterface.h"
+#include "IPropertyRowGenerator.h"
+#include "IPropertyTypeCustomization.h"
 #include "ISequencer.h"
 #include "ISequencerModule.h"
 #include "ISettingsCategory.h"
@@ -29,6 +34,7 @@
 #include "MovieSceneSequence.h"
 #include "PropertyEditorDelegates.h"
 #include "PropertyEditorModule.h"
+#include "PropertyHandle.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "Sequencer/EditModeAnimationUtil.h"
 #include "SequencerSettings.h"
@@ -42,12 +48,14 @@
 #include "Toolkits/IToolkit.h"
 #include "Toolkits/ToolkitManager.h"
 #include "UObject/Package.h"
+#include "UObject/UObjectGlobals.h"
 #include "ViewportTypeDefinition.h"
 
 #include "Board/AssetDefinition_BoardSequence.h"
 #include "Board/BoardSequence.h"
 #include "EposMovieSceneSequence.h"
 #include "EposSequenceEditorCommands.h"
+#include "EposSequenceEditorModule.h"
 #include "EposSequenceEditorToolkit.h"
 #include "Export/ExportSequencerRenderer.h"
 #include "Export/ImageSequence/ExportImageSequenceSettings.h"
@@ -56,10 +64,13 @@
 #include "PatternKeywordList.h"
 #include "Render/EposSequencePipelineRenderer.h"
 #include "Settings/EposSequenceEditorSettings.h"
+#include "Settings/EposSequenceEditorSettingsCustomization.h"
 #include "Shot/AssetDefinition_ShotSequence.h"
 #include "Shot/ShotSequence.h"
 #include "StoryNote.h"
 #include "Styles/EposSequenceEditorStyle.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_EposSequenceEditorModule.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_InfoBarCustomization.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -70,7 +81,8 @@
 // - EPOS-BUG-055: two Sequencers on Epos sequences at once (a second editor opened while one is opened on another root);
 // - EPOS-BUG-076, EPOS-BUG-078: an editor destroyed without being closed, the viewport toolbar extension removed by the closing;
 // - EPOS-BUG-079: the editor found for the root asset taken as an Epos editor without check, when another kind of editor has the asset opened;
-// - EPOS-BUG-082: the customization of the info bar settings on a handle which maps to no object or to several ones;
+// - EPOS-BUG-082: the customization of the info bar settings on a handle which maps to no object or to several ones
+//   (FInfoBarCustomization::GetEditStruct is only tested on a handle which maps to one object);
 // - EPOS-BUG-320: the dead setting of the section of the Sequencer settings read from Config/BaseOdyssey.ini.
 
 namespace Odyssey
@@ -266,6 +278,57 @@ FindSettingsModuleStyleBrush( const TCHAR* BrushName )
     return FEposSequenceEditorStyle::Get().GetOptionalBrush( FName( BrushName ), nullptr, nullptr );
 }
 
+/** Return the module of the Epos sequence editor, or null when it is not loaded. */
+static FEposSequenceEditorModule*
+FindSettingsModuleEposSequenceEditorModule()
+{
+    return FModuleManager::GetModulePtr<FEposSequenceEditorModule>( FName( TEXT( "EposSequenceEditor" ) ) );
+}
+
+/**
+ * Return the handle of the property UEposSequenceEditorSettings::InfoBarSettings from the rows a details panel builds, or null when no row leads to it.
+ *
+ * The customization of the struct gives no header, so the row of the struct is not shown:
+ * the handle is taken as the parent of one of its inner rows (or from the row of the struct, should it be shown).
+ * The categories and the groups are searched; the rows under a property are not.
+ *
+ * @param RowGenerator  The generator of the rows, already given the settings objects.
+ */
+static TSharedPtr<IPropertyHandle>
+FindSettingsModuleInfoBarSettingsHandle( const TSharedRef<IPropertyRowGenerator>& RowGenerator )
+{
+    TArray<TSharedRef<IDetailTreeNode>> NodesToVisit = RowGenerator->GetRootTreeNodes();
+    while( NodesToVisit.Num() > 0 )
+    {
+        const TSharedRef<IDetailTreeNode> Node = NodesToVisit.Pop();
+
+        const TSharedPtr<IPropertyHandle> Handle = Node->CreatePropertyHandle();
+        const FProperty* Property = Handle.IsValid() ? Handle->GetProperty() : nullptr;
+        if( Property )
+        {
+            if( Property->GetFName() == GET_MEMBER_NAME_CHECKED( UEposSequenceEditorSettings, InfoBarSettings ) )
+            {
+                return Handle;
+            }
+
+            const TSharedPtr<IPropertyHandle> ParentHandle = Handle->GetParentHandle();
+            const FProperty* ParentProperty = ParentHandle.IsValid() ? ParentHandle->GetProperty() : nullptr;
+            if( ParentProperty && ParentProperty->GetFName() == GET_MEMBER_NAME_CHECKED( UEposSequenceEditorSettings, InfoBarSettings ) )
+            {
+                return ParentHandle;
+            }
+
+            continue;
+        }
+
+        TArray<TSharedRef<IDetailTreeNode>> Children;
+        Node->GetChildren( Children );
+        NodesToVisit.Append( Children );
+    }
+
+    return nullptr;
+}
+
 } // namespace SequenceEditorTests
 } // namespace Epos
 } // namespace Odyssey
@@ -361,6 +424,42 @@ FEposSequenceEditorSettingsModuleInfoBarRefusesAKeywordOfAnotherListTest::RunTes
 
     // "{board-index}" is a keyword of the names of the boards (naming convention), not of the info bar
     TestFalse( TEXT( "A pattern of the info bar using the keyword of the index of a board is not valid" ), InfoBarSettings.mPatternKeywordLists.IsValidPattern( TEXT( "{sequence.name} {board-index}" ) ) );
+
+    return true;
+}
+
+//---
+// Customization of the settings of the info bar
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSettingsModuleInfoBarCustomizationEditStructOfOneObjectTest, "Odyssey.Epos.SequenceEditor.InfoBarCustomization.EditStructOfAHandleOnOneObjectIsTheInfoBarSettingsOfThisObject", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSettingsModuleInfoBarCustomizationEditStructOfOneObjectTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    // Settings of the test only: the settings of the user are not shown
+    UEposSequenceEditorSettings* Settings = NewObject<UEposSequenceEditorSettings>( GetTransientPackage() );
+
+    // Same rows as a details panel showing one settings object
+    FPropertyEditorModule& PropertyModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>( TEXT( "PropertyEditor" ) );
+    const TSharedRef<IPropertyRowGenerator> RowGenerator = PropertyModule.CreatePropertyRowGenerator( FPropertyRowGeneratorArgs() );
+    TArray<UObject*> ShownObjects;
+    ShownObjects.Add( Settings );
+    RowGenerator->SetObjects( ShownObjects );
+
+    const TSharedPtr<IPropertyHandle> InfoBarSettingsHandle = FindSettingsModuleInfoBarSettingsHandle( RowGenerator );
+    if( !InfoBarSettingsHandle.IsValid() )
+    {
+        AddError( TEXT( "The rows of the settings object lead to no property 'InfoBarSettings': the test cannot run" ) );
+        return true;
+    }
+
+    // An instance of the test, never given to a details panel
+    const TSharedRef<FInfoBarCustomization> Customization = StaticCastSharedRef<FInfoBarCustomization>( FInfoBarCustomization::MakeInstance() );
+    const FInfoBarSettings* EditStruct = FInfoBarCustomization::FTest::GetEditStruct( *Customization, InfoBarSettingsHandle.ToSharedRef() );
+
+    TestTrue( TEXT( "The struct edited through a handle on one settings object is the settings of the info bar of this object" ), EditStruct == &Settings->InfoBarSettings );
 
     return true;
 }
@@ -487,6 +586,119 @@ FEposSequenceEditorSettingsModuleExportRendererIsRegisteredTest::RunTest( const 
     // The other name the editor accepts in the settings of its Sequencer (FEposSequenceEditorToolkit::Initialize)
     const FString RendererName = FExportSequencerRenderer::ExportTabLabel.ToString();
     TestNotNull( TEXT( "The Sequencer finds a movie renderer under the name of the storyboard export" ), SequencerModule.GetMovieRenderer( RendererName ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSettingsModuleCinematicsMenuExtenderIsGivenToTheLevelEditorTest, "Odyssey.Epos.SequenceEditor.Module.CinematicsMenuExtenderIsGivenToTheCinematicsMenuOfTheLevelEditorToolbar", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSettingsModuleCinematicsMenuExtenderIsGivenToTheLevelEditorTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const FEposSequenceEditorModule* Module = FindSettingsModuleEposSequenceEditorModule();
+    if( !Module )
+    {
+        AddError( TEXT( "The module of the Epos sequence editor is not loaded: the test cannot run" ) );
+        return true;
+    }
+
+    const TSharedPtr<FExtender> CinematicsMenuExtender = FEposSequenceEditorModule::FTest::GetCinematicsMenuExtender( *Module );
+    if( !TestTrue( TEXT( "The module has an extender of the cinematics menu" ), CinematicsMenuExtender.IsValid() ) )
+    {
+        return true;
+    }
+
+    FLevelEditorModule& LevelEditorModule = FModuleManager::LoadModuleChecked<FLevelEditorModule>( TEXT( "LevelEditor" ) );
+    TestTrue( TEXT( "The extender of the module is among the extenders of the cinematics menu of the toolbar of the level editor" ), LevelEditorModule.GetAllLevelEditorToolbarCinematicsMenuExtenders().Contains( CinematicsMenuExtender ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSettingsModuleNewStoryboardWithSettingsIsMappedTest, "Odyssey.Epos.SequenceEditor.Module.NewStoryboardWithSettingsCommandIsMappedInTheCommandListOfTheCinematicsMenu", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSettingsModuleNewStoryboardWithSettingsIsMappedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const FEposSequenceEditorModule* Module = FindSettingsModuleEposSequenceEditorModule();
+    if( !Module )
+    {
+        AddError( TEXT( "The module of the Epos sequence editor is not loaded: the test cannot run" ) );
+        return true;
+    }
+
+    const TSharedPtr<FUICommandList> CommandList = FEposSequenceEditorModule::FTest::GetCommandList( *Module );
+    if( !TestTrue( TEXT( "The module has a command list for its entries of the cinematics menu" ), CommandList.IsValid() ) )
+    {
+        return true;
+    }
+
+    // Without action, the entry of the menu is shown but does nothing
+    TestTrue( TEXT( "The command creating a storyboard with settings has an action in the command list" ), CommandList->IsActionMapped( FEposSequenceEditorCommands::Get().NewStoryboardWithSettings ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSettingsModuleNewStoryboardImportImageSequenceIsMappedTest, "Odyssey.Epos.SequenceEditor.Module.NewStoryboardImportImageSequenceCommandIsMappedInTheCommandListOfTheCinematicsMenu", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSettingsModuleNewStoryboardImportImageSequenceIsMappedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    const FEposSequenceEditorModule* Module = FindSettingsModuleEposSequenceEditorModule();
+    if( !Module )
+    {
+        AddError( TEXT( "The module of the Epos sequence editor is not loaded: the test cannot run" ) );
+        return true;
+    }
+
+    const TSharedPtr<FUICommandList> CommandList = FEposSequenceEditorModule::FTest::GetCommandList( *Module );
+    if( !TestTrue( TEXT( "The module has a command list for its entries of the cinematics menu" ), CommandList.IsValid() ) )
+    {
+        return true;
+    }
+
+    // Without action, the entry of the menu is shown but does nothing
+    TestTrue( TEXT( "The command creating a storyboard from an image sequence has an action in the command list" ), CommandList->IsActionMapped( FEposSequenceEditorCommands::Get().NewStoryboardImportImageSequence ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorSettingsModuleSequencerSettingsAreReferencedTest, "Odyssey.Epos.SequenceEditor.Module.SequencerSettingsOfTheEditorAreReferencedForTheGarbageCollector", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorSettingsModuleSequencerSettingsAreReferencedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FEposSequenceEditorModule* Module = FindSettingsModuleEposSequenceEditorModule();
+    if( !Module )
+    {
+        AddError( TEXT( "The module of the Epos sequence editor is not loaded: the test cannot run" ) );
+        return true;
+    }
+
+    // The editor of the Epos sequences names the settings of its Sequencer "EposSequencerEditor" (FEposSequenceEditorToolkit::Initialize)
+    USequencerSettings* EditorSequencerSettings = USequencerSettingsContainer::GetOrCreate<USequencerSettings>( TEXT( "EposSequencerEditor" ) );
+
+    // What the module reports when the garbage collector asks it for its references
+    TArray<UObject*> ReferencedObjects;
+    FReferenceFinder ReferenceFinder( ReferencedObjects );
+    Module->AddReferencedObjects( ReferenceFinder );
+
+    TestTrue( TEXT( "The module reports the settings of the Sequencer of the Epos sequence editor as referenced" ), ReferencedObjects.Contains( EditorSequencerSettings ) );
 
     return true;
 }

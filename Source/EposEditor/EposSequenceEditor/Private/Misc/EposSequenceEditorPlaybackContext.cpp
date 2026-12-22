@@ -267,3 +267,20 @@ FEposSequenceEditorPlaybackContext::FContextAndClient FEposSequenceEditorPlaybac
 //Construct SLevelSequenceContextPicker
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+void
+CallFindPlaybackClientActors( const UWorld* World, const UEposMovieSceneSequence* EposSequence, TArray<IMovieScenePlaybackClient*>& OutClients )
+{
+    UE::MovieScene2::FindPlaybackClientActors( World, EposSequence, OutClients );
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

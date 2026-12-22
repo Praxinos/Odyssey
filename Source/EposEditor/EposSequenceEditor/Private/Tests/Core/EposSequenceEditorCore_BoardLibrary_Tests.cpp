@@ -28,6 +28,7 @@
 #include "MovieSceneTrack.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "Templates/Casts.h"
+#include "Templates/SharedPointer.h"
 #include "Templates/UniquePtr.h"
 #include "UObject/Package.h"
 
@@ -47,6 +48,7 @@
 #include "OdysseyLayerStack.h"
 #include "OdysseyLighttable.h"
 #include "Shot/ShotSequence.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 #include "Tools/EposSequenceTools.h"
 
@@ -80,26 +82,44 @@ namespace SequenceEditorTests
 {
 
 /**
- * Skip a test which needs the Epos libraries without any Sequencer when a Sequencer is opened on an Epos sequence, with a warning saying so.
+ * Leave the Epos libraries without Sequencer for the lifetime of the object, then give them back the Sequencer they had.
  *
  * The libraries keep the last Sequencer opened on a board or on a shot: an editor of an Epos sequence opened in the host editor
- * (restored at startup, for example) gives them one.
+ * (restored at startup, for example) gives them one, and the tests of the refusals without Sequencer must not depend on it.
+ * Declared first in a test: the Sequencer of the libraries is given back once every other fixture of the test is destroyed.
  *
- * @param Test  The running test, which receives the warning.
- * @return      true if the test must return at once.
+ * Limits:
+ * - it only covers the tests which open no Sequencer themselves. A test which opens a Sequencer on a board to build its state, then closes it
+ *   (CreateAnimationCutWithoutSequencerCutsNothing), still requires that no editor of a board is opened in the host editor:
+ *   two Sequencers on boards make the customization of the boards assert (EPOS-BUG-055);
+ * - only the Sequencer of UEposSequenceEditorBlueprintLibrary is given back: a Sequencer opened by a test also replaces the one
+ *   of the library of the naming convention, which is not restored.
  */
-static bool
-SkipBoardLibraryCoreTestWithOpenedSequencer( FAutomationTestBase& Test )
+struct FTestBoardLibraryCoreNoSequencer
 {
-    if( !UEposSequenceEditorBlueprintLibrary::GetCurrentSequencer().IsValid() )
+    FTestBoardLibraryCoreNoSequencer()
+        : PreviousSequencer( GetBlueprintLibraryCurrentSequencer() )
     {
-        return false;
+        GetBlueprintLibraryCurrentSequencer().Reset();
     }
 
-    Test.AddWarning( TEXT( "SKIPPED: a Sequencer is opened on an Epos sequence in this editor: the test needs the Epos libraries without Sequencer. Close the editors of the Epos sequences" ) );
+    ~FTestBoardLibraryCoreNoSequencer()
+    {
+        GetBlueprintLibraryCurrentSequencer() = PreviousSequencer;
+    }
 
-    return true;
-}
+    FTestBoardLibraryCoreNoSequencer( const FTestBoardLibraryCoreNoSequencer& ) = delete;
+    FTestBoardLibraryCoreNoSequencer& operator=( const FTestBoardLibraryCoreNoSequencer& ) = delete;
+
+    /** Take from the libraries the Sequencer a fixture of the test gave them since this object was created. */
+    void ForgetSequencer() const
+    {
+        GetBlueprintLibraryCurrentSequencer().Reset();
+    }
+
+    /** The Sequencer the libraries had when the object was created. */
+    const TWeakPtr<ISequencer> PreviousSequencer;
+};
 
 /** Return whether the Sequencer of the Epos libraries is the given one: without it, a test expecting a refusal would pass without testing anything. */
 static bool
@@ -218,15 +238,16 @@ struct FTestBoardLibraryTakeBoard
 };
 
 /**
- * A transient test board played by a Sequencer, whose only section plays, over the frames 0 to 24, a shot holding the bindings of one animation:
+ * A transient test board whose only section plays, over the frames 0 to 24, a shot holding the bindings of one animation:
  * the binding of an animation actor, bound to no actor, and the binding of its component, whose timeline track plays the animation over the whole shot.
  *
  * The animation has one raster layer (Layer) and no cell, and is displayed by no actor: nothing is rendered when the state of its light table changes.
  * It is created like the lower module creates its animations without cell, as a transient object in a transient package.
+ * No Sequencer is opened: the tests of the refusals without Sequencer use it as is, the other ones use FTestBoardLibraryLighttableBoard.
  */
-struct FTestBoardLibraryLighttableBoard
+struct FTestBoardLibraryLighttableSection
 {
-    FTestBoardLibraryLighttableBoard()
+    FTestBoardLibraryLighttableSection()
     {
         const FString PackageName = FString::Printf( TEXT( "/Temp/EposSequenceEditorTests/BoardLibraryAnimation_%s" ), *FGuid::NewGuid().ToString() );
         UPackage* Package = CreatePackage( *PackageName );
@@ -254,53 +275,27 @@ struct FTestBoardLibraryLighttableBoard
         TimelineTrack->AddSection( *TimelineSection );
 
         ShotSection = FTestSequences::AddSection( Board, Shot, 0, 24 );
-        if( !ShotSection )
-        {
-            return;
-        }
-
-        TestSequencer = MakeUnique<FTestSpawningSequencer>( Board );
     }
 
-    ~FTestBoardLibraryLighttableBoard()
+    ~FTestBoardLibraryLighttableSection()
     {
-        // The Sequencer is closed before the animation it plays is destroyed
-        TestSequencer.Reset();
-
         Animation->ClearFlags( RF_Public | RF_Standalone );
         Animation->MarkAsGarbage();
     }
 
-    FTestBoardLibraryLighttableBoard( const FTestBoardLibraryLighttableBoard& ) = delete;
-    FTestBoardLibraryLighttableBoard& operator=( const FTestBoardLibraryLighttableBoard& ) = delete;
+    FTestBoardLibraryLighttableSection( const FTestBoardLibraryLighttableSection& ) = delete;
+    FTestBoardLibraryLighttableSection& operator=( const FTestBoardLibraryLighttableSection& ) = delete;
 
-    /** Return the message of the error raised when the board of a test is not built. */
-    static const TCHAR* GetNotBuiltMessage()
+    /** Return the message of the error raised when the section of the board is not created. */
+    static const TCHAR* GetNotCreatedMessage()
     {
-        return TEXT( "The test board playing a shot with the bindings of an animation is not built, or its Sequencer is not the one of the Epos libraries: the test cannot run" );
+        return TEXT( "The test board playing a shot with the bindings of an animation is not created: the test cannot run" );
     }
 
-    /**
-     * Return whether the animation has its layer, the section is created, the Sequencer is opened with the board focused and its hierarchy compiled
-     * with the shot, and it is the Sequencer of the Epos libraries.
-     */
-    bool IsBuilt() const
+    /** Return whether the animation has its layer and the section of the board playing the shot is created. */
+    bool IsCreated() const
     {
-        if( !Layer || !ShotSection || !TestSequencer.IsValid() || !TestSequencer->Sequencer.IsValid() )
-        {
-            return false;
-        }
-
-        const ISequencer* Sequencer = TestSequencer->Sequencer.Get();
-        if( Sequencer->GetFocusedMovieSceneSequence() != Board || !IsBoardLibraryCoreSequencer( Sequencer ) )
-        {
-            return false;
-        }
-
-        // Without compiled hierarchy, the tools find no sequence: a test expecting no change would pass without testing anything
-        const FMovieSceneSequenceHierarchy* CompiledHierarchy = TestSequencer->Sequencer->GetEvaluationTemplate().GetHierarchy();
-
-        return CompiledHierarchy && CompiledHierarchy->FindSubData( ShotSection->GetSequenceID() );
+        return Layer && ShotSection;
     }
 
     /** Turn on or off the light table of the layer of the animation, without the tools. */
@@ -324,7 +319,6 @@ struct FTestBoardLibraryLighttableBoard
     }
 
     FTestSequences Sequences;
-    FTestEditorWorldScope WorldScope;
 
     /** The animation played by the timeline section of the shot: one raster layer, no cell. */
     UOdysseyAnimation* Animation = nullptr;
@@ -340,6 +334,59 @@ struct FTestBoardLibraryLighttableBoard
 
     /** The binding of the animation actor of the shot. */
     FGuid AnimationGuid;
+};
+
+/**
+ * The test board of FTestBoardLibraryLighttableSection, played by a Sequencer opened on the board.
+ *
+ * The Sequencer and the scope of the world are members of this struct: they are destroyed before the animation and the sequences of the base struct,
+ * so the Sequencer is closed before the animation it plays is destroyed.
+ */
+struct FTestBoardLibraryLighttableBoard : public FTestBoardLibraryLighttableSection
+{
+    FTestBoardLibraryLighttableBoard()
+    {
+        if( !ShotSection )
+        {
+            return;
+        }
+
+        TestSequencer = MakeUnique<FTestSpawningSequencer>( Board );
+    }
+
+    FTestBoardLibraryLighttableBoard( const FTestBoardLibraryLighttableBoard& ) = delete;
+    FTestBoardLibraryLighttableBoard& operator=( const FTestBoardLibraryLighttableBoard& ) = delete;
+
+    /** Return the message of the error raised when the board of a test is not built. */
+    static const TCHAR* GetNotBuiltMessage()
+    {
+        return TEXT( "The test board playing a shot with the bindings of an animation is not built, or its Sequencer is not the one of the Epos libraries: the test cannot run" );
+    }
+
+    /**
+     * Return whether the animation has its layer, the section is created, the Sequencer is opened with the board focused and its hierarchy compiled
+     * with the shot, and it is the Sequencer of the Epos libraries.
+     */
+    bool IsBuilt() const
+    {
+        if( !IsCreated() || !TestSequencer.IsValid() || !TestSequencer->Sequencer.IsValid() )
+        {
+            return false;
+        }
+
+        const ISequencer* Sequencer = TestSequencer->Sequencer.Get();
+        if( Sequencer->GetFocusedMovieSceneSequence() != Board || !IsBoardLibraryCoreSequencer( Sequencer ) )
+        {
+            return false;
+        }
+
+        // Without compiled hierarchy, the tools find no sequence: a test expecting no change would pass without testing anything
+        const FMovieSceneSequenceHierarchy* CompiledHierarchy = TestSequencer->Sequencer->GetEvaluationTemplate().GetHierarchy();
+
+        return CompiledHierarchy && CompiledHierarchy->FindSubData( ShotSection->GetSequenceID() );
+    }
+
+    FTestEditorWorldScope WorldScope;
 
     /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
     TUniquePtr<FTestSpawningSequencer> TestSequencer;
@@ -476,10 +523,7 @@ FEposSequenceEditorBoardLibraryGetRootBoardSequenceIsNullWithoutSequencerTest::R
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
 
     TestNull( TEXT( "No root board is returned while no Sequencer is opened on an Epos sequence" ), UBoardSequenceEditorBlueprintLibrary::GetRootBoardSequence() );
 
@@ -495,10 +539,7 @@ FEposSequenceEditorBoardLibraryGetFocusedBoardSequenceIsNullWithoutSequencerTest
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
 
     TestNull( TEXT( "No focused board is returned while no Sequencer is opened on an Epos sequence" ), UBoardSequenceEditorBlueprintLibrary::GetFocusedBoardSequence() );
 
@@ -618,10 +659,7 @@ FEposSequenceEditorBoardLibraryInsertBoardSequenceWithoutSequencerIsNullTest::Ru
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
 
     TestNull( TEXT( "No section is returned by the insertion of a board over the frames 0 to 48 while no Sequencer is opened" ), UBoardSequenceEditorBlueprintLibrary::InsertBoardSequence( 0, 48 ) );
 
@@ -637,10 +675,7 @@ FEposSequenceEditorBoardLibraryInsertShotSequenceWithoutSequencerIsNullTest::Run
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
 
     TestNull( TEXT( "No section is returned by the insertion of a shot over the frames 0 to 48 while no Sequencer is opened" ), UBoardSequenceEditorBlueprintLibrary::InsertShotSequence( 0, 48 ) );
 
@@ -656,10 +691,7 @@ FEposSequenceEditorBoardLibraryCloneSectionWithoutSequencerClonesNothingTest::Ru
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
     FTestBoardLibrarySectionBoard TestBoard;
     if( !TestBoard.Section )
     {
@@ -879,10 +911,7 @@ FEposSequenceEditorBoardLibraryIsAnimationExpandedIsFalseWithoutSequencerTest::R
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
     FTestBoardLibrarySectionBoard TestBoard;
     if( !TestBoard.Section )
     {
@@ -905,10 +934,7 @@ FEposSequenceEditorBoardLibraryCollapseAnimationWithoutSequencerKeepsTheKeysArea
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
     FTestBoardLibrarySectionBoard TestBoard;
     if( !TestBoard.Section )
     {
@@ -1027,20 +1053,16 @@ FEposSequenceEditorBoardLibraryGetLighttableStateIsUndeterminedWithoutSequencerT
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    FTestBoardLibraryLighttableBoard TestBoard;
-    if( !TestBoard.IsBuilt() )
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
+    FTestBoardLibraryLighttableSection TestBoard;
+    if( !TestBoard.IsCreated() )
     {
-        AddError( FTestBoardLibraryLighttableBoard::GetNotBuiltMessage() );
+        AddError( FTestBoardLibraryLighttableSection::GetNotCreatedMessage() );
         return true;
     }
     TestBoard.SetLighttableActivated( true );
-    TestBoard.TestSequencer->Close();
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
 
-    TestEqual( TEXT( "The state of a light table which is on is -1, undetermined, once the Sequencer is closed" ), UBoardSequenceEditorBlueprintLibrary::GetLighttableState( TestBoard.ShotSection, TestBoard.GetAnimationProxy() ), -1 );
+    TestEqual( TEXT( "The state of a light table which is on is -1, undetermined, while no Sequencer is opened" ),UBoardSequenceEditorBlueprintLibrary::GetLighttableState( TestBoard.ShotSection, TestBoard.GetAnimationProxy() ), -1 );
 
     return true;
 }
@@ -1076,22 +1098,43 @@ FEposSequenceEditorBoardLibraryActivateLighttableWithoutSequencerKeepsItOffTest:
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    FTestBoardLibraryLighttableBoard TestBoard;
-    if( !TestBoard.IsBuilt() )
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
+    FTestBoardLibraryLighttableSection TestBoard;
+    if( !TestBoard.IsCreated() )
     {
-        AddError( FTestBoardLibraryLighttableBoard::GetNotBuiltMessage() );
+        AddError( FTestBoardLibraryLighttableSection::GetNotCreatedMessage() );
         return true;
     }
     TestBoard.SetLighttableActivated( false );
-    TestBoard.TestSequencer->Close();
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
 
     UBoardSequenceEditorBlueprintLibrary::ActivateLighttable( TestBoard.ShotSection, TestBoard.GetAnimationProxy() );
 
-    TestFalse( TEXT( "The light table of the layer of the animation is still off once its activation is asked after the Sequencer is closed" ), TestBoard.IsLighttableActivated() );
+    TestFalse( TEXT( "The light table of the layer of the animation is still off once its activation is asked while no Sequencer is opened" ),TestBoard.IsLighttableActivated() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorBoardLibraryDeactivateLighttableWithoutSequencerKeepsItOnTest, "Odyssey.Epos.SequenceEditor.BoardLibrary.DeactivateLighttableWithoutSequencerLeavesTheLightTableOn", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorBoardLibraryDeactivateLighttableWithoutSequencerKeepsItOnTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
+    FTestBoardLibraryLighttableSection TestBoard;
+    if( !TestBoard.IsCreated() )
+    {
+        AddError( FTestBoardLibraryLighttableSection::GetNotCreatedMessage() );
+        return true;
+    }
+    TestBoard.SetLighttableActivated( true );
+
+    UBoardSequenceEditorBlueprintLibrary::DeactivateLighttable( TestBoard.ShotSection, TestBoard.GetAnimationProxy() );
+
+    TestTrue( TEXT( "The light table of the layer of the animation is still on once its deactivation is asked while no Sequencer is opened" ),TestBoard.IsLighttableActivated() );
 
     return true;
 }
@@ -1141,10 +1184,7 @@ FEposSequenceEditorBoardLibraryRenameBindingWithoutSequencerKeepsTheNameTest::Ru
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
     FTestBoardLibrarySectionBoard TestBoard;
     if( !TestBoard.Section )
     {
@@ -1208,6 +1248,7 @@ FEposSequenceEditorBoardLibraryCreateAnimationCutWithoutSequencerCutsNothingTest
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
     FTestBoardLibraryAnimationCutBoard TestBoard;
     if( !TestBoard.IsBuilt() )
     {
@@ -1215,10 +1256,7 @@ FEposSequenceEditorBoardLibraryCreateAnimationCutWithoutSequencerCutsNothingTest
         return true;
     }
     TestBoard.TestSequencer->Close();
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    NoSequencer.ForgetSequencer();
 
     UBoardSequenceEditorBlueprintLibrary::CreateAnimationCut( TestBoard.ShotSection, TestBoard.GetAnimationProxy(), 28 );
 
@@ -1452,10 +1490,7 @@ FEposSequenceEditorBoardLibrarySwitchTakeWithoutSequencerKeepsTheShotTest::RunTe
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
     FTestBoardLibraryTakeBoard TestBoard;
     if( !TestBoard.IsValid() )
     {
@@ -1480,10 +1515,7 @@ FEposSequenceEditorBoardLibraryCreateTakeWithoutSequencerCreatesNoTakeTest::RunT
 {
     using namespace Odyssey::Epos::SequenceEditorTests;
 
-    if( SkipBoardLibraryCoreTestWithOpenedSequencer( *this ) )
-    {
-        return true;
-    }
+    FTestBoardLibraryCoreNoSequencer NoSequencer;
     FTestBoardLibraryTakeBoard TestBoard;
     if( !TestBoard.IsValid() )
     {

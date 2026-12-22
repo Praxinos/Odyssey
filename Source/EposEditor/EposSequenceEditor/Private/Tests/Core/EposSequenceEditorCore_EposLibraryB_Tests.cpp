@@ -10,9 +10,12 @@
 #include "GameFramework/Actor.h"
 #include "HAL/Platform.h"
 #include "ISequencer.h"
+#include "Internationalization/Text.h"
 #include "Logging/LogVerbosity.h"
+#include "Math/Range.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CoreMisc.h"
+#include "Misc/FrameNumber.h"
 #include "Misc/FrameTime.h"
 #include "Misc/Guid.h"
 #include "MovieScene.h"
@@ -23,14 +26,18 @@
 #include "MovieSceneSequencePlayer.h"
 #include "MovieSceneTimeUnit.h"
 #include "MovieSceneTrack.h"
+#include "Sections/MovieScene3DTransformSection.h"
 #include "Sections/MovieSceneSubSection.h"
 #include "SequencerCurveEditorObject.h"
 #include "SequencerSettings.h"
 #include "Templates/UniquePtr.h"
+#include "Tracks/MovieScene3DTransformTrack.h"
+#include "UObject/NameTypes.h"
 
 #include "EposSequenceEditorBlueprintLibrary.h"
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
 #include "Tests/EposSequenceEditorTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -44,8 +51,8 @@
 // - new suspected bug, not yet in the document (no id yet): RefreshCurrentEposSequence is documented as refreshing the Sequencer on the next tick,
 //   but it notifies a change of unknown kind, which makes the Sequencer refresh at once: the kind of change it notifies is not asserted.
 //
-// Not tested yet: a channel selected by SelectChannels, and so nothing selected when a refused channel is given with a real one
-// (it needs a keyed track, whose channels are built by the track editors of the engine).
+// HasChannelNamed, the function of the .cpp which tells SelectChannels whether a name is a channel of a section, is also covered here,
+// through its wrapper CallHasChannelNamed.
 
 namespace Odyssey
 {
@@ -259,6 +266,106 @@ TestEposLibraryBScriptError( FAutomationTestBase& Test, const FTestEposLibraryBS
         Test.TestEqual( TEXT( "The error raised to the script by the refused call tells why it is refused" ), ScriptErrors.Errors[0], FString( Message ) );
     }
 }
+
+/**
+ * A shot played by a Sequencer of the kind FTestSpawningSequencer, holding channels for the functions of the library which take a channel:
+ *
+ *   Shot (48 frames):
+ *     - the binding of a camera, with a transform track displayed as "TestTransformTrack";
+ *     - one section without start nor end in this track, with all the channels of a transform section:
+ *         - the channels of the location, of the rotation and of the scale, each in the node of its group: "Location.X" is in the node of the location;
+ *         - the channel "Weight", which has no group: it is directly in the node of the track.
+ *
+ * OtherShot is not played by the Sequencer: it holds the same track and the same section, which belong to another sequence than the focused one.
+ * Everything is added before the Sequencer is opened.
+ */
+struct FTestEposLibraryBChannelShot
+{
+    FTestEposLibraryBChannelShot()
+    {
+        Shot = Sequences.CreateShot( ETestSequenceKind::Transient, 48 );
+        OtherShot = Sequences.CreateShot( ETestSequenceKind::Transient, 48 );
+
+        ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+        if( !Camera )
+        {
+            return;
+        }
+
+        const FGuid Guid = PossessTestActor( *Shot, *Camera );
+        TransformSection = AddTransformSection( *Shot->GetMovieScene(), Guid );
+
+        UMovieScene* OtherMovieScene = OtherShot->GetMovieScene();
+        const FGuid OtherGuid = OtherMovieScene->AddPossessable( TEXT( "OtherBinding" ), AActor::StaticClass() );
+        OtherTransformSection = AddTransformSection( *OtherMovieScene, OtherGuid );
+
+        if( !TransformSection || !OtherTransformSection )
+        {
+            return;
+        }
+
+        TestSequencer = MakeUnique<FTestSpawningSequencer>( Shot );
+    }
+
+    FTestEposLibraryBChannelShot( const FTestEposLibraryBChannelShot& ) = delete;
+    FTestEposLibraryBChannelShot& operator=( const FTestEposLibraryBChannelShot& ) = delete;
+
+    /** Return whether the transform sections of the two shots are created and the Sequencer is opened on Shot. */
+    bool IsBuilt() const
+    {
+        return TestSequencer.IsValid() && TestSequencer->Sequencer.IsValid() && TestSequencer->Sequencer->GetFocusedMovieSceneSequence() == Shot;
+    }
+
+private:
+    /**
+     * Give to a binding a transform track displayed as "TestTransformTrack", with one section without start nor end holding all the channels, the weight included.
+     *
+     * @return  The section, or null if it is not created.
+     */
+    static UMovieScene3DTransformSection* AddTransformSection( UMovieScene& MovieScene, const FGuid& Guid )
+    {
+        UMovieScene3DTransformTrack* Track = MovieScene.AddTrack<UMovieScene3DTransformTrack>( Guid );
+        if( !Track )
+        {
+            return nullptr;
+        }
+
+        Track->SetDisplayName( FText::FromString( TEXT( "TestTransformTrack" ) ) );
+
+        UMovieScene3DTransformSection* Section = Cast<UMovieScene3DTransformSection>( Track->CreateNewSection() );
+        if( !Section )
+        {
+            return nullptr;
+        }
+
+        // The weight is not one of the channels of a new section: it is the only channel put directly in the node of the track
+        Section->SetMask( FMovieSceneTransformMask( EMovieSceneTransformChannel::All ) );
+        Section->SetRange( TRange<FFrameNumber>::All() );
+        Track->AddSection( *Section );
+
+        return Section;
+    }
+
+public:
+    FTestSequences Sequences;
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+
+    /** The shot the Sequencer is opened on. */
+    UShotSequence* Shot = nullptr;
+
+    /** A shot the Sequencer does not play. */
+    UShotSequence* OtherShot = nullptr;
+
+    /** The section of the transform track of Shot, or null if it is not created. */
+    UMovieScene3DTransformSection* TransformSection = nullptr;
+
+    /** The section of the transform track of OtherShot, or null if it is not created. */
+    UMovieScene3DTransformSection* OtherTransformSection = nullptr;
+
+    /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
+    TUniquePtr<FTestSpawningSequencer> TestSequencer;
+};
 
 } // namespace SequenceEditorTests
 } // namespace Epos
@@ -1381,6 +1488,177 @@ FEposSequenceEditorEposLibraryBForceUpdateNotifiesAnImmediateRefreshTest::RunTes
     TestSequencer.Sequencer->OnMovieSceneDataChanged().Remove( Handle );
 
     TestTrue( TEXT( "The Sequencer notifies an immediate refresh of everything once the update is forced" ), NotifiedChanges.Contains( EMovieSceneDataChangeType::RefreshAllImmediately ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryBHasChannelNamedFindsAChannelOfTheSectionByItsNameTest, "Odyssey.Epos.SequenceEditor.EposLibrary.HasChannelNamedFindsAChannelOfTheSectionByItsName", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryBHasChannelNamedFindsAChannelOfTheSectionByItsNameTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEposLibraryBChannelShot TestShot;
+    if( !TestShot.IsBuilt() )
+    {
+        AddError( TEXT( "The shot holding the channels is not built: the test cannot run" ) );
+        return true;
+    }
+
+    const bool bFound = CallHasChannelNamed( *TestShot.TestSequencer->Sequencer, TestShot.TransformSection, TEXT( "Location.X" ) );
+
+    TestTrue( TEXT( "The name of a channel of a transform section of the focused shot, Location.X, is found on this section" ), bFound );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryBHasChannelNamedFindsTheNodeHoldingAChannelByItsLabelTest, "Odyssey.Epos.SequenceEditor.EposLibrary.HasChannelNamedFindsTheNodeHoldingAChannelByItsLabel", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryBHasChannelNamedFindsTheNodeHoldingAChannelByItsLabelTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEposLibraryBChannelShot TestShot;
+    if( !TestShot.IsBuilt() )
+    {
+        AddError( TEXT( "The shot holding the channels is not built: the test cannot run" ) );
+        return true;
+    }
+
+    // The node of the track holds the channel of the weight: its label is the name the track is displayed with
+    const bool bFound = CallHasChannelNamed( *TestShot.TestSequencer->Sequencer, TestShot.TransformSection, TEXT( "TestTransformTrack" ) );
+
+    TestTrue( TEXT( "The label of the node of the track, which holds the channel of the weight, is found on the section of this track" ), bFound );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryBHasChannelNamedFindsNothingForANameWhichIsNoChannelOfTheSectionTest, "Odyssey.Epos.SequenceEditor.EposLibrary.HasChannelNamedFindsNothingForANameWhichIsNoChannelOfTheSection", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryBHasChannelNamedFindsNothingForANameWhichIsNoChannelOfTheSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEposLibraryBChannelShot TestShot;
+    if( !TestShot.IsBuilt() )
+    {
+        AddError( TEXT( "The shot holding the channels is not built: the test cannot run" ) );
+        return true;
+    }
+
+    const bool bFound = CallHasChannelNamed( *TestShot.TestSequencer->Sequencer, TestShot.TransformSection, TEXT( "TestChannel" ) );
+
+    TestFalse( TEXT( "A name which is neither a channel of the transform section nor the label of a node holding one is not found on this section" ), bFound );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryBHasChannelNamedFindsNothingOnASectionOfAnotherSequenceTest, "Odyssey.Epos.SequenceEditor.EposLibrary.HasChannelNamedFindsNothingOnASectionOfAnotherSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryBHasChannelNamedFindsNothingOnASectionOfAnotherSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEposLibraryBChannelShot TestShot;
+    if( !TestShot.IsBuilt() )
+    {
+        AddError( TEXT( "The shot holding the channels is not built: the test cannot run" ) );
+        return true;
+    }
+
+    const bool bFound = CallHasChannelNamed( *TestShot.TestSequencer->Sequencer, TestShot.OtherTransformSection, TEXT( "Location.X" ) );
+
+    TestFalse( TEXT( "The name of a channel of a transform section, Location.X, is not found on the section of a shot which is not played by the Sequencer" ), bFound );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryBSelectChannelsSelectsAChannelOfTheFocusedSequenceTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SelectChannelsSelectsAChannelOfTheFocusedSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryBSelectChannelsSelectsAChannelOfTheFocusedSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEposLibraryBChannelShot TestShot;
+    if( !TestShot.IsBuilt() )
+    {
+        AddError( TEXT( "The shot holding the channels is not built: the test cannot run" ) );
+        return true;
+    }
+
+    UEposSequenceEditorBlueprintLibrary::SelectChannels( { FSequencerChannelProxy( TEXT( "Location.X" ), TestShot.TransformSection ) } );
+
+    const TArray<FSequencerChannelProxy> SelectedChannels = UEposSequenceEditorBlueprintLibrary::GetSelectedChannels();
+    if( TestEqual( TEXT( "1 channel is selected once the channel Location.X of the transform section of the focused shot is selected" ), SelectedChannels.Num(), 1 ) )
+    {
+        TestEqual( TEXT( "The selected channel is the one of the name given" ), SelectedChannels[0].ChannelName.ToString(), FString( TEXT( "Location.X" ) ) );
+        TestTrue( TEXT( "The selected channel is given with the transform section as its section" ), SelectedChannels[0].Section.Get() == TestShot.TransformSection );
+    }
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryBSelectChannelsSelectsNothingWhenASectionIsOfAnotherSequenceTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SelectChannelsSelectsNothingWhenASectionIsOfAnotherSequence", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryBSelectChannelsSelectsNothingWhenASectionIsOfAnotherSequenceTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEposLibraryBChannelShot TestShot;
+    if( !TestShot.IsBuilt() )
+    {
+        AddError( TEXT( "The shot holding the channels is not built: the test cannot run" ) );
+        return true;
+    }
+
+    // The error raised by the refused call is checked by SelectChannelsRaisesAnErrorWhenASectionIsOfAnotherSequence
+    FTestEposLibraryBScriptErrors ScriptErrors;
+    UEposSequenceEditorBlueprintLibrary::SelectChannels( { FSequencerChannelProxy( TEXT( "Location.X" ), TestShot.TransformSection ), FSequencerChannelProxy( TEXT( "Location.X" ), TestShot.OtherTransformSection ) } );
+
+    TestEqual( TEXT( "No channel is selected, not even the one of the focused shot, once a channel of a shot which is not played is given with it" ), UEposSequenceEditorBlueprintLibrary::GetSelectedChannels().Num(), 0 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorEposLibraryBSelectChannelsSelectsNothingWhenANameIsNoChannelOfItsSectionTest, "Odyssey.Epos.SequenceEditor.EposLibrary.SelectChannelsSelectsNothingWhenANameIsNoChannelOfItsSection", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorEposLibraryBSelectChannelsSelectsNothingWhenANameIsNoChannelOfItsSectionTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestEposLibraryBChannelShot TestShot;
+    if( !TestShot.IsBuilt() )
+    {
+        AddError( TEXT( "The shot holding the channels is not built: the test cannot run" ) );
+        return true;
+    }
+
+    // The error raised by the refused call is checked by SelectChannelsRaisesAnErrorWhenANameIsNoChannelOfItsSection
+    FTestEposLibraryBScriptErrors ScriptErrors;
+    UEposSequenceEditorBlueprintLibrary::SelectChannels( { FSequencerChannelProxy( TEXT( "Location.X" ), TestShot.TransformSection ), FSequencerChannelProxy( TEXT( "TestChannel" ), TestShot.TransformSection ) } );
+
+    TestEqual( TEXT( "No channel is selected, not even the existing one, once a name which is no channel of the section is given with it" ), UEposSequenceEditorBlueprintLibrary::GetSelectedChannels().Num(), 0 );
 
     return true;
 }

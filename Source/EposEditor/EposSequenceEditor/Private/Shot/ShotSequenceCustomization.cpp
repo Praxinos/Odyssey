@@ -1493,3 +1493,26 @@ FShotSequenceCustomization::OnSequencerActorsDrop( const TArray<TWeakObjectPtr<A
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TArray<FGuid>
+CallShotGetSelectedOrAllAnimationBindings( TSharedPtr<ISequencer> Sequencer )
+{
+    return ::GetSelectedOrAllAnimationBindings( Sequencer );
+}
+
+TArray<FGuid>
+CallShotGetSelectedOrAllAttachedAnimationBindings( TSharedPtr<ISequencer> Sequencer )
+{
+    return ::GetSelectedOrAllAttachedAnimationBindings( Sequencer );
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS
