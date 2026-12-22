@@ -28,9 +28,6 @@ public:
     /** Virtual destructor. */
     virtual ~FKeyThumbnailSection();
 
-    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
-    class FTest;
-
 protected:
     /** Called to force a redraw of this section's thumbnails */
     void RedrawThumbnails();
@@ -56,4 +53,8 @@ protected:
         This list replace the original one inside FThumbnailSection
     */
     FTrackEditorKeyThumbnailCache KeyThumbnailCache;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

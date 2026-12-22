@@ -37,9 +37,6 @@ public:
     /** Virtual destructor. */
     virtual ~FCinematicBoardSection();
 
-    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
-    class FTest;
-
 public:
     SLATEDRIVER_IDS_BEGIN( FCinematicBoardSection )
         /** The content of the section in the track area, the key being the section: Section:<name of the section object>. */
@@ -247,4 +244,8 @@ private:
 
     /** Cached section data */
     FViewCachedState mViewCacheState;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

@@ -44,9 +44,6 @@ public:
      */
     static TSharedRef<ISequencerTrackEditor> CreateTrackEditor(TSharedRef<ISequencer> InSequencer);
 
-    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
-    class FTest;
-
 public:
     SLATEDRIVER_IDS_BEGIN( FNoteTrackEditor )
         /** The 'Note' button of the row of a note track, opening the menu which adds a note, the key being the track: Track:<name of the track object>. */
@@ -110,4 +107,8 @@ private:
 
     /** Attached Note asset enter pressed */
     void OnAttachedNoteEnterPressed( const TArray<FAssetData>& AssetData, TArray<FGuid> ObjectBindings );
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

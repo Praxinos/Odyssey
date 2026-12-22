@@ -36,9 +36,6 @@ public:
 
     virtual FReply OnMouseButtonDoubleClick( const FGeometry& InMyGeometry, const FPointerEvent& InMouseEvent ) override;
 
-    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
-    class FTest;
-
 protected:
     FText           GetNoteText() const;
     void            OnNoteTextCommited( const FText& iText, ETextCommit::Type CommitType );
@@ -52,4 +49,8 @@ private:
     TSharedPtr<SInlineEditableTextBlock> mNoteTextWidget;
 
     EVisibility mOptionalWidgetsVisibility = EVisibility::Collapsed; // By default Collapsed, it's ok as we manage only 1 toolbar and that's we want
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

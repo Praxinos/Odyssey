@@ -51,9 +51,6 @@ public:
      */
     static TSharedRef<ISequencerTrackEditor> CreateTrackEditor(TSharedRef<ISequencer> OwningSequencer);
 
-    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
-    class FTest;
-
 public:
     SLATEDRIVER_IDS_BEGIN( FSingleCameraCutTrackEditor )
         /** The 'Camera' button of the row of the camera cut track, opening the menu which chooses the camera of the cut. */
@@ -134,4 +131,8 @@ private:
 
     /** A binding ID picker that allows us to create a new section from an existing binding */
     TSharedPtr<FTrackEditorBindingIDPicker> BindingIDPicker;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };
