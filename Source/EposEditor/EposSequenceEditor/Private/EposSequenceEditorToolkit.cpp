@@ -411,3 +411,20 @@ void FEposSequenceEditorToolkit::OnSequencerReceivedFocus()
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+const TArray<FEposSequenceEditorToolkit*>&
+GetOpenToolkits()
+{
+    return ::sgOpenToolkits;
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

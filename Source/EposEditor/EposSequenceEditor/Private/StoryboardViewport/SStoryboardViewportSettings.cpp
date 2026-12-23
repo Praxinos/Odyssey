@@ -4,6 +4,7 @@
 #include "StoryboardViewport/SStoryboardViewportSettings.h"
 
 #include "EditorStyleSet.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Framework/MultiBox/MultiBoxExtender.h"
 #include "Styling/SlateTypes.h"
@@ -31,6 +32,7 @@ SStoryboardViewportSettings::Construct(const FArguments& InArgs)
     ChildSlot
     [
         SNew(SComboButton)
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ComboButton ) )
         .ButtonStyle(FAppStyle::Get(), "EditorViewportToolBar.Button")
         .ForegroundColor(FSlateColor::UseStyle())
         .OnGetMenuContent_Static(&SStoryboardViewportSettings::GetMenuContent)
@@ -217,7 +219,8 @@ SStoryboardViewportSettings::GetMenuContent()
 
     //-
 
-    TSharedPtr<SBox> boxWidget = SNew(SBox);
+    TSharedPtr<SBox> boxWidget = SNew(SBox)
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::CameraBoundsColorBox ) );
 
     boxWidget->SetContent(
         SNew(SColorBlock)

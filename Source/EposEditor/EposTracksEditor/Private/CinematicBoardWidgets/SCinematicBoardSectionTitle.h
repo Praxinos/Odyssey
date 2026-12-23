@@ -5,6 +5,8 @@
 
 #include "Widgets/SCompoundWidget.h"
 
+#include "OdysseySlateDriverIds.h"
+
 //---
 
 class FCinematicBoardSection;
@@ -18,6 +20,11 @@ public:
         {}
         SLATE_ATTRIBUTE( EVisibility, OptionalWidgetsVisibility )
     SLATE_END_ARGS()
+
+    SLATEDRIVER_IDS_BEGIN( SCinematicBoardSectionTitle )
+        /** The text of the name of the section, edited in place. */
+        SLATEDRIVER_ID( Name )
+    SLATEDRIVER_IDS_END()
 
     // Construct the widget
     void Construct( const FArguments& InArgs, TSharedRef<FCinematicBoardSection> iBoardSection );

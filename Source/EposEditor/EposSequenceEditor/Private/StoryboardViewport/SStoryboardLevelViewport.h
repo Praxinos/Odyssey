@@ -15,6 +15,7 @@
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Subsystems/PanelExtensionSubsystem.h"
 
+#include "OdysseySlateDriverIds.h"
 #include "StoryboardViewport/StoryboardVisibleArea.h"
 #include "StoryboardViewport/StoryboardViewportZoomController.h"
 #include "Tools/EposSequenceTools.h"
@@ -87,6 +88,10 @@ private:
     FStoryboardVisibleArea CachedVisibleArea;
     FStoryboardVisibleArea CachedZoomedVisibleArea;
     FStoryboardViewportZoomController mZoomController;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };
 
 /** struct containing UI data - populated once per frame */
@@ -137,6 +142,40 @@ class SStoryboardLevelViewport
 {
 public:
     virtual ~SStoryboardLevelViewport();
+
+public:
+    SLATEDRIVER_IDS_BEGIN( SStoryboardLevelViewport )
+        /** The spin box of the current time of the focused sequence, on the left of the playback controls. */
+        SLATEDRIVER_ID( TimeBox )
+        /** The toggle button locking the viewport to the camera view, in the row of the actor controls. */
+        SLATEDRIVER_ID( CameraViewLockCheckBox )
+        /** The box of the controls under the 3D scene (sequence infos and actor controls), only shown with a Sequencer. */
+        SLATEDRIVER_ID( ViewportControls )
+        /** The row of the sequence infos (sequence, camera, selected animations, filmback, time), under the 3D scene. */
+        SLATEDRIVER_ID( SequenceInfos )
+        /** The switcher of the actor controls (distance of the actor to move, or focal length of the camera), under the sequence infos. */
+        SLATEDRIVER_ID( ActorControls )
+        /** The spin box of the distance between the actor to move and its camera. */
+        SLATEDRIVER_ID( ActorDistanceBox )
+        /** The button fitting the actor to the camera view, in the row of the distance of the actor. */
+        SLATEDRIVER_ID( ActorDistanceFitButton )
+        /** The spin box of the focal length of the camera. */
+        SLATEDRIVER_ID( FocalLengthBox )
+        /** The button fitting the actor to the camera view, in the row of the focal length. */
+        SLATEDRIVER_ID( FocalLengthFitButton )
+        /** The list of the notes of the current frame drawn over the 3D scene. */
+        SLATEDRIVER_ID( NotesAsOverlay )
+        /** The list of the notes of the current frame shown under the 3D scene. */
+        SLATEDRIVER_ID( NotesInViewport )
+        /** The playback track (transport range) under the viewport. */
+        SLATEDRIVER_ID( TransportRange )
+        /** The box of the playback controls (time box and transport buttons) under the playback track. */
+        SLATEDRIVER_ID( PlaybackControls )
+        /** The spin box of the rotation of the viewport, in its tool bar. */
+        SLATEDRIVER_ID( RotationBox )
+        /** The spin box of the zoom of the viewport, in its tool bar. */
+        SLATEDRIVER_ID( ZoomBox )
+    SLATEDRIVER_IDS_END()
 
 public:
 
@@ -391,4 +430,8 @@ private:
     TSharedPtr<SScrollBar> mVerticalScrollBar;
     TSharedPtr<SScrollBar> mHorizontalScrollBar;
     bool mNeedUpdateScrollbars = true;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

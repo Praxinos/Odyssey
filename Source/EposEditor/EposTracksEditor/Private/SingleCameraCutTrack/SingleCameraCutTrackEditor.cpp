@@ -19,6 +19,7 @@
 #include "ActorTreeItem.h"
 #include "Application/ThrottleManager.h"
 #include "Editor.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "GameFramework/WorldSettings.h"
 #include "LevelEditorViewport.h"
@@ -203,10 +204,13 @@ TSharedPtr<SWidget> FSingleCameraCutTrackEditor::BuildOutlinerColumnWidget( cons
 
     if( ColumnName == FCommonOutlinerNames::Add )
     {
-        return UE::Sequencer::MakeAddButton(
+        TSharedRef<SWidget> AddButton = UE::Sequencer::MakeAddButton(
             LOCTEXT( "SingleCameraCutText", "Camera" ),
             FOnGetContent::CreateSP( this, &FSingleCameraCutTrackEditor::HandleAddSingleCameraCutComboButtonGetMenuContent ),
             Params.ViewModel );
+        AddButton->AddMetadata( FDriverMetaData::Id( FSlateDriverId::AddButton ) );
+
+        return AddButton;
     }
 
     bool bAddCameraLock = false;
@@ -235,6 +239,7 @@ TSharedPtr<SWidget> FSingleCameraCutTrackEditor::BuildOutlinerColumnWidget( cons
             .IsChecked( this, &FSingleCameraCutTrackEditor::IsCameraLocked )
             .OnCheckStateChanged( this, &FSingleCameraCutTrackEditor::OnLockCameraClicked )
             .ToolTipText( this, &FSingleCameraCutTrackEditor::GetLockCameraToolTip )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::LockButton ) )
             [
                 SNew( SImage )
                     .Image( FAppStyle::GetBrush( "Sequencer.Outliner.CameraLock" ) )

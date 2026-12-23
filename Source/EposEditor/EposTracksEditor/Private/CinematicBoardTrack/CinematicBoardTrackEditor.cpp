@@ -23,6 +23,7 @@
 #include "FCPXML/FCPXMLMovieSceneTranslator.h"
 #include "Factories/Factory.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "GameFramework/Actor.h"
@@ -182,10 +183,13 @@ FCinematicBoardTrackEditor::BuildOutlinerColumnWidget( const FBuildColumnWidgetP
 
     if( ColumnName == FCommonOutlinerNames::Add )
     {
-        return UE::Sequencer::MakeAddButton(
+        TSharedRef<SWidget> AddButton = UE::Sequencer::MakeAddButton(
             LOCTEXT( "CreateBoardShotText", "Shot/Board" ),
             FOnGetContent::CreateSP( this, &FCinematicBoardTrackEditor::HandleAddSubSequenceComboButtonGetMenuContent, Params.ViewModel.AsWeak() ),
             Params.ViewModel );
+        AddButton->AddMetadata( FDriverMetaData::Id( FSlateDriverId::AddButton ) );
+
+        return AddButton;
     }
 
     // Only show camera lock on track-level models, not on rows or layers
@@ -218,6 +222,7 @@ FCinematicBoardTrackEditor::BuildOutlinerColumnWidget( const FBuildColumnWidgetP
                 .IsChecked( this, &FCinematicBoardTrackEditor::AreBoardsLocked )
                 .OnCheckStateChanged( this, &FCinematicBoardTrackEditor::OnLockBoardsClicked )
                 .ToolTipText( this, &FCinematicBoardTrackEditor::GetLockBoardsToolTip )
+                .AddMetaData( FDriverMetaData::Id( FSlateDriverId::LockButton ) )
                 [
                     SNew( SImage )
                         .Image( FAppStyle::GetBrush( "Sequencer.Outliner.CameraLock" ) )

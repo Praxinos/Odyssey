@@ -2010,3 +2010,26 @@ void UEposSequenceEditorBlueprintLibrary::SetLockBoardInnerCameraCutToViewport(b
         Sequencer->ForceEvaluate();
     }
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TWeakPtr<ISequencer>&
+GetBlueprintLibraryCurrentSequencer()
+{
+    return ::CurrentSequencer;
+}
+
+bool
+CallHasChannelNamed( ISequencer& Sequencer, const UMovieSceneSection* Section, FName Name )
+{
+    return ::HasChannelNamed( Sequencer, Section, Name );
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

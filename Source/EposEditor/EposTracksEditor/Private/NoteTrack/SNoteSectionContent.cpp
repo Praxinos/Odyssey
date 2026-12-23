@@ -5,6 +5,7 @@
 
 #include "Brushes/SlateColorBrush.h"
 #include "Editor.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Subsystems/AssetEditorSubsystem.h"
 #include "Widgets/Text/SInlineEditableTextBlock.h"
 
@@ -60,6 +61,7 @@ SNoteSectionContent::Construct( const FArguments& InArgs, TSharedRef<FNoteSectio
 
     TSharedRef< SWidget > left_toolbar = LeftToolbarBuilder.MakeWidget();
     left_toolbar->SetVisibility( MakeAttributeSP( this, &SNoteSectionContent::OptionalWidgetsVisibility ) );
+    left_toolbar->AddMetadata( FDriverMetaData::Id( FSlateDriverId::ToolBar ) );
 
     //---
 
@@ -126,6 +128,7 @@ SNoteSectionContent::Construct( const FArguments& InArgs, TSharedRef<FNoteSectio
                 .ShadowColorAndOpacity_Lambda( GetShadowColor )
                 .ShadowOffset_Lambda( GetShadowOffset )
                 .OnTextCommitted( this, &SNoteSectionContent::OnNoteTextCommited )
+                .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Text ) )
             ]
         ]
     ];

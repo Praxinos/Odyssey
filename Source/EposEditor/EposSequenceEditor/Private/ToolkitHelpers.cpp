@@ -624,3 +624,20 @@ ToolkitHelpers::HandleOnSelectionChangedSections( TArray<UMovieSceneSection*> iS
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+FTransform
+CallGetTransformOrigin( TSharedPtr<ISequencer> Sequencer )
+{
+    return ::GetTransformOrigin( Sequencer );
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

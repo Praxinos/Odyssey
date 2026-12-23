@@ -47,6 +47,10 @@ private:
     bool IgnoreLockChangedDelegate = false;
 
     FDelegateHandle ViewportClientListChangedHandle;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };
 
 #undef ODYSSEY_API

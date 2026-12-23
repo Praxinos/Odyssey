@@ -8,6 +8,7 @@
 #include "EditorModeManager.h"
 #include "Evaluation/MovieSceneEvaluationTemplateInstance.h"
 #include "Framework/Docking/TabManager.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "ILevelEditor.h"
 #include "LevelEditor.h"
@@ -1077,6 +1078,7 @@ FBoardSequenceCustomization::ExtendSequencerToolbar( FToolBarBuilder& ToolbarBui
     ToolbarBuilder.AddSeparator();
 
     ToolbarBuilder.AddWidget( SNew( SInfoBar )
+                              .AddMetaData( FDriverMetaData::Id( FSlateDriverId::InfoBar ) )
                               .Padding( FMargin( 10.f, 3.f ) ) // To simulate a space with the previous separator
                               .Text_Raw( this, &FBoardSequenceCustomization::CreateInfoText )
                               .ToolTipText( LOCTEXT( "infobar-tooltip", "Double-click on the infobar to open its pattern settings" ) )
@@ -1930,3 +1932,32 @@ FBoardSequenceCustomization::OnSequencerActorsDrop( const TArray<TWeakObjectPtr<
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TArray<FGuid>
+CallBoardGetSelectedOrAllAnimationBindings( TSharedPtr<ISequencer> Sequencer )
+{
+    return ::GetSelectedOrAllAnimationBindings( Sequencer );
+}
+
+TArray<FGuid>
+CallBoardGetSelectedOrAllAttachedAnimationBindings( TSharedPtr<ISequencer> Sequencer )
+{
+    return ::GetSelectedOrAllAttachedAnimationBindings( Sequencer );
+}
+
+const FText&
+CallBoardGetLighttableWarning()
+{
+    return ::GetLighttableWarning();
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

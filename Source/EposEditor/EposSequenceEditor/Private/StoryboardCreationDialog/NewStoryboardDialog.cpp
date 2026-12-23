@@ -133,6 +133,10 @@ private:
 
     FString                             mImageSequenceImportErrorMessage;
     FImportImageSequenceStruct          mImageSequenceStruct;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };
 
 void
@@ -872,3 +876,64 @@ NewStoryboardDialog::OpenImportImageSequenceDialog( const TSharedRef<FTabManager
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_NewStoryboardSettings.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TSharedRef<SNewStoryboardSettings>
+MakeNewStoryboardCreationSettings( TSharedPtr<SWindow> ParentWindow )
+{
+    return SNew( SNewStoryboardSettings, EDialogType::kCreation )
+        .ParentWindow( ParentWindow );
+}
+
+TSharedRef<SWidget>
+AsWidget( const TSharedRef<SNewStoryboardSettings>& Settings )
+{
+    return Settings;
+}
+
+int32
+CallNewStoryboardSettingsGetActiveTabIndex( const SNewStoryboardSettings& Settings )
+{
+    return SNewStoryboardSettings::FTest::GetActiveTabIndex( Settings );
+}
+
+FText
+CallNewStoryboardSettingsGetFullPath( const SNewStoryboardSettings& Settings )
+{
+    return SNewStoryboardSettings::FTest::GetFullPath( Settings );
+}
+
+FText
+CallNewStoryboardSettingsGetErrorText( const SNewStoryboardSettings& Settings )
+{
+    return SNewStoryboardSettings::FTest::GetErrorText( Settings );
+}
+
+FText
+CallNewStoryboardSettingsGetWarningText( const SNewStoryboardSettings& Settings )
+{
+    return SNewStoryboardSettings::FTest::GetWarningText( Settings );
+}
+
+bool
+CallNewStoryboardSettingsCanCreateStoryboard( const SNewStoryboardSettings& Settings )
+{
+    return SNewStoryboardSettings::FTest::CanCreateStoryboard( Settings );
+}
+
+FReply
+CallNewStoryboardSettingsOnCreateStoryboard( SNewStoryboardSettings& Settings )
+{
+    return SNewStoryboardSettings::FTest::OnCreateStoryboard( Settings );
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

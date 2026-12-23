@@ -14,6 +14,7 @@
 #include "TrackEditors/SubTrackEditor.h"
 
 #include "ArrangeSectionsType.h"
+#include "OdysseySlateDriverIds.h"
 
 class AActor;
 struct FAssetData;
@@ -51,6 +52,14 @@ public:
 
     UE_DEPRECATED( 5.5, "Use FCameraCutPlaybackCapability::LastViewTargetCamera instead." )
     TWeakObjectPtr<AActor> GetBoardCamera() const;
+
+public:
+    SLATEDRIVER_IDS_BEGIN( FCinematicBoardTrackEditor )
+        /** The 'Shot/Board' button of the row of the board track, opening the menu which adds a shot or a board. */
+        SLATEDRIVER_ID( AddButton )
+        /** The button of the row of the board track locking the viewport to the boards. */
+        SLATEDRIVER_ID( LockButton )
+    SLATEDRIVER_IDS_END()
 
 public:
 
@@ -187,4 +196,8 @@ private:
 
     /** The Thumbnail pool which draws all the viewport thumbnails for the board track. */
     TSharedPtr<FTrackEditorThumbnailPool> mThumbnailPool;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

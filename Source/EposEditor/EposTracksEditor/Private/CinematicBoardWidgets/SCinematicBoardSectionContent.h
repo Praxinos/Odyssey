@@ -5,6 +5,8 @@
 
 #include "Widgets/SCompoundWidget.h"
 
+#include "OdysseySlateDriverIds.h"
+
 //---
 
 class FCinematicBoardSection;
@@ -22,6 +24,19 @@ public:
         //SLATE_EVENT(FOnDragLeave, OnDragLeave)
         //SLATE_EVENT(FOnDragDetected, OnDragDetected)
     SLATE_END_ARGS()
+
+    SLATEDRIVER_IDS_BEGIN( SCinematicBoardSectionContent )
+        /** The title of the section: the name of its board or shot. */
+        SLATEDRIVER_ID( Title )
+        /** The area of the keys of the camera of the shot of the section. */
+        SLATEDRIVER_ID( Camera )
+        /** The area of the thumbnails of the section. */
+        SLATEDRIVER_ID( Thumbnails )
+        /** The list of the notes of the sequence of the section. */
+        SLATEDRIVER_ID( Notes )
+        /** The areas of the animations of the shot of the section. */
+        SLATEDRIVER_ID( Animations )
+    SLATEDRIVER_IDS_END()
 
     // Construct the widget
     void Construct(const FArguments& InArgs, TSharedRef<FCinematicBoardSection> iBoardSection);

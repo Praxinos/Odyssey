@@ -4,6 +4,7 @@
 #include "CinematicBoardWidgets/SCinematicBoardSectionTitle.h"
 
 #include "Brushes/SlateColorBrush.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Widgets/Layout/SSpacer.h"
 #include "Widgets/Text/SInlineEditableTextBlock.h"
 
@@ -67,6 +68,7 @@ SCinematicBoardSectionTitle::Construct( const FArguments& InArgs, TSharedRef<FCi
                 .ColorAndOpacity( this, &SCinematicBoardSectionTitle::HandleTitleTextColor )
                 .ShadowOffset( FVector2D( 1, 1 ) )
                 .OnTextCommitted( mBoardSection.Pin().ToSharedRef(), &FCinematicBoardSection::HandleThumbnailTextBlockTextCommitted )
+                .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Name ) )
             ]
             + SHorizontalBox::Slot()
             .FillWidth( .5f )

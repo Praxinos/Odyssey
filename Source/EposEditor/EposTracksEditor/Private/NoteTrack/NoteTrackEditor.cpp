@@ -17,6 +17,7 @@
 #include "Widgets/Text/SMultiLineEditableText.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Framework/MetaData/DriverMetaData.h"
 
 #include "CinematicBoardTrack/MovieSceneCinematicBoardTrack.h"
 #include "EposTracksEditorCommands.h"
@@ -249,6 +250,15 @@ FNoteTrackEditor::MakeSectionInterface( UMovieSceneSection& SectionObject, UMovi
 TSharedPtr<SWidget>
 FNoteTrackEditor::BuildOutlinerEditWidget( const FGuid& ObjectBinding, UMovieSceneTrack* Track, const FBuildEditWidgetParams& Params ) //override
 {
+    TSharedRef<SWidget> AddButton = FSequencerUtilities::MakeAddButton( LOCTEXT( "NoteText", "Note" ),
+                                                                        FOnGetContent::CreateSP( this, &FNoteTrackEditor::BuildNoteSubMenu,
+                                                                                                 FOnAssetSelected::CreateRaw( this, &FNoteTrackEditor::OnNoteAssetSelected, Track ),
+                                                                                                 FOnAssetEnterPressed::CreateRaw( this, &FNoteTrackEditor::OnNoteAssetEnterPressed, Track ),
+                                                                                                 FOnTextCommitted::CreateRaw( this, &FNoteTrackEditor::OnNoteTextCommited, Track ) ),
+                                                                        Params.NodeIsHovered,
+                                                                        GetSequencer() );
+    AddButton->AddMetadata( FDriverMetaData::Id( FSlateDriverId::AddButton( TEXT( "Track" ), Track ? Track->GetFName() : FName() ) ) );
+
     // Create a container edit box
     return SNew( SHorizontalBox )
 
@@ -257,13 +267,7 @@ FNoteTrackEditor::BuildOutlinerEditWidget( const FGuid& ObjectBinding, UMovieSce
         .AutoWidth()
         .VAlign( VAlign_Center )
         [
-            FSequencerUtilities::MakeAddButton( LOCTEXT( "NoteText", "Note" ),
-                                                FOnGetContent::CreateSP( this, &FNoteTrackEditor::BuildNoteSubMenu,
-                                                                         FOnAssetSelected::CreateRaw( this, &FNoteTrackEditor::OnNoteAssetSelected, Track ),
-                                                                         FOnAssetEnterPressed::CreateRaw( this, &FNoteTrackEditor::OnNoteAssetEnterPressed, Track ),
-                                                                         FOnTextCommitted::CreateRaw( this, &FNoteTrackEditor::OnNoteTextCommited, Track ) ),
-                                                Params.NodeIsHovered,
-                                                GetSequencer() )
+            AddButton
         ];
 }
 
@@ -488,6 +492,7 @@ FNoteTrackEditor::BuildNoteSubMenu( FOnAssetSelected OnAssetSelected, FOnAssetEn
             SAssignNew( text, SMultiLineEditableTextBox )
             .ModiferKeyForNewLine( EModifierKey::Shift )
             .OnTextCommitted( OnTextCommited )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::NewNoteTextBox ) )
         ];
 
     // Same as in D:\Epic Games\UE_4.27\Engine\Source\Editor\ContentBrowser\Private\SAssetPicker.cpp

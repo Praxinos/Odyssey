@@ -87,6 +87,7 @@ public class EposTracksEditor : ModuleRules
                 "OdysseyAnimationTracks",
                 "OdysseyLayerStack",
                 "OdysseyRendering",
+                "OdysseyCore",
 
                 // [EDITOR]
                 // [EDITOR] custom engine dependencies
@@ -100,6 +101,7 @@ public class EposTracksEditor : ModuleRules
                 "MaterialEditor",
                 "EditorScriptingUtilities",
                 "LevelEditor",
+                "LevelSequenceEditor", // Tests of the tools: spawn register of the test Sequencer
                 // [EDITOR] custom plugin dependencies
                 "EposNamingConvention",
                 "OdysseyAnimationEditor",

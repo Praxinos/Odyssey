@@ -6,6 +6,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "SequencerSectionPainter.h"
 #include "EditorStyleSet.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "ISequencerSection.h"
 #include "SequencerUtilities.h"
 
@@ -31,7 +32,8 @@ FNoteSection::~FNoteSection()
 TSharedRef<SWidget>
 FNoteSection::GenerateSectionWidget()
 {
-    return SNew( SNoteSectionContent, SharedThis( this ) );
+    return SNew( SNoteSectionContent, SharedThis( this ) )
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::Content( TEXT( "Section" ), mSection.GetFName() ) ) );
 }
 
 UMovieSceneSection*

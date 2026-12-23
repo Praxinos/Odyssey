@@ -772,3 +772,32 @@ void UEposSequenceEditorSubsystem::FixActorReferences()
 //...
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+void
+CallRaisePasteErrors( const TArray<FNotificationInfo>& PasteErrors, const TCHAR* PastedKind )
+{
+    ::RaisePasteErrors( PasteErrors, PastedKind );
+}
+
+bool
+CallContainsFolder( UMovieScene* MovieScene, const UMovieSceneFolder* Target )
+{
+    return ::ContainsFolder( MovieScene, Target );
+}
+
+bool
+CallCanPasteSectionsInto( const FMovieScenePasteSectionsParams& PasteSectionsParams )
+{
+    return ::CanPasteSectionsInto( PasteSectionsParams );
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

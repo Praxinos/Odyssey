@@ -11,6 +11,7 @@
 #include "Widgets/SWidget.h"
 
 #include "ArrangeSectionsType.h"
+#include "OdysseySlateDriverIds.h"
 
 namespace UE::Sequencer
 {
@@ -28,6 +29,12 @@ class FBoardSequenceCustomization
 public:
     virtual void RegisterSequencerCustomization( FSequencerCustomizationBuilder& ioBuilder ) override;
     virtual void UnregisterSequencerCustomization() override;
+
+public:
+    SLATEDRIVER_IDS_BEGIN( FBoardSequenceCustomization )
+        /** The info bar at the end of the tool bar of the Sequencer of a board. */
+        SLATEDRIVER_ID( InfoBar )
+    SLATEDRIVER_IDS_END()
 
 private:
     void ExtendSequencerToolbar( FToolBarBuilder& ToolbarBuilder );
@@ -119,4 +126,8 @@ private:
 
     /** Mapping of objects to their existing transform data (for comparing against new transform data) */
     TMap< TWeakObjectPtr<UObject>, FTransformData > mObjectToExistingTransform;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

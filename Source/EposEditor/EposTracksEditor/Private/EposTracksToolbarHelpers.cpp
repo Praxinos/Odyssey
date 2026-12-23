@@ -248,3 +248,30 @@ EposTracksToolbarHelpers::MakeAnimationEntries( FMenuBuilder& iMenuBuilder, TSha
 }
 
 #undef LOCTEXT_NAMESPACE
+
+//---
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposTracksEditorTestAccess_CppOnly.h"
+
+// Wrappers giving the automation tests access to the functions which exist only in this file.
+
+namespace Odyssey
+{
+namespace Epos
+{
+namespace TracksEditorTests
+{
+
+void
+CallTextCommited( const FText& NewText, ETextCommit::Type CommitType, TSharedRef<FString> CameraName, FSimpleDelegate OnTextCommit )
+{
+    ::TextCommited( NewText, CommitType, CameraName, OnTextCommit );
+}
+
+} // namespace TracksEditorTests
+} // namespace Epos
+} // namespace Odyssey
+
+#endif // WITH_DEV_AUTOMATION_TESTS

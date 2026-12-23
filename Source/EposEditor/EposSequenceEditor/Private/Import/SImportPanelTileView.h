@@ -75,4 +75,8 @@ private:
 
     // This should not be necessary, but I don't know how to access this list through the parent owner table -_-
     const TArray<TSharedPtr<FImportPanelItem>>* mListItemsSource;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

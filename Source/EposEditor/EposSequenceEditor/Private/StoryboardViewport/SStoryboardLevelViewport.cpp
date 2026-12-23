@@ -14,6 +14,7 @@
 #include "Editor.h"
 #include "EditorModes.h"
 #include "EditorStyleSet.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Engine/Selection.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
@@ -1035,6 +1036,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
             .ForegroundColor(FAppStyle::Get().GetSlateColor("SelectionColor").GetColor(FWidgetStyle()))
             [
                 SNew(SNonThrottledSpinBox<double>)
+                .AddMetaData( FDriverMetaData::Id( FSlateDriverId::TimeBox ) )
                 .TypeInterface(TypeInterfaceProxy)
                 .Style(FAppStyle::Get(), "Sequencer.HyperlinkSpinBox")
                 .Font(FAppStyle::Get().GetFontStyle("Sequencer.FixedFont"))
@@ -1113,6 +1115,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
     //---
 
     TSharedRef<SCheckBox> viewportCameraViewWidget = SNew( SCheckBox )
+        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::CameraViewLockCheckBox ) )
         .Style( FAppStyle::Get(), "ToggleButtonCheckbox" )
         .Type( ESlateCheckBoxType::ToggleButton )
         .IsChecked( this, &SStoryboardLevelViewport::AreCameraViewLocked )
@@ -1186,6 +1189,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                     + SOverlay::Slot()
                     [
                         SAssignNew( mWidgetNotesAsOverlay, SNotesAsOverlay )
+                        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::NotesAsOverlay ) )
                         .Visibility_Lambda( [=]() { return ( GetMutableDefault<UEposSequenceEditorSettings>()->NoteSettings.DisplayNoteAsOverlay /*&& SStoryboardLevelViewport::GetVisibleWidgetIndex() == 0*/ ) ? EVisibility::HitTestInvisible : EVisibility::Collapsed; } )
                         .ListItemsSource( &mNotes )
                     ]
@@ -1197,6 +1201,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                 .Padding(10.f, 0.f)
                 [
                     SAssignNew(ViewportControls, SBox)
+                    .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ViewportControls ) )
                     .Visibility(this, &SStoryboardLevelViewport::GetControlsVisibility)
                     .WidthOverride(this, &SStoryboardLevelViewport::GetDesiredViewportWidth)
                     .Padding(FMargin(0.f, 10.f, 0.f, 0.f))
@@ -1206,6 +1211,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                         + SVerticalBox::Slot()
                         [
                             SNew(SHorizontalBox)
+                            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::SequenceInfos ) )
                             .Visibility_Lambda([](){ return GetMutableDefault<UEposSequenceEditorSettings>()->ViewportSettings.DisplaySequenceInfos ? EVisibility::Visible : EVisibility::Collapsed; })
 
                             + SHorizontalBox::Slot()
@@ -1274,6 +1280,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                         .Padding(0, 5, 0, 2)
                         [
                             SNew( SWidgetSwitcher )
+                            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ActorControls ) )
                             .Visibility_Lambda([](){ return GetMutableDefault<UEposSequenceEditorSettings>()->ViewportSettings.DisplayActorControls ? EVisibility::Visible : EVisibility::Collapsed; })
                             .WidgetIndex( this, &SStoryboardLevelViewport::GetScaleVisibleWidgetIndex )
 
@@ -1296,6 +1303,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                                 .AutoWidth()
                                 [
                                     SNew( SSpinBox<float> )
+                                    .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ActorDistanceBox ) )
                                     .ToolTipText( LOCTEXT( "ActorDistanceTooltip", "Modify the distance between the selected actor and its parent camera." ) )
                                     .Justification( ETextJustify::Right )
                                     .MinDesiredWidth( 50.f )
@@ -1373,6 +1381,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                                 .AutoWidth()
                                 [
                                     SNew( SButton )
+                                    .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ActorDistanceFitButton ) )
                                     .VAlign( VAlign_Center )
                                     .OnClicked( this, &SStoryboardLevelViewport::OnFitActorToCameraView )
                                     .ToolTipText( LOCTEXT( "ActorFitToCameraViewTooltip", "Fit the actor to 100% of its parent camera view." ) )
@@ -1417,6 +1426,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                                 .AutoWidth()
                                 [
                                     SNew( SSpinBox<float> )
+                                    .AddMetaData( FDriverMetaData::Id( FSlateDriverId::FocalLengthBox ) )
                                     .ToolTipText( LOCTEXT( "CameraFocalLengthTooltip", "Modify the current focal length of the camera." ) )
                                     .Justification( ETextJustify::Right )
                                     .MinDesiredWidth( 50.f )
@@ -1466,6 +1476,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                                 .AutoWidth()
                                 [
                                     SNew( SButton )
+                                    .AddMetaData( FDriverMetaData::Id( FSlateDriverId::FocalLengthFitButton ) )
                                     .VAlign( VAlign_Center )
                                     .OnClicked( this, &SStoryboardLevelViewport::OnFitActorToCameraView )
                                     .ToolTipText( LOCTEXT( "ActorFitToCameraViewTooltip", "Fit the actor to 100% of its parent camera view." ) )
@@ -1500,6 +1511,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
         .Value( 0.1 )
         [
             SAssignNew( mWidgetNotesInViewport, SNotesInViewport )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::NotesInViewport ) )
             .Visibility_Lambda( [this]() { return ( GetMutableDefault<UEposSequenceEditorSettings>()->NoteSettings.DisplayNoteInViewport && SStoryboardLevelViewport::GetVisibleWidgetIndex() == 0 ) ? EVisibility::Visible : EVisibility::Collapsed; } )
             .ListItemsSource( &mNotes )
         ];
@@ -1587,6 +1599,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                     .Padding(5.f)
                     [
                         SAssignNew(TransportRange, SStoryboardTransportRange)
+                        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::TransportRange ) )
                         .Visibility_Lambda([](){ return GetMutableDefault<UEposSequenceEditorSettings>()->ViewportSettings.DisplayPlaybackTrack ? EVisibility::Visible : EVisibility::Collapsed; })
                     ]
 
@@ -1595,6 +1608,7 @@ void SStoryboardLevelViewport::Construct(const FArguments& InArgs)
                     .Padding(5.f, 0.f)
                     [
                         SAssignNew(TimeRangeContainer, SBox)
+                        .AddMetaData( FDriverMetaData::Id( FSlateDriverId::PlaybackControls ) )
                         .Visibility_Lambda([](){ return GetMutableDefault<UEposSequenceEditorSettings>()->ViewportSettings.DisplayPlaybackControls ? EVisibility::Visible : EVisibility::Collapsed; })
                     ]
                 ]
@@ -1835,6 +1849,7 @@ SStoryboardLevelViewport::CreateRotationWidget()
             .ButtonContent()
             [
                 SNew( SSpinBox<float> )
+                .AddMetaData( FDriverMetaData::Id( FSlateDriverId::RotationBox ) )
                 .Style(FEposSequenceEditorStyle::Get(), "Viewport.Toolbar.SpinBox")
                 .TypeInterface( MakeShareable( new TNumericUnitTypeInterface<float>( EUnit::Degrees ) ) )
                 .MinDesiredWidth( 65 )
@@ -1885,6 +1900,7 @@ SStoryboardLevelViewport::CreateZoomWidget()
             .ButtonContent()
             [
                 SNew( SSpinBox<float> )
+                .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ZoomBox ) )
                 .Style(FEposSequenceEditorStyle::Get(), "Viewport.Toolbar.SpinBox")
                 .TypeInterface( MakeShareable( new TNumericUnitTypeInterface<float>( EUnit::Percentage ) ) )
                 .MinDesiredWidth( 65 )
@@ -3189,3 +3205,50 @@ void SStoryboardLevelViewport::Tick(const FGeometry& AllottedGeometry, const dou
 }
 
 #undef LOCTEXT_NAMESPACE
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+
+namespace Odyssey::Epos::SequenceEditorTests
+{
+
+TArray<TWeakPtr<SStoryboardLevelViewport>>&
+GetWeakLiveViewports()
+{
+    return UE::StoryboardViewport::Private::WeakLiveViewports;
+}
+
+TSharedPtr<SStoryboardLevelViewport>
+CallFindLiveViewport( const TSharedPtr<SLevelViewport>& LevelViewport )
+{
+    return UE::StoryboardViewport::Private::FindLiveViewport( LevelViewport );
+}
+
+void
+CallAddOverlayOptionsEntry( UToolMenu* Menu )
+{
+    UE::StoryboardViewport::Private::AddOverlayOptionsEntry( Menu );
+}
+
+void
+CallAddStoryboardSettingsEntry( UToolMenu* Menu )
+{
+    UE::StoryboardViewport::Private::AddStoryboardSettingsEntry( Menu );
+}
+
+void
+CallAddPanZoomRotateEntry( UToolMenu* Menu )
+{
+    UE::StoryboardViewport::Private::AddPanZoomRotateEntry( Menu );
+}
+
+TSharedRef<INumericTypeInterface<double>>
+MakeTypeInterfaceProxy()
+{
+    return MakeShared<FTypeInterfaceProxy>();
+}
+
+} // namespace Odyssey::Epos::SequenceEditorTests
+
+#endif // WITH_DEV_AUTOMATION_TESTS

@@ -11,6 +11,7 @@
 
 #include "KeyThumbnail/KeyThumbnailSection.h"
 #include "EposSequenceHelpers.h"
+#include "OdysseySlateDriverIds.h"
 
 class FCinematicBoardTrackEditor;
 class FMenuBuilder;
@@ -35,6 +36,12 @@ public:
 
     /** Virtual destructor. */
     virtual ~FCinematicBoardSection();
+
+public:
+    SLATEDRIVER_IDS_BEGIN( FCinematicBoardSection )
+        /** The content of the section in the track area, the key being the section: Section:<name of the section object>. */
+        SLATEDRIVER_ID_WITH_KEY( Content )
+    SLATEDRIVER_IDS_END()
 
 public:
     virtual void AddReferencedObjects( FReferenceCollector& Collector ) override;
@@ -237,4 +244,8 @@ private:
 
     /** Cached section data */
     FViewCachedState mViewCacheState;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };

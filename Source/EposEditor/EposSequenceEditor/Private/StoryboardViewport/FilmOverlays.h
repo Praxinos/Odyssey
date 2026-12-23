@@ -9,6 +9,7 @@
 #include "UObject/NameTypes.h"
 #include "Widgets/SCompoundWidget.h"
 #include "IFilmOverlay.h"
+#include "OdysseySlateDriverIds.h"
 
 class FPaintArgs;
 class FSlateWindowElementList;
@@ -75,6 +76,17 @@ public:
         SLATE_ATTRIBUTE( bool, IsComboButton )
     SLATE_END_ARGS()
 
+    SLATEDRIVER_IDS_BEGIN( SFilmOverlayOptions )
+        /** The button opening the menu of the film overlays, when the widget is built as a combo button. */
+        SLATEDRIVER_ID( ComboButton )
+        /** The button of a composition overlay in the menu, which picks it for the viewport, the key being the overlay: Overlay:<registered name>. */
+        SLATEDRIVER_ID_WITH_KEY( PrimaryOverlayButton )
+        /** The check box of a frame overlay in the menu, which enables it, the key being the overlay: Overlay:<registered name>. */
+        SLATEDRIVER_ID_WITH_KEY( ToggleableOverlayCheckBox )
+        /** The box of the settings widget of a frame overlay in the menu (size or ratio, color), the key being the overlay: Overlay:<registered name>. */
+        SLATEDRIVER_ID_WITH_KEY( ToggleableOverlaySettings )
+    SLATEDRIVER_IDS_END()
+
     /** Construct this widget */
     void Construct(const FArguments& InArgs, TSharedPtr<SFilmOverlay> InFilmOverlay);
 
@@ -129,6 +141,10 @@ private:
 
     /** The overlay widget we control - externally owned */
     TWeakPtr<SFilmOverlay> WeakOverlayWidget;
+
+public:
+    /** Access of the automation tests to the non-public members, defined in Private/Tests/Access. */
+    class FTest;
 };
 
 /** Script access to the settings of the default frame overlays RegisterDefaultOverlays creates, which their settings widgets otherwise own */
