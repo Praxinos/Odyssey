@@ -19,6 +19,7 @@ class ISequencer;
 class SLevelViewport;
 class SNewStoryboardSettings;
 class SStoryboardLevelViewport;
+class SWidget;
 class SWindow;
 class UEposMovieSceneSequence;
 class UMovieScene;
@@ -168,6 +169,9 @@ TSharedRef<INumericTypeInterface<double>> MakeTypeInterfaceProxy();
 
 /** Create a SNewStoryboardSettings of the dialog type EDialogType::kCreation, in the given window (required, never shown by this call). */
 TSharedRef<SNewStoryboardSettings> MakeNewStoryboardCreationSettings( TSharedPtr<SWindow> ParentWindow );
+
+/** The given SNewStoryboardSettings as the SWidget it derives from. */
+TSharedRef<SWidget> AsWidget( const TSharedRef<SNewStoryboardSettings>& Settings );
 
 /** Call the private SNewStoryboardSettings::GetActiveTabIndex of the given widget. */
 int32 CallNewStoryboardSettingsGetActiveTabIndex( const SNewStoryboardSettings& Settings );

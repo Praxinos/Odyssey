@@ -892,6 +892,12 @@ MakeNewStoryboardCreationSettings( TSharedPtr<SWindow> ParentWindow )
         .ParentWindow( ParentWindow );
 }
 
+TSharedRef<SWidget>
+AsWidget( const TSharedRef<SNewStoryboardSettings>& Settings )
+{
+    return Settings;
+}
+
 int32
 CallNewStoryboardSettingsGetActiveTabIndex( const SNewStoryboardSettings& Settings )
 {

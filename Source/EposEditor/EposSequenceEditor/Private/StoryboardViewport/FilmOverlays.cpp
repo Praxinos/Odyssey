@@ -11,6 +11,7 @@
 #include "Widgets/Colors/SColorBlock.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Styles/EposSequenceEditorStyle.h"
+#include "Framework/MetaData/DriverMetaData.h"
 #include "Templates/Function.h"
 #include "Widgets/Input/SSpinBox.h"
 #include "Widgets/Colors/SColorPicker.h"
@@ -681,6 +682,7 @@ void SFilmOverlayOptions::Construct( const FArguments& InArgs, TSharedPtr<SFilmO
         // Styling replicates the same from the other old toolbar menu buttons
         MainWidget =
             SNew( SComboButton )
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ComboButton ) )
             .ButtonStyle( &FAppStyle::Get().GetWidgetStyle<FButtonStyle>( "EditorViewportToolBar.Button" ) )
             .ForegroundColor( FSlateColor::UseStyle() )
             .HasDownArrow( false )
@@ -834,6 +836,7 @@ TSharedRef<SWidget> SFilmOverlayOptions::ConstructPrimaryOverlaysMenu()
         OverlaysPanel->AddSlot(ColumnIndex, RowIndex)
         [
             SNew(SButton)
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::PrimaryOverlayButton( TEXT( "Overlay" ), OverlayNames[OverlayIndex] ) ) )
             .ButtonStyle(FAppStyle::Get(), "HoverHintOnly")
             .OnClicked(this, &SFilmOverlayOptions::SetPrimaryFilmOverlay, OverlayNames[OverlayIndex])
             .ToolTipText( Overlay.GetToolTip() )
@@ -905,6 +908,7 @@ TSharedRef<SWidget> SFilmOverlayOptions::ConstructToggleableOverlaysMenu()
         .Padding(10.f, 5.f)
         [
             SNew(SCheckBox)
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ToggleableOverlayCheckBox( TEXT( "Overlay" ), Pair.Key ) ) )
             .OnCheckStateChanged_Lambda(OnCheckStateChanged)
             .IsChecked_Lambda(IsChecked)
             .ToolTipText( FilmOverlay->GetToolTip() )
@@ -920,6 +924,7 @@ TSharedRef<SWidget> SFilmOverlayOptions::ConstructToggleableOverlaysMenu()
         .Padding(10.f, 5.f)
         [
             SNew(SBox)
+            .AddMetaData( FDriverMetaData::Id( FSlateDriverId::ToggleableOverlaySettings( TEXT( "Overlay" ), Pair.Key ) ) )
             .WidthOverride(100)
             [
                 Settings.ToSharedRef()

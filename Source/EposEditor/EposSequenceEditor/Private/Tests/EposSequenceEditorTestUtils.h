@@ -17,11 +17,14 @@
 #include "Factories/Factory.h"
 #include "Framework/Commands/UICommandInfo.h"
 #include "Framework/Commands/UICommandList.h"
+#include "Framework/MetaData/DriverIdMetaData.h"
 #include "GameFramework/Actor.h"
 #include "ILevelEditor.h"
+#include "IFilmOverlay.h"
 #include "IMovieScenePlayer.h"
 #include "ISequencer.h"
 #include "ISequencerModule.h"
+#include "Layout/Children.h"
 #include "LevelEditor.h"
 #include "LevelEditorViewport.h"
 #include "Misc/AutomationTest.h"
@@ -44,6 +47,11 @@
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 #include "UObject/WeakObjectPtrTemplates.h"
+#include "Widgets/DeclarativeSyntaxSupport.h"
+#include "Widgets/Input/SCheckBox.h"
+#include "Widgets/SWidget.h"
+#include "Widgets/SWindow.h"
+#include "Widgets/Text/STextBlock.h"
 
 #include "ArrangeSectionsType.h"
 #include "Board/BoardSequence.h"
@@ -52,12 +60,16 @@
 #include "EposSequenceEditorToolkit.h"
 #include "Export/ImageSequence/ExportImageSequenceSettings.h"
 #include "Export/PDF/ExportPDFSettings.h"
+#include "FilmOverlayToolkit2.h"
 #include "Import/ImportImageSequenceSettings.h"
 #include "LayerStack/Layers/LayerImageRaster/OdysseyAnimationLayerImageRaster.h"
 #include "Misc/EposSequenceEditorPlaybackContext.h"
 #include "Misc/EposSequenceEditorSpawnRegister.h"
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationFactory.h"
+#include "OdysseyLayer.h"
+#include "OdysseyLayerCell.h"
+#include "OdysseyLayerStack.h"
 #include "Settings/EposSequenceEditorSettings.h"
 #include "Settings/EposTracksEditorSettings.h"
 #include "Settings/NamingConventionSettings.h"
@@ -65,7 +77,10 @@
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutTrack.h"
 #include "StoryboardCreationDialog/StoryboardSettings.h"
+#include "StoryboardViewport/FilmOverlays.h"
 #include "StoryboardViewport/SStoryboardLevelViewport.h"
+#include "Tests/Access/EposSequenceEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposTracksEditorTestAccess_Exported.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -825,6 +840,39 @@ private:
 };
 
 /**
+ * Empties the history of the actors selected by the user, which the tools of the shots keep for the whole session, and gives it back on destruction.
+ *
+ * The tools select the actors they create, and the customizations of the boards and of the shots add each camera and animation actor selected in the editor
+ * to this history, which then chooses the actor selected when the time changes: without this fixture, a test would depend on the actors selected by the
+ * tests run before it, and would leave its own actors in the history read by the next ones.
+ *
+ * The history is a protected static member of ShotSequenceTools (module EposTracksEditor): it is reached through the wrappers this module exports
+ * for the tests of the other modules (Tests/Access/EposTracksEditorTestAccess_Exported.h). It is only emptied and given back: no test reads it.
+ *
+ * How to use it: declare it before the Sequencer of the test.
+ */
+struct FTestSelectionHistory
+{
+    FTestSelectionHistory()
+        : PreviousHistory( TracksEditorTests::CopyShotSequenceToolsSelectedHistory() )
+    {
+        TracksEditorTests::ResetShotSequenceToolsSelectedHistory();
+    }
+
+    ~FTestSelectionHistory()
+    {
+        TracksEditorTests::RestoreShotSequenceToolsSelectedHistory( PreviousHistory );
+    }
+
+    FTestSelectionHistory( const FTestSelectionHistory& ) = delete;
+    FTestSelectionHistory& operator=( const FTestSelectionHistory& ) = delete;
+
+private:
+    /** The history when the fixture was created. */
+    TSharedRef<const TracksEditorTests::FShotSequenceToolsSelectedHistoryCopy> PreviousHistory;
+};
+
+/**
  * A level viewport client without any viewport, made the current one of the editor, with a known view; the previous current one is restored on destruction.
  *
  * It works without rendering. The tools of the cameras read it through GCurrentLevelEditingViewportClient:
@@ -1180,6 +1228,24 @@ struct FTestAnimations
         return Animation;
     }
 
+    /**
+     * Create an animation (see Create()) whose only cell lasts a number of frames, from the frame 0.
+     *
+     * @param FrameCount    The number of frames of the cell.
+     * @return              The animation, or null if it is not created, or if its layer does not hold exactly one cell.
+     */
+    UOdysseyAnimation* CreateWithOneCell( int32 FrameCount )
+    {
+        UOdysseyAnimation* Animation = Create();
+        UOdysseyLayer* Layer = Animation ? Animation->GetLayerStack()->GetCurrentLayer() : nullptr;
+        if( !Layer || Layer->GetCells().Num() != 1 )
+            return nullptr;
+
+        Layer->GetCells()[0]->SetExposure( FrameCount );
+
+        return Animation;
+    }
+
 private:
     /** Every animation created: flagged RF_Standalone, so alive until the destruction. */
     TArray<UOdysseyAnimation*> Animations;
@@ -1346,6 +1412,9 @@ private:
         SetSetting( TEXT( "FrameNumberDisplayFormat" ), TEXT( "Frames" ) );
         SetSetting( TEXT( "KeyGroupMode" ), TEXT( "KeyAll" ) );
         SetSetting( TEXT( "AutoChangeMode" ), TEXT( "AutoKey" ) );
+
+        // Wider than the default of the engine (250): in a narrow outliner, the label of the row under the mouse covers the buttons of the row, which the driven tests click
+        SetSetting( TEXT( "TreeViewWidth" ), TEXT( "600" ) );
     }
 
 public:
@@ -1530,6 +1599,375 @@ struct FTestBoardHierarchy
 };
 
 //---
+// Widgets
+
+/** Return the first widget of a widget tree, the root included, accepted by a predicate, or null. */
+inline TSharedPtr<SWidget>
+FindWidget( const TSharedRef<SWidget>& Root, TFunctionRef<bool( const TSharedRef<SWidget>& )> Predicate )
+{
+    if( Predicate( Root ) )
+        return Root;
+
+    FChildren* Children = Root->GetAllChildren();
+    for( int32 ChildIndex = 0; Children && ChildIndex < Children->Num(); ++ChildIndex )
+    {
+        const TSharedPtr<SWidget> Found = FindWidget( Children->GetChildAt( ChildIndex ), Predicate );
+        if( Found.IsValid() )
+            return Found;
+    }
+
+    return nullptr;
+}
+
+/** Return the first widget of a widget tree with a type name, like SButton, or null. */
+inline TSharedPtr<SWidget>
+FindWidgetOfType( const TSharedRef<SWidget>& Root, FName TypeName )
+{
+    return FindWidget( Root, [TypeName]( const TSharedRef<SWidget>& Widget ) { return Widget->GetType() == TypeName; } );
+}
+
+/** Return true if a widget has an id (see FindWidgetById()). */
+inline bool
+HasWidgetId( const TSharedRef<SWidget>& Widget, FName Id )
+{
+    const TArray<TSharedRef<FDriverIdMetaData>> WidgetIds = Widget->GetAllMetaData<FDriverIdMetaData>();
+
+    return WidgetIds.ContainsByPredicate( [Id]( const TSharedRef<FDriverIdMetaData>& WidgetId ) { return WidgetId->Id == Id; } );
+}
+
+/**
+ * Return the first widget of a widget tree with an id, or null.
+ *
+ * The widgets created by the Epos sequence editor have ids, declared
+ * by the class creating them in its struct FSlateDriverId (see
+ * SLATEDRIVER_IDS_BEGIN()): they are found by their id. The widgets
+ * created by the engine have none: they are found by their type and
+ * their content, in the widget with an id holding them.
+ */
+inline TSharedPtr<SWidget>
+FindWidgetById( const TSharedRef<SWidget>& Root, FName Id )
+{
+    return FindWidget( Root, [Id]( const TSharedRef<SWidget>& Widget ) { return HasWidgetId( Widget, Id ); } );
+}
+
+/**
+ * Return the first widget of a widget tree holding a text block with
+ * a text, and accepted by a predicate, or null: an engine widget is
+ * found by its type and its content.
+ *
+ * @param Text  The text in the language of the code (the source of a LOCTEXT): the editor may show a translation of it.
+ */
+inline TSharedPtr<SWidget>
+FindWidgetWithText( const TSharedRef<SWidget>& Root, const FString& Text, TFunctionRef<bool( const TSharedRef<SWidget>& )> Predicate )
+{
+    return FindWidget( Root, [&Text, &Predicate]( const TSharedRef<SWidget>& Widget )
+    {
+        if( !Predicate( Widget ) )
+            return false;
+
+        return FindWidget( Widget, [&Text]( const TSharedRef<SWidget>& Child )
+        {
+            return Child->GetType() == FName( TEXT( "STextBlock" ) ) && StaticCastSharedRef<STextBlock>( Child )->GetText().BuildSourceString() == Text;
+        } ).IsValid();
+    } );
+}
+
+/**
+ * Add the texts of the text blocks of a widget tree which are not
+ * hidden, from its top (see GetShownTexts()).
+ */
+inline void
+AddShownTexts( const TSharedRef<SWidget>& Root, TArray<FString>& OutTexts )
+{
+    // A hidden or collapsed widget hides everything it holds
+    if( !Root->GetVisibility().IsVisible() )
+        return;
+
+    if( Root->GetType() == FName( TEXT( "STextBlock" ) ) )
+    {
+        const FString Text = StaticCastSharedRef<STextBlock>( Root )->GetText().BuildSourceString();
+        if( !Text.IsEmpty() )
+        {
+            OutTexts.Add( Text );
+        }
+    }
+
+    FChildren* Children = Root->GetAllChildren();
+    for( int32 ChildIndex = 0; Children && ChildIndex < Children->Num(); ++ChildIndex )
+    {
+        AddShownTexts( Children->GetChildAt( ChildIndex ), OutTexts );
+    }
+}
+
+/**
+ * Return the texts a widget tree shows, from its top: the ones of its
+ * text blocks which are neither hidden nor collapsed, nor inside a
+ * hidden or collapsed widget. The widget tree needs no window.
+ *
+ * The empty texts are left out. The texts are in the language of the
+ * code (the source of a LOCTEXT), whatever the language of the editor.
+ */
+inline TArray<FString>
+GetShownTexts( const TSharedRef<SWidget>& Root )
+{
+    TArray<FString> Texts;
+    AddShownTexts( Root, Texts );
+
+    return Texts;
+}
+
+/**
+ * Return the check box of the entry of a menu which can be checked
+ * (toggle button) and has a label, or null. The menu needs no window:
+ * the widget FMenuBuilder::MakeWidget() returns is enough.
+ *
+ * Only the entries of the menu are looked at: a line of the menu
+ * holding a widget may have the same label as an entry.
+ *
+ * @param Root   The menu, or a widget holding it.
+ * @param Label  The label of the entry in the language of the code (the source of a LOCTEXT).
+ */
+inline TSharedPtr<SCheckBox>
+FindMenuEntryCheckBox( const TSharedRef<SWidget>& Root, const FString& Label )
+{
+    const TSharedPtr<SWidget> Entry = FindWidgetWithText( Root, Label, []( const TSharedRef<SWidget>& Widget ) { return Widget->GetType() == FName( TEXT( "SMenuEntryBlock" ) ); } );
+
+    return Entry.IsValid() ? StaticCastSharedPtr<SCheckBox>( FindWidgetOfType( Entry.ToSharedRef(), FName( TEXT( "SCheckBox" ) ) ) ) : nullptr;
+}
+
+//---
+// Creation dialog of a storyboard
+
+/**
+ * The widget of the creation dialog of a storyboard, with settings which do not depend on the user, in a window which is never shown unless the test gives
+ * its own window and shows it (the driven tests: see FDrivenTestNewStoryboardDialog).
+ *
+ * The widget reads the settings objects of the editor each time it is asked for a text: change a value through the guards, after the creation as well.
+ * The values of the user are restored on destruction; nothing is saved to the configuration file.
+ *
+ * The values:
+ * - storyboard "NewStoryboardTestBoard" in "/Game/EposSequenceEditorTestsMissingFolder", in the current level;
+ * - level "NewStoryboardTestLevel" in "/Game/EposSequenceEditorTestsMissingFolder" (a folder which does not exist: no such storyboard, no such level);
+ * - naming convention: those of FTestNamingConventionSettings (studio "GlobalStudio" (GS), production "GlobalProduction" (GP));
+ * - new boards and new shots: those of FTestSequenceEditorSettings (24000 ticks per second).
+ */
+struct FTestNewStoryboardCreationDialog
+{
+    /** @param InWindow  The window given to the widget as its parent window. */
+    explicit FTestNewStoryboardCreationDialog( const TSharedRef<SWindow>& InWindow = SNew( SWindow ) )
+        : Window( InWindow )
+        , Widget( MakeNewStoryboardCreationSettings( Window ) )
+    {
+        Storyboard.Settings->StoryboardName = TEXT( "NewStoryboardTestBoard" );
+        Storyboard.Settings->StoryboardPath.Path = TEXT( "/Game/EposSequenceEditorTestsMissingFolder" );
+        Storyboard.Settings->LevelName = TEXT( "NewStoryboardTestLevel" );
+        Storyboard.Settings->LevelPath.Path = TEXT( "/Game/EposSequenceEditorTestsMissingFolder" );
+    }
+
+    FTestNewStoryboardCreationDialog( const FTestNewStoryboardCreationDialog& ) = delete;
+    FTestNewStoryboardCreationDialog& operator=( const FTestNewStoryboardCreationDialog& ) = delete;
+
+    /** Return the text of the error line of the dialog, in the language of the code. */
+    FString GetErrorString() const
+    {
+        return CallNewStoryboardSettingsGetErrorText( Widget.Get() ).BuildSourceString();
+    }
+
+    /** Return the text of the warning line of the dialog, in the language of the code. */
+    FString GetWarningString() const
+    {
+        return CallNewStoryboardSettingsGetWarningText( Widget.Get() ).BuildSourceString();
+    }
+
+    /** Return whether the button creating the storyboard is enabled. */
+    bool CanCreate() const
+    {
+        return CallNewStoryboardSettingsCanCreateStoryboard( Widget.Get() );
+    }
+
+    /** The settings of the creation of a storyboard. */
+    FTestStoryboardSettings Storyboard;
+
+    /** The naming convention settings. */
+    FTestNamingConventionSettings Naming;
+
+    /** The settings of the Epos sequence editor. */
+    FTestSequenceEditorSettings SequenceEditor;
+
+    /** The window given to the widget. */
+    TSharedRef<SWindow> Window;
+
+    /** The widget of the dialog: destroyed before the settings are restored. */
+    TSharedRef<SNewStoryboardSettings> Widget;
+};
+
+//---
+// Film overlays
+
+/**
+ * Isolates a test from the film overlays registered in the editor, and gives them back on destruction.
+ *
+ * On creation: keeps the overlays registered in UFilmOverlayToolkit2 (primary and toggleable), the tint and the enabled state of each one,
+ * the size of the default safe frames and the ratio of the default letterbox; then disables every toggleable overlay, so that a paint of
+ * SFilmOverlay only shows what the test enables.
+ * On destruction: registers again the kept overlay of each name the test replaced, unregisters the names the test added (the default overlays
+ * included, when the test is the first to register them), and restores the kept tints, enabled states, sizes and ratio.
+ *
+ * How to use it: declare it first in the test, then register test overlays under names of the test, or call SFilmOverlayOptions::RegisterDefaultOverlays().
+ *
+ * Limits: a test must not unregister a name which was registered before it (the place of the name in the menus would change, and the default
+ * frames would be lost for the scripts): it replaces the overlay of the name instead. The default overlays keep the sizes, ratio and tints they
+ * have in the editor: a test sets the values it needs.
+ */
+struct FTestFilmOverlaysRegistry
+{
+    FTestFilmOverlaysRegistry()
+        : PrimaryOverlays( UFilmOverlayToolkit2::GetPrimaryFilmOverlays() )
+        , ToggleableOverlays( UFilmOverlayToolkit2::GetToggleableFilmOverlays() )
+        , LetterboxAspectRatio( UE::EposSequenceEditor::FilmOverlays::GetLetterboxAspectRatio() )
+    {
+        KeepStates( PrimaryOverlays );
+        KeepStates( ToggleableOverlays );
+
+        for( const TPair<FName, TSharedPtr<IFilmOverlay>>& Pair : ToggleableOverlays )
+        {
+            const TOptional<int32> SafeFrameSize = UE::EposSequenceEditor::FilmOverlays::GetSafeFrameSize( Pair.Key );
+            if( SafeFrameSize.IsSet() )
+            {
+                SafeFrameSizes.Add( Pair.Key, SafeFrameSize.GetValue() );
+            }
+
+            if( Pair.Value.IsValid() )
+            {
+                Pair.Value->SetEnabled( false );
+            }
+        }
+    }
+
+    ~FTestFilmOverlaysRegistry()
+    {
+        RestoreRegistry( /* bPrimary */ true, PrimaryOverlays );
+        RestoreRegistry( /* bPrimary */ false, ToggleableOverlays );
+
+        for( const FState& State : States )
+        {
+            State.Overlay->SetTint( State.Tint );
+            State.Overlay->SetEnabled( State.bEnabled );
+        }
+
+        for( const TPair<FName, int32>& SafeFrameSize : SafeFrameSizes )
+        {
+            UE::EposSequenceEditor::FilmOverlays::SetSafeFrameSize( SafeFrameSize.Key, SafeFrameSize.Value );
+        }
+
+        if( LetterboxAspectRatio.IsSet() )
+        {
+            const FVector2D& Ratio = LetterboxAspectRatio.GetValue();
+            UE::EposSequenceEditor::FilmOverlays::SetLetterboxAspectRatio( static_cast<float>( Ratio.X ), static_cast<float>( Ratio.Y ) );
+        }
+    }
+
+    FTestFilmOverlaysRegistry( const FTestFilmOverlaysRegistry& ) = delete;
+    FTestFilmOverlaysRegistry& operator=( const FTestFilmOverlaysRegistry& ) = delete;
+
+private:
+    /** The tint and the enabled state of an overlay when the fixture was created. */
+    struct FState
+    {
+        /** The overlay, kept alive until the fixture is destroyed. */
+        TSharedPtr<IFilmOverlay> Overlay;
+
+        /** Its tint. */
+        FLinearColor Tint;
+
+        /** Whether it was enabled. */
+        bool bEnabled;
+    };
+
+    /** The primary (bPrimary) or toggleable overlays registered now. */
+    static const TMap<FName, TSharedPtr<IFilmOverlay>>&
+    GetRegistry( bool bPrimary )
+    {
+        return bPrimary ? UFilmOverlayToolkit2::GetPrimaryFilmOverlays() : UFilmOverlayToolkit2::GetToggleableFilmOverlays();
+    }
+
+    /** Keep the tint and the enabled state of each overlay of the given registry. */
+    void
+    KeepStates( const TMap<FName, TSharedPtr<IFilmOverlay>>& Overlays )
+    {
+        for( const TPair<FName, TSharedPtr<IFilmOverlay>>& Pair : Overlays )
+        {
+            if( Pair.Value.IsValid() )
+            {
+                States.Add( FState{ Pair.Value, Pair.Value->GetTint(), Pair.Value->IsEnabled() } );
+            }
+        }
+    }
+
+    /** Give back to a registry (primary or toggleable) the overlays it had, and withdraw the names it did not have. */
+    void
+    RestoreRegistry( bool bPrimary, const TMap<FName, TSharedPtr<IFilmOverlay>>& PreviousOverlays )
+    {
+        const TMap<FName, TSharedPtr<IFilmOverlay>>& Registry = GetRegistry( bPrimary );
+
+        for( const TPair<FName, TSharedPtr<IFilmOverlay>>& Pair : PreviousOverlays )
+        {
+            const TSharedPtr<IFilmOverlay>* CurrentOverlay = Registry.Find( Pair.Key );
+            if( CurrentOverlay && *CurrentOverlay == Pair.Value )
+            {
+                continue;
+            }
+
+            // Registering a name which is still there replaces its overlay and keeps its place
+            if( bPrimary )
+            {
+                UFilmOverlayToolkit2::RegisterPrimaryFilmOverlay( Pair.Key, Pair.Value );
+            }
+            else
+            {
+                UFilmOverlayToolkit2::RegisterToggleableFilmOverlay( Pair.Key, Pair.Value );
+            }
+        }
+
+        TArray<FName> NewNames;
+        for( const TPair<FName, TSharedPtr<IFilmOverlay>>& Pair : Registry )
+        {
+            if( !PreviousOverlays.Contains( Pair.Key ) )
+            {
+                NewNames.Add( Pair.Key );
+            }
+        }
+
+        for( const FName& NewName : NewNames )
+        {
+            if( bPrimary )
+            {
+                UFilmOverlayToolkit2::UnregisterPrimaryFilmOverlay( NewName );
+            }
+            else
+            {
+                UFilmOverlayToolkit2::UnregisterToggleableFilmOverlay( NewName );
+            }
+        }
+    }
+
+    /** The primary overlays registered when the fixture was created. */
+    TMap<FName, TSharedPtr<IFilmOverlay>> PrimaryOverlays;
+
+    /** The toggleable overlays registered when the fixture was created. */
+    TMap<FName, TSharedPtr<IFilmOverlay>> ToggleableOverlays;
+
+    /** The tint and the enabled state of each of these overlays. */
+    TArray<FState> States;
+
+    /** The size of each default safe frame reachable when the fixture was created, by name. */
+    TMap<FName, int32> SafeFrameSizes;
+
+    /** The ratio of the default letterbox, unset if it was not reachable when the fixture was created. */
+    TOptional<FVector2D> LetterboxAspectRatio;
+};
+
+//---
 // Editor of the Epos sequences
 
 /**
@@ -1625,6 +2063,25 @@ struct FTestSequenceEditorToolkit
             GEditor->GetEditorSubsystem<UAssetEditorSubsystem>()->CloseAllEditorsForAsset( RootSequence );
             Toolkit.Reset();
         }
+    }
+
+    /**
+     * Give a value to a setting of the Sequencer of the editor, in memory only: the Sequencer reads its settings each time it needs them,
+     * and the value of the user is given back on destruction.
+     *
+     * The setters of the settings are not used: they save the configuration file. The editor itself may still save its settings while the value
+     * is there (see what the fixture writes): a test giving a value keeps the section [EposSequencerEditor SequencerSettings] of the settings
+     * file of the user with its own guard (FDrivenTestUserConfigSectionGuard for the driven tests).
+     *
+     * @param PropertyName  The name of the property of USequencerSettings, like "FrameNumberDisplayFormat".
+     * @param Value         The value, written like in a configuration file: "true", "Frames", "4".
+     * @return              Whether the property exists and accepts the value.
+     */
+    bool SetSequencerSetting( const TCHAR* PropertyName, const TCHAR* Value )
+    {
+        const FProperty* Property = USequencerSettings::StaticClass()->FindPropertyByName( PropertyName );
+
+        return Property && Property->ImportText_InContainer( Value, SequencerSettings, SequencerSettings, PPF_None ) != nullptr;
     }
 
     /** Compile again the hierarchy of the played sequences and evaluate it: to call after a change made without the tools. */

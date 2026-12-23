@@ -2,7 +2,7 @@
 // ODYSSEY is subject to copyright © laws and is the legal and intellectual property of Praxinos,Inc - Year of publishing 2026
 
 // Tests of the Sequencer customizations of the boards and of the shots (Board/BoardSequenceCustomization, Shot/ShotSequenceCustomization)
-// and of the commands of the Epos sequence editor (EposSequenceEditorCommands).
+// of the commands of the Epos sequence editor (EposSequenceEditorCommands), and of the entries of the menus of their tool bars (EposSequenceToolbarHelpers).
 //
 // The customizations are private classes created by the Sequencer: they are tested through what they give to a Sequencer opened on a board or on a shot,
 // that is the commands they map on the command list of the Sequencer (found, asked whether they can execute, and executed through this list),
@@ -31,6 +31,8 @@
 #include "Framework/Commands/UIAction.h"
 #include "Framework/Commands/UICommandInfo.h"
 #include "Framework/Commands/UICommandList.h"
+#include "Framework/MultiBox/MultiBox.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "GameFramework/Actor.h"
 #include "ILevelEditor.h"
 #include "IMovieScenePlayer.h"
@@ -62,6 +64,7 @@
 #include "Board/BoardSequenceCustomization.h"
 #include "EposSequenceEditorCommands.h"
 #include "EposSequenceHelpers.h"
+#include "EposSequenceToolbarHelpers.h"
 #include "OdysseyAnimation.h"
 #include "OdysseyAnimationActor.h"
 #include "OdysseyViewportDrawingEditorEdMode.h"
@@ -116,40 +119,6 @@ static const TCHAR* const CustomizationsCoreShotNotBuiltMessage = TEXT( "The roo
 static const TCHAR* const CustomizationsCoreCommandNotMappedMessage = TEXT( "The command is not mapped on the command list of the Sequencer: the test cannot run" );
 
 /**
- * Empties the history of the actors selected by the user, which the tools of the shots keep for the whole session, and gives it back on destruction.
- *
- * The tools select the actors they create, and the customizations under test add each camera and animation actor selected in the editor to this history,
- * which then chooses the actor selected when the time changes: without this fixture, a test would depend on the actors selected by the tests run before it,
- * and would leave its own actors in the history read by the next ones.
- *
- * The history is a protected static member of ShotSequenceTools (module EposTracksEditor), whose test access (ShotSequenceTools::FTest) is defined in a
- * private folder of that module: this fixture reaches it as a class derived from the tools. It only empties the history and gives it back: no test reads it.
- *
- * Declare it before the Sequencer of the test.
- */
-class FTestCustomizationsCoreSelectionHistory : private ShotSequenceTools
-{
-public:
-    FTestCustomizationsCoreSelectionHistory()
-        : PreviousHistory( mDirectBindingsSelectedHistory )
-    {
-        mDirectBindingsSelectedHistory.Reset();
-    }
-
-    ~FTestCustomizationsCoreSelectionHistory()
-    {
-        mDirectBindingsSelectedHistory = PreviousHistory;
-    }
-
-    FTestCustomizationsCoreSelectionHistory( const FTestCustomizationsCoreSelectionHistory& ) = delete;
-    FTestCustomizationsCoreSelectionHistory& operator=( const FTestCustomizationsCoreSelectionHistory& ) = delete;
-
-private:
-    /** The history when the fixture was created. */
-    TArray<FBindingAndActorClass> PreviousHistory;
-};
-
-/**
  * Keeps the selection of the editor and the history of the selected actors around a test whose Sequencer has no fixture of the world of the editor.
  *
  * Each time the time of a Sequencer opened on a board or on a shot changes, the customizations under test select an actor in the editor, or none:
@@ -159,7 +128,7 @@ private:
  */
 struct FTestCustomizationsCoreEditorState
 {
-    FTestCustomizationsCoreSelectionHistory SelectionHistory;
+    FTestSelectionHistory SelectionHistory;
     FTestEditorWorldScope WorldScope;
 };
 
@@ -344,7 +313,7 @@ struct FTestCustomizationsCoreCameraBoard
 
     FTestTracksEditorSettings TracksEditorSettings;
     FTestNamingConventionSettings NamingSettings;
-    FTestCustomizationsCoreSelectionHistory SelectionHistory;
+    FTestSelectionHistory SelectionHistory;
     FTestSequences Sequences;
     FTestAnimations Animations;
     FTestEditorWorldScope WorldScope;
@@ -455,7 +424,7 @@ struct FTestCustomizationsCoreShot
 
     FTestTracksEditorSettings TracksEditorSettings;
     FTestNamingConventionSettings NamingSettings;
-    FTestCustomizationsCoreSelectionHistory SelectionHistory;
+    FTestSelectionHistory SelectionHistory;
     FTestSequences Sequences;
     FTestAnimations Animations;
 
@@ -511,6 +480,42 @@ FEposSequenceEditorCommandsRotationCommandsAreNamedAfterTheirAngleTest::RunTest(
 
     TestEqual( TEXT( "The command setting the rotation of the storyboard viewport to 45 degrees is named after its angle" ), ( *Rotation45 )->GetCommandName(), FName( TEXT( "OdysseyViewportRotate-45" ) ) );
     TestEqual( TEXT( "The command setting the rotation of the storyboard viewport to -135 degrees is named after its angle, with its sign" ), ( *RotationMinus135 )->GetCommandName(), FName( TEXT( "OdysseyViewportRotate--135" ) ) );
+
+    return true;
+}
+
+//---
+// EposSequenceToolbarHelpers
+//---
+
+// The 'Settings' buttons of the tool bars of the boards and of the shots open this menu: see Tests/Driven/EposSequenceEditorDriven_SequencerToolbar_Tests.cpp.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolbarHelpersSettingsEntriesAreTheLighttableCommandThenTheThreeSettingsCommandsTest, "Odyssey.Epos.SequenceEditor.ToolbarHelpers.SettingsEntriesAreTheLighttableCommandThenTheThreeSettingsCommands", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolbarHelpersSettingsEntriesAreTheLighttableCommandThenTheThreeSettingsCommandsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestCustomizationsCoreEditorState EditorState;
+    FTestSequences Sequences;
+    UShotSequence* Shot = Sequences.CreateShot( ETestSequenceKind::Transient, 48 );
+    FTestSpawningSequencer TestSequencer( Shot );
+    FMenuBuilder MenuBuilder( /* bInShouldCloseWindowAfterMenuSelection */ true, TestSequencer.Sequencer->GetCommandBindings() );
+
+    EposSequenceToolbarHelpers::MakeSettingsEntries( MenuBuilder, TestSequencer.Sequencer.Get() );
+
+    // The titles of the sections and the separators are blocks without command
+    TArray<FString> CommandNames;
+    for( const TSharedRef<const FMultiBlock>& Block : MenuBuilder.GetMultiBox()->GetBlocks() )
+    {
+        if( Block->GetAction().IsValid() )
+        {
+            CommandNames.Add( Block->GetAction()->GetCommandName().ToString() );
+        }
+    }
+
+    TestEqual( TEXT( "The commands of the entries of the menu of the settings, from its top" ), FString::Join( CommandNames, TEXT( ", " ) ), FString( TEXT( "DeactivateAllLighttables, OpenSequenceEditorSettings, OpenTrackEditorSettings, OpenNamingConventionEditorSettings" ) ) );
 
     return true;
 }

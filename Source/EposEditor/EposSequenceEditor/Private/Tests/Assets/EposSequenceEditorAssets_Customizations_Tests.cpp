@@ -57,39 +57,6 @@ static const TCHAR* const CustomizationsAssetsBoardNotBuiltMessage = TEXT( "The 
 static const TCHAR* const CustomizationsAssetsCameraNotCreatedMessage = TEXT( "The command creating a camera is not executed, or creates no camera: the test cannot run" );
 
 /**
- * Empties the history of the actors selected by the user, which the tools of the shots keep for the whole session, and gives it back on destruction.
- *
- * The tools select the actors they create, and the customizations under test add each camera and animation actor selected in the editor to this history:
- * without this fixture, a test would leave its actors in the history read by the next tests.
- *
- * The history is a protected static member of ShotSequenceTools (module EposTracksEditor), whose test access (ShotSequenceTools::FTest) is defined in a
- * private folder of that module: this fixture reaches it as a class derived from the tools. It only empties the history and gives it back: no test reads it.
- *
- * Declare it before the Sequencer of the test.
- */
-class FTestCustomizationsAssetsSelectionHistory : private ShotSequenceTools
-{
-public:
-    FTestCustomizationsAssetsSelectionHistory()
-        : PreviousHistory( mDirectBindingsSelectedHistory )
-    {
-        mDirectBindingsSelectedHistory.Reset();
-    }
-
-    ~FTestCustomizationsAssetsSelectionHistory()
-    {
-        mDirectBindingsSelectedHistory = PreviousHistory;
-    }
-
-    FTestCustomizationsAssetsSelectionHistory( const FTestCustomizationsAssetsSelectionHistory& ) = delete;
-    FTestCustomizationsAssetsSelectionHistory& operator=( const FTestCustomizationsAssetsSelectionHistory& ) = delete;
-
-private:
-    /** The history when the fixture was created. */
-    TArray<FBindingAndActorClass> PreviousHistory;
-};
-
-/**
  * Execute a command through the command list of a Sequencer, like its button or its shortcut does.
  *
  * The customizations append their own command list to the one of the Sequencer.
@@ -187,7 +154,7 @@ struct FTestCustomizationsAssetsBoard
 
     FTestEditorWorldScope WorldScope;
     FTestLevelViewportClient Viewport;
-    FTestCustomizationsAssetsSelectionHistory SelectionHistory;
+    FTestSelectionHistory SelectionHistory;
 
     /** Declared last: the Sequencer is closed before the other fixtures are destroyed. */
     TUniquePtr<FTestSpawningSequencer> TestSequencer;
@@ -251,7 +218,7 @@ struct FTestCustomizationsAssetsShot
 
     FTestEditorWorldScope WorldScope;
     FTestLevelViewportClient Viewport;
-    FTestCustomizationsAssetsSelectionHistory SelectionHistory;
+    FTestSelectionHistory SelectionHistory;
     FTestSpawningSequencer TestSequencer;
 };
 

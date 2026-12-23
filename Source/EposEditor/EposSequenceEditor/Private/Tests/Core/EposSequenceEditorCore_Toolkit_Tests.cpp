@@ -1684,6 +1684,48 @@ FEposSequenceEditorToolkitHelpersActorWhoseBindingIsNotInTheSequenceIsNotAnnounc
 }
 
 //---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitHelpersNewActorOfTheBoardFocusedInsideARootBoardGetsItsTransformTrackInTheFocusedBoardTest, "Odyssey.Epos.SequenceEditor.ToolkitHelpers.NewActorOfTheBoardFocusedInsideARootBoardGetsItsTransformTrackInTheFocusedBoard", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorToolkitHelpersNewActorOfTheBoardFocusedInsideARootBoardGetsItsTransformTrackInTheFocusedBoardTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    FTestEditorWorldScope WorldScope;
+    FTestEditorActors Actors;
+    GEditor->SelectNone( /* bNoteSelectionChange */ false, /* bDeselectBSPSurfs */ true );
+    UBoardSequence* RootBoard = Sequences.CreateBoard();
+    UBoardSequence* InnerBoard = Sequences.CreateBoard();
+    InnerBoard->Resize( FramesToTicks( 24 ) );
+    UMovieSceneSubSection* InnerBoardSection = FTestSequences::AddSection( RootBoard, InnerBoard, 0, 24 );
+    RootBoard->Resize( FramesToTicks( 48 ) );
+    AStaticMeshActor* Actor = Actors.Spawn<AStaticMeshActor>();
+    if( !Actor || !InnerBoardSection )
+    {
+        AddError( TEXT( "The static mesh actor of the test is not spawned, or the inner board is not played by the root board: the test cannot run" ) );
+        return true;
+    }
+    // The actor is bound to the inner board only, like an actor added while the inner board is focused
+    const FGuid ActorGuid = PossessTestActor( *InnerBoard, *Actor );
+
+    // Declared last: the Sequencer is closed before the other fixtures are destroyed
+    FTestSpawningSequencer TestSequencer( RootBoard );
+    if( !TestSequencer.Focus( *InnerBoardSection ) )
+    {
+        AddError( TEXT( "The inner board is not focused in the Sequencer: the test cannot run" ) );
+        return true;
+    }
+
+    ToolkitHelpers::CreateDefaultTracksForActor( TestSequencer.Sequencer.Get(), Actor, ActorGuid );
+
+    TestNotNull( TEXT( "The binding of a static mesh actor in the board focused inside a root board has a transform track once its default tracks are created" ), InnerBoard->GetMovieScene()->FindTrack<UMovieScene3DTransformTrack>( ActorGuid ) );
+
+    return true;
+}
+
+//---
 // ToolkitHelpers: camera cut of a new camera
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorToolkitHelpersNewCameraBecomesTheCameraOfTheCameraCutTest, "Odyssey.Epos.SequenceEditor.ToolkitHelpers.NewCameraBecomesTheCameraOfTheCameraCut", Odyssey::Epos::SequenceEditorTests::TestFlags )

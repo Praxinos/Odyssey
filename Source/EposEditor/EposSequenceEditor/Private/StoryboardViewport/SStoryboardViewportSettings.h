@@ -10,6 +10,8 @@
 #include "Widgets/SWidget.h"
 #include "Widgets/SCompoundWidget.h"
 
+#include "OdysseySlateDriverIds.h"
+
 class SBox;
 
 /** A custom widget that comprises a combo box displaying all available storyboard viewport options
@@ -23,6 +25,13 @@ public:
     SLATE_BEGIN_ARGS( SStoryboardViewportSettings )
     {}
     SLATE_END_ARGS()
+
+    SLATEDRIVER_IDS_BEGIN( SStoryboardViewportSettings )
+        /** The button opening the menu of the settings of the storyboard viewport. */
+        SLATEDRIVER_ID( ComboButton )
+        /** The box of the color block of the shade of the camera bounds, in the menu: a click on it opens the color picker. */
+        SLATEDRIVER_ID( CameraBoundsColorBox )
+    SLATEDRIVER_IDS_END()
 
     /** Construct this widget */
     void Construct(const FArguments& InArgs);

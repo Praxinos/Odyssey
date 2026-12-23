@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "CineCameraActor.h"
+#include "CineCameraComponent.h"
 #include "Editor.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
@@ -27,17 +28,26 @@
 #include "Modules/ModuleManager.h"
 #include "MovieScene.h"
 #include "SLevelViewport.h"
+#include "Sections/MovieSceneSubSection.h"
+#include "Styling/SlateTypes.h"
 #include "Templates/SharedPointer.h"
 #include "ToolMenu.h"
 #include "ToolMenuContext.h"
 #include "ToolMenuEntry.h"
 #include "ToolMenuSection.h"
+#include "Types/SlateAttributeMetaData.h"
+#include "Types/SlateEnums.h"
 #include "UObject/NameTypes.h"
 #include "UObject/Package.h"
 #include "Widgets/Input/NumericTypeInterface.h"
+#include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/SWidget.h"
+#include "Widgets/Text/STextBlock.h"
 
 #include "Board/BoardSequence.h"
+#include "Settings/EposSequenceEditorSettings.h"
+#include "Shot/ShotSequence.h"
 #include "StoryboardViewport/SStoryboardLevelViewport.h"
 #include "StoryboardViewport/SStoryboardViewportSettings.h"
 #include "StoryboardViewport/StoryboardLevelViewportToolbarContext.h"
@@ -57,8 +67,9 @@
 // - the view matrix of the viewport client with the size of the widget a drawn canvas would give (nothing is drawn with -nullrhi);
 //   its visible area and the pan of its zoom controller with this size are in EposSequenceEditorCore_ViewportGeometry_Tests.cpp;
 // - the functions and the types which exist only in SStoryboardLevelViewport.cpp (entries of the toolbar, list of the live viewports, time interface);
-// - the storyboard viewport the real editor of the Epos sequences shows (FTestSequenceEditorToolkit): the tests only read it, move the time
-//   of the Sequencer of the test, or select actors of the test. None changes the zoom, the rotation or the type of the viewport.
+// - the storyboard viewport the real editor of the Epos sequences shows (FTestSequenceEditorToolkit): the tests read it, move the time
+//   of the Sequencer of the test, select actors of the test, change the display settings in memory, or call what its camera row does
+//   (lock to the camera cuts, committed focal length). None changes the zoom, the rotation or the type of the viewport.
 //
 // Not tested until decided (Documentation/Tests/EposSuspectedBugs.md):
 // - EPOS-BUG-119: the pan of the zoom controller of the viewport client while the size of the viewport widget is zero;
@@ -823,6 +834,273 @@ FEposSequenceEditorViewportSettingsRightClickOnTheColorTest::RunTest( const FStr
 }
 
 //---
+// Menu of the display settings of the viewport (SStoryboardViewportSettings::GetMenuContent(), the content of the sub menu 'Viewport Display Settings'
+// of the tool bar of the storyboard viewport). The menu is only built and read, without any window: an entry clicked, or a color picked, saves the settings of the user.
+// The settings are the ones of FTestSequenceEditorSettings: everything is displayed but the notes.
+
+namespace Odyssey
+{
+namespace Epos
+{
+namespace SequenceEditorTests
+{
+
+/**
+ * Return the labels of the checked entries of the menu of the display
+ * settings of the viewport, from its top, joined with " | ".
+ *
+ * The labels are in the language of the code (the source of a
+ * LOCTEXT), whatever the language of the editor.
+ */
+static FString
+GetViewportSettingsCheckedEntries( const TSharedRef<SWidget>& Menu )
+{
+    TArray<FString> Labels;
+    FindWidget( Menu, [&Labels]( const TSharedRef<SWidget>& Widget )
+    {
+        if( Widget->GetType() == FName( TEXT( "SMenuEntryBlock" ) ) )
+        {
+            const TSharedPtr<SWidget> CheckBox = FindWidgetOfType( Widget, FName( TEXT( "SCheckBox" ) ) );
+            const TSharedPtr<SWidget> Label = FindWidgetOfType( Widget, FName( TEXT( "STextBlock" ) ) );
+            if( CheckBox.IsValid() && Label.IsValid() && StaticCastSharedPtr<SCheckBox>( CheckBox )->IsChecked() )
+            {
+                Labels.Add( StaticCastSharedPtr<STextBlock>( Label )->GetText().BuildSourceString() );
+            }
+        }
+
+        // Every entry is visited
+        return false;
+    } );
+
+    return FString::Join( Labels, TEXT( " | " ) );
+}
+
+} // namespace SequenceEditorTests
+} // namespace Epos
+} // namespace Odyssey
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheSequenceInfosTurnedOffTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsUncheckedTheSequenceInfosTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheSequenceInfosTurnedOffTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->ViewportSettings.DisplaySequenceInfos = false;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while only the sequence infos are not displayed" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Actor Controls | Playback Track | Playback Controls | Camera Bounds | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheActorControlsTurnedOffTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsUncheckedTheActorControlsTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheActorControlsTurnedOffTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->ViewportSettings.DisplayActorControls = false;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while only the actor controls are not displayed" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Sequence Infos | Playback Track | Playback Controls | Camera Bounds | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsUncheckedThePlaybackTrackTurnedOffTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsUncheckedThePlaybackTrackTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsUncheckedThePlaybackTrackTurnedOffTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->ViewportSettings.DisplayPlaybackTrack = false;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while only the playback track is not displayed" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Sequence Infos | Actor Controls | Playback Controls | Camera Bounds | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsUncheckedThePlaybackControlsTurnedOffTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsUncheckedThePlaybackControlsTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsUncheckedThePlaybackControlsTurnedOffTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->ViewportSettings.DisplayPlaybackControls = false;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while only the playback controls are not displayed" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Sequence Infos | Actor Controls | Playback Track | Camera Bounds | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsCheckedTheNotesInViewportTurnedOnTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsCheckedTheNotesInViewportTurnedOn", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsCheckedTheNotesInViewportTurnedOnTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->NoteSettings.DisplayNoteInViewport = true;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while the notes are displayed in the viewport and not as overlay" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Sequence Infos | Actor Controls | Playback Track | Playback Controls | Notes in Viewport | Camera Bounds | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsCheckedTheNotesAsOverlayTurnedOnTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsCheckedTheNotesAsOverlayTurnedOn", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsCheckedTheNotesAsOverlayTurnedOnTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->NoteSettings.DisplayNoteAsOverlay = true;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while the notes are displayed as overlay and not in the viewport" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Sequence Infos | Actor Controls | Playback Track | Playback Controls | Notes as Overlay | Camera Bounds | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheCameraBoundsTurnedOffTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsUncheckedTheCameraBoundsTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheCameraBoundsTurnedOffTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->ViewportSettings.bDisplayCameraBounds = false;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while only the camera bounds are not displayed" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Sequence Infos | Actor Controls | Playback Track | Playback Controls | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheCameraPilotingTurnedOffTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuShowsUncheckedTheCameraPilotingTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuShowsUncheckedTheCameraPilotingTurnedOffTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    SequenceEditorSettings.Settings->ViewportSettings.bDisplayPilotingCameraHUD = false;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    TestEqual( TEXT( "The checked entries of the menu of the display settings, from its top, while only the piloting indication is not displayed" ), GetViewportSettingsCheckedEntries( Menu ), FString( TEXT( "Sequence Infos | Actor Controls | Playback Track | Playback Controls | Camera Bounds" ) ) );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsCheckMarkFollowsASettingChangedTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.CheckMarkFollowsASettingChangedAfterTheMenuIsBuilt", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsCheckMarkFollowsASettingChangedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    const TSharedPtr<SCheckBox> PlaybackTrackCheckBox = FindMenuEntryCheckBox( Menu, TEXT( "Playback Track" ) );
+    if( !TestTrue( TEXT( "The menu of the display settings has the entry 'Playback Track' with a check box" ), PlaybackTrackCheckBox.IsValid() ) )
+        return false;
+    if( !TestTrue( TEXT( "The entry 'Playback Track' of the menu is checked while the playback track is displayed" ), PlaybackTrackCheckBox->IsChecked() ) )
+        return false;
+
+    // The setting changes behind the built menu, like the settings of the project do while the menu is opened
+    SequenceEditorSettings.Settings->ViewportSettings.DisplayPlaybackTrack = false;
+
+    TestFalse( TEXT( "The entry 'Playback Track' of the menu is checked once the playback track is not displayed anymore" ), PlaybackTrackCheckBox->IsChecked() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuHoldsTheColorBlockTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuHoldsTheColorBlockOfTheShadeOfTheCameraBounds", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuHoldsTheColorBlockTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    // The box is only looked at: a color picked in its color picker would save the settings of the user
+    const TSharedPtr<SWidget> ColorBox = FindWidgetById( Menu, SStoryboardViewportSettings::FSlateDriverId::CameraBoundsColorBox );
+    if( !TestTrue( TEXT( "The menu of the display settings has the box of the shade of the camera bounds" ), ColorBox.IsValid() ) )
+        return false;
+
+    TestTrue( TEXT( "The box of the shade of the camera bounds holds a color block" ), FindWidgetOfType( ColorBox.ToSharedRef(), FName( TEXT( "SColorBlock" ) ) ).IsValid() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportSettingsMenuListsTheEntriesTest, "Odyssey.Epos.SequenceEditor.ViewportSettings.MenuListsTheDisplayEntriesThenTheCameraEntries", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportSettingsMenuListsTheEntriesTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+
+    const TSharedRef<SWidget> Menu = SStoryboardViewportSettings::GetMenuContent();
+
+    // The second 'Camera Bounds' is the label of the line of the color of the shade
+    TestEqual( TEXT( "The texts shown by the menu of the display settings, from its top" ), FString::Join( GetShownTexts( Menu ), TEXT( " | " ) ), FString( TEXT( "Display | Sequence Infos | Actor Controls | Playback Track | Playback Controls | Notes in Viewport | Notes as Overlay | Camera | Camera Bounds | Camera Bounds | Camera Piloting" ) ) );
+
+    return true;
+}
+
+//---
 // Storyboard viewport shown by the level editor while the real editor of the Epos sequences is opened on a board (FTestViewportWidgetOpenedEditor).
 // The times of the viewport are ticks of the focused sequence: 1000 ticks per displayed frame in the test sequences.
 
@@ -835,6 +1113,30 @@ namespace SequenceEditorTests
 
 /** The error of a test whose editor or storyboard viewport is missing. */
 static const TCHAR* const ViewportWidgetTestNotBuiltError = TEXT( "The editor of the Epos sequences is not opened on the test board, or the level editor shows no storyboard viewport: the test cannot run" );
+
+/**
+ * Give the visibility of the widget of a storyboard viewport with an id, read like the attribute pass of Slate does before a widget is laid out.
+ *
+ * Without this pass, the widget would still give the visibility read when it was laid out last: the setting it follows is only read by this pass.
+ *
+ * @param Id             The id of the widget: SStoryboardLevelViewport::FSlateDriverId::<Role>.
+ * @param OutVisibility  The visibility of the widget itself, whatever the one of the widgets holding it.
+ * @return               False if the viewport has no widget with this id.
+ */
+static bool
+GetViewportWidgetTestVisibility( const TSharedRef<SStoryboardLevelViewport>& Viewport, FName Id, EVisibility& OutVisibility )
+{
+    const TSharedPtr<SWidget> Widget = FindWidgetById( Viewport, Id );
+    if( !Widget.IsValid() )
+    {
+        return false;
+    }
+
+    FSlateAttributeMetaData::UpdateAllAttributes( *Widget, FSlateAttributeMetaData::EInvalidationPermission::DenyInvalidation );
+    OutVisibility = Widget->GetVisibility();
+
+    return true;
+}
 
 } // namespace SequenceEditorTests
 } // namespace Epos
@@ -1149,6 +1451,359 @@ FEposSequenceEditorViewportWidgetTwoSelectedCamerasTest::RunTest( const FString&
     OpenedEditor.Viewport->Tick( FGeometry(), 0., 0.f );
 
     TestFalse( TEXT( "The focal length slider has a camera while two cameras are selected, after a tick of the storyboard viewport" ), SStoryboardLevelViewport::FTest::GetCameraToFocalLength( *OpenedEditor.Viewport ).IsValid() );
+
+    return true;
+}
+
+//---
+
+// Widgets under the scene of the storyboard viewport which follow the display settings of the viewport (menu 'Viewport Display Settings' of its tool bar).
+// The settings are the ones of FTestSequenceEditorSettings: everything is displayed but the notes. The widgets are found by their ids, and their visibility
+// is read without any layout (GetViewportWidgetTestVisibility()).
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetSequenceInfosCollapsedTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.SequenceInfosAreCollapsedOnceTheirSettingIsTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetSequenceInfosCollapsedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedRef<SStoryboardLevelViewport> Viewport = OpenedEditor.Viewport.ToSharedRef();
+    EVisibility Visibility = EVisibility::Collapsed;
+    if( !GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::SequenceInfos, Visibility ) || Visibility != EVisibility::Visible )
+    {
+        AddError( TEXT( "The sequence infos of the storyboard viewport are not visible while their setting is on: the test cannot run" ) );
+        return true;
+    }
+
+    // In memory only, like the entry of the menu of the display settings does before it saves
+    SequenceEditorSettings.Settings->ViewportSettings.DisplaySequenceInfos = false;
+
+    GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::SequenceInfos, Visibility );
+
+    TestTrue( TEXT( "The sequence infos of the storyboard viewport are collapsed once their setting is turned off" ), Visibility == EVisibility::Collapsed );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetActorControlsCollapsedTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.ActorControlsAreCollapsedOnceTheirSettingIsTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetActorControlsCollapsedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedRef<SStoryboardLevelViewport> Viewport = OpenedEditor.Viewport.ToSharedRef();
+    EVisibility Visibility = EVisibility::Collapsed;
+    if( !GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::ActorControls, Visibility ) || Visibility != EVisibility::Visible )
+    {
+        AddError( TEXT( "The actor controls of the storyboard viewport are not visible while their setting is on: the test cannot run" ) );
+        return true;
+    }
+
+    // In memory only, like the entry of the menu of the display settings does before it saves
+    SequenceEditorSettings.Settings->ViewportSettings.DisplayActorControls = false;
+
+    GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::ActorControls, Visibility );
+
+    TestTrue( TEXT( "The actor controls of the storyboard viewport are collapsed once their setting is turned off" ), Visibility == EVisibility::Collapsed );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetPlaybackTrackCollapsedTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.PlaybackTrackIsCollapsedOnceItsSettingIsTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetPlaybackTrackCollapsedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedRef<SStoryboardLevelViewport> Viewport = OpenedEditor.Viewport.ToSharedRef();
+    EVisibility Visibility = EVisibility::Collapsed;
+    if( !GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::TransportRange, Visibility ) || Visibility != EVisibility::Visible )
+    {
+        AddError( TEXT( "The playback track of the storyboard viewport is not visible while its setting is on: the test cannot run" ) );
+        return true;
+    }
+
+    // In memory only, like the entry of the menu of the display settings does before it saves
+    SequenceEditorSettings.Settings->ViewportSettings.DisplayPlaybackTrack = false;
+
+    GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::TransportRange, Visibility );
+
+    TestTrue( TEXT( "The playback track of the storyboard viewport is collapsed once its setting is turned off" ), Visibility == EVisibility::Collapsed );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetPlaybackControlsCollapsedTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.PlaybackControlsAreCollapsedOnceTheirSettingIsTurnedOff", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetPlaybackControlsCollapsedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedRef<SStoryboardLevelViewport> Viewport = OpenedEditor.Viewport.ToSharedRef();
+    EVisibility Visibility = EVisibility::Collapsed;
+    if( !GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::PlaybackControls, Visibility ) || Visibility != EVisibility::Visible )
+    {
+        AddError( TEXT( "The playback controls of the storyboard viewport are not visible while their setting is on: the test cannot run" ) );
+        return true;
+    }
+
+    // In memory only, like the entry of the menu of the display settings does before it saves
+    SequenceEditorSettings.Settings->ViewportSettings.DisplayPlaybackControls = false;
+
+    GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::PlaybackControls, Visibility );
+
+    TestTrue( TEXT( "The playback controls of the storyboard viewport are collapsed once their setting is turned off" ), Visibility == EVisibility::Collapsed );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetNotesPaneVisibleTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.NotesPaneIsVisibleOnceItsSettingIsTurnedOn", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetNotesPaneVisibleTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequenceEditorSettings SequenceEditorSettings;
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedRef<SStoryboardLevelViewport> Viewport = OpenedEditor.Viewport.ToSharedRef();
+    EVisibility Visibility = EVisibility::Visible;
+    if( !GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::NotesInViewport, Visibility ) || Visibility != EVisibility::Collapsed )
+    {
+        AddError( TEXT( "The pane of the notes of the storyboard viewport is not collapsed while its setting is off: the test cannot run" ) );
+        return true;
+    }
+
+    // In memory only, like the entry of the menu of the display settings does before it saves
+    SequenceEditorSettings.Settings->NoteSettings.DisplayNoteInViewport = true;
+
+    GetViewportWidgetTestVisibility( Viewport, SStoryboardLevelViewport::FSlateDriverId::NotesInViewport, Visibility );
+
+    TestTrue( TEXT( "The pane of the notes of the storyboard viewport is visible once its setting is turned on, while an editor of the Epos sequences is opened" ), Visibility == EVisibility::Visible );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetTimeBoxInsideThePlaybackControlsTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.TimeBoxIsInsideThePlaybackControls", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetTimeBoxInsideThePlaybackControlsTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedPtr<SWidget> PlaybackControls = FindWidgetById( OpenedEditor.Viewport.ToSharedRef(), SStoryboardLevelViewport::FSlateDriverId::PlaybackControls );
+    if( !PlaybackControls.IsValid() )
+    {
+        AddError( TEXT( "The storyboard viewport has no playback controls: the test cannot run" ) );
+        return true;
+    }
+
+    // The viewport gives its time box to the time range of the Sequencer, which it puts in its playback controls: the time box is hidden with them
+    const TSharedPtr<SWidget> TimeBox = FindWidgetById( PlaybackControls.ToSharedRef(), SStoryboardLevelViewport::FSlateDriverId::TimeBox );
+
+    TestTrue( TEXT( "The time box of the storyboard viewport is inside its playback controls while an editor of the Epos sequences is opened" ), TimeBox.IsValid() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetSetTimeOfAFocusedShotTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.SetTimeWhileAShotOfTheBoardIsFocusedIsLocalToTheShot", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetSetTimeOfAFocusedShotTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestSequences Sequences;
+    UBoardSequence* Board = Sequences.CreateBoard();
+    UShotSequence* FirstShot = Sequences.CreateShot( ETestSequenceKind::Transient, 24 );
+    UShotSequence* Shot = Sequences.CreateShot( ETestSequenceKind::Transient, 24 );
+    // The board keeps its sections one after the other from the frame 0: a first shot takes the frames 0 to 23
+    FTestSequences::AddSection( Board, FirstShot, 0, 24 );
+    UMovieSceneSubSection* ShotSection = FTestSequences::AddSection( Board, Shot, 24, 24 );
+    if( !ShotSection || ShotSection->GetInclusiveStartFrame() != FrameToTick( 24 ) )
+    {
+        AddError( TEXT( "The section of the second shot does not start at the frame 24 of the board: the test cannot run" ) );
+        return true;
+    }
+
+    FTestSequenceEditorToolkit Editor( Board );
+    // Only held while the editor is opened: declared after it
+    const TArray<TSharedRef<SStoryboardLevelViewport>> OpenViewports = SStoryboardLevelViewport::GetOpenViewports();
+    if( !Editor.IsOpened() || OpenViewports.IsEmpty() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    Editor.GetSequencer()->FocusSequenceInstance( *ShotSection );
+    if( Editor.GetSequencer()->GetFocusedMovieSceneSequence() != Shot )
+    {
+        AddError( TEXT( "The shot of the board is not the focused sequence of the Sequencer: the test cannot run" ) );
+        return true;
+    }
+
+    // The tick of the displayed frame 5 of the shot
+    SStoryboardLevelViewport::FTest::SetTime( *OpenViewports[0], 5000. );
+
+    // The shot starts at the frame 24 of the board: its frame 5 is the frame 29 of the board, 1000 ticks per displayed frame
+    TestEqual( TEXT( "The time of the Sequencer, in ticks of the board, after the time 5000 is set while the shot starting at the frame 24 of the board is focused" ), Editor.GetSequencer()->GetGlobalTime().Time.FrameNumber.Value, 29000 );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetLockCameraViewCheckedTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.LockCameraViewCheckedLocksTheViewportsToTheCameraCuts", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetLockCameraViewCheckedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedPtr<ISequencer> Sequencer = OpenedEditor.Editor.GetSequencer();
+    Sequencer->SetPerspectiveViewportCameraCutEnabled( false );
+
+    OpenedEditor.Viewport->OnLockCameraViewClicked( ECheckBoxState::Checked );
+
+    TestTrue( TEXT( "The Sequencer, which did not lock the viewports to the camera cuts, locks them once the lock button of the storyboard viewport is checked" ), Sequencer->IsPerspectiveViewportCameraCutEnabled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetLockCameraViewUncheckedTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.LockCameraViewUncheckedUnlocksTheViewportsFromTheCameraCuts", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetLockCameraViewUncheckedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    const TSharedPtr<ISequencer> Sequencer = OpenedEditor.Editor.GetSequencer();
+    Sequencer->SetPerspectiveViewportCameraCutEnabled( true );
+
+    OpenedEditor.Viewport->OnLockCameraViewClicked( ECheckBoxState::Unchecked );
+
+    TestFalse( TEXT( "The Sequencer, which locked the viewports to the camera cuts, locks them once the lock button of the storyboard viewport is unchecked" ), Sequencer->IsPerspectiveViewportCameraCutEnabled() );
+
+    return true;
+}
+
+//---
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FEposSequenceEditorViewportWidgetFocalLengthCommittedTest, "Odyssey.Epos.SequenceEditor.ViewportWidget.FocalLengthCommittedSetsTheFocalLengthOfTheOnlySelectedCamera", Odyssey::Epos::SequenceEditorTests::TestFlags )
+
+bool
+FEposSequenceEditorViewportWidgetFocalLengthCommittedTest::RunTest( const FString& Parameters )
+{
+    using namespace Odyssey::Epos::SequenceEditorTests;
+
+    FTestViewportWidgetOpenedEditor OpenedEditor;
+    if( !OpenedEditor.IsBuilt() )
+    {
+        AddError( ViewportWidgetTestNotBuiltError );
+        return true;
+    }
+
+    // The test lens: focal length 18 mm, inside a lens from 4 to 1000 mm
+    FTestEditorActors Actors;
+    ACineCameraActor* Camera = SpawnTestCineCamera( Actors );
+    if( !Camera )
+    {
+        AddError( TEXT( "The camera is not spawned in the world of the editor: the test cannot run" ) );
+        return true;
+    }
+
+    // The selection of the editor is given back by the fixture of the editor
+    GEditor->SelectNone( /* bNoteSelectionChange */ false, /* bDeselectBSPSurfs */ true );
+    GEditor->SelectActor( Camera, /* bInSelected */ true, /* bNotify */ false, /* bSelectEvenIfHidden */ true );
+    // The tick keeps the only selected camera as the one of the focal length box
+    OpenedEditor.Viewport->Tick( FGeometry(), 0., 0.f );
+    if( SStoryboardLevelViewport::FTest::GetCameraToFocalLength( *OpenedEditor.Viewport ).Get() != Camera )
+    {
+        AddError( TEXT( "The focal length box has not the selected camera after a tick of the storyboard viewport: the test cannot run" ) );
+        return true;
+    }
+
+    // What the focal length box does when a typed value is validated
+    OpenedEditor.Viewport->SetCameraFocalLengthCommitted( 50.f, ETextCommit::OnEnter );
+
+    TestEqual( TEXT( "The focal length of the only selected camera, which was 18 mm, after the focal length 50 is committed" ), Camera->GetCineCameraComponent()->CurrentFocalLength, 50.f );
 
     return true;
 }

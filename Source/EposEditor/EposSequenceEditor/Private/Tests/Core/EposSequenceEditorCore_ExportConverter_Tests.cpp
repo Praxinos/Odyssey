@@ -34,7 +34,6 @@
 #include "Export/ImageSequence/PanelThumbnail.h"
 #include "OdysseyAnimation.h"
 #include "OdysseyLayer.h"
-#include "OdysseyLayerCell.h"
 #include "OdysseyLayerStack.h"
 #include "Shot/ShotSequence.h"
 #include "SingleCameraCutTrack/MovieSceneSingleCameraCutSection.h"
@@ -205,19 +204,13 @@ struct FTestExportConverterCutBoard
 {
     FTestExportConverterCutBoard()
     {
-        Animation = Animations.Create();
+        Animation = Animations.CreateWithOneCell( 10 );
         if( !Animation )
         {
             // Without animation, the tool would create an animation asset
             return;
         }
-
         Layer = Animation->GetLayerStack()->GetCurrentLayer();
-        if( !Layer || Layer->GetCells().Num() != 1 )
-        {
-            return;
-        }
-        Layer->GetCells()[0]->SetExposure( 10 );
 
         Board = Sequences.CreateBoard( ETestSequenceKind::InMemoryAsset );
         EmptyShot = Sequences.CreateShot( ETestSequenceKind::InMemoryAsset, 24 );

@@ -202,19 +202,13 @@ struct FTestShotLibraryAnimationCutShot
 {
     FTestShotLibraryAnimationCutShot()
     {
-        Animation = Animations.Create();
+        Animation = Animations.CreateWithOneCell( 10 );
         if( !Animation )
         {
             // Without animation, the tool would create an animation asset
             return;
         }
-
         Layer = Animation->GetLayerStack()->GetCurrentLayer();
-        if( !Layer || Layer->GetCells().Num() != 1 )
-        {
-            return;
-        }
-        Layer->GetCells()[0]->SetExposure( 10 );
 
         Shot = Sequences.CreateShot( ETestSequenceKind::Transient, 48 );
 

@@ -1044,8 +1044,11 @@ ShotSequenceTools::FitActorToCameraView( AActor* ioActor, const ACineCameraActor
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Tests/Access/EposTracksEditorTestAccess_CppOnly.h"
+#include "Tests/Access/EposTracksEditorTestAccess_Exported.h"
+#include "Tests/Access/EposTracksEditorTestAccess_ShotSequenceTools.h"
 
-// Wrappers giving the automation tests access to the functions which exist only in this file.
+// Wrappers giving the automation tests access to the functions which exist only in this file,
+// and the automation tests of the other modules access to the history of the selected actors.
 
 namespace Odyssey
 {
@@ -1064,6 +1067,32 @@ FRotator
 CallUnwindRotator( const FRotator& Old, const FRotator& New )
 {
     return ::UnwindRotator( Old, New );
+}
+
+struct FShotSequenceToolsSelectedHistoryCopy
+{
+    TArray<ShotSequenceTools::FTest::FBindingAndActorClass> Entries;
+};
+
+TSharedRef<const FShotSequenceToolsSelectedHistoryCopy>
+CopyShotSequenceToolsSelectedHistory()
+{
+    const TSharedRef<FShotSequenceToolsSelectedHistoryCopy> HistoryCopy = MakeShared<FShotSequenceToolsSelectedHistoryCopy>();
+    HistoryCopy->Entries = ShotSequenceTools::FTest::GetSelectedHistory();
+
+    return HistoryCopy;
+}
+
+void
+ResetShotSequenceToolsSelectedHistory()
+{
+    ShotSequenceTools::FTest::ResetSelectedHistory();
+}
+
+void
+RestoreShotSequenceToolsSelectedHistory( const TSharedRef<const FShotSequenceToolsSelectedHistoryCopy>& HistoryCopy )
+{
+    ShotSequenceTools::FTest::GetSelectedHistory() = HistoryCopy->Entries;
 }
 
 } // namespace TracksEditorTests
