@@ -7,6 +7,7 @@
 #include "Widgets/Views/STreeView.h"
 
 class FArianeEditor;
+struct FArianePainting3DComponentInvalidationFlags;
 struct FArianeGroup;
 struct FArianeObject;
 class FSceneTreeViewItem;
@@ -90,19 +91,13 @@ class ARIANEEDITOR_API SArianeEditorSceneTreeView
         void BindDelegates();
         void UnbindDelegates();
 
-        void OnPrePainting3DComponentUpdate( bool bInteractive );
+        void OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags );
         void OnPostPainting3DComponentUpdate( bool bInteractive );
         FArianeGroup* GetRootGroup();
         bool IsEditable() const;
 
-        void OnPostLayerStackHierarchyChanged();
-        void OnPreLayerStackHierarchyChanged();
-        void OnPostLayerStackSelectionChanged();
-        void OnPreLayerStackSelectionChanged();
         void OnPre3DPaintingComponentSelectionChanged();
         void OnPost3DPaintingComponentSelectionChanged();
-        void OnPostDrawingChanged();
-        void OnPreDrawingChanged();
         UArianeLayerVector* GetCurrentVectorLayer();
 
     protected:

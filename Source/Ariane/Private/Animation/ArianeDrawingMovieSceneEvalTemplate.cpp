@@ -5,6 +5,8 @@
 #include "ArianeDrawing.h"
 #include "ArianeGroup.h"
 #include "ArianeLayerVector.h"
+#include "ArianeLayerStack.h"
+#include "ArianePainting3DComponent.h"
 #include "Evaluation/MovieSceneAnimTypeID.h"
 
 #include "Evaluation/MovieScenePreAnimatedState.h"
@@ -26,7 +28,10 @@ struct FArianeDrawingPreAnimatedToken : IMovieScenePreAnimatedToken
             VectorLayer->SetDrawing(OldDrawing.Get());
 
             VectorLayer->GetDrawing()->GetRootGroup()->UpdateTransform();
-            VectorLayer->Update( false );
+
+            // The component Update sends the Drawing flag to the tools and the widgets
+            VectorLayer->Invalidate();
+            VectorLayer->GetLayerStack()->GetPainting3DComponent()->Update( false );
         }
     }
 };
@@ -99,7 +104,10 @@ void FArianeDrawingExecutionToken::Execute( const FMovieSceneContext& Context
                 VectorLayer->GetDrawing()->Animate( KeyData, NextKeyData, T );
 
                 VectorLayer->GetDrawing()->GetRootGroup()->UpdateTransform();
-                VectorLayer->Update( bInteractive );
+
+                // The component Update sends the Drawing flag to the tools and the widgets
+                VectorLayer->Invalidate();
+                VectorLayer->GetLayerStack()->GetPainting3DComponent()->Update( bInteractive );
             }
         }
     }

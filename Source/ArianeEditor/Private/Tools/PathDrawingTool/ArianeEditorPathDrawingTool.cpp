@@ -192,110 +192,11 @@ UArianeEditorPathDrawingTool::OnPost3DPaintingComponentSelectionChanged()
 void
 UArianeEditorPathDrawingTool::OnPostPainting3DComponentUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent )
 {
-    // interactive updates come at each drag event of a stroke: the tree is rebuilt once, at the final update
+    // interactive updates come at each drag event of a stroke: the tree is rebuilt once, at the final update.
+    // Selection, hierarchy and drawing changes come with a non-interactive update
     if( bInteractive == false )
     {
         Reset();
-    }
-}
-
-void
-UArianeEditorPathDrawingTool::OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        UnbindVectorLayerDelegates( VectorLayer );
-    }
-}
-
-void
-UArianeEditorPathDrawingTool::OnPostLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        BindVectorLayerDelegates( VectorLayer );
-    }
-
-    // the current layer may have changed: the quad tree must follow it
-    Reset();
-}
-
-void
-UArianeEditorPathDrawingTool::OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        UnbindVectorLayerDelegates( VectorLayer );
-    }
-}
-
-void
-UArianeEditorPathDrawingTool::OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        BindVectorLayerDelegates( VectorLayer );
-    }
-
-    // a removed or moved layer may change the current layer or destroy the mapped segments
-    Reset();
-}
-
-void
-UArianeEditorPathDrawingTool::OnPostDrawingChanged( UArianeLayerVector* VectorLayer )
-{
-    Reset();
-}
-
-void
-UArianeEditorPathDrawingTool::BindVectorLayerDelegates( UArianeLayerVector* VectorLayer )
-{
-    VectorLayer->OnPostDrawingChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPostDrawingChanged, VectorLayer );
-}
-
-void
-UArianeEditorPathDrawingTool::UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer )
-{
-    VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
-}
-
-void
-UArianeEditorPathDrawingTool::BindLayerStackDelegates( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    LayerStack->OnPreSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPreLayerStackSelectionChanged, LayerStack );
-    LayerStack->OnPostSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPostLayerStackSelectionChanged, LayerStack );
-    LayerStack->OnPreHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPreLayerStackHierarchyChanged, LayerStack );
-    LayerStack->OnPostHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPathDrawingTool::OnPostLayerStackHierarchyChanged, LayerStack );
-
-    if( VectorLayer )
-    {
-        BindVectorLayerDelegates( VectorLayer );
-    }
-}
-
-void
-UArianeEditorPathDrawingTool::UnbindLayerStackDelegates( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    LayerStack->OnPreSelectionChangedDelegate().RemoveAll( this );
-    LayerStack->OnPostSelectionChangedDelegate().RemoveAll( this );
-    LayerStack->OnPreHierarchyChangedDelegate().RemoveAll( this );
-    LayerStack->OnPostHierarchyChangedDelegate().RemoveAll( this );
-
-    if( VectorLayer )
-    {
-        UnbindVectorLayerDelegates( VectorLayer );
     }
 }
 
@@ -305,16 +206,12 @@ UArianeEditorPathDrawingTool::BindComponentDelegates( UArianePainting3DComponent
     Painting3DComponent->OnPostUpdateDelegate().AddUObject( this
                                                           , &UArianeEditorPathDrawingTool::OnPostPainting3DComponentUpdate
                                                           , Painting3DComponent );
-
-    BindLayerStackDelegates( Painting3DComponent->GetLayerStack() );
 }
 
 void
 UArianeEditorPathDrawingTool::UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
 {
     Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
-
-    UnbindLayerStackDelegates( Painting3DComponent->GetLayerStack() );
 }
 
 void

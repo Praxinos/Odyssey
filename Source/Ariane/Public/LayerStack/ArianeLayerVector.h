@@ -83,9 +83,6 @@ class ARIANE_API UArianeLayerVector : public UArianeLayer
 {
     GENERATED_BODY()
 
-
-    DECLARE_MULTICAST_DELEGATE( FOnDrawingChanged );
-
 public:
     ~UArianeLayerVector();
     UArianeLayerVector();
@@ -137,8 +134,6 @@ public:
     virtual void OnUpdateTransform( EUpdateTransformFlags UpdateTransformFlags, ETeleportType TeleportType ) override;
     virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
     virtual FPrimitiveSceneProxy* CreateSceneProxy() override;
-    FOnDrawingChanged& OnPreDrawingChangedDelegate();
-    FOnDrawingChanged& OnPostDrawingChangedDelegate();
     virtual void Serialize(FArchive& Ar ) override;
     virtual void PreSave(FObjectPreSaveContext Context) override;
     virtual void PostLoad() override;
@@ -193,8 +188,4 @@ protected:
                       , EditCondition = "( bOverrideDrawingSettings == true ) && ( DrawingOrigin == EArianeDrawingOrigin::View )"
                       , EditConditionHides ) )
     FArianeDrawingOriginSettings ViewSettings;
-
-protected:
-    FOnDrawingChanged OnPreDrawingChanged;
-    FOnDrawingChanged OnPostDrawingChanged;
 };

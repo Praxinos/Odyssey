@@ -237,12 +237,6 @@ UArianeLayer::Update( bool Interactive )
     bInvalidated = false;
 }
 
-UArianeLayer::FOnTransformChanged&
-UArianeLayer::GetOnTransformChangedDelegate()
-{
-    return OnTransformChanged;
-}
-
 uint32
 UArianeLayer::GetWorldTransformVersion() const
 {
@@ -255,8 +249,6 @@ UArianeLayer::OnUpdateTransform(EUpdateTransformFlags UpdateTransformFlags, ETel
     Super::OnUpdateTransform( UpdateTransformFlags, Teleport );
 
     WorldTransformVersion++;
-
-    OnTransformChanged.Broadcast();
 }
 
 UArianeLayer::ETraversalReturnValue

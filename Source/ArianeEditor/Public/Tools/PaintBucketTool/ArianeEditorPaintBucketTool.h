@@ -126,7 +126,6 @@ protected:
     void UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
     void OnPre3DPaintingComponentSelectionChanged();
     void OnPost3DPaintingComponentSelectionChanged();
-    void OnPreUpdate( bool bInteractive );
     void OnPostUpdate( bool bInteractive );
 
     void GetPaintedLayers( TArray<UArianeLayer*>& OutPaintedLayers );

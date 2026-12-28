@@ -118,6 +118,7 @@ UArianeEditorPathEditTool::UArianeEditorPathEditTool()
 void
 UArianeEditorPathEditTool::OnPostUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent )
 {
+    // Selection, hierarchy and drawing changes come with a non-interactive update
     if( bInteractive == false )
     {
         Reset();
@@ -167,12 +168,6 @@ UArianeEditorPathEditTool::Reset()
 }
 
 void
-UArianeEditorPathEditTool::OnPostDrawingChanged( UArianeLayerVector* VectorLayer )
-{
-    Reset();
-}
-
-void
 UArianeEditorPathEditTool::OnPre3DPaintingComponentSelectionChanged()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
@@ -198,117 +193,15 @@ UArianeEditorPathEditTool::OnPost3DPaintingComponentSelectionChanged()
 }
 
 void
-UArianeEditorPathEditTool::OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        UnbindVectorLayerDelegates( VectorLayer );
-    }
-}
-
-void
-UArianeEditorPathEditTool::OnPostLayerStackSelectionChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        BindVectorLayerDelegates( VectorLayer );
-    }
-
-    // The current layer may have changed: the HUD trees and the quad tree must follow it
-    Reset();
-}
-
-void
-UArianeEditorPathEditTool::OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        UnbindVectorLayerDelegates( VectorLayer );
-    }
-}
-
-void
-UArianeEditorPathEditTool::OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    if( VectorLayer )
-    {
-        BindVectorLayerDelegates( VectorLayer );
-    }
-
-    // A removed or moved layer may change the current layer or destroy the trees kept for the HUD
-    Reset();
-}
-
-void
-UArianeEditorPathEditTool::BindVectorLayerDelegates( UArianeLayerVector* VectorLayer )
-{
-    // commented-out: nothing to do on Pre. Left there for consistency
-    //VectorLayer->OnPreImageChangedDelegate().AddSP( this, &UArianeEditorPathEditTool::OnPreImageChanged );
-    VectorLayer->OnPostDrawingChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPostDrawingChanged, VectorLayer );
-}
-
-void
-UArianeEditorPathEditTool::UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer )
-{
-    // commented-out: nothing to do on Pre. Left there for consistency
-    //VectorLayer->OnPreImageChangedDelegate().RemoveAll( this );
-    VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
-}
-
-void
-UArianeEditorPathEditTool::BindLayerStackDelegates( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    LayerStack->OnPreSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPreLayerStackSelectionChanged, LayerStack );
-    LayerStack->OnPostSelectionChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPostLayerStackSelectionChanged, LayerStack );
-    LayerStack->OnPreHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPreLayerStackHierarchyChanged, LayerStack );
-    LayerStack->OnPostHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPostLayerStackHierarchyChanged, LayerStack );
-
-    if( VectorLayer )
-    {
-        BindVectorLayerDelegates ( VectorLayer );
-    }
-}
-
-void
-UArianeEditorPathEditTool::UnbindLayerStackDelegates( UArianeLayerStack* LayerStack )
-{
-    UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(LayerStack->GetCurrentLayer());
-
-    LayerStack->OnPreSelectionChangedDelegate().RemoveAll( this );
-    LayerStack->OnPostSelectionChangedDelegate().RemoveAll( this );
-    LayerStack->OnPreHierarchyChangedDelegate().RemoveAll( this );
-    LayerStack->OnPostHierarchyChangedDelegate().RemoveAll( this );
-
-    if( VectorLayer )
-    {
-        UnbindVectorLayerDelegates ( VectorLayer );
-    }
-}
-
-void
 UArianeEditorPathEditTool::BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
 {
     Painting3DComponent->OnPostUpdateDelegate().AddUObject( this, &UArianeEditorPathEditTool::OnPostUpdate, Painting3DComponent );
-
-    BindLayerStackDelegates ( Painting3DComponent->GetLayerStack() );
 }
 
 void
 UArianeEditorPathEditTool::UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
 {
     Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
-
-    UnbindLayerStackDelegates ( Painting3DComponent->GetLayerStack() );
 }
 
 void

@@ -55,6 +55,7 @@ SArianeEditorLayerStackPanel::~SArianeEditorLayerStackPanel()
 }
 
 SArianeEditorLayerStackPanel::SArianeEditorLayerStackPanel()
+    : bDoUpdate ( false )
 {
 }
 
@@ -65,10 +66,8 @@ SArianeEditorLayerStackPanel::OnPre3DPaintingComponentSelectionChanged()
 
     if( Painting3DComponent )
     {
-        UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
-
-        LayerStack->OnPreSelectionChangedDelegate().RemoveAll( this );
-        LayerStack->OnPostSelectionChangedDelegate().RemoveAll( this );
+        Painting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
+        Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
     }
 }
 
@@ -79,29 +78,10 @@ SArianeEditorLayerStackPanel::OnPost3DPaintingComponentSelectionChanged()
 
     if( Painting3DComponent )
     {
-        UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
-
-        LayerStack->OnPreSelectionChangedDelegate().AddSP( this, &SArianeEditorLayerStackPanel::OnPreLayerSelectionChanged );
-        LayerStack->OnPostSelectionChangedDelegate().AddSP( this, &SArianeEditorLayerStackPanel::OnPostLayerSelectionChanged );
+        Painting3DComponent->OnPreUpdateDelegate().AddSP( this, &SArianeEditorLayerStackPanel::OnPrePainting3DComponentUpdate );
+        Painting3DComponent->OnPostUpdateDelegate().AddSP( this, &SArianeEditorLayerStackPanel::OnPostPainting3DComponentUpdate );
         // Refresh the details view now
         OnPostLayerSelectionChanged();
-    }
-}
-
-void
-SArianeEditorLayerStackPanel::OnPreLayerSelectionChanged()
-{
-    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
-
-    if( Painting3DComponent )
-    {
-        UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
-        const TArray<UArianeLayer*>& SelectedLayers = LayerStack->GetSelectedLayers();
-
-        for( UArianeLayer* Layer : SelectedLayers )
-        {
-            Layer->GetOnTransformChangedDelegate().RemoveAll( this );
-        }
     }
 }
 
@@ -125,9 +105,27 @@ SArianeEditorLayerStackPanel::GetEditedLayer()
 }
 
 void
-SArianeEditorLayerStackPanel::OnTransformChanged()
+SArianeEditorLayerStackPanel::OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags )
 {
-    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+    if( InvalidationFlags.Selection )
+    {
+        bDoUpdate = true;
+    }
+}
+
+void
+SArianeEditorLayerStackPanel::OnPostPainting3DComponentUpdate( bool bInteractive )
+{
+    // Refreshed once, at the final update
+    if( bInteractive == false )
+    {
+        if( bDoUpdate )
+        {
+            OnPostLayerSelectionChanged();
+
+            bDoUpdate = false;
+        }
+    }
 }
 
 void
@@ -139,8 +137,6 @@ SArianeEditorLayerStackPanel::OnPostLayerSelectionChanged()
 
     if( EditedLayer )
     {
-        EditedLayer->GetOnTransformChangedDelegate().AddSP( this, &SArianeEditorLayerStackPanel::OnTransformChanged );
-
         LayerDetailsView->SetObject( EditedLayer );
     }
 }
@@ -266,12 +262,14 @@ SArianeEditorLayerStackPanel::NewLayer()
         CurrentPainting3DComponent->GetLayerStack()->Modify();
         CurrentPainting3DComponent->GetLayerStack()->GetRootFolder()->Modify();
 
-        UArianeLayerVector* VectorLayer = CurrentPainting3DComponent->GetLayerStack()->CreateVectorLayer( nullptr, true );
+        UArianeLayerVector* VectorLayer = CurrentPainting3DComponent->GetLayerStack()->CreateVectorLayer( nullptr );
 
-        CurrentPainting3DComponent->GetLayerStack()->ClearLayerSelection( false );
-        CurrentPainting3DComponent->GetLayerStack()->SelectLayer( VectorLayer, true );
+        CurrentPainting3DComponent->GetLayerStack()->ClearLayerSelection();
+        CurrentPainting3DComponent->GetLayerStack()->SelectLayer( VectorLayer );
 
         GEditor->EndTransaction();
+
+        CurrentPainting3DComponent->Update( false );
     }
 
     return FReply::Handled();
@@ -289,12 +287,14 @@ SArianeEditorLayerStackPanel::NewFolderLayer()
         CurrentPainting3DComponent->GetLayerStack()->Modify();
         CurrentPainting3DComponent->GetLayerStack()->GetRootFolder()->Modify();
 
-        UArianeLayerFolder* FolderLayer = CurrentPainting3DComponent->GetLayerStack()->CreateFolderLayer(nullptr, true);
+        UArianeLayerFolder* FolderLayer = CurrentPainting3DComponent->GetLayerStack()->CreateFolderLayer(nullptr);
 
-        CurrentPainting3DComponent->GetLayerStack()->ClearLayerSelection(false);
-        CurrentPainting3DComponent->GetLayerStack()->SelectLayer(FolderLayer, true);
+        CurrentPainting3DComponent->GetLayerStack()->ClearLayerSelection();
+        CurrentPainting3DComponent->GetLayerStack()->SelectLayer(FolderLayer);
 
         GEditor->EndTransaction();
+
+        CurrentPainting3DComponent->Update( false );
     }
 
     return FReply::Handled();

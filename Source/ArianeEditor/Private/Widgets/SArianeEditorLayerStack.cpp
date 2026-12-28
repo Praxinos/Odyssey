@@ -33,6 +33,7 @@ SArianeEditorLayerStack::~SArianeEditorLayerStack()
 
 SArianeEditorLayerStack::SArianeEditorLayerStack()
     : CommandList(MakeShared<FUICommandList>())
+    , bDoUpdate ( false )
 {
     MapActionsToCommandList();
 }
@@ -150,13 +151,8 @@ SArianeEditorLayerStack::UnbindComponentDelegates()
 
     if( CurrentPainting3DComponent )
     {
-        UArianeLayerStack* LayerStack = CurrentPainting3DComponent->GetLayerStack();
-
-        //Painting3DComponent->OnPreLayerStackChangedDelegate().RemoveAll( this );
-        LayerStack->OnPostHierarchyChangedDelegate().RemoveAll( this );
-
-        //Painting3DComponent->OnPreCurrentLayerChangedDelegate().RemoveAll( this );
-        LayerStack->OnPostSelectionChangedDelegate().RemoveAll( this );
+        CurrentPainting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
+        CurrentPainting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
     }
 }
 
@@ -167,13 +163,8 @@ SArianeEditorLayerStack::BindComponentDelegates()
 
     if( CurrentPainting3DComponent )
     {
-        UArianeLayerStack* LayerStack = CurrentPainting3DComponent->GetLayerStack();
-
-        //Painting3DComponent->OnPreLayerStackChangedDelegate().AddSP( this, &SArianeEditorLayerStack::OnPreLayerStackChanged );
-        LayerStack->OnPostHierarchyChangedDelegate().AddSP( this, &SArianeEditorLayerStack::OnPostLayerStackHierarchyChanged );
-
-        //Painting3DComponent->OnPreCurrentLayerChangedDelegate().RemoveAll( this );
-        LayerStack->OnPostSelectionChangedDelegate().AddSP( this, &SArianeEditorLayerStack::OnPostLayerStackSelectionChanged );
+        CurrentPainting3DComponent->OnPreUpdateDelegate().AddSP( this, &SArianeEditorLayerStack::OnPrePainting3DComponentUpdate );
+        CurrentPainting3DComponent->OnPostUpdateDelegate().AddSP( this, &SArianeEditorLayerStack::OnPostPainting3DComponentUpdate );
     }
 }
 
@@ -192,15 +183,28 @@ SArianeEditorLayerStack::OnPost3DPaintingComponentSelectionChanged()
 }
 
 void
-SArianeEditorLayerStack::OnPostLayerStackHierarchyChanged()
+SArianeEditorLayerStack::OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags )
 {
-    Update();
+    if( InvalidationFlags.Selection
+     || InvalidationFlags.Hierarchy )
+    {
+        bDoUpdate = true;
+    }
 }
 
 void
-SArianeEditorLayerStack::OnPostLayerStackSelectionChanged()
+SArianeEditorLayerStack::OnPostPainting3DComponentUpdate( bool bInteractive )
 {
-    Update();
+    // Rebuilt once, at the final update
+    if( bInteractive == false )
+    {
+        if( bDoUpdate )
+        {
+            Update();
+
+            bDoUpdate = false;
+        }
+    }
 }
 
 void
@@ -225,47 +229,8 @@ SArianeEditorLayerStack::RenameSelectedItem()
 void
 SArianeEditorLayerStack::DeleteSelectedItem()
 {
-    UArianePainting3DComponent* CurrentPainting3DComponent = Editor->GetCurrentPainting3DComponent();
-
-    if( CurrentPainting3DComponent )
-    {
-        UArianeLayerStack* LayerStack = CurrentPainting3DComponent->GetLayerStack();
-        TArray<UArianeLayer*> SelectedTrees;
-        TArray<UArianeLayer*> ParentFolders;
-        uint32 SelectedElderLayerCount = 0;
-
-        LayerStack->GetSelectedTrees( SelectedTrees );
-
-        GEditor->BeginTransaction(LOCTEXT("ariane-layer-stack.delete-layer","Delete Layer"));
-
-        for( UArianeLayer* Layer : SelectedTrees )
-        {
-            ParentFolders.AddUnique( Layer->GetParentFolder() );
-        }
-
-        for( UArianeLayer* Layer : SelectedTrees )
-        {
-            Layer->Modify();
-        }
-
-        for( UArianeLayer* ParentFolder : ParentFolders )
-        {
-            ParentFolder->Modify();
-        }
-
-        for( UArianeLayer* Layer : SelectedTrees )
-        {
-            Layer->GetParentFolder()->RemoveChild( Layer,true );
-        }
-
-        LayerStack->Modify();
-        LayerStack->ClearLayerSelection( true );
-
-        GEditor->EndTransaction();
-
-
-        Update();
-    }
+    // Same path as the Delete shortcut: the layer stack removes the layers and invalidates the hierarchy
+    RemoveSelectedLayers();
 }
 
 TSharedPtr<SWidget>
@@ -365,18 +330,13 @@ SArianeEditorLayerStack::Update()
         // First check a layer is selected, otherwise select one.
         if( LayerStack->GetSelectedLayers().Num() == 0 )
         {
-
-            // Unbind Delegates or else this function will re-enter itself on layer selection
-            UnbindComponentDelegates();
-
             UArianeLayerVector* VectorLayer = GetAnyVectorLayer( LayerStack );
 
+            // The Selection flag stays set until the next component Update: no re-entry here
             if( VectorLayer )
             {
-                LayerStack->SelectLayer( VectorLayer, true );
+                LayerStack->SelectLayer( VectorLayer );
             }
-
-            BindComponentDelegates();
         }
 
         RootFolder = LayerStack->GetRootFolder();
@@ -470,14 +430,20 @@ SArianeEditorLayerStack::OnSelectionChanged( UArianeLayer* Layer
                 // The selection is saved with the level (SelectedLayers only): a change dirties it
                 LayerStack->Modify();
 
-                UnbindComponentDelegates();
-                LayerStack->SelectLayers( NewSelectedLayers, true, true );
-                BindComponentDelegates();
+                LayerStack->SelectLayers( NewSelectedLayers, true );
             }
         }
     }
 
     GEditor->EndTransaction();
+
+    if( Painting3DComponent )
+    {
+        // The view already shows the new selection: it must not rebuild itself inside its own selection callback
+        UnbindComponentDelegates();
+        Painting3DComponent->Update( false );
+        BindComponentDelegates();
+    }
 }
 
 void
@@ -496,6 +462,8 @@ SArianeEditorLayerStack::SelectAllLayers()
         LayerStack->SelectAllLayers();
 
         GEditor->EndTransaction();
+
+        Painting3DComponent->Update( false );
     }
 }
 
@@ -515,6 +483,8 @@ SArianeEditorLayerStack::RemoveSelectedLayers()
             LayerStack->RemoveSelectedLayers();
 
             GEditor->EndTransaction();
+
+            Painting3DComponent->Update( false );
         }
     }
 }

@@ -11,6 +11,7 @@
 
 struct FArianeGroup;
 class FArianeEditor;
+struct FArianePainting3DComponentInvalidationFlags;
 class UArianeEditorObjectProxy;
 class UArianeEditorPathProxy;
 class UArianeEditorGroupProxy;
@@ -52,13 +53,8 @@ class ARIANEEDITOR_API SArianeEditorCurrentObjectDetailsView
         void PropertyValueChanged( const FPropertyChangedEvent& iEvent );
         void OnPre3DPaintingComponentSelectionChanged();
         void OnPost3DPaintingComponentSelectionChanged();
-        void OnPreLayerStackSelectionChanged();
-        void OnPostLayerStackSelectionChanged();
-        void OnPreLayerStackHierarchyChanged();
-        void OnPostLayerStackHierarchyChanged();
-        void OnPrePainting3DComponentUpdate( bool bInteractive );
+        void OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags );
         void OnPostPainting3DComponentUpdate( bool bInteractive );
-        void OnPostDrawingChanged();
 
     protected:
         FArianeEditor* Editor;

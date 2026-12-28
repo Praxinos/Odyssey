@@ -168,7 +168,7 @@ UArianeLayerFolder::RemoveChild( UArianeLayer* Child, bool bDestroy )
 /*
         if( Child->IsSelected() )
         {
-            GetLayerStack()->UnselectLayer( Child, true );
+            GetLayerStack()->UnselectLayer( Child );
         }
 */
 
@@ -190,7 +190,7 @@ void UArianeLayerFolder::OnChildDetached( USceneComponent* ChildComponent )
 
         if( ChildLayer->IsSelected() && LayerStack )
         {
-            LayerStack->UnselectLayer( ChildLayer, false );
+            LayerStack->UnselectLayer( ChildLayer );
         }
 
         ChildLayers.Remove(ChildLayer);

@@ -32,8 +32,6 @@ public:
 
     //DECLARE_MULTICAST_DELEGATE_OneParam( FOnUpdateDelegate, bool );
 
-    DECLARE_MULTICAST_DELEGATE( FOnTransformChanged );
-
     /**
      * @brief Set the layer as locked or unlocked
      * @param bInLocked true for locking, false otherwise
@@ -99,9 +97,6 @@ public:
      */
     UArianeLayerFolder* GetParentFolder();
 
-    /** The delegate run when the transform is changed **/
-    UArianeLayer::FOnTransformChanged& GetOnTransformChangedDelegate();
-
     bool IsInvalidated();
     // Resets the runtime state (invalidation, version): not saved, untouched by an undo. Called by Serialize
     // when loading (load, undo/redo, duplication): the runtime state computed from the previous data is stale
@@ -145,6 +140,4 @@ protected:
 protected:
     //FOnUpdateDelegate OnPreUpdate;
     //FOnUpdateDelegate OnPostUpdate;
-    // should NOT be restored or copied
-    FOnTransformChanged OnTransformChanged;
 };

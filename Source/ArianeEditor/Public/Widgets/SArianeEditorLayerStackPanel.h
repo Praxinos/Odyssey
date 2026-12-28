@@ -11,6 +11,7 @@
 #include "ArianeLayerVector.h"
 
 class FArianeEditor;
+struct FArianePainting3DComponentInvalidationFlags;
 class UArianeEditorTool;
 
 /**
@@ -42,14 +43,16 @@ public:
 protected:
     FReply NewLayer();
     FReply NewFolderLayer();
-    void OnPreLayerSelectionChanged();
+    void OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags );
+    void OnPostPainting3DComponentUpdate( bool bInteractive );
     void OnPostLayerSelectionChanged();
     void OnPre3DPaintingComponentSelectionChanged();
     void OnPost3DPaintingComponentSelectionChanged();
-    void OnTransformChanged();
     UArianeLayer* GetEditedLayer();
 
 protected:
     FArianeEditor* Editor;
     TSharedPtr<IDetailsView> LayerDetailsView;
+    // Set by the Pre update, the details view is refreshed by the Post update
+    bool bDoUpdate;
 };

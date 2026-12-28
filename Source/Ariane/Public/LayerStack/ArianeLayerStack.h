@@ -22,9 +22,6 @@ class ARIANE_API UArianeLayerStack : public USceneComponent
 {
     GENERATED_BODY()
 
-    DECLARE_MULTICAST_DELEGATE( FOnHierarchyChanged );
-    DECLARE_MULTICAST_DELEGATE( FOnSelectionChanged );
-
 public:
     ~UArianeLayerStack();
     // Legacy compatibility
@@ -48,24 +45,21 @@ public:
 
     /**
     * @brief Select a layer
-    * @param bTriggerevent trigger selection changed delegates
     */
-    void SelectLayer( UArianeLayer* Layer, bool bTriggerevent );
+    void SelectLayer( UArianeLayer* Layer );
 
-    void UnselectLayer( UArianeLayer* Layer, bool bTriggerevent );
+    void UnselectLayer( UArianeLayer* Layer );
 
     /**
     * @brief Select a layer
     * @param bClearSelectionFirst true to clear the selection first, flase otherwise
-    * @param bTriggerevent trigger selection changed delegates
     */
-    void SelectLayers( const TArray<UArianeLayer*> LayerSelection, bool bClearSelectionFirst, bool bTriggerevent );
+    void SelectLayers( const TArray<UArianeLayer*> LayerSelection, bool bClearSelectionFirst );
 
     /**
     * @brief Clears the layer selection
-    * @param bTriggerevent trigger selection changed delegates
     */
-    void ClearLayerSelection( bool bTriggerEvent );
+    void ClearLayerSelection();
 
     /**
     * @brief Get all selected layers
@@ -82,18 +76,16 @@ public:
     /**
     * @brief Create a new drawing layer
     * @param ParentLayerFolder the parent folder
-    * @param bTriggerEvent trigger layer stack changed event
     * @return the newly created layer
     */
-    UArianeLayerVector* CreateVectorLayer( UArianeLayerFolder* ParentLayerFolder, bool bTriggerEvent );
+    UArianeLayerVector* CreateVectorLayer( UArianeLayerFolder* ParentLayerFolder );
 
     /**
     * @brief Create a new folder layer
     * @param ParentLayerFolder the parent folder
-    * @param bTriggerEvent trigger layer stack changed event
     * @return the newly created layer
     */
-    UArianeLayerFolder* CreateFolderLayer( UArianeLayerFolder* ParentLayerFolder, bool bTriggerEvent );
+    UArianeLayerFolder* CreateFolderLayer( UArianeLayerFolder* ParentLayerFolder );
 
     /**
     * @brief Get the Painting3D Component
@@ -101,27 +93,21 @@ public:
     */
     UArianePainting3DComponent* GetPainting3DComponent();
 
-    void AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, bool bTriggerEvent, FAttachmentTransformRules TransformRules = FAttachmentTransformRules::KeepWorldTransform );
+    void AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, FAttachmentTransformRules TransformRules = FAttachmentTransformRules::KeepWorldTransform );
 
     void AppendSelectedTrees( TArray<UArianeLayer*>& SelectedTrees );
     void GetSelectedTrees( TArray<UArianeLayer*>& SelectedTrees );
 
-    FOnHierarchyChanged& OnPreHierarchyChangedDelegate();
-    FOnHierarchyChanged& OnPostHierarchyChangedDelegate();
-
-    FOnSelectionChanged& OnPreSelectionChangedDelegate();
-    FOnSelectionChanged& OnPostSelectionChangedDelegate();
-
     virtual void Serialize( FArchive& Ar ) override;
-    void AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, bool bTriggerEvent, FAttachmentTransformRules TransformRules = FAttachmentTransformRules::KeepWorldTransform );
+    void AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, FAttachmentTransformRules TransformRules = FAttachmentTransformRules::KeepWorldTransform );
     uint32 GetVectorLayerCount();
     uint32 GetFolderLayerCount();
     void Init();
     void Update( bool bInteractive );
     virtual void OnRegister() override;
     virtual void PostDuplicate( EDuplicateMode::Type DuplicateMode ) override;
-    void RemoveLayers( TArray<UArianeLayer*> LayersToRemove, bool bDestroy, bool bTriggerEvent );
-    void UnselectLayers( TArray<UArianeLayer*> LayersToUnselect, bool bTriggerEvent );
+    void RemoveLayers( TArray<UArianeLayer*> LayersToRemove, bool bDestroy );
+    void UnselectLayers( TArray<UArianeLayer*> LayersToUnselect );
     void GetAllVectorLayers( TArray<UArianeLayerVector*>& OutVectorLayers );
 
 #if WITH_EDITOR
@@ -140,11 +126,4 @@ protected:
     // The only storage of the layer selection, saved with the level. Ordered: the last one is the current layer
     UPROPERTY()
     TArray<UArianeLayer*> SelectedLayers;
-
-protected:
-    FOnHierarchyChanged OnPreHierarchyChanged;
-    FOnHierarchyChanged OnPostHierarchyChanged;
-
-    FOnSelectionChanged OnPreSelectionChanged;
-    FOnSelectionChanged OnPostSelectionChanged;
 };

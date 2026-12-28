@@ -41,6 +41,7 @@ UArianePainting3DComponent::UArianePainting3DComponent(const FObjectInitializer&
     , LayerStack ( nullptr )
     , bCastShadows ( true )
     , CurrentPaletteColorEntry ( nullptr )
+    , InvalidationFlags ()
 {
     LayerStack = ObjectInitializer.CreateDefaultSubobject<UArianeLayerStack>(this, TEXT("LayerStack"));
     LayerStack->SetupAttachment( this );
@@ -190,6 +191,25 @@ UArianePainting3DComponent::PostLoad()
     //Update( false );
 }
 
+void
+UArianePainting3DComponent::Serialize( FArchive& Ar )
+{
+    Super::Serialize( Ar );
+
+    // Load, undo/redo, duplication: the runtime state was computed from the previous data
+    if( Ar.IsLoading() )
+    {
+        ResetRuntimeState();
+    }
+}
+
+void
+UArianePainting3DComponent::ResetRuntimeState()
+{
+    // Anything may have changed: the next Update notifies everything
+    InvalidationFlags.SetAll();
+}
+
 #if WITH_EDITOR
 void
 UArianePainting3DComponent::PostEditUndo()
@@ -234,16 +254,22 @@ UArianePainting3DComponent::CalcBounds(const FTransform& LocalToWorld) const
     return RetBounds.TransformBy( LocalToWorld );
 }
 
-UArianePainting3DComponent::FOnUpdateDelegate&
+UArianePainting3DComponent::FOnPreUpdateDelegate&
 UArianePainting3DComponent::OnPreUpdateDelegate()
 {
     return OnPreUpdate;
 }
 
-UArianePainting3DComponent::FOnUpdateDelegate&
+UArianePainting3DComponent::FOnPostUpdateDelegate&
 UArianePainting3DComponent::OnPostUpdateDelegate()
 {
     return OnPostUpdate;
+}
+
+void
+UArianePainting3DComponent::Invalidate( const FArianePainting3DComponentInvalidationFlags& InInvalidationFlags )
+{
+    InvalidationFlags.OR( InInvalidationFlags );
 }
 
 void
@@ -251,13 +277,17 @@ UArianePainting3DComponent::Update( bool bInteractive )
 {
     if( LayerStack )
     {
-        OnPreUpdate.Broadcast( bInteractive );
+        OnPreUpdate.Broadcast( bInteractive, InvalidationFlags );
 
         LayerStack->Update( bInteractive );
 
         // will call CalcBounds (nb: calling UMeshComponent::UpdateBounds() does not work sometimes, especially when then
         // path starts empty but this works.
         UpdateComponentToWorld();
+
+        // Cleared before the Post, like the FArianeObject flags: an invalidation made by a Post listener
+        // stays set for the next Update
+        InvalidationFlags.Clear();
 
         OnPostUpdate.Broadcast( bInteractive );
     }

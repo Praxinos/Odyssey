@@ -9,6 +9,7 @@
 #include "SArianeEditorLayerRow.h"
 
 class UArianePainting3DComponent;
+struct FArianePainting3DComponentInvalidationFlags;
 class FArianeEditor;
 class FArianeEditorLayerRowItem;
 class UArianeLayerStack;
@@ -85,8 +86,8 @@ class ARIANEEDITOR_API SArianeEditorLayerStack
         void BindDelegates();
         void UnbindComponentDelegates();
         void BindComponentDelegates();
-        void OnPostLayerStackHierarchyChanged();
-        void OnPostLayerStackSelectionChanged();
+        void OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags );
+        void OnPostPainting3DComponentUpdate( bool bInteractive );
         UArianeLayerVector* GetAnyVectorLayer( UArianeLayerStack* LayerStack );
 
 /*
@@ -102,4 +103,6 @@ class ARIANEEDITOR_API SArianeEditorLayerStack
         UArianeLayerFolder* RootFolder;
         TArray<UArianeLayer*> ItemsSource;
         TSharedRef<FUICommandList> CommandList;
+        // Set by the Pre update, the view is rebuilt by the Post update
+        bool bDoUpdate;
 };

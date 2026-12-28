@@ -57,12 +57,7 @@ UArianeEditorLayerTransformTool::BindComponentDelegates()
 
     if( Painting3DComponent )
     {
-        UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
-
-        //LayerStack->OnPreSelectionChangedDelegate().AddUObject( this, &UArianeEditorLayerTransformTool::ClearGizmo );
-        LayerStack->OnPostSelectionChangedDelegate().AddUObject( this, &UArianeEditorLayerTransformTool::ResetGizmo );
-
-        // Refresh the tool's Gizmo when the layer Transform is updated (e.g via a widget)
+        // Refresh the tool's Gizmo when the layer Transform or the selection is updated (e.g via a widget)
         Painting3DComponent->OnPostUpdateDelegate().AddUObject( this, &UArianeEditorLayerTransformTool::OnRootFolderUpdate );
     }
 }
@@ -99,11 +94,6 @@ UArianeEditorLayerTransformTool::UnbindComponentDelegates()
 
     if( Painting3DComponent )
     {
-        UArianeLayerStack* LayerStack = Painting3DComponent->GetLayerStack();
-
-        //LayerStack->OnPreSelectionChangedDelegate().RemoveAll( this );
-        LayerStack->OnPostSelectionChangedDelegate().RemoveAll( this );
-
         Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
     }
 }

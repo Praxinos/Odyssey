@@ -442,9 +442,17 @@ SArianeEditorSceneTreeView::MapActionsToCommandList()
 }
 
 void
-SArianeEditorSceneTreeView::OnPrePainting3DComponentUpdate( bool bInteractive )
+SArianeEditorSceneTreeView::OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags )
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    // The current layer, the layers or the displayed drawing changed: the tree shows other objects
+    if( InvalidationFlags.Selection
+     || InvalidationFlags.Hierarchy
+     || InvalidationFlags.Drawing )
+    {
+        bDoUpdate = true;
+    }
 
     if( Painting3DComponent )
     {
@@ -488,62 +496,6 @@ SArianeEditorSceneTreeView::OnPostPainting3DComponentUpdate( bool bInteractive )
     }
 }
 
-void
-SArianeEditorSceneTreeView::OnPreDrawingChanged()
-{
-    //ItemsSource.Empty();
-    //ClearSelection();
-    // Immediate rebuild or else expect some crashes from old references
-    //ClearExpandedItems();
-}
-
-void
-SArianeEditorSceneTreeView::OnPostDrawingChanged()
-{
-    Update();
-}
-
-void
-SArianeEditorSceneTreeView::OnPreLayerStackSelectionChanged()
-{
-    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
-
-    if( Painting3DComponent )
-    {
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
-
-        if( VectorLayer )
-        {
-            VectorLayer->OnPreDrawingChangedDelegate().RemoveAll( this );
-            VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
-        }
-    }
-
-    //ItemsSource.Empty();
-    //ClearSelection();
-    // Immediate rebuild or else expect some crashes from old references
-    //ClearExpandedItems();
-}
-
-void
-SArianeEditorSceneTreeView::OnPostLayerStackSelectionChanged()
-{
-    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
-
-    if( Painting3DComponent )
-    {
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
-
-        if( VectorLayer )
-        {
-            VectorLayer->OnPreDrawingChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPreDrawingChanged );
-            VectorLayer->OnPostDrawingChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPostDrawingChanged );
-        }
-    }
-
-    Update();
-}
-
 UArianeLayerVector*
 SArianeEditorSceneTreeView::GetCurrentVectorLayer()
 {
@@ -563,43 +515,14 @@ SArianeEditorSceneTreeView::GetCurrentVectorLayer()
 }
 
 void
-SArianeEditorSceneTreeView::OnPreLayerStackHierarchyChanged()
-{
-    //ItemsSource.Empty();
-    //ClearSelection();
-    // Immediate rebuild or else expect some crashes from old references
-    //ClearExpandedItems();
-}
-
-void
-SArianeEditorSceneTreeView::OnPostLayerStackHierarchyChanged()
-{
-    Update();
-}
-
-void
 SArianeEditorSceneTreeView::BindComponentDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
     if( Painting3DComponent )
     {
-        UArianeLayerVector* VectorLayer = GetCurrentVectorLayer();
-
-        Painting3DComponent->GetLayerStack()->OnPreHierarchyChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPreLayerStackHierarchyChanged );
-        Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPostLayerStackHierarchyChanged );
-
-        Painting3DComponent->GetLayerStack()->OnPreSelectionChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPreLayerStackSelectionChanged );
-        Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPostLayerStackSelectionChanged );
-
         Painting3DComponent->OnPreUpdateDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPrePainting3DComponentUpdate );
         Painting3DComponent->OnPostUpdateDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPostPainting3DComponentUpdate );
-
-        if( VectorLayer )
-        {
-            VectorLayer->OnPreDrawingChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPreDrawingChanged );
-            VectorLayer->OnPostDrawingChangedDelegate().AddSP( this, &SArianeEditorSceneTreeView::OnPostDrawingChanged );
-        }
     }
 }
 
@@ -610,22 +533,8 @@ SArianeEditorSceneTreeView::UnbindComponentDelegates()
 
     if( Painting3DComponent )
     {
-        UArianeLayerVector* VectorLayer = GetCurrentVectorLayer();
-
-        Painting3DComponent->GetLayerStack()->OnPreHierarchyChangedDelegate().RemoveAll( this );
-        Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().RemoveAll( this );
-
-        Painting3DComponent->GetLayerStack()->OnPreSelectionChangedDelegate().RemoveAll( this );
-        Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().RemoveAll( this );
-
         Painting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
         Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
-
-        if( VectorLayer )
-        {
-            VectorLayer->OnPreDrawingChangedDelegate().RemoveAll( this );
-            VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
-        }
     }
 }
 

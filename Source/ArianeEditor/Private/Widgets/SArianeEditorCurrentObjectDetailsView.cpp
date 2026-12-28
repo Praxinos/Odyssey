@@ -101,9 +101,17 @@ SArianeEditorCurrentObjectDetailsView::UnbindDelegates()
 }
 
 void
-SArianeEditorCurrentObjectDetailsView::OnPrePainting3DComponentUpdate( bool bInteractive )
+SArianeEditorCurrentObjectDetailsView::OnPrePainting3DComponentUpdate( bool bInteractive, const FArianePainting3DComponentInvalidationFlags& InvalidationFlags )
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
+
+    // The current layer, the layers or the displayed drawing changed: the current object may be another one
+    if( InvalidationFlags.Selection
+     || InvalidationFlags.Hierarchy
+     || InvalidationFlags.Drawing )
+    {
+        bDoUpdate = true;
+    }
 
     if( Painting3DComponent )
     {
@@ -160,82 +168,14 @@ SArianeEditorCurrentObjectDetailsView::OnPost3DPaintingComponentSelectionChanged
 }
 
 void
-SArianeEditorCurrentObjectDetailsView::OnPostDrawingChanged()
-{
-    Update();
-}
-
-void
-SArianeEditorCurrentObjectDetailsView::OnPreLayerStackSelectionChanged()
-{
-    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
-
-    if( Painting3DComponent )
-    {
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
-
-        if( VectorLayer )
-        {
-            // commented-out: nothing to do on Pre. Left there for consistency
-            //VectorLayer->OnPreImageChangedDelegate().RemoveAll( this );
-            VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
-        }
-    }
-}
-
-void
-SArianeEditorCurrentObjectDetailsView::OnPostLayerStackSelectionChanged()
-{
-    UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
-
-    if( Painting3DComponent )
-    {
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
-
-        if( VectorLayer )
-        {
-            // commented-out: nothing to do on Pre. Left there for consistency
-            //VectorLayer->OnPreImageChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPreImageChanged );
-            VectorLayer->OnPostDrawingChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostDrawingChanged );
-        }
-    }
-
-    Update();
-}
-
-void
-SArianeEditorCurrentObjectDetailsView::OnPreLayerStackHierarchyChanged()
-{
-}
-
-void
-SArianeEditorCurrentObjectDetailsView::OnPostLayerStackHierarchyChanged()
-{
-    Update();
-}
-
-void
 SArianeEditorCurrentObjectDetailsView::UnbindComponentDelegates()
 {
     UArianePainting3DComponent* Painting3DComponent = Editor->GetCurrentPainting3DComponent();
 
     if( Painting3DComponent )
     {
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
-
-        Painting3DComponent->GetLayerStack()->OnPreHierarchyChangedDelegate().RemoveAll( this );
-        Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().RemoveAll( this );
-
-        Painting3DComponent->GetLayerStack()->OnPreSelectionChangedDelegate().RemoveAll( this );
-        Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().RemoveAll( this );
-
         Painting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
         Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
-
-        if( VectorLayer )
-        {
-            VectorLayer->OnPostDrawingChangedDelegate().RemoveAll( this );
-        }
     }
 }
 
@@ -246,22 +186,8 @@ SArianeEditorCurrentObjectDetailsView::BindComponentDelegates()
 
     if( Painting3DComponent )
     {
-        UArianeLayerVector* VectorLayer = Cast<UArianeLayerVector>(Painting3DComponent->GetLayerStack()->GetCurrentLayer());
-
-        Painting3DComponent->GetLayerStack()->OnPreHierarchyChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPreLayerStackHierarchyChanged );
-        Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostLayerStackHierarchyChanged );
-
-        Painting3DComponent->GetLayerStack()->OnPreSelectionChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPreLayerStackSelectionChanged );
-        Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostLayerStackSelectionChanged );
-
         Painting3DComponent->OnPreUpdateDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPrePainting3DComponentUpdate );
         Painting3DComponent->OnPostUpdateDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostPainting3DComponentUpdate );
-
-        // The current layer's drawing changes with the Sequencer keys, not only on a layer selection change
-        if( VectorLayer )
-        {
-            VectorLayer->OnPostDrawingChangedDelegate().AddSP( this, &SArianeEditorCurrentObjectDetailsView::OnPostDrawingChanged );
-        }
     }
 }
 

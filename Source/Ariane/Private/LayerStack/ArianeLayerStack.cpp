@@ -124,13 +124,7 @@ UArianeLayerStack::PostLoad()
 
     Init();
 
-    OnPreSelectionChanged.Broadcast();
-    OnPreHierarchyChanged.Broadcast();
-
     // SelectedLayers is loaded as saved: it is the only storage of the selection
-
-    OnPostSelectionChanged.Broadcast();
-    OnPostHierarchyChanged.Broadcast();
 }
 
 void
@@ -158,35 +152,30 @@ UArianeLayerStack::RemoveSelectedLayers()
         }
     }
 
-    ClearLayerSelection( true );
+    ClearLayerSelection();
+
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetHierarchy() );
 }
 
 void
-UArianeLayerStack::UnselectLayers( TArray<UArianeLayer*> LayersToUnselect, bool bTriggerEvent )
+UArianeLayerStack::UnselectLayers( TArray<UArianeLayer*> LayersToUnselect )
 {
     Modify();
-
-    if( bTriggerEvent )
-        OnPreSelectionChanged.Broadcast();
 
     for( UArianeLayer* Layer : LayersToUnselect )
     {
         SelectedLayers.Remove( Layer );
     }
 
-    if( bTriggerEvent )
-        OnPostSelectionChanged.Broadcast();
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetSelection() );
 }
 
 void
-UArianeLayerStack::RemoveLayers( TArray<UArianeLayer*> LayersToRemove, bool bDestroy, bool bTriggerEvent )
+UArianeLayerStack::RemoveLayers( TArray<UArianeLayer*> LayersToRemove, bool bDestroy )
 {
     Modify();
 
-    if( bTriggerEvent )
-        OnPreHierarchyChanged.Broadcast();
-
-    UnselectLayers( LayersToRemove, true );
+    UnselectLayers( LayersToRemove );
 
     for( UArianeLayer* Layer : LayersToRemove )
     {
@@ -196,8 +185,7 @@ UArianeLayerStack::RemoveLayers( TArray<UArianeLayer*> LayersToRemove, bool bDes
         Layer->GetParentFolder()->RemoveChild( Layer, bDestroy );
     }
 
-    if( bTriggerEvent )
-        OnPostHierarchyChanged.Broadcast();
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetHierarchy() );
 }
 
 uint32
@@ -266,11 +254,8 @@ UArianeLayerStack::OnComponentDestroyed( bool bDestroyingHierarchy )
 }
 
 void
-UArianeLayerStack::AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, bool bTriggerEvent, FAttachmentTransformRules TransformRules )
+UArianeLayerStack::AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLayer*> OrphanLayers, FAttachmentTransformRules TransformRules )
 {
-    if( bTriggerEvent )
-        OnPreHierarchyChanged.Broadcast();
-
     FosterFolder->Modify();
 
     for( UArianeLayer* OrphanLayer : OrphanLayers )
@@ -280,8 +265,7 @@ UArianeLayerStack::AddLayers( UArianeLayerFolder* FosterFolder, TArray<UArianeLa
         Layers.Add( OrphanLayer );
     }
 
-    if( bTriggerEvent )
-        OnPostHierarchyChanged.Broadcast();
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetHierarchy() );
 }
 
 void
@@ -296,48 +280,41 @@ UArianeLayerStack::Update( bool bInteractive )
 }
 
 void
-UArianeLayerStack::AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, bool bTriggerEvent, FAttachmentTransformRules TransformRules )
+UArianeLayerStack::AddLayer( UArianeLayerFolder* FosterFolder, UArianeLayer* OrphanLayer, FAttachmentTransformRules TransformRules )
 {
-    AddLayers( FosterFolder, { OrphanLayer}, bTriggerEvent, TransformRules );
+    AddLayers( FosterFolder, { OrphanLayer}, TransformRules );
 }
 
 void
 UArianeLayerStack::SelectAllLayers()
 {
     // The root folder cannot be selected: select its children instead
-    SelectLayers( GetRootFolder()->GetChildLayers(), true, true );
+    SelectLayers( GetRootFolder()->GetChildLayers(), true );
 }
 
 void
 UArianeLayerStack::SelectLayers( const TArray<UArianeLayer*> LayerSelection
-                               , bool bClearSelectionFirst
-                               , bool bTriggerevent )
+                               , bool bClearSelectionFirst )
 {
-    if( bTriggerevent )
-        OnPreSelectionChanged.Broadcast();
-
     if( bClearSelectionFirst )
-        ClearLayerSelection( false );
+    {
+        ClearLayerSelection();
+    }
 
     for( UArianeLayer* Layer : LayerSelection )
     {
         SelectLayer_Private( Layer );
     }
 
-    if( bTriggerevent )
-        OnPostSelectionChanged.Broadcast();
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetSelection() );
 }
 
 void
-UArianeLayerStack::SelectLayer( UArianeLayer* Layer, bool bTriggerevent )
+UArianeLayerStack::SelectLayer( UArianeLayer* Layer )
 {
-    if( bTriggerevent )
-        OnPreSelectionChanged.Broadcast();
-
     SelectLayer_Private( Layer );
 
-    if( bTriggerevent )
-        OnPostSelectionChanged.Broadcast();
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetSelection() );
 }
 
 void
@@ -359,15 +336,11 @@ UArianeLayerStack::SelectLayer_Private( UArianeLayer* Layer )
 }
 
 void
-UArianeLayerStack::UnselectLayer( UArianeLayer* Layer, bool bTriggerevent )
+UArianeLayerStack::UnselectLayer( UArianeLayer* Layer )
 {
-    if( bTriggerevent )
-        OnPreSelectionChanged.Broadcast();
-
     UnselectLayer_Private( Layer );
 
-    if( bTriggerevent )
-        OnPostSelectionChanged.Broadcast();
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetSelection() );
 }
 
 void
@@ -383,15 +356,11 @@ UArianeLayerStack::GetCurrentLayer()
 }
 
 void
-UArianeLayerStack::ClearLayerSelection( bool bTriggerEvent )
+UArianeLayerStack::ClearLayerSelection()
 {
-    if( bTriggerEvent )
-        OnPreSelectionChanged.Broadcast();
-
     SelectedLayers.Empty();
 
-    if( bTriggerEvent )
-        OnPostSelectionChanged.Broadcast();
+    GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetSelection() );
 }
 
 const TArray<UArianeLayer*>&
@@ -401,7 +370,7 @@ UArianeLayerStack::GetSelectedLayers()
 }
 
 UArianeLayerVector*
-UArianeLayerStack::CreateVectorLayer( UArianeLayerFolder* InParentLayerFolder, bool bTriggerEvent )
+UArianeLayerStack::CreateVectorLayer( UArianeLayerFolder* InParentLayerFolder )
 {
     UArianeLayerFolder* RootFolder = GetRootFolder();
     UArianeLayerFolder* ParentLayerFolder = InParentLayerFolder ? InParentLayerFolder
@@ -415,13 +384,13 @@ UArianeLayerStack::CreateVectorLayer( UArianeLayerFolder* InParentLayerFolder, b
 
     NewVectorLayer->SetDisplayName( LayerName );
 
-    AddLayer( ParentLayerFolder, NewVectorLayer, bTriggerEvent );
+    AddLayer( ParentLayerFolder, NewVectorLayer );
 
     return NewVectorLayer;
 }
 
 UArianeLayerFolder*
-UArianeLayerStack::CreateFolderLayer( UArianeLayerFolder* InParentLayerFolder, bool bTriggerEvent )
+UArianeLayerStack::CreateFolderLayer( UArianeLayerFolder* InParentLayerFolder )
 {
     UArianeLayerFolder* RootFolder = GetRootFolder();
     UArianeLayerFolder* ParentLayerFolder = InParentLayerFolder ? InParentLayerFolder
@@ -435,7 +404,7 @@ UArianeLayerStack::CreateFolderLayer( UArianeLayerFolder* InParentLayerFolder, b
 
     NewLayerFolder->SetDisplayName( LayerName );
 
-    AddLayer( ParentLayerFolder, NewLayerFolder, bTriggerEvent );
+    AddLayer( ParentLayerFolder, NewLayerFolder );
 
     return NewLayerFolder;
 }
@@ -481,29 +450,4 @@ UArianeLayerStack::GetSelectedTrees( TArray<UArianeLayer*>& SelectedTrees )
     SelectedTrees.Empty();
 
     AppendSelectedTrees( SelectedTrees );
-}
-
-
-UArianeLayerStack::FOnHierarchyChanged&
-UArianeLayerStack::OnPreHierarchyChangedDelegate()
-{
-    return OnPreHierarchyChanged;
-}
-
-UArianeLayerStack::FOnHierarchyChanged&
-UArianeLayerStack::OnPostHierarchyChangedDelegate()
-{
-    return OnPostHierarchyChanged;
-}
-
-UArianeLayerStack::FOnSelectionChanged&
-UArianeLayerStack::OnPreSelectionChangedDelegate()
-{
-    return OnPreSelectionChanged;
-}
-
-UArianeLayerStack::FOnSelectionChanged&
-UArianeLayerStack::OnPostSelectionChangedDelegate()
-{
-    return OnPostSelectionChanged;
 }

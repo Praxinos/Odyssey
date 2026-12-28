@@ -163,19 +163,10 @@ protected:
     void OnPost3DPaintingComponentSelectionChanged();
     /** @brief Rebuilds the quad tree after a non-interactive update (end of stroke, undo, edits from other tools). */
     void OnPostPainting3DComponentUpdate( bool bInteractive, UArianePainting3DComponent* Painting3DComponent );
-    void OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
-    void OnPostLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
-    void OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
-    void OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
-    void OnPostDrawingChanged( UArianeLayerVector* VectorLayer );
     void BindEditorDelegates();
     void UnbindEditorDelegates();
     void BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
     void UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
-    void BindLayerStackDelegates( UArianeLayerStack* LayerStack );
-    void UnbindLayerStackDelegates( UArianeLayerStack* LayerStack );
-    void BindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
-    void UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
 
     /**
      * @brief Add a new vertex to the current Path. Create a segment between this vertex and the previously created one.

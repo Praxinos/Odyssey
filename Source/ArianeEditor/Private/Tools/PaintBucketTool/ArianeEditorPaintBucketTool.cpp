@@ -107,13 +107,9 @@ UArianeEditorPaintBucketTool::OnCameraMoved( const FVector& Location, const FRot
 
 
 void
-UArianeEditorPaintBucketTool::OnPreUpdate( bool bInteractive )
-{
-}
-
-void
 UArianeEditorPaintBucketTool::OnPostUpdate( bool bInteractive )
 {
+    // Selection and hierarchy changes come with a non-interactive update
     if( bInteractive == false )
     {
         RequestImport();
@@ -123,19 +119,13 @@ UArianeEditorPaintBucketTool::OnPostUpdate( bool bInteractive )
 void
 UArianeEditorPaintBucketTool::BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
 {
-    //Painting3DComponent->OnPreUpdateDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPreUpdate );
     Painting3DComponent->OnPostUpdateDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::OnPostUpdate );
-    Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::RequestImport );
-    Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().AddUObject( this, &UArianeEditorPaintBucketTool::RequestImport );
 }
 
 void
 UArianeEditorPaintBucketTool::UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent )
 {
-    //Painting3DComponent->OnPreUpdateDelegate().RemoveAll( this );
     Painting3DComponent->OnPostUpdateDelegate().RemoveAll( this );
-    Painting3DComponent->GetLayerStack()->OnPostSelectionChangedDelegate().RemoveAll( this );
-    Painting3DComponent->GetLayerStack()->OnPostHierarchyChangedDelegate().RemoveAll( this );
 }
 
 void

@@ -183,19 +183,10 @@ protected:
     void ResetQuadTree();
     void BindEditorDelegates();
     void UnbindEditorDelegates();
-    void OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
-    void OnPostLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
-    void OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
-    void OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
-    void OnPostDrawingChanged( UArianeLayerVector* VectorLayer );
     void OnPre3DPaintingComponentSelectionChanged();
     void OnPost3DPaintingComponentSelectionChanged();
     void BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
     void UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
-    void BindLayerStackDelegates( UArianeLayerStack* LayerStack );
-    void UnbindLayerStackDelegates( UArianeLayerStack* LayerStack );
-    void BindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
-    void UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
 
 public:
     UPROPERTY( EditAnywhere

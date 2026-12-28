@@ -14,6 +14,7 @@
 #include "RawIndexBuffer.h"
 // Ariane Headers
 #include "ArianePath.h" // for EArianePathLineType
+#include "ArianePainting3DComponentInvalidationFlags.h"
 // Odyssey Headers
 #include "OdysseyPalette.h"
 
@@ -41,7 +42,9 @@ class ARIANE_API UArianePainting3DComponent : public USceneComponent
 {
     GENERATED_BODY()
 
-    DECLARE_MULTICAST_DELEGATE_OneParam( FOnUpdateDelegate, bool );
+    // The Pre receives what changed since the last Update, the Post acts on it
+    DECLARE_MULTICAST_DELEGATE_TwoParams( FOnPreUpdateDelegate, bool /*bInteractive*/, const FArianePainting3DComponentInvalidationFlags& );
+    DECLARE_MULTICAST_DELEGATE_OneParam( FOnPostUpdateDelegate, bool /*bInteractive*/ );
 
 public:
     ~UArianePainting3DComponent();
@@ -52,6 +55,9 @@ protected:
 
 public:
     virtual void PostLoad() override;
+    virtual void Serialize( FArchive& Ar ) override;
+    // Resets the runtime state (invalidation flags). Called by Serialize when loading (load, undo/redo, duplication)
+    void ResetRuntimeState();
 
 
     #if WITH_EDITOR
@@ -85,8 +91,9 @@ public:
     //virtual void GetUsedMaterials(TArray<UMaterialInterface*>& OutMaterials, bool bGetDebugMaterials = false) const override;
 
     void Init();
-    FOnUpdateDelegate& OnPreUpdateDelegate();
-    FOnUpdateDelegate& OnPostUpdateDelegate();
+    FOnPreUpdateDelegate& OnPreUpdateDelegate();
+    FOnPostUpdateDelegate& OnPostUpdateDelegate();
+    void Invalidate( const FArianePainting3DComponentInvalidationFlags& InInvalidationFlags );
     void Update( bool bInteractive );
     static FColor GetHUDForegroundColor();
     /** Pushed by the ArianeEditor module from its settings: the runtime module cannot read them. */
@@ -129,8 +136,10 @@ protected:
     UOdysseyPaletteEntryColor* CurrentPaletteColorEntry;
     FGuid CurrentPaletteSet;
     //TArray<UMaterialInterface*> UsedMaterials;
-    FOnUpdateDelegate OnPreUpdate;
-    FOnUpdateDelegate OnPostUpdate;
+    FOnPreUpdateDelegate OnPreUpdate;
+    FOnPostUpdateDelegate OnPostUpdate;
+    // Runtime state, see ResetRuntimeState
+    FArianePainting3DComponentInvalidationFlags InvalidationFlags;
     // Shared by every component, it is an editor preference
     static FColor HUDForegroundColor;
 };

@@ -156,19 +156,10 @@ protected:
     void ResetQuadTree();
     void BindEditorDelegates();
     void UnbindEditorDelegates();
-    void OnPreLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
-    void OnPostLayerStackSelectionChanged( UArianeLayerStack* LayerStack );
-    void OnPreLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
-    void OnPostLayerStackHierarchyChanged( UArianeLayerStack* LayerStack );
-    void OnPostDrawingChanged( UArianeLayerVector* VectorLayer );
     void OnPre3DPaintingComponentSelectionChanged();
     void OnPost3DPaintingComponentSelectionChanged();
     void BindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
     void UnbindComponentDelegates( UArianePainting3DComponent* Painting3DComponent );
-    void BindLayerStackDelegates( UArianeLayerStack* LayerStack );
-    void UnbindLayerStackDelegates( UArianeLayerStack* LayerStack );
-    void BindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
-    void UnbindVectorLayerDelegates( UArianeLayerVector* VectorLayer );
     /** @brief Rebuilds the quad tree once the camera is idle, so that the next mouse down does not pay for it. */
     void OnCameraMoved( const FVector& Location, const FRotator& Rotation, ELevelViewportType ViewportType, int32 ViewIndex );
     /** @brief Removes the pending camera idle ticker, if any. */

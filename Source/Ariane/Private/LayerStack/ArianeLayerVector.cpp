@@ -774,9 +774,6 @@ UArianeLayerVector::GetDrawing()
 void
 UArianeLayerVector::SetDrawing( UArianeDrawing* InDrawing, bool bTriggerEvent )
 {
-    if( bTriggerEvent )
-        OnPreDrawingChanged.Broadcast();
-
     // Only the displayed drawing knows its layer. Null on the first call (OnRegister creates the default drawing)
     if( Drawing )
     {
@@ -790,20 +787,11 @@ UArianeLayerVector::SetDrawing( UArianeDrawing* InDrawing, bool bTriggerEvent )
 
     MarkRenderStateDirty();
 
+    // false when OnRegister creates the default drawing: the layer may not have a layer stack yet
     if( bTriggerEvent )
-        OnPostDrawingChanged.Broadcast();
-}
-
-UArianeLayerVector::FOnDrawingChanged&
-UArianeLayerVector::OnPreDrawingChangedDelegate()
-{
-    return OnPreDrawingChanged;
-}
-
-UArianeLayerVector::FOnDrawingChanged&
-UArianeLayerVector::OnPostDrawingChangedDelegate()
-{
-    return OnPostDrawingChanged;
+    {
+        GetLayerStack()->GetPainting3DComponent()->Invalidate( FArianePainting3DComponentInvalidationFlags().SetDrawing() );
+    }
 }
 
 void

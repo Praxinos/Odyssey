@@ -42,10 +42,10 @@ AArianePainting3DActor::PostActorCreated()
     // Add a default layer
     if( Painting3DComponent->GetLayerStack()->GetVectorLayerCount() == 0 )
     {
-        UArianeLayerVector* VectorLayer = Painting3DComponent->GetLayerStack()->CreateVectorLayer( nullptr, true );
+        UArianeLayerVector* VectorLayer = Painting3DComponent->GetLayerStack()->CreateVectorLayer( nullptr );
         // And select it
-        Painting3DComponent->GetLayerStack()->ClearLayerSelection( false );
-        Painting3DComponent->GetLayerStack()->SelectLayer( VectorLayer, true );
+        Painting3DComponent->GetLayerStack()->ClearLayerSelection();
+        Painting3DComponent->GetLayerStack()->SelectLayer( VectorLayer );
     }
 
     Painting3DComponent->Update( false );

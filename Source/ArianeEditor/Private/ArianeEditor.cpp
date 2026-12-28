@@ -1894,7 +1894,7 @@ FArianeEditor::MoveSelectionToNewLayer()
 
             LayerStack->Modify();
 
-            UArianeLayerVector* NewLayer = LayerStack->CreateVectorLayer( VectorLayer->GetParentFolder(), true );
+            UArianeLayerVector* NewLayer = LayerStack->CreateVectorLayer( VectorLayer->GetParentFolder() );
 
             // for undos in case a transaction is opened by the caller
             VectorLayer->GetDrawing()->Modify();
@@ -2141,7 +2141,7 @@ FArianeEditor::PasteLayerTree( UArianeLayerStack* LayerStack, UArianeLayerFolder
     LayerCopy->RegisterComponent();
 
     // The copy has no attach parent: its world transform is meaningless, it keeps its offset relative to its folder
-    LayerStack->AddLayer( FosterFolder, LayerCopy, false, FAttachmentTransformRules::KeepRelativeTransform );
+    LayerStack->AddLayer( FosterFolder, LayerCopy, FAttachmentTransformRules::KeepRelativeTransform );
 
     if( FolderCopy )
     {
@@ -2213,9 +2213,6 @@ FArianeEditor::PasteLayers()
             }
         }
 
-        // A single hierarchy event for the whole paste (AddLayer is called with bTriggerEvent = false)
-        LayerStack->OnPreHierarchyChangedDelegate().Broadcast();
-
         LayerStack->Modify();
         ReceiverFolder->Modify();
 
@@ -2227,8 +2224,7 @@ FArianeEditor::PasteLayers()
             PastedLayer->SetWorldTransform( CopiedLayer.WorldTransform );
         }
 
-        LayerStack->OnPostHierarchyChangedDelegate().Broadcast();
-
+        // AddLayer invalidated the hierarchy: a single notification for the whole paste
         Painting3DComponent->Update( false );
     }
 
